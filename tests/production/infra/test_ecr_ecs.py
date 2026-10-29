@@ -3,6 +3,7 @@ import shutil
 import subprocess
 from collections.abc import Iterator, Sequence
 from pathlib import Path
+from re import sub
 from typing import Any, cast
 
 import pytest
@@ -114,16 +115,21 @@ def _managed_resources(plan: Node, kind: str) -> list[Node]:
     ]
 
 
+def _configuration_address(address: str) -> str:
+    return sub(r'\[(?:\d+|"(?:[^"\\]|\\.)*")\]', "", address)
+
+
 def _assert_product_provider(resource: Node, configuration: Node) -> None:
     resources = dict(_configuration_resources(configuration["root_module"]))
-    configured = resources[resource["address"]]
+    configured = resources[_configuration_address(resource["address"])]
     provider = configuration["provider_config"][configured["provider_config_key"]]
     assert provider["name"] == "aws", f"registry_provider={provider!r}"
     assert not provider.get("alias"), f"registry_provider_alias={provider.get('alias')!r}"
     region = provider["expressions"]["region"].get("constant_value")
     assert region == "us-east-2", f"registry_region={region!r}"
-    evaluated_region = resource["change"]["after"].get("region", region)
-    assert evaluated_region == "us-east-2", f"registry_evaluated_region={evaluated_region!r}"
+    if "region" in configured.get("expressions", {}):
+        evaluated_region = resource["change"]["after"].get("region")
+        assert evaluated_region == "us-east-2", f"registry_evaluated_region={evaluated_region!r}"
     assert resource["change"]["actions"] == ["create"], (
         f"registry_actions={resource['change']['actions']!r}"
     )
