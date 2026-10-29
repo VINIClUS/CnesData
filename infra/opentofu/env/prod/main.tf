@@ -4,6 +4,12 @@ module "control_plane" {
   table_name = "${local.name_prefix}-control-plane"
 }
 
+module "processor_registry" {
+  source = "../../modules/processor-registry"
+
+  name_prefix = local.name_prefix
+}
+
 module "data_buckets" {
   source = "../../modules/data-buckets"
 
