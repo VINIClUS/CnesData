@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import NamedTuple, TypedDict
 
 import pytest
+from _processing_native import processing_native, processing_plan  # noqa: F401
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PROD_ROOT = REPO_ROOT / "infra" / "opentofu" / "env" / "prod"
@@ -34,9 +35,7 @@ VALID_SHARED_OUTPUTS: dict[str, object] = {
     "kms_key_arn": "arn:aws:kms:us-east-2:123456789012:key/example",
     "roles_anywhere": {
         "api_role_arn": "arn:aws:iam::123456789012:role/cnesdata-api",
-        "profile_arn": (
-            "arn:aws:rolesanywhere:us-east-2:123456789012:profile/0123456789abcdef0"
-        ),
+        "profile_arn": ("arn:aws:rolesanywhere:us-east-2:123456789012:profile/0123456789abcdef0"),
         "trust_anchor_arn": (
             "arn:aws:rolesanywhere:us-east-2:123456789012:trust-anchor/0123456789abcdef0"
         ),
@@ -213,7 +212,9 @@ mock_provider "aws" {
   }
 }
 '''
-NATIVE_CONTRACT_TEST = MOCK_AWS_PROVIDERS + """
+NATIVE_CONTRACT_TEST = (
+    MOCK_AWS_PROVIDERS
+    + """
 run "evaluate_composition_contract" {
   command = plan
 
@@ -233,6 +234,7 @@ run "evaluate_composition_contract" {
   }
 }
 """
+)
 
 
 def require_tool(name: str, lookup: ToolLookup = shutil.which) -> str:
@@ -267,9 +269,7 @@ def _run_tofu(
 def _require_success(result: subprocess.CompletedProcess[str], command: str) -> None:
     if result.returncode == 0:
         return
-    pytest.fail(
-        f"tofu_failed command={command} stdout={result.stdout!r} stderr={result.stderr!r}"
-    )
+    pytest.fail(f"tofu_failed command={command} stdout={result.stdout!r} stderr={result.stderr!r}")
 
 
 def _shared_validation_run(case: ValidationCase) -> str:
