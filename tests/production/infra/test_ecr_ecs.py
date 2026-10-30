@@ -359,7 +359,18 @@ def _role_policy_bindings(
     documents = []
     arns = set()
     if "inline_policy" in expressions:
-        documents.extend(policy["policy"] for policy in values.get("inline_policy", []))
+        policies = values.get("inline_policy", [])
+        assert isinstance(policies, list), f"iam_inline_policy_blocks={policies!r}"
+        for policy in policies:
+            if policy == {"name": None, "policy": None}:
+                continue
+            assert isinstance(policy, dict), f"iam_inline_policy_block={policy!r}"
+            assert set(policy) == {"name", "policy"}, f"iam_inline_policy_block={policy!r}"
+            assert all(
+                isinstance(policy[field], str) and policy[field].strip()
+                for field in ("name", "policy")
+            ), f"iam_inline_policy_block={policy!r}"
+            documents.append(policy["policy"])
     if "managed_policy_arns" in expressions:
         arns.update(values.get("managed_policy_arns", []))
     identities = {values["name"], values["id"]}
