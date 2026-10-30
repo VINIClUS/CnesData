@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from processor_container_support import ENVIRONMENT, FIXED_FLAGS
-from processor_gate_unit_evidence import UNIT_IMAGE, UNIT_MARKER, UNIT_RUN
+from processor_gate_unit_evidence import UNIT_MARKER, UNIT_RUN
+from r4_controller_process_support import inert_group
 from r4_controller_unit_support import (
     ANON,
     CID,
@@ -17,35 +17,15 @@ from r4_controller_unit_support import (
     PID,
     REAL_READ,
     Trial,
+    _argv,
+    _create_intent,
+    assert_configs_absent,
     assert_held,
-    inert_group,
     io_fault,
     trial,
 )
 
 __all__ = ["inert_group", "trial"]
-
-
-def _argv(trial: Trial, arguments: list[str]) -> list[str]:
-    prefix = ["/usr/bin/docker", "--config", str(trial.root / "runtime/docker-config")]
-    return [*prefix, "--context", "default", *arguments]
-
-
-def _create_intent(trial: Trial) -> dict[str, Any]:
-    row = trial.ledger["containers"][0]
-    arguments = ["create", "--name", row["name"], "--cidfile", row["cidfile"], *FIXED_FLAGS]
-    arguments += ["--label", f"io.cnesdata.r4.run={UNIT_RUN}", "--label"]
-    arguments += ["io.cnesdata.r4.phase=green", "--read-only"]
-    for key, value in {**ENVIRONMENT, "CNES_R4_RUN_TOKEN": UNIT_RUN}.items():
-        arguments.extend(["--env", f"{key}={value}"])
-    probe = Path(__file__).with_name("processor_container_probe.py").read_text()
-    arguments.extend([UNIT_IMAGE, "-I", "-B", "-c", probe])
-    reply = {"argv": _argv(trial, arguments), "code": 0, "stdout": CID + "\n", "stderr": ""}
-    journal = [{"event": "started", "argv": reply["argv"]}, {"event": "finished", **reply}]
-    (trial.root / "runtime/docker-commands.jsonl").write_text(
-        "".join(json.dumps(event) + "\n" for event in journal)
-    )
-    return reply
 
 
 def test_invocacao_nao_aceita_hash_de_autoridade_divergente(trial: Trial) -> None:
@@ -56,6 +36,7 @@ def test_remove_pai_e_filho_com_prova_duravel_de_ownership(trial: Trial) -> None
     original = json.dumps(trial.ledger, sort_keys=True)
     result = trial.invoke()
     assert result.get("status") == "CLOSED", "owned_cleanup_capability_missing"
+    assert_configs_absent(trial)
     assert CID not in trial.objects
     assert ANON not in trial.objects
     assert (
@@ -114,6 +95,7 @@ def test_volume_nomeado_exige_labels_e_intencao(trial: Trial, owned: bool) -> No
     result = trial.invoke()
     if owned:
         assert result.get("status") == "CLOSED", "named_cleanup_capability_missing"
+        assert_configs_absent(trial)
         assert name not in trial.objects
     else:
         assert result.get("status") == "HELD"
@@ -124,6 +106,8 @@ def test_volume_nomeado_exige_labels_e_intencao(trial: Trial, owned: bool) -> No
 def test_recusa_criacao_sem_atribuicao_terminal(trial: Trial, case: str) -> None:
     row = trial.ledger["containers"][0]
     cidfile = Path(row["cidfile"])
+    if case in {"cid-duplo", "cid-divergente"}:
+        trial.ledger["commands"] = [_create_intent(trial)]
     if case == "cid-ausente":
         cidfile.unlink()
     elif case != "sem-intencao":
@@ -140,6 +124,7 @@ def test_recupera_pai_provisorio_e_persiste_filhos_antes_de_remover(trial: Trial
     trial.ledger["commands"] = [_create_intent(trial)]
     result = trial.invoke()
     assert result.get("status") == "CLOSED", "provisional_adoption_capability_missing"
+    assert_configs_absent(trial)
     records = (trial.root / "supervisor/events.jsonl").read_text()
     assert records.index(ANON) < records.index('"rm"')
 
@@ -153,6 +138,7 @@ def test_interrupcao_na_adocao_nao_remove_pai_e_permite_retomada(trial: Trial) -
     trial.fault = ""
     resumed = trial.invoke()
     assert resumed.get("status") == "CLOSED", "adoption_resume_capability_missing"
+    assert_configs_absent(trial)
     assert ANON not in trial.objects
 
 
@@ -173,6 +159,7 @@ def test_filho_reutilizado_mantem_origem_duravel(trial: Trial) -> None:
     trial.ledger["volumes"][ANON]["parent"] = origin
     result = trial.invoke()
     assert result.get("status") == "CLOSED", "reused_origin_recovery_missing"
+    assert_configs_absent(trial)
     stored = json.loads((trial.root / "runtime/ledger.json").read_text())
     assert stored["volumes"][ANON]["parent"] == origin
 
@@ -188,6 +175,7 @@ def test_pai_ausente_exige_historico_dos_filhos(trial: Trial, known: bool) -> No
     result = trial.invoke()
     if known:
         assert result.get("status") == "CLOSED", "durable_child_recovery_missing"
+        assert_configs_absent(trial)
     else:
         assert_held(trial, result)
 
@@ -246,9 +234,11 @@ def test_recusa_journal_interrompido_ou_divergente(trial: Trial, payload: str) -
 def test_cleanup_repetido_reinspeciona_ausencia_sem_renovar_origem(trial: Trial) -> None:
     first = trial.invoke()
     assert first.get("status") == "CLOSED", "idempotent_cleanup_capability_missing"
+    assert_configs_absent(trial)
     removed = len([row for row in trial.calls if row[:2] == ["volume", "rm"]])
     second = trial.invoke()
     assert second.get("status") == "CLOSED"
+    assert_configs_absent(trial)
     assert len([row for row in trial.calls if row[:2] == ["volume", "rm"]]) == removed
 
 
@@ -281,6 +271,7 @@ def test_retomada_apos_interrupcao_duravel_fecha_somente_recursos_originais(
         events.rmdir()
     recovered = trial.invoke()
     assert recovered.get("status") == "CLOSED", "interrupted_cleanup_resume_missing"
+    assert_configs_absent(trial)
     assert CID not in trial.objects
     assert ANON not in trial.objects
 
@@ -293,6 +284,7 @@ def test_retomada_reconcilia_remocao_com_resposta_perdida(trial: Trial, operatio
     trial.fault = ""
     resumed = trial.invoke()
     assert resumed.get("status") == "CLOSED", "lost_removal_response_resume_missing"
+    assert_configs_absent(trial)
     assert CID not in trial.objects
     assert ANON not in trial.objects
 
@@ -328,8 +320,12 @@ def test_supervisao_preserva_reserva_cumulativa(trial: Trial, elapsed: int, expe
     result = trial.invoke("supervise")
     if expected:
         assert result.get("status") == "CLOSED", "supervision_capability_missing"
+        assert_configs_absent(trial)
         assert result.get("child_allowance_seconds") == expected, "supervision_capability_missing"
         assert trial.spawned
+        assert trial.waits
+        assert all(row[0] <= expected for row in trial.waits)
+        assert 0 < trial.clock - trial.waits[0][1] <= expected
     else:
         assert_held(trial, result)
 
@@ -339,7 +335,11 @@ def test_green_contabiliza_baseline_e_nao_reabre_reserva_no_restart(trial: Trial
     account.update(elapsed_seconds=599, phase_elapsed_seconds={"baseline": 400, "green": 199})
     first = trial.invoke("supervise")
     assert first.get("status") == "CLOSED", "cumulative_supervision_capability_missing"
+    assert_configs_absent(trial)
     assert first.get("child_allowance_seconds") == 1
+    assert trial.waits
+    assert all(row[0] <= 1 for row in trial.waits)
+    assert 0 < trial.clock - trial.waits[0][1] <= 1
     trial.clock = 1001.0
     second = trial.invoke("supervise")
     assert second.get("status") == "HELD"
@@ -442,6 +442,7 @@ def test_escrita_curta_nao_publica_evento_truncado(
     with io_fault(trial, monkeypatch, "short-write") as fault:
         result = trial.invoke()
     assert result.get("status") == "CLOSED", "short_write_recovery_capability_missing"
+    assert_configs_absent(trial)
     assert fault.hits > 0
     events = (trial.root / "supervisor/events.jsonl").read_text().splitlines()
     assert events
@@ -481,6 +482,7 @@ def test_para_grupo_inerte_antes_de_cleanup(
     trial.authority["process"]["stopped"] = False
     result = trial.invoke()
     assert result.get("status") == "CLOSED", "owned_group_stop_capability_missing"
+    assert_configs_absent(trial)
     assert inert_group["process"].poll() is not None
     assert result.get("process_stop", {}).get("group_empty") is True
 
