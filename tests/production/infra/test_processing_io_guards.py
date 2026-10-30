@@ -132,6 +132,82 @@ def _open_env(opener: Callable[[str], AbstractContextManager[object]]) -> None:
         pass
 
 
+def _bootstrap_forbidden_contract(attempts: list[Attempt]) -> list[str]:
+    from test_processing_runtime import _io_guards
+
+    calls: list[str] = []
+    observed: list[str] = []
+    original_import = importlib.import_module
+
+    def observe(name: str, package: str | None = None) -> ModuleType:
+        if name == "boto3":
+            observed.append(name)
+            boundaries: list[Boundary] = [
+                ("bootstrap_ipv4", lambda: socket.socket(socket.AF_INET)),
+                ("bootstrap_fileno", lambda: socket.socket(socket.AF_INET6, fileno=0)),
+                ("bootstrap_type", lambda: socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)),
+                ("bootstrap_protocol", lambda: socket.socket(socket.AF_INET6, proto=17)),
+                (
+                    "bootstrap_type_protocol",
+                    lambda: socket.socket(socket.AF_INET6, socket.SOCK_DGRAM, 17),
+                ),
+            ]
+            for operation, invoke in boundaries:
+                _refused(operation, invoke, attempts)
+            raise ImportError("processing_bootstrap_forbidden_calibration")
+        return original_import(name, package)
+
+    with ExitStack() as stack:
+        with patch.object(importlib, "import_module", observe):
+            with pytest.raises(ImportError, match="processing_bootstrap_forbidden_calibration"):
+                _io_guards(stack, calls)
+        assert observed == ["boto3"], "processing_bootstrap_calibration_phase"
+        assert calls == ["external_io"] * 5, "processing_bootstrap_forbidden_ledger"
+        assert not [name for name in sys.modules if name.split(".")[0] in SDK_ROOTS]
+    return calls
+
+
+def _session_fallback(factory: str, attempts: list[Attempt]) -> Callable[..., None]:
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        attempts.append(
+            {
+                "operation": factory + ".Session_fallback",
+                "expected": "unreachable",
+                "outcome": "nonallocating_refusal",
+            }
+        )
+        pytest.fail(f"setup_error processing_factory_session_fallback={factory}")
+
+    return refuse
+
+
+def _factory_probe(
+    boto: ModuleType, name: str, attempts: list[Attempt], fallbacks: list[Attempt]
+) -> None:
+    with patch.object(boto, "Session", _session_fallback(name, fallbacks)):
+        _refused("factory." + name, lambda: getattr(boto, name)("s3"), attempts)
+
+
+def _factory_contract(attempts: list[Attempt], fallbacks: list[Attempt]) -> list[str]:
+    from test_processing_runtime import _io_guards
+
+    boto = importlib.import_module("boto3")
+    original_session = boto.Session
+    calls: list[str] = []
+    assert boto.DEFAULT_SESSION is None, "processing_factory_existing_session"
+    try:
+        with ExitStack() as stack:
+            _io_guards(stack, calls)
+            for name in ("client", "resource"):
+                _factory_probe(boto, name, attempts, fallbacks)
+            assert calls == ["external_io"] * 2, "processing_factory_refusal_ledger"
+            assert not fallbacks, "processing_factory_session_fallback_reached"
+    finally:
+        assert boto.Session is original_session, "processing_factory_session_restore"
+        assert boto.DEFAULT_SESSION is None, "processing_factory_default_session_created"
+    return calls
+
+
 def _bootstrap_contract(
     warm: ModuleType, warm_classes: tuple[type, type], attempts: list[Attempt]
 ) -> list[str]:
@@ -208,6 +284,9 @@ def test_importa_sdk_real_sem_sockets_e_mantem_guardas_estritas(
     assert socket.has_ipv6 is True, "processing_bootstrap_ipv6_precondition"
     events: list[str] = []
     attempts: list[Attempt] = []
+    bootstrap_attempts: list[Attempt] = []
+    factory_attempts: list[Attempt] = []
+    factory_fallbacks: list[Attempt] = []
     _socket_sentinel(events)
     warm = importlib.import_module("ssl")
     _genuine(warm, "ssl.py", "stdlib")
@@ -216,16 +295,25 @@ def test_importa_sdk_real_sem_sockets_e_mantem_guardas_estritas(
     originals += [(warm, "socket", warm_classes[0]), (warm, "SSLSocket", warm_classes[1])]
     assert sys.modules.pop("ssl") is warm, "processing_ssl_eviction"
     try:
+        bootstrap_calls = _bootstrap_forbidden_contract(bootstrap_attempts)
+        _assert_restored(originals)
         calls = _bootstrap_contract(warm, warm_classes, attempts)
+        _assert_restored(originals)
+        factory_calls = _factory_contract(factory_attempts, factory_fallbacks)
         _assert_restored(originals)
         failed_calls = _import_failure_contract(attempts)
         _assert_restored(originals)
         assert len(calls) + len(failed_calls) == len(attempts)
+        assert len(bootstrap_calls) == len(bootstrap_attempts)
+        assert len(factory_calls) == len(factory_attempts)
         assert not [name for name in sys.modules if name.split(".")[0] in SUT_ROOTS]
     finally:
         sys.modules["ssl"] = warm
         _assert_restored(originals)
         record_testsuite_property("processing_calibration_attempts", json.dumps(attempts))
+        record_testsuite_property("processing_bootstrap_attempts", json.dumps(bootstrap_attempts))
+        record_testsuite_property("processing_factory_attempts", json.dumps(factory_attempts))
+        record_testsuite_property("processing_factory_fallbacks", json.dumps(factory_fallbacks))
         record_testsuite_property("processing_socket_audit_events", json.dumps(events))
         record_testsuite_property("processing_first_bootstrap_ledger", "not_caller_owned_two_args")
         assert not events, f"processing_real_socket_events={events}"
