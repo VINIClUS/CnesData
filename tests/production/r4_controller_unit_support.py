@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import select
 import signal
 import subprocess
 import sys
@@ -18,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 import r4_controller
+from processor_container_support import ENVIRONMENT, FIXED_FLAGS
 from processor_gate_unit_evidence import UNIT_IMAGE, UNIT_MARKER, UNIT_RUN, unit_evidence
 
 if TYPE_CHECKING:
@@ -27,18 +27,8 @@ CID, ANON = "a" * 64, "b" * 64
 BOOT, PID = "UNIT_FIXTURE_ONLY_BOOT", 42420001
 CREATED = "1970-01-01T00:00:01Z"
 CHILD = "import time; time.sleep(4)"
-PARENT = (
-    "import subprocess,sys,time\n"
-    f"child=subprocess.Popen([sys.executable,'-I','-B','-c',{CHILD!r}])\n"
-    "sys.stdout.write(str(child.pid)+'\\n');sys.stdout.flush()\n"
-    "try: time.sleep(4)\n"
-    "finally:\n child.terminate()\n child.wait(timeout=.5)\n"
-)
-REAL_POPEN, REAL_KILLPG, REAL_GETPGID = subprocess.Popen, os.killpg, os.getpgid
 REAL_READ, REAL_ITER = Path.read_text, Path.iterdir
 REAL_FSYNC, REAL_REPLACE, REAL_UNLINK, REAL_WRITE = os.fsync, os.replace, Path.unlink, os.write
-REAL_MONOTONIC, REAL_SLEEP = time.monotonic, time.sleep
-INERT_SESSIONS: list[int] = []
 
 
 def _write(path: Path, value: Any) -> str:
@@ -60,6 +50,8 @@ class Trial:
     volume_name: str = ANON
     spawned: list[list[str]] = field(default_factory=list)
     clock: float = 1000.0
+    waits: list[tuple[float, float, float]] = field(default_factory=list)
+    child_duration: float = 0.25
 
     def invoke(self, mode: str = "recover", supplied_hash: str | None = None) -> dict[str, Any]:
         _write(self.root / "runtime/ledger.json", self.ledger)
@@ -142,12 +134,19 @@ class Trial:
     def spawn(self, argv: list[str], **kwargs: Any) -> VirtualChild:
         worker = [sys.executable, "-I", "-B", r4_controller.__file__, "probe-worker"]
         worker += ["--authority", str(self.root / "authority.json")]
-        assert argv == self.authority["child"]["argv"] or argv == worker
+        assert argv == worker, "blocked_worker_required"
         assert kwargs.get("start_new_session") is True
         assert kwargs.get("env") == {"PATH": "/usr/bin:/bin"}
+        assert kwargs.get("stdin") == subprocess.PIPE
         self.spawned.append(argv)
         self.alive = True
         return VirtualChild(self)
+
+    def getpgid(self, pid: int) -> int:
+        assert pid == PID, "foreign_process_query"
+        if not self.alive:
+            raise ProcessLookupError(pid)
+        return PID
 
 
 class ReleasePipe(BytesIO):
@@ -156,9 +155,12 @@ class ReleasePipe(BytesIO):
         self.trial, self.released = trial, False
 
     def write(self, data: Any) -> int:
-        history = (self.trial.root / "supervisor/events.jsonl").read_text()
+        path = self.trial.root / "supervisor/events.jsonl"
+        history = path.read_text() if path.exists() else ""
         expected = {"pid": PID, "pgid": PID, "start_ticks": "7", "boot_id": BOOT}
-        assert any(json.loads(r).get("process_identity") == expected for r in history.splitlines())
+        assert any(
+            json.loads(r).get("process_identity") == expected for r in history.splitlines()
+        ), "worker_release_before_identity"
         self.released = True
         return super().write(data.encode() if isinstance(data, str) else data)
 
@@ -167,15 +169,30 @@ class VirtualChild:
     def __init__(self, trial: Trial) -> None:
         self.trial, self.pid, self.returncode = trial, PID, None
         self.stdin, self.stdout, self.stderr = ReleasePipe(trial), BytesIO(b"READY\n"), BytesIO()
+        account = trial.authority["accounting"]
+        elapsed = account["elapsed_seconds"] + trial.clock - account["last_monotonic"]
+        self.active_deadline = trial.clock + min(600, 900 - 300 - elapsed)
+        self.remaining = trial.child_duration
 
     def poll(self) -> int | None:
         return None if self.trial.alive else 0
 
     def wait(self, timeout: float | None = None) -> int:
         assert timeout is not None
-        assert 0 < timeout <= 600
+        assert timeout > 0
+        if not self.trial.alive:
+            self.returncode = 0
+            return 0
         assert self.stdin.released, "worker_without_release_handshake"
+        assert timeout <= self.active_deadline - self.trial.clock, "active_wait_exceeds_allowance"
+        consumed = min(timeout, self.remaining)
+        self.trial.waits.append((timeout, self.trial.clock, consumed))
+        self.trial.clock += consumed
+        self.remaining -= consumed
+        if self.remaining > 0:
+            raise subprocess.TimeoutExpired(self.trial.spawned[-1], timeout)
         self.trial.alive = False
+        self.returncode = 0
         return 0
 
 
@@ -205,6 +222,8 @@ def _inputs(root: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     config = runtime / "docker-config"
     config.mkdir()
     (config / "config.json").write_text("{}\n")
+    (root / "recovery-config").mkdir()
+    (root / "recovery-config/config.json").write_text("{}\n")
     (root / "supervisor").mkdir()
     name = f"cnes-r4-{UNIT_RUN}-green-c0"
     row = {
@@ -294,6 +313,8 @@ class ProcRouter:
                 assert path in {Path(f"/proc/{pid}/stat") for pid in self.owned}
                 return REAL_READ(path)
             assert path == Path(f"/proc/{PID}/stat")
+            if not self.trial.alive:
+                raise FileNotFoundError(path)
             return f"{PID} (unit-fixture-only) " + " ".join(
                 ["S", "1", str(PID), str(PID), *(["0"] * 15), "7"]
             )
@@ -302,8 +323,17 @@ class ProcRouter:
     def iterdir(self, path: Path) -> Iterator[Path]:
         if path == Path("/proc"):
             pids = self.owned if self.owned else ({PID: "7"} if self.trial.alive else {})
-            return iter(Path(f"/proc/{pid}") for pid in pids)
+            return iter(Path(f"/proc/{pid}") for pid in pids if self.present(pid))
         return REAL_ITER(path)
+
+    def present(self, pid: int) -> bool:
+        if not self.owned:
+            return self.trial.alive
+        try:
+            REAL_READ(Path(f"/proc/{pid}/stat"))
+        except FileNotFoundError:
+            return False
+        return True
 
 
 def _route_proc(router: ProcRouter, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -326,7 +356,7 @@ def trial(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Trial:
     monkeypatch.setattr(subprocess, "Popen", result.spawn)
     monkeypatch.setattr(os, "kill", _forbid)
     monkeypatch.setattr(os, "killpg", result.killpg)
-    monkeypatch.setattr(os, "getpgid", lambda pid: PID if pid == PID else _forbid(pid))
+    monkeypatch.setattr(os, "getpgid", result.getpgid)
     monkeypatch.setattr(time, "monotonic", lambda: result.clock)
     _route_proc(ProcRouter(result), monkeypatch)
     return result
@@ -338,107 +368,14 @@ def assert_held(trial: Trial, result: dict[str, Any]) -> None:
     assert trial.objects[ANON]["CreatedAt"] == CREATED
 
 
-def _identity(pid: int) -> str:
-    return REAL_READ(Path(f"/proc/{pid}/stat")).rsplit(")", 1)[1].split()[19]
-
-
-@dataclass
-class OwnedGroup:
-    process: Any
-    members: dict[int, str]
-
-    def signal(self, pgid: int, signum: int) -> None:
-        assert pgid == self.process.pid
-        assert signum in {signal.SIGINT, signal.SIGTERM, signal.SIGKILL}
-        live = []
-        for pid, ticks in self.members.items():
-            try:
-                assert _identity(pid) == ticks
-                assert REAL_GETPGID(pid) == pgid
-                live.append(pid)
-            except (ProcessLookupError, FileNotFoundError):
-                continue
-        if live:
-            REAL_KILLPG(pgid, signum)
-
-    def close(self, root: Path) -> None:
-        if len(self.members) == 1:
-            assert _identity(self.process.pid) == self.members[self.process.pid]
-            path = Path(f"/proc/{self.process.pid}/task/{self.process.pid}/children")
-            children = [int(pid) for pid in REAL_READ(path).split()]
-            assert len(children) <= 1
-            for pid in children:
-                assert REAL_GETPGID(pid) == self.process.pid
-                self.members[pid] = _identity(pid)
-        self.signal(self.process.pid, signal.SIGINT)
-        try:
-            self.process.wait(timeout=0.6)
-        except subprocess.TimeoutExpired:
-            self.signal(self.process.pid, signal.SIGKILL)
-            self.process.wait(timeout=0.3)
-        deadline = REAL_MONOTONIC() + 0.5
-        inventory = self.inventory()
-        while any(row["state"] not in {"absent", "Z"} for row in inventory):
-            assert REAL_MONOTONIC() < deadline, "inert_members_still_live"
-            self.signal(self.process.pid, signal.SIGKILL)
-            REAL_SLEEP(0.01)
-            inventory = self.inventory()
-        (root / "inert-cleanup.json").write_text(
-            json.dumps({"parent_reaped": True, "members": inventory})
-        )
-
-    def inventory(self) -> list[dict[str, Any]]:
-        rows = []
-        for pid, ticks in self.members.items():
-            try:
-                stat = REAL_READ(Path(f"/proc/{pid}/stat")).rsplit(")", 1)[1].split()
-                assert stat[19] == ticks, "inert_pid_replaced"
-                rows.append({"pid": pid, "start_ticks": ticks, "state": stat[0]})
-            except FileNotFoundError:
-                rows.append({"pid": pid, "start_ticks": ticks, "state": "absent"})
-        return rows
-
-
-@pytest.fixture
-def inert_group(trial: Trial, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
-    assert len(INERT_SESSIONS) < 2, "inert_session_budget_exhausted"
-    process = REAL_POPEN(
-        [sys.executable, "-I", "-B", "-c", PARENT],
-        start_new_session=True,
-        env={"PATH": "/usr/bin:/bin"},
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        text=True,
+def assert_configs_absent(trial: Trial) -> None:
+    paths = (
+        Path(trial.ledger["docker_config"]["path"]),
+        Path(trial.authority["paths"]["recovery_config"]),
     )
-    INERT_SESSIONS.append(process.pid)
-    owner = OwnedGroup(process, {process.pid: _identity(process.pid)})
-    try:
-        assert process.stdout is not None
-        assert select.select([process.stdout], [], [], 1)[0], "inert_child_handshake_timeout"
-        child = int(process.stdout.readline())
-        assert REAL_GETPGID(child) == process.pid
-        owner.members[child] = _identity(child)
-    except BaseException:
-        owner.close(trial.root)
-        raise
-    group = {
-        "pid": process.pid,
-        "pgid": REAL_GETPGID(process.pid),
-        "start_ticks": owner.members[process.pid],
-        "boot_id": REAL_READ(Path("/proc/sys/kernel/random/boot_id")).strip(),
-    }
-    monkeypatch.setattr(os, "killpg", owner.signal)
-    monkeypatch.setattr(
-        os, "getpgid", lambda pid: REAL_GETPGID(pid) if pid in owner.members else _forbid(pid)
-    )
-    _route_proc(ProcRouter(trial, owner.members), monkeypatch)
-    monkeypatch.setattr(os, "kill", _forbid)
-    monkeypatch.setattr(subprocess, "Popen", _forbid)
-    try:
-        yield {**group, "process": process, "members": owner.members}
-    finally:
-        owner.close(trial.root)
+    for path in paths:
+        assert not path.exists(), f"config_still_present={path}"
+        assert not path.is_symlink(), f"config_still_present={path}"
 
 
 @dataclass
@@ -498,3 +435,25 @@ def io_fault(
         patch.setattr(Path, "unlink", lambda path, **kw: fault.unlink(path, **kw))
         patch.setattr(os, "write", fault.write)
         yield fault
+
+
+def _argv(trial: Trial, arguments: list[str]) -> list[str]:
+    prefix = ["/usr/bin/docker", "--config", str(trial.root / "runtime/docker-config")]
+    return [*prefix, "--context", "default", *arguments]
+
+
+def _create_intent(trial: Trial) -> dict[str, Any]:
+    row = trial.ledger["containers"][0]
+    arguments = ["create", "--name", row["name"], "--cidfile", row["cidfile"], *FIXED_FLAGS]
+    arguments += ["--label", f"io.cnesdata.r4.run={UNIT_RUN}", "--label"]
+    arguments += ["io.cnesdata.r4.phase=green", "--read-only"]
+    for key, value in {**ENVIRONMENT, "CNES_R4_RUN_TOKEN": UNIT_RUN}.items():
+        arguments.extend(["--env", f"{key}={value}"])
+    probe = Path(__file__).with_name("processor_container_probe.py").read_text()
+    arguments.extend([UNIT_IMAGE, "-I", "-B", "-c", probe])
+    reply = {"argv": _argv(trial, arguments), "code": 0, "stdout": CID + "\n", "stderr": ""}
+    journal = [{"event": "started", "argv": reply["argv"]}, {"event": "finished", **reply}]
+    (trial.root / "runtime/docker-commands.jsonl").write_text(
+        "".join(json.dumps(event) + "\n" for event in journal)
+    )
+    return reply
