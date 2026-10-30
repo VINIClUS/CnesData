@@ -1,21 +1,18 @@
 """Ambiente e argv nativos chegam aos seletores e settings públicos reais."""
 
-import builtins
 import importlib
-import io
 import json
 import os
-import socket
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
 
 import pytest
+from _processing_io_guards import _io_guards
 from _processing_native import NativePlans, Node, Tofu, _managed_resources
 from test_processing_security import COMMANDS, MODES, _record, _witnesses
 
@@ -176,75 +173,16 @@ def _origins(binding: Node) -> Node:
     return observed
 
 
-def _denied(calls: list[str]) -> Callable[..., Any]:
-    def deny(*_args: Any, **_kwargs: Any) -> Any:
-        calls.append("external_io")
-        pytest.fail("setup_error processing_import_external_io")
-
-    return deny
-
-
-def _guard_open(original: Callable[..., Any], calls: list[str]) -> Callable[..., Any]:
-    def guarded(file: Any, *args: Any, **kwargs: Any) -> Any:
-        if isinstance(file, (str, os.PathLike)) and Path(file).name.startswith(".env"):
-            calls.append("dotenv_file")
-            pytest.fail("setup_error processing_import_dotenv_file")
-        return original(file, *args, **kwargs)
-
-    return guarded
-
-
-def _io_guards(stack: ExitStack, calls: list[str]) -> None:
-    deny = _denied(calls)
-    for name in (
-        "create_connection",
-        "getaddrinfo",
-        "gethostbyname",
-        "gethostbyname_ex",
-        "gethostbyaddr",
-        "getnameinfo",
-    ):
-        stack.enter_context(patch.object(socket, name, deny))
-    for name in ("connect", "connect_ex", "sendto", "sendmsg"):
-        stack.enter_context(patch.object(socket.socket, name, deny))
-    blocked = type("ProcessingBlockedSocket", (socket.socket,), {"__new__": staticmethod(deny)})
-    for name in ("socket", "SocketType"):
-        stack.enter_context(patch.object(socket, name, blocked))
-    stack.enter_context(patch.object(builtins, "open", _guard_open(builtins.open, calls)))
-    stack.enter_context(patch.object(io, "open", _guard_open(io.open, calls)))
-    boto = importlib.import_module("boto3")
-    if boto.DEFAULT_SESSION is not None:
-        pytest.fail("setup_error processing_existing_default_session")
-    botocore_session = importlib.import_module("botocore.session")
-    botocore_client = importlib.import_module("botocore.client")
-    dotenv = importlib.import_module("dotenv")
-    dotenv_main = importlib.import_module("dotenv.main")
-    for owner in (boto.session.Session, botocore_session.Session):
-        stack.enter_context(patch.object(owner, "__init__", deny))
-    for owner, name in (
-        (boto, "client"),
-        (boto, "resource"),
-        (boto.session.Session, "client"),
-        (boto.session.Session, "resource"),
-        (botocore_session.Session, "create_client"),
-        (botocore_client.BaseClient, "_make_api_call"),
-        (dotenv_main.DotEnv, "__init__"),
-    ):
-        stack.enter_context(patch.object(owner, name, deny))
-    for module in (dotenv, dotenv_main):
-        for name in ("load_dotenv", "dotenv_values", "find_dotenv"):
-            stack.enter_context(patch.object(module, name, deny))
-
-
 @contextmanager
 def _pure_apis(context: Tofu, label: str) -> Iterator[Node]:
     binding, calls = _bindings(), []
+    bootstrap: list[dict[str, object]] = []
     _origins(binding)
     old_path = sys.path[:]
     try:
         sys.path[:0] = binding["roots"]
         with ExitStack() as stack:
-            _io_guards(stack, calls)
+            _io_guards(stack, calls, bootstrap)
             selector = importlib.import_module("data_processor.aws_entrypoint")
             settings = importlib.import_module("cnes_infra.aws.processor_settings")
             api = {
@@ -267,7 +205,9 @@ def _pure_apis(context: Tofu, label: str) -> Iterator[Node]:
             origins = _origins(binding)
             assert not calls, "setup_error processing_external_calls"
             _record(
-                context, f"runtime-imports-{label}", [{"origins": origins, "external_calls": calls}]
+                context,
+                f"runtime-imports-{label}",
+                [{"origins": origins, "external_calls": calls, "bootstrap_refusals": bootstrap}],
             )
     except ImportError as error:
         pytest.fail(f"setup_error processing_import={error}")
