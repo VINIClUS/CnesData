@@ -70,6 +70,24 @@ def _journal(path: Path, code: int, streams: tuple[str, str]) -> None:
             id="diagnostico-misto",
         ),
         pytest.param(("container", 2, "[]\n", "Error: No such container: owned"), id="rc2"),
+        pytest.param(
+            (
+                "container",
+                1,
+                '[{"Name":"owned","Labels":{"io.cnesdata.r4.run":"example"}}]',
+                "Error: No such container: owned",
+            ),
+            id="container-ausente-com-objeto",
+        ),
+        pytest.param(
+            (
+                "volume",
+                1,
+                '[{"Name":"owned","Labels":{"io.cnesdata.r4.run":"example"}}]',
+                "Error: No such volume: owned",
+            ),
+            id="volume-ausente-com-objeto",
+        ),
     ],
 )
 def test_inspect_rejeita_incerteza_sem_declarar_ausencia(transport: Harness, reply: Reply) -> None:
