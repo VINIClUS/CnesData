@@ -37,3 +37,17 @@ module "network" {
     "use2-az1" = "10.42.0.0/26"
   }
 }
+
+resource "aws_cloudwatch_log_group" "processor" {
+  name              = "/ecs/${local.name_prefix}-processor"
+  retention_in_days = 7
+}
+
+module "runtime_iam" {
+  source = "../../modules/runtime-iam"
+
+  name_prefix    = local.name_prefix
+  account_id     = var.shared_outputs.account_id
+  repository_arn = module.processor_registry.repository_arn
+  log_group_arn  = aws_cloudwatch_log_group.processor.arn
+}
