@@ -8,7 +8,9 @@ from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from dataclasses import asdict
 from hashlib import sha256
+from importlib.machinery import ModuleSpec, NamespaceLoader
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
@@ -152,13 +154,80 @@ def _bindings() -> Node:
     return binding
 
 
+def _namespace_spec(name: str, module: ModuleType) -> ModuleSpec:
+    spec = module.__spec__
+    if (
+        not isinstance(spec, ModuleSpec)
+        or not isinstance(spec.loader, NamespaceLoader)
+        or module.__loader__ is not spec.loader
+        or module.__name__ != name
+        or spec.name != name
+        or module.__package__ != name
+        or spec.origin is not None
+        or spec.has_location is not False
+    ):
+        pytest.fail(f"setup_error processing_foreign_module={name} origin=None")
+    return spec
+
+
+def _namespace_paths(name: str, module: ModuleType, spec: ModuleSpec) -> list[Any]:
+    locations = spec.submodule_search_locations
+    if locations is None:
+        pytest.fail(f"setup_error processing_foreign_package={name}")
+    try:
+        paths = list(getattr(module, "__path__", ()))
+        search = list(locations)
+    except TypeError:
+        pytest.fail(f"setup_error processing_foreign_package={name}")
+    if paths != search:
+        pytest.fail(f"setup_error processing_foreign_module={name} origin=None")
+    return paths
+
+
+def _namespace_origin(binding: Node, name: str, module: ModuleType, root: Path) -> Node:
+    spec = _namespace_spec(name, module)
+    paths = _namespace_paths(name, module, spec)
+    directory = root.joinpath(*name.split(".")).resolve()
+    try:
+        invalid = (
+            len(paths) != 1
+            or not isinstance(paths[0], str)
+            or not Path(paths[0]).is_absolute()
+            or Path(paths[0]).resolve() != directory
+            or not Path(paths[0]).is_dir()
+            or (directory / "__init__.py").exists()
+        )
+    except (OSError, ValueError):
+        invalid = True
+    if invalid:
+        pytest.fail(f"setup_error processing_foreign_package={name}")
+    files = {
+        file: digest
+        for file, digest in binding["files"].items()
+        if Path(file).suffix == ".py" and Path(file).resolve().is_relative_to(directory)
+    }
+    if not files:
+        pytest.fail(f"setup_error processing_foreign_package={name}")
+    return {
+        "file": None,
+        "sha256": None,
+        "kind": "namespace",
+        "package": [str(directory)],
+        "bound_files": files,
+    }
+
+
 def _origins(binding: Node) -> Node:
     observed = {}
     for name, module in tuple(sys.modules.items()):
         if name.split(".")[0] not in NAMESPACES or module is None:
             continue
         file = getattr(module, "__file__", None)
-        if file is None or str(Path(file).resolve()) not in binding["files"]:
+        if file is None:
+            root = Path(binding["roots"][NAMESPACES.index(name.split(".")[0])]).resolve()
+            observed[name] = _namespace_origin(binding, name, module, root)
+            continue
+        if str(Path(file).resolve()) not in binding["files"]:
             pytest.fail(f"setup_error processing_foreign_module={name} origin={file}")
         digest = sha256(Path(file).read_bytes()).hexdigest()
         if digest != binding["files"][str(Path(file).resolve())]:
