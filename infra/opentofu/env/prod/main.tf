@@ -55,5 +55,9 @@ module "runtime_iam" {
 module "processing" {
   source = "../../modules/processing"
 
-  image_digest = var.image_digest
+  image_digest       = var.image_digest
+  name_prefix        = local.name_prefix
+  repository_uri     = module.processor_registry.repository_uri
+  task_role_arns     = module.runtime_iam.task_role_arns
+  execution_role_arn = module.runtime_iam.execution_role_arn
 }
