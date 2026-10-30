@@ -9,6 +9,7 @@ from re import sub
 from typing import Any, NamedTuple, cast
 
 import pytest
+from _processing_digest import INVALID_DIGESTS, assert_digest_rejected
 
 type Node = dict[str, Any]
 type Tofu = tuple[str, dict[str, str]]
@@ -452,3 +453,27 @@ def test_outro_digest_altera_imagem_dos_tres_modos(
         assert first[mode][0] == other[mode][0], f"processing_family_changed mode={mode}"
         assert first[mode][1] != other[mode][1], f"processing_digest_not_consumed mode={mode}"
         assert first[mode][2:] == other[mode][2:], f"processing_roles_changed mode={mode}"
+
+
+@pytest.mark.parametrize("case", INVALID_DIGESTS, ids=[case[0] for case in INVALID_DIGESTS])
+def test_image_uri_exige_digest(
+    processing_native: NativePlans, tofu_context: Tofu, prod_root: Path, case: tuple[str, str]
+) -> None:
+    evidence = Path(tofu_context[1]["TF_DATA_DIR"])
+    identities = json.loads((evidence / "processing-identity-overrides.json").read_text())
+    shared = {
+        "shared_outputs": processing_native.plans[ROOT_RUN]["variables"]["shared_outputs"]["value"]
+    }
+    name = "digest_" + case[0].replace("-", "_")
+    label = "processing-" + name
+    suite = _suite(shared, {name: {"image_digest": case[1]}}) + _override_hcl(identities)
+    directory = prod_root / ".terraform/processing-digest-tests"
+    directory.mkdir(exist_ok=False)
+    try:
+        (directory / "digest.tftest.hcl").write_text(suite, encoding="utf-8")
+        (evidence / f"{label}.tftest.hcl").write_text(suite, encoding="utf-8")
+        arguments = (*PLAN_ARGUMENTS[:-1], "-test-directory=.terraform/processing-digest-tests")
+        result = _native_result(tofu_context, prod_root, arguments, label)
+        assert_digest_rejected(result, (prod_root, processing_native.configuration), case)
+    finally:
+        shutil.rmtree(directory)
