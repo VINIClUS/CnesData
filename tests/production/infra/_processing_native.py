@@ -5,12 +5,20 @@ import shutil
 import subprocess
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
-from re import sub
-from typing import Any, NamedTuple, cast
+from typing import NamedTuple, cast
 
 import pytest
+from _processing_identities import (  # noqa: F401
+    Node,
+    _computed_fields,
+    _configuration_address,
+    _configuration_resources,
+    _network_identity,
+    _repository_identity,
+    _role_identity,
+    _task_identity,
+)
 
-type Node = dict[str, Any]
 type Tofu = tuple[str, dict[str, str]]
 type Artifacts = dict[str, dict[str, object]]
 type Plans = dict[str, Node]
@@ -106,17 +114,6 @@ def _managed_resources(plan: Node, kind: str) -> list[Node]:
     ]
 
 
-def _configuration_address(address: str) -> str:
-    return sub(r'\[(?:\d+|"(?:[^"\\]|\\.)*")\]', "", address)
-
-
-def _configuration_resources(module: Node, prefix: str = "") -> Iterator[tuple[str, Node]]:
-    for resource in module.get("resources", []):
-        yield f"{prefix}{resource['address']}", resource
-    for name, call in module.get("module_calls", {}).items():
-        yield from _configuration_resources(call["module"], f"{prefix}module.{name}.")
-
-
 def _module_names(configuration: Node, root: Path, source: str) -> list[str]:
     target = (root / source).resolve()
     return [
@@ -136,73 +133,6 @@ def _module_resources(plan: Node, configuration: Node, root: Path, source: str) 
     ]
 
 
-def _computed_fields(resource: Node, configuration: Node, schema: Node, fields: set[str]) -> Node:
-    configured = dict(_configuration_resources(configuration["root_module"]))[
-        _configuration_address(resource["address"])
-    ]
-    attributes = schema["provider_schemas"][resource["provider_name"]]["resource_schemas"][
-        resource["type"]
-    ]["block"]["attributes"]
-    if fields & configured.get("expressions", {}).keys():
-        pytest.fail(f"setup_error computed_field_configured={resource['address']}")
-    if not all(attributes[field].get("computed") is True for field in fields):
-        pytest.fail(f"setup_error field_not_computed={resource['address']}")
-    return configured
-
-
-def _role_identity(resource: Node, configuration: Node, schema: Node, account: str) -> Node:
-    configured = _computed_fields(resource, configuration, schema, {"arn", "id"})
-    expressions, values = configured.get("expressions", {}), resource["change"]["after"]
-    name, path = values.get("name"), values.get("path")
-    if "name" not in expressions or not isinstance(name, str) or not name:
-        pytest.fail(f"setup_error iam_identity_name={resource['address']}")
-    if path is None and "path" not in expressions:
-        path = "/"
-    if not isinstance(path, str) or not path.startswith("/") or not path.endswith("/"):
-        pytest.fail(f"setup_error iam_identity_path={resource['address']}")
-    return {
-        "address": resource["address"],
-        "fields": {
-            "arn": {
-                "value": f"arn:aws:iam::{account}:role{path}{name}",
-                "source": {"account_id": account, "name": name, "path": path},
-            },
-            "id": {"value": name, "source": {"name": name}},
-        },
-        "configured_expressions": expressions,
-        "provider": resource["provider_name"],
-        "type": resource["type"],
-    }
-
-
-def _repository_identity(resource: Node, configuration: Node, schema: Node, account: str) -> Node:
-    configured = _computed_fields(resource, configuration, schema, {"repository_url"})
-    provider = configuration["provider_config"][configured["provider_config_key"]]
-    region = provider["expressions"]["region"].get("constant_value")
-    name = resource["change"]["after"].get("name")
-    if (
-        provider["name"] != "aws"
-        or provider.get("alias")
-        or region != "us-east-2"
-        or "name" not in configured["expressions"]
-        or not isinstance(name, str)
-        or not name
-    ):
-        pytest.fail(f"setup_error repository_identity={resource['address']}")
-    return {
-        "address": resource["address"],
-        "fields": {
-            "repository_url": {
-                "value": f"{account}.dkr.ecr.{region}.amazonaws.com/{name}",
-                "source": {"account_id": account, "region": region, "name": name},
-            }
-        },
-        "configured_expressions": configured["expressions"],
-        "provider": resource["provider_name"],
-        "type": resource["type"],
-    }
-
-
 def _identity_overrides(plan: Node, configuration: Node, schema: Node, root: Path) -> list[Node]:
     account = plan["variables"]["shared_outputs"]["value"]["account_id"]
     roles = [
@@ -217,9 +147,25 @@ def _identity_overrides(plan: Node, configuration: Node, schema: Node, root: Pat
     ]
     if len(roles) != 4 or len(repositories) != 1:
         pytest.fail(f"setup_error identity_producers roles={len(roles)} repos={len(repositories)}")
-    return [_role_identity(role, configuration, schema, account) for role in roles] + [
-        _repository_identity(repositories[0], configuration, schema, account)
+    network = [
+        r
+        for r in _module_resources(plan, configuration, root, "../../modules/network")
+        if r["type"] in {"aws_security_group", "aws_subnet"}
     ]
+    if sum(r["type"] == "aws_security_group" for r in network) != 1 or not any(
+        r["type"] == "aws_subnet" for r in network
+    ):
+        pytest.fail("setup_error network_identity_producers")
+    network_identities = [
+        _network_identity(resource, configuration, schema, account) for resource in network
+    ]
+    if len({item["fields"]["id"]["value"] for item in network_identities}) != len(network):
+        pytest.fail("setup_error network_identity_alias")
+    return (
+        [_role_identity(role, configuration, schema, account) for role in roles]
+        + [_repository_identity(repositories[0], configuration, schema, account)]
+        + network_identities
+    )
 
 
 def _override_hcl(identities: list[Node]) -> str:
@@ -291,58 +237,6 @@ def _discovered_identities(
         json.dumps(identities, indent=2) + "\n", encoding="utf-8"
     )
     return identities
-
-
-def _task_identity(
-    resource: Node, configuration: Node, schema: Node, seed: tuple[str, int]
-) -> Node:
-    fields = {"arn", "arn_without_revision", "revision"}
-    configured = _computed_fields(resource, configuration, schema, fields)
-    attributes = schema["provider_schemas"][resource["provider_name"]]["resource_schemas"][
-        resource["type"]
-    ]["block"]["attributes"]
-    if {field: attributes[field]["type"] for field in fields} != {
-        "arn": "string",
-        "arn_without_revision": "string",
-        "revision": "number",
-    }:
-        pytest.fail("setup_error task_identity_schema_types")
-    provider = configuration["provider_config"][configured["provider_config_key"]]
-    region = provider["expressions"]["region"].get("constant_value")
-    values = resource["change"]["after"]
-    family = values.get("family")
-    if (
-        provider["name"] != "aws"
-        or provider.get("alias")
-        or region != "us-east-2"
-        or "family" not in configured.get("expressions", {})
-        or not isinstance(family, str)
-        or not family
-    ):
-        pytest.fail(f"setup_error task_identity_family_provider={resource['address']}")
-    account, revision = seed
-    base = f"arn:aws:ecs:{region}:{account}:task-definition/{family}"
-    observed = {"arn": f"{base}:{revision}", "arn_without_revision": base, "revision": revision}
-    return {
-        "address": resource["address"],
-        "mode_index": resource.get("index"),
-        "fields": {
-            field: {
-                "value": value,
-                "source": {
-                    "account_id": account,
-                    "region": region,
-                    "family": family,
-                    "controlled_revision_seed": revision,
-                    "original_computed_value": values.get(field),
-                },
-            }
-            for field, value in observed.items()
-        },
-        "configured_expressions": configured.get("expressions", {}),
-        "provider": resource["provider_name"],
-        "type": resource["type"],
-    }
 
 
 def _task_identities(
