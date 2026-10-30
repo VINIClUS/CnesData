@@ -58,20 +58,40 @@ def _successful_plan(result: subprocess.CompletedProcess[str]) -> Node:
     return cast("Node", plan)
 
 
-def _iam_identity_overrides(account_id: str) -> str:
-    identities = {
-        "execution": "execution",
-        'task["unit"]': "unit",
-        'task["recovery"]': "recovery",
-        'task["audit"]': "audit",
-    }
-    return "\n".join(
-        f"override_resource {{\n  target = module.runtime_iam.aws_iam_role.{target}\n"
-        f'  values = {{\n    arn = "arn:aws:iam::{account_id}:role/'
-        f'{PRODUCT_NAMESPACE}-processor-{mode}"\n'
-        f'    id = "{PRODUCT_NAMESPACE}-processor-{mode}"\n  }}\n}}\n'
-        for target, mode in identities.items()
+def _iam_identity_overrides(plan: Node, configuration: Node, account_id: str) -> str:
+    overrides = []
+    for role in _managed_resources(plan, "aws_iam_role"):
+        if not _configuration_address(role["address"]).startswith("module.runtime_iam."):
+            continue
+        expressions = _configured(role, configuration).get("expressions", {})
+        values = role["change"]["after"]
+        name, path = values.get("name"), values.get("path")
+        if "name" not in expressions or not isinstance(name, str) or not name:
+            pytest.fail(f"setup_error iam_identity_name={role['address']}")
+        if {"arn", "id"} & expressions.keys():
+            pytest.fail(f"setup_error iam_identity_configured={role['address']}")
+        if path is None and "path" not in expressions:
+            path = "/"
+        if not isinstance(path, str) or not path.startswith("/") or not path.endswith("/"):
+            pytest.fail(f"setup_error iam_identity_path={role['address']}")
+        identity = {"arn": f"arn:aws:iam::{account_id}:role{path}{name}", "id": name}
+        overrides.append(
+            f"override_resource {{\n  target = {role['address']}\n"
+            f"  values = {json.dumps(identity)}\n}}\n"
+        )
+    return "\n".join(overrides)
+
+
+def _identity_discovery(tofu: Tofu, root: Path, arguments: Sequence[str], suite: str) -> Node:
+    plan = _successful_plan(_native_result(tofu, root, arguments))
+    evidence = Path(tofu[1]["TF_DATA_DIR"])
+    for suffix in ("stdout", "stderr", "command.json"):
+        (evidence / f"registry-native.{suffix}").rename(evidence / f"registry-discovery.{suffix}")
+    (evidence / "registry-discovery.tftest.hcl").write_text(suite, encoding="utf-8")
+    (evidence / "registry-discovery.plan.json").write_text(
+        json.dumps(plan, indent=2) + "\n", encoding="utf-8"
     )
+    return plan
 
 
 @pytest.fixture(scope="module")
@@ -86,7 +106,6 @@ def registry_plan(
     inputs = json.dumps(valid_shared_outputs, separators=(",", ":"))
     suite = (
         MOCK_PROVIDERS
-        + _iam_identity_overrides(str(valid_shared_outputs["account_id"]))
         + f'\nrun "{ROOT_RUN}" {{\n  command = plan\n'
         + f"  variables {{\n    shared_outputs = {inputs}\n  }}\n}}\n"
     )
@@ -99,13 +118,19 @@ def registry_plan(
             "-verbose",
             "-test-directory=.terraform/registry-tests",
         )
+        configuration = cast("Node", tofu_artifacts["configuration"])
+        discovery = _identity_discovery(tofu_context, prod_root, arguments, suite)
+        suite += _iam_identity_overrides(
+            discovery, configuration, str(valid_shared_outputs["account_id"])
+        )
+        (directory / "registry.tftest.hcl").write_text(suite, encoding="utf-8")
         result = _native_result(tofu_context, prod_root, arguments)
         plan = _successful_plan(result)
         evidence = Path(tofu_context[1]["TF_DATA_DIR"])
+        (evidence / "registry-normalized.tftest.hcl").write_text(suite, encoding="utf-8")
         (evidence / "registry-native.plan.json").write_text(
             json.dumps(plan, indent=2) + "\n", encoding="utf-8"
         )
-        configuration = cast("Node", tofu_artifacts["configuration"])
         (evidence / "registry-native.config.json").write_text(
             json.dumps(configuration, indent=2) + "\n", encoding="utf-8"
         )
