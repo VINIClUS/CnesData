@@ -16,6 +16,8 @@ resource "aws_ecs_task_definition" "processor" {
   memory                   = "512"
   execution_role_arn       = var.execution_role_arn
   task_role_arn            = var.task_role_arns[each.key]
+  skip_destroy             = true
+  track_latest             = false
 
   runtime_platform {
     cpu_architecture        = "X86_64"
