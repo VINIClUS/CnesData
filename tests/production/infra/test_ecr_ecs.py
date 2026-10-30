@@ -58,6 +58,22 @@ def _successful_plan(result: subprocess.CompletedProcess[str]) -> Node:
     return cast("Node", plan)
 
 
+def _iam_identity_overrides(account_id: str) -> str:
+    identities = {
+        "execution": "execution",
+        'task["unit"]': "unit",
+        'task["recovery"]': "recovery",
+        'task["audit"]': "audit",
+    }
+    return "\n".join(
+        f"override_resource {{\n  target = module.runtime_iam.aws_iam_role.{target}\n"
+        f'  values = {{\n    arn = "arn:aws:iam::{account_id}:role/'
+        f'{PRODUCT_NAMESPACE}-processor-{mode}"\n'
+        f'    id = "{PRODUCT_NAMESPACE}-processor-{mode}"\n  }}\n}}\n'
+        for target, mode in identities.items()
+    )
+
+
 @pytest.fixture(scope="module")
 def registry_plan(
     tofu_context: Tofu,
@@ -70,6 +86,7 @@ def registry_plan(
     inputs = json.dumps(valid_shared_outputs, separators=(",", ":"))
     suite = (
         MOCK_PROVIDERS
+        + _iam_identity_overrides(str(valid_shared_outputs["account_id"]))
         + f'\nrun "{ROOT_RUN}" {{\n  command = plan\n'
         + f"  variables {{\n    shared_outputs = {inputs}\n  }}\n}}\n"
     )
