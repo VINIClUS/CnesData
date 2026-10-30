@@ -236,14 +236,15 @@ class Gate:
 
     def inspect(self, name: str, kind: str = "container", cleanup: bool = False) -> dict[str, Any]:
         """Lê somente o recurso exato, sem seleção por recência."""
-        if cleanup:
-            try:
-                return self.transport.inspect(name, kind, 5)
-            except RuntimeError:
-                self.failed = True
-                raise
-        output = self.command([kind, "inspect", name], cleanup=cleanup)
-        return json.loads(output)[0] if output.strip() not in {"", "[]"} else {}
+        remaining = min(self.limit, self.active_deadline or self.limit) - time.monotonic()
+        require(cleanup or remaining > 0, "gate_deadline")
+        try:
+            observed = self.transport.inspect(name, kind, 5 if cleanup else min(30, remaining))
+            require(cleanup or observed, "docker_exit_1")
+            return observed
+        except RuntimeError:
+            self.failed = True
+            raise
 
     def volume(self) -> str:
         """Cria volume nomeado com registro prévio e rótulos exclusivos."""
