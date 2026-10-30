@@ -11,9 +11,12 @@ import subprocess
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from processor_container_evidence import digest, evidence, require
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 PATHS = ("/tmp", "/logs", "/data")  # noqa: S108
 IMAGE_FORMAT = (
@@ -56,6 +59,62 @@ ENVIRONMENT = {
 }
 
 
+class DockerTransport:
+    """Executa a fronteira subprocess e mantém journal independente do bootstrap."""
+
+    def __init__(
+        self, config: Path, journal: Path, recorder: Callable[[dict[str, Any]], None] | None = None
+    ) -> None:
+        self.config, self.journal, self.recorder = config, journal, recorder
+
+    def _publish(self, row: dict[str, Any], event: str) -> None:
+        with self.journal.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps({"event": event, **row}) + "\n")
+        if self.recorder is not None:
+            self.recorder(row)
+
+    def _execute(self, arguments: list[str], timeout: float) -> dict[str, Any]:
+        row: dict[str, Any] = {
+            "argv": [
+                "/usr/bin/docker",
+                "--config",
+                str(self.config),
+                "--context",
+                "default",
+                *arguments,
+            ]
+        }
+        self._publish(row, "started")
+        try:
+            result = subprocess.run(  # noqa: S603
+                row["argv"],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                env={"PATH": "/usr/bin:/bin"},
+            )
+            row.update(code=result.returncode, stdout=result.stdout, stderr=result.stderr)
+        except (subprocess.TimeoutExpired, OSError) as error:
+            row["error"] = repr(error)
+            raise RuntimeError("setup_error reason=docker_command") from error
+        finally:
+            self._publish(row, "finished")
+        return row
+
+    def command(self, arguments: list[str], timeout: float, cleanup: bool = False) -> str:
+        """Executa comando com classificação atual preservada para o RED."""
+        row = self._execute(arguments, timeout)
+        missing = cleanup and "no such" in row["stderr"].lower()
+        require(row["code"] == 0 or missing, f"docker_exit_{row['code']}")
+        return row["stdout"]
+
+    def inspect(self, name: str, kind: str, timeout: float) -> dict[str, Any]:
+        """Lê recurso exato com a classificação anterior à correção."""
+        output = self.command([kind, "inspect", name], timeout, cleanup=True)
+        return json.loads(output)[0] if output.strip() not in {"", "[]"} else {}
+
+
 class Gate:
     """Possui recursos e evidências de uma execução serial explicitamente liberada."""
 
@@ -72,6 +131,9 @@ class Gate:
         (self.config / "config.json").write_text("{}\n")
         self.limit = time.monotonic() + 900
         self.state: dict[str, Any] = {"containers": [], "volumes": {}, "commands": []}
+        self.transport = DockerTransport(
+            self.config, self.output / "docker-commands.jsonl", self._record_command
+        )
         self.failed = False
         self.active_deadline: float | None = None
         self.first: dict[str, Any] | None = None
@@ -136,42 +198,25 @@ class Gate:
             min(self.limit, deadline or self.active_deadline or self.limit) - time.monotonic()
         )
         require(cleanup or remaining > 0, "gate_deadline")
-        row: dict[str, Any] = {
-            "argv": [
-                "/usr/bin/docker",
-                "--config",
-                str(self.config),
-                "--context",
-                "default",
-                *arguments,
-            ]
-        }
-        self.state["commands"].append(row)
-        self.save()
         try:
-            result = subprocess.run(  # noqa: S603
-                row["argv"],
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=5 if cleanup else min(30, remaining),
-                env={"PATH": "/usr/bin:/bin"},
-            )
-            row.update(code=result.returncode, stdout=result.stdout, stderr=result.stderr)
-        except (subprocess.TimeoutExpired, OSError) as error:
+            return self.transport.command(arguments, 5 if cleanup else min(30, remaining), cleanup)
+        except RuntimeError:
             self.failed = True
-            row["error"] = repr(error)
-            raise RuntimeError("setup_error reason=docker_command") from error
-        finally:
-            self.save()
-        missing = cleanup and "no such" in result.stderr.lower()
-        if result.returncode != 0 and not missing:
-            self.failed = True
-        require(result.returncode == 0 or missing, f"docker_exit_{result.returncode}")
-        return result.stdout
+            raise
+
+    def _record_command(self, row: dict[str, Any]) -> None:
+        if not self.state["commands"] or self.state["commands"][-1] is not row:
+            self.state["commands"].append(row)
+        self.save()
 
     def inspect(self, name: str, kind: str = "container", cleanup: bool = False) -> dict[str, Any]:
         """Lê somente o recurso exato, sem seleção por recência."""
+        if cleanup:
+            try:
+                return self.transport.inspect(name, kind, 5)
+            except RuntimeError:
+                self.failed = True
+                raise
         output = self.command([kind, "inspect", name], cleanup=cleanup)
         return json.loads(output)[0] if output.strip() not in {"", "[]"} else {}
 
