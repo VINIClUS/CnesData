@@ -245,6 +245,31 @@ def _runtime_identities(plan: Node, configuration: Node, root: Path) -> tuple[No
     return execution[0], tasks
 
 
+def _assert_trust_conditions(conditions: Node, account: str) -> None:
+    allowed = {
+        "StringEquals": {"aws:SourceAccount"},
+        "ArnLike": {"aws:SourceArn"},
+        "ArnEquals": {"aws:SourceArn"},
+        "StringLike": {"aws:SourceArn"},
+    }
+    expected = {
+        "aws:SourceAccount": {account},
+        "aws:SourceArn": {f"arn:aws:ecs:us-east-2:{account}:*"},
+    }
+    assert isinstance(conditions, dict), f"iam_trust_condition_type={type(conditions)!r}"
+    for operator, entries in conditions.items():
+        assert operator in allowed, f"iam_trust_operator={operator!r}"
+        assert isinstance(entries, dict), f"iam_trust_entries_type={type(entries)!r}"
+        assert entries, f"iam_trust_empty_operator={operator!r}"
+        assert entries.keys() <= allowed[operator], f"iam_trust_condition_keys={entries!r}"
+        for key, values in entries.items():
+            assert set(_items(values)) == expected[key], (
+                f"iam_trust_value key={key} values={values!r}"
+            )
+    accounts = conditions.get("StringEquals", {}).get("aws:SourceAccount", [])
+    assert set(_items(accounts)) == {account}, f"iam_trust_account={conditions!r}"
+
+
 def _assert_ecs_trust(role: Node, account: str) -> None:
     statements = _items(json.loads(role["change"]["after"]["assume_role_policy"])["Statement"])
     assert statements, f"iam_trust_empty={role['address']}"
@@ -255,14 +280,7 @@ def _assert_ecs_trust(role: Node, account: str) -> None:
         assert set(principal) == {"Service"}, f"iam_trust_principal={principal!r}"
         assert set(_items(principal["Service"])) == {"ecs-tasks.amazonaws.com"}
         assert not {"NotPrincipal", "NotAction", "Resource", "NotResource"} & statement.keys()
-        condition = statement.get("Condition", {})
-        accounts = condition.get("StringEquals", {}).get("aws:SourceAccount", [])
-        assert set(_items(accounts)) == {account}, f"iam_trust_account={condition!r}"
-        for operator in ("ArnLike", "ArnEquals"):
-            for source in _items(condition.get(operator, {}).get("aws:SourceArn", [])):
-                assert source == f"arn:aws:ecs:us-east-2:{account}:*", (
-                    f"iam_trust_source_arn={source!r}"
-                )
+        _assert_trust_conditions(statement.get("Condition", {}), account)
 
 
 def _assert_inline_adoption(binding: Node, plan: Node, identities: set[str]) -> None:
