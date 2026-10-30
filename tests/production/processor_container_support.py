@@ -103,16 +103,41 @@ class DockerTransport:
         return row
 
     def command(self, arguments: list[str], timeout: float, cleanup: bool = False) -> str:
-        """Executa comando com classificação atual preservada para o RED."""
+        """Executa comando comum somente com saída bem-sucedida."""
         row = self._execute(arguments, timeout)
-        missing = cleanup and "no such" in row["stderr"].lower()
-        require(row["code"] == 0 or missing, f"docker_exit_{row['code']}")
+        require(row["code"] == 0, f"docker_exit_{row['code']}")
         return row["stdout"]
 
     def inspect(self, name: str, kind: str, timeout: float) -> dict[str, Any]:
-        """Lê recurso exato com a classificação anterior à correção."""
-        output = self.command([kind, "inspect", name], timeout, cleanup=True)
-        return json.loads(output)[0] if output.strip() not in {"", "[]"} else {}
+        """Lê objeto único ou ausência tipificada do recurso exato."""
+        require(kind in {"container", "volume"}, "docker_inspect_kind")
+        row = self._execute([kind, "inspect", name], timeout)
+        if row["code"] != 0:
+            diagnostics = {
+                f"Error: No such {kind}: {name}",
+                f"Error response from daemon: No such {kind}: {name}",
+            }
+            if kind == "volume":
+                diagnostics.add(f"Error response from daemon: get {name}: no such volume")
+            require(
+                row["code"] == 1
+                and row["stdout"].strip() in {"", "[]"}
+                and row["stderr"].strip() in diagnostics,
+                f"docker_exit_{row['code']}",
+            )
+            return {}
+        try:
+            observed = json.loads(row["stdout"])
+        except json.JSONDecodeError as error:
+            raise RuntimeError("setup_error reason=docker_inspect_json") from error
+        require(
+            isinstance(observed, list)
+            and len(observed) == 1
+            and isinstance(observed[0], dict)
+            and observed[0],
+            "docker_inspect_object",
+        )
+        return observed[0]
 
 
 class Gate:
