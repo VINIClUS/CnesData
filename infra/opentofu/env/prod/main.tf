@@ -85,3 +85,9 @@ module "runtime_iam" {
   repository_arn = module.processor_registry.repository_arn
   log_group_arn  = aws_cloudwatch_log_group.processor.arn
 }
+
+module "processing" {
+  source = "../../modules/processing"
+
+  image_digest = var.image_digest
+}
