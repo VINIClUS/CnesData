@@ -183,3 +183,224 @@ def test_ecr_scan_on_push_e_lifecycle_limitado(registry_plan: tuple[Node, Node])
     assert len(policies) == 1, f"registry_related_lifecycle expected=1 actual={len(policies)}"
     _assert_product_provider(policies[0], configuration)
     _assert_untagged_policy(policies[0]["change"]["after"]["policy"])
+
+
+def _items(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else [value]
+
+
+def _configured(resource: Node, configuration: Node) -> Node:
+    resources = dict(_configuration_resources(configuration["root_module"]))
+    return resources[_configuration_address(resource["address"])]
+
+
+def _assert_role_output_interfaces(module: Node) -> None:
+    outputs = module.get("outputs", {})
+    expected = {"execution_role_arn", "execution_role_name", "task_role_arns", "task_role_names"}
+    assert expected <= outputs.keys(), (
+        f"iam_output_interfaces_missing={expected - outputs.keys()!r}"
+    )
+    for output in expected:
+        assert isinstance(outputs[output].get("expression"), dict), (
+            f"iam_output_expression={output}"
+        )
+
+
+def _runtime_instances(plan: Node, configuration: Node, root: Path) -> list[Node]:
+    calls = configuration["root_module"]["module_calls"]
+    source = (root / calls["runtime_iam"]["source"]).resolve()
+    return [
+        module
+        for module in plan["planned_values"]["root_module"].get("child_modules", [])
+        if (
+            root
+            / calls[_configuration_address(module["address"]).removeprefix("module.")]["source"]
+        ).resolve()
+        == source
+    ]
+
+
+def _runtime_identities(plan: Node, configuration: Node, root: Path) -> tuple[Node, list[Node]]:
+    roles = [
+        role
+        for role in _managed_resources(plan, "aws_iam_role")
+        if _configuration_address(role["address"]).startswith("module.runtime_iam.")
+    ]
+    assert len(roles) == 4, f"iam_runtime_roles expected=4 actual={len(roles)}"
+    instances = _runtime_instances(plan, configuration, root)
+    assert len(instances) == 1, f"iam_runtime_instances={len(instances)}"
+    module = configuration["root_module"]["module_calls"]["runtime_iam"]["module"]
+    _assert_role_output_interfaces(module)
+    execution, tasks = [], []
+    for role in roles:
+        documents, arns = _role_policy_bindings(role, plan, configuration)
+        _managed_policy_documents(plan, arns)
+        (execution if documents or arns else tasks).append(role)
+    assert len(execution) == 1, f"iam_execution_policy_roles expected=1 actual={len(execution)}"
+    assert len(tasks) == 3, f"iam_policy_free_task_roles expected=3 actual={len(tasks)}"
+    for field in ("name", "arn"):
+        identities = [role["change"]["after"][field] for role in roles]
+        assert all(identities), f"iam_identity_empty_{field}={identities!r}"
+        assert len(set(identities)) == 4, f"iam_distinct_{field}={identities!r}"
+    return execution[0], tasks
+
+
+def _assert_ecs_trust(role: Node, account: str) -> None:
+    statements = _items(json.loads(role["change"]["after"]["assume_role_policy"])["Statement"])
+    assert statements, f"iam_trust_empty={role['address']}"
+    for statement in statements:
+        assert statement["Effect"] == "Allow", f"iam_trust_effect={statement!r}"
+        assert set(_items(statement.get("Action"))) == {"sts:AssumeRole"}
+        principal = statement.get("Principal", {})
+        assert set(principal) == {"Service"}, f"iam_trust_principal={principal!r}"
+        assert set(_items(principal["Service"])) == {"ecs-tasks.amazonaws.com"}
+        assert not {"NotPrincipal", "NotAction", "Resource", "NotResource"} & statement.keys()
+        condition = statement.get("Condition", {})
+        accounts = condition.get("StringEquals", {}).get("aws:SourceAccount", [])
+        assert set(_items(accounts)) == {account}, f"iam_trust_account={condition!r}"
+        for operator in ("ArnLike", "ArnEquals"):
+            for source in _items(condition.get(operator, {}).get("aws:SourceArn", [])):
+                assert source == f"arn:aws:ecs:us-east-2:{account}:*", (
+                    f"iam_trust_source_arn={source!r}"
+                )
+
+
+def _assert_inline_adoption(binding: Node, plan: Node, identities: set[str]) -> None:
+    known = {
+        policy["change"]["after"]["name"]
+        for policy in _managed_resources(plan, "aws_iam_role_policy")
+        if policy["change"]["after"]["role"] in identities
+    }
+    assert set(binding["policy_names"]) <= known, f"iam_unresolved_inline={binding!r}"
+
+
+def _attached_policy_bindings(plan: Node, identities: set[str]) -> Iterator[tuple[str, Node]]:
+    kinds = {
+        "aws_iam_role_policy",
+        "aws_iam_role_policy_attachment",
+        "aws_iam_policy_attachment",
+        "aws_iam_role_policy_attachments_exclusive",
+        "aws_iam_role_policies_exclusive",
+    }
+    for resource in plan["resource_changes"]:
+        if resource["mode"] != "managed" or resource["type"] not in kinds:
+            continue
+        after = resource["change"]["after"]
+        targets = set(after.get("roles") or []) | {after.get("role"), after.get("role_name")}
+        if targets & identities:
+            yield resource["type"], after
+
+
+def _role_policy_bindings(
+    role: Node, plan: Node, configuration: Node
+) -> tuple[list[str], set[str]]:
+    values = role["change"]["after"]
+    expressions = _configured(role, configuration).get("expressions", {})
+    documents = []
+    arns = set()
+    if "inline_policy" in expressions:
+        documents.extend(policy["policy"] for policy in values.get("inline_policy", []))
+    if "managed_policy_arns" in expressions:
+        arns.update(values.get("managed_policy_arns", []))
+    identities = {values["name"], values["id"]}
+    for kind, after in _attached_policy_bindings(plan, identities):
+        if kind == "aws_iam_role_policy":
+            documents.append(after["policy"])
+        if kind in {"aws_iam_role_policy_attachment", "aws_iam_policy_attachment"}:
+            arns.add(after["policy_arn"])
+        if kind == "aws_iam_role_policy_attachments_exclusive":
+            arns.update(after["policy_arns"])
+        if kind == "aws_iam_role_policies_exclusive":
+            _assert_inline_adoption(after, plan, identities)
+    return documents, arns
+
+
+def _managed_policy_documents(plan: Node, arns: set[str]) -> list[str]:
+    policies = _managed_resources(plan, "aws_iam_policy")
+    documents = []
+    for arn in arns:
+        related = [policy for policy in policies if policy["change"]["after"]["arn"] == arn]
+        assert len(related) == 1, f"iam_external_or_unresolved_policy={arn!r}"
+        documents.append(related[0]["change"]["after"]["policy"])
+    return documents
+
+
+def _assert_execution_grants(documents: list[str], repository: str, log_group: str) -> None:
+    grants = set()
+    streams = f"{log_group.removesuffix(':*')}:log-stream:*"
+    for document in documents:
+        for statement in _items(json.loads(document)["Statement"]):
+            assert statement["Effect"] == "Allow", f"iam_permission_effect={statement!r}"
+            assert not {"NotAction", "NotResource", "Principal", "Condition"} & statement.keys()
+            actions, resources = (
+                set(_items(statement["Action"])),
+                set(_items(statement["Resource"])),
+            )
+            if "ecr:GetAuthorizationToken" in actions:
+                assert actions == {"ecr:GetAuthorizationToken"}, f"iam_token_actions={statement!r}"
+                assert resources == {"*"}, f"iam_token_resource={statement!r}"
+            grants.update(
+                (
+                    action,
+                    streams
+                    if action.startswith("logs:")
+                    and resource == f"{log_group.removesuffix(':*')}:*"
+                    else resource,
+                )
+                for action in actions
+                for resource in resources
+            )
+    expected = {
+        ("ecr:BatchGetImage", repository),
+        ("ecr:GetDownloadUrlForLayer", repository),
+        ("ecr:BatchCheckLayerAvailability", repository),
+        ("ecr:GetAuthorizationToken", "*"),
+        ("logs:CreateLogStream", streams),
+        ("logs:PutLogEvents", streams),
+    }
+    assert grants == expected, (
+        f"iam_execution_grants missing={expected - grants!r} extra={grants - expected!r}"
+    )
+
+
+def test_execution_role_so_pull_e_logs_proprios(
+    registry_plan: tuple[Node, Node], valid_shared_outputs: Node, prod_root: Path
+) -> None:
+    plan, configuration = registry_plan
+    execution, tasks = _runtime_identities(plan, configuration, prod_root)
+    for role in [execution, *tasks]:
+        _assert_product_provider(role, configuration)
+        _assert_ecs_trust(role, valid_shared_outputs["account_id"])
+    repositories = [
+        resource["change"]["after"]
+        for resource in _managed_resources(plan, "aws_ecr_repository")
+        if resource["change"]["after"]["name"] == PRODUCT_NAMESPACE
+        or resource["change"]["after"]["name"].startswith(f"{PRODUCT_NAMESPACE}-")
+    ]
+    assert len(repositories) == 1, f"iam_own_repositories={repositories!r}"
+    groups = [
+        resource
+        for resource in _managed_resources(plan, "aws_cloudwatch_log_group")
+        if resource["change"]["after"]["name"] == "/ecs/cnesdata-prod-processor"
+    ]
+    assert len(groups) == 1, f"iam_own_log_groups={len(groups)}"
+    group = groups[0]
+    assert not group["address"].startswith("module."), f"iam_log_group_not_root={group['address']}"
+    _assert_product_provider(group, configuration)
+    assert group["change"]["after"]["retention_in_days"] == 7, f"iam_log_retention={group!r}"
+    documents, arns = _role_policy_bindings(execution, plan, configuration)
+    documents.extend(_managed_policy_documents(plan, arns))
+    _assert_execution_grants(documents, repositories[0]["arn"], group["change"]["after"]["arn"])
+
+
+def test_task_role_nasce_sem_politica(
+    registry_plan: tuple[Node, Node], valid_shared_outputs: Node, prod_root: Path
+) -> None:
+    plan, configuration = registry_plan
+    _, tasks = _runtime_identities(plan, configuration, prod_root)
+    for role in tasks:
+        _assert_product_provider(role, configuration)
+        _assert_ecs_trust(role, valid_shared_outputs["account_id"])
+        documents, arns = _role_policy_bindings(role, plan, configuration)
+        assert not documents, f"iam_task_inline role={role['address']} count={len(documents)}"
+        assert not arns, f"iam_task_managed role={role['address']} policies={arns!r}"
