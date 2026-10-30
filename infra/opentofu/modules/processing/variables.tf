@@ -34,3 +34,51 @@ variable "execution_role_arn" {
   type        = string
   nullable    = false
 }
+
+variable "log_group_name" {
+  description = "Precreated processor CloudWatch log group name."
+  type        = string
+  nullable    = false
+}
+
+variable "control_plane_table" {
+  description = "Control-plane table name shared by processor modes."
+  type        = string
+  nullable    = false
+}
+
+variable "data_bucket" {
+  description = "Data bucket name for unit and recovery modes."
+  type        = string
+  nullable    = false
+}
+
+variable "audit_bucket" {
+  description = "Audit bucket name for outbox dispatch."
+  type        = string
+  nullable    = false
+}
+
+variable "audit_retention_days" {
+  description = "Audit bucket COMPLIANCE retention in days."
+  type        = number
+  nullable    = false
+}
+
+variable "state_machine_arn" {
+  description = "Reserved unqualified production state-machine ARN."
+  type        = string
+  nullable    = false
+}
+
+variable "public_subnet_ids" {
+  description = "Actual public subnet IDs for unit and recovery RunTask inputs."
+  type        = list(string)
+  nullable    = false
+}
+
+variable "security_group_id" {
+  description = "Actual zero-ingress task security group ID."
+  type        = string
+  nullable    = false
+}
