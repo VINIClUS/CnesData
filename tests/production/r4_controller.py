@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 HELPER_SHA256 = {
     "r4_controller_state.py": "a143eb26d7789e480037cfbd96cf2a33820a37be2f78930077f8c5315636cfb4",
     "r4_controller_journal.py": "c9d61acea438a46efa3022b17be7778f1980c31d3703b48d51c7dcf09e8f348f",
-    "r4_controller_process.py": "0f74acc672e9a7825d6ea5da98680274b5e72565a329d848c3cee34008f9ba22",
+    "r4_controller_process.py": "97f88ebdaf200ae0d006be2600be846ebf73156048297ff72e9a8b64c781b356",
     "r4_controller_recovery.py": "aeb1833958319f9d3371a9ab67b356eca337de8a6e12b6ff1ffeb6dfee6b48b3",
 }
 ACCEPTED_FILES = {
