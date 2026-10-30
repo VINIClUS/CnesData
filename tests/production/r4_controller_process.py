@@ -168,6 +168,7 @@ def supervise(state: RecoveryState, log: DurableLog) -> dict[str, Any]:
     state.facts.pop("process_members", None)
     child = _launch(state.authority)
     outcome: dict[str, Any] = {}
+    released = False
     try:
         record = identity(child.pid)
         require(record["pid"] == record["pgid"], "worker_session")
@@ -176,6 +177,7 @@ def supervise(state: RecoveryState, log: DurableLog) -> dict[str, Any]:
         log.append("process_identity", {"process_identity": record, "argv": list(recipe.argv)})
         require(child.stdin is not None and time.monotonic() < deadline, "worker_release_deadline")
         assert child.stdin is not None
+        released = True
         child.stdin.write(b"GO\n")
         child.stdin.flush()
         child.stdin.close()
@@ -187,7 +189,10 @@ def supervise(state: RecoveryState, log: DurableLog) -> dict[str, Any]:
             log.append("child_terminal", {"child_outcome": outcome})
         state.budget.observe()
     finally:
-        _finish_child(child, state, log, outcome)
+        if released:
+            _finish_child(child, state, log, outcome)
+        else:
+            _finish_unreleased(child, state, log)
     return {"child_allowance_seconds": allowance, **({"child_outcome": outcome} if outcome else {})}
 
 
@@ -213,6 +218,30 @@ def _launch(authority: Authority) -> Any:
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
+
+
+def _collect_unreleased(child: Any, state: RecoveryState) -> None:
+    if child.poll() is not None:
+        return
+    remaining = min(5.0, state.budget.remaining())
+    if remaining <= 0:
+        return
+    try:
+        child.wait(timeout=remaining)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def _finish_unreleased(child: Any, state: RecoveryState, log: DurableLog) -> None:
+    try:
+        if child.stdin is not None:
+            child.stdin.close()
+        _collect_unreleased(child, state)
+        stop(state, log)
+    finally:
+        for stream in (child.stdin, child.stdout, child.stderr):
+            if stream is not None:
+                stream.close()
 
 
 def _finish_child(
