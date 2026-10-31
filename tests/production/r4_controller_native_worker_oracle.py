@@ -182,10 +182,10 @@ def launch(proof: dict[str, Any]) -> None:
     assert debit["argv"] == spawn["argv"]
     assert debit["options"] == spawn["options"]
     argv = spawn["argv"]
-    assert len(argv) == 7
-    assert argv[:3] == RECIPE[:3]
-    assert argv[3].endswith("/r4_controller.py")
-    assert argv[4:6] == ["probe-worker", "--authority"]
+    assert len(argv) == 8
+    assert argv[:4] == RECIPE[:4]
+    assert argv[4].endswith("/r4_controller.py")
+    assert argv[5:7] == ["probe-worker", "--authority"]
     assert argv[-1] == proof["before"][0]["path"]
     assert spawn["pid"] == proof["pid"] == proof["identity"]["pid"]
     assert spawn["options"] == {

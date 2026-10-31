@@ -19,9 +19,9 @@ if TYPE_CHECKING:
     from r4_controller_state import Authority, RecoveryState
 
 HELPER_SHA256 = {
-    "r4_controller_state.py": "a143eb26d7789e480037cfbd96cf2a33820a37be2f78930077f8c5315636cfb4",
+    "r4_controller_state.py": "2ead4ef7a49b40a5542567a1c63bcb558c86e276708c26f79add506018236f1f",
     "r4_controller_journal.py": "c9d61acea438a46efa3022b17be7778f1980c31d3703b48d51c7dcf09e8f348f",
-    "r4_controller_process.py": "97f88ebdaf200ae0d006be2600be846ebf73156048297ff72e9a8b64c781b356",
+    "r4_controller_process.py": "d1c9f1efd53926f11d8329d3d21099cf9a72c355b4bb9587cc2aab2924554c1e",
     "r4_controller_recovery.py": "aeb1833958319f9d3371a9ab67b356eca337de8a6e12b6ff1ffeb6dfee6b48b3",
 }
 ACCEPTED_FILES = {

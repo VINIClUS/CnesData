@@ -208,7 +208,13 @@ def _wait_outcome(child: Any, remaining: float) -> dict[str, Any]:
 
 
 def _launch(authority: Authority) -> Any:
-    arguments = [sys.executable, "-I", "-B", str(Path(__file__).with_name("r4_controller.py"))]
+    arguments = [
+        sys.executable,
+        "-I",
+        "-B",
+        "-S",
+        str(Path(__file__).with_name("r4_controller.py")),
+    ]
     arguments += ["probe-worker", "--authority", str(authority.source)]
     return subprocess.Popen(  # noqa: S603
         arguments,

@@ -252,7 +252,7 @@ def boot_id() -> str:
 def approved_recipe(authority: Authority) -> ChildRecipe:
     """Returns: única receita inerte com limite de criação revisado igual a zero."""
     child = mapping(authority.raw.get("child"))
-    expected = [sys.executable, "-I", "-B", "-c", "import time; time.sleep(4)"]
+    expected = [sys.executable, "-I", "-B", "-S", "-c", "import time; time.sleep(4)"]
     require(child.get("argv") == expected, "live_creation_fence_pending")
     require(child.get("env") == {"PATH": "/usr/bin:/bin"}, "child_environment")
     return ChildRecipe(tuple(expected), 0, authority.raw["frozen_files"])
