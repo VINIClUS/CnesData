@@ -10,7 +10,7 @@ from os import waitstatus_to_exitcode
 from types import SimpleNamespace
 from typing import Any
 
-RECIPE = [sys.executable, "-I", "-B", "-c", "import time; time.sleep(4)"]
+RECIPE = [sys.executable, "-I", "-B", "-S", "-c", "import time; time.sleep(4)"]
 
 
 def serialize(value: Any) -> bytes:
@@ -171,7 +171,7 @@ def calibration_events(proof: dict[str, Any], committed: dict[str, Any], poll: b
     case, identity = proof["case"], proof["identity"]
     actor = "harness/N3" if case == "N3" else "controller/" + case
     argv = [
-        *RECIPE[:3],
+        *RECIPE[:4],
         "/calibration/r4_controller.py",
         "probe-worker",
         "--authority",

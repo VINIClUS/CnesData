@@ -142,6 +142,7 @@ class Boundary:
             sys.executable,
             "-I",
             "-B",
+            "-S",
             str(entry),
             "probe-worker",
             "--authority",

@@ -132,7 +132,7 @@ class Trial:
             self.alive = False
 
     def spawn(self, argv: list[str], **kwargs: Any) -> VirtualChild:
-        worker = [sys.executable, "-I", "-B", r4_controller.__file__, "probe-worker"]
+        worker = [sys.executable, "-I", "-B", "-S", r4_controller.__file__, "probe-worker"]
         worker += ["--authority", str(self.root / "authority.json")]
         assert argv == worker, "blocked_worker_required"
         assert kwargs.get("start_new_session") is True
@@ -282,7 +282,7 @@ def _authority(root: Path, env: dict[str, Any]) -> dict[str, Any]:
         },
         "process": {"pid": PID, "pgid": PID, "boot_id": BOOT, "start_ticks": "7", "stopped": True},
         "child": {
-            "argv": [sys.executable, "-I", "-B", "-c", CHILD],
+            "argv": [sys.executable, "-I", "-B", "-S", "-c", CHILD],
             "env": {"PATH": "/usr/bin:/bin"},
         },
         "frozen_files": {

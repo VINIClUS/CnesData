@@ -26,7 +26,7 @@ from r4_controller_native_worker_oracle import (
 from r4_controller_unit_support import ANON, CID, CREATED, PID, Trial, _authority, _inputs
 
 BOOT = Path("/proc/sys/kernel/random/boot_id")
-RECIPE = [sys.executable, "-I", "-B", "-c", "import time; time.sleep(4)"]
+RECIPE = [sys.executable, "-I", "-B", "-S", "-c", "import time; time.sleep(4)"]
 
 
 def persist(path: Path, value: Any) -> None:
