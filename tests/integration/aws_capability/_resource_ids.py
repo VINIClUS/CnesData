@@ -1,4 +1,4 @@
-"""Validação fechada das identidades de filhos Cognito."""
+"""Validação fechada das identidades de filhos Cognito, S3, IAM e usuários IAM."""
 
 import json
 import re
@@ -16,6 +16,7 @@ _CHILD_FIELDS = {
     "cognito.user": {"username"},
     "cognito.branding": {"client_id", "branding_id"},
 }
+_IAM_USER_NAME = re.compile(r"[\w+=,.@-]{1,64}", re.ASCII)
 _S3_CHILD_FIELDS = {
     "s3.version": {"key", "version_id"},
     "s3.marker": {"key", "version_id"},
@@ -284,3 +285,59 @@ def iam_child(root: Resource, spec: RunSpec, policy_name: str) -> Resource:
     )
     parse_iam_child(resource, spec)
     return resource
+
+
+def iam_user(spec: RunSpec, name: str) -> Resource:
+    """Returns:
+    Identidade canônica de usuário IAM, distinta do role de mesmo nome.
+    Raises:
+    ServiceFailure: nome inválido.
+    """
+    payload = {
+        "v": 1,
+        "run": spec.run_id,
+        "service": "iam",
+        "root_id": name,
+        "parent_id": None,
+        "kind": "iam.user",
+        "child_id": None,
+    }
+    resource = Resource("iam", json.dumps(payload, sort_keys=True, separators=(",", ":")), name)
+    parse_iam_user(resource, spec)
+    return resource
+
+
+def parse_iam_user(resource: Resource, spec: RunSpec) -> str:
+    """Returns:
+    Nome do usuário após validação fechada do envelope.
+    Raises:
+    ServiceFailure: identidade inválida.
+    """
+    payload = _decode(resource.resource_id)
+    if (
+        resource.service != "iam"
+        or type(payload["v"]) is not int
+        or payload["v"] != 1
+        or payload["run"] != spec.run_id
+        or payload["service"] != "iam"
+        or payload["kind"] != "iam.user"
+        or payload["parent_id"] is not None
+        or payload["child_id"] is not None
+    ):
+        raise ServiceFailure("service=resource_invalid")
+    name = payload["root_id"]
+    if not isinstance(name, str) or _IAM_USER_NAME.fullmatch(name) is None:
+        raise ServiceFailure("service=resource_invalid")
+    if name != resource.name:
+        raise ServiceFailure("service=resource_invalid")
+    return name
+
+
+def iam_kind(resource: Resource) -> str:
+    """Returns: iam.role, iam.inline-policy ou iam.user; Raises: ServiceFailure se ilegível."""
+    if resource.resource_id == resource.name:
+        return "iam.role"
+    kind = _decode(resource.resource_id)["kind"]
+    if not isinstance(kind, str) or kind not in {"iam.inline-policy", "iam.user"}:
+        raise ServiceFailure("service=resource_invalid")
+    return kind
