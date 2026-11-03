@@ -6,6 +6,11 @@ from dataclasses import dataclass, field
 from tests.integration.aws_capability._aws_fake_cognito_testing import CognitoHandlers, FakePool
 from tests.integration.aws_capability._aws_fake_ddb_testing import DdbHandlers, FakeTable
 from tests.integration.aws_capability._aws_fake_iam_testing import IamHandlers
+from tests.integration.aws_capability._aws_fake_iam_users_testing import (
+    VARIANT_CODES,
+    FakeUser,
+    IamUserHandlers,
+)
 from tests.integration.aws_capability._aws_fake_policy_testing import PolicyHandlers
 from tests.integration.aws_capability._aws_fake_s3_testing import S3Handlers
 from tests.integration.aws_capability._aws_fake_sts_testing import (
@@ -19,6 +24,7 @@ from tests.integration.aws_capability._aws_fake_types_testing import (
     SECRET,
     FakeBucket,
     FakeRole,
+    denied,
     good,
 )
 from tests.integration.aws_capability._b1_testing import ACCOUNT
@@ -34,7 +40,13 @@ CHAINING_MESSAGE = (
 
 @dataclass
 class FakeAws(
-    S3Handlers, IamHandlers, DdbHandlers, StsHandlers, PolicyHandlers, CognitoHandlers
+    S3Handlers,
+    IamHandlers,
+    IamUserHandlers,
+    DdbHandlers,
+    StsHandlers,
+    PolicyHandlers,
+    CognitoHandlers,
 ):
     clock: Callable[[], float]
     advance: Callable[[float], None]
@@ -60,6 +72,9 @@ class FakeAws(
     duration_message: str = CHAINING_MESSAGE
     buckets: dict[str, FakeBucket] = field(default_factory=dict)
     roles: dict[str, FakeRole] = field(default_factory=dict)
+    users: dict[str, FakeUser] = field(default_factory=dict)
+    key_lag: dict[str, int] = field(default_factory=dict)
+    keys_made: int = 0
     tables: dict[str, FakeTable] = field(default_factory=dict)
     pools: dict[str, FakePool] = field(default_factory=dict)
     idp: Callable[[Mapping[str, object]], Reply] | None = None
@@ -73,9 +88,15 @@ class FakeAws(
         return self.dispatch(request, context, OPERATOR)
 
     def session(self, credentials: Mapping[str, str]) -> "FakeSession":
+        if "AWS_SESSION_TOKEN" not in credentials:
+            return FakeSession(self, self.key_who(credentials))
         assert credentials["AWS_ACCESS_KEY_ID"] == ACCESS_KEY
         assert credentials["AWS_SECRET_ACCESS_KEY"] == SECRET
         return FakeSession(self, who_of_token(credentials["AWS_SESSION_TOKEN"]))
+
+    def variant(self, name: str) -> "FakeSession":
+        assert name in VARIANT_CODES
+        return FakeSession(self, f"variant:{name}")
 
     def dispatch(self, request: Request, context: RequestContext, who: str) -> Reply:
         context.budget.acquire(context.lane)
@@ -84,6 +105,9 @@ class FakeAws(
         self.calls.append((request.service, request.operation, who))
         self.lanes.append(context.lane)
         self.requests.append(request)
+        rejection = self.credential_rejection(request.service, who)
+        if rejection is not None:
+            return denied(rejection)
         name = f"{request.service}_{request.operation}".replace("-", "_")
         handler = getattr(self, f"_{name}")
         return handler(dict(request.payload), who)
