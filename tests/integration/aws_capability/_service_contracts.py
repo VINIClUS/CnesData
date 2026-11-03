@@ -37,6 +37,7 @@ def no_pause(seconds: float) -> None:
 
 
 SessionFactory = Callable[[Mapping[str, str]], CommandPort]
+VariantFactory = Callable[[str], CommandPort]
 
 
 @dataclass(frozen=True)
@@ -49,3 +50,4 @@ class ServicePorts:
     http: httpx.Client | None = field(default=None, repr=False)
     listener: Callable[[], ListenerPort] | None = field(default=None, repr=False)
     dns: DnsPort | None = field(default=None, repr=False)
+    variant: VariantFactory | None = field(default=None, repr=False)

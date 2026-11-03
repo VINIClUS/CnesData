@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import secrets
 import select
 import subprocess
 import sys
@@ -22,6 +23,7 @@ from tests.integration.aws_capability._service_contracts import (
     CommandPort,
     ServicePorts,
     SessionFactory,
+    VariantFactory,
 )
 from tests.integration.aws_capability.contracts import (
     Outcome,
@@ -42,6 +44,7 @@ MARGIN_SECONDS = 15.0
 CYCLE_SECONDS = 1.0
 CREDENTIAL_KEYS = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN")
 PROFILE_KEYS = ("AWS_PROFILE", "AWS_DEFAULT_PROFILE")
+VARIANTS = ("wrong_secret", "no_token", "forged_token")
 AUTHORIZED_REGIONS = frozenset({"us-east-2"})
 
 
@@ -150,6 +153,25 @@ def session_factory(spec: RunSpec, environment: Mapping[str, str]) -> SessionFac
         return AwsCommands(spec.region, {**base, **chosen}, COMMAND_TIMEOUT)
 
     return build
+
+
+def variant_factory(spec: RunSpec, environment: Mapping[str, str]) -> VariantFactory:
+    def build(name: str) -> CommandPort:
+        if name not in VARIANTS:
+            raise SafetyFailure("variant_invalid")
+        altered = dict(environment)
+        if name == "no_token":
+            del altered["AWS_SESSION_TOKEN"]
+        else:
+            key = "AWS_SECRET_ACCESS_KEY" if name == "wrong_secret" else "AWS_SESSION_TOKEN"
+            altered[key] = _forged(environment[key])
+        return AwsCommands(spec.region, altered, COMMAND_TIMEOUT)
+
+    return build
+
+
+def _forged(value: str) -> str:
+    return secrets.token_urlsafe(len(value))[: len(value)]
 
 
 def build_http_client(transport: httpx.BaseTransport | None = None) -> httpx.Client:
