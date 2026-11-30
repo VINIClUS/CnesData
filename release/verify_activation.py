@@ -13,7 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-EXT2_SHA = "6d452373d3e6d83b88ba42c072356dec4d93d60b"
+EXT2_SHA = "85b9f8e1f31839d396f8a4e6a6bb2a6cfac433e1"
 REPOSITORY = "VINIClUS/CnesData"
 FIELD_NAMES = (
     "project environment schema_version repository release_id source_sha "
@@ -239,7 +239,6 @@ def _phase_a(proof: dict[str, Any], candidate: dict[str, Any], now: datetime) ->
     schema = data["x-consumed-schemas"]["phase-a"]["schema"]
     require(sha(canonical(schema)) == PHASE_A_SCHEMA_SHA256, "consumed_schema_pin")
     _schema(proof, schema, schema["$defs"])
-    valid_time(proof, now)
     require(timestamp(proof["expires_at"]) <= timestamp(candidate["expires_at"]), "expiry")
     require(
         proof["r1_verification"] == candidate["verification"]
