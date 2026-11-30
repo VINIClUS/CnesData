@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-LIMIT = 192 * 1024**2
+LIMIT = 1024**3
 REPOSITORY = "VINIClUS/CnesData"
 
 
@@ -121,7 +121,7 @@ def _date(value: str) -> datetime:
     return parsed
 
 
-def _artifact(ref: dict[str, Any], api: Any, now: datetime) -> dict[str, bytes]:
+def _artifact(ref: dict[str, Any], api: Any, now: datetime, fetch: bool = True) -> dict[str, bytes]:
     repository = ref.get("repository", REPOSITORY)
     _require(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository), "artifact_repository")
     prefix = "repos/" + repository + "/"
@@ -156,14 +156,13 @@ def _artifact(ref: dict[str, Any], api: Any, now: datetime) -> dict[str, bytes]:
     expected_origin = {key: run[key] for key in ("id", "head_sha", "head_branch")}
     match_fields(origin, expected_origin, "artifact_origin")
     _require(_date(artifact["created_at"]) <= now < _date(artifact["expires_at"]), "expiry")
-    _require(
-        type(artifact["size_in_bytes"]) is int and 0 < artifact["size_in_bytes"] <= LIMIT,
-        "artifact_size",
-    )
+    size = artifact["size_in_bytes"]
+    _require(type(size) is int and 0 < size <= LIMIT, "artifact_size")
+    if not fetch:
+        return {}
     raw = read_metadata(api, route + "/zip", raw=True)
     _require(
-        len(raw) == artifact["size_in_bytes"]
-        and "sha256:" + hashlib.sha256(raw).hexdigest() == ref["artifact_digest"],
+        len(raw) == size and "sha256:" + hashlib.sha256(raw).hexdigest() == ref["artifact_digest"],
         "artifact_digest",
     )
     members = _members(raw)
@@ -206,7 +205,7 @@ def _checksums(members: dict[str, bytes]) -> None:
     )
 
 
-def _r1(candidate: dict[str, Any], api: Any, now: datetime) -> bytes:
+def _r1(candidate: dict[str, Any], api: Any, now: datetime, *, historical: bool) -> bytes | None:
     verification = candidate["verification"]
     _require(len(candidate["artifacts"]) == 6, "r1_artifacts")
     source = candidate["source_sha"]
@@ -231,21 +230,19 @@ def _r1(candidate: dict[str, Any], api: Any, now: datetime) -> bytes:
             and _date(item["expires_at"]) > now,
             "r1_binding",
         )
-        ref = {
-            "run_id": item["run_id"],
-            "run_attempt": item["run_attempt"],
-            "artifact_id": item["id"],
-            "artifact_digest": "sha256:" + item["sha256"],
-            "workflow_sha": source,
-            "workflow_path": run["path"],
-        }
+        ref = {"run_id": item["run_id"], "run_attempt": item["run_attempt"], "workflow_sha": source}
+        ref |= {"artifact_id": item["id"], "artifact_digest": "sha256:" + item["sha256"]}
+        ref["workflow_path"] = run["path"]
         metadata = read_metadata(api, f"actions/artifacts/{item['id']}")
         _require(metadata.get("name") == name, "r1_name")
-        members = _artifact(ref, api, now)
+        skip = historical and name.startswith("production-oci-")
+        members = _artifact(ref, api, now, fetch=not skip)
+        if skip:
+            continue
         _checksums(members)
         _r1_payload(candidate, name, members)
         scans[name] = members.get("scan.json", b"")
-    return scans["production-oci-data_processor"]
+    return None if historical else scans["production-oci-data_processor"]
 
 
 def _r1_payload(candidate: dict[str, Any], name: str, members: dict[str, bytes]) -> None:
@@ -293,9 +290,10 @@ def _r1_payload(candidate: dict[str, Any], name: str, members: dict[str, bytes])
 
 def _index(index: dict[str, Any], proof: dict[str, Any], status: str) -> None:
     admission = index["admission_proof"]
+    binding = None if status == "planned" else proof["plan_binding_sha256"]
     _require(
         admission["candidate_sha256"] == proof["candidate_sha256"]
-        and admission["plan_binding_sha256"] == proof["plan_binding_sha256"]
+        and admission["plan_binding_sha256"] == binding
         and admission["source"]
         == {
             "repository": REPOSITORY,
@@ -327,11 +325,11 @@ def _index(index: dict[str, Any], proof: dict[str, Any], status: str) -> None:
 
 
 def authenticate_evidence(
-    proof: dict[str, Any], candidate: dict[str, Any], api: Any, now: datetime
-) -> bytes:
+    proof: dict[str, Any], candidate: dict[str, Any], api: Any, now: datetime, *, historical: bool
+) -> bytes | None:
     """Raises: ValueError se alguma referência R1/A3 pública falha; nunca reconstrói OCI."""
     _fingerprints(proof)
-    scan = _r1(candidate, api, now)
+    scan = _r1(candidate, api, now, historical=historical)
     references = proof["references"]
     _require(set(references) == {"candidate", "planned", "applied", "publication"}, "references")
     artifacts = {}

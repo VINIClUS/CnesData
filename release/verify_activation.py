@@ -403,7 +403,12 @@ def activation_fields(
 
 
 def prepare_payload(
-    request: dict[str, Any], *, github: Any, governance: dict[str, Any], now: datetime
+    request: dict[str, Any],
+    *,
+    github: Any,
+    governance: dict[str, Any],
+    now: datetime,
+    historical: bool = False,
 ) -> bytes:
     """Returns: payload canônico só depois de autenticar candidato e Phase A."""
     helper = sibling("build_activation", governance)
@@ -427,8 +432,9 @@ def prepare_payload(
         inputs["retained_unit_task_definition_arns"] == proof["retained_after"], "retained_binding"
     )
     _r2_provenance(proof, candidate, github, helper)
-    scan = helper.authenticate_evidence(proof, candidate, github, now)
-    _scan(proof, candidate, scan, github)
+    scan = helper.authenticate_evidence(proof, candidate, github, now, historical=historical)
+    if not historical:
+        _scan(proof, candidate, scan, github)
     payload = fields | {"inputs": inputs}
     schema = json.loads(Path(__file__).with_name("activation.schema.json").read_bytes())
     _schema(payload, schema, schema["$defs"])
@@ -450,15 +456,14 @@ def admit_ext2(
     require(historical is (request["mode"] == "historical"), "request_mode")
     if historical:
         require(request["inputs"] is None, "historical_inputs")
-        selected = request | {
-            "inputs": value["inputs"],
-            "mode": "activation",
-            "source_sha": governance["provenance"]["source_sha"],
-        }
+        source = governance["provenance"]["source_sha"]
+        selected = request | {"inputs": value["inputs"], "mode": "activation", "source_sha": source}
     else:
         require(request["inputs"] == value["inputs"], "input_binding")
         selected = request
-    expected = prepare_payload(selected, github=github, governance=governance, now=now)
+    expected = prepare_payload(
+        selected, github=github, governance=governance, now=now, historical=historical
+    )
     require(payload == expected, "payload_binding")
     helper = sibling("build_activation", governance)
     candidate, proof = helper.authenticate_inputs(value["inputs"], github, now)
