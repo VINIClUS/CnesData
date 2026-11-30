@@ -18,6 +18,7 @@ from scripts.promotion._phase_a_evidence import validate_evidence
 from scripts.promotion.phase_a import finalize_phase_a
 from scripts.promotion.promote_ecr import promote_candidate
 from tests.production.delivery import test_candidate_manifest as candidates
+from tests.production.delivery._activation_fixtures import plan_admission
 from tests.production.delivery._phase_a_fixtures import (
     ACCOUNT,
     FixtureClock,
@@ -79,13 +80,13 @@ def activation(github):
             "candidate_creator": _creator_pin(),
         },
     )
-    prepared: Any = _finalization_fixture(github, promotion, FixtureClock()) | {
-        "registry": registry
-    }
+    prepared: Any = _finalization_fixture(github, promotion, FixtureClock())
+    prepared["registry"] = registry
     runtime = RuntimeBoundary(github, prepared)
     proof = finalize_phase_a(
         promotion, prepared["bundle"]["references"], runtime, prepared["governed"]
     )
+    plan_admission(github, proof)
     phase_ref = _public_artifact(
         github,
         "synthetic-phase-a",
@@ -118,14 +119,13 @@ def _request(proof, phase_ref):
     for reference in (inputs["candidate_reference"], inputs["phase_a_reference"]):
         for key in ("run_id", "run_attempt", "artifact_id"):
             reference[key] = str(reference[key])
-    request = {
+    return {
         "request_version": 1,
         "mode": "activation",
         "source_sha": proof["source_sha"],
         "inputs": inputs,
         "ext2_post_upload_receipt_v1": None,
     }
-    return request
 
 
 def _governance(proof):
