@@ -7,14 +7,14 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
-# infra-ansible 11251c77 (X6 mergeado) tools/cnesdata_delivery/{lifecycle_contract,host_gate}.py.
-IA_PIN = "11251c77e503be406beaa74985fcb0a5eb778826"
+# infra-ansible 85b9f8e1 (X8 mergeado) tools/cnesdata_delivery/{lifecycle_contract,host_gate}.py.
+IA_PIN = "85b9f8e1f31839d396f8a4e6a6bb2a6cfac433e1"
 IA_MIRRORED_SOURCES = {
     "tools/cnesdata_delivery/lifecycle_contract.py": (
         "2f689fcd2e0c41525ba7e002e45289071af01e1c5c56b9333f23d6fb8424e63f"
     ),
     "tools/cnesdata_delivery/host_gate.py": (
-        "02b29abf7feb37429da9ff830177590b51d9cb1b645f836fcfe99a69c660a74d"
+        "174a71aeb6cd7e200aa295654a4ca6c1e1fb612a166273013d0a17b35b9d8476"
     ),
 }
 ADAPTER_ABI_VERSION = 3

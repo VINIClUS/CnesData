@@ -10,18 +10,18 @@ import json
 import re
 from typing import Any
 
-# infra-ansible 11251c77 (X6 mergeado):
+# infra-ansible 85b9f8e1 (X8 mergeado):
 # tools/cnesdata_delivery/{contract,lifecycle_contract,lifecycle_runtime}.py.
-IA_PIN = "11251c77e503be406beaa74985fcb0a5eb778826"
+IA_PIN = "85b9f8e1f31839d396f8a4e6a6bb2a6cfac433e1"
 IA_MIRRORED_SOURCES = {
     "tools/cnesdata_delivery/contract.py": (
-        "315d42b9a6c43ebac822bb0b73e4ac853abaf724eecaccd737024df39e4afb60"
+        "e109a0fcdd435857121163ffdf7bcc64d274615e94606a994f0ff8ae68f988bf"
     ),
     "tools/cnesdata_delivery/lifecycle_contract.py": (
         "2f689fcd2e0c41525ba7e002e45289071af01e1c5c56b9333f23d6fb8424e63f"
     ),
     "tools/cnesdata_delivery/lifecycle_runtime.py": (
-        "edf014783e83833fc801ad9107f1739229d5b0460f246d65552bad5fd4760873"
+        "4da7e3622668b7300483216c19a622b4404a34defacd116afa524a91fe741a8c"
     ),
 }
 REPOSITORY = "VINIClUS/CnesData"
