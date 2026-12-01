@@ -145,8 +145,8 @@ jobs:
           SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
-          PRODUCER_WORKFLOW_SHA: 758e4b5bb311620b479ce8d98b584774dc18ce14
-          PRODUCER_SOURCE_CLOSURE_SHA256: 5d23c2e59cbfecf3391a88398e46417c959ffb130194eeaaec1acadc128d33f1
+          PRODUCER_WORKFLOW_SHA: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
+          PRODUCER_SOURCE_CLOSURE_SHA256: 60bb331bc79793a6ae89235aa4876e781cc8c356b72e035b4637cef958b56869
         run: |
           set -euo pipefail
           python -m scripts.promotion.lifecycle_descriptor \
@@ -169,14 +169,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-application-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-application-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.request_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.request_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: application-prepare
     secrets:
@@ -189,14 +189,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-plan-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-plan-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.observer_bootstrap_plan_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.observer_bootstrap_plan_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: application-prepare
     secrets:
@@ -209,14 +209,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-audit-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-audit-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.observer_bootstrap_audit_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.observer_bootstrap_audit_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: application-prepare
     secrets:
@@ -229,14 +229,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-deploy-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-deploy-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.observer_bootstrap_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.observer_bootstrap_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: application-prepare
     secrets:
@@ -249,14 +249,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-plan-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-plan-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.application_prepare_operational_plan_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.application_prepare_operational_plan_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: application-prepare
     secrets:
@@ -269,14 +269,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-audit-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-audit-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.application_prepare_operational_audit_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.application_prepare_operational_audit_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: application-prepare
     secrets:
@@ -289,14 +289,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-deploy-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-deploy-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.application_prepare_operational_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.application_prepare_operational_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: application-prepare
     secrets:
@@ -309,14 +309,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-plan-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-plan-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.phase_b_plan_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.phase_b_plan_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: phase-b
     secrets:
@@ -329,14 +329,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-audit-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-audit-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.phase_b_audit_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.phase_b_audit_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: phase-b
     secrets:
@@ -349,14 +349,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-deploy-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-deploy-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.phase_b_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.phase_b_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: phase-b
     secrets:
@@ -369,14 +369,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-plan-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-plan-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.phase_c_recovery_plan_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.phase_c_recovery_plan_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: phase-c-recovery
     secrets:
@@ -389,14 +389,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-audit-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-audit-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.phase_c_recovery_audit_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.phase_c_recovery_audit_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: phase-c-recovery
     secrets:
@@ -409,14 +409,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-deploy-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-deploy-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.phase_c_recovery_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.phase_c_recovery_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: phase-c-recovery
     secrets:
@@ -429,14 +429,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-plan-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-plan-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.phase_c_audit_plan_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.phase_c_audit_plan_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: phase-c-audit
     secrets:
@@ -449,14 +449,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-audit-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-audit-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.phase_c_audit_audit_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.phase_c_audit_audit_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: phase-c-audit
     secrets:
@@ -469,14 +469,14 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-deploy-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-infra-deploy-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       request_descriptor: ${{ needs.descriptor.outputs.phase_c_audit_descriptor }}
       request_descriptor_sha256: ${{ needs.descriptor.outputs.phase_c_audit_descriptor_sha256 }}
       contract_repository: VINIClUS/infra-ansible
-      contract_source_sha: 758e4b5bb311620b479ce8d98b584774dc18ce14
+      contract_source_sha: b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
       contract_path: docs/cnesdata-delivery-application-lifecycle.md
-      contract_sha256: 36bb6277923063d19bf5bdb5f414bef92bdc4caf2f45a76a8a4c44be7b6a5e3a
+      contract_sha256: 19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296
       expected_source_sha: ${{ needs.admit.outputs.source_sha }}
       purpose: phase-c-audit
     secrets:
@@ -600,7 +600,7 @@ jobs:
       contents: read
       checks: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-host-deploy-gate.yml@758e4b5bb311620b479ce8d98b584774dc18ce14
+    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-host-deploy-gate.yml@b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71
     with:
       plan_evidence_id: ${{ inputs.plan_evidence_id }}
       plan_evidence_digest: ${{ inputs.plan_evidence_digest }}
