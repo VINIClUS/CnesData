@@ -10,9 +10,9 @@ import json
 import re
 from typing import Any
 
-# infra-ansible 3743ce5c (X9 mergeado):
+# infra-ansible 758e4b5b (X10 mergeado):
 # tools/cnesdata_delivery/{contract,lifecycle_contract,lifecycle_runtime}.py.
-IA_PIN = "3743ce5c1a01a4c5666793c6fd5af8c2cb8097b2"
+IA_PIN = "758e4b5bb311620b479ce8d98b584774dc18ce14"
 IA_MIRRORED_SOURCES = {
     "tools/cnesdata_delivery/contract.py": (
         "e109a0fcdd435857121163ffdf7bcc64d274615e94606a994f0ff8ae68f988bf"
