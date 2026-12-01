@@ -25,7 +25,7 @@ from scripts.promotion.rollback_api_static import (
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-HOST_GATE_SHA = "758e4b5bb311620b479ce8d98b584774dc18ce14"
+HOST_GATE_SHA = "b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71"
 HOST_JOB = "host-gate / execute"
 GATE_STEP = "Repeat source gate before OIDC and exchange exactly three SSH frames"
 HANDOFF_STEP = "Publish only the closed public handoff projection"
