@@ -82,12 +82,14 @@ jobs:
           EVIDENCE: ${{ runner.temp }}/preamble.json
         run: |
           set -euo pipefail
-          compare="$(gh api "repos/$REPOSITORY/compare/$SOURCE_SHA...main")"
-          checks="$(gh api --paginate --slurp \
+          compare="${EVIDENCE%.json}-compare.json"
+          checks="${EVIDENCE%.json}-check-runs.json"
+          gh api "repos/$REPOSITORY/compare/$SOURCE_SHA...main" > "$compare"
+          gh api --paginate --slurp \
             "repos/$REPOSITORY/commits/$SOURCE_SHA/check-runs?per_page=100" \
-            | jq '{total_count: .[0].total_count, check_runs: [.[].check_runs[]]}')"
-          jq -n --arg sha "$SOURCE_SHA" --argjson compare "$compare" --argjson checks "$checks" \
-            '{source_sha: $sha, compare: $compare, check_runs: $checks}' > "$EVIDENCE"
+            | jq '{total_count: .[0].total_count, check_runs: [.[].check_runs[]]}' > "$checks"
+          jq -n --arg sha "$SOURCE_SHA" --slurpfile compare "$compare" --slurpfile checks "$checks" \
+            '{source_sha: $sha, compare: $compare[0], check_runs: $checks[0]}' > "$EVIDENCE"
           python -m scripts.promotion._api_static_preamble --evidence "$EVIDENCE"
 
   descriptor:
