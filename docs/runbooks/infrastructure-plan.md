@@ -65,7 +65,7 @@ com bytes/pins idênticos, auditoria e CI de main; não é autorização para ex
 nem para habilitar Deploy develop.
 
 Os callers e a constante de produtor usam o pin integrado
-`3743ce5c1a01a4c5666793c6fd5af8c2cb8097b2` (infra-ansible#55, passo 4a), que declara o
+`758e4b5bb311620b479ce8d98b584774dc18ce14` (infra-ansible#55, passo 4a), que declara o
 segredo de governança. Os callers o passam por nome, nunca com `secrets: inherit`. Proposta/HEAD
 não integrado não substitui release. Toda atualização de produtor exige pins coerentes
 nos dois callers e no helper, conferência de contratos, CI e nova auditoria do HEAD.
