@@ -42,7 +42,7 @@ def test_fontes_espelhados_conferem_com_a_arvore_do_infra_ansible_no_pin() -> No
 
 
 def test_pin_do_espelho_e_o_merge_do_p40_com_os_tres_sha256() -> None:
-    assert ia.IA_PIN == "3743ce5c1a01a4c5666793c6fd5af8c2cb8097b2"
+    assert ia.IA_PIN == "758e4b5bb311620b479ce8d98b584774dc18ce14"
     assert ia.IA_MIRRORED_SOURCES == {
         "tools/cnesdata_delivery/contract.py": (
             "e109a0fcdd435857121163ffdf7bcc64d274615e94606a994f0ff8ae68f988bf"
