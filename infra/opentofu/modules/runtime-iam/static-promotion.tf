@@ -5,132 +5,20 @@ variable "static_promotion" {
   nullable    = true
   validation {
     condition = var.static_promotion == null ? true : try(alltrue([
-      (try(alltrue([
-        toset(keys(var.static_promotion.application_promotion)) == setunion(toset([
-          "fragment_version", "account_id", "region", "application_role_arn",
-          "application_role_name",
-          "producer", "caller_by_purpose", "provider_arn", "lease", "evidence", "delegations",
-          "trust_sha256", "policy_sha256", "enabled_until",
-          ]), contains(keys(var.static_promotion.application_promotion), "predecessor_reads") ?
-        toset(["predecessor_reads"]) : toset([])),
-        var.static_promotion.application_promotion.fragment_version == 4 &&
-        var.static_promotion.application_promotion.account_id == var.account_id &&
-        var.static_promotion.application_promotion.region == "us-east-2" && var.name_prefix ==
-        "cnesdata-prod",
-        var.static_promotion.application_promotion.application_role_name ==
-        "${var.name_prefix}-application" &&
-        var.static_promotion.application_promotion.application_role_arn ==
-        "arn:aws:iam::${var.account_id}:role/${var.name_prefix}-application",
-        var.static_promotion.application_promotion.provider_arn ==
-        "arn:aws:iam::${var.account_id}:oidc-provider/token.actions.githubusercontent.com",
-        toset(keys(var.static_promotion.application_promotion.producer)) == toset([
-          "repository", "workflow_path", "workflow_sha", "source_closure_sha256",
-        ]) && var.static_promotion.application_promotion.producer.repository ==
-        "VINIClUS/infra-ansible" &&
-        var.static_promotion.application_promotion.producer.workflow_path ==
-        ".github/workflows/reusable-cnesdata-application-gate.yml" &&
-        var.static_promotion.application_promotion.producer.workflow_sha ==
-        var.static_promotion.binding.shared_source_sha,
-        jsonencode(var.static_promotion.application_promotion.caller_by_purpose) == jsonencode({
-          promotion = {
-            repository    = "VINIClUS/CnesData",
-            workflow_path = ".github/workflows/promote-production.yml",
-            ref           = "refs/heads/main", environment = "production"
-          }
-          mode-readiness-drill = {
-            repository    = "VINIClUS/CnesData",
-            workflow_path = ".github/workflows/readiness-production.yml",
-            ref           = "refs/heads/main", environment = "production"
-          }
-        }),
-        jsonencode(var.static_promotion.application_promotion.delegations) == jsonencode({
-          for alias, suffix in {
-            observer       = "static-observer", normal = "static-normal",
-            recovery       = "static-recovery",
-            seeder         = "canary-seeder", verifier = "canary-verifier",
-            fence_operator = "promotion-fence-operator", mode_seed = "mode-seed",
-            mode_dispatch  = "mode-dispatch", mode_audit_launch = "mode-audit-launch",
-            mode_observe   = "mode-observe",
-          } : alias => "arn:aws:iam::${var.account_id}:role/${var.name_prefix}-${suffix}"
-        }),
-        toset(keys(var.static_promotion.application_promotion.lease)) == toset(["bucket_arn",
-        "key", "kms_key_arn"]) &&
-        var.static_promotion.application_promotion.lease.key ==
-        "shared/cnesdata-delivery/prod/coordination/cnesdata-prod.lease.json",
-        toset(keys(var.static_promotion.application_promotion.evidence)) == toset([
-        "bucket_arn", "prefix", "kms_key_arn"]) &&
-        can(regex("^([A-Za-z0-9_-]+/)*lifecycle/$",
-        var.static_promotion.application_promotion.evidence.prefix)),
-        alltrue([for ref in [var.static_promotion.application_promotion.lease,
-          var.static_promotion.application_promotion.evidence] :
-          can(regex("^arn:aws:s3:::[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$", ref.bucket_arn)) &&
-          ref.bucket_arn != try(var.static_web.bucket_arn, "") &&
-          can(regex("^arn:aws:kms:us-east-2:${var.account_id}:key/[A-Za-z0-9-]+$", ref.kms_key_arn))
-        ]),
-        alltrue([for value in [
-          var.static_promotion.application_promotion.producer.source_closure_sha256,
-          var.static_promotion.application_promotion.trust_sha256,
-          var.static_promotion.application_promotion.policy_sha256] :
-          value == tostring(value) && can(regex("^[0-9a-f]{64}$", value))
-        ]),
-        ]), false)), ((!contains(try(keys(var.static_promotion.application_promotion), []),
-        "predecessor_reads") ?
-        true : try(alltrue([
-          toset(keys(var.static_promotion.application_promotion.predecessor_reads)) == toset([
-            "protocol", "source_sha", "run_id", "run_attempt", "status", "purpose", "object_arns",
-            "policy_sha256",
-          ]),
-          var.static_promotion.application_promotion.predecessor_reads.protocol == "lifecycle" ?
-          (var.static_promotion.application_promotion.predecessor_reads.status ==
-            "terminal" &&
-            var.static_promotion.application_promotion.predecessor_reads.purpose ==
-          "application") :
-          (var.static_promotion.application_promotion.predecessor_reads.protocol ==
-            "legacy-infra" &&
-            contains(["planned", "applied"],
-            var.static_promotion.application_promotion.predecessor_reads.status) &&
-            contains(["acm-certificate", "bootstrap", "phase-a"],
-          var.static_promotion.application_promotion.predecessor_reads.purpose)),
-          var.static_promotion.application_promotion.predecessor_reads.source_sha == tostring(
-          var.static_promotion.application_promotion.predecessor_reads.source_sha) &&
-          can(regex("^[0-9a-f]{40}$",
-          var.static_promotion.application_promotion.predecessor_reads.source_sha)),
-          can(regex("^[0-9a-f]{64}$",
-          var.static_promotion.application_promotion.predecessor_reads.policy_sha256)) &&
-          var.static_promotion.application_promotion.predecessor_reads.policy_sha256 ==
-          tostring(var.static_promotion.application_promotion.predecessor_reads.policy_sha256),
-          alltrue([for key in ["run_id", "run_attempt"] :
-            can(regex("^[1-9][0-9]*$", jsonencode(
-            var.static_promotion.application_promotion.predecessor_reads[key])))
-          ]),
-          jsonencode(
-          var.static_promotion.application_promotion.predecessor_reads.object_arns) ==
-          jsonencode(sort([
-            for name in concat(
-              var.static_promotion.application_promotion.predecessor_reads.protocol == "lifecycle" ?
-              ["terminal.json", "lease.json", "checkpoint.json"] :
-              ["envelope.json", "lease.json", "checkpoint.json"],
-              var.static_promotion.application_promotion.predecessor_reads.protocol ==
-              "legacy-infra" &&
-              var.static_promotion.application_promotion.predecessor_reads.status == "applied" ?
-              ["drift.json"] : [],
-              var.static_promotion.application_promotion.predecessor_reads.protocol ==
-              "legacy-infra" &&
-              var.static_promotion.application_promotion.predecessor_reads.status ==
-              "applied" &&
-              var.static_promotion.application_promotion.predecessor_reads.purpose ==
-            "phase-a" ? ["ecr-before.json"] : []) :
-            format("%s/%s%s/%s/%s/%s/%s",
-              var.static_promotion.application_promotion.evidence.bucket_arn,
-              var.static_promotion.application_promotion.predecessor_reads.protocol ==
-              "lifecycle" ? var.static_promotion.application_promotion.evidence.prefix :
-              trimsuffix(var.static_promotion.application_promotion.evidence.prefix, "lifecycle/"),
-              var.static_promotion.application_promotion.predecessor_reads.source_sha,
-              var.static_promotion.application_promotion.predecessor_reads.run_id,
-              var.static_promotion.application_promotion.predecessor_reads.run_attempt,
-            var.static_promotion.application_promotion.predecessor_reads.status, name)
-          ])),
-      ]), false))),
+      toset(keys(var.static_promotion.application_promotion)) == toset([
+        "enabled_until", "evidence",
+      ]),
+      var.name_prefix == "cnesdata-prod",
+      toset(keys(var.static_promotion.application_promotion.evidence)) == toset([
+      "bucket_arn", "prefix", "kms_key_arn"]) &&
+      can(regex("^([A-Za-z0-9_-]+/)*lifecycle/$",
+      var.static_promotion.application_promotion.evidence.prefix)),
+      can(regex("^arn:aws:s3:::[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+      var.static_promotion.application_promotion.evidence.bucket_arn)) &&
+      var.static_promotion.application_promotion.evidence.bucket_arn != try(
+      var.static_web.bucket_arn, "") &&
+      can(regex("^arn:aws:kms:us-east-2:${var.account_id}:key/[A-Za-z0-9-]+$",
+      var.static_promotion.application_promotion.evidence.kms_key_arn)),
       toset(keys(var.static_promotion)) == toset([
         "mode", "application_promotion", "binding", "candidate_keys", "rollback_versions",
         "retire_versions", "multipart_keys", "inventory_sha256", "enabled_until",
@@ -280,8 +168,8 @@ variable "static_promotion" {
           Version = "2012-10-17"
           Statement = [{
             Effect = "Allow", Action = "sts:AssumeRole"
-            Principal = { AWS = try(
-            var.static_promotion.application_promotion.application_role_arn, "") }
+            Principal = {
+            AWS = "arn:aws:iam::${var.account_id}:role/${var.name_prefix}-application" }
             Condition = alias == "observer" ? {
               StringLike = { "sts:RoleSessionName" = [
               "sp-i-${join("", [for n in range(40) : "?"])}"] }
@@ -306,7 +194,7 @@ locals {
   static_enabled = var.static_promotion != null
   static_operational = local.static_enabled && try(var.static_promotion.mode ==
   "operational", false)
-  static_shared       = try(var.static_promotion.application_promotion, {})
+  static_principal    = "arn:aws:iam::${var.account_id}:role/${var.name_prefix}-application"
   static_binding      = try(var.static_promotion.binding, {})
   static_bucket       = try(var.static_web.bucket_arn, "")
   static_distribution = try(var.static_web.distribution_arn, "")
@@ -333,7 +221,7 @@ locals {
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow", Action = "sts:AssumeRole"
-      Principal = { AWS = try(local.static_shared.application_role_arn, "") }
+      Principal = { AWS = local.static_principal }
       Condition = alias == "observer" ? {
         StringLike = { "sts:RoleSessionName" = ["sp-i-${join("", [for n in range(40) : "?"])}"] }
         } : {

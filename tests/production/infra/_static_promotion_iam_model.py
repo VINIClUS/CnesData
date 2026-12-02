@@ -156,21 +156,12 @@ def _bootstrap(original):
 
 
 def _mutantes(entrada):
-    principal = entrada["application_promotion"]["application_role_arn"]
     mudancas = {
         "extra": (("extra",), True),
         "modo": (("mode",), "readiness"),
-        "versao_fragmento": (("application_promotion", "fragment_version"), 3),
-        "conta": (("application_promotion", "account_id"), "999999999999"),
-        "principal": (("application_promotion", "application_role_arn"), principal + "*"),
-        "root": (("application_promotion", "application_role_arn"),
-                 "arn:aws:iam::123456789012:root"),
-        "sts": (("application_promotion", "application_role_arn"),
-                "arn:aws:sts::123456789012:assumed-role/cnesdata-prod-application/session"),
         "run": (("binding", "run_id"), True),
         "attempt": (("binding", "run_attempt"), 0),
         "generation": (("binding", "generation"), "7"),
-        "source": (("binding", "shared_source_sha"), "0" * 40),
         "release": (("binding", "release_id"), "r*"),
         "plano": (("binding", "static_plan_sha256"), None),
         "inventario": (("inventory_sha256",), "nao-e-digest"),
@@ -181,9 +172,6 @@ def _mutantes(entrada):
         "rollback_parcial": (("rollback_versions",), entrada["rollback_versions"][:1]),
         "retire_sem_vid": (("retire_versions",), [{"key": "assets/r497/app.js"}]),
         "prazo": (("enabled_until",), "2026-11-10T14:00:00Z"),
-        "historico_nulo": (("application_promotion", "predecessor_reads"), None),
-        "caller_antigo": (("application_promotion", "caller"), {}),
-        "alias_extra": (("application_promotion", "delegations", "extra"), principal),
     }
     casos = {}
     for nome, (caminho, valor) in mudancas.items():
