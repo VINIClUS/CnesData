@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 SOURCE = "a" * 40
-KEEPER_STEP = "application-inventory"
+KEEPER_STEP = "keeper"
 
 
 def _argv(output: Path, **change: str) -> list[str]:
