@@ -13,11 +13,11 @@ NOW = datetime(2026, 11, 9, 0, 45, tzinfo=UTC)
 APPLICATION_NOW = datetime(2026, 11, 7, 20, 52, tzinfo=UTC)
 SOURCE = "a" * 40
 PR_HEAD = "b" * 40
-PRODUCER = "4ca840f67bfde18118b881c59d442542736a5d6e"
-PRODUCER_CLOSURE_SHA256 = "b7f41a4ebd4bc6e35e9dd0e11416ba0aee3f9d40edc2d82954f784de2bf43f5b"
+PRODUCER = "aa74ff0b0f7781426f5ed4b3753a535a40211250"
+PRODUCER_CLOSURE_SHA256 = "12a4bd37f62761db2bac27e7ff625d96c9b54805f85494db4983043ef9e982e5"
 CONTRACT_REPOSITORY = "VINIClUS/infra-ansible"
 CONTRACT_PATH = "docs/cnesdata-delivery-application-lifecycle.md"
-CONTRACT_SHA256 = "19ec6113d720df2bb5e5a38cc8f527166fd8378c06d738991fa6ae7be1f2b296"
+CONTRACT_SHA256 = "f3bc6900ee4483b81f0104138d2b78609d14d61df427a298933949ce6ff93af9"
 BASELINES = ["backend", "cost", "drift", "policy", "shared-outputs", "toolchain"]
 
 
