@@ -43,7 +43,8 @@ VETORES = json.loads((CENARIO / "requests.json").read_text())
 ENTRADA = VETORES["input"]
 ALIASES = ("observer", "normal", "recovery")
 PREFIXO = "module.subject"
-PRINCIPAL = ENTRADA["application_promotion"]["application_role_arn"]
+CONTA = VETORES["static_web"]["distribution_arn"].split(":")[4]
+PRINCIPAL = f"arn:aws:iam::{CONTA}:role/cnesdata-prod-application"
 SESSAO_AMPLA = {"Statement": [{"Effect": "Allow", "Action": "*", "Resource": "*"}]}
 
 
@@ -77,9 +78,6 @@ def fixture_estatico(tmp_path_factory, prod_root, tofu_context):
     casos = {"desligado": None, "bootstrap": _bootstrap(ENTRADA), "operacional": ENTRADA}
     casos |= {"sem_baseline": ENTRADA | {"rollback_versions": []}} | _mutantes(ENTRADA)
     casos |= casos_sem_listas_opcionais(ENTRADA)
-    historico = deepcopy(ENTRADA)
-    historico["application_promotion"]["predecessor_reads"] = VETORES["predecessor_reads"]
-    casos["historico"] = historico
     casos["release_curta"] = ENTRADA | {
         "binding": ENTRADA["binding"] | {"release_id": "r"},
     }
@@ -295,12 +293,6 @@ def test_operacional_alternativo_segue_chaves_vids_e_multipart_aprovados(estatic
     verificar_matriz(documentos, VETORES["alternative_requests"])
 
 
-def test_fragmento_h4_com_historico_nao_amplia_grants_produto(estatico):
-    historico = _recursos(_plano(estatico, "historico"))
-    operacional = _recursos(_plano(estatico, "operacional"))
-    assert historico == operacional
-
-
 def test_raiz_resolve_recursos_do_produtor_e_nao_do_caller(tofu_artifacts):
     raiz = tofu_artifacts["configuration"]["root_module"]
     assert "static_promotion" in raiz["variables"]
@@ -355,7 +347,6 @@ def _compor(preparacao, bootstrap):
         entrada["binding"][campo] = manifesto[campo]
     for campo in ("run_id", "run_attempt", "generation"):
         entrada["binding"][campo] = manifesto["owner"][campo]
-    entrada["application_promotion"]["producer"]["workflow_sha"] = manifesto["shared_source_sha"]
     entrada["enabled_until"] = modo["enabled_until"]
     return entrada
 

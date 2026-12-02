@@ -1,4 +1,4 @@
-"""Validação do static-promotion.tf sobre o fragmento rendido pelo infra-ansible."""
+"""Validação do static-promotion.tf sobre o static_promotion composto pelo infra-ansible."""
 
 import json
 import re
@@ -18,8 +18,12 @@ from tests.production.infra._static_promotion_iam_model import (
 CENARIO = Path(__file__).resolve().parents[2] / "fixtures/static-promotion-cross-repo"
 RENDER = json.loads((CENARIO / "render.json").read_text())
 ENTRADA = RENDER["input"]
+BOOTSTRAP = RENDER["bootstrap"]
+FRAGMENTO = RENDER["fragment_v4"]
 PRODUTOR = RENDER["provenance"]["producer_sha"]
 CONTA = RENDER["provenance"]["synthetic"]["account_id"]
+PRINCIPAL = f"arn:aws:iam::{CONTA}:role/cnesdata-prod-application"
+ACEITOS = ("aceita_operacional_do_produtor", "aceita_bootstrap_do_produtor")
 
 
 def _cabecalho() -> str:
@@ -42,18 +46,23 @@ def _com(caminho: tuple[str, ...], valor: object) -> dict:
 
 
 def _casos() -> dict[str, dict]:
-    promocao = ("application_promotion", "caller_by_purpose", "promotion", "ref")
-    drill = ("application_promotion", "caller_by_purpose", "mode-readiness-drill", "ref")
+    evidencia = ("application_promotion", "evidence")
     return {
-        "aceita_fragmento_do_produtor": ENTRADA,
-        "invalido_ref_develop_na_promocao": _com(promocao, "refs/heads/develop"),
-        "invalido_ref_develop_no_drill": _com(drill, "refs/heads/develop"),
-        "invalido_workflow_sha_diverge_do_binding": _com(
-            ("binding", "shared_source_sha"), "0" * 40),
-        "invalido_trust_sha256_malformado": _com(
-            ("application_promotion", "trust_sha256"), "nao-e-digest"),
-        "trust_sha256_bem_formado_diferente": _com(
-            ("application_promotion", "trust_sha256"), "9" * 64),
+        "aceita_operacional_do_produtor": ENTRADA,
+        "aceita_bootstrap_do_produtor": BOOTSTRAP,
+        "invalido_fragmento_v4_completo": ENTRADA | {"application_promotion": FRAGMENTO},
+        "invalido_chave_extra_no_application": _com(
+            ("application_promotion", "lease"), FRAGMENTO["lease"]),
+        "invalido_application_sem_evidence": ENTRADA | {
+            "application_promotion": {"enabled_until": FRAGMENTO["enabled_until"]}},
+        "invalido_kms_por_alias": _com(
+            (*evidencia, "kms_key_arn"), f"arn:aws:kms:us-east-2:{CONTA}:alias/evidence"),
+        "invalido_evidence_no_bucket_estatico": _com(
+            (*evidencia, "bucket_arn"), RENDER["static_web"]["bucket_arn"]),
+        "invalido_prefixo_fora_de_lifecycle": _com(
+            (*evidencia, "prefix"), "cnesdata/prod/evidence/"),
+        "invalido_janela_depois_do_application": ENTRADA | {
+            "enabled_until": "2030-01-01T00:00:01Z"},
     }
 
 
@@ -97,33 +106,38 @@ def fixture_observado(tmp_path_factory, prod_root, tofu_context):
     return resultado
 
 
-def test_fixture_registra_origem_e_sha_do_produtor() -> None:
+def test_fixture_registra_origem_e_a_projecao_do_produtor() -> None:
     proveniencia = RENDER["provenance"]
     assert re.fullmatch(r"[0-9a-f]{40}", PRODUTOR)
     assert proveniencia["command"].count(PRODUTOR) == 2
-    assert ENTRADA["application_promotion"]["producer"]["workflow_sha"] == PRODUTOR
-    assert ENTRADA["binding"]["shared_source_sha"] == PRODUTOR
+    projecao = {chave: FRAGMENTO[chave] for chave in ("enabled_until", "evidence")}
+    for entrada in (ENTRADA, BOOTSTRAP):
+        assert entrada["application_promotion"] == projecao
+        assert entrada["binding"]["shared_source_sha"] == PRODUTOR
+    assert BOOTSTRAP["mode"] == "observer-bootstrap"
+    assert ENTRADA["mode"] == "operational"
     assert CONTA == "111122223333"
 
 
-def test_aceita_fragmento_rendido_pelo_produtor_com_ref_main(observado) -> None:
-    assert observado["statuses"]["aceita_fragmento_do_produtor"] == "pass"
-    callers = ENTRADA["application_promotion"]["caller_by_purpose"]
-    assert {c["ref"] for c in callers.values()} == {"refs/heads/main"}
+@pytest.mark.parametrize("caso", ACEITOS)
+def test_aceita_os_dois_modos_compostos_pelo_produtor(observado, caso) -> None:
+    assert observado["statuses"][caso] == "pass", observado["diagnostics"]
 
 
-@pytest.mark.parametrize(
-    "caso",
-    [
-        "invalido_ref_develop_na_promocao",
-        "invalido_ref_develop_no_drill",
-        "invalido_workflow_sha_diverge_do_binding",
-        "invalido_trust_sha256_malformado",
-    ],
-)
-def test_recusa_variante_que_diverge_do_fragmento_do_produtor(observado, caso) -> None:
+@pytest.mark.parametrize("caso", ACEITOS)
+def test_trust_usa_o_principal_da_conta_e_do_prefixo(observado, caso) -> None:
+    confiancas = [
+        json.loads(item["change"]["after"]["assume_role_policy"])
+        for item in observado["plans"][caso]["resource_changes"]
+        if item["mode"] == "managed" and item["type"] == "aws_iam_role"
+        and item["address"].startswith("module.subject.aws_iam_role.static_")
+    ]
+    assert confiancas
+    for documento in confiancas:
+        for declaracao in documento["Statement"]:
+            assert declaracao["Principal"] == {"AWS": PRINCIPAL}
+
+
+@pytest.mark.parametrize("caso", sorted(set(_casos()) - set(ACEITOS)))
+def test_recusa_forma_fora_do_contrato_do_produtor(observado, caso) -> None:
     verificar_rejeicao_nativa(observado, caso)
-
-
-def test_validacao_vincula_so_o_formato_de_trust_sha256_e_nao_o_valor(observado) -> None:
-    assert observado["statuses"]["trust_sha256_bem_formado_diferente"] == "pass"

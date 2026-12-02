@@ -34,7 +34,10 @@ ACCOUNT = "111122223333"
 PRINCIPAL = f"arn:aws:iam::{ACCOUNT}:role/cnesdata-prod-application"
 ENABLED = "2027-02-12T00:00:00Z"
 APPLICATION_ENABLED = "2027-02-13T00:00:00Z"
-FRAGMENT = {"fragment_version": 4, "account_id": ACCOUNT, "enabled_until": APPLICATION_ENABLED}
+EVIDENCE = {"bucket_arn": "arn:aws:s3:::synthetic-evidence",
+            "prefix": "cnesdata/prod/evidence/lifecycle/",
+            "kms_key_arn": f"arn:aws:kms:us-east-2:{ACCOUNT}:key/synthetic-evidence"}
+FRAGMENT = {"enabled_until": APPLICATION_ENABLED, "evidence": EVIDENCE}
 
 
 def _inventory(**override: Any) -> bytes:
@@ -405,8 +408,8 @@ def test_gerador_aceita_janela_estatica_igual_a_do_application(mode: str) -> Non
 
 @pytest.mark.parametrize("mode", ["operational", "observer-bootstrap"])
 @pytest.mark.parametrize("fragment", [
-    {"fragment_version": 4}, {"fragment_version": 4, "enabled_until": "2027-02-13"},
-    {"fragment_version": 4, "enabled_until": 1},
+    {"evidence": EVIDENCE}, {"evidence": EVIDENCE, "enabled_until": "2027-02-13"},
+    {"evidence": EVIDENCE, "enabled_until": 1},
 ])
 def test_gerador_recusa_fragmento_do_application_sem_janela_valida(
     mode: str, fragment: dict[str, Any],
