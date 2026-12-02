@@ -5,7 +5,7 @@ from __future__ import annotations
 IA_CATALOG_PIN = "097da073"
 APPLICATION_JOB = "application"
 HOST_JOB = "host-gate"
-KEEPER_STEP = "application-inventory"
+KEEPER_STEP = "keeper"
 CATALOG = {
     KEEPER_STEP: {"role": "application", "purpose": "application-prepare",
                   "job_name": f"{APPLICATION_JOB} / execute", "input_jobs": {}},
