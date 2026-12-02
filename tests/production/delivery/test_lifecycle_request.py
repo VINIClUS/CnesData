@@ -24,8 +24,7 @@ SOURCE = "a" * 40
 PRODUCER = {"workflow_sha": "b" * 40, "source_closure_sha256": "c" * 64}
 REFERENCE = {"step": "inputs"}
 STEPS = {
-    "application-inventory": {"role": "application", "purpose": "application-prepare",
-                              "input_jobs": {}},
+    "keeper": {"role": "application", "purpose": "application-prepare", "input_jobs": {}},
     "plan-operational": {"role": "plan", "purpose": "application-prepare",
                          "input_jobs": {"inputs": {"name": "inputs", "step": "inputs"}}},
 }
@@ -77,8 +76,8 @@ def test_hash_do_binding_e_sha256_dos_bytes_canonicos_com_lf() -> None:
 @pytest.mark.parametrize("purpose", PURPOSES)
 def test_consumidor_admite_o_descriptor_do_application_sem_payloads(purpose: str) -> None:
     claim = _claim(purpose)
-    raw = _descriptor(claim, "application-inventory", {})
-    request = _admit(raw, claim, "application-inventory")
+    raw = _descriptor(claim, "keeper", {})
+    request = _admit(raw, claim, "keeper")
     assert request["payloads"] == {}
     assert request["caller_binding_sha256"] == caller_binding_sha256(claim)
 
@@ -90,29 +89,29 @@ def test_consumidor_admite_o_descriptor_do_plan_com_payload_completo() -> None:
 
 
 def test_descriptor_sai_em_bytes_canonicos_do_consumidor() -> None:
-    raw = _descriptor(_claim(), "application-inventory", {})
+    raw = _descriptor(_claim(), "keeper", {})
     assert raw == ia.canonical(json.loads(raw))
     assert raw.endswith(b"\n")
 
 
 def test_consumidor_recusa_campo_extra_no_descriptor() -> None:
     claim = _claim()
-    raw = _rewrite(_descriptor(claim, "application-inventory", {}), extra=1)
+    raw = _rewrite(_descriptor(claim, "keeper", {}), extra=1)
     with pytest.raises(ia.Refused, match="closed object fields"):
-        _admit(raw, claim, "application-inventory")
+        _admit(raw, claim, "keeper")
 
 
 def test_consumidor_recusa_payloads_nao_vazio_no_application() -> None:
     claim = _claim()
-    raw = _rewrite(_descriptor(claim, "application-inventory", {}),
+    raw = _rewrite(_descriptor(claim, "keeper", {}),
                    payloads={"inputs": REFERENCE})
     with pytest.raises(ia.Refused, match="complete payload inventory"):
-        _admit(raw, claim, "application-inventory")
+        _admit(raw, claim, "keeper")
 
 
 def test_gerador_recusa_payloads_nao_vazio_no_application() -> None:
     with pytest.raises(ValueError, match="payloads=complete_inventory"):
-        _descriptor(_claim(), "application-inventory", {"inputs": REFERENCE})
+        _descriptor(_claim(), "keeper", {"inputs": REFERENCE})
 
 
 def test_consumidor_recusa_binding_sem_run_id() -> None:
@@ -149,7 +148,7 @@ def test_gerador_recusa_closure_fora_de_64_hex() -> None:
 @pytest.mark.parametrize("field", ia.REQUEST_FIELDS.split())
 def test_consumidor_recusa_um_byte_alterado_em_cada_campo_do_descriptor(field: str) -> None:
     claim = _claim()
-    raw = _descriptor(claim, "application-inventory", {})
+    raw = _descriptor(claim, "keeper", {})
     value = json.loads(raw)
     value[field] = {
         "schema_version": 2, "repository": "VINIClUS/Other", "source_sha": "e" * 40,
@@ -157,22 +156,22 @@ def test_consumidor_recusa_um_byte_alterado_em_cada_campo_do_descriptor(field: s
         "application_purpose": "mode-readiness-drill", "caller_binding_sha256": "0" * 64,
     }[field]
     with pytest.raises(ia.Refused):
-        _admit(ia.canonical(value), claim, "application-inventory")
+        _admit(ia.canonical(value), claim, "keeper")
 
 
 def test_consumidor_recusa_sha_do_descriptor_diferente_dos_bytes() -> None:
     claim = _claim()
-    raw = _descriptor(claim, "application-inventory", {})
+    raw = _descriptor(claim, "keeper", {})
     with pytest.raises(ia.Refused, match="request bytes"):
-        _admit(raw, claim, "application-inventory", raw_sha="0" * 64)
+        _admit(raw, claim, "keeper", raw_sha="0" * 64)
 
 
 def test_consumidor_recusa_descriptor_nao_canonico() -> None:
     claim = _claim()
-    raw = json.dumps(json.loads(_descriptor(claim, "application-inventory", {})),
+    raw = json.dumps(json.loads(_descriptor(claim, "keeper", {})),
                      indent=1).encode()
     with pytest.raises(ia.Refused, match="noncanonical JSON bytes"):
-        _admit(raw, claim, "application-inventory")
+        _admit(raw, claim, "keeper")
 
 
 @pytest.mark.parametrize("field", ia.CALLER_BINDING_FIELDS.split())
@@ -181,17 +180,17 @@ def test_consumidor_recusa_um_byte_alterado_em_cada_campo_do_binding(field: str)
     forged = caller_binding(claim)
     forged[field] = "forjado" if type(forged[field]) is str else forged[field] + 1
     forged_sha = ia.sha(ia.canonical(forged))
-    raw = _rewrite(_descriptor(claim, "application-inventory", {}),
+    raw = _rewrite(_descriptor(claim, "keeper", {}),
                    caller_binding_sha256=forged_sha)
     with pytest.raises(ia.Refused, match="original requested application caller"):
-        _admit(raw, claim, "application-inventory")
+        _admit(raw, claim, "keeper")
 
 
 def test_consumidor_recusa_binding_de_outro_run_attempt() -> None:
     other = _claim(run_attempt=2)
-    raw = _descriptor(other, "application-inventory", {})
+    raw = _descriptor(other, "keeper", {})
     with pytest.raises(ia.Refused, match="original requested application caller"):
-        _admit(raw, _claim(run_attempt=1), "application-inventory")
+        _admit(raw, _claim(run_attempt=1), "keeper")
 
 
 @pytest.mark.parametrize("payload", [
@@ -231,7 +230,7 @@ def test_gerador_recusa_step_fora_do_formato_do_consumidor() -> None:
 
 
 def test_sha_do_descriptor_e_o_que_o_consumidor_confere() -> None:
-    raw = _descriptor(_claim(), "application-inventory", {})
+    raw = _descriptor(_claim(), "keeper", {})
     assert descriptor_sha256(raw) == ia.sha(raw)
 
 

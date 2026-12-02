@@ -150,7 +150,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m scripts.promotion.lifecycle_descriptor \
-            --step application-inventory --purpose promotion \
+            --step keeper --purpose promotion \
             --source-sha "$SOURCE_SHA" --run-id "$RUN_ID" --run-attempt "$RUN_ATTEMPT" \
             --producer-workflow-sha "$PRODUCER_WORKFLOW_SHA" \
             --producer-closure-sha256 "$PRODUCER_SOURCE_CLOSURE_SHA256" \
