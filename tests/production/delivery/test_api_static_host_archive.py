@@ -6,10 +6,8 @@ import gzip
 import hashlib
 import io
 import json
-import re
 import tarfile
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 
@@ -27,6 +25,7 @@ from scripts.promotion.build_host_archive import (
     render_compose,
     verify_archive,
 )
+from tests.production.delivery import _ia_lifecycle_consumer as ia
 
 NOW = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
 IMAGE = "ghcr.io/viniclus/cnesdata/central_api@sha256:" + "e" * 64
@@ -180,14 +179,7 @@ def test_manifest_embutido_so_e_lido_de_archive_verificado() -> None:
             archive_manifest(raw)
 
 
-STATIC_IAM = (Path(__file__).resolve().parents[3]
-              / "infra/opentofu/modules/runtime-iam/static-promotion.tf")
-
-
-def test_caller_do_produto_coincide_com_caller_by_purpose_do_iam_498() -> None:
-    text = STATIC_IAM.read_text(encoding="utf-8")
-    block = re.search(r"promotion = \{(.*?)\}", text, re.S)
-    assert block is not None, "caller_by_purpose_ausente"
-    fields = dict(re.findall(r'(\w+)\s*=\s*"([^"]+)"', block.group(1)))
-    assert fields == {"repository": REPOSITORY, "workflow_path": CALLER_WORKFLOW,
-                      "ref": CALLER_REF, "environment": "production"}
+def test_caller_do_produto_coincide_com_o_caller_de_promocao_do_ia() -> None:
+    assert ia.APPLICATION_CALLERS["promotion"] == {
+        "repository": REPOSITORY, "workflow_path": CALLER_WORKFLOW, "ref": CALLER_REF,
+        "environment": "production"}
