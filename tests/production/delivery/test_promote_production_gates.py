@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW = ROOT / ".github/workflows/promote-production.yml"
 WORKFLOWS = ROOT / ".github/workflows"
 CATALOG = ROOT / ".github/delivery/lifecycle-steps.json"
-CATALOG_SHA256 = "5c991344a10da55f68fa70e8c52eeff30e47fee6e59ef8f76dc6be3435091bc4"
+CATALOG_SHA256 = "359213931759ed080975531e4ab8f444b524a7017bb541641ff7a86386b03013"
 GENERATOR_PIN = "b23d6a4beb0ea28e3614f39b94ea32ed5d4a2b71"
 VECTOR = json.loads(Path(__file__).with_name("infra_gate_call_vector.json").read_bytes())
 APPLICATION = json.loads(Path(__file__).with_name("application_gate_call_vector.json").read_bytes())
@@ -73,6 +73,16 @@ def test_catalogo_commitado_e_canonico_com_o_sha_declarado() -> None:
     assert hashlib.sha256(raw).hexdigest() == CATALOG_SHA256
     assert len(value) == 16
     assert lifecycle_descriptor.catalog() == value
+
+
+def test_catalogo_nomeia_keeper_o_unico_passo_de_application() -> None:
+    steps = _steps()
+    assert "application-inventory" not in steps
+    assert [name for name, step in steps.items() if step["role"] == "application"] == ["keeper"]
+    keeper = steps["keeper"]
+    assert keeper["purpose"] == "application-prepare"
+    assert keeper["job_name"] == "application / execute"
+    assert keeper["input_jobs"] == {}
 
 
 def test_job_names_do_catalogo_conferem_com_o_yaml() -> None:

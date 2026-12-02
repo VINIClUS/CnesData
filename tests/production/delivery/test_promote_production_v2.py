@@ -132,11 +132,17 @@ def test_inputs_do_contrato_sao_literais_iguais_as_constantes_do_pin() -> None:
     assert with_["contract_path"] == CONTRACT_PATH
     assert with_["contract_sha256"] == CONTRACT_SHA256
     assert with_["contract_source_sha"] == PRODUCER
-    assert with_["purpose"] == lifecycle_descriptor.catalog()["application-inventory"]["purpose"]
+    assert with_["purpose"] == lifecycle_descriptor.catalog()["keeper"]["purpose"]
     assert with_["expected_source_sha"] == "${{ needs.admit.outputs.source_sha }}"
     assert with_["request_descriptor"] == "${{ needs.descriptor.outputs.request_descriptor }}"
     assert with_["request_descriptor_sha256"] == (
         "${{ needs.descriptor.outputs.request_descriptor_sha256 }}")
+
+
+def test_application_pede_o_step_keeper_que_o_gate_do_ia_reconhece() -> None:
+    run = _jobs()["descriptor"]["steps"][-1]["run"]
+    assert re.findall(r"--step (\S+)", run) == ["keeper"]
+    assert "application-inventory" not in _text()
 
 
 def test_descriptor_le_o_pin_e_o_closure_das_constantes() -> None:
