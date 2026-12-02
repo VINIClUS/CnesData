@@ -32,7 +32,7 @@ CONTEXT: dict[str, Any] = {
 MARKER: dict[str, Any] = {
     "version": 1, "owner_sha256": "2" * 64, "generation": 3, "run_attempt": 1,
     "stage": "application-prepare", "sequence": 1, "checkpoint_sha256": "8" * 64,
-    "admitted_at": "2026-11-26T10:00:00Z", "deadline": "2026-11-26T11:00:00Z",
+    "admitted_at": 1795687200, "deadline": 1795690800,
 }
 
 
@@ -74,7 +74,7 @@ def test_janela_do_contexto_parte_do_marker_e_respeita_o_teto_de_promocao() -> N
     assert (manifest["admitted_at"], manifest["deadline"]) == (
         "2026-11-26T10:00:00Z", "2026-11-26T10:20:00Z")
     assert _canary()["enabled_until"] == "2026-11-26T16:00:00Z"
-    short = json.loads(_canary(marker=_marker(deadline="2026-11-26T10:05:00Z"))
+    short = json.loads(_canary(marker=_marker(deadline=1795687500))
                        ["context_manifest"]["canonical_utf8"])
     assert short["deadline"] == "2026-11-26T10:05:00Z"
 
@@ -107,11 +107,47 @@ def test_secret_com_forma_invalida_recusa_com_o_campo(change: dict[str, Any], fi
 
 @pytest.mark.parametrize("change", [
     {"stage": "phase-b"}, {"run_attempt": 2}, {"version": 2}, {"owner_sha256": "x"},
-    {"generation": 0}, {"deadline": "2026-11-26T09:00:00Z"}, {"extra": 1},
+    {"generation": 0}, {"deadline": 1795683600}, {"extra": 1},
 ], ids=["estagio", "attempt", "versao", "owner", "geracao", "prazo", "campo-extra"])
 def test_marker_fora_do_run_ou_do_estagio_recusa(change: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match=r"^mode_context field=marker$"):
         source.stage_marker(_marker(**change), TARGET)
+
+
+IA_MARKER: dict[str, Any] = MARKER | {
+    "sequence": 0, "admitted_at": 1795687200, "deadline": 1795688073,
+}
+
+
+def test_marker_na_forma_do_produtor_ia_e_aceito_com_sequencia_zero_e_epoch() -> None:
+    raw = ia.canonical(IA_MARKER)
+    assert source.stage_marker(raw, TARGET) == IA_MARKER
+
+
+def test_janela_do_contexto_converte_o_epoch_do_marker_do_produtor_ia() -> None:
+    raw = source.mode_canary_file(source.mode_context(_secret()),
+                                  source.stage_marker(ia.canonical(IA_MARKER), TARGET),
+                                  TARGET, SOURCE)
+    value = json.loads(raw)
+    manifest = json.loads(value["context_manifest"]["canonical_utf8"])
+    assert (manifest["admitted_at"], manifest["deadline"]) == (
+        "2026-11-26T10:00:00Z", "2026-11-26T10:14:33Z")
+    assert value["enabled_until"] == "2026-11-26T16:00:00Z"
+    check_mode_canary_input(value)
+
+
+@pytest.mark.parametrize("change", [
+    {"sequence": -1}, {"sequence": True}, {"sequence": "0"},
+    {"admitted_at": "2026-11-26T10:00:00Z"}, {"deadline": "2026-11-26T11:00:00Z"},
+    {"admitted_at": 1795687200.0}, {"admitted_at": 0}, {"admitted_at": True},
+    {"deadline": 1795687200}, {"deadline": 1795687199}, {"deadline": 2**63},
+], ids=["sequencia-negativa", "sequencia-bool", "sequencia-texto", "admissao-texto",
+        "prazo-texto", "admissao-float", "admissao-zero", "admissao-bool", "prazo-igual",
+        "prazo-anterior", "prazo-fora-do-calendario"])
+def test_marker_do_produtor_ia_com_tempo_ou_sequencia_invalidos_recusa(
+        change: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match=r"^mode_context field=marker$"):
+        source.stage_marker(json.dumps(IA_MARKER | change).encode(), TARGET)
 
 
 def test_nome_do_marker_e_o_do_estagio_application_prepare_do_run() -> None:

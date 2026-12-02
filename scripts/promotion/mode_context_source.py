@@ -91,16 +91,16 @@ def mode_context(raw: str) -> dict[str, Any]:
 
 
 def _moment(value: Any) -> datetime:
-    if type(value) is not str:
+    if type(value) is not int or value < 1:
         raise _refuse("marker")
     try:
-        return datetime.strptime(value, _FORMAT).replace(tzinfo=UTC)
-    except ValueError as error:
+        return datetime.fromtimestamp(value, UTC)
+    except (OverflowError, OSError, ValueError) as error:
         raise _refuse("marker") from error
 
 
-def _positive(value: Any) -> bool:
-    return type(value) is int and value >= 1
+def _at_least(value: Any, minimum: int) -> bool:
+    return type(value) is int and value >= minimum
 
 
 def stage_marker_name(target: Target) -> str:
@@ -119,7 +119,7 @@ def stage_marker(raw: bytes, target: Target) -> dict[str, Any]:
         raise _refuse("marker") from error
     if (type(value) is not dict or set(value) != MARKER_FIELDS or value["version"] != 1
             or value["stage"] != STAGE or value["run_attempt"] != target.attempt
-            or not (_positive(value["generation"]) and _positive(value["sequence"]))
+            or not (_at_least(value["generation"], 1) and _at_least(value["sequence"], 0))
             or _matches(_HEX64, value["owner_sha256"]) is None):
         raise _refuse("marker")
     if _moment(value["admitted_at"]) >= _moment(value["deadline"]):
