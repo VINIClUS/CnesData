@@ -13,7 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-EXT2_SHA = "4ca840f67bfde18118b881c59d442542736a5d6e"
+EXT2_SHA = "aa74ff0b0f7781426f5ed4b3753a535a40211250"
 REPOSITORY = "VINIClUS/CnesData"
 FIELD_NAMES = (
     "project environment schema_version repository release_id source_sha "
