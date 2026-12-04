@@ -645,13 +645,31 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$WORK"
-          gh api --paginate --slurp \
-            "repos/$REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" \
-            | jq '{total_count: .[0].total_count, jobs: [.[].jobs[]]}' > "$WORK/jobs.json"
+          settle() {
+            local key="$1" out="$2" attempt
+            shift 2
+            for attempt in 1 2 3 4 5; do
+              if [ "$attempt" -gt 1 ]; then sleep 2; fi
+              "$@" > "$out"
+              if jq -e --arg key "$key" \
+                '.total_count > 100 or .total_count == (.[$key] | length)' "$out" > /dev/null; then
+                return 0
+              fi
+            done
+          }
+          read_jobs() {
+            gh api --paginate --slurp \
+              "repos/$REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" \
+              | jq '{total_count: .[0].total_count, jobs: [.[].jobs[]]}'
+          }
           name="cnesdata-host-handoff-$RUN_ID-$RUN_ATTEMPT"
-          gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/artifacts?name=$name" \
-            > "$WORK/artifacts.json"
-          artifact="$(jq -r 'if .total_count == 1 then .artifacts[0].id else "" end' \
+          read_artifacts() {
+            gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/artifacts?name=$name"
+          }
+          settle jobs "$WORK/jobs.json" read_jobs
+          settle artifacts "$WORK/artifacts.json" read_artifacts
+          artifact="$(jq -r \
+            'if .total_count == 1 and (.artifacts | length) == 1 then .artifacts[0].id else "" end' \
             "$WORK/artifacts.json")"
           : > "$WORK/handoff.zip"
           if [ -n "$artifact" ]; then
