@@ -42,7 +42,7 @@ def test_fontes_espelhados_conferem_com_a_arvore_do_infra_ansible_no_pin() -> No
 
 
 def test_pin_do_espelho_e_o_merge_do_p40_com_os_tres_sha256() -> None:
-    assert ia.IA_PIN == "9579586322f12d8462e31178673bbbe6c4a1f7da"
+    assert ia.IA_PIN == "79d252121174677aa080105ce0ec82fe5d4ad2c0"
     assert ia.IA_MIRRORED_SOURCES == {
         "tools/cnesdata_delivery/contract.py": (
             "9a0f0a4b705a8d3960ea4fad22b1d321a6ed4d67c11053d2375a1eb741d79eb8"
@@ -51,6 +51,6 @@ def test_pin_do_espelho_e_o_merge_do_p40_com_os_tres_sha256() -> None:
             "dbe0f69fb88e9fc0ec9aab323523b3ce3b8765db1c1a7436d693f8f498eec8c8"
         ),
         "tools/cnesdata_delivery/lifecycle_runtime.py": (
-            "3d291bbec0d8c95cff3220b2d48f65cd175068277e96731080c8188bf05a701c"
+            "b845425530a51f58a0ee843826a4ca0be7b4968ecebaec04b53453f216967761"
         ),
     }
