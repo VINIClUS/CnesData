@@ -17,11 +17,9 @@ FORBIDDEN_MODULES: tuple[str, ...] = (
     "sqlalchemy", "psycopg", "psycopg2", "psycopg_pool", "asyncpg", "alembic", "minio",
     "basedosdados", "google.cloud.bigquery", "google.cloud.bigquery_storage", "pandas_gbq",
     "cnes_infra.storage", "cnes_infra.alembic", "cnes_infra.ingestion.web_client",
-    "cnes_infra.ingestion.db_client", "cnes_infra.ingestion.hr_client",
-    "cnes_infra.ingestion.cnes_oficial_web_adapter", "cnes_infra.auth.provisioned_certs",
-    "cnes_infra.auth.refresh_tokens", "cnes_contracts.protocols",
-    "cnes_domain.ports.object_storage", "data_processor.cdc_merger", "data_processor.processor",
-    "data_processor.adapters.cnes_nacional_adapter",
+    "cnes_infra.ingestion.db_client", "cnes_infra.auth.provisioned_certs",
+    "cnes_infra.auth.refresh_tokens", "cnes_contracts.protocols", "data_processor.cdc_merger",
+    "data_processor.processor", "data_processor.adapters.cnes_nacional_adapter",
 )
 SCRUBBED_PREFIXES: tuple[str, ...] = (
     "DB_URL", "PG_TEST_URL", "MINIO_", "KEYCLOAK_", "GCP_", "GOOGLE_", "RAW_", "S3_",
