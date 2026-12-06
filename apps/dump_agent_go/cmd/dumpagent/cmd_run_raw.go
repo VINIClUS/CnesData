@@ -57,7 +57,7 @@ func rawJobFromClaim(
 		FencingToken: claim.FencingToken, Attempt: claim.Attempt,
 		Params: extractor.ExtractionParams{
 			Intent: intent, Competencia: strings.ReplaceAll(claim.Competencia, "-", ""),
-			CodMunGest: os.Getenv("COD_MUN_IBGE"),
+			CodMunGest: envOr("COD_MUN_IBGE", tenant),
 		},
 		RawRequest: &manifest.BuildRequest{
 			SourceType:  manifest.SourceType(claim.SourceType),
@@ -142,12 +142,6 @@ func prepareRawRun(
 		return rawRun{}, nil, fmt.Errorf("raw_delta_store=unavailable")
 	}
 	spoolDir := filepath.Join(boot.appData, "queue", "raw-spool")
-	legacy, err := buildAPIClient(boot.machineID, httpClientFor(boot.mtls))
-	if err != nil {
-		_ = store.Close()
-		_ = outbox.Close()
-		return rawRun{}, nil, err
-	}
 	exe := &worker.JobExecutor{
 		DB: db.cnes, DeltaStore: store, RawOutbox: outbox,
 		RawSpoolDirectory: spoolDir, RawUploader: upload.NewHTTP(client.HTTPClient()),
@@ -156,7 +150,7 @@ func prepareRawRun(
 		}),
 		RawExtract: rawCnesExtractor(db.cnes),
 	}
-	drainer := worker.NewRawDrainer(client, store, legacy)
+	drainer := worker.NewRawDrainer(client, store)
 	drainer.SpoolDirectory = spoolDir
 	drainer.Uploader = upload.NewHTTP(client.HTTPClient())
 	return rawRun{client, outbox, exe, drainer, tenant}, func() {

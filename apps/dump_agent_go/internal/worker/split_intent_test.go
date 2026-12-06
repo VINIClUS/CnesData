@@ -7,11 +7,8 @@ import (
 )
 
 // splitIntent must resolve both intent forms job.Params.Intent actually
-// carries: bare (extractor.IntentCnes*, used by direct Job construction —
-// see executor_rundelta_test.go) and prefixed (what MintUploadURL emits
-// since H10, docs/edge-agent-audit-2026-09-20.md). It normalizes through
-// canonicalIntent, the same helper PipelineFor/DeltaPipelineFor already use
-// for this exact bidirectional tolerance, instead of duplicating that logic.
+// carries: bare (extractor.IntentCnes*, used by direct Job construction) and
+// prefixed ("cnes_estabelecimentos"). It normalizes through canonicalIntent.
 func TestSplitIntent_ResolveFormaBareEPrefixada(t *testing.T) {
 	cases := []struct {
 		intent, wantSource, wantBase string

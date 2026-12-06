@@ -9,7 +9,6 @@ import (
 	"io"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/cnesdata/dumpagent/internal/delta"
 	"github.com/cnesdata/dumpagent/internal/manifest"
@@ -22,7 +21,6 @@ type EnvelopeOutbox interface {
 	Peek(int) ([]queue.Item, error)
 	Append(queue.Envelope) error
 	Delete(...[]byte) error
-	Evict(time.Duration, int) (int, error)
 	RawTerminal([]byte) (bool, error)
 	MarkRawTerminal([]byte) error
 }
@@ -39,41 +37,11 @@ type rawCycle struct {
 	payload   *RawPayload
 }
 
-const rawTerminalPollInterval = 10 * time.Millisecond
-
 func allEnvelopeItems(out EnvelopeOutbox) ([]queue.Item, error) {
 	for limit := drainBatchSize; ; limit *= 2 {
 		items, err := out.Peek(limit)
 		if err != nil || len(items) < limit {
 			return items, err
-		}
-	}
-}
-
-// WaitRawTerminal mantém a lease até o ack remoto estar durável ou o envelope sumir.
-func (e *JobExecutor) WaitRawTerminal(ctx context.Context, job *Job) error {
-	if job == nil || e.RawOutbox == nil {
-		return errors.New("raw_executor=unconfigured")
-	}
-	ref := delta.PendingRef{JobID: job.ID, FencingToken: job.FencingToken}
-	ticker := time.NewTicker(rawTerminalPollInterval)
-	defer ticker.Stop()
-	for {
-		item, exists, err := findRawItem(e.RawOutbox, ref)
-		if err != nil || !exists {
-			return err
-		}
-		terminal, err := e.RawOutbox.RawTerminal(item.Key)
-		if err != nil {
-			return err
-		}
-		if terminal {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
 		}
 	}
 }
@@ -193,7 +161,7 @@ func (e *JobExecutor) replayRaw(job *Job) (int64, bool, error) {
 	if raw.TenantID != job.TenantID {
 		return 0, true, errors.New("raw_tenant=identity_invalid")
 	}
-	job.Sha256, job.MinioKey, job.RowCount = raw.ObjectSHA256, raw.ObjectKey, int(raw.RowCount)
+	job.Sha256, job.ObjectKey, job.RowCount = raw.ObjectSHA256, raw.ObjectKey, int(raw.RowCount)
 	return raw.SizeBytes, true, nil
 }
 
@@ -394,56 +362,4 @@ func findRawItem(out EnvelopeOutbox, ref delta.PendingRef) (queue.Item, bool, er
 			return queue.Item{}, false, nil
 		}
 	}
-}
-
-// OutboxAdapter persists RegisterJob/FailJob (terminal outcomes) to a
-// bbolt outbox (fire-and-forget for the caller) and delegates
-// MintUploadURL/SendHeartbeat directly to the inner JobAPIClient. Drain
-// goroutine reads the outbox.
-type OutboxAdapter struct {
-	inner JobAPIClient
-	out   *queue.Outbox
-}
-
-// NewOutboxAdapter wraps inner with persistent outbox semantics.
-func NewOutboxAdapter(inner JobAPIClient, out *queue.Outbox) *OutboxAdapter {
-	return &OutboxAdapter{inner: inner, out: out}
-}
-
-// MintUploadURL delegates directly: caller needs the returned Job
-// (presigned upload URL is single-use + time-limited).
-func (a *OutboxAdapter) MintUploadURL(ctx context.Context, spec JobSpec) (*Job, error) {
-	return a.inner.MintUploadURL(ctx, spec)
-}
-
-// RegisterJob persists envelope; drain dispatches asynchronously.
-// FU1: post-upload register threads sha256/minio_key so drain replay
-// after agent restart can reconstruct the full Job payload.
-func (a *OutboxAdapter) RegisterJob(_ context.Context, job Job, sizeBytes int64) error {
-	return a.out.Append(queue.Envelope{
-		Type:        queue.TypeComplete,
-		JobUUID:     job.ID,
-		SizeBytes:   sizeBytes,
-		SHA256:      job.Sha256,
-		MinioKey:    job.MinioKey,
-		FatoSubtype: job.FatoSubtype,
-	})
-}
-
-// FailJob persists envelope; drain dispatches asynchronously.
-func (a *OutboxAdapter) FailJob(_ context.Context, job Job, cause error) error {
-	msg := ""
-	if cause != nil {
-		msg = cause.Error()
-	}
-	return a.out.Append(queue.Envelope{
-		Type:    queue.TypeFail,
-		JobUUID: job.ID,
-		Cause:   msg,
-	})
-}
-
-// SendHeartbeat delegates: high-frequency call, no persistence value.
-func (a *OutboxAdapter) SendHeartbeat(ctx context.Context, jobID string) error {
-	return a.inner.SendHeartbeat(ctx, jobID)
 }

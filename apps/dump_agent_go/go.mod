@@ -7,13 +7,11 @@ require (
 	github.com/LindsayBradford/go-dbf v1.0.0-aplha.4
 	github.com/beevik/ntp v1.5.0
 	github.com/cenkalti/backoff/v4 v4.3.0
-	github.com/google/uuid v1.6.0
 	github.com/nakagami/firebirdsql v0.9.18
 	github.com/oapi-codegen/runtime v1.4.0
 	github.com/parquet-go/parquet-go v0.29.0
 	github.com/stretchr/testify v1.11.1
 	go.etcd.io/bbolt v1.3.10
-	golang.org/x/sync v0.24.0
 	golang.org/x/sys v0.49.0
 	golang.org/x/term v0.47.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
@@ -25,6 +23,7 @@ require (
 	github.com/apapsch/go-jsonmerge/v2 v2.0.0 // indirect
 	github.com/axgle/mahonia v0.0.0-20180208002826-3358181d7394 // indirect
 	github.com/davecgh/go-spew v1.1.1 // indirect
+	github.com/google/uuid v1.6.0 // indirect
 	github.com/kardianos/osext v0.0.0-20190222173326-2bc1f35cddc0 // indirect
 	github.com/klauspost/compress v1.18.7 // indirect
 	github.com/nakagami/chacha20 v0.1.0 // indirect

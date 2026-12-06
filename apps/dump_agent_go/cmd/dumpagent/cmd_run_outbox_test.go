@@ -20,7 +20,7 @@ func TestOutboxPath_MatchesAppDataLayout(t *testing.T) {
 	}
 	defer ob.Close()
 	// Smoke: append + close + re-open recovers state.
-	if err := ob.Append(queue.Envelope{Type: queue.TypeComplete, JobUUID: "x"}); err != nil {
+	if err := ob.Append(queue.Envelope{Type: queue.EnvelopeType("complete"), JobUUID: "x"}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 	if err := ob.Close(); err != nil {

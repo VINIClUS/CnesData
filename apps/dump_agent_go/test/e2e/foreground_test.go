@@ -8,111 +8,127 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/cnesdata/dumpagent/internal/apiclient"
+	"github.com/cnesdata/dumpagent/internal/delta"
+	"github.com/cnesdata/dumpagent/internal/extractor"
+	"github.com/cnesdata/dumpagent/internal/manifest"
+	"github.com/cnesdata/dumpagent/internal/queue"
+	"github.com/cnesdata/dumpagent/internal/rawclient"
 	"github.com/cnesdata/dumpagent/internal/upload"
 	"github.com/cnesdata/dumpagent/internal/worker"
 	"github.com/stretchr/testify/require"
 )
 
-const testExtractionUUID = "11111111-1111-1111-1111-111111111111"
+const testJobID = "11111111-1111-1111-1111-111111111111"
 
-func TestForeground_SmokeEndToEnd(t *testing.T) {
-	t.Setenv("COMPETENCIA", "2026-01")
-	t.Setenv("COD_MUN_IBGE", "354130")
+type edgeCounters struct {
+	claims, uploads, manifests int32
+	uploadedBytes              int64
+}
 
-	var uploadedBytes int64
-	minioSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		n, _ := io.Copy(io.Discard, r.Body)
-		atomic.StoreInt64(&uploadedBytes, n)
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer minioSrv.Close()
-
-	var minted, registered, heartbeats int32
-	central := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func edgeServer(t *testing.T, counters *edgeCounters) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.URL.Path == "/api/v1/jobs/upload-url":
-			if atomic.AddInt32(&minted, 1) > 1 {
-				w.WriteHeader(http.StatusServiceUnavailable)
+		case r.URL.Path == "/api/v1/edge/jobs/next":
+			if atomic.AddInt32(&counters.claims, 1) > 1 {
+				w.WriteHeader(http.StatusNoContent)
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusCreated)
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"extraction_id": testExtractionUUID,
-				"upload_url":    minioSrv.URL,
-				"minio_key":     "354130/CNES_VINCULO/2026-01/abc.parquet.gz",
-				"fato_subtype":  "CNES_VINCULO",
+				"job_id": testJobID, "agent_id": "agent", "source_type": "CNES_LOCAL",
+				"file_subtype": "CNES_VINCULO", "competencia": "2026-01",
+				"requested_snapshot_mode": "FULL", "fencing_token": 3, "attempt": 1,
+				"raw_upload_path": "/api/v1/edge/jobs/" + testJobID + "/raw-object",
 			})
-		case r.URL.Path == "/api/v1/jobs/register":
-			atomic.AddInt32(&registered, 1)
-			var body struct {
-				Files []struct {
-					FatoSubtype string `json:"fato_subtype"`
-				} `json:"files"`
-			}
-			_ = json.NewDecoder(r.Body).Decode(&body)
-			if len(body.Files) != 1 || body.Files[0].FatoSubtype == "" {
-				t.Errorf("register body missing fato_subtype: %+v", body)
-			}
+		case strings.HasSuffix(r.URL.Path, "/raw-object"):
+			atomic.AddInt32(&counters.uploads, 1)
+			n, _ := io.Copy(io.Discard, r.Body)
+			atomic.StoreInt64(&counters.uploadedBytes, n)
+			w.WriteHeader(http.StatusOK)
+		case r.URL.Path == "/api/v1/edge/raw-manifests":
+			atomic.AddInt32(&counters.manifests, 1)
 			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"job_id": testExtractionUUID,
-				"status": "REGISTERED",
+				"manifest_sha256": strings.Repeat("b", 64), "full_resync_required": false,
 			})
-		case strings.HasSuffix(r.URL.Path, "/heartbeat"):
-			atomic.AddInt32(&heartbeats, 1)
-			w.WriteHeader(http.StatusOK)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
-	defer central.Close()
+	t.Cleanup(srv.Close)
+	return srv
+}
 
-	db, mock, err := sqlmock.New()
+func jobFromClaim(t *testing.T, client *rawclient.Client, claim *rawclient.Claim) *worker.Job {
+	t.Helper()
+	url, err := client.UploadURL(claim.RawUploadPath)
 	require.NoError(t, err)
-	defer db.Close()
-	cols := []string{"cnes", "nome_fanta", "tp_unid_id", "codmungest", "cnpj_mant"}
-	mock.ExpectQuery("SELECT est.CNES").
-		WithArgs("354130").
-		WillReturnRows(sqlmock.NewRows(cols).AddRow("0001", "UBS", "05", "354130", "12345"))
+	return &worker.Job{
+		ID: claim.JobID, TenantID: "354130", UploadURL: url,
+		FencingToken: claim.FencingToken, Attempt: claim.Attempt,
+		Params: extractor.ExtractionParams{
+			Intent: extractor.IntentCnesProfissionais, Competencia: "202601",
+		},
+		RawRequest: &manifest.BuildRequest{
+			SourceType: manifest.SourceTypeCNESLocal, FileSubtype: claim.FileSubtype,
+			Competencia: claim.Competencia, AgentID: claim.AgentID, AgentVersion: "e2e",
+			SchemaVersion: "1", SnapshotMode: manifest.SnapshotMode(claim.SnapshotMode),
+			CreatedAt: time.Now().UTC().Truncate(time.Microsecond),
+		},
+	}
+}
 
-	adapter, err := apiclient.NewAdapter(apiclient.AdapterConfig{
-		BaseURL: central.URL, TenantID: "354130", MachineID: "abc12345",
-	})
+//nolint:misspell // NOME_PROFISSIONAL is a frozen CNES field name.
+func cnesRow() delta.Row {
+	return delta.Row{"CPF": "synthetic", "CNES": "unit", "CBO": "role", "CNS": "card",
+		"NOME_PROFISSIONAL": "Teste", "NOME_SOCIAL": nil, "SEXO": "F", "TIPO_VINCULO": "1",
+		"SUS": "S", "CH_TOTAL": int64(40), "CH_AMBULATORIAL": int64(20),
+		"CH_OUTRAS": int64(0), "CH_HOSPITALAR": int64(20), "FONTE": "CNES_LOCAL"}
+}
+
+func TestForeground_SmokeRawEndToEnd(t *testing.T) {
+	counters := &edgeCounters{}
+	srv := edgeServer(t, counters)
+	dir := t.TempDir()
+	out, err := queue.Open(filepath.Join(dir, "outbox.db"))
 	require.NoError(t, err)
+	t.Cleanup(func() { _ = out.Close() })
+	store, err := delta.Open(filepath.Join(dir, "delta.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = store.Close() })
+	client := rawclient.New(srv.URL, srv.Client(), "", "")
+	spool := filepath.Join(dir, "spool")
+	exe := &worker.JobExecutor{DeltaStore: store, RawOutbox: out, RawSpoolDirectory: spool,
+		RawUploader: upload.NewHTTP(client.HTTPClient()),
+		RawExtract: func(context.Context, worker.Job) ([]delta.Row, error) {
+			return []delta.Row{cnesRow()}, nil
+		}}
+	drainer := worker.NewRawDrainer(client, store)
+	drainer.SpoolDirectory, drainer.Uploader = spool, exe.RawUploader
 
-	// cnes_estabelecimentos (prefixed), matching the agent's shipped default
-	// (cmd_run.go) and central_api's _FATO_SUBTYPE_FOR — see A7,
-	// docs/edge-agent-audit-2026-09-20.md H10. The bare form used here
-	// previously passed only because this httptest stub never validates the
-	// intent, unlike the real central_api, which would 422 it.
-	src := worker.NewStaticSource(worker.StaticSpec{
-		FonteSistema: "CNES_LOCAL",
-		TipoExtracao: "cnes_estabelecimentos",
-		Competencia:  202601,
-		Intent:       "cnes_estabelecimentos",
-	})
-
-	exe := &worker.JobExecutor{DB: db, Uploader: upload.NewHTTP(nil)}
-	cons := worker.NewConsumer(adapter, src, exe, worker.ConsumerConfig{
-		PollInterval:      10 * time.Millisecond,
-		InterJobJitterMax: time.Millisecond,
-		HeartbeatInterval: time.Second,
-	})
-
-	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	require.NoError(t, cons.Loop(ctx))
+	claim, err := client.Next(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, claim)
+	_, err = exe.RunRawSource(ctx, []*worker.Job{jobFromClaim(t, client, claim)})
+	require.NoError(t, err)
+	require.NoError(t, drainer.Drain(ctx, out))
+	next, err := client.Next(ctx)
+	require.NoError(t, err)
+	require.Nil(t, next)
 
-	require.GreaterOrEqual(t, atomic.LoadInt32(&minted), int32(1))
-	require.GreaterOrEqual(t, atomic.LoadInt32(&registered), int32(1))
-	require.Greater(t, atomic.LoadInt64(&uploadedBytes), int64(0))
+	require.GreaterOrEqual(t, atomic.LoadInt32(&counters.uploads), int32(1))
+	require.Equal(t, int32(1), atomic.LoadInt32(&counters.manifests))
+	require.Greater(t, atomic.LoadInt64(&counters.uploadedBytes), int64(0))
+	items, err := out.Peek(10)
+	require.NoError(t, err)
+	require.Empty(t, items)
 }
