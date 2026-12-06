@@ -13,7 +13,7 @@
 | SIHD hospitalar | Ativo | `dump_agent_go/internal/extractor` + `data_processor/sources/sihd/` |
 | BPA (Boletim Produção Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractBPA` + `data_processor/sources/bpa/` |
 | SIA (Sistema Info Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractSIA` + `data_processor/sources/sia/` |
-| Runtime `local`/`aws` (MIG-014) | Código concluído | SQLite/filesystem e DynamoDB/S3/Step Functions/Cognito; sem Postgres/MinIO/BigQuery/Keycloak |
+| Runtime `local`/`aws` (MIG-014) | Código concluído | SQLite/filesystem e DynamoDB/S3/Step Functions/Cognito; sem banco relacional, BigQuery ou Keycloak |
 | Multi-tenant (tenant da credencial + memberships) | Pronto, piloto PE/SP | `cnes_domain.tenant` + `central_api.middleware` + `auth/aws_oidc.py` |
 | Perf test pipeline (5 tiers) | Pronto | `tests/perf/{micro,macro,stress,soak,spike}/` + nightly workflow |
 | CI com gates triplos (Python packages 100% branch, apps 90% line; Go agent 65% filtered) | Pronto | `.github/workflows/ci.yml` + `.github/workflows/dump-agent-go.yml` |
@@ -64,8 +64,8 @@ está integrado; infraestrutura parcial em código não significa promoção AWS
     2026-11-05). Custos até USD 8/produto e freeze
     na previsão agregada USD 15
 
-[^bcutover]: MIG-014 removeu PostgreSQL/Alembic, MinIO legado, BigQuery e Keycloak do código, do
-    CI, do compose local e do stack dev da VPS (aposentado em 2026-12-06; `dev.*`, `api.dev.*` e
+[^bcutover]: MIG-014 removeu o PostgreSQL e suas migrations, o storage legado de objetos, BigQuery e
+    Keycloak do código, do CI, do compose local e do stack dev da VPS (aposentado em 2026-12-06; `dev.*`, `api.dev.*` e
     `storage.dev.*` respondem 410). A prod da VPS segue na imagem legada `main-bd6b730e` até o
     delivery #473 trocar a API; o passo final está no checklist do #280
 
@@ -97,8 +97,8 @@ está integrado; infraestrutura parcial em código não significa promoção AWS
 |---|---|
 | CLI monolítico `src/main.py` | Substituído por apps distribuídos edge + central + processor |
 | `pipeline/orchestrator.py` | Substituído por jobs raw e workers stateless |
-| PostgreSQL Gold, Alembic, `landing.extractions`, MinIO legado | MIG-014: control plane SQLite/DynamoDB e object store filesystem/S3 |
-| CNES nacional via BigQuery (`basedosdados`) | MIG-014: contrato raw DATASUS |
+| PostgreSQL Gold e migrations, `landing.extractions`, storage legado de objetos | MIG-014: control plane SQLite/DynamoDB e object store filesystem/S3 |
+| CNES nacional via BigQuery | MIG-014: contrato raw DATASUS |
 | Keycloak (JWKS) | MIG-014: Cognito no aws, login local no local |
 | Pedidos de acesso, `/dashboard/tenants`, status/execuções de agentes, audit log SQL, QueryCounter/N+1 | MIG-014: sem equivalente alvo; acesso por memberships e log estruturado |
 | Camada interna de regras RQ-002 a RQ-011 | Movida para serviço externo |

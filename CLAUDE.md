@@ -25,7 +25,7 @@ BPA-Mag, SIA. Roadmap: Esus PEC, HR PIS→CPF cross-walking.
 Monorepo uv workspace. 3 shared packages + 6 apps (one tombstone).
 
 - **Runtime:** only `PROFILE=local` (SQLite + filesystem) and `PROFILE=aws`
-  (DynamoDB/S3/Step Functions/Cognito); no Postgres, MinIO, BigQuery, Keycloak.
+  (DynamoDB/S3/Step Functions/Cognito); no other runtime, no relational database.
 - **Data flow:** `[Edge: FB/SIHD/BPA/SIA] → dump_agent_go → raw Parquet →
   central_api (raw jobs) → data_processor (normalize → reconcile → materialize)
   → serving documents → dashboard`. External audit — out of scope.
@@ -43,7 +43,7 @@ don't fork it. Load on demand, never eagerly.
 - **Roadmap (fonte única de prioridades):** `docs/roadmap.md`
 - **Local setup + CI-equivalent commands:** `docs/development.md`
 - **Data dictionaries (CONSULTAR antes de escrever SQL/mocks):**
-  - `docs/data-dictionary-firebird.md` — CNES Firebird local (CNES.GDB)
+  - `docs/data-dictionary-firebird-bigquery.md` — CNES Firebird local (CNES.GDB)
   - `docs/data-dictionary-cnes.md` — tabelas e domínios CNES (DATASUS)
   - `docs/data-dictionary-sihd-hospital.md` — SIHD / AIH
   - `docs/data-dictionary-bpa.md` — BPA-Mag (status: preliminar)

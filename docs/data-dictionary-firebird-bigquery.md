@@ -1,5 +1,7 @@
 # Dicionário de Dados — CNES Firebird (CNES.GDB)
 >
+> Só o CNES Firebird local; o nome do arquivo é histórico (o schema BigQuery saiu no MIG-014).
+>
 > **Versão:** 0.6 — Iteração 6 (schema completo + diagrama ER)
 > **Status:** ✅ CONCLUÍDO — Schema completo confirmado via RDB$; ER diagram em docs/schema/
 

@@ -24,8 +24,8 @@ uv run python scripts/fb156_setup.py
 ## Local Stack
 
 The runtime has two profiles: `PROFILE=local` (SQLite + filesystem) and
-`PROFILE=aws` (DynamoDB, S3, Step Functions, Cognito). There is no Postgres,
-MinIO, BigQuery or Keycloak. Start the local stack (API, worker and dashboard
+`PROFILE=aws` (DynamoDB, S3, Step Functions, Cognito). There is no relational
+database, legacy object storage, BigQuery or Keycloak. Start the local stack (API, worker and dashboard
 on the `local_data` volume):
 
 ```bash

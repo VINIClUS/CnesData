@@ -3,14 +3,14 @@
 ## Cutover MIG-014 — 2026-12-06
 
 O runtime ficou só com `PROFILE=local` (SQLite + filesystem) e `PROFILE=aws`
-(DynamoDB, S3, Step Functions, Cognito). PostgreSQL/Alembic, o storage legado
-MinIO, BigQuery e Keycloak saíram do código, do CI e do compose local (#280);
+(DynamoDB, S3, Step Functions, Cognito). O PostgreSQL e suas migrations, o
+storage legado de objetos, BigQuery e Keycloak saíram do código, do CI e do compose local (#280);
 o stack dev da VPS foi aposentado e o `Deploy develop` deixou de existir. A
 prod da VPS segue na imagem legada `main-bd6b730e` até o delivery #473 trocar
 a API; o passo final está no checklist do #280.
 
 As seções abaixo são evidência histórica dos SHAs citados. Comandos com
-`DB_URL`, Postgres ou o marker `postgres` não se aplicam ao código atual.
+a URL do banco, Postgres ou o marker `postgres` não se aplicam ao código atual.
 
 ## Execution baseline — 2026-10-25
 
@@ -117,30 +117,27 @@ green through the current deployment gate, not evidence that the AWS target prof
 
 ## Local evidence (historical)
 
-The worktree had no `.env`. Commands that import `cnes_infra.config` therefore received the public
-`DB_URL` placeholder used by `python-quality.yml`; the AWS SDK still used only test provider-chain
-credentials and emulator endpoints.
+The worktree had no `.env`. At the time, commands that imported `cnes_infra.config` received the
+public Postgres URL placeholder of `python-quality.yml` as an environment variable (omitted
+below); the AWS SDK still used only test provider-chain credentials and emulator endpoints.
 
 ```bash
 uv run pytest -q tests/production/test_dependency_gate.py
 
 docker compose --profile aws-test up -d --wait dynamodb-local localstack
-DB_URL=postgresql+psycopg://cnesdata:cnesdata_test@localhost:5433/cnesdata_test \
 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
 AWS_ENDPOINT_URL=http://127.0.0.1:4566 \
 DYNAMODB_ENDPOINT_URL=http://127.0.0.1:18000 \
   uv run --no-build pytest -m "dynamodb_local and s3_integration" tests/integration/aws
 docker compose --profile aws-test down -v
 
-DB_URL=postgresql+psycopg://cnesdata:cnesdata_test@localhost:5433/cnesdata_test \
-  bash scripts/ci_phase2_adapters.sh
+bash scripts/ci_phase2_adapters.sh
 
 uv run ruff check tests/production
 uv run ruff check .
 uv run pyright
 git diff --check
 
-DB_URL=postgresql+psycopg://cnesdata:cnesdata_test@localhost:5433/cnesdata_test \
 COD_MUN_IBGE=354130 ID_MUNICIPIO_IBGE7=3541307 CNPJ_MANTENEDORA=55293427000117 \
   uv run pytest \
   -m "not integration and not postgres and not bigquery and not e2e and not stress and not soak \

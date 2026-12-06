@@ -21,8 +21,8 @@ O runtime tem exatamente dois perfis (`cnes_domain.profiles`):
 | `PROFILE=local` | SQLite (`state/cnesdata.sqlite3`) | filesystem (`objects/`) | loop do `data_processor` | login local (cookie HttpOnly) |
 | `PROFILE=aws` | DynamoDB | S3 | Step Functions + ECS Fargate | Cognito (OIDC) |
 
-Não há Postgres, Alembic, MinIO, BigQuery nem Keycloak no código, no CI ou no
-compose local desde o MIG-014 (#280). O `apps/cnes_db_migrator` é lápide: a
+Não há banco relacional, migrations, storage legado de objetos, BigQuery nem
+Keycloak no código, no CI ou no compose local desde o MIG-014 (#280). O `apps/cnes_db_migrator` é lápide: a
 imagem no-op existe só porque o contexto obrigatório `image (cnes_db_migrator)`
 está no ruleset, em `release/**` e na governança do delivery.
 
@@ -132,7 +132,8 @@ O tenant vem só da credencial:
   do certificado e chama `set_tenant_id()`.
 
 `cnes_domain.tenant.set_tenant_id()` grava um `ContextVar`. Toda chave do
-control plane (`TENANT#<tenant>` no DynamoDB, coluna `tenant_id` no SQLite) e
+control plane (partição `TENANT#<hex(tenant)>` no DynamoDB, coluna `tenant_id` no
+SQLite) e
 do object store é escopada pelo tenant. `X-Tenant-Id`, corpo ou path sozinhos
 nunca definem tenant. A dependência que define o tenant precisa ser `async`:
 dependência sync roda no threadpool e o `ContextVar` não chega ao endpoint.

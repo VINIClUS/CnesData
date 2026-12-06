@@ -25,7 +25,7 @@ importam classes concretas diretamente (exceto factories no bootstrap).
 - Cada adapter implementa um Port de `cnes_domain`; os dois perfis passam pela
   mesma suíte de conformidade (`scripts/ci_phase2_adapters.sh`)
 - Toda chave de control plane/object store é escopada pelo tenant
-  (`TENANT#<tenant>` no DynamoDB)
+  (partição `TENANT#<hex(tenant)>` no DynamoDB, via `dynamodb_keys.key_component`)
 - `stripe`/`botocore` só são importados nos ramos que precisam deles
 - OTel é **opcional** — imports em try/except com `# pragma: no cover -
   otel optional` quando aplicável

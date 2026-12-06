@@ -159,7 +159,7 @@ When starting work:
 4. Use `docs/development.md` for commands that mirror CI.
 5. Consult data dictionaries before changing source mappings or test fixtures:
    `docs/data-dictionary-cnes.md`,
-   `docs/data-dictionary-firebird.md`,
+   `docs/data-dictionary-firebird-bigquery.md`,
    `docs/data-dictionary-bpa.md`,
    `docs/data-dictionary-sia.md`,
    `docs/data-dictionary-sihd-hospital.md`.

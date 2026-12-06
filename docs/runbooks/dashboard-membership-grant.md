@@ -28,9 +28,11 @@ Reexecutar com outro `--user-id` cria um segundo usuário no tenant do
 ## Perfil aws
 
 A membership é o item `MEMBERSHIP` da tabela do control plane: chave base
-`TENANT#<tenant>` / `MEMBERSHIP#<user>` e índice `gsi1` por usuário
-(`USER#<user>` / `TENANT#<tenant>`), gerados por
-`cnes_infra.control_plane.dynamodb_tenants.membership_item`.
+`TENANT#<hex(tenant)>` / `MEMBERSHIP#<hex(user)>` e índice `gsi1` por usuário
+(`USER#<hex(user)>` / `TENANT#<hex(tenant)>`). Cada componente é codificado em
+hex UTF-8 por `dynamodb_keys.key_component`; nunca escreva essas chaves à mão.
+Itens e chaves saem de `dynamodb_tenants.membership_item` e
+`dynamodb_keys.membership_key`.
 
 Caminhos de criação:
 
@@ -65,4 +67,15 @@ quando e por quê no issue da operação.
 
 Remover o item `MEMBERSHIP` da chave base revoga o acesso no próximo request,
 porque a membership é relida a cada chamada. A lista de tenants do usuário vem
-do `gsi1` e é sempre revalidada na chave base.
+do `gsi1` e é sempre revalidada na chave base. Monte a chave com os mesmos
+helpers:
+
+```python
+import boto3
+
+from cnes_infra.control_plane.dynamodb_keys import item_key, membership_key
+
+boto3.client("dynamodb").delete_item(
+    TableName="<tabela>", Key=item_key(*membership_key("354130", "<cognito-sub>")),
+)
+```
