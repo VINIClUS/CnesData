@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
 import { server } from "../../../mocks/server";
-import { LegacySession } from "../../helpers/LegacySession";
+import { AwsSession } from "../../helpers/sessions";
 
 import { useMe } from "@/api/hooks/useMe";
 
@@ -18,7 +18,7 @@ function wrap({ children }: { children: React.ReactNode }) {
   });
   return (
     <QueryClientProvider client={qc}>
-      <LegacySession>{children}</LegacySession>
+      <AwsSession>{children}</AwsSession>
     </QueryClientProvider>
   );
 }
@@ -28,11 +28,10 @@ describe("useMe", () => {
     server.use(
       http.get("/api/v1/dashboard/auth/me", () =>
         HttpResponse.json({
-          user_id: "u-1",
+          subject: "subject-1",
+          issuer: "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_Example",
           email: "g@m",
           display_name: null,
-          role: "gestor",
-          tenant_ids: ["354130"],
         }),
       ),
     );

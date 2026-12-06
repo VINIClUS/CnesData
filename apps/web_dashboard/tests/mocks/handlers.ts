@@ -3,12 +3,16 @@ import { http, HttpResponse } from "msw";
 export const handlers = [
   http.get("/api/v1/dashboard/auth/me", () =>
     HttpResponse.json({
-      user_id: "00000000-0000-0000-0000-000000000001",
+      subject: "subject-1",
+      issuer: "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_Example",
       email: "g@m",
       display_name: "Gestor",
-      role: "gestor",
-      tenant_ids: ["354130"],
     }),
+  ),
+  http.get("/api/v1/dashboard/memberships", () =>
+    HttpResponse.json([
+      { tenant_id: "354130", municipality_name: "Presidente Epitácio", role: "gestor" },
+    ]),
   ),
   http.get("/api/v1/dashboard/serving/cnes/overview", () =>
     HttpResponse.json({

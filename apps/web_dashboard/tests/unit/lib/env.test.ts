@@ -20,7 +20,7 @@ describe("parseEnv", () => {
     const env = parseEnv({
       VITE_RUNTIME_POLICY: "generic",
       VITE_API_BASE_URL: "/api/v1",
-      VITE_OIDC_AUTHORITY: "http://localhost:8080/realms/cnesdata",
+      VITE_OIDC_AUTHORITY: "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_Example",
       VITE_OIDC_CLIENT_ID: "cnesdata-dashboard",
       VITE_OIDC_REDIRECT_URI: "http://localhost:5173/auth/callback",
     });

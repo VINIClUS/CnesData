@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/api/hooks/useTenants", () => ({
   useSelectedTenant: () => {
     const tenants = mocks.useTenants() as {
-      data: { nome: string; uf: string; ibge6: string }[] | undefined;
+      data: { tenant_id: string; municipality_name: string; role: string }[] | undefined;
     };
     return { tenants, selected: tenants.data?.[0], selectTenant: vi.fn() };
   },
@@ -59,7 +59,7 @@ describe("Shell", () => {
     mocks.refresh.mockReset();
     mocks.refresh.mockResolvedValue(undefined);
     mocks.useTenants.mockReturnValue({
-      data: [{ nome: "Presidente Epitácio", uf: "SP", ibge6: "354130" }],
+      data: [{ tenant_id: "354130", municipality_name: "Presidente Epitácio", role: "gestor" }],
     });
   });
 
@@ -72,6 +72,13 @@ describe("Shell", () => {
     await waitFor(() => expect(mocks.logoutLocal).toHaveBeenCalledOnce());
     expect(mocks.refresh).toHaveBeenCalledOnce();
     expect(mocks.logoutOidc).not.toHaveBeenCalled();
+  });
+
+  test("mostra_municipio_unico_da_membership", async () => {
+    renderShell();
+
+    expect(await screen.findByText("Presidente Epitácio")).toBeInTheDocument();
+    expect(screen.queryByText(/IBGE/)).not.toBeInTheDocument();
   });
 
   test("logout_oidc_preserva_fluxo_oidc", async () => {
