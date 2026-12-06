@@ -8,23 +8,22 @@
 
 | Item | Estado | Evidência |
 |---|---|---|
-| CNES local via Firebird | Ativo | `dump_agent_go/internal/extractor` + data_processor adapter |
-| CNES nacional via BigQuery | Ativo | `cnes_infra.ingestion.web_client` + data_processor adapter |
-| CNES via DATASUS API | Ativo | `cnes_infra.ingestion.cnes_oficial_web_adapter` |
-| SIHD hospitalar | Ativo | `dump_agent_go/internal/extractor` + data_processor adapter |
-| BPA (Boletim Produção Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractBPA` + `data_processor.adapters.bpa_adapter` |
-| SIA (Sistema Info Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractSIA` + `data_processor.adapters.sia_adapter` + `sia_dim_sync` |
-| Multi-tenant (RLS + Middleware) | Pronto, piloto PE/SP | `cnes_infra.storage.rls` + `central_api.middleware` |
+| CNES local via Firebird | Ativo | `dump_agent_go/internal/extractor` + `pipeline/normalize_cnes_local.py` |
+| CNES nacional via contrato raw DATASUS | Ativo | `data_processor/pipeline/normalize_cnes_nacional.py` + `reconcile_cnes` |
+| SIHD hospitalar | Ativo | `dump_agent_go/internal/extractor` + `data_processor/sources/sihd/` |
+| BPA (Boletim Produção Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractBPA` + `data_processor/sources/bpa/` |
+| SIA (Sistema Info Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractSIA` + `data_processor/sources/sia/` |
+| Runtime `local`/`aws` (MIG-014) | Código concluído | SQLite/filesystem e DynamoDB/S3/Step Functions/Cognito; sem Postgres/MinIO/BigQuery/Keycloak |
+| Multi-tenant (tenant da credencial + memberships) | Pronto, piloto PE/SP | `cnes_domain.tenant` + `central_api.middleware` + `auth/aws_oidc.py` |
 | Perf test pipeline (5 tiers) | Pronto | `tests/perf/{micro,macro,stress,soak,spike}/` + nightly workflow |
 | CI com gates triplos (Python packages 100% branch, apps 90% line; Go agent 65% filtered) | Pronto | `.github/workflows/ci.yml` + `.github/workflows/dump-agent-go.yml` |
-| Web dashboard v1.0 | Ativo | `apps/web_dashboard/` (Bun+React+OIDC), `/activate` para P4 device flow + status agentes via landing.extractions |
-| Web dashboard v1.1 | Ativo | `/overview` (KPIs + faturamento area chart 12m via Tremor lazy), `/access-pending` (signup JIT + admin SQL — runbook em `docs/runbooks/access-request-approval.md`), dark mode 3-state |
+| Web dashboard | Ativo | `apps/web_dashboard/` (Bun+React+OIDC), `/activate` (device flow), páginas de serving pointer-only, acesso por memberships (`docs/runbooks/dashboard-membership-grant.md`) |
 | Edge agent zero-trust | Ativo | `dumpagent register`, mTLS default, `/provision/cert/rotate`, DPAPI secrets |
 | Edge agent resiliência | Ativo | bbolt outbox, circuit breaker, jittered backoff, `dumpagent diagnose` |
-| Delta + integridade | Ativo | `_op` delta Parquet, `delta.db`, SHA-256 em `landing.extractions.sha256`, HMAC audit JSONL |
+| Delta + integridade | Ativo | `_op` delta Parquet, `delta.db`, SHA-256 no manifest raw, HMAC audit JSONL |
 | Distribuição do edge agent (GitHub Releases + R2) | Ativo | `.github/workflows/dump-agent-go-release.yml`, `docs/contracts/dumpagent-update-manifest.schema.json`, `docs/runbooks/dumpagent-release.md` |
 
-## Next (backlog ativo, atualizado em 2026-10-25)
+## Next (backlog ativo, atualizado em 2026-12-06)
 
 Ordem de execução e auditorias em
 `docs/superpowers/plans/2026-10-25-backlog-execution-plan.md`. O runtime AWS já
@@ -37,13 +36,13 @@ está integrado; infraestrutura parcial em código não significa promoção AWS
 | Identidade e descoberta AWS (#398/#381/#410) | Alta | [^bidentidade] |
 | Outbox e workers isolados (#374/#375) | Alta | [^bworkers] |
 | Promoção AWS (#365 fechada; Tasks 3, 4, 8, 10 e 11 do delivery) | Alta | [^binfra] |
-| Cutover final (#280/#281) | Alta | [^bcutover] |
+| Cutover final (#280/#281) | Código concluído; prod pendente da #473 | [^bcutover] |
 | PEN IANA dos certificados (#60, concluída) | Implementado | [^bpen] |
-| Rules service externo | Média | Repo separado; consome Gold/landing via SQL JOINs |
+| Rules service externo | Média | Repo separado; consome os documentos de serving |
 | HR PIS->CPF cross-walking | Média | Reativar/reescrever fluxo em monorepo |
 | Esus PEC | Alta | Acesso ao DB municipal varia; negociação política |
 | Automated DATASUS submission check | Baixa | Alertar quando competência local > nacional por mais de 2 meses |
-| Web dashboard v1.2 | Média | Faturamento+regressão, drill estabelecimento, admin UI approve/reject |
+| Web dashboard v1.2 | Média | Faturamento+regressão e drill estabelecimento sobre serving; UI de memberships |
 | Billing e entitlements (#95, concluída) | Implementado | [^bbilling] |
 | Perfil AWS (#94, concluída) | Implementado | [^baws] |
 | PII em logs (CPF/nome/PIS em WARNING) | Média | `transformer.py`, `hr_client.py` logam CPF/nome/PIS crus — mascarar antes de logar |
@@ -62,11 +61,13 @@ está integrado; infraestrutura parcial em código não significa promoção AWS
 
 [^binfra]: #365 fechada em 2026-11-05 com código e gates em `develop`, sem `apply`. O que depende de
     produção passou às Tasks 3, 4, 8, 10 e 11 do plano delivery, com gate fechado (closure amendment de
-    2026-11-05), e o MIG-014 continua bloqueado. Custos até USD 8/produto e freeze
+    2026-11-05). Custos até USD 8/produto e freeze
     na previsão agregada USD 15
 
-[^bcutover]: Promoção AWS, equivalentes das features vivas e evidências atuais antes de remover
-    PostgreSQL/MinIO/BigQuery/Keycloak
+[^bcutover]: MIG-014 removeu PostgreSQL/Alembic, MinIO legado, BigQuery e Keycloak do código, do
+    CI, do compose local e do stack dev da VPS (aposentado em 2026-12-06; `dev.*`, `api.dev.*` e
+    `storage.dev.*` respondem 410). A prod da VPS segue na imagem legada `main-bd6b730e` até o
+    delivery #473 trocar a API; o passo final está no checklist do #280
 
 [^bpen]: PEN 67386 nos OIDs dos certificados de agente, contrato em
     `docs/contracts/agent-certificate-oids.md`. Certificados 99999 deixam de valer no deploy;
@@ -86,7 +87,7 @@ está integrado; infraestrutura parcial em código não significa promoção AWS
 
 | Item | Motivação |
 |---|---|
-| Team-level audit | Audit de equipes ESF/EAP/ESB; bloqueado por gap de formato INE (FB 10 chars vs BQ 18) |
+| Team-level audit | Audit de equipes ESF/EAP/ESB; bloqueado por gap de formato INE (FB 10 chars vs nacional 18) |
 | Fontes DATASUS adicionais | SIGTAP e outros módulos |
 | Integração Pro-Saúde / CNES-WEB | Validação em tempo real de envios ao DATASUS |
 
@@ -95,6 +96,10 @@ está integrado; infraestrutura parcial em código não significa promoção AWS
 | Item | Razão |
 |---|---|
 | CLI monolítico `src/main.py` | Substituído por apps distribuídos edge + central + processor |
-| `pipeline/orchestrator.py` | Substituído por landing queue e workers stateless |
+| `pipeline/orchestrator.py` | Substituído por jobs raw e workers stateless |
+| PostgreSQL Gold, Alembic, `landing.extractions`, MinIO legado | MIG-014: control plane SQLite/DynamoDB e object store filesystem/S3 |
+| CNES nacional via BigQuery (`basedosdados`) | MIG-014: contrato raw DATASUS |
+| Keycloak (JWKS) | MIG-014: Cognito no aws, login local no local |
+| Pedidos de acesso, `/dashboard/tenants`, status/execuções de agentes, audit log SQL, QueryCounter/N+1 | MIG-014: sem equivalente alvo; acesso por memberships e log estruturado |
 | Camada interna de regras RQ-002 a RQ-011 | Movida para serviço externo |
 | Excel/CSV exporters (`csv_exporter`, `report_generator`) | Obsoleto com rules service/dashboard |
