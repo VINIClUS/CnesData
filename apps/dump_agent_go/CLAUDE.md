@@ -26,11 +26,13 @@ Parquet e confirma o manifesto pelo outbox; panic recovery sandboxed.
   fingerprint/compute/store/writer)
 - `internal/auth/` — mTLS cert lifecycle: CA pin, rotation (`rotate.go`)
 - `internal/queue/` — bbolt outbox de manifests raw
+- `internal/breaker/` — circuit breaker CLOSED/OPEN/HALF_OPEN
 - `internal/writer/` — Parquet+gzip streaming via io.Pipe
 - `internal/upload/` — HTTP PUT streaming
 - `internal/rawclient/` — claim, heartbeat e manifests `/api/v1/edge/*`
 - `internal/apiclient/` — gerado via oapi-codegen
-- `internal/worker/` — JobExecutor raw, RawDrainer
+- `internal/worker/` — JobExecutor (raw + delta), RawDrainer, Consumer/JobAPIClient
+  (interface sem implementação de produção desde o MIG-014)
 
 ## Build
 
@@ -87,8 +89,8 @@ check / self-update no agente ainda não existe (roadmap `Next`).
   Skew > 60min → exit(1).
 - Panic recovery: TODO spawn de goroutine passa por `SafeGo`/`SafeRun`. Nunca
   `go func()...()` direto em código de produção.
-- **Protocolo raw é o único** (MIG-014): o legado `/api/v1/jobs`,
-  `AGENT_RAW_MODE`, `--raw` e `DUMP_SHADOW_MODE` foram removidos. Envelopes
+- **Protocolo raw é o único** (MIG-014): o cliente legado `/api/v1/jobs`,
+  `AGENT_RAW_MODE`, `--raw`, `DUMP_SHADOW_MODE` e o drain legado foram removidos. Envelopes
   antigos (`complete`/`fail`) ainda no outbox são descartados pelo
   `RawDrainer` com o evento `outbox_legacy_envelope_discarded`.
 - **mTLS por padrão:** `dumpagent register` provisiona o cert; sem cert

@@ -9,6 +9,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/cnesdata/dumpagent/internal/delta"
 	"github.com/cnesdata/dumpagent/internal/manifest"
@@ -37,11 +38,41 @@ type rawCycle struct {
 	payload   *RawPayload
 }
 
+const rawTerminalPollInterval = 10 * time.Millisecond
+
 func allEnvelopeItems(out EnvelopeOutbox) ([]queue.Item, error) {
 	for limit := drainBatchSize; ; limit *= 2 {
 		items, err := out.Peek(limit)
 		if err != nil || len(items) < limit {
 			return items, err
+		}
+	}
+}
+
+// WaitRawTerminal mantém a lease até o ack remoto estar durável ou o envelope sumir.
+func (e *JobExecutor) WaitRawTerminal(ctx context.Context, job *Job) error {
+	if job == nil || e.RawOutbox == nil {
+		return errors.New("raw_executor=unconfigured")
+	}
+	ref := delta.PendingRef{JobID: job.ID, FencingToken: job.FencingToken}
+	ticker := time.NewTicker(rawTerminalPollInterval)
+	defer ticker.Stop()
+	for {
+		item, exists, err := findRawItem(e.RawOutbox, ref)
+		if err != nil || !exists {
+			return err
+		}
+		terminal, err := e.RawOutbox.RawTerminal(item.Key)
+		if err != nil {
+			return err
+		}
+		if terminal {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
 		}
 	}
 }
@@ -161,7 +192,7 @@ func (e *JobExecutor) replayRaw(job *Job) (int64, bool, error) {
 	if raw.TenantID != job.TenantID {
 		return 0, true, errors.New("raw_tenant=identity_invalid")
 	}
-	job.Sha256, job.ObjectKey, job.RowCount = raw.ObjectSHA256, raw.ObjectKey, int(raw.RowCount)
+	job.Sha256, job.MinioKey, job.RowCount = raw.ObjectSHA256, raw.ObjectKey, int(raw.RowCount)
 	return raw.SizeBytes, true, nil
 }
 
