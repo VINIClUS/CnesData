@@ -5,7 +5,6 @@ import { gzipSync } from "node:zlib";
 
 const _MAIN_BUDGET = 200 * 1024;
 const _ROUTE_BUDGET = 100 * 1024;
-const _TREMOR_BUDGET = 100 * 1024;
 const _DIST = resolve(dirname(import.meta.dir), "dist", "assets");
 
 function gzipSize(p: string): number {
@@ -16,7 +15,6 @@ type Bucket = { name: string; budget: number };
 
 function classify(file: string): Bucket {
   const base = file.toLowerCase();
-  if (base.includes("tremor-")) return { name: "tremor", budget: _TREMOR_BUDGET };
   if (base.includes("index-")) return { name: "main", budget: _MAIN_BUDGET };
   return { name: "route", budget: _ROUTE_BUDGET };
 }

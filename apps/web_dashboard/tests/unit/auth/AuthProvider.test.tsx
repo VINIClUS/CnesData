@@ -44,11 +44,10 @@ describe("AuthProvider", () => {
     server.use(
       http.get("/api/v1/dashboard/auth/me", () =>
         HttpResponse.json({
-          user_id: "u-1",
+          subject: "subject-1",
+          issuer: "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_Example",
           email: "g@m",
           display_name: "G",
-          role: "gestor",
-          tenant_ids: ["354130"],
         }),
       ),
     );
@@ -84,11 +83,10 @@ describe("AuthProvider", () => {
       http.get("/api/v1/dashboard/auth/me", ({ request }) => {
         captured = request.headers.get("authorization");
         return HttpResponse.json({
-          user_id: "u-1",
+          subject: "subject-1",
+          issuer: "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_Example",
           email: "g@m",
           display_name: "G",
-          role: "gestor",
-          tenant_ids: ["354130"],
         });
       }),
     );

@@ -2,10 +2,9 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { Sidebar } from "./Sidebar";
-import { TenantPill } from "./TenantPill";
 import { ThemeToggle } from "./ThemeToggle";
 
-import { tenantId, tenantName, useSelectedTenant } from "@/api/hooks/useTenants";
+import { useSelectedTenant } from "@/api/hooks/useTenants";
 import { logoutLocal } from "@/auth/local";
 import { logout } from "@/auth/oidc";
 import { useAuth } from "@/auth/useAuth";
@@ -54,20 +53,16 @@ function TenantSelector() {
     return (
       <select
         aria-label="Município"
-        value={tenantId(tenant)}
+        value={tenant.tenant_id}
         onChange={(event) => selectTenant(event.target.value)}
       >
         {tenants.data?.map((item) => (
-          <option key={tenantId(item)} value={tenantId(item)}>
-            {tenantName(item)}
+          <option key={item.tenant_id} value={item.tenant_id}>
+            {item.municipality_name}
           </option>
         ))}
       </select>
     );
   }
-  return "ibge6" in tenant ? (
-    <TenantPill nome={tenant.nome} uf={tenant.uf} ibge6={tenant.ibge6} />
-  ) : (
-    <span>{tenant.municipality_name}</span>
-  );
+  return <span>{tenant.municipality_name}</span>;
 }

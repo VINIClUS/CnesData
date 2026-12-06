@@ -18,7 +18,7 @@ function wrap(ui: React.ReactNode) {
 }
 
 const ACTIVATE_URL = "/api/v1/activate/confirm";
-const _TENANT = { ibge6: "354130", ibge7: "3541308", nome: "Presidente Epitácio", uf: "SP" };
+const _TENANT = { tenant_id: "354130", municipality_name: "Presidente Epitácio", role: "gestor" };
 
 describe("ActivateForm", () => {
   test("envia_user_code_e_mostra_sucesso", async () => {

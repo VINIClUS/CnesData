@@ -63,9 +63,6 @@ function discovery(grants = MEMBERSHIPS, status = 200) {
         status,
       });
     }),
-    http.get("/api/v1/dashboard/tenants", () =>
-      HttpResponse.json({ detail: "tenant_header_required" }, { status: 400 }),
-    ),
   );
   return requests;
 }
@@ -147,24 +144,6 @@ describe("descoberta AWS nas rotas reais", () => {
       http.get(ME_PATH, () => HttpResponse.json({ detail: "token_invalid" }, { status: 401 })),
     );
     await expect(guard()).rejects.toMatchObject({ options: { to: "/login" } });
-    expect(requests).toEqual([]);
-  });
-
-  test("oidc_legado_preserva_tenant_ids_sem_exigir_discovery_aws", async () => {
-    const requests = discovery();
-    server.use(
-      http.get(ME_PATH, () =>
-        HttpResponse.json({
-          user_id: "legacy-user",
-          email: "legacy@example.test",
-          display_name: null,
-          role: "gestor",
-          tenant_ids: ["354130"],
-          has_pending_request: false,
-        }),
-      ),
-    );
-    await expect(guard()).resolves.toBeUndefined();
     expect(requests).toEqual([]);
   });
 

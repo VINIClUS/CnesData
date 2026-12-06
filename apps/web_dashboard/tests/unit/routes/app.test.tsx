@@ -64,9 +64,6 @@ describe("guardião das rotas autenticadas", () => {
     env.VITE_AUTH_MODE = "local";
     server.use(
       http.get("/api/v1/auth/me", () => HttpResponse.json(LOCAL_PRINCIPAL)),
-      http.get("/api/v1/dashboard/tenants", () =>
-        HttpResponse.json([{ ibge6: "354130", ibge7: "3541300", nome: "Epitácio", uf: "SP" }]),
-      ),
       http.get("/api/v1/dashboard/serving/cnes/overview", () =>
         HttpResponse.json(SERVING_OVERVIEW),
       ),
@@ -89,30 +86,6 @@ describe("guardião das rotas autenticadas", () => {
 
     expect(await screen.findByRole("heading", { name: "Visão geral" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/overview");
-  });
-
-  test("perfil_local_nao_expoe_status_de_agentes", async () => {
-    env.VITE_AUTH_MODE = "local";
-    server.use(http.get("/api/v1/auth/me", () => HttpResponse.json(LOCAL_PRINCIPAL)));
-    const router = createRouter({
-      routeTree,
-      history: createMemoryHistory({ initialEntries: ["/agentes"] }),
-    });
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-
-    render(
-      <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
-          <AuthProvider>
-            <RouterProvider router={router} />
-          </AuthProvider>
-        </QueryClientProvider>
-      </ThemeProvider>,
-    );
-
-    expect(
-      await screen.findByText("O status dos agentes está disponível no perfil OIDC."),
-    ).toBeInTheDocument();
   });
 
   test("perfil_local_nao_expoe_ativacao_de_agentes", async () => {

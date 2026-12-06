@@ -3,7 +3,7 @@
 ## Executive Summary
 
 SPA Bun-built que provê login OIDC, página /activate (P4 device flow) e
-status dos edge agents do tenant. Consumida via mesmo origin que central_api
+KPIs do serving ativo. Consumida via mesmo origin que central_api
 em produção. Stack: Bun 1.3, Vite 5, React 18, TS strict, Tailwind 3.4,
 shadcn/ui, TanStack Router/Query, oidc-client-ts, Zod, ESLint, Prettier,
 OxLint (replaces Biome), Vitest, Playwright, msw.
@@ -24,13 +24,11 @@ Persona secundária: técnico hospitalar redimindo `user_code` na rota
 - `/precos` — planos, trust strip e FAQ. Sem divulgação interna (fora de menu, rodapé e CTAs); acessível por URL direta; `noindex` via `head()` + `X-Robots-Tag` (nginx)
 - `/login` — OIDC Auth Code + PKCE; formulário visual, e-mail vira `login_hint`
 - `/auth/callback` — redirect handler
-- `/agentes` — status edge agents do tenant + últimas 20 execuções (Task 24)
 - `/activate` — RFC 8628 device code redemption (Task 20)
 - `/overview` — KPIs da reconciliação CNES lidos só do serving ativo (`useServingOverview`);
   503 vira "dados ainda não publicados" (MIG-011)
-- `/access-pending` — solicitação de acesso a um município, fluxo JIT (v1.1)
+- `/access-pending` — sessão OIDC sem membership; "Verificar acesso" refaz `/dashboard/memberships`
 - Dark mode 3-state (light/dark/system) — toggle no header, persiste em localStorage (v1.1)
-- Auto-refresh 30s em /agentes via TanStack Query
 
 ## Objectives
 
@@ -44,8 +42,6 @@ Persona secundária: técnico hospitalar redimindo `user_code` na rota
 - pt-BR único locale v1.0
 - Desktop primary; mobile best-effort
 - Sem WebSocket — apenas polling
-- Aprovação de signup via SQL admin manual em v1.1 (UI em v1.2)
-- Tremor v3 sem consumidor desde MIG-011 (gráfico de faturamento removido); rotas seguem shadcn nativo
 
 ## Requirements
 
@@ -56,7 +52,7 @@ Persona secundária: técnico hospitalar redimindo `user_code` na rota
 | Var                      | Obrigatória | Descrição                                                    |
 | ------------------------ | ----------- | ------------------------------------------------------------ |
 | `VITE_API_BASE_URL`      | sim         | Default `/api/v1`                                            |
-| `VITE_OIDC_AUTHORITY`    | opcional    | URL do issuer (ex.: `http://localhost:8080/realms/cnesdata`) |
+| `VITE_OIDC_AUTHORITY`    | opcional    | URL do issuer (ex.: user pool Cognito)                       |
 | `VITE_OIDC_CLIENT_ID`    | opcional    | Default `cnesdata-dashboard`                                 |
 | `VITE_OIDC_REDIRECT_URI` | opcional    | Default `http://localhost:5173/auth/callback`                |
 
@@ -70,17 +66,17 @@ manager) — SPA carrega mas login falha controladamente.
 | `src/main.tsx`                  | render React root                                                                                                              |
 | `src/App.tsx`                   | providers (Theme + Query + Auth + Router)                                                                                      |
 | `src/routes/`                   | TanStack Router file-based                                                                                                     |
-| `src/routes/access-pending.tsx` | top-level (fora `_app` guard) — formulário de signup                                                                           |
+| `src/routes/access-pending.tsx` | top-level (fora `_app` guard) — aviso de acesso pendente (sem membership)                                                      |
 | `src/routes/_app.overview.tsx`  | /overview KPIs do serving ativo (`useServingOverview`)                                                                         |
 | `src/api/client.ts`             | fetch wrapper, anexa Bearer + X-Tenant-Id                                                                                      |
 | `src/api/generated.ts`          | types gerados via openapi-typescript (gitignored)                                                                              |
-| `src/api/hooks/`                | TanStack Query hooks (inclui useServingOverview, useAccessRequests, useSubmitAccessRequest, useAvailableTenants)               |
+| `src/api/hooks/`                | TanStack Query hooks; `useTenants`: memberships (oidc) ou tenant do `/auth/me` (local)                                         |
 | `src/auth/oidc.ts`              | UserManager config (lazy)                                                                                                      |
 | `src/auth/AuthProvider.tsx`     | context user                                                                                                                   |
 | `src/theme/ThemeProvider.tsx`   | 3-state (light/dark/system) + localStorage + matchMedia (v1.1)                                                                 |
 | `src/theme/useTheme.ts`         | hook export                                                                                                                    |
 | `src/components/ui/`            | shadcn primitives                                                                                                              |
-| `src/components/layout/`        | Shell + Sidebar + TenantPill + ThemeToggle                                                                                     |
+| `src/components/layout/`        | Shell + Sidebar + ThemeToggle                                                                                                  |
 | `src/components/brand/`         | Logo / LogoMark (SVG inline)                                                                                                   |
 | `src/components/marketing/`     | Navbar, Footer, HeroSurface (dark forçado), CtaBand, FeatureItem, DashboardPreview estático                                    |
 | `src/components/landing/`       | LandingPage (`/`)                                                                                                              |
@@ -89,7 +85,6 @@ manager) — SPA carrega mas login falha controladamente.
 | `src/components/about/`         | AboutPage (`/sobre`) — corpo editorial `max-w-[720px]`                                                                        |
 | `src/components/contact/`       | ContactPage (`/contato`) + LeadForm/useLeadForm/leadSchema; `contactInterest.ts` valida `?interesse`                          |
 | `src/components/login/`         | LoginPage + LoginForm (senha renderizada, nunca enviada)                                                                       |
-| `src/components/signup/`        | AccessRequestForm + PendingRequestsList (v1.1)                                                                                 |
 | `src/components/overview/`      | KpiCard + KpiGrid (v1.1)                                                                                                       |
 | `src/lib/env.ts`                | Zod-validated env                                                                                                              |
 | `src/lib/format.ts`             | BRL, datas pt-BR, lag                                                                                                          |
@@ -122,11 +117,10 @@ bun run typecheck
 - **Codegen drift:** CI roda `git diff --exit-code src/api/generated.ts`.
   Sempre rode `bun run codegen` após mudar openapi.json.
 - **TanStack Router pathless layout:** `_app.tsx` é pathless; rotas filhas
-  ficam em `/agentes`, `/activate`, etc. (não `/_app/agentes`).
+  ficam em `/overview`, `/activate`, etc. (não `/_app/overview`).
 - **Hard limits e convenção pt-BR de test names:** ver `CLAUDE.md` raiz —
   não duplicar aqui.
 - **Bundle ≤ 200KB main gzipped** (CI gate em Task 17).
-- **Tremor lazy:** carregar só em rotas v1.1+ via `lazy()` import.
 - **ESLint/Prettier/OxLint ignoram `routeTree.gen.ts` e `src/api/generated.ts`**
   — gerados automaticamente, fora do escopo de lint/format.
 - **Pre-commit hook installed via `bun install` → `prepare`**: re-run if hook missing.
@@ -141,15 +135,6 @@ bun run typecheck
 - **`prettier-plugin-tailwindcss`** auto-sorts Tailwind classes; idempotent.
 - **`endOfLine: "auto"`** in `.prettierrc` lets Windows + Linux both pass
   format:check despite different line endings (CRLF vs LF).
-- **Keycloak dev seed** em `docker-compose.keycloak/realm.json` é apenas
-  para desenvolvimento local (usuário `gestor@local`, senha `dev`). Não usar
-  em produção; em prod o IdP é externo (Keycloak gerenciado pelo município).
-- **Signup aprovação manual v1.1**: `dashboard.access_requests` row criada
-  via POST /api/v1/access-requests; admin executa SQL em
-  `docs/runbooks/access-request-approval.md` para approve/reject (UI em v1.2).
-- **`@tremor/react` lazy-loaded**: importar via `lazy(() => import(...))`
-  apenas em rotas que usam charts (hoje nenhuma: gráfico removido em MIG-011). Tremor entra em chunk
-  próprio no `manualChunks` do `vite.config.ts`; bundle main fica fora.
 - **Páginas públicas (`/`, `/recursos`, `/sobre`, `/contato`, `/precos`, `/login`) usam `HeroSurface`** com classe `dark`
   literal: hero/footer/CTA ficam navy em qualquer tema; seções claras seguem o toggle.
   Cores de marca via `--navy*`/`--brand*` em `styles.css` (aliases `bg-navy`, `text-brand`).
@@ -175,12 +160,11 @@ bun run typecheck
 - **Dark mode FOUC script** inline em `index.html` `<head>` aplica classe
   `.dark` antes do React montar — evita flash branco em system/dark.
   Mantém em sync com a chave `localStorage["cnesdata-theme"]`.
-- **`/access-pending` fica FORA do `_app` guard**: usuário sem tenant pode
-  acessar mesmo após login (caso JIT user sem aprovação). `_app.tsx`
-  redireciona para lá quando `tenant_ids` é vazio.
+- **`/access-pending` fica FORA do `_app` guard**: `_app.tsx` redireciona para lá quando
+  `/dashboard/memberships` vem vazio. Pedidos de acesso e status de agentes foram aposentados.
 - **Leitura de produto é pointer-only (MIG-011):** `/overview` consome só
   `/dashboard/serving/cnes/overview`; `/dashboard/overview` e `/dashboard/faturamento/*` respondem
   410 — não reintroduzir. `useServingOverview` não refaz busca no foco da janela e repete 1x,
   nunca em 503 `active_serving_unavailable`.
-- **Per-chunk bundle budget**: main ≤ 200KB gzipped, tremor ≤ 100KB,
+- **Per-chunk bundle budget**: main ≤ 200KB gzipped,
   recharts ≤ 100KB, qualquer rota ≤ 100KB (gate em `scripts/bundle-check.ts`).

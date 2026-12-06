@@ -110,11 +110,11 @@ describe("cliente da API em producao", () => {
   );
 
   test("so envia X-Tenant-Id quando o tenant e explicito", async () => {
-    const requests = captureGets(`${API_BASE}/dashboard/agents/status`);
+    const requests = captureGets(`${API_BASE}/dashboard/memberships`);
     const apiFetch = productionApiFetch();
 
-    await apiFetch("/dashboard/agents/status", { headers: { "X-Tenant-Id": "999999" } });
-    await apiFetch("/dashboard/agents/status", {
+    await apiFetch("/dashboard/memberships", { headers: { "X-Tenant-Id": "999999" } });
+    await apiFetch("/dashboard/memberships", {
       tenantId: "354130",
       headers: { "X-Tenant-Id": "999999" },
     });
@@ -157,12 +157,12 @@ describe("cliente da API em producao", () => {
 
 describe("join estrito da URL da API", () => {
   test("normaliza uma barra final da base e preserva a query do endpoint", async () => {
-    const requests = captureGets(`${API_BASE}/dashboard/agents/runs`);
+    const requests = captureGets(`${API_BASE}/dashboard/memberships`);
     const apiFetch = productionApiFetch(`${API_BASE}/`);
 
-    await apiFetch("/dashboard/agents/runs?limit=20&cursor=a%2Fb", { tenantId: "354130" });
+    await apiFetch("/dashboard/memberships?limit=20&cursor=a%2Fb", { tenantId: "354130" });
 
-    expect(requests[0]?.url).toBe(`${API_BASE}/dashboard/agents/runs?limit=20&cursor=a%2Fb`);
+    expect(requests[0]?.url).toBe(`${API_BASE}/dashboard/memberships?limit=20&cursor=a%2Fb`);
   });
 
   test.each([

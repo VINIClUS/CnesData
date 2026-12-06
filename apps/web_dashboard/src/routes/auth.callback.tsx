@@ -16,7 +16,7 @@ function AuthCallback() {
   useEffect(() => {
     completeLogin()
       .then(refresh)
-      .then(() => navigate({ to: "/agentes" }))
+      .then(() => navigate({ to: "/overview" }))
       .catch((e: unknown) => setError(String(e)));
   }, [navigate, refresh]);
 
