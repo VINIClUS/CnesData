@@ -1,6 +1,18 @@
 # Production readiness dependency gate
 
-## Current execution baseline — 2026-10-25
+## Cutover MIG-014 — 2026-12-06
+
+O runtime ficou só com `PROFILE=local` (SQLite + filesystem) e `PROFILE=aws`
+(DynamoDB, S3, Step Functions, Cognito). PostgreSQL/Alembic, o storage legado
+MinIO, BigQuery e Keycloak saíram do código, do CI e do compose local (#280);
+o stack dev da VPS foi aposentado e o `Deploy develop` deixou de existir. A
+prod da VPS segue na imagem legada `main-bd6b730e` até o delivery #473 trocar
+a API; o passo final está no checklist do #280.
+
+As seções abaixo são evidência histórica dos SHAs citados. Comandos com
+`DB_URL`, Postgres ou o marker `postgres` não se aplicam ao código atual.
+
+## Execution baseline — 2026-10-25
 
 Backlog execution starts from integrated `develop` at
 `f87d42bdb56ff10e755c67d7ad26b46528889379`. The plan is
@@ -86,7 +98,7 @@ the current SHA:
   [36445090387](https://github.com/VINIClUS/CnesData/actions/runs/36445090387) included the
   `aws-runtime-integration` job for PR #316.
 
-## Current hosted evidence
+## Hosted evidence (historical)
 
 Both hosted runs completed successfully on
 `468b855ab1de5cae2b94420dc8a62c2b3e706c41`:
@@ -100,10 +112,10 @@ Both hosted runs completed successfully on
   `COMPLETED/SUCCESS`; `gate / lint-test-coverage` succeeded in 7m04s, all four image builds
   succeeded, and the `deploy` and `smoke` jobs succeeded.
 
-The deploy run validates the active VPS profile. It is evidence that the exact dependency head is
+The deploy run validated the VPS dev profile, retired on 2026-12-06. It is evidence that the exact dependency head is
 green through the current deployment gate, not evidence that the AWS target profile is deployed.
 
-## Current local evidence
+## Local evidence (historical)
 
 The worktree had no `.env`. Commands that import `cnes_infra.config` therefore received the public
 `DB_URL` placeholder used by `python-quality.yml`; the AWS SDK still used only test provider-chain
