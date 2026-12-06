@@ -171,3 +171,35 @@ def test_main_sai_0_sem_achados(tmp_path: Path, capsys: pytest.CaptureFixture[st
 
     assert main(["--root", str(tmp_path)]) == 0
     assert "legacy_runtime_findings=0" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("rel", [
+    "README.md", "CLAUDE.md", "apps/central_api/CLAUDE.md", "docs/architecture.md",
+    "docs/runbooks/local-profile.md",
+])
+def test_escopo_sem_docs_ignora_docs_operacionais(tmp_path: Path, rel: str) -> None:
+    _write(tmp_path, rel, "Sobe o MinIO com DB_URL.\n")
+
+    assert scan(tmp_path, [rel], scope="no-docs") == []
+    assert [f.token for f in scan(tmp_path, [rel], scope="full")] == ["minio", "DB_URL"]
+
+
+def test_escopo_sem_docs_mantem_codigo_e_config(tmp_path: Path) -> None:
+    rel = _write(tmp_path, ".env.example", "DB_URL=x\n")
+
+    assert scan(tmp_path, [rel], scope="no-docs") == [Finding(rel, 1, "DB_URL")]
+
+
+def test_excecao_do_runbook_da_prod_legada(tmp_path: Path) -> None:
+    assert _tokens(tmp_path, "docs/runbooks/deploy-main.md", "MinIO DB_URL\n") == []
+
+
+def test_main_no_escopo_sem_docs_ignora_readme(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    _git_repo(tmp_path)
+    _write(tmp_path, "README.md", "Sobe o MinIO.\n")
+
+    assert main(["--root", str(tmp_path), "--scope", "no-docs"]) == 0
+    assert main(["--root", str(tmp_path)]) == 1
+    assert "README.md:1: minio" in capsys.readouterr().out

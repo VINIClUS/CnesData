@@ -45,7 +45,11 @@ DOC_GLOBS: tuple[str, ...] = (
     "docs/development.md", "docs/roadmap.md", "docs/production-readiness.md",
     "docs/perf-testing.md", "docs/runbooks/**/*.md",
 )
-SCOPE_GLOBS = RUNTIME_GLOBS + MANIFEST_GLOBS + CONFIG_GLOBS + DOC_GLOBS
+CODE_GLOBS = RUNTIME_GLOBS + MANIFEST_GLOBS + CONFIG_GLOBS
+SCOPES: dict[str, tuple[str, ...]] = {
+    "full": CODE_GLOBS + DOC_GLOBS,
+    "no-docs": CODE_GLOBS,
+}
 
 TEST_GLOBS: tuple[str, ...] = (
     "**/tests/**", "**/__tests__/**", "**/test_*.py", "**/*_test.py", "**/*_test.go",
@@ -72,6 +76,7 @@ EXCEPTIONS: tuple[PathException, ...] = (
     ),
     PathException("deploy/prod/**", None, _PROD_LEGACY),
     PathException(".github/workflows/deploy-main.yml", None, _PROD_LEGACY),
+    PathException("docs/runbooks/deploy-main.md", None, _PROD_LEGACY),
     PathException("release/**", None, "delivery release contract, frozen"),
     PathException("tests/production/**", None, "delivery production gate, frozen"),
     PathException(
@@ -124,13 +129,13 @@ def _matches(path: str, globs: tuple[str, ...]) -> bool:
     return any(pure.full_match(glob) for glob in globs)
 
 
-def in_scope(path: str) -> bool:
-    """Args: path: caminho relativo POSIX.
-    Returns: True se o arquivo pertence às categorias varridas.
+def in_scope(path: str, scope: str = "full") -> bool:
+    """Args: path: caminho relativo POSIX; scope: chave de SCOPES.
+    Returns: True se o arquivo pertence às categorias varridas no escopo.
     """
     if PurePosixPath(path).name in LOCKFILES or _matches(path, TEST_GLOBS):
         return False
-    return _matches(path, SCOPE_GLOBS)
+    return _matches(path, SCOPES[scope])
 
 
 def is_excepted(path: str, token: str) -> bool:
@@ -183,12 +188,12 @@ def _python_hits(text: str) -> list[tuple[int, int, str]]:
     return hits
 
 
-def scan_file(root: Path, path: str) -> list[Finding]:
-    """Args: root: raiz do repositório; path: caminho relativo POSIX.
+def scan_file(root: Path, path: str, scope: str = "full") -> list[Finding]:
+    """Args: root: raiz do repositório; path: caminho relativo POSIX; scope: chave de SCOPES.
     Returns: Achados do arquivo, ordenados por linha, sem duplicata por linha e token.
     """
     target = root / path
-    if not in_scope(path) or not target.is_file():
+    if not in_scope(path, scope) or not target.is_file():
         return []
     try:
         text = target.read_text(encoding="utf-8")
@@ -206,11 +211,13 @@ def scan_file(root: Path, path: str) -> list[Finding]:
     return findings
 
 
-def scan(root: Path, paths: list[str]) -> list[Finding]:
-    """Args: root: raiz do repositório; paths: caminhos relativos POSIX.
+def scan(root: Path, paths: list[str], scope: str = "full") -> list[Finding]:
+    """Args: root: raiz do repositório; paths: caminhos relativos POSIX; scope: chave de SCOPES.
     Returns: Achados de todos os paths, ordenados por path e linha.
     """
-    return [finding for path in sorted(set(paths)) for finding in scan_file(root, path)]
+    return [
+        finding for path in sorted(set(paths)) for finding in scan_file(root, path, scope)
+    ]
 
 
 def discover(root: Path) -> list[str]:
@@ -238,14 +245,15 @@ def _report(findings: list[Finding]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Args: argv: argumentos de linha de comando (`--root`).
+    """Args: argv: argumentos de linha de comando (`--root`, `--scope full|no-docs`).
     Returns: 0 sem achados; 1 com achados.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--scope", choices=sorted(SCOPES), default="full")
     args = parser.parse_args(argv)
     root: Path = args.root
-    findings = scan(root, discover(root))
+    findings = scan(root, discover(root), args.scope)
     _report(findings)
     return 1 if findings else 0
 
