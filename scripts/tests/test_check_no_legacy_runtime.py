@@ -1,0 +1,173 @@
+"""Testes do scanner de ausência do runtime legado (MIG-014)."""
+from __future__ import annotations
+
+import shutil
+import subprocess
+from typing import TYPE_CHECKING
+
+import pytest
+
+from scripts.check_no_legacy_runtime import Finding, main, scan
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+
+def _write(root: Path, rel: str, text: str) -> str:
+    target = root / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    return rel
+
+
+def _tokens(root: Path, rel: str, text: str) -> list[str]:
+    _write(root, rel, text)
+    return [finding.token for finding in scan(root, [rel])]
+
+
+def test_rejeita_import_sqlalchemy_em_codigo_runtime(tmp_path: Path) -> None:
+    rel = "apps/central_api/src/central_api/x.py"
+    _write(tmp_path, rel, "import os\nfrom sqlalchemy import text\n")
+
+    assert scan(tmp_path, [rel]) == [Finding(rel, 2, "sqlalchemy")]
+
+
+def test_rejeita_from_google_cloud_import_bigquery(tmp_path: Path) -> None:
+    rel = "packages/cnes_infra/src/cnes_infra/x.py"
+
+    assert _tokens(tmp_path, rel, "from google.cloud import bigquery\n") == [
+        "google-cloud-bigquery",
+    ]
+
+
+def test_normaliza_pandas_gbq_e_bigquery_storage_no_manifest(tmp_path: Path) -> None:
+    text = 'deps = [\n  "pandas_gbq>=0.2",\n  "google-cloud-bigquery-storage",\n]\n'
+
+    assert _tokens(tmp_path, "packages/cnes_infra/pyproject.toml", text) == [
+        "pandas-gbq", "google-cloud-bigquery",
+    ]
+
+
+def test_rejeita_psycopg2_e_asyncpg_por_prefixo(tmp_path: Path) -> None:
+    text = "psycopg2-binary==2.9\nasyncpg==0.30\n"
+
+    assert _tokens(tmp_path, "apps/x/requirements.txt", text) == ["psycopg", "asyncpg"]
+
+
+def test_rejeita_variavel_prefixada_vite_keycloak(tmp_path: Path) -> None:
+    rel = "apps/web_dashboard/src/auth.ts"
+
+    assert _tokens(tmp_path, rel, "const u = import.meta.env.VITE_KEYCLOAK_URL;\n") == [
+        "KEYCLOAK_",
+    ]
+
+
+def test_nao_confunde_dynamodb_url_com_db_url(tmp_path: Path) -> None:
+    text = "DYNAMODB_URL=http://x\nPG_DB_URL=postgres://x\n"
+
+    assert _tokens(tmp_path, ".env.example", text) == ["DB_URL"]
+
+
+def test_minio_e_case_insensitive_em_docs_operacionais(tmp_path: Path) -> None:
+    assert _tokens(tmp_path, "docs/architecture.md", "Sobe o MinIO local.\n") == ["minio"]
+
+
+def test_rejeita_tokens_do_storage_legado(tmp_path: Path) -> None:
+    text = "S3PresignedStorage\ncnes_infra.storage.s3_presigned\nbucket cnesdata-landing\n"
+
+    assert _tokens(tmp_path, "docs/development.md", text) == [
+        "S3PresignedStorage", "s3_presigned", "cnesdata-landing",
+    ]
+
+
+def test_rejeita_import_go_e_ts(tmp_path: Path) -> None:
+    go = 'import "github.com/minio/minio-go/v7"\n'
+    ts = 'import { Pool } from "asyncpg";\n'
+
+    assert _tokens(tmp_path, "apps/dump_agent_go/internal/x.go", go) == ["minio"]
+    assert _tokens(tmp_path, "apps/web_dashboard/src/x.ts", ts) == ["asyncpg"]
+
+
+def test_comentario_de_supressao_nao_silencia(tmp_path: Path) -> None:
+    text = "import alembic  # noqa: legacy-runtime allow\n"
+
+    assert _tokens(tmp_path, "scripts/x.py", text) == ["alembic"]
+
+
+@pytest.mark.parametrize("rel", [
+    "tests/integration/test_x.py",
+    "apps/central_api/tests/test_x.py",
+    "scripts/tests/test_x.py",
+    "scripts/x_test.py",
+    "apps/dump_agent_go/internal/x_test.go",
+    "apps/web_dashboard/src/x.test.tsx",
+    "uv.lock",
+    "apps/web_dashboard/bun.lock",
+    "apps/dump_agent_go/go.sum",
+    "docs/project-context.md",
+])
+def test_ignora_arquivo_fora_do_escopo(tmp_path: Path, rel: str) -> None:
+    assert _tokens(tmp_path, rel, "sqlalchemy DB_URL\n") == []
+
+
+@pytest.mark.parametrize("rel", [
+    "docs/superpowers/specs/x.md",
+    "docs/runbooks/legacy-retirement-attestation.md",
+    "deploy/prod/docker-compose.prod.yml",
+    ".github/workflows/deploy-main.yml",
+    "release/x.json",
+    "scripts/check_no_legacy_runtime.py",
+])
+def test_excecao_por_path_libera_qualquer_token(tmp_path: Path, rel: str) -> None:
+    assert _tokens(tmp_path, rel, "minio DB_URL KEYCLOAK_X\n") == []
+
+
+def test_excecao_do_workflow_de_producao_libera_so_o_placeholder(tmp_path: Path) -> None:
+    text = "DB_URL: postgresql+psycopg://x\nMINIO_ROOT_USER: y\n"
+
+    assert _tokens(tmp_path, ".github/workflows/verify-production.yml", text) == ["minio"]
+
+
+def test_raw_aws_permitido_so_no_runtime_raw(tmp_path: Path) -> None:
+    text = "RAW_AWS_REGION=sa-east-1\n"
+
+    assert _tokens(tmp_path, "apps/central_api/src/central_api/raw_aws_runtime.py", text) == []
+    assert _tokens(tmp_path, "deploy/aws/raw/export_env.py", text) == []
+    assert _tokens(tmp_path, "apps/data_processor/src/data_processor/x.py", text) == [
+        "RAW_AWS_",
+    ]
+
+
+def test_ignora_path_ausente_no_disco(tmp_path: Path) -> None:
+    assert scan(tmp_path, ["apps/central_api/src/central_api/removido.py"]) == []
+
+
+def test_ignora_python_com_erro_de_sintaxe_no_ast(tmp_path: Path) -> None:
+    assert _tokens(tmp_path, "scripts/x.py", "def (:\n  minio\n") == ["minio"]
+
+
+def _git_repo(root: Path) -> None:
+    git = shutil.which("git")
+    assert git is not None
+    subprocess.run([git, "init", "-q", str(root)], check=True)
+
+
+def test_main_sai_1_e_lista_path_linha_token(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    _git_repo(tmp_path)
+    _write(tmp_path, "docker-compose.yml", "services:\n  minio:\n    image: x\n")
+
+    assert main(["--root", str(tmp_path)]) == 1
+
+    out = capsys.readouterr().out
+    assert "docker-compose.yml:2: minio" in out
+    assert "legacy_runtime_findings=1 files=1" in out
+
+
+def test_main_sai_0_sem_achados(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _git_repo(tmp_path)
+    _write(tmp_path, "docker-compose.yml", "services:\n  api:\n    image: x\n")
+
+    assert main(["--root", str(tmp_path)]) == 0
+    assert "legacy_runtime_findings=0" in capsys.readouterr().out
