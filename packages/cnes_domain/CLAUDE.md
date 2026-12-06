@@ -3,7 +3,7 @@
 ## Executive Summary
 
 Biblioteca de tipos, protocolos e primitivas do domínio. **Zero dependências
-de infra** (nada de SQLAlchemy, MinIO, httpx, fdb). Define o contrato entre
+de infra** (nada de boto3, httpx, fdb). Define o contrato entre
 os 4 apps via PEP 544 Protocols e modelos Pydantic. É consumida por
 `cnes_infra` (implementações concretas) e direta ou indiretamente por todos
 os apps deployáveis.
@@ -23,7 +23,7 @@ os apps deployáveis.
 
 ## Conventions
 
-- **Nada aqui pode importar de `cnes_infra`, `sqlalchemy`, `httpx`, `minio`, `fdb`**
+- **Nada aqui pode importar de `cnes_infra`, `boto3`, `httpx`, `fdb`**
 - Ports são Protocols (PEP 544), não ABCs — `@runtime_checkable` em
   `object_storage.py` e `repository.py` para suporte a `isinstance`
 - Funções de processing recebem/retornam `polars.DataFrame`
