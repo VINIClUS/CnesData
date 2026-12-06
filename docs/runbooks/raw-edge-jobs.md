@@ -51,6 +51,6 @@ pedido durante 24 horas retorna 409.
 
 O smoke opt-in do CI Windows usa a label `run-raw-smoke`. Ele cria as fixtures
 CNES, SIHD, BPA e SIA, inicia `central_api` real no profile `local`, executa
-o binário com `--raw`, aguarda os dez jobs em `SUCCEEDED`, reproduz o enqueue
+o binário, aguarda os dez jobs em `SUCCEEDED`, reproduz o enqueue
 e reinicia o agente. Os testes Go de outbox cobrem interrupções antes e depois
 do upload, replay do spool, erro transitório e perda de fence.
