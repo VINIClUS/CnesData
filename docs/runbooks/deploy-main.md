@@ -1,9 +1,16 @@
 # Deploy de `main` — cnesdata.com.br
 
+> **Proibido despachar `deploy-main.yml` depois que o cutover MIG-014 (#280) chegar ao
+> `main`.** A prod da VPS roda a imagem legada congelada `main-bd6b730e` (Postgres e
+> Keycloak; o MinIO saiu em 2026-09-22) até o delivery #473 trocar a API. Um build de `main` pós-cutover
+> não tem Postgres, Alembic nem Keycloak: o `migrator` vira no-op e a API nova não sobe
+> contra este compose. O passo final de prod está no checklist do #280; este runbook
+> descreve só o stack legado congelado e vale até esse passo.
+
 ## Visão geral
 
-`.github/workflows/deploy-main.yml` promove uma imagem para produção. Ao
-contrário de `deploy-develop.yml`, **não dispara em `push`** — só em
+`.github/workflows/deploy-main.yml` promove uma imagem para produção. **Não
+dispara em `push`** — só em
 `workflow_dispatch`, com aprovação manual obrigatória (`environment:
 production` tem required reviewer). Nenhum deploy de produção acontece
 automaticamente após um merge.
@@ -23,9 +30,9 @@ automaticamente após um merge.
 
 O stack roda em `/opt/cnesdata`, na mesma VPS do staging
 (`103.199.184.166`), com Postgres/MinIO/Keycloak próprios. Só o Caddy é
-compartilhado — o mesmo container que serve produção também serve
-`dev.cnesdata.com.br` (ver `deploy/prod/caddy/Caddyfile` e
-`docs/runbooks/deploy-develop.md`).
+compartilhado — o mesmo container que serve produção também responde 410 nos
+hostnames do stack dev aposentado em 2026-12-06 (`dev.*`, `api.dev.*`,
+`storage.dev.*`; ver `deploy/prod/caddy/Caddyfile`).
 
 ## Migração do modelo antigo (contexto histórico)
 
@@ -342,7 +349,7 @@ autoaplica, siga o procedimento de edição in-place de "Migração de domínio"
 
 ## Host da API (`api.cnesdata.com.br`)
 
-Mesma estrutura do dev (ver `deploy-develop.md`, seção "Host da API"): DNS A para o VPS,
+Mesma estrutura do antigo host de dev: DNS A para o VPS,
 bloco `api.cnesdata.com.br` no Caddyfile apontando para `central-api:8000` (só `/api/*`),
 `CORS_ALLOWED_ORIGINS=https://${PUBLIC_DOMAIN}` no `central-api` e `API_ORIGIN=https://${API_DOMAIN}`
 no `web-dashboard` (definir `API_DOMAIN` e `PRECOS_NOINDEX` em `/opt/cnesdata/.env`, ver

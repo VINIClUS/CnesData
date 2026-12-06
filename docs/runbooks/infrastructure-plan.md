@@ -61,8 +61,8 @@ A entrega usa `infra-plan.yml` e `infra-apply.yml`, ambos somente `workflow_disp
 em `main`. Nenhum merge aplica infraestrutura. O source informado deve ser o SHA
 exato da execução, contido em main, com os dez checks obrigatórios verdes no próprio
 SHA. O registro dos dois YAMLs na default main é um PR mínimo posterior ao Código verde,
-com bytes/pins idênticos, auditoria e CI de main; não é autorização para executar em main
-nem para habilitar Deploy develop.
+com bytes/pins idênticos, auditoria e CI de main; não é autorização para executar em main.
+O Deploy develop deixou de existir com o stack dev da VPS (2026-12-06).
 
 Os callers e a constante de produtor usam o pin integrado
 `04bd735217490e50bbf882f1f57538b44ebe02dd` (infra-ansible#55, passo 4a), que declara o
