@@ -9,12 +9,17 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
+from cryptography.hazmat.primitives import hashes
 from fastapi import Depends, HTTPException
 from sqlalchemy import create_engine
 from starlette.requests import Request  # noqa: TC002 - needed at runtime by FastAPI
 
 from central_api.middleware import AuthenticatedUser
+from central_api.schemas.raw_api import EdgeIdentity
+from cnes_domain.tenant import set_tenant_id
 from cnes_infra import config
+from cnes_infra.auth import extract_peer_cert, read_agent_id, read_tenant_id
+from cnes_infra.auth.errors import OAuthError
 from cnes_infra.storage import extractions_repo
 from cnes_infra.storage.query_counter import install_query_counter
 from cnes_infra.storage.rls import install_rls_listener
@@ -120,6 +125,30 @@ def require_tenant_header(
     if tid not in user.tenant_ids:
         raise HTTPException(status_code=403, detail="tenant_not_allowed")
     return tid
+
+
+def require_edge_agent_certificate(request: Request) -> EdgeIdentity:
+    """Valida o certificado mTLS do agente de borda."""
+    cert = extract_peer_cert(request)
+    agent_id = read_agent_id(cert)
+    tenant_id = read_tenant_id(cert)
+    set_tenant_id(tenant_id)
+    repo = getattr(request.app.state, "provisioned_certs", None)
+    if repo is None:
+        raise HTTPException(status_code=503, detail="edge_auth_not_configured")
+    active = repo.find_active_by_agent_id(agent_id)
+    if (
+        active is None
+        or active.tenant_id != tenant_id
+        or active.ca_serial != format(cert.serial_number, "x")
+    ):
+        raise OAuthError("invalid_token", status_code=401)
+    fingerprint = cert.fingerprint(hashes.SHA256()).hex()
+    return EdgeIdentity(
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+        certificate_fingerprint=fingerprint,
+    )
 
 
 def _local_profile_requested() -> bool:

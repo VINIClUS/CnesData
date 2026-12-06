@@ -7,7 +7,12 @@ from typing import TYPE_CHECKING, Annotated, Any
 from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import ValidationError
 
-from central_api.deps import get_engine, get_minio
+from central_api.deps import (
+    get_engine,
+    get_minio,
+    require_edge_agent_certificate,
+)
+from central_api.schemas.raw_api import EdgeIdentity  # noqa: TC001 - FastAPI annotation
 from central_api.validation_errors import validation_error
 from cnes_contracts.landing import (
     ExtractionRegisterPayload,
@@ -59,6 +64,7 @@ def _build_minio_key(payload: UploadUrlRequest, fato_subtype: str) -> str:
 @router.post("/jobs/upload-url", status_code=201)
 def mint_upload_url(
     body: Annotated[dict[str, Any], Body()],
+    identity: EdgeIdentity = Depends(require_edge_agent_certificate),
     engine: Engine = Depends(get_engine),
 ) -> dict:
     try:
@@ -66,6 +72,8 @@ def mint_upload_url(
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=exc.errors()) from exc
 
+    if payload.tenant_id != identity.tenant_id:
+        raise HTTPException(status_code=403, detail="tenant_not_allowed")
     fato_subtype = _resolve_fato_subtype(payload.source_type, payload.intent)
     minio_key = _build_minio_key(payload, fato_subtype)
     inserted = extractions_repo.mint_upload_url(
@@ -94,6 +102,7 @@ def mint_upload_url(
 @router.post("/jobs/register")
 def register_job(
     body: Annotated[dict[str, Any], Body()],
+    _identity: EdgeIdentity = Depends(require_edge_agent_certificate),
     engine: Engine = Depends(get_engine),
 ) -> dict:
     try:

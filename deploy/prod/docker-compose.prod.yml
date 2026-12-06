@@ -176,6 +176,8 @@ services:
       - "443:443"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./secrets/ca.crt:/etc/caddy/prod-ca.crt:ro
+      - ${DEV_STACK_DIR:-/opt/cnesdata-dev}/secrets/ca.crt:/etc/caddy/dev-ca.crt:ro
       - caddy_data:/data
       - caddy_config:/config
     networks: [default, cnesdata_edge]

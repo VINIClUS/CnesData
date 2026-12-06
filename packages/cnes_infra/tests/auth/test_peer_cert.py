@@ -1,4 +1,5 @@
 """peer_cert: mTLS header parsing + OID extraction."""
+import base64
 import datetime as dt
 import urllib.parse
 
@@ -108,6 +109,22 @@ def test_extract_peer_cert_aceita_pem_raw_idempotente():
     })
     cert = extract_peer_cert(req)
     assert isinstance(cert, x509.Certificate)
+
+
+def test_extract_peer_cert_aceita_der_base64_do_caddy():
+    pem_bytes = _make_leaf_cert()
+    cert = x509.load_pem_x509_certificate(pem_bytes)
+    encoded = base64.b64encode(
+        cert.public_bytes(serialization.Encoding.DER),
+    ).decode()
+    req = _FakeRequest({
+        "X-SSL-Client-Verify": "SUCCESS",
+        "X-SSL-Client-Cert": encoded,
+    })
+
+    parsed = extract_peer_cert(req)
+
+    assert parsed.fingerprint(hashes.SHA256()) == cert.fingerprint(hashes.SHA256())
 
 
 def test_read_agent_id_extrai_oid():

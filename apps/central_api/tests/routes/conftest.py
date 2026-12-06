@@ -37,7 +37,12 @@ def pg_engine():
 
 @pytest.fixture
 def api_client(pg_engine):
-    from central_api.deps import get_conn, get_engine
+    from central_api.deps import (
+        get_conn,
+        get_engine,
+        require_edge_agent_certificate,
+    )
+    from central_api.schemas.raw_api import EdgeIdentity
 
     with (
         patch("central_api.app.init_telemetry"),
@@ -55,6 +60,11 @@ def api_client(pg_engine):
 
     app.dependency_overrides[get_engine] = lambda: pg_engine
     app.dependency_overrides[get_conn] = _override_conn
+    app.dependency_overrides[require_edge_agent_certificate] = lambda: EdgeIdentity(
+        tenant_id="354130",
+        agent_id="agent-1",
+        certificate_fingerprint="a" * 64,
+    )
     with TestClient(app, raise_server_exceptions=True) as client:
         yield client
     app.dependency_overrides.clear()

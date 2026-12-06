@@ -24,8 +24,22 @@ dev.cnesdata.vinisantana.com {
 
 # API hosts: only the versioned API surface is exposed; docs/openapi stay internal.
 api.vinisantana.com {
+    map {http.request.tls.client.certificate_der_base64} {http.vars.client_verify} {
+        "" NONE
+        default SUCCESS
+    }
+    tls {
+        client_auth {
+            mode verify_if_given
+            trust_pool file /etc/caddy/prod-ca.crt
+        }
+    }
     handle /api/* {
-        reverse_proxy central-api:8000
+        reverse_proxy central-api:8000 {
+            header_up -X-SSL-Client-*
+            header_up X-SSL-Client-Verify {http.vars.client_verify}
+            header_up X-SSL-Client-Cert {http.request.tls.client.certificate_der_base64}
+        }
     }
     handle {
         respond 404
@@ -33,8 +47,22 @@ api.vinisantana.com {
 }
 
 api.dev.vinisantana.com {
+    map {http.request.tls.client.certificate_der_base64} {http.vars.client_verify} {
+        "" NONE
+        default SUCCESS
+    }
+    tls {
+        client_auth {
+            mode verify_if_given
+            trust_pool file /etc/caddy/dev-ca.crt
+        }
+    }
     handle /api/* {
-        reverse_proxy dev-central-api:8000
+        reverse_proxy dev-central-api:8000 {
+            header_up -X-SSL-Client-*
+            header_up X-SSL-Client-Verify {http.vars.client_verify}
+            header_up X-SSL-Client-Cert {http.request.tls.client.certificate_der_base64}
+        }
     }
     handle {
         respond 404

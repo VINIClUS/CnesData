@@ -1,14 +1,8 @@
-"""Extract peer cert from ingress-passed mTLS headers.
-
-Ingress (nginx, Traefik) terminates TLS, validates client cert chain
-against CA, forwards X-SSL-Client-Cert (URL-escaped PEM) +
-X-SSL-Client-Verify (SUCCESS|FAILED:<reason>|NONE).
-
-Server-side trust depends entirely on ingress config; this helper does
-NOT re-validate the chain. Wrong ingress config = security hole.
-"""
+"""Parse certificados mTLS encaminhados pelo proxy de entrada."""
 from __future__ import annotations
 
+import base64
+import binascii
 import urllib.parse
 from typing import TYPE_CHECKING
 
@@ -30,10 +24,13 @@ def extract_peer_cert(request: Request) -> x509.Certificate:
     cert_header = request.headers.get("X-SSL-Client-Cert", "")
     if not cert_header:
         raise OAuthError("invalid_token", status_code=401)
-    pem = urllib.parse.unquote(cert_header)
+    encoded = urllib.parse.unquote(cert_header)
     try:
-        return x509.load_pem_x509_certificate(pem.encode())
-    except ValueError as exc:
+        if encoded.startswith("-----BEGIN CERTIFICATE-----"):
+            return x509.load_pem_x509_certificate(encoded.encode())
+        der = base64.b64decode(encoded, validate=True)
+        return x509.load_der_x509_certificate(der)
+    except (ValueError, binascii.Error) as exc:
         raise OAuthError("invalid_token", status_code=401) from exc
 
 
