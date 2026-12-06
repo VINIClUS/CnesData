@@ -2,7 +2,6 @@ package extractor_test
 
 import (
 	"context"
-	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"testing"
@@ -49,13 +48,13 @@ func (c *capturedSQL) Match(_, actual string) error {
 	return nil
 }
 
-func newSihdRawMock(t *testing.T) (*sql.DB, sqlmock.Sqlmock, *capturedSQL) {
+func newSihdRawMock(t *testing.T) (extractor.SQLSihdQueryer, sqlmock.Sqlmock, *capturedSQL) {
 	t.Helper()
 	captured := &capturedSQL{}
 	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(captured))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
-	return db, mock, captured
+	return extractor.SQLSihdQueryer{DB: db}, mock, captured
 }
 
 func sihdRawNames(subtype string) []string {
@@ -64,6 +63,17 @@ func sihdRawNames(subtype string) []string {
 		names = append(names, column.Name)
 	}
 	return names
+}
+
+func TestSihdRawQueryPermiteSomenteHistorico(t *testing.T) {
+	for _, subtype := range []string{"SIHD_INTERNACAO", "SIHD_PROC_AIH"} {
+		query, ok := extractor.SihdRawQuery(subtype)
+		require.True(t, ok)
+		require.Contains(t, query, "WHERE ")
+		require.Contains(t, query, "= ?")
+	}
+	_, ok := extractor.SihdRawQuery("SIHD_PRODUCAO")
+	require.False(t, ok)
 }
 
 func TestSihdInternacaoLeTBHAIHDaCompetenciaComColunasCruas(t *testing.T) {

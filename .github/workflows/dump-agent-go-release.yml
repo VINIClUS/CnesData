@@ -147,31 +147,34 @@ jobs:
           GOOS=windows GOARCH=amd64 go build -trimpath \
             -ldflags="-s -w -X main.Version=${VERSION}" \
             -o dist/dumpagent.exe ./cmd/dumpagent
+          GOOS=windows GOARCH=386 go build -trimpath \
+            -ldflags="-s -w" -o dist/sihd-helper.exe ./cmd/sihd-helper
 
       - name: Log artifact size
-        run: ls -la dist/dumpagent.exe
+        run: ls -la dist/dumpagent.exe dist/sihd-helper.exe
 
-      - name: Create .zip (exe only, junk paths) + sha256
+      - name: Create .zip (executables only, junk paths) + sha256
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
         run: |
           set -euo pipefail
           cd dist
-          zip -j "dumpagent-${VERSION}-windows-amd64.zip" dumpagent.exe
+          zip -j "dumpagent-${VERSION}-windows-amd64.zip" \
+            dumpagent.exe sihd-helper.exe
           sha256sum "dumpagent-${VERSION}-windows-amd64.zip" > \
             "dumpagent-${VERSION}-windows-amd64.zip.sha256"
 
-      - name: Verify zip content (only dumpagent.exe)
+      - name: Verify zip content
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
         run: |
           set -euo pipefail
           cd dist
-          count=$(unzip -l "dumpagent-${VERSION}-windows-amd64.zip" | \
-            awk '/dumpagent\.exe/{c++} END{print c+0}')
-          if [ "$count" -ne 1 ]; then
-            echo "zip_content_invalid expected=1 got=$count" >&2
-            unzip -l "dumpagent-${VERSION}-windows-amd64.zip" >&2
+          actual=$(unzip -Z1 "dumpagent-${VERSION}-windows-amd64.zip" | sort)
+          expected=$(printf '%s\n' dumpagent.exe sihd-helper.exe | sort)
+          if [ "$actual" != "$expected" ]; then
+            echo "zip_content_invalid expected_two_executables" >&2
+            unzip -Z1 "dumpagent-${VERSION}-windows-amd64.zip" >&2
             exit 1
           fi
 

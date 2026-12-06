@@ -10,7 +10,8 @@
 
 ## Arquivos entregues
 
-- `dumpagent-v<versão>-windows-amd64.zip` — contém `dumpagent.exe`
+- `dumpagent-v<versão>-windows-amd64.zip` — contém `dumpagent.exe` (amd64) e
+  `sihd-helper.exe` (x86); manter ambos no mesmo diretório.
 
 Distribuição pelo domínio público do R2 (`releases.cnesdata.com.br`) — sem
 credencial. A versão corrente do canal `stable` está em `dumpagent/stable/latest.json`;
@@ -81,6 +82,23 @@ DUMP_MAX_JITTER_SECONDS=1800
 FIREBIRD_DLL=C:\Programa CNES\fbclient.dll
 ```
 
+Para consultas históricas do SIHD2 no banco local do piloto, acrescentar:
+
+```env
+SIHD_DB_PATH=C:\Datasus\SIHD2\BDSIHD2.GDB
+SIHD_DB_USER=UKNOWN
+SIHD_CLIENT_DLL=C:\Windows\SysWOW64\gds32.dll
+```
+
+`SIHD_CLIENT_DLL` precisa ser absoluto e apontar para o cliente Firebird 1.5
+de 32 bits carregado pelo SIHD2. O auxiliar exige sessão de console ativa e
+usa attach local; não tenta TCP. Ver o método observado em
+`docs/data-dictionary-sihd-hospital.md#informações-de-conexão`.
+Esta configuração ainda não deve ser ativada no piloto: a #297 está bloqueada
+porque o SIHD2 adiciona e remove temporariamente um usuário Firebird antes e
+depois do attach, enquanto o auxiliar somente leitura não autentica sem essa
+alteração administrativa.
+
 ## Senha do Firebird
 
 Antes ou depois do install, como Administrator:
@@ -89,6 +107,11 @@ Antes ou depois do install, como Administrator:
 cd "C:\Program Files\CnesAgent"
 .\dumpagent.exe set-secret cnes
 ```
+
+Para o SIHD2, executar também `.\dumpagent.exe set-secret sihd` com a credencial
+efetiva do usuário `UKNOWN` somente após resolver o bloqueio da #297. A senha
+do `sihd2.ibb` não é a dessa conexão, e o segredo DPAPI sozinho não permite o
+attach do auxiliar no piloto.
 
 Prompt interativo (não ecoa); armazena `secrets/cnes.dpapi` sob a raiz de
 estado do agente (`%ProgramData%\CnesAgent`, machine-wide — ver H5 no

@@ -64,9 +64,31 @@ type SihdColumn struct {
 	Kind SihdKind
 }
 
-// SihdQueryer cobre *sql.DB e *sql.Conn.
+// SihdRows is the row stream consumed by the raw SIHD extractor.
+type SihdRows interface {
+	Next() bool
+	Scan(dest ...any) error
+	Err() error
+	Close() error
+}
+
+// SihdQueryer opens a row stream for one permitted historical query.
 type SihdQueryer interface {
+	QueryContext(ctx context.Context, query string, args ...any) (SihdRows, error)
+}
+
+// SQLQueryer covers *sql.DB and *sql.Conn without exposing them to SihdQueryer.
+type SQLQueryer interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+// SQLSihdQueryer adapts existing database/sql callers to SihdQueryer.
+type SQLSihdQueryer struct{ DB SQLQueryer }
+
+func (q SQLSihdQueryer) QueryContext(
+	ctx context.Context, query string, args ...any,
+) (SihdRows, error) {
+	return q.DB.QueryContext(ctx, query, args...)
 }
 
 // Só tabelas históricas (pós-fechamento) e só colunas mapeadas pelo data_processor;
@@ -93,6 +115,12 @@ const sqlSihdProcAIH = `
 var sihdRawQueries = map[string]string{
 	"SIHD_INTERNACAO": sqlSihdInternacao,
 	"SIHD_PROC_AIH":   sqlSihdProcAIH,
+}
+
+// SihdRawQuery returns only the two fixed historical SQL statements.
+func SihdRawQuery(subtype string) (string, bool) {
+	query, ok := sihdRawQueries[subtype]
+	return query, ok
 }
 
 var sihdRawColumns = map[string][]SihdColumn{
@@ -126,7 +154,7 @@ func SihdRawColumns(subtype string) []SihdColumn {
 func ExtractSihdRaw(
 	ctx context.Context, db SihdQueryer, competencia, subtype string,
 ) ([]delta.Row, error) {
-	query, ok := sihdRawQueries[subtype]
+	query, ok := SihdRawQuery(subtype)
 	if !ok {
 		return nil, fmt.Errorf("unknown_sihd_subtype=%s", subtype)
 	}
@@ -150,7 +178,7 @@ func ExtractSihdRaw(
 	return out, nil
 }
 
-func scanSihdRaw(rows *sql.Rows, columns []SihdColumn) (delta.Row, error) {
+func scanSihdRaw(rows SihdRows, columns []SihdColumn) (delta.Row, error) {
 	dest := make([]any, len(columns))
 	for i, column := range columns {
 		switch column.Kind {

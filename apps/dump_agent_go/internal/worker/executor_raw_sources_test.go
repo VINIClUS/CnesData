@@ -227,7 +227,8 @@ func TestFonteRawEmiteTodosOsManifestsPeloOutboxEDrainer(t *testing.T) {
 			exe := newRawExecutor(t)
 			exe.RawUploader = upload.NewHTTP(srv.Client())
 			exe.RawPayload = worker.NewRawPayloadExtractor(worker.RawSourcesConfig{
-				SIHD: sihdRawDB(t), BPA: bpaRawDB(t), SIADir: siaRawDir(t)})
+				SIHD: extractor.SQLSihdQueryer{DB: sihdRawDB(t)},
+				BPA:  bpaRawDB(t), SIADir: siaRawDir(t)})
 			ctx := context.Background()
 
 			_, err := exe.RunRawSource(ctx, rawSourceJobs(source, srv.URL))
@@ -267,7 +268,8 @@ func TestSlotsVaziosEDBFOpcionalAusenteViramParquetZeroRow(t *testing.T) {
 		exe := newRawExecutor(t)
 		exe.RawUploader = upload.NewHTTP(srv.Client())
 		exe.RawPayload = worker.NewRawPayloadExtractor(worker.RawSourcesConfig{
-			SIHD: sihdRawDB(t), BPA: bpaRawDB(t), SIADir: siaRawDir(t)})
+			SIHD: extractor.SQLSihdQueryer{DB: sihdRawDB(t)},
+			BPA:  bpaRawDB(t), SIADir: siaRawDir(t)})
 		jobs := rawSourceJobs(source, srv.URL)
 		_, err := exe.RunRawSource(context.Background(), jobs)
 		require.NoError(t, err)
