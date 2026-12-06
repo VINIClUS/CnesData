@@ -4,8 +4,8 @@
 
 Servidor FastAPI que recebe manifests raw do `dump_agent_go` (`/api/v1/edge/*`),
 expõe dashboard API, device flow, provisionamento mTLS e rotas administrativas.
-A ingestão legada em `landing.extractions` está aposentada (MIG-012): sem escrita
-de landing nem URL presigned. Expõe OpenAPI em `/openapi.json`.
+A ingestão legada está aposentada (MIG-012): sem fila de landing nem URL
+presigned. Expõe OpenAPI em `/openapi.json`.
 
 ## Role
 

@@ -57,7 +57,8 @@ está no ruleset, em `release/**` e na governança do delivery.
   `scripts/fb156_setup.py --server` + `apps/dump_agent_go/scripts/ci/start_fb15.ps1`.
 - **SIA:** lê `.DBF` (S_APA, S_BPI, S_BPIHST, S_CDN, CADMUN) via
   `LindsayBradford/go-dbf` com sanitização cp1252. O Parquet do Edge em
-  `tests/fixtures/sia/edge_golden/` é o contrato verificado pelos dois lados.
+  `apps/data_processor/tests/fixtures/sia/edge_golden/` é o contrato verificado
+  pelos dois lados.
 
 Os plugins downstream estão em `apps/data_processor/src/data_processor/sources/`
 (ver `apps/data_processor/CLAUDE.md`).

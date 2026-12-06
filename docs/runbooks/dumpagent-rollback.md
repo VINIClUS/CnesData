@@ -1,5 +1,10 @@
 # dumpagent Rollback — Go → Python
 
+> **Obsoleto desde o MIG-014 (#280):** o servidor só aceita o protocolo raw
+> (`/api/v1/edge/*`) e o agente Python falava o protocolo legado, que responde 410. O
+> rollback viável é o kill switch do manifesto em `dumpagent-release.md`. Os passos de
+> preservação de estado (6 e 8) seguem válidos para coleta de evidência.
+
 > Se o problema é uma versão ruim do binário Go (não uma falha estrutural do runtime Go
 > em si), o rollback mais rápido é reescrever o manifesto de update para a versão
 > anterior — sem rebuild, propaga em até 60s. Ver "Rollback — kill switch operacional"
@@ -122,4 +127,3 @@ Upload para central para análise.
 - [ ] `Get-Service CnesDumpAgent` → Running
 - [ ] Últimos logs mostram `worker_started` Python
 - [ ] Próximos 30min: pelo menos 1 job completed no central dashboard
-- [ ] `central_api` dashboard /agents/status retorna `agent_version` Python
