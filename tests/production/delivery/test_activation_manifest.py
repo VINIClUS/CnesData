@@ -38,7 +38,7 @@ from tests.production.delivery._phase_a_runtime_fixtures import (
 github = candidates.github
 ROOT = Path(__file__).resolve().parents[3]
 NOW = BASE_NOW + timedelta(seconds=20)
-EXT2_SHA = "49ae2ba7591cdede31fc3c517c0bf4f6d74ccacf"
+EXT2_SHA = "2b6fdc010f0939d8e44c4f50ec078ffc571d908f"
 PIN_ANTERIOR = "d6c2fe101f5a5c2287aabc83ed73dd9f9b95f41f"
 
 
