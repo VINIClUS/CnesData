@@ -75,15 +75,26 @@ func (l RawLease) renew(ctx context.Context, job *Job, cancel context.CancelCaus
 	}
 }
 
+// rawSettleMaxDrainFailures limita a espera por um envelope que nunca é aceito: sem limite, a
+// lease seria renovada para sempre e o loop raw deixaria de reivindicar jobs.
+const rawSettleMaxDrainFailures = 12
+
 // SettleRaw drena até cada envelope ficar terminal ou sumir, liberando a lease de cada job
-// assim que ele assenta ou é cancelado.
+// assim que ele assenta, é cancelado ou após rawSettleMaxDrainFailures drains seguidos falharem.
 func (e *JobExecutor) SettleRaw(ctx context.Context, drain func(context.Context) error,
 	jobs []LeasedJob, pause time.Duration,
 ) {
 	pending := e.releaseSettled(jobs)
+	failures := 0
 	for len(pending) > 0 && ctx.Err() == nil {
 		if err := drain(ctx); err != nil {
-			slog.Warn("raw_drain_pending", "err", err.Error())
+			failures++
+			slog.Warn("raw_drain_pending", "err", err.Error(), "failures", failures)
+			if failures >= rawSettleMaxDrainFailures {
+				break
+			}
+		} else {
+			failures = 0
 		}
 		if pending = e.releaseSettled(pending); len(pending) == 0 {
 			break

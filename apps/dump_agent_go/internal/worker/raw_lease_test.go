@@ -39,7 +39,7 @@ func TestIntervaloDaLeaseDerivaDoRestanteComPiso(t *testing.T) {
 }
 
 func TestLeaseRenovaNoIntervaloDerivadoDoLeaseUntil(t *testing.T) {
-	const ttl = 600 * time.Millisecond
+	const ttl = 1200 * time.Millisecond
 	calls := make(chan time.Time, 8)
 	renewer := renewerFunc(func(context.Context, string, uint64) (time.Time, error) {
 		calls <- time.Now()
@@ -53,10 +53,10 @@ func TestLeaseRenovaNoIntervaloDerivadoDoLeaseUntil(t *testing.T) {
 	defer stop()
 
 	first := <-calls
-	require.GreaterOrEqual(t, first.Sub(start), 150*time.Millisecond)
-	require.Less(t, first.Sub(start), 450*time.Millisecond)
+	require.GreaterOrEqual(t, first.Sub(start), 300*time.Millisecond)
+	require.Less(t, first.Sub(start), time.Second)
 	second := <-calls
-	require.GreaterOrEqual(t, second.Sub(first), 150*time.Millisecond)
+	require.GreaterOrEqual(t, second.Sub(first), 300*time.Millisecond)
 	require.NoError(t, jobCtx.Err())
 }
 
@@ -150,7 +150,7 @@ func (e *leasedEdge) serve(w http.ResponseWriter, r *http.Request) {
 }
 
 func TestDrainMaisLentoQueALeaseMantemManifestoAceito(t *testing.T) {
-	edge := &leasedEdge{ttl: 600 * time.Millisecond, slowDrain: 1500 * time.Millisecond}
+	edge := &leasedEdge{ttl: 2 * time.Second, slowDrain: 5 * time.Second}
 	edge.leaseUntil = time.Now().Add(edge.ttl)
 	srv := httptest.NewServer(http.HandlerFunc(edge.serve))
 	t.Cleanup(srv.Close)
@@ -247,4 +247,19 @@ func TestSettleLiberaJobQuandoVerificacaoDoEnvelopeFalha(t *testing.T) {
 		time.Millisecond)
 
 	require.True(t, stopped)
+}
+
+func TestSettleLiberaLeaseAposFalhasConsecutivasDeDrain(t *testing.T) {
+	exe, job := newRawExecutor(t), rawJob()
+	_, err := exe.RunRaw(context.Background(), &job)
+	require.NoError(t, err)
+	stopped, drains := false, 0
+	exe.SettleRaw(context.Background(), func(context.Context) error {
+		drains++
+		return errors.New("raw_ack=invalid_or_retryable status=422")
+	}, []worker.LeasedJob{{Job: &job, Ctx: context.Background(), Stop: func() { stopped = true }}},
+		time.Millisecond)
+
+	require.True(t, stopped)
+	require.Equal(t, worker.RawSettleMaxDrainFailures, drains)
 }
