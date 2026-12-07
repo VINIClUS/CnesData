@@ -3,10 +3,6 @@ misconfigurations:
     statement: >-
       apps/web_dashboard/Dockerfile nginx runs as root; non-root nginx needs port
       >1024 rearchitecture, tracked as follow-up, review 2026-12-17
-  - id: KSV-0014
-    statement: >-
-      charts/web-dashboard readOnlyRootFilesystem needs emptyDir mounts for nginx
-      cache/pid, tracked as follow-up, review 2026-12-17
   - id: AWS-0132
     paths:
       - deploy/aws/raw/main.tf
