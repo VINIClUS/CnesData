@@ -33,7 +33,6 @@ do perfil (SQLite local ou DynamoDB).
   principal em `D-0.1`, o fallback em `0.1` e encerra com exit 3; o evento de expiração é
   best-effort e não pode atrasar o fallback. Sucesso e erro normal desarmam o timer.
 - `integrity_check.verify_parquet` para SHA-256 quando esperado
-- `cdc_merger.merge_delta` para linhas `_op ∈ {I,U,D}`
 - CNES nacional pelo contrato raw DATASUS (`pipeline/normalize_cnes_nacional.py`)
 
 ## Objectives
@@ -75,7 +74,6 @@ do perfil (SQLite local ou DynamoDB).
 | `src/data_processor/aws_composition.py` | Factories AWS separadas de unidade e recuperação |
 | `src/data_processor/processor_wiring.py` | Registry de fontes e política de publicação compartilhados |
 | `src/data_processor/deadline.py` | Watchdog daemon com saída dura dentro do orçamento |
-| `src/data_processor/processor.py` | SHA-256 + delta route helpers |
 | `src/data_processor/config.py` | Config do worker (`POLL_INTERVAL`) |
 | `src/data_processor/adapters/cnes_local_adapter.py` | Parquet CNES raw → DataFrame canônico |
 | `src/data_processor/adapters/sihd_local_adapter.py` | Parquet SIHD/AIH → canônico |
@@ -83,7 +81,6 @@ do perfil (SQLite local ou DynamoDB).
 | `src/data_processor/adapters/sia_adapter.py` | `canonicalize_apa` / `canonicalize_bpi` + `map_*_to_fato` legado |
 | `src/data_processor/adapters/sia_dim_sync.py` | `build_reference_sigtap` / `build_reference_municipio` (Polars puro, sem SQL) |
 | `src/data_processor/sources/sia/` | `normalize_sia` / `reconcile_sia` / `materialize_sia` — plugin Parquet SIA_LOCAL |
-| `src/data_processor/cdc_merger.py` | `merge_delta` — roteia `_op ∈ {I,U,D}` |
 | `src/data_processor/integrity_check.py` | `verify_parquet` — SHA-256 sobre Parquet baixado |
 | `src/data_processor/pipeline/normalize_cnes_local.py` | `normalize_cnes_local` — reconstrói FULL+DELTA |
 | `src/data_processor/pipeline/normalize_cnes_nacional.py` | `normalize_cnes_nacional` — raw FULL único |

@@ -9,6 +9,12 @@ o stack dev da VPS foi aposentado e o `Deploy develop` deixou de existir. A
 prod da VPS segue na imagem legada `main-bd6b730e` até o delivery #473 trocar
 a API; o passo final está no checklist do #280.
 
+O `main` ainda não tem o cutover. O release S30 (#625) leva o `develop` em `b328ad55`,
+com as PRs #621, #622 e #624 mas sem #623 e #626; o cutover completo chega ao `main` num
+release posterior. Os pré-requisitos da troca da prod estão registrados na #473: material
+da CA, IAM da role da API (`api_data_statements` sem `PutItem`/`UpdateItem`/`Query` na
+tabela nem o caminho raw do edge) e o repontamento do Caddy.
+
 As seções abaixo são evidência histórica dos SHAs citados. Comandos com
 a URL do banco, Postgres ou o marker `postgres` não se aplicam ao código atual.
 

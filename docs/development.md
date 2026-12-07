@@ -246,11 +246,9 @@ See [perf-testing.md](perf-testing.md) for thresholds and interpretation.
 
 ```bash
 uv run pytest tests/perf/micro -m perf_micro --benchmark-only
-uv run pytest tests/perf/macro -m perf_macro --benchmark-only
-uv run pytest tests/perf/stress -m stress -v
-uv run pytest tests/perf/soak -m soak -v
-uv run pytest tests/perf/spike -m spike -v
 ```
+
+Só o tier micro tem testes; macro, stress, soak e spike não têm cenário desde o MIG-014.
 
 Actionlint local/CI (Linux amd64): **1.7.7**, archive
 `actionlint_1.7.7_linux_amd64.tar.gz`, SHA256

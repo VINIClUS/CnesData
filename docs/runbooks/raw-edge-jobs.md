@@ -12,12 +12,11 @@ Aplicar com backend remoto de estado protegido; o estado contém as chaves IAM.
 Antes do apply, confirmar `aws sts get-caller-identity` = `836651842853` e
 `terraform plan` sem alterações em recursos fora de `cnesdata-raw-*`.
 
-As variáveis de `central-api` são `RAW_BACKEND=aws`, `RAW_DYNAMODB_TABLE`,
-`RAW_S3_BUCKET`, `RAW_AWS_REGION`, `RAW_AWS_ACCESS_KEY_ID` e
-`RAW_AWS_SECRET_ACCESS_KEY`. As credenciais de `dev` e `prod` são diferentes.
-Validar, com cada identidade raw, `dynamodb describe-table` e `s3api
-head-bucket`; o boot da API repete essas verificações e falha se não houver
-acesso.
+Só a imagem legada congelada da prod da VPS lê `RAW_BACKEND=aws`,
+`RAW_DYNAMODB_TABLE`, `RAW_S3_BUCKET`, `RAW_AWS_REGION`, `RAW_AWS_ACCESS_KEY_ID` e
+`RAW_AWS_SECRET_ACCESS_KEY`, e o boot dela verifica o acesso à tabela e ao bucket. O código
+atual não lê essas variáveis: `PROFILE=aws` usa só a cadeia de credenciais do provider e
+recusa `RAW_BACKEND`/`RAW_AWS_*` no boot (`raw_backend=forbidden`).
 
 ## VPS
 

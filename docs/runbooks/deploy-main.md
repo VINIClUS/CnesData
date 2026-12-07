@@ -32,7 +32,8 @@ O stack roda em `/opt/cnesdata`, na mesma VPS do staging
 (`103.199.184.166`), com Postgres/MinIO/Keycloak próprios. Só o Caddy é
 compartilhado — o mesmo container que serve produção também responde 410 nos
 hostnames do stack dev aposentado em 2026-12-06 (`dev.*`, `api.dev.*`,
-`storage.dev.*`; ver `deploy/prod/caddy/Caddyfile`).
+`storage.dev.*`). Esses blocos 410 existem só no Caddyfile vivo da VPS; o snapshot
+`deploy/prod/caddy/Caddyfile` não os tem.
 
 ## Migração do modelo antigo (contexto histórico)
 

@@ -1,7 +1,7 @@
 # dumpagent Rollback — Go → Python
 
 > **Obsoleto desde o MIG-014 (#280):** o servidor só aceita o protocolo raw
-> (`/api/v1/edge/*`) e o agente Python falava o protocolo legado, que responde 410. O
+> (`/api/v1/edge/*`) e o agente Python falava o protocolo legado, que saiu do servidor. O
 > rollback viável é o kill switch do manifesto em `dumpagent-release.md`. Os passos de
 > preservação de estado (6 e 8) seguem válidos para coleta de evidência.
 

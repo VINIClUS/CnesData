@@ -51,7 +51,7 @@ don't fork it. Load on demand, never eagerly.
   - `docs/data-dictionary-datasus-pf.md` — DATASUS CNES PF
 - **Per-app/package docs:** `apps/<app>/CLAUDE.md`,
   `packages/<pkg>/CLAUDE.md` — abrir ao editar dentro daquele diretório.
-- **Perf tests:** `docs/perf-testing.md` — 5 tiers (micro/macro/stress/soak/spike).
+- **Perf tests:** `docs/perf-testing.md` — só o tier micro tem testes.
 - **Runbooks operacionais:** `docs/runbooks/`
 - **Narrativa histórica:** `docs/project-context.md`
 - **Planos e specs (força-adicionados apesar do .gitignore; docs/wip/ é
@@ -136,7 +136,7 @@ uv run pytest apps/data_processor -q
 uv run pytest packages/ --cov --cov-config=pyproject.toml   # 100% branch
 uv run pytest apps/   --cov --cov-config=.coveragerc        # 90% line
 
-# Perf micro (todo PR)
+# Perf micro (local; nenhum workflow roda tests/perf)
 uv run pytest tests/perf/micro -m perf_micro --benchmark-only
 ```
 
@@ -157,7 +157,7 @@ Go agent tests + `central_api` local run: ver `apps/dump_agent_go/CLAUDE.md` e
 | `apps/cnes_db_migrator/` | lápide | Imagem no-op do check obrigatório `image (cnes_db_migrator)` |
 | `apps/web_dashboard/` | SPA (Bun/React) | Dashboard, OIDC, ativação de agentes |
 | `docs/` | documentation | Dictionaries, architecture, roadmap, perf |
-| `tests/perf/` | perf suite | micro / macro / stress / soak / spike tiers |
+| `tests/perf/` | perf suite | micro (demais tiers só com harness) |
 
 ## Environment
 
