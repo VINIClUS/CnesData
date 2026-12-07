@@ -66,7 +66,7 @@ jobs:
 
       - name: Check no legacy runtime (MIG-014)
         run: |
-          uv run --no-build python scripts/check_no_legacy_runtime.py --scope no-docs
+          uv run --no-build python scripts/check_no_legacy_runtime.py --scope full
           uv run --no-build pytest -q scripts/tests/test_check_no_legacy_runtime.py \
             tests/acceptance/test_no_legacy_runtime.py
 

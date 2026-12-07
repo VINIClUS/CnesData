@@ -152,11 +152,6 @@ PROFILE=local TENANT_ID=354130 DATA_DIR=./data \
   (`require_agent_cert`) chamam `set_tenant_id()`. Dependência que define
   tenant precisa ser `async` — dep sync roda no threadpool e o ContextVar não
   chega ao endpoint.
-- **`test_smoke.py`** requer docker-compose completo (API + MinIO + DB) —
-  marcado `[e2e, postgres]` e pulado no filtro padrão de CI. `conftest.py`
-  sobe o profile `dev` (`docker compose --profile dev`); sem licença AIStor
-  em `./minio.license`, `minio` nunca fica `healthy` e o compose aborta —
-  ver comentário do serviço `minio` em `docker-compose.yml`.
 - **Prova de adoção da credencial é contrato com o host (#473):** em produção o lifespan chama
   `configure_json_stdout("central-api")` antes de tudo e recusa subir sem `custom-process`
   renovável. Eventos JSON do logger `cnes_infra.aws.credentials`: `aws_credentials_refreshed

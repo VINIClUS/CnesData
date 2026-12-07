@@ -99,6 +99,11 @@ EXCEPTIONS: tuple[PathException, ...] = (
     PathException("docs/runbooks/raw-edge-jobs.md", ("RAW_AWS_",), _RAW_RUNTIME),
     PathException("docs/runbooks/aws-runtime-validation.md", ("RAW_AWS_",), _RAW_RUNTIME),
     PathException(".env.example", ("RAW_AWS_",), _RAW_RUNTIME),
+    PathException(
+        "docs/runbooks/vps-processor-retirement.md",
+        ("cnesdata-landing",),
+        "prod T0 lists the legacy landing bucket before the #473 retirement",
+    ),
 )
 
 
