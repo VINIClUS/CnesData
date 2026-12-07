@@ -49,7 +49,7 @@ um ciclo limitado e termina; a repetição é responsabilidade do scheduler.
   de não liquidados, então isso NÃO gera exit 1. Handoff durável para
   `FAILED_RETRYABLE` conta como sucesso.
 - Uma página do cursor por invocação de `recover`.
-- Sem auditoria de regras nem acesso a Postgres/Firebird.
+- Sem auditoria de regras nem acesso a Firebird.
 
 ## Requirements
 

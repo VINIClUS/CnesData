@@ -1,10 +1,10 @@
 package diagnose
 
 import (
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -61,38 +61,15 @@ func TestProbeCentralAPI_WARN_UnexpectedBody(t *testing.T) {
 	}
 }
 
-func TestProbeMinIO_PASS_DialOK(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+func TestProbeChecks_SemProbeDeStorageLegado(t *testing.T) {
+	cfg := Config{BaseURL: "", FBDsn: ""}
+	names := make([]string, 0, len(probeChecks))
+	for _, fn := range probeChecks {
+		names = append(names, fn(t.Context(), cfg).Name)
 	}
-	defer ln.Close()
-	c := probeMinIO(t.Context(), Config{MinIOEP: ln.Addr().String()})
-	if c.Severity != SeverityPass {
-		t.Errorf("got severity %q want PASS (msg=%q)", c.Severity, c.Message)
-	}
-}
-
-func TestProbeMinIO_FAIL_DialRefused(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := ln.Addr().String()
-	_ = ln.Close()
-	c := probeMinIO(t.Context(), Config{MinIOEP: addr})
-	if c.Severity != SeverityFail {
-		t.Errorf("got severity %q want FAIL", c.Severity)
-	}
-}
-
-func TestProbeMinIO_FAIL_EndpointMissing(t *testing.T) {
-	c := probeMinIO(t.Context(), Config{MinIOEP: ""})
-	if c.Severity != SeverityFail {
-		t.Errorf("got severity %q want FAIL", c.Severity)
-	}
-	if c.Message != "endpoint_missing" {
-		t.Errorf("got msg %q want endpoint_missing", c.Message)
+	want := []string{"central_api", "firebird"}
+	if strings.Join(names, ",") != strings.Join(want, ",") {
+		t.Errorf("got probes %v want %v", names, want)
 	}
 }
 

@@ -40,16 +40,6 @@ def init_telemetry(service_name: str) -> None:
     logger.info("otel_initialized service=%s", service_name)  # pragma: no cover
 
 
-def instrument_engine(engine: object) -> None:
-    try:
-        from opentelemetry.instrumentation.sqlalchemy import (
-            SQLAlchemyInstrumentor,
-        )
-        SQLAlchemyInstrumentor().instrument(engine=engine)  # pragma: no cover
-    except ImportError:
-        pass
-
-
 def get_tracer(name: str) -> object:
     try:
         from opentelemetry import trace

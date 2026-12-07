@@ -6,17 +6,15 @@ import asyncio
 import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from unittest.mock import ANY, MagicMock, Mock, patch
+from unittest.mock import ANY, Mock, call, patch
 
 import pytest
 from botocore.exceptions import ClientError, NoCredentialsError
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy.exc import OperationalError
 
 from apps.central_api.tests.test_aws_composition import _aws_components, _make_app, _set_env
 from apps.central_api.tests.test_credential_lifespan import _refreshable, _session
-from central_api.deps import get_health_engine
 from central_api.middleware import AuthMiddleware
 from central_api.routes.readiness import StsReadiness
 from cnes_infra.auth import TokenInvalid
@@ -38,13 +36,6 @@ class _Clock:
         return self.now
 
 
-def _engine(*, fails: bool = False) -> MagicMock:
-    engine = MagicMock(name="engine")
-    if fails:
-        engine.connect.side_effect = OperationalError("SELECT 1", {}, Exception("down"))
-    return engine
-
-
 def _sts(error: Exception | None = None) -> Mock:
     sts = Mock(name="sts")
     sts.get_caller_identity.side_effect = error
@@ -53,10 +44,7 @@ def _sts(error: Exception | None = None) -> Mock:
 
 @pytest.fixture
 def app() -> Iterator[FastAPI]:
-    application = _make_app()
-    application.dependency_overrides[get_health_engine] = _engine
-    yield application
-    application.dependency_overrides.clear()
+    return _make_app()
 
 
 def _probe(app: FastAPI, sts: Mock, clock: _Clock | None = None, **headers: str) -> Any:
@@ -70,15 +58,6 @@ def test_pronto_devolve_200_com_o_corpo_constante_exato(app: FastAPI) -> None:
     assert response.status_code == 200
     assert response.content == READY
     assert response.headers["content-type"] == "application/json"
-
-
-def test_banco_sem_resposta_devolve_503_com_outro_corpo_constante(app: FastAPI) -> None:
-    app.dependency_overrides[get_health_engine] = lambda: _engine(fails=True)
-
-    response = _probe(app, _sts())
-
-    assert response.status_code == 503
-    assert response.content == NOT_READY
 
 
 @pytest.mark.parametrize(
@@ -177,7 +156,8 @@ def test_lifespan_aws_de_producao_liga_o_sts_da_sessao_e_dispensa_o_banco(
         response = client.get("/health/ready")
 
     assert (response.status_code, response.content) == (200, READY)
-    session.client.assert_called_once_with(
-        "sts", region_name=PRODUCTION_VALUES["AWS_REGION"], endpoint_url=None, config=ANY,
-    )
+    sts_calls = [call for call in session.client.call_args_list if call.args == ("sts",)]
+    assert sts_calls == [
+        call("sts", region_name=PRODUCTION_VALUES["AWS_REGION"], endpoint_url=None, config=ANY),
+    ]
     session.client.return_value.get_caller_identity.assert_called_once_with()

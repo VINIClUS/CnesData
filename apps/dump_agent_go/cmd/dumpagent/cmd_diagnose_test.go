@@ -31,7 +31,7 @@ func TestCmdDiagnose_AnyFailExitOne(t *testing.T) {
 	prevRun := diagnoseRunFn
 	diagnoseRunFn = func(_ ctxLike, _ diagnose.Config) []diagnose.Check {
 		return []diagnose.Check{
-			{Name: "minio", Severity: diagnose.SeverityFail},
+			{Name: "firebird", Severity: diagnose.SeverityFail},
 		}
 	}
 	defer func() { diagnoseRunFn = prevRun }()

@@ -1,4 +1,4 @@
-# Profile Local (SQLite + filesystem, sem Postgres/MinIO/Keycloak/AWS)
+# Profile Local (SQLite + filesystem, sem AWS)
 
 ## Visão Geral
 

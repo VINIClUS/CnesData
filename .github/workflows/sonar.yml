@@ -261,27 +261,12 @@ jobs:
     if: ${{ github.event_name != 'workflow_dispatch' || (inputs.align_primary_branch != true && github.ref == 'refs/heads/develop') }}
     runs-on: ubuntu-latest
     env:
-      DB_URL: postgresql+psycopg://cnesdata:cnesdata_test@localhost:5433/cnesdata_test
-      PG_TEST_URL: postgresql+psycopg://cnesdata:cnesdata_test@localhost:5433/cnesdata_test
       COMPETENCIA_ANO: "2026"
       COMPETENCIA_MES: "1"
       DISABLE_PANDERA_IMPORT_WARNING: "True"
       COD_MUN_IBGE: "354130"
       ID_MUNICIPIO_IBGE7: "3541308"
       CNPJ_MANTENEDORA: "55293427000117"
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: cnesdata
-          POSTGRES_PASSWORD: cnesdata_test
-          POSTGRES_DB: cnesdata_test
-        ports: ["5433:5432"]
-        options: >-
-          --health-cmd "pg_isready -U cnesdata -d cnesdata_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

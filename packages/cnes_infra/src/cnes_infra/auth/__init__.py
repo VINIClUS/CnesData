@@ -8,7 +8,7 @@ from cnes_infra.auth.device_codes import (
 )
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.auth.errors import OAuthError
-from cnes_infra.auth.jwt import JWKSValidator, TokenInvalid
+from cnes_infra.auth.jwt import TokenInvalid
 from cnes_infra.auth.models import (
     CertProvisionRequest,
     CertProvisionResponse,
@@ -27,8 +27,6 @@ from cnes_infra.auth.peer_cert import (
     read_tenant_id,
     verify_peer_cert,
 )
-from cnes_infra.auth.provisioned_certs import ProvisionedCertsRepo
-from cnes_infra.auth.refresh_tokens import RefreshTokenRow, RefreshTokenStore
 
 __all__ = [
     "AccessToken",
@@ -44,13 +42,9 @@ __all__ = [
     "DeviceCodeStatus",
     "DeviceCodeStore",
     "DynamoDBMembershipCandidates",
-    "JWKSValidator",
     "OAuthError",
     "OidcPrincipal",
     "OidcVerifier",
-    "ProvisionedCertsRepo",
-    "RefreshTokenRow",
-    "RefreshTokenStore",
     "TokenError",
     "TokenInvalid",
     "TokenResponse",

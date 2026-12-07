@@ -1,5 +1,7 @@
 # Dicionário de Dados — CNES Firebird (CNES.GDB)
 >
+> Só o CNES Firebird local; o nome do arquivo é histórico (o schema BigQuery saiu no MIG-014).
+>
 > **Versão:** 0.6 — Iteração 6 (schema completo + diagrama ER)
 > **Status:** ✅ CONCLUÍDO — Schema completo confirmado via RDB$; ER diagram em docs/schema/
 
@@ -32,7 +34,7 @@
 |---|---|---|---|---|
 | `PROF_ID` | VARYING | 16 | ✅ | **PK** — chave surrogada interna |
 | `CPF_PROF` | VARYING | 11 | ✅ | CPF sem formatação — chave de JOIN com LFCES048 |
-| `COD_CNS` | VARYING | 60 | ❌ | **Cartão Nacional de Saúde (15 dígitos)** — chave de JOIN com BigQuery (`br_ms_cnes.profissional.cartao_nacional_saude`). Confirmado via amostra: 5/5 profissionais com valores de 15 dígitos. |
+| `COD_CNS` | VARYING | 60 | ❌ | **Cartão Nacional de Saúde (15 dígitos)** — chave de JOIN com o CNES nacional (DATASUS). Confirmado via amostra: 5/5 profissionais com valores de 15 dígitos. |
 | `NOME_PROF` | VARYING | 60 | ✅ | Nome completo |
 | `NO_SOCIAL` | VARYING | 60 | ❌ | Nome social (novo campo LGPD) |
 | `STATUS` | TEXT | 1 | ❌ | Status do registro (**domínio desconhecido — descobrir**) |
@@ -182,75 +184,6 @@ Usada como lookup para enriquecimento: `extrair_lookup_cbo()` em `cnes_client.py
 
 ---
 
-## Schema BigQuery Confirmado — `br_ms_cnes.profissional`
-
-> **Confirmado em 2026-03-21 contra a tabela real.** Erros anteriores (`id_cbo`, `indicador_sus`) corrigidos.
-
-| Coluna BigQuery | Tipo | Mapeamento → Schema Padronizado |
-|---|---|---|
-| `ano` | INTEGER | (partição — filtro WHERE, não mapear) |
-| `mes` | INTEGER | (partição — filtro WHERE, não mapear) |
-| `id_municipio` | STRING | (filtro WHERE, não mapear) |
-| `id_estabelecimento_cnes` | STRING | → `CNES` |
-| `cartao_nacional_saude` | STRING | → `CNS` |
-| `nome` | STRING | → `NOME_PROFISSIONAL` |
-| `cbo_2002` | STRING | → `CBO` ⚠️ (não `id_cbo` — campo inexistente) |
-| `tipo_vinculo` | STRING | → `TIPO_VINCULO` |
-| `indicador_atende_sus` | INTEGER | → `SUS` via `.map({1: "S", 0: "N"})` ⚠️ (não `indicador_sus`) |
-| `carga_horaria_ambulatorial` | INTEGER | → `CH_AMBULATORIAL` |
-| `carga_horaria_outros` | INTEGER | → `CH_OUTRAS` |
-| `carga_horaria_hospitalar` | INTEGER | → `CH_HOSPITALAR` |
-| `sigla_uf` | STRING | (não usado) |
-| `id_municipio_6_residencia` | STRING | (não usado) |
-| `cbo_2002_original` | STRING | (não usado — preferir `cbo_2002` tratado) |
-| `cbo_1994` | STRING | (não usado) |
-| `indicador_estabelecimento_terceiro` | INTEGER | (não usado) |
-| `indicador_vinculo_contratado_sus` | INTEGER | (não usado) |
-| `indicador_vinculo_autonomo_sus` | INTEGER | (não usado) |
-| `indicador_vinculo_outros` | INTEGER | (não usado) |
-| `indicador_atende_nao_sus` | INTEGER | (não usado — inverso de `indicador_atende_sus`) |
-| `id_registro_conselho` | STRING | (não usado) |
-| `tipo_conselho` | STRING | (não usado) |
-
-**`CPF` indisponível no BigQuery** — campo `CPF` do schema canônico recebe `None` na fonte nacional.
-
----
-
-## Schema BigQuery Confirmado — `br_ms_cnes.estabelecimento`
-
-> **Confirmado em 2026-03-21.** Tabela tem 204 colunas; apenas as relevantes para o schema são listadas.
-
-| Coluna BigQuery | Tipo | Mapeamento → Schema Padronizado |
-|---|---|---|
-| `ano` | INTEGER | (partição — filtro WHERE) |
-| `mes` | INTEGER | (partição — filtro WHERE) |
-| `id_municipio` | STRING | (filtro WHERE — 7 dígitos) |
-| `id_municipio_6` | STRING | → `COD_MUNICIPIO` (já 6 dígitos) |
-| `id_estabelecimento_cnes` | STRING | → `CNES` |
-| `cnpj_mantenedora` | STRING | → `CNPJ_MANTENEDORA` ⚠️ (não `cnpj` — campo inexistente) |
-| `id_natureza_juridica` | STRING | → `NATUREZA_JURIDICA` ⚠️ (não `natureza_juridica`) |
-| `tipo_unidade` | STRING | → `TIPO_UNIDADE` |
-| `indicador_vinculo_sus` | INTEGER | → `VINCULO_SUS` via `.map({1: "S", 0: "N"})` |
-| `tipo_gestao` | STRING | (não usado no schema) |
-
-**`NOME_FANTASIA` indisponível no BigQuery** — campo `NOME_FANTASIA` do schema canônico recebe `None` na fonte nacional.
-
-## Schema BigQuery Confirmado — `br_ms_cnes.equipe`
-
-> **Confirmado em 2026-03-21.** Tabela tem 24 colunas.
-
-| Coluna BigQuery | Tipo | Mapeamento potencial |
-|---|---|---|
-| `id_estabelecimento_cnes` | STRING | → `CNES` |
-| `id_equipe` | STRING | → possível `INE` (18 chars — formato diferente do Firebird) |
-| `tipo_equipe` | STRING | → `TIPO_EQUIPE` |
-| `equipe` | STRING | → `NOME_EQUIPE` |
-| `area` | STRING | (área de atuação) |
-| `id_municipio` | STRING | (filtro WHERE) |
-
-> [!NOTE]
-> O adapter nacional não implementa `listar_equipes()` — a tabela `equipe` do BigQuery usa `id_equipe` (18 chars) como identificador, que não casa diretamente com o `INE` de 10 chars do Firebird. Cross-check de equipes requer análise adicional do formato de junção.
-
 ## Tabelas Periféricas Mapeadas (Exploradas via RDB$)
 
 | Tabela | Papel | Chave | Nota |
@@ -354,7 +287,7 @@ WHERE vinc.COD_CBO IN ('515140', '322210', '322260')  -- ACE e TACE
 
 ### RQ-006 — Estabelecimentos Fantasma (local sem correspondência nacional) ✅ IMPLEMENTADO
 
-- **Condição:** CNES presente em `df_local` mas ausente em `df_nacional` (base BigQuery)
+- **Condição:** CNES presente em `df_local` mas ausente em `df_nacional` (CNES nacional DATASUS)
 - **Chave de JOIN:** `CNES` (7 dígitos)
 - **Impacto:** Estabelecimento ativo no Firebird local mas sem cadastro na base nacional DATASUS.
 - **Output:** `auditoria_rq006_estab_fantasma.csv` — subconjunto de `df_local` sem correspondência
@@ -402,7 +335,7 @@ WHERE vinc.COD_CBO IN ('515140', '322210', '322260')  -- ACE e TACE
 
 - **Condição:** Mesmo par (CNS + CNES) com `|CH_LOCAL - CH_NACIONAL| > tolerancia` (padrão: 0h)
 - **Chave de JOIN:** `(CNS, CNES)` — inner join entre local e nacional; usa `CH_TOTAL` de ambas as fontes
-- **Impacto:** Carga horária declarada difere entre Firebird e BigQuery além da tolerância aceita.
+- **Impacto:** Carga horária declarada difere entre Firebird e o CNES nacional além da tolerância aceita.
 - **Parâmetro:** `tolerancia: int = 0` — diferença mínima em horas para ser considerada divergência
 - **Output:** `auditoria_rq011_divergencia_ch.csv` — colunas `CNS`, `CNES`, `CH_LOCAL`, `CH_NACIONAL`, `DELTA_CH`
 - **Função:** `detectar_divergencia_carga_horaria(df_local, df_nacional, tolerancia=0)`
@@ -546,15 +479,3 @@ ORDER BY prof.NOME_PROF, vinc.COD_CBO
 > `CD_SEGMENT` e `DS_SEGMENT` existem em `LFCES060` (confirmado via `RDB$`) mas retornam
 > erro `-206 Column unknown` quando acessados via alias curto em `LEFT JOIN` aninhado no Firebird.
 > Se necessário, recuperar em subquery separada após a carga principal.
-
----
-
-## §Gold v2 Mapping
-
-Este dicionário descreve o **schema CNES parcial inferido** (Firebird local
-vs BigQuery nacional). A versão canônica desde Spec B (2026-04-21) é
-`docs/data-dictionary-cnes.md` — a seção Gold v2 Mapping oficial está lá.
-
-Mesmo mapeamento aplica aqui, com nota: tabelas nacionais BigQuery (versão
-derivada) são carregadas via `fonte_sistema='CNES_NACIONAL'`. Reconciliação
-em `dim_profissional.fontes JSONB` via merge idempotente.

@@ -327,24 +327,15 @@ def _schema_properties(schema, document):
     return schema
 
 
-def test_openapi_declara_alternativas_de_identidade_e_memberships_sem_header_obrigatorio(
+def test_openapi_declara_identidade_oidc_e_memberships_sem_header_obrigatorio(
     discovery,
 ) -> None:
     document = discovery.app.openapi()
     me = document["paths"][PATHS[0]]["get"]["responses"]["200"]["content"]["application/json"][
         "schema"
     ]
-    alternatives = me.get("anyOf", me.get("oneOf", []))
-    fields = [set(_schema_properties(s, document).get("properties", {})) for s in alternatives]
-    assert {"subject", "issuer", "email", "display_name"} in fields
-    assert {
-        "user_id",
-        "email",
-        "display_name",
-        "role",
-        "tenant_ids",
-        "has_pending_request",
-    } in fields
+    fields = set(_schema_properties(me, document).get("properties", {}))
+    assert fields == {"subject", "issuer", "email", "display_name"}
     operation = document["paths"][PATHS[1]]["get"]
     schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
     assert schema["type"] == "array"

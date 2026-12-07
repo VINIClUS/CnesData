@@ -36,12 +36,8 @@ func roundtripAWSIdentity(t *testing.T, expected map[string]any) map[string]any 
 	if err != nil {
 		t.Fatal(err)
 	}
-	var response AuthMeApiV1DashboardAuthMeGet200JSONResponseBody
-	if err := json.Unmarshal(body, &response); err != nil {
-		t.Fatal(err)
-	}
-	identity, err := response.AsAwsMeResponse()
-	if err != nil {
+	var identity AwsMeResponse
+	if err := json.Unmarshal(body, &identity); err != nil {
 		t.Fatal(err)
 	}
 	encoded, err := json.Marshal(identity)

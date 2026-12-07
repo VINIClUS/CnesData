@@ -11,8 +11,8 @@ the CI workflows where practical.
 | Python package manager | `uv` |
 | Go | 1.26 |
 | Frontend runtime | Bun 1.3 |
-| Database | PostgreSQL 16 via Docker Compose |
-| Object storage | MinIO AIStor via Docker Compose (S3 API) |
+| Runtime local | SQLite + filesystem (`PROFILE=local`) |
+| AWS emulators | DynamoDB Local, LocalStack and Floci via Docker Compose |
 
 For Firebird fixture archives, run:
 
@@ -23,25 +23,23 @@ uv run python scripts/fb156_setup.py
 
 ## Local Stack
 
-MinIO AIStor (the `minio` service, profile `dev`) needs a Free-tier license
-before `mc ready local` passes — without one, `central-api` and
-`data-processor` (both `depends_on: minio: condition: service_healthy`)
-never start at all, not just their S3 calls. See [Object storage
-license](#object-storage-license) below.
-
-Start all local development services:
+The runtime has two profiles: `PROFILE=local` (SQLite + filesystem) and
+`PROFILE=aws` (DynamoDB, S3, Step Functions, Cognito). There is no relational
+database, legacy object storage, BigQuery or Keycloak. Start the local stack (API, worker and dashboard
+on the `local_data` volume):
 
 ```bash
-docker compose --profile dev up -d
+docker compose --profile local up -d --build
 ```
+
+First user, backup and restore: `docs/runbooks/local-profile.md`.
 
 For direct/local HTTP access, keep `TRUST_X_FORWARDED_PROTO=false` and
 `TRUSTED_PROXY_CIDRS` empty. Only enable them when the API is behind the
-trusted TLS-terminating Caddy proxy used by the dev and production deployment
-stacks — an empty `TRUSTED_PROXY_CIDRS` makes the rate limiter ignore
-`X-Forwarded-For` entirely and key on the socket address instead, which is
-correct for the `local`/`dev` compose profiles that publish port 8000
-directly with no proxy in front.
+trusted TLS-terminating Caddy proxy of the production stack — an empty
+`TRUSTED_PROXY_CIDRS` makes the rate limiter ignore `X-Forwarded-For` entirely
+and key on the socket address instead, which is correct for the `local`
+profile that publishes port 8000 directly.
 
 Useful endpoints:
 
@@ -51,31 +49,9 @@ Useful endpoints:
 | Swagger UI | http://localhost:8000/docs |
 | Health | http://localhost:8000/api/v1/system/health |
 | Web dashboard | http://localhost:5173 |
-| Keycloak | http://localhost:8080 |
-| MinIO console | http://localhost:9001 |
-| Postgres | `localhost:5433` |
 
-Sem Postgres/MinIO/Keycloak (SQLite + filesystem, `--profile local`): ver
-`docs/runbooks/local-profile.md`.
-
-### Object storage license
-
-`minio/minio` was archived and removed from Docker Hub; the `dev`/`shadow`
-profiles run `quay.io/minio/aistor/minio`. Free tier permits commercial use
-in standalone mode but requires a license file — get one at
-https://min.io/pricing and place it at `./minio.license` (repo root,
-gitignored, never commit it). Without one the container starts and its
-`/minio/health/live` endpoint reports healthy, but every S3 operation is
-denied — the compose healthcheck runs `mc ready local` instead, which
-correctly fails in that state. If `./minio.license` doesn't exist on the
-host, Docker's bind mount silently creates a directory at that path instead
-of failing — `docker compose --profile dev up` then hangs on the same
-health check with no obvious cause; check `ls -la minio.license` if that
-happens.
-
-`--profile aws-test` (LocalStack, used by `scripts/ci_phase2_adapters.sh`)
-and `--profile shadow` (`minio-shadow`, now also LocalStack — see
-`docker-compose.yml`) need no license.
+`--profile aws-test` (DynamoDB Local + LocalStack, used by
+`scripts/ci_phase2_adapters.sh` and the AWS adapter matrix) needs no license.
 
 `--profile floci` runs the pinned Floci emulator (MIT, no license file) on
 `127.0.0.1:4577` only, for the PROD-013 Cognito/DynamoDB/S3 Object Lock/IAM
@@ -90,17 +66,12 @@ docker compose --profile floci down -v
 Isolation rules, the real-AWS check procedure and the divergence matrix:
 `docs/runbooks/floci-and-aws-capability.md`.
 
-Run only the API from the workspace:
+Run only the API from the workspace (`DATA_DIR` is optional; see
+`cnes_domain/profiles.py`):
 
 ```bash
-uv run uvicorn central_api.app:create_app --factory --reload
-```
-
-Run Alembic migrations manually:
-
-```bash
-cd packages/cnes_infra
-uv run alembic -c alembic.ini upgrade head
+PROFILE=local TENANT_ID=354130 DATA_DIR=./data \
+  uv run uvicorn central_api.app:create_app --factory --reload
 ```
 
 ## Contract Generation
@@ -163,7 +134,7 @@ Core packages with coverage:
 ```bash
 uv run pytest \
   packages/cnes_domain packages/cnes_infra \
-  -m "not bigquery and not e2e and not stress and not soak and not spike" \
+  -m "not e2e and not stress and not soak and not spike" \
   --cov --cov-config=pyproject.toml \
   --cov-report=term-missing
 ```
@@ -173,7 +144,7 @@ Apps with coverage:
 ```bash
 uv run pytest \
   apps/ \
-  -m "not integration and not bigquery and not e2e and not stress and not soak and not spike and not windows_only" \
+  -m "not integration and not e2e and not stress and not soak and not spike and not windows_only" \
   --cov --cov-config=.coveragerc \
   --cov-report=term-missing
 ```
@@ -276,11 +247,9 @@ See [perf-testing.md](perf-testing.md) for thresholds and interpretation.
 
 ```bash
 uv run pytest tests/perf/micro -m perf_micro --benchmark-only
-uv run pytest tests/perf/macro -m perf_macro --benchmark-only
-uv run pytest tests/perf/stress -m stress -v
-uv run pytest tests/perf/soak -m soak -v
-uv run pytest tests/perf/spike -m spike -v
 ```
+
+Só o tier micro tem testes; macro, stress, soak e spike não têm cenário desde o MIG-014.
 
 Actionlint local/CI (Linux amd64): **1.7.7**, archive
 `actionlint_1.7.7_linux_amd64.tar.gz`, SHA256

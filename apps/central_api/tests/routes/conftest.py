@@ -1,36 +1,7 @@
-"""Fixtures das rotas: Postgres real (pg_engine) e CA de teste."""
+"""Fixtures das rotas: CA de teste, CSR e perfil local."""
 from __future__ import annotations
 
-import os
-
 import pytest
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import create_engine, text
-
-_PG_URL = os.getenv(
-    "PG_TEST_URL",
-    "postgresql+psycopg://cnesdata:cnesdata_test@localhost:5433/cnesdata_test",
-)
-
-
-@pytest.fixture(scope="session")
-def pg_engine():
-    engine = create_engine(_PG_URL)
-    try:
-        with engine.connect() as con:
-            con.execute(text("SELECT 1"))
-    except Exception:
-        pytest.skip(
-            f"postgres indisponível em {_PG_URL}; "
-            "rode 'docker compose up -d' primeiro",
-        )
-    cfg = Config()
-    cfg.set_main_option("script_location", "cnes_infra:alembic")
-    cfg.set_main_option("sqlalchemy.url", _PG_URL)
-    command.upgrade(cfg, "head")
-    yield engine
-    engine.dispose()
 
 
 @pytest.fixture(scope="session")
@@ -92,3 +63,21 @@ def make_csr_pem():
         )
         return csr.public_bytes(serialization.Encoding.PEM)
     return _make
+
+
+@pytest.fixture
+def local_profile_env(session_root_ca, monkeypatch, tmp_path):
+    """Perfil local com CA de teste e proxy confiável; devolve o DATA_DIR."""
+    cert_path, key_path = session_root_ca
+    values = {
+        "PROFILE": "local",
+        "TENANT_ID": "354130",
+        "DATA_DIR": str(tmp_path / "data"),
+        "AUTH_CA_CERT_PATH": str(cert_path),
+        "AUTH_CA_KEY_PATH": str(key_path),
+        "AUTH_DEVICE_VERIFICATION_URI": "https://example/activate",
+        "TRUSTED_PROXY_CIDRS": "172.16.0.0/12",
+    }
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+    return tmp_path / "data"

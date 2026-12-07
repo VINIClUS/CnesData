@@ -10,9 +10,15 @@ from fastapi import Request  # noqa: TC002
 
 from central_api.ratelimit import is_trusted_proxy_peer
 from central_api.schemas.raw_api import EdgeIdentity
+from cnes_domain.auth.certificates import CertificateKey, CertificateStoreUnavailable
+from cnes_domain.refresh_tokens import (
+    RefreshTokenContext,
+    RefreshTokenInvalid,
+    RefreshTokenUnavailable,
+)
 from cnes_domain.tenant import set_tenant_id
-from cnes_infra import config
 from cnes_infra.auth import (
+    CertAuthority,
     extract_peer_cert,
     read_agent_id,
     read_machine_id,
@@ -29,35 +35,64 @@ class AgentCertIdentity:
     machine_id: str
 
 
-def _require_active(request: Request, agent_id: str, serial: str) -> None:
-    if not request.app.state.provisioned_certs.is_serial_active(agent_id, serial):
-        raise OAuthError("cert_revoked", status_code=401)
-    if not request.app.state.refresh_token_store.has_active_for_agent(agent_id):
-        raise OAuthError("agent_revoked", status_code=401)
+def require_cert_authority(request: Request) -> CertAuthority:
+    """Raises: OAuthError 503 cert_authority_unavailable sem CA configurada."""
+    authority: CertAuthority | None = request.app.state.cert_authority
+    if authority is None:
+        raise OAuthError(
+            "temporarily_unavailable",
+            description="cert_authority_unavailable",
+            status_code=503,
+        )
+    return authority
+
+
+def agent_store_unavailable() -> OAuthError:
+    """Returns: erro 503 para registro de certificados ou refresh indisponível."""
+    return OAuthError(
+        "temporarily_unavailable", description="agent_store_unavailable", status_code=503,
+    )
+
+
+def _require_active(request: Request, identity: AgentCertIdentity, cert: x509.Certificate) -> None:
+    now = datetime.now(UTC)
+    key = CertificateKey(
+        tenant_id=identity.tenant_id,
+        agent_id=identity.agent_id,
+        serial=format(cert.serial_number, "x"),
+    )
+    fingerprint = cert.fingerprint(hashes.SHA256()).hex()
+    state = request.app.state
+    try:
+        if not state.certificates.is_active(key, fingerprint, now):
+            raise OAuthError("cert_revoked", status_code=401)
+        context = RefreshTokenContext(identity.tenant_id, now)
+        if not state.refresh_tokens.has_active_for_agent(identity.agent_id, context):
+            raise OAuthError("agent_revoked", status_code=401)
+    except RefreshTokenInvalid as error:
+        raise OAuthError("agent_revoked", status_code=401) from error
+    except (CertificateStoreUnavailable, RefreshTokenUnavailable) as error:
+        raise agent_store_unavailable() from error
 
 
 def _verified_cert(request: Request) -> tuple[x509.Certificate, AgentCertIdentity]:
     if not is_trusted_proxy_peer(request):
         raise OAuthError("invalid_token", status_code=401)
     cert = extract_peer_cert(request)
-    ca = request.app.state.cert_authority
-    if ca is None:
-        raise OAuthError(
-            "server_error", description="ca_not_configured", status_code=500,
-        )
-    verify_peer_cert(cert, ca.root_cert_pem, datetime.now(UTC))
+    authority = require_cert_authority(request)
+    verify_peer_cert(cert, authority.root_cert_pem, datetime.now(UTC))
     identity = AgentCertIdentity(
         tenant_id=read_tenant_id(cert),
         agent_id=read_agent_id(cert),
         machine_id=read_machine_id(cert),
     )
     set_tenant_id(identity.tenant_id)
-    _require_active(request, identity.agent_id, format(cert.serial_number, "x"))
+    _require_active(request, identity, cert)
     return cert, identity
 
 
 def require_agent_cert(request: Request) -> AgentCertIdentity:
-    """Raises: OAuthError 401 (cert ausente/inválido/revogado) ou 500 (CA ausente)."""
+    """Raises: OAuthError 401 (cert ausente/inválido/revogado) ou 503 (CA/store)."""
     return _verified_cert(request)[1]
 
 
@@ -69,10 +104,3 @@ def edge_identity_from_cert(request: Request) -> EdgeIdentity:
         agent_id=identity.agent_id,
         certificate_fingerprint=cert.fingerprint(hashes.SHA256()).hex(),
     )
-
-
-def agent_identity_if_required(request: Request) -> AgentCertIdentity | None:
-    """Returns: None somente quando AGENT_MTLS_REQUIRED=false (stack local)."""
-    if not config.AGENT_MTLS_REQUIRED:
-        return None
-    return require_agent_cert(request)

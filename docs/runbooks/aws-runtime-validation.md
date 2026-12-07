@@ -35,9 +35,6 @@ AWS_ENDPOINT_URL=http://127.0.0.1:4566 DYNAMODB_ENDPOINT_URL=http://127.0.0.1:18
 docker compose -p cnesdata-aws-gate --profile aws-test down -v
 ```
 
-O comando acima não exporta `PROFILE=aws`, então o import de `cnes_infra.config` no pytest
-ainda exige `DB_URL` (placeholder). No perfil aws, `DB_URL` não é exigido, nem pela API nem
-pelo worker isolado.
 O LocalStack 4.11.1
 pinado não tem ECS: a suíte cria as state machines nele e as valida pela composição, mas atende
 `StartExecution`, `DescribeExecution` e `StopExecution` em processo, com semântica Standard.
@@ -75,7 +72,6 @@ Valor inválido derruba o boot com `AwsRuntimeConfigurationError(<código>)`.
   `oidc_domain_invalid`) e impõe as invariantes de região, rede, OIDC, concorrência, lease,
   TTL do serving e retenção do audit, com códigos `production_*` (por exemplo
   `production_serving_ttl_must_be_300`).
-- `DB_URL` não é exigido no perfil aws: com `PROFILE=aws`, `cnes_infra.config` o ignora (`""`).
 - Credenciais vêm só da provider chain (role da task). A task definition não define
   `AWS_ACCESS_KEY_ID` nem `AWS_SECRET_ACCESS_KEY`: o boto3 prefere as variáveis à role.
 - A API recusa `RAW_BACKEND` e `RAW_AWS_*` no mesmo processo (`raw_backend=forbidden`).
@@ -87,7 +83,7 @@ Valor inválido derruba o boot com `AwsRuntimeConfigurationError(<código>)`.
   `aws/processor_settings.py`.
   Unidade e recovery exigem região, tabela, data bucket, ARN States sem alias/versão e nome do container;
   validam concorrência (1–40, default 8), ambiente/rede e flags de política/billing. Não exigem
-  `AUTH_MODE`, `OIDC_*`, audit bucket/retention, serving TTL ou `DB_URL`, nem carregam `.env`.
+  `AUTH_MODE`, `OIDC_*`, audit bucket/retention ou serving TTL, nem carregam `.env`.
   Em produção exigem região `us-east-2`, concorrência 1, lease 3600 e subnets/SG explícitos.
 - `run-unit` mantém lease de dispatch genérico 300 (30–3600); `recover-once` fixa lease 3600
   e batch 100, inclusive fora da política de produção. Omitir os dois knobs usa esses valores;
@@ -445,8 +441,8 @@ são o que impede replay de execução terminal, e a edição manual os contorna
   retenção `COMPLIANCE`, e claims e dispatches de generation antiga são recusados pelo
   fencing. Esperado, mas não coberto por este gate: runs em voo seguem pela próxima passada do
   `recover-once` na imagem restaurada.
-- O caminho legado (Postgres, `S3PresignedStorage`, RLS) segue nos mesmos binários até o
-  MIG-014 (#280). Voltar de profile é decisão de deploy, fora deste runbook.
+- Não há caminho legado nos binários desde o MIG-014 (#280): o único perfil alternativo é
+  `local`, que não é alvo de produção.
 
 ## Fora do escopo deste gate
 

@@ -113,18 +113,14 @@ ADMISSION_CASES = (
 )
 
 GATE_CASES = (
-    GateCase("deploy-develop.yml", "push", "", True),
-    GateCase("deploy-develop.yml", "workflow_dispatch", "", True),
-    GateCase("deploy-develop.yml", "workflow_dispatch", "develop-abc1234", False),
     GateCase("deploy-main.yml", "workflow_dispatch", "", True),
     GateCase("deploy-main.yml", "workflow_dispatch", "main-abc1234", False),
 )
 
 WORKFLOW_ADMISSION_CASES = tuple(
-    (workflow, case)
-    for workflow in ("deploy-develop.yml", "deploy-main.yml")
+    ("deploy-main.yml", case)
     for case in ADMISSION_CASES
-    if workflow == "deploy-develop.yml" or case.event == "workflow_dispatch"
+    if case.event == "workflow_dispatch"
 )
 
 GROUP_CASES = (
@@ -133,18 +129,11 @@ GROUP_CASES = (
     GroupCase("ci.yml", "Deploy develop", "refs/heads/develop"),
     GroupCase("ci.yml", "Deploy main", "refs/heads/main"),
     GroupCase("ci.yml", "CI", "refs/heads/main"),
-    GroupCase("deploy-develop.yml", "Deploy develop", "refs/heads/develop"),
-    GroupCase("deploy-develop.yml", "Deploy develop", "refs/heads/main"),
     GroupCase("deploy-main.yml", "Deploy main", "refs/heads/main"),
     # workflow_call caller differs only by case; Actions compares groups case-insensitively.
     GroupCase("ci.yml", "deploy DEVELOP", "refs/heads/develop"),
 )
 
-PUSH_ADMISSION_CASES = (
-    ({"tag": "illegal-push-tag"}, "success", "success", False), ({}, "success", "success", True),
-    (None, "success", "success", True), ({}, "failure", "success", False),
-    (None, "success", "failure", False),
-)
 def _as_needs(value: Any, path: str) -> tuple[str, ...]:
     if isinstance(value, list):
         return tuple(str(item) for item in value)
@@ -213,13 +202,6 @@ def _context(case: AdmissionCase) -> dict[str, object]:
 def _group_context(case: GroupCase) -> dict[str, object]:
     return {"github": {"workflow": case.caller, "ref": case.ref}}
 
-
-def _push_context(inputs: dict[str, object] | None, gate: str, build: str) -> dict[str, object]:
-    return {
-        "github": {"event_name": "push"},
-        **({"inputs": inputs} if inputs is not None else {}),
-        "needs": {"gate": {"result": gate}, "build": {"result": build}},
-    }
 
 def _safe_extract(fixture: Path, destination: Path) -> Path:
     with tarfile.open(fixture, mode="r:gz") as archive:
@@ -413,7 +395,7 @@ def test_oraculo_rejeita_license_com_whitespace_extra(tmp_path: Path) -> None:
 def test_carrega_condicoes_reais_e_prova_needs_separado() -> None:
     snapshots = {
         name: load_workflow(WORKFLOW_ROOT / name)
-        for name in ("deploy-develop.yml", "deploy-main.yml")
+        for name in ("deploy-main.yml",)
     }
     for snapshot in snapshots.values():
         assert "gate" in snapshot.build_needs
@@ -452,19 +434,6 @@ def test_admissao_avalia_if_real(
     assert result is case.expected
 
 
-@pytest.mark.parametrize("case", PUSH_ADMISSION_CASES)
-def test_push_rejeita_tag_indevida_e_modela_inputs_ausente(
-    case: tuple[dict[str, object] | None, str, str, bool],
-    oracle_package: tuple[Path, Path, str],
-) -> None:
-    inputs, gate, build, expected = case
-    snapshot = load_workflow(WORKFLOW_ROOT / "deploy-develop.yml")
-    request = {"mode": "expression", "source": snapshot.deploy_if,
-               "context": _push_context(inputs, gate, build), "cancelled": False}
-    result = run_oracle(oracle_package, [request])[0]
-    assert result is expected
-
-
 def test_concurrency_compara_grupos_resolvidos_casefold(
     oracle_package: tuple[Path, Path, str],
 ) -> None:
@@ -492,9 +461,7 @@ def test_concurrency_compara_grupos_resolvidos_casefold(
     assert groups[0][1].casefold() != groups[2][1].casefold()
     assert groups[2][1].casefold() != groups[3][1].casefold()
     assert groups[0][1].casefold() != groups[4][1].casefold()
-    assert groups[5][1].casefold() == groups[6][1].casefold()
-    assert groups[5][1].casefold() != groups[7][1].casefold()
     assert groups[2][1].casefold() != groups[5][1].casefold()
-    assert groups[3][1].casefold() != groups[7][1].casefold()
-    assert groups[2][1] != groups[8][1]
-    assert groups[2][1].casefold() == groups[8][1].casefold()
+    assert groups[3][1].casefold() != groups[5][1].casefold()
+    assert groups[2][1] != groups[6][1]
+    assert groups[2][1].casefold() == groups[6][1].casefold()

@@ -7,7 +7,6 @@ from collections.abc import Callable, MutableMapping
 from functools import lru_cache
 from pathlib import Path
 from typing import cast
-from urllib.parse import quote, urlparse, urlunparse
 
 from dotenv import load_dotenv
 
@@ -147,27 +146,9 @@ def _exigir_inteiro(nome: str, padrao: int) -> int:
         ) from err
 
 
-def _sanitizar_db_url(raw: str) -> str:
-    parsed = urlparse(raw)
-    scheme = "postgresql+psycopg"
-    usuario = quote(parsed.username or "", safe="")
-    senha = quote(parsed.password or "", safe="")
-    netloc = f"{usuario}:{senha}@{parsed.hostname}"
-    if parsed.port:
-        netloc += f":{parsed.port}"
-    return urlunparse(parsed._replace(scheme=scheme, netloc=netloc))
-
-
-def _perfil_aws() -> bool:
-    return os.getenv("PROFILE", "").strip().lower() == "aws"
-
-
 DB_HOST: str = os.getenv("DB_HOST", "localhost")
 DB_USER: str = os.getenv("DB_USER", "SYSDBA")
 
-
-# Postgres does not exist under PROFILE=aws: DB_URL is ignored there, so create_engine fails closed.
-DB_URL: str = "" if _perfil_aws() else _sanitizar_db_url(_exigir("DB_URL"))
 CACHE_DIR: Path = RAIZ_PROJETO / os.getenv("CACHE_DIR", "data/cache")
 
 _output_dir = os.getenv("OUTPUT_DIR", "data/processed")
@@ -186,20 +167,12 @@ API_HOST: str = os.getenv("API_HOST", "0.0.0.0")
 API_PORT: int = _exigir_inteiro("API_PORT", 8000)
 
 S3_REGION: str = os.getenv("S3_REGION", "sa-east-1")
-S3_BUCKET: str = os.getenv("S3_BUCKET", "cnesdata-landing")
+S3_BUCKET: str = os.getenv("S3_BUCKET", "")
 # Vazio = resolvedor padrão do boto3 (S3 real). Preenchido em dev/CI para
 # apontar para AIStor/LocalStack. "" != None: boto3.client(endpoint_url="")
 # tentaria assinar contra um host vazio, por isso consumidores devem
 # normalizar com `S3_ENDPOINT_URL or None`.
 S3_ENDPOINT_URL: str = os.getenv("S3_ENDPOINT_URL", "")
-# Host embutido nas URLs presigned entregues ao edge agent — pode divergir
-# do endpoint interno (ex.: alias de rede Docker "minio:9000", inalcançável
-# fora do host). Default: mesmo valor de S3_ENDPOINT_URL (comportamento
-# anterior, sem split). Porta MINIO_PUBLIC_ENDPOINT (PR #230, H9 —
-# confirmado empiricamente: todo agente fora da rede Docker do VPS precisa
-# disso setado para um host que ele alcança).
-S3_PUBLIC_ENDPOINT_URL: str = os.getenv("S3_PUBLIC_ENDPOINT_URL") or S3_ENDPOINT_URL
-S3_ADDRESSING_STYLE: str = os.getenv("S3_ADDRESSING_STYLE", "auto")
 MAX_JITTER_SECONDS: float = float(
     os.getenv("MAX_JITTER_SECONDS", "1800"),
 )
@@ -242,17 +215,11 @@ def _firebird_dll() -> str:
     return _exigir("FIREBIRD_DLL")
 
 
-@lru_cache(maxsize=1)
-def _gcp_project_id() -> str:
-    return _exigir("GCP_PROJECT_ID")
-
-
 _LAZY_ATTRS: dict[str, Callable[[], object]] = {
     "DB_PATH": _firebird_db_path,
     "DB_PASSWORD": _firebird_db_password,
     "DB_DSN": lambda: f"{DB_HOST}:{_firebird_db_path()}",
     "FIREBIRD_DLL": _firebird_dll,
-    "GCP_PROJECT_ID": _gcp_project_id,
     "COD_MUN_IBGE": lambda: validar_formato(
         "COD_MUN_IBGE", _exigir("COD_MUN_IBGE"), _RE_COD_MUN_6,
     ),
