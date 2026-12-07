@@ -122,9 +122,9 @@ check / self-update no agente ainda não existe (roadmap `Next`).
   Parquet zero-row; demais DBFs ausentes falham. Chave delta store: CNES mantém
   `cnes/profissionais`, demais `lower(source)/lower(subtype)`.
   Lease (`worker.RawLease`): heartbeat de cada job até o envelope ficar terminal ou sumir
-  (`SettleRaw`), a cada 1/3 do `lease_until` restante (piso 5 s); 409 de lease
-  (`job_fence_rejected`/`job_owner_lost`/`job_lease_expired`/`job_not_leased`) ou 404
-  cancela o contexto do job.
+  (`SettleRaw`), a cada 1/3 do `lease_until` restante (piso 5 s, teto 60 s contra
+  relógio atrasado); 409 de lease (`job_fence_rejected`/`job_owner_lost`/
+  `job_lease_expired`/`job_not_leased`) ou 404 cancela o contexto do job.
   Ver `docs/runbooks/raw-edge-jobs.md`.
 - **Audit trail HMAC-JSONL:** `%PROGRAMDATA%\dumpagent\audit\events-*.jsonl`,
   lifecycle extracted→uploaded→committed/aborted. Verificar com

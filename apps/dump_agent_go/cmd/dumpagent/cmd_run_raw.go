@@ -180,8 +180,9 @@ func rawCnesExtractor(db *sql.DB) func(context.Context, worker.Job) ([]delta.Row
 }
 
 const (
-	rawLeaseFloor  = 5 * time.Second
-	rawSettlePause = 5 * time.Second
+	rawLeaseFloor   = 5 * time.Second
+	rawLeaseCeiling = 60 * time.Second
+	rawSettlePause  = 5 * time.Second
 )
 
 func (r rawRun) loop(ctx context.Context) int {
@@ -206,7 +207,7 @@ func (r rawRun) drain(ctx context.Context) error {
 }
 
 func (r rawRun) claimBatch(ctx context.Context) []worker.LeasedJob {
-	lease := worker.RawLease{Renewer: r.client, Floor: rawLeaseFloor}
+	lease := worker.RawLease{Renewer: r.client, Floor: rawLeaseFloor, Ceiling: rawLeaseCeiling}
 	var jobs []worker.LeasedJob
 	for len(jobs) < 10 {
 		claim, err := r.client.Next(ctx)

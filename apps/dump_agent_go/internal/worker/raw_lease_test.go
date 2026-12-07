@@ -31,11 +31,34 @@ type leaseLostErr struct{}
 func (leaseLostErr) Error() string   { return "raw_heartbeat_status=409 detail=job_owner_lost" }
 func (leaseLostErr) LeaseLost() bool { return true }
 
-func TestIntervaloDaLeaseDerivaDoRestanteComPiso(t *testing.T) {
-	floor := 5 * time.Second
-	require.Equal(t, 100*time.Second, worker.RawLeaseInterval(300*time.Second, floor))
-	require.Equal(t, floor, worker.RawLeaseInterval(3*time.Second, floor))
-	require.Equal(t, floor, worker.RawLeaseInterval(-time.Second, floor))
+func TestIntervaloDaLeaseDerivaDoRestanteComPisoETeto(t *testing.T) {
+	floor, ceiling := 5*time.Second, 60*time.Second
+	require.Equal(t, 40*time.Second, worker.RawLeaseInterval(120*time.Second, floor, ceiling))
+	require.Equal(t, floor, worker.RawLeaseInterval(3*time.Second, floor, ceiling))
+	require.Equal(t, floor, worker.RawLeaseInterval(-time.Second, floor, ceiling))
+	require.Equal(t, ceiling, worker.RawLeaseInterval(300*time.Second, floor, ceiling))
+	require.Equal(t, ceiling, worker.RawLeaseInterval(20*time.Minute, floor, ceiling))
+}
+
+func TestRelogioAtrasadoNaoAdiaRenovacaoAlemDoTeto(t *testing.T) {
+	calls := make(chan time.Time, 4)
+	renewer := renewerFunc(func(context.Context, string, uint64) (time.Time, error) {
+		calls <- time.Now()
+		return time.Now().Add(time.Hour), nil
+	})
+	start := time.Now()
+	job := rawJob()
+	job.LeaseUntil = start.Add(time.Hour)
+	lease := worker.RawLease{Renewer: renewer, Floor: time.Millisecond, Ceiling: 50 * time.Millisecond}
+	_, stop := lease.Keep(context.Background(), &job)
+	defer stop()
+
+	select {
+	case first := <-calls:
+		require.Less(t, first.Sub(start), time.Second)
+	case <-time.After(2 * time.Second):
+		t.Fatal("renovacao adiada alem do teto")
+	}
 }
 
 func TestLeaseRenovaNoIntervaloDerivadoDoLeaseUntil(t *testing.T) {

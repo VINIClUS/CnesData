@@ -14,10 +14,13 @@ type RawLeaseRenewer interface {
 	Heartbeat(ctx context.Context, jobID string, fence uint64) (time.Time, error)
 }
 
-// RawLease mantém a lease de um job raw viva até o caller liberar.
+// RawLease mantém a lease de um job raw viva até o caller liberar. Ceiling limita o
+// intervalo quando o relógio local atrasado faz o lease_until parecer distante; zero
+// desativa o teto.
 type RawLease struct {
 	Renewer RawLeaseRenewer
 	Floor   time.Duration
+	Ceiling time.Duration
 }
 
 // LeasedJob associa um job raw ao contexto e à liberação da sua lease.
@@ -27,8 +30,12 @@ type LeasedJob struct {
 	Stop func()
 }
 
-func rawLeaseInterval(remaining, floor time.Duration) time.Duration {
-	return max(remaining/3, floor)
+func rawLeaseInterval(remaining, floor, ceiling time.Duration) time.Duration {
+	interval := max(remaining/3, floor)
+	if ceiling > 0 {
+		return min(interval, ceiling)
+	}
+	return interval
 }
 
 func rawLeaseLost(err error) bool {
@@ -36,7 +43,8 @@ func rawLeaseLost(err error) bool {
 	return errors.As(err, &lost) && lost.LeaseLost()
 }
 
-// Keep renova a lease em um terço do restante até stop; perda da lease cancela o contexto.
+// Keep renova a lease em um terço do restante, entre Floor e Ceiling, até stop.
+// Perda da lease cancela o contexto do job.
 func (l RawLease) Keep(ctx context.Context, job *Job) (context.Context, func()) {
 	jobCtx, cancel := context.WithCancelCause(ctx)
 	renewCtx, stopRenew := context.WithCancel(jobCtx)
@@ -54,7 +62,7 @@ func (l RawLease) Keep(ctx context.Context, job *Job) (context.Context, func()) 
 func (l RawLease) renew(ctx context.Context, job *Job, cancel context.CancelCauseFunc) {
 	until := job.LeaseUntil
 	for {
-		timer := time.NewTimer(rawLeaseInterval(time.Until(until), l.Floor))
+		timer := time.NewTimer(rawLeaseInterval(time.Until(until), l.Floor, l.Ceiling))
 		select {
 		case <-ctx.Done():
 			timer.Stop()
