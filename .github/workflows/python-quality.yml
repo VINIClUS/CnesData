@@ -84,6 +84,21 @@ jobs:
           uv run --no-build python -c "import sys, xml.etree.ElementTree as ET;
           suite = ET.parse('billing-dynamodb-local.xml').getroot().find('testsuite');
           sys.exit(f'billing_dynamodb_local_skipped={suite.get(\"skipped\")}' if int(suite.get('skipped')) else 0)"
+      - name: Run agent auth suites against DynamoDB Local
+        env:
+          AWS_ACCESS_KEY_ID: test
+          AWS_SECRET_ACCESS_KEY: test
+          DYNAMODB_ENDPOINT_URL: http://127.0.0.1:18000
+        run: >-
+          uv run --no-build pytest -rs -m dynamodb_local
+          apps/central_api/tests/routes/test_agent_provisioning_aws.py
+          packages/cnes_infra/tests/auth/test_control_plane_auth_coexistence.py
+          --junitxml=agent-auth-dynamodb-local.xml
+      - name: Fail when agent auth DynamoDB Local tests were skipped
+        run: >-
+          uv run --no-build python -c "import sys, xml.etree.ElementTree as ET;
+          suite = ET.parse('agent-auth-dynamodb-local.xml').getroot().find('testsuite');
+          sys.exit(f'agent_auth_dynamodb_local_skipped={suite.get(\"skipped\")}' if int(suite.get('skipped')) else 0)"
       - name: Stop AWS emulators
         if: always()
         run: docker compose --profile aws-test down -v

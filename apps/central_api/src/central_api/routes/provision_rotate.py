@@ -3,13 +3,13 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from cryptography import x509
 from fastapi import APIRouter, Depends, Request
+from starlette.concurrency import run_in_threadpool
 
-from central_api.agent_auth import AgentCertIdentity, require_agent_cert
+from central_api.agent_auth import AgentCertIdentity, require_agent_cert, require_cert_authority
+from central_api.routes.provision import issue_recorded_certificate
 from cnes_domain.tenant import set_tenant_id
 from cnes_infra.auth import CertRotateRequest, CertRotateResponse
-from cnes_infra.auth.errors import OAuthError
 
 router = APIRouter(tags=["provision"])
 
@@ -21,28 +21,11 @@ async def provision_cert_rotate(
     identity: Annotated[AgentCertIdentity, Depends(require_agent_cert)],
 ) -> CertRotateResponse:
     set_tenant_id(identity.tenant_id)
-    ca = request.app.state.cert_authority
-    ttl_days = request.app.state.cert_ttl_days
-    try:
-        leaf_pem = ca.issue_cert(
-            csr_pem=body.csr_pem.encode(),
-            agent_id=identity.agent_id, tenant_id=identity.tenant_id,
-            ttl_days=ttl_days,
-        )
-    except ValueError as exc:
-        raise OAuthError("invalid_request", description=str(exc)) from exc
-
-    leaf = x509.load_pem_x509_certificate(leaf_pem)
-    subject_cn = leaf.subject.get_attributes_for_oid(
-        x509.NameOID.COMMON_NAME,
-    )[0].value
-    request.app.state.provisioned_certs.record(
-        agent_id=identity.agent_id, tenant_id=identity.tenant_id,
-        subject_cn=subject_cn, ca_serial=format(leaf.serial_number, "x"),
-        expires_at=leaf.not_valid_after_utc,
+    issued = await run_in_threadpool(
+        issue_recorded_certificate, request, body.csr_pem, identity.agent_id, identity.tenant_id,
     )
     return CertRotateResponse(
-        cert_pem=leaf_pem.decode(),
-        ca_chain_pem=ca.root_cert_pem.decode(),
-        expires_at=leaf.not_valid_after_utc,
+        cert_pem=issued.leaf_pem.decode(),
+        ca_chain_pem=require_cert_authority(request).root_cert_pem.decode(),
+        expires_at=issued.expires_at,
     )

@@ -312,9 +312,7 @@ def test_profile_local_nao_constroi_postgres_minio_ou_gcp(tmp_path: Path) -> Non
     def explode(*args: object, **kwargs: object) -> None:
         raise AssertionError("local_profile_built_legacy_backend")
 
-    with patch("central_api.deps.create_engine", explode), patch.object(
-        S3PresignedStorage, "__init__", explode
-    ), local_stack(tmp_path) as stack:
+    with patch.object(S3PresignedStorage, "__init__", explode), local_stack(tmp_path) as stack:
         seed_agent(stack)
         deliver_full(stack, "job-full", "base", b"full-payload")
 

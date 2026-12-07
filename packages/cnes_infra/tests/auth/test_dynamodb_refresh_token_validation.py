@@ -329,7 +329,7 @@ def test_resposta_de_leitura_malformada_nao_e_ausencia(dynamodb_case: tuple[Any,
     _assert_sanitized(raised.value)
 
 
-@pytest.mark.parametrize(("token", "tenant"), [("", TENANT), (TOKEN, "bad")])
+@pytest.mark.parametrize(("token", "tenant"), [("", TENANT), (TOKEN, "Bad")])
 def test_contexto_invalido_precede_sdk(
     dynamodb_case: tuple[Any, Any],
     token: str,

@@ -1,9 +1,6 @@
-"""Middlewares: AuthMiddleware, QueryCounterMiddleware."""
+"""AuthMiddleware: principal OIDC e gate de tenant das rotas do dashboard."""
 import logging
-from contextvars import ContextVar
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
-from uuid import UUID
+from typing import TYPE_CHECKING
 
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
@@ -12,7 +9,7 @@ from starlette.responses import JSONResponse, Response
 
 from central_api.auth.aws_oidc import TenantAccessDenied
 from cnes_domain.tenant import set_tenant_id
-from cnes_infra.auth import TokenInvalid
+from cnes_infra.auth.jwt import TokenInvalid
 
 if TYPE_CHECKING:
     from cnes_infra.auth.oidc import OidcPrincipal, OidcVerifier
@@ -25,20 +22,6 @@ _TENANT_SCOPED_PREFIX = "/api/v1/dashboard/"
 _DISCOVERY_PATHS = frozenset({
     "/api/v1/dashboard/auth/me", "/api/v1/dashboard/memberships",
 })
-
-_query_count: ContextVar[list[int] | None] = ContextVar(
-    "query_count", default=None,
-)
-
-
-@dataclass
-class AuthenticatedUser:
-    user_id: UUID
-    email: str
-    display_name: str | None
-    role: str
-    tenant_ids: list[str]
-
 
 class AuthMiddleware(BaseHTTPMiddleware):
 
@@ -54,45 +37,6 @@ class AuthMiddleware(BaseHTTPMiddleware):
             if request.method == "GET" and path in _DISCOVERY_PATHS:
                 response.headers["Cache-Control"] = "private, no-store"
             return response
-        header = request.headers.get("Authorization", "")
-        if not header.lower().startswith("bearer "):
-            return await call_next(request)
-        validator = getattr(request.app.state, "jwt_validator", None)
-        if validator is None:
-            return await call_next(request)
-        token = header[7:].strip()
-        try:
-            claims = validator.verify(token)
-        except TokenInvalid as e:
-            return await self._on_invalid(request, call_next, e)
-        return await self._populate_user(request, call_next, claims)
-
-    async def _on_invalid(
-        self, request: Request, call_next: RequestResponseEndpoint, err: TokenInvalid,
-    ) -> Response:
-        mode = getattr(request.app.state, "auth_required", "required")
-        logger.warning("auth_token_invalid reason=%s mode=%s", err, mode)
-        if mode == "optional":
-            return await call_next(request)
-        return JSONResponse(
-            status_code=401, content={"detail": "token_invalid"},
-        )
-
-    async def _populate_user(
-        self, request: Request, call_next: RequestResponseEndpoint, claims: dict[str, Any],
-    ) -> Response:
-        repo = request.app.state.dashboard_repo
-        user = repo.upsert_user(
-            oidc_subject=claims["sub"],
-            oidc_issuer=claims["iss"],
-            email=claims.get("email", ""),
-            display_name=claims.get("name"),
-        )
-        request.state.user = AuthenticatedUser(
-            user_id=user.user_id, email=user.email,
-            display_name=user.display_name, role=user.role,
-            tenant_ids=list(user.tenant_ids),
-        )
         return await call_next(request)
 
     async def _dispatch_oidc(
@@ -139,22 +83,5 @@ def _deny(status_code: int, detail: str) -> JSONResponse:
     return JSONResponse(status_code=status_code, content={"detail": detail})
 
 
-class QueryCounterMiddleware(BaseHTTPMiddleware):
-
-    async def dispatch(
-        self, request: Request, call_next: RequestResponseEndpoint,
-    ) -> Response:
-        counter = [0]
-        _query_count.set(counter)
-        response = await call_next(request)
-        count = counter[0]
-        response.headers["X-Query-Count"] = str(count)
-        if count > 15:
-            response.headers["X-Query-Count-Warn"] = "threshold-exceeded"
-        return response
-
-
 def increment_query_count() -> None:
-    counter = _query_count.get()
-    if counter is not None:
-        counter[0] += 1
+    """No-op: hook de cnes_infra.storage.query_counter até a remoção do storage legado."""

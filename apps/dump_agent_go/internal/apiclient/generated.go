@@ -15,77 +15,7 @@ import (
 	"time"
 
 	"github.com/oapi-codegen/runtime"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 )
-
-// Defines values for EnqueueRequestSourceType.
-const (
-	EnqueueRequestSourceTypeBPAMAG       EnqueueRequestSourceType = "BPA_MAG"
-	EnqueueRequestSourceTypeCNESLOCAL    EnqueueRequestSourceType = "CNES_LOCAL"
-	EnqueueRequestSourceTypeCNESNACIONAL EnqueueRequestSourceType = "CNES_NACIONAL"
-	EnqueueRequestSourceTypeSIALOCAL     EnqueueRequestSourceType = "SIA_LOCAL"
-	EnqueueRequestSourceTypeSIHD         EnqueueRequestSourceType = "SIHD"
-)
-
-// Valid indicates whether the value is a known member of the EnqueueRequestSourceType enum.
-func (e EnqueueRequestSourceType) Valid() bool {
-	switch e {
-	case EnqueueRequestSourceTypeBPAMAG:
-		return true
-	case EnqueueRequestSourceTypeCNESLOCAL:
-		return true
-	case EnqueueRequestSourceTypeCNESNACIONAL:
-		return true
-	case EnqueueRequestSourceTypeSIALOCAL:
-		return true
-	case EnqueueRequestSourceTypeSIHD:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for FileManifestFatoSubtype.
-const (
-	FileManifestFatoSubtypeBPAC           FileManifestFatoSubtype = "BPA_C"
-	FileManifestFatoSubtypeBPAI           FileManifestFatoSubtype = "BPA_I"
-	FileManifestFatoSubtypeCNESVINCULO    FileManifestFatoSubtype = "CNES_VINCULO"
-	FileManifestFatoSubtypeDIMMUNICIPIO   FileManifestFatoSubtype = "DIM_MUNICIPIO"
-	FileManifestFatoSubtypeDIMSIGTAP      FileManifestFatoSubtype = "DIM_SIGTAP"
-	FileManifestFatoSubtypeSIAAPA         FileManifestFatoSubtype = "SIA_APA"
-	FileManifestFatoSubtypeSIABPI         FileManifestFatoSubtype = "SIA_BPI"
-	FileManifestFatoSubtypeSIABPIHST      FileManifestFatoSubtype = "SIA_BPIHST"
-	FileManifestFatoSubtypeSIHDINTERNACAO FileManifestFatoSubtype = "SIHD_INTERNACAO"
-	FileManifestFatoSubtypeSIHDPROCAIH    FileManifestFatoSubtype = "SIHD_PROC_AIH"
-)
-
-// Valid indicates whether the value is a known member of the FileManifestFatoSubtype enum.
-func (e FileManifestFatoSubtype) Valid() bool {
-	switch e {
-	case FileManifestFatoSubtypeBPAC:
-		return true
-	case FileManifestFatoSubtypeBPAI:
-		return true
-	case FileManifestFatoSubtypeCNESVINCULO:
-		return true
-	case FileManifestFatoSubtypeDIMMUNICIPIO:
-		return true
-	case FileManifestFatoSubtypeDIMSIGTAP:
-		return true
-	case FileManifestFatoSubtypeSIAAPA:
-		return true
-	case FileManifestFatoSubtypeSIABPI:
-		return true
-	case FileManifestFatoSubtypeSIABPIHST:
-		return true
-	case FileManifestFatoSubtypeSIHDINTERNACAO:
-		return true
-	case FileManifestFatoSubtypeSIHDPROCAIH:
-		return true
-	default:
-		return false
-	}
-}
 
 // Defines values for LeadCreateInterest.
 const (
@@ -195,98 +125,6 @@ func (e SourceType) Valid() bool {
 	}
 }
 
-// Defines values for UploadUrlRequestSourceType.
-const (
-	UploadUrlRequestSourceTypeBPAMAG       UploadUrlRequestSourceType = "BPA_MAG"
-	UploadUrlRequestSourceTypeCNESLOCAL    UploadUrlRequestSourceType = "CNES_LOCAL"
-	UploadUrlRequestSourceTypeCNESNACIONAL UploadUrlRequestSourceType = "CNES_NACIONAL"
-	UploadUrlRequestSourceTypeSIALOCAL     UploadUrlRequestSourceType = "SIA_LOCAL"
-	UploadUrlRequestSourceTypeSIHD         UploadUrlRequestSourceType = "SIHD"
-)
-
-// Valid indicates whether the value is a known member of the UploadUrlRequestSourceType enum.
-func (e UploadUrlRequestSourceType) Valid() bool {
-	switch e {
-	case UploadUrlRequestSourceTypeBPAMAG:
-		return true
-	case UploadUrlRequestSourceTypeCNESLOCAL:
-		return true
-	case UploadUrlRequestSourceTypeCNESNACIONAL:
-		return true
-	case UploadUrlRequestSourceTypeSIALOCAL:
-		return true
-	case UploadUrlRequestSourceTypeSIHD:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for UploadUrlResponseFatoSubtype.
-const (
-	UploadUrlResponseFatoSubtypeBPAC           UploadUrlResponseFatoSubtype = "BPA_C"
-	UploadUrlResponseFatoSubtypeBPAI           UploadUrlResponseFatoSubtype = "BPA_I"
-	UploadUrlResponseFatoSubtypeCNESVINCULO    UploadUrlResponseFatoSubtype = "CNES_VINCULO"
-	UploadUrlResponseFatoSubtypeDIMMUNICIPIO   UploadUrlResponseFatoSubtype = "DIM_MUNICIPIO"
-	UploadUrlResponseFatoSubtypeDIMSIGTAP      UploadUrlResponseFatoSubtype = "DIM_SIGTAP"
-	UploadUrlResponseFatoSubtypeSIAAPA         UploadUrlResponseFatoSubtype = "SIA_APA"
-	UploadUrlResponseFatoSubtypeSIABPI         UploadUrlResponseFatoSubtype = "SIA_BPI"
-	UploadUrlResponseFatoSubtypeSIABPIHST      UploadUrlResponseFatoSubtype = "SIA_BPIHST"
-	UploadUrlResponseFatoSubtypeSIHDINTERNACAO UploadUrlResponseFatoSubtype = "SIHD_INTERNACAO"
-	UploadUrlResponseFatoSubtypeSIHDPROCAIH    UploadUrlResponseFatoSubtype = "SIHD_PROC_AIH"
-)
-
-// Valid indicates whether the value is a known member of the UploadUrlResponseFatoSubtype enum.
-func (e UploadUrlResponseFatoSubtype) Valid() bool {
-	switch e {
-	case UploadUrlResponseFatoSubtypeBPAC:
-		return true
-	case UploadUrlResponseFatoSubtypeBPAI:
-		return true
-	case UploadUrlResponseFatoSubtypeCNESVINCULO:
-		return true
-	case UploadUrlResponseFatoSubtypeDIMMUNICIPIO:
-		return true
-	case UploadUrlResponseFatoSubtypeDIMSIGTAP:
-		return true
-	case UploadUrlResponseFatoSubtypeSIAAPA:
-		return true
-	case UploadUrlResponseFatoSubtypeSIABPI:
-		return true
-	case UploadUrlResponseFatoSubtypeSIABPIHST:
-		return true
-	case UploadUrlResponseFatoSubtypeSIHDINTERNACAO:
-		return true
-	case UploadUrlResponseFatoSubtypeSIHDPROCAIH:
-		return true
-	default:
-		return false
-	}
-}
-
-// AccessRequestCreate defines model for AccessRequestCreate.
-type AccessRequestCreate struct {
-	Motivation string `json:"motivation"`
-	TenantId   string `json:"tenant_id"`
-}
-
-// AccessRequestCreated defines model for AccessRequestCreated.
-type AccessRequestCreated struct {
-	RequestId openapi_types.UUID `json:"request_id"`
-}
-
-// AccessRequestOut defines model for AccessRequestOut.
-type AccessRequestOut struct {
-	Id          openapi_types.UUID `json:"id"`
-	Motivation  string             `json:"motivation"`
-	RequestedAt time.Time          `json:"requested_at"`
-	ReviewNotes *string            `json:"review_notes"`
-	ReviewedAt  *time.Time         `json:"reviewed_at"`
-	Status      string             `json:"status"`
-	TenantId    string             `json:"tenant_id"`
-	TenantNome  *string            `json:"tenant_nome"`
-}
-
 // ActivateConfirmRequest defines model for ActivateConfirmRequest.
 type ActivateConfirmRequest struct {
 	TenantId string `json:"tenant_id"`
@@ -297,11 +135,6 @@ type ActivateConfirmRequest struct {
 type ActivateConfirmResponse struct {
 	ExpiresInSeconds int    `json:"expires_in_seconds"`
 	Status           string `json:"status"`
-}
-
-// AgentRunsResponse defines model for AgentRunsResponse.
-type AgentRunsResponse struct {
-	Runs []RunOut `json:"runs"`
 }
 
 // AgentWhoamiResponse defines model for AgentWhoamiResponse.
@@ -413,49 +246,6 @@ type EdgeJobResponse struct {
 	SourceType            string    `json:"source_type"`
 }
 
-// EnqueueRequest defines model for EnqueueRequest.
-type EnqueueRequest struct {
-	Competencia openapi_types.Date       `json:"competencia"`
-	SourceType  EnqueueRequestSourceType `json:"source_type"`
-	TenantId    string                   `json:"tenant_id"`
-}
-
-// EnqueueRequestSourceType defines model for EnqueueRequest.SourceType.
-type EnqueueRequestSourceType string
-
-// EnqueueResponse defines model for EnqueueResponse.
-type EnqueueResponse struct {
-	JobIds []openapi_types.UUID `json:"job_ids"`
-}
-
-// FaturamentoResponse defines model for FaturamentoResponse.
-type FaturamentoResponse struct {
-	Categories []string                                                     `json:"categories"`
-	Series     []map[string]FaturamentoResponse_Series_AdditionalProperties `json:"series"`
-}
-
-// FaturamentoResponseSeries0 defines model for FaturamentoResponse.Series.0.
-type FaturamentoResponseSeries0 = string
-
-// FaturamentoResponseSeries1 defines model for FaturamentoResponse.Series.1.
-type FaturamentoResponseSeries1 = int
-
-// FaturamentoResponse_Series_AdditionalProperties defines model for FaturamentoResponse.series.AdditionalProperties.
-type FaturamentoResponse_Series_AdditionalProperties struct {
-	union json.RawMessage
-}
-
-// FileManifest defines model for FileManifest.
-type FileManifest struct {
-	FatoSubtype FileManifestFatoSubtype `json:"fato_subtype"`
-	MinioKey    string                  `json:"minio_key"`
-	Sha256      string                  `json:"sha256"`
-	SizeBytes   int64                   `json:"size_bytes"`
-}
-
-// FileManifestFatoSubtype defines model for FileManifest.FatoSubtype.
-type FileManifestFatoSubtype string
-
 // HTTPValidationError defines model for HTTPValidationError.
 type HTTPValidationError struct {
 	Detail *[]ValidationError `json:"detail,omitempty"`
@@ -484,15 +274,6 @@ type HeartbeatResponse struct {
 type HostedSessionOut struct {
 	SessionId string `json:"session_id"`
 	Url       string `json:"url"`
-}
-
-// JobRegisterRequest defines model for JobRegisterRequest.
-type JobRegisterRequest struct {
-	AgentVersion *string            `json:"agent_version,omitempty"`
-	Files        []FileManifest     `json:"files"`
-	JobId        openapi_types.UUID `json:"job_id"`
-	MachineId    *string            `json:"machine_id,omitempty"`
-	Sha256       *string            `json:"sha256,omitempty"`
 }
 
 // LeadCreate defines model for LeadCreate.
@@ -524,35 +305,11 @@ type LoginRequest struct {
 	Password string `json:"password"`
 }
 
-// MeResponse defines model for MeResponse.
-type MeResponse struct {
-	DisplayName       *string            `json:"display_name"`
-	Email             string             `json:"email"`
-	HasPendingRequest bool               `json:"has_pending_request"`
-	Role              string             `json:"role"`
-	TenantIds         []string           `json:"tenant_ids"`
-	UserId            openapi_types.UUID `json:"user_id"`
-}
-
 // MembershipResponse defines model for MembershipResponse.
 type MembershipResponse struct {
 	MunicipalityName string `json:"municipality_name"`
 	Role             string `json:"role"`
 	TenantId         string `json:"tenant_id"`
-}
-
-// OverviewResponse defines model for OverviewResponse.
-type OverviewResponse struct {
-	AihAnterior               int `json:"aih_anterior"`
-	AihAtual                  int `json:"aih_atual"`
-	CompetenciaAtual          int `json:"competencia_atual"`
-	EstabsSemProducao         int `json:"estabs_sem_producao"`
-	EstabsSemProducaoAnterior int `json:"estabs_sem_producao_anterior"`
-	EstabsTotal               int `json:"estabs_total"`
-	FaturamentoAnteriorCents  int `json:"faturamento_anterior_cents"`
-	FaturamentoAtualCents     int `json:"faturamento_atual_cents"`
-	ProfissionaisAnterior     int `json:"profissionais_anterior"`
-	ProfissionaisAtivos       int `json:"profissionais_ativos"`
 }
 
 // PortalCreate defines model for PortalCreate.
@@ -654,30 +411,8 @@ type RevocationOut struct {
 	FencedRunCount     int    `json:"fenced_run_count"`
 }
 
-// RunOut defines model for RunOut.
-type RunOut struct {
-	Competencia  int       `json:"competencia"`
-	ExtracaoTs   time.Time `json:"extracao_ts"`
-	FonteSistema string    `json:"fonte_sistema"`
-	Id           string    `json:"id"`
-	MachineId    *string   `json:"machine_id"`
-	RowCount     int       `json:"row_count"`
-	Sha256       string    `json:"sha256"`
-}
-
 // SnapshotMode defines model for SnapshotMode.
 type SnapshotMode string
-
-// SourceStatusOut defines model for SourceStatusOut.
-type SourceStatusOut struct {
-	FonteSistema    string     `json:"fonte_sistema"`
-	LagMonths       *int       `json:"lag_months"`
-	LastCompetencia *int       `json:"last_competencia"`
-	LastExtracaoTs  *time.Time `json:"last_extracao_ts"`
-	LastMachineId   *string    `json:"last_machine_id"`
-	RowCount        *int       `json:"row_count"`
-	Status          string     `json:"status"`
-}
 
 // SourceType defines model for SourceType.
 type SourceType string
@@ -689,12 +424,12 @@ type TenantCreate struct {
 	TenantId         string `json:"tenant_id"`
 }
 
-// TenantResponse defines model for TenantResponse.
-type TenantResponse struct {
-	Ibge6 string `json:"ibge6"`
-	Ibge7 string `json:"ibge7"`
-	Nome  string `json:"nome"`
-	Uf    string `json:"uf"`
+// TenantOut defines model for TenantOut.
+type TenantOut struct {
+	BillingAccountId string    `json:"billing_account_id"`
+	CreatedAt        time.Time `json:"created_at"`
+	MunicipalityName string    `json:"municipality_name"`
+	TenantId         string    `json:"tenant_id"`
 }
 
 // TokenResponse defines model for TokenResponse.
@@ -704,32 +439,6 @@ type TokenResponse struct {
 	RefreshToken *string `json:"refresh_token,omitempty"`
 	TokenType    *string `json:"token_type,omitempty"`
 }
-
-// UploadUrlRequest defines model for UploadUrlRequest.
-type UploadUrlRequest struct {
-	AgentVersion *string                    `json:"agent_version,omitempty"`
-	Competencia  openapi_types.Date         `json:"competencia"`
-	Intent       string                     `json:"intent"`
-	JobId        openapi_types.UUID         `json:"job_id"`
-	MachineId    *string                    `json:"machine_id,omitempty"`
-	SourceType   UploadUrlRequestSourceType `json:"source_type"`
-	TenantId     string                     `json:"tenant_id"`
-	TipoExtracao string                     `json:"tipo_extracao"`
-}
-
-// UploadUrlRequestSourceType defines model for UploadUrlRequest.SourceType.
-type UploadUrlRequestSourceType string
-
-// UploadUrlResponse defines model for UploadUrlResponse.
-type UploadUrlResponse struct {
-	ExtractionId openapi_types.UUID           `json:"extraction_id"`
-	FatoSubtype  UploadUrlResponseFatoSubtype `json:"fato_subtype"`
-	MinioKey     string                       `json:"minio_key"`
-	UploadUrl    string                       `json:"upload_url"`
-}
-
-// UploadUrlResponseFatoSubtype defines model for UploadUrlResponse.FatoSubtype.
-type UploadUrlResponseFatoSubtype string
 
 // ValidationError defines model for ValidationError.
 type ValidationError struct {
@@ -751,38 +460,6 @@ type ValidationError_Loc_Item struct {
 	union json.RawMessage
 }
 
-// CentralApiRoutesAccessRequestsTenantOut defines model for central_api__routes__access_requests__TenantOut.
-type CentralApiRoutesAccessRequestsTenantOut struct {
-	Ibge6 string `json:"ibge6"`
-	Ibge7 string `json:"ibge7"`
-	Nome  string `json:"nome"`
-	Uf    string `json:"uf"`
-}
-
-// CentralApiRoutesAgentsAgentStatusResponse defines model for central_api__routes__agents__AgentStatusResponse.
-type CentralApiRoutesAgentsAgentStatusResponse struct {
-	AgentVersion    *string `json:"agent_version"`
-	JobsCompleted7d int     `json:"jobs_completed_7d"`
-	JobsFailed7d    int     `json:"jobs_failed_7d"`
-	LastSeen        *string `json:"last_seen"`
-	MachineId       *string `json:"machine_id"`
-	TenantId        string  `json:"tenant_id"`
-}
-
-// CentralApiRoutesDashboardAgentStatusResponse defines model for central_api__routes__dashboard__AgentStatusResponse.
-type CentralApiRoutesDashboardAgentStatusResponse struct {
-	FetchedAt time.Time         `json:"fetched_at"`
-	Sources   []SourceStatusOut `json:"sources"`
-}
-
-// CentralApiRoutesTenantsTenantOut defines model for central_api__routes__tenants__TenantOut.
-type CentralApiRoutesTenantsTenantOut struct {
-	BillingAccountId string    `json:"billing_account_id"`
-	CreatedAt        time.Time `json:"created_at"`
-	MunicipalityName string    `json:"municipality_name"`
-	TenantId         string    `json:"tenant_id"`
-}
-
 // RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostParams defines parameters for RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePost.
 type RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostParams struct {
 	XTenantId *string `json:"X-Tenant-Id,omitempty"`
@@ -792,17 +469,6 @@ type RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostParams struc
 type EnqueueRawJobsApiV1AdminRawJobsEnqueuePostParams struct {
 	IdempotencyKey string  `json:"Idempotency-Key"`
 	XAdminToken    *string `json:"x-admin-token,omitempty"`
-}
-
-// ReapLeasesApiV1AdminReapLeasesPostParams defines parameters for ReapLeasesApiV1AdminReapLeasesPost.
-type ReapLeasesApiV1AdminReapLeasesPostParams struct {
-	XAdminToken *string `json:"x-admin-token,omitempty"`
-}
-
-// GetAgentStatusApiV1AgentsStatusGetParams defines parameters for GetAgentStatusApiV1AgentsStatusGet.
-type GetAgentStatusApiV1AgentsStatusGetParams struct {
-	TenantId  string  `form:"tenant_id" json:"tenant_id"`
-	XTenantId *string `json:"X-Tenant-Id,omitempty"`
 }
 
 // CreateBillingAccountApiV1BillingAccountsPostParams defines parameters for CreateBillingAccountApiV1BillingAccountsPost.
@@ -841,33 +507,6 @@ type ReceiveStripeWebhookApiV1BillingWebhooksStripePostParams struct {
 	StripeSignature *string `json:"Stripe-Signature,omitempty"`
 }
 
-// AgentsRunsApiV1DashboardAgentsRunsGetParams defines parameters for AgentsRunsApiV1DashboardAgentsRunsGet.
-type AgentsRunsApiV1DashboardAgentsRunsGetParams struct {
-	Limit     *int    `form:"limit,omitempty" json:"limit,omitempty"`
-	XTenantId *string `json:"X-Tenant-Id,omitempty"`
-}
-
-// AgentsStatusApiV1DashboardAgentsStatusGetParams defines parameters for AgentsStatusApiV1DashboardAgentsStatusGet.
-type AgentsStatusApiV1DashboardAgentsStatusGetParams struct {
-	XTenantId *string `json:"X-Tenant-Id,omitempty"`
-}
-
-// AuthMeApiV1DashboardAuthMeGet200JSONResponseBody defines parameters for AuthMeApiV1DashboardAuthMeGet.
-type AuthMeApiV1DashboardAuthMeGet200JSONResponseBody struct {
-	union json.RawMessage
-}
-
-// GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetParams defines parameters for GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGet.
-type GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetParams struct {
-	Months    *int    `form:"months,omitempty" json:"months,omitempty"`
-	XTenantId *string `json:"X-Tenant-Id,omitempty"`
-}
-
-// GetOverviewApiV1DashboardOverviewGetParams defines parameters for GetOverviewApiV1DashboardOverviewGet.
-type GetOverviewApiV1DashboardOverviewGetParams struct {
-	XTenantId *string `json:"X-Tenant-Id,omitempty"`
-}
-
 // UploadRawObjectApiV1EdgeJobsJobIdRawObjectPutParams defines parameters for UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut.
 type UploadRawObjectApiV1EdgeJobsJobIdRawObjectPutParams struct {
 	XFencingToken string `json:"X-Fencing-Token"`
@@ -884,14 +523,6 @@ type RegisterRawManifestApiV1EdgeRawManifestsPost409JSONResponseBody1 struct {
 type RegisterRawManifestApiV1EdgeRawManifestsPost409JSONResponseBody struct {
 	union json.RawMessage
 }
-
-// EnqueueApiV1ExtractionsEnqueuePostParams defines parameters for EnqueueApiV1ExtractionsEnqueuePost.
-type EnqueueApiV1ExtractionsEnqueuePostParams struct {
-	XAdminToken *string `json:"x-admin-token,omitempty"`
-}
-
-// FailJobApiV1JobsJobIdFailPostJSONBody defines parameters for FailJobApiV1JobsJobIdFailPost.
-type FailJobApiV1JobsJobIdFailPostJSONBody map[string]interface{}
 
 // ActivateConfirmApiV1ActivateConfirmPostJSONRequestBody defines body for ActivateConfirmApiV1ActivateConfirmPost for application/json ContentType.
 type ActivateConfirmApiV1ActivateConfirmPostJSONRequestBody = ActivateConfirmRequest
@@ -920,26 +551,11 @@ type CreateCheckoutSessionApiV1BillingCheckoutPostJSONRequestBody = CheckoutCrea
 // CreatePortalSessionApiV1BillingPortalPostJSONRequestBody defines body for CreatePortalSessionApiV1BillingPortalPost for application/json ContentType.
 type CreatePortalSessionApiV1BillingPortalPostJSONRequestBody = PortalCreate
 
-// CreateRequestApiV1DashboardAccessRequestsPostJSONRequestBody defines body for CreateRequestApiV1DashboardAccessRequestsPost for application/json ContentType.
-type CreateRequestApiV1DashboardAccessRequestsPostJSONRequestBody = AccessRequestCreate
-
 // HeartbeatApiV1EdgeJobsJobIdHeartbeatPostJSONRequestBody defines body for HeartbeatApiV1EdgeJobsJobIdHeartbeatPost for application/json ContentType.
 type HeartbeatApiV1EdgeJobsJobIdHeartbeatPostJSONRequestBody = HeartbeatRequest
 
 // RegisterRawManifestApiV1EdgeRawManifestsPostJSONRequestBody defines body for RegisterRawManifestApiV1EdgeRawManifestsPost for application/json ContentType.
 type RegisterRawManifestApiV1EdgeRawManifestsPostJSONRequestBody = RawManifestSubmission
-
-// EnqueueApiV1ExtractionsEnqueuePostJSONRequestBody defines body for EnqueueApiV1ExtractionsEnqueuePost for application/json ContentType.
-type EnqueueApiV1ExtractionsEnqueuePostJSONRequestBody = EnqueueRequest
-
-// RegisterJobApiV1JobsRegisterPostJSONRequestBody defines body for RegisterJobApiV1JobsRegisterPost for application/json ContentType.
-type RegisterJobApiV1JobsRegisterPostJSONRequestBody = JobRegisterRequest
-
-// MintUploadUrlApiV1JobsUploadUrlPostJSONRequestBody defines body for MintUploadUrlApiV1JobsUploadUrlPost for application/json ContentType.
-type MintUploadUrlApiV1JobsUploadUrlPostJSONRequestBody = UploadUrlRequest
-
-// FailJobApiV1JobsJobIdFailPostJSONRequestBody defines body for FailJobApiV1JobsJobIdFailPost for application/json ContentType.
-type FailJobApiV1JobsJobIdFailPostJSONRequestBody FailJobApiV1JobsJobIdFailPostJSONBody
 
 // CreateLeadApiV1PublicLeadsPostJSONRequestBody defines body for CreateLeadApiV1PublicLeadsPost for application/json ContentType.
 type CreateLeadApiV1PublicLeadsPostJSONRequestBody = LeadCreate
@@ -955,68 +571,6 @@ type ProvisionCertProvisionCertPostJSONRequestBody = ProvisionCertRequest
 
 // ProvisionCertRotateProvisionCertRotatePostJSONRequestBody defines body for ProvisionCertRotateProvisionCertRotatePost for application/json ContentType.
 type ProvisionCertRotateProvisionCertRotatePostJSONRequestBody = CertRotateRequest
-
-// AsFaturamentoResponseSeries0 returns the union data inside the FaturamentoResponse_Series_AdditionalProperties as a FaturamentoResponseSeries0
-func (t FaturamentoResponse_Series_AdditionalProperties) AsFaturamentoResponseSeries0() (FaturamentoResponseSeries0, error) {
-	var body FaturamentoResponseSeries0
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromFaturamentoResponseSeries0 overwrites any union data inside the FaturamentoResponse_Series_AdditionalProperties as the provided FaturamentoResponseSeries0
-func (t *FaturamentoResponse_Series_AdditionalProperties) FromFaturamentoResponseSeries0(v FaturamentoResponseSeries0) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeFaturamentoResponseSeries0 performs a merge with any union data inside the FaturamentoResponse_Series_AdditionalProperties, using the provided FaturamentoResponseSeries0
-func (t *FaturamentoResponse_Series_AdditionalProperties) MergeFaturamentoResponseSeries0(v FaturamentoResponseSeries0) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsFaturamentoResponseSeries1 returns the union data inside the FaturamentoResponse_Series_AdditionalProperties as a FaturamentoResponseSeries1
-func (t FaturamentoResponse_Series_AdditionalProperties) AsFaturamentoResponseSeries1() (FaturamentoResponseSeries1, error) {
-	var body FaturamentoResponseSeries1
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromFaturamentoResponseSeries1 overwrites any union data inside the FaturamentoResponse_Series_AdditionalProperties as the provided FaturamentoResponseSeries1
-func (t *FaturamentoResponse_Series_AdditionalProperties) FromFaturamentoResponseSeries1(v FaturamentoResponseSeries1) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeFaturamentoResponseSeries1 performs a merge with any union data inside the FaturamentoResponse_Series_AdditionalProperties, using the provided FaturamentoResponseSeries1
-func (t *FaturamentoResponse_Series_AdditionalProperties) MergeFaturamentoResponseSeries1(v FaturamentoResponseSeries1) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t FaturamentoResponse_Series_AdditionalProperties) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *FaturamentoResponse_Series_AdditionalProperties) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
 
 // AsValidationErrorLoc0 returns the union data inside the ValidationError_Loc_Item as a ValidationErrorLoc0
 func (t ValidationError_Loc_Item) AsValidationErrorLoc0() (ValidationErrorLoc0, error) {
@@ -1076,68 +630,6 @@ func (t ValidationError_Loc_Item) MarshalJSON() ([]byte, error) {
 }
 
 func (t *ValidationError_Loc_Item) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsMeResponse returns the union data inside the AuthMeApiV1DashboardAuthMeGet200JSONResponseBody as a MeResponse
-func (t AuthMeApiV1DashboardAuthMeGet200JSONResponseBody) AsMeResponse() (MeResponse, error) {
-	var body MeResponse
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromMeResponse overwrites any union data inside the AuthMeApiV1DashboardAuthMeGet200JSONResponseBody as the provided MeResponse
-func (t *AuthMeApiV1DashboardAuthMeGet200JSONResponseBody) FromMeResponse(v MeResponse) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeMeResponse performs a merge with any union data inside the AuthMeApiV1DashboardAuthMeGet200JSONResponseBody, using the provided MeResponse
-func (t *AuthMeApiV1DashboardAuthMeGet200JSONResponseBody) MergeMeResponse(v MeResponse) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsAwsMeResponse returns the union data inside the AuthMeApiV1DashboardAuthMeGet200JSONResponseBody as a AwsMeResponse
-func (t AuthMeApiV1DashboardAuthMeGet200JSONResponseBody) AsAwsMeResponse() (AwsMeResponse, error) {
-	var body AwsMeResponse
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromAwsMeResponse overwrites any union data inside the AuthMeApiV1DashboardAuthMeGet200JSONResponseBody as the provided AwsMeResponse
-func (t *AuthMeApiV1DashboardAuthMeGet200JSONResponseBody) FromAwsMeResponse(v AwsMeResponse) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeAwsMeResponse performs a merge with any union data inside the AuthMeApiV1DashboardAuthMeGet200JSONResponseBody, using the provided AwsMeResponse
-func (t *AuthMeApiV1DashboardAuthMeGet200JSONResponseBody) MergeAwsMeResponse(v AwsMeResponse) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t AuthMeApiV1DashboardAuthMeGet200JSONResponseBody) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *AuthMeApiV1DashboardAuthMeGet200JSONResponseBody) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -1324,18 +816,6 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/admin/raw-jobs/enqueue (the `EnqueueRawJobsApiV1AdminRawJobsEnqueuePost` operationId).
 	EnqueueRawJobsApiV1AdminRawJobsEnqueuePost(ctx context.Context, params *EnqueueRawJobsApiV1AdminRawJobsEnqueuePostParams, body EnqueueRawJobsApiV1AdminRawJobsEnqueuePostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ReapLeasesApiV1AdminReapLeasesPost Reap Leases
-	//
-	// Corresponds with POST /api/v1/admin/reap-leases (the `ReapLeasesApiV1AdminReapLeasesPost` operationId).
-	ReapLeasesApiV1AdminReapLeasesPost(ctx context.Context, params *ReapLeasesApiV1AdminReapLeasesPostParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// GetAgentStatusApiV1AgentsStatusGet Get Agent Status
-	//
-	// Retorna status agregado do agent do tenant.
-	//
-	// Corresponds with GET /api/v1/agents/status (the `GetAgentStatusApiV1AgentsStatusGet` operationId).
-	GetAgentStatusApiV1AgentsStatusGet(ctx context.Context, params *GetAgentStatusApiV1AgentsStatusGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// GetAgentWhoamiApiV1AgentsWhoamiGet Get Agent Whoami
 	//
 	// Retorna a identidade do cert mTLS; usado pelo smoke do `register`.
@@ -1477,59 +957,15 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/billing/webhooks/stripe (the `ReceiveStripeWebhookApiV1BillingWebhooksStripePost` operationId).
 	ReceiveStripeWebhookApiV1BillingWebhooksStripePost(ctx context.Context, params *ReceiveStripeWebhookApiV1BillingWebhooksStripePostParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateRequestApiV1DashboardAccessRequestsPostWithBody Create Request
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /api/v1/dashboard/access-requests (the `CreateRequestApiV1DashboardAccessRequestsPost` operationId).
-	CreateRequestApiV1DashboardAccessRequestsPostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateRequestApiV1DashboardAccessRequestsPost Create Request
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /api/v1/dashboard/access-requests (the `CreateRequestApiV1DashboardAccessRequestsPost` operationId).
-	CreateRequestApiV1DashboardAccessRequestsPost(ctx context.Context, body CreateRequestApiV1DashboardAccessRequestsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGet List Available Tenants
-	//
-	// Corresponds with GET /api/v1/dashboard/access-requests/available-tenants (the `ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGet` operationId).
-	ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListMineApiV1DashboardAccessRequestsMineGet List Mine
-	//
-	// Corresponds with GET /api/v1/dashboard/access-requests/mine (the `ListMineApiV1DashboardAccessRequestsMineGet` operationId).
-	ListMineApiV1DashboardAccessRequestsMineGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// AgentsRunsApiV1DashboardAgentsRunsGet Agents Runs
-	//
-	// Corresponds with GET /api/v1/dashboard/agents/runs (the `AgentsRunsApiV1DashboardAgentsRunsGet` operationId).
-	AgentsRunsApiV1DashboardAgentsRunsGet(ctx context.Context, params *AgentsRunsApiV1DashboardAgentsRunsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// AgentsStatusApiV1DashboardAgentsStatusGet Agents Status
-	//
-	// Corresponds with GET /api/v1/dashboard/agents/status (the `AgentsStatusApiV1DashboardAgentsStatusGet` operationId).
-	AgentsStatusApiV1DashboardAgentsStatusGet(ctx context.Context, params *AgentsStatusApiV1DashboardAgentsStatusGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// AuthMeApiV1DashboardAuthMeGet Auth Me
 	//
 	// Corresponds with GET /api/v1/dashboard/auth/me (the `AuthMeApiV1DashboardAuthMeGet` operationId).
 	AuthMeApiV1DashboardAuthMeGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGet Get Faturamento Chart
-	//
-	// Corresponds with GET /api/v1/dashboard/faturamento/by-establishment (the `GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGet` operationId).
-	GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGet(ctx context.Context, params *GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// MembershipsApiV1DashboardMembershipsGet Memberships
 	//
 	// Corresponds with GET /api/v1/dashboard/memberships (the `MembershipsApiV1DashboardMembershipsGet` operationId).
 	MembershipsApiV1DashboardMembershipsGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// GetOverviewApiV1DashboardOverviewGet Get Overview
-	//
-	// Corresponds with GET /api/v1/dashboard/overview (the `GetOverviewApiV1DashboardOverviewGet` operationId).
-	GetOverviewApiV1DashboardOverviewGet(ctx context.Context, params *GetOverviewApiV1DashboardOverviewGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGet Read Serving Document
 	//
@@ -1537,11 +973,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/dashboard/serving/{dataset_name}/{document_name} (the `ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGet` operationId).
 	ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGet(ctx context.Context, datasetName string, documentName string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListTenantsApiV1DashboardTenantsGet List Tenants
-	//
-	// Corresponds with GET /api/v1/dashboard/tenants (the `ListTenantsApiV1DashboardTenantsGet` operationId).
-	ListTenantsApiV1DashboardTenantsGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// NextJobApiV1EdgeJobsNextGet Next Job
 	//
@@ -1592,62 +1023,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/edge/raw-manifests (the `RegisterRawManifestApiV1EdgeRawManifestsPost` operationId).
 	RegisterRawManifestApiV1EdgeRawManifestsPost(ctx context.Context, body RegisterRawManifestApiV1EdgeRawManifestsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// EnqueueApiV1ExtractionsEnqueuePostWithBody Enqueue
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /api/v1/extractions/enqueue (the `EnqueueApiV1ExtractionsEnqueuePost` operationId).
-	EnqueueApiV1ExtractionsEnqueuePostWithBody(ctx context.Context, params *EnqueueApiV1ExtractionsEnqueuePostParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// EnqueueApiV1ExtractionsEnqueuePost Enqueue
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /api/v1/extractions/enqueue (the `EnqueueApiV1ExtractionsEnqueuePost` operationId).
-	EnqueueApiV1ExtractionsEnqueuePost(ctx context.Context, params *EnqueueApiV1ExtractionsEnqueuePostParams, body EnqueueApiV1ExtractionsEnqueuePostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// RegisterJobApiV1JobsRegisterPostWithBody Register Job
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /api/v1/jobs/register (the `RegisterJobApiV1JobsRegisterPost` operationId).
-	RegisterJobApiV1JobsRegisterPostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// RegisterJobApiV1JobsRegisterPost Register Job
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /api/v1/jobs/register (the `RegisterJobApiV1JobsRegisterPost` operationId).
-	RegisterJobApiV1JobsRegisterPost(ctx context.Context, body RegisterJobApiV1JobsRegisterPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// MintUploadUrlApiV1JobsUploadUrlPostWithBody Mint Upload Url
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /api/v1/jobs/upload-url (the `MintUploadUrlApiV1JobsUploadUrlPost` operationId).
-	MintUploadUrlApiV1JobsUploadUrlPostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// MintUploadUrlApiV1JobsUploadUrlPost Mint Upload Url
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /api/v1/jobs/upload-url (the `MintUploadUrlApiV1JobsUploadUrlPost` operationId).
-	MintUploadUrlApiV1JobsUploadUrlPost(ctx context.Context, body MintUploadUrlApiV1JobsUploadUrlPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// FailJobApiV1JobsJobIdFailPostWithBody Fail Job
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /api/v1/jobs/{job_id}/fail (the `FailJobApiV1JobsJobIdFailPost` operationId).
-	FailJobApiV1JobsJobIdFailPostWithBody(ctx context.Context, jobId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// FailJobApiV1JobsJobIdFailPost Fail Job
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /api/v1/jobs/{job_id}/fail (the `FailJobApiV1JobsJobIdFailPost` operationId).
-	FailJobApiV1JobsJobIdFailPost(ctx context.Context, jobId openapi_types.UUID, body FailJobApiV1JobsJobIdFailPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateLeadApiV1PublicLeadsPostWithBody Create Lead
 	//
@@ -1821,38 +1196,6 @@ func (c *Client) EnqueueRawJobsApiV1AdminRawJobsEnqueuePostWithBody(ctx context.
 // Corresponds with POST /api/v1/admin/raw-jobs/enqueue (the `EnqueueRawJobsApiV1AdminRawJobsEnqueuePost` operationId).
 func (c *Client) EnqueueRawJobsApiV1AdminRawJobsEnqueuePost(ctx context.Context, params *EnqueueRawJobsApiV1AdminRawJobsEnqueuePostParams, body EnqueueRawJobsApiV1AdminRawJobsEnqueuePostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEnqueueRawJobsApiV1AdminRawJobsEnqueuePostRequest(c.Server, params, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ReapLeasesApiV1AdminReapLeasesPost Reap Leases
-//
-// Corresponds with POST /api/v1/admin/reap-leases (the `ReapLeasesApiV1AdminReapLeasesPost` operationId).
-func (c *Client) ReapLeasesApiV1AdminReapLeasesPost(ctx context.Context, params *ReapLeasesApiV1AdminReapLeasesPostParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewReapLeasesApiV1AdminReapLeasesPostRequest(c.Server, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// GetAgentStatusApiV1AgentsStatusGet Get Agent Status
-//
-// Retorna status agregado do agent do tenant.
-//
-// Corresponds with GET /api/v1/agents/status (the `GetAgentStatusApiV1AgentsStatusGet` operationId).
-func (c *Client) GetAgentStatusApiV1AgentsStatusGet(ctx context.Context, params *GetAgentStatusApiV1AgentsStatusGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetAgentStatusApiV1AgentsStatusGetRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -2174,120 +1517,11 @@ func (c *Client) ReceiveStripeWebhookApiV1BillingWebhooksStripePost(ctx context.
 	return c.Client.Do(req)
 }
 
-// CreateRequestApiV1DashboardAccessRequestsPostWithBody Create Request
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /api/v1/dashboard/access-requests (the `CreateRequestApiV1DashboardAccessRequestsPost` operationId).
-func (c *Client) CreateRequestApiV1DashboardAccessRequestsPostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateRequestApiV1DashboardAccessRequestsPostRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// CreateRequestApiV1DashboardAccessRequestsPost Create Request
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /api/v1/dashboard/access-requests (the `CreateRequestApiV1DashboardAccessRequestsPost` operationId).
-func (c *Client) CreateRequestApiV1DashboardAccessRequestsPost(ctx context.Context, body CreateRequestApiV1DashboardAccessRequestsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateRequestApiV1DashboardAccessRequestsPostRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGet List Available Tenants
-//
-// Corresponds with GET /api/v1/dashboard/access-requests/available-tenants (the `ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGet` operationId).
-func (c *Client) ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ListMineApiV1DashboardAccessRequestsMineGet List Mine
-//
-// Corresponds with GET /api/v1/dashboard/access-requests/mine (the `ListMineApiV1DashboardAccessRequestsMineGet` operationId).
-func (c *Client) ListMineApiV1DashboardAccessRequestsMineGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListMineApiV1DashboardAccessRequestsMineGetRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// AgentsRunsApiV1DashboardAgentsRunsGet Agents Runs
-//
-// Corresponds with GET /api/v1/dashboard/agents/runs (the `AgentsRunsApiV1DashboardAgentsRunsGet` operationId).
-func (c *Client) AgentsRunsApiV1DashboardAgentsRunsGet(ctx context.Context, params *AgentsRunsApiV1DashboardAgentsRunsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAgentsRunsApiV1DashboardAgentsRunsGetRequest(c.Server, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// AgentsStatusApiV1DashboardAgentsStatusGet Agents Status
-//
-// Corresponds with GET /api/v1/dashboard/agents/status (the `AgentsStatusApiV1DashboardAgentsStatusGet` operationId).
-func (c *Client) AgentsStatusApiV1DashboardAgentsStatusGet(ctx context.Context, params *AgentsStatusApiV1DashboardAgentsStatusGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAgentsStatusApiV1DashboardAgentsStatusGetRequest(c.Server, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // AuthMeApiV1DashboardAuthMeGet Auth Me
 //
 // Corresponds with GET /api/v1/dashboard/auth/me (the `AuthMeApiV1DashboardAuthMeGet` operationId).
 func (c *Client) AuthMeApiV1DashboardAuthMeGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAuthMeApiV1DashboardAuthMeGetRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGet Get Faturamento Chart
-//
-// Corresponds with GET /api/v1/dashboard/faturamento/by-establishment (the `GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGet` operationId).
-func (c *Client) GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGet(ctx context.Context, params *GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -2313,21 +1547,6 @@ func (c *Client) MembershipsApiV1DashboardMembershipsGet(ctx context.Context, re
 	return c.Client.Do(req)
 }
 
-// GetOverviewApiV1DashboardOverviewGet Get Overview
-//
-// Corresponds with GET /api/v1/dashboard/overview (the `GetOverviewApiV1DashboardOverviewGet` operationId).
-func (c *Client) GetOverviewApiV1DashboardOverviewGet(ctx context.Context, params *GetOverviewApiV1DashboardOverviewGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetOverviewApiV1DashboardOverviewGetRequest(c.Server, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGet Read Serving Document
 //
 // Entrega o documento serving concedido: stream local ou envelope aws com URL assinada.
@@ -2335,21 +1554,6 @@ func (c *Client) GetOverviewApiV1DashboardOverviewGet(ctx context.Context, param
 // Corresponds with GET /api/v1/dashboard/serving/{dataset_name}/{document_name} (the `ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGet` operationId).
 func (c *Client) ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGet(ctx context.Context, datasetName string, documentName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetRequest(c.Server, datasetName, documentName)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ListTenantsApiV1DashboardTenantsGet List Tenants
-//
-// Corresponds with GET /api/v1/dashboard/tenants (the `ListTenantsApiV1DashboardTenantsGet` operationId).
-func (c *Client) ListTenantsApiV1DashboardTenantsGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListTenantsApiV1DashboardTenantsGetRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -2460,142 +1664,6 @@ func (c *Client) RegisterRawManifestApiV1EdgeRawManifestsPostWithBody(ctx contex
 // Corresponds with POST /api/v1/edge/raw-manifests (the `RegisterRawManifestApiV1EdgeRawManifestsPost` operationId).
 func (c *Client) RegisterRawManifestApiV1EdgeRawManifestsPost(ctx context.Context, body RegisterRawManifestApiV1EdgeRawManifestsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRegisterRawManifestApiV1EdgeRawManifestsPostRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// EnqueueApiV1ExtractionsEnqueuePostWithBody Enqueue
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /api/v1/extractions/enqueue (the `EnqueueApiV1ExtractionsEnqueuePost` operationId).
-func (c *Client) EnqueueApiV1ExtractionsEnqueuePostWithBody(ctx context.Context, params *EnqueueApiV1ExtractionsEnqueuePostParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewEnqueueApiV1ExtractionsEnqueuePostRequestWithBody(c.Server, params, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// EnqueueApiV1ExtractionsEnqueuePost Enqueue
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /api/v1/extractions/enqueue (the `EnqueueApiV1ExtractionsEnqueuePost` operationId).
-func (c *Client) EnqueueApiV1ExtractionsEnqueuePost(ctx context.Context, params *EnqueueApiV1ExtractionsEnqueuePostParams, body EnqueueApiV1ExtractionsEnqueuePostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewEnqueueApiV1ExtractionsEnqueuePostRequest(c.Server, params, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// RegisterJobApiV1JobsRegisterPostWithBody Register Job
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /api/v1/jobs/register (the `RegisterJobApiV1JobsRegisterPost` operationId).
-func (c *Client) RegisterJobApiV1JobsRegisterPostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRegisterJobApiV1JobsRegisterPostRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// RegisterJobApiV1JobsRegisterPost Register Job
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /api/v1/jobs/register (the `RegisterJobApiV1JobsRegisterPost` operationId).
-func (c *Client) RegisterJobApiV1JobsRegisterPost(ctx context.Context, body RegisterJobApiV1JobsRegisterPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRegisterJobApiV1JobsRegisterPostRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// MintUploadUrlApiV1JobsUploadUrlPostWithBody Mint Upload Url
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /api/v1/jobs/upload-url (the `MintUploadUrlApiV1JobsUploadUrlPost` operationId).
-func (c *Client) MintUploadUrlApiV1JobsUploadUrlPostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewMintUploadUrlApiV1JobsUploadUrlPostRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// MintUploadUrlApiV1JobsUploadUrlPost Mint Upload Url
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /api/v1/jobs/upload-url (the `MintUploadUrlApiV1JobsUploadUrlPost` operationId).
-func (c *Client) MintUploadUrlApiV1JobsUploadUrlPost(ctx context.Context, body MintUploadUrlApiV1JobsUploadUrlPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewMintUploadUrlApiV1JobsUploadUrlPostRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// FailJobApiV1JobsJobIdFailPostWithBody Fail Job
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /api/v1/jobs/{job_id}/fail (the `FailJobApiV1JobsJobIdFailPost` operationId).
-func (c *Client) FailJobApiV1JobsJobIdFailPostWithBody(ctx context.Context, jobId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewFailJobApiV1JobsJobIdFailPostRequestWithBody(c.Server, jobId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// FailJobApiV1JobsJobIdFailPost Fail Job
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /api/v1/jobs/{job_id}/fail (the `FailJobApiV1JobsJobIdFailPost` operationId).
-func (c *Client) FailJobApiV1JobsJobIdFailPost(ctx context.Context, jobId openapi_types.UUID, body FailJobApiV1JobsJobIdFailPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewFailJobApiV1JobsJobIdFailPostRequest(c.Server, jobId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2950,113 +2018,6 @@ func NewEnqueueRawJobsApiV1AdminRawJobsEnqueuePostRequestWithBody(server string,
 			}
 
 			req.Header.Set("x-admin-token", headerParam1)
-		}
-
-	}
-
-	return req, nil
-}
-
-// NewReapLeasesApiV1AdminReapLeasesPostRequest constructs an http.Request for the ReapLeasesApiV1AdminReapLeasesPost method
-func NewReapLeasesApiV1AdminReapLeasesPostRequest(server string, params *ReapLeasesApiV1AdminReapLeasesPostParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/admin/reap-leases")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-
-		if params.XAdminToken != nil {
-			var headerParam0 string
-
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-admin-token", *params.XAdminToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return nil, err
-			}
-
-			req.Header.Set("x-admin-token", headerParam0)
-		}
-
-	}
-
-	return req, nil
-}
-
-// NewGetAgentStatusApiV1AgentsStatusGetRequest constructs an http.Request for the GetAgentStatusApiV1AgentsStatusGet method
-func NewGetAgentStatusApiV1AgentsStatusGetRequest(server string, params *GetAgentStatusApiV1AgentsStatusGetParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/agents/status")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tenant_id", params.TenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-			return nil, err
-		} else {
-			for _, qp := range strings.Split(queryFrag, "&") {
-				rawQueryFragments = append(rawQueryFragments, qp)
-			}
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-
-		if params.XTenantId != nil {
-			var headerParam0 string
-
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "", Format: ""})
-			if err != nil {
-				return nil, err
-			}
-
-			req.Header.Set("X-Tenant-Id", headerParam0)
 		}
 
 	}
@@ -3581,211 +2542,6 @@ func NewReceiveStripeWebhookApiV1BillingWebhooksStripePostRequest(server string,
 	return req, nil
 }
 
-// NewCreateRequestApiV1DashboardAccessRequestsPostRequest calls the generic CreateRequestApiV1DashboardAccessRequestsPost builder with application/json body
-func NewCreateRequestApiV1DashboardAccessRequestsPostRequest(server string, body CreateRequestApiV1DashboardAccessRequestsPostJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateRequestApiV1DashboardAccessRequestsPostRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewCreateRequestApiV1DashboardAccessRequestsPostRequestWithBody constructs an http.Request for the CreateRequestApiV1DashboardAccessRequestsPost method, with any body, and a specified content type
-func NewCreateRequestApiV1DashboardAccessRequestsPostRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/dashboard/access-requests")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetRequest constructs an http.Request for the ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGet method
-func NewListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetRequest(server string) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/dashboard/access-requests/available-tenants")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewListMineApiV1DashboardAccessRequestsMineGetRequest constructs an http.Request for the ListMineApiV1DashboardAccessRequestsMineGet method
-func NewListMineApiV1DashboardAccessRequestsMineGetRequest(server string) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/dashboard/access-requests/mine")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewAgentsRunsApiV1DashboardAgentsRunsGetRequest constructs an http.Request for the AgentsRunsApiV1DashboardAgentsRunsGet method
-func NewAgentsRunsApiV1DashboardAgentsRunsGetRequest(server string, params *AgentsRunsApiV1DashboardAgentsRunsGetParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/dashboard/agents/runs")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-
-		if params.XTenantId != nil {
-			var headerParam0 string
-
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "", Format: ""})
-			if err != nil {
-				return nil, err
-			}
-
-			req.Header.Set("X-Tenant-Id", headerParam0)
-		}
-
-	}
-
-	return req, nil
-}
-
-// NewAgentsStatusApiV1DashboardAgentsStatusGetRequest constructs an http.Request for the AgentsStatusApiV1DashboardAgentsStatusGet method
-func NewAgentsStatusApiV1DashboardAgentsStatusGetRequest(server string, params *AgentsStatusApiV1DashboardAgentsStatusGetParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/dashboard/agents/status")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-
-		if params.XTenantId != nil {
-			var headerParam0 string
-
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "", Format: ""})
-			if err != nil {
-				return nil, err
-			}
-
-			req.Header.Set("X-Tenant-Id", headerParam0)
-		}
-
-	}
-
-	return req, nil
-}
-
 // NewAuthMeApiV1DashboardAuthMeGetRequest constructs an http.Request for the AuthMeApiV1DashboardAuthMeGet method
 func NewAuthMeApiV1DashboardAuthMeGetRequest(server string) (*http.Request, error) {
 	var err error
@@ -3808,75 +2564,6 @@ func NewAuthMeApiV1DashboardAuthMeGetRequest(server string) (*http.Request, erro
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewGetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetRequest constructs an http.Request for the GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGet method
-func NewGetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetRequest(server string, params *GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/dashboard/faturamento/by-establishment")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Months != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "months", *params.Months, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-
-		if params.XTenantId != nil {
-			var headerParam0 string
-
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "", Format: ""})
-			if err != nil {
-				return nil, err
-			}
-
-			req.Header.Set("X-Tenant-Id", headerParam0)
-		}
-
 	}
 
 	return req, nil
@@ -3909,48 +2596,6 @@ func NewMembershipsApiV1DashboardMembershipsGetRequest(server string) (*http.Req
 	return req, nil
 }
 
-// NewGetOverviewApiV1DashboardOverviewGetRequest constructs an http.Request for the GetOverviewApiV1DashboardOverviewGet method
-func NewGetOverviewApiV1DashboardOverviewGetRequest(server string, params *GetOverviewApiV1DashboardOverviewGetParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/dashboard/overview")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-
-		if params.XTenantId != nil {
-			var headerParam0 string
-
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant-Id", *params.XTenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "", Format: ""})
-			if err != nil {
-				return nil, err
-			}
-
-			req.Header.Set("X-Tenant-Id", headerParam0)
-		}
-
-	}
-
-	return req, nil
-}
-
 // NewReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetRequest constructs an http.Request for the ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGet method
 func NewReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetRequest(server string, datasetName string, documentName string) (*http.Request, error) {
 	var err error
@@ -3975,33 +2620,6 @@ func NewReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetReques
 	}
 
 	operationPath := fmt.Sprintf("/api/v1/dashboard/serving/%s/%s", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewListTenantsApiV1DashboardTenantsGetRequest constructs an http.Request for the ListTenantsApiV1DashboardTenantsGet method
-func NewListTenantsApiV1DashboardTenantsGetRequest(server string) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/dashboard/tenants")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -4179,188 +2797,6 @@ func NewRegisterRawManifestApiV1EdgeRawManifestsPostRequestWithBody(server strin
 	}
 
 	operationPath := fmt.Sprintf("/api/v1/edge/raw-manifests")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewEnqueueApiV1ExtractionsEnqueuePostRequest calls the generic EnqueueApiV1ExtractionsEnqueuePost builder with application/json body
-func NewEnqueueApiV1ExtractionsEnqueuePostRequest(server string, params *EnqueueApiV1ExtractionsEnqueuePostParams, body EnqueueApiV1ExtractionsEnqueuePostJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewEnqueueApiV1ExtractionsEnqueuePostRequestWithBody(server, params, "application/json", bodyReader)
-}
-
-// NewEnqueueApiV1ExtractionsEnqueuePostRequestWithBody constructs an http.Request for the EnqueueApiV1ExtractionsEnqueuePost method, with any body, and a specified content type
-func NewEnqueueApiV1ExtractionsEnqueuePostRequestWithBody(server string, params *EnqueueApiV1ExtractionsEnqueuePostParams, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/extractions/enqueue")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	if params != nil {
-
-		if params.XAdminToken != nil {
-			var headerParam0 string
-
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-admin-token", *params.XAdminToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return nil, err
-			}
-
-			req.Header.Set("x-admin-token", headerParam0)
-		}
-
-	}
-
-	return req, nil
-}
-
-// NewRegisterJobApiV1JobsRegisterPostRequest calls the generic RegisterJobApiV1JobsRegisterPost builder with application/json body
-func NewRegisterJobApiV1JobsRegisterPostRequest(server string, body RegisterJobApiV1JobsRegisterPostJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewRegisterJobApiV1JobsRegisterPostRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewRegisterJobApiV1JobsRegisterPostRequestWithBody constructs an http.Request for the RegisterJobApiV1JobsRegisterPost method, with any body, and a specified content type
-func NewRegisterJobApiV1JobsRegisterPostRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/jobs/register")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewMintUploadUrlApiV1JobsUploadUrlPostRequest calls the generic MintUploadUrlApiV1JobsUploadUrlPost builder with application/json body
-func NewMintUploadUrlApiV1JobsUploadUrlPostRequest(server string, body MintUploadUrlApiV1JobsUploadUrlPostJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewMintUploadUrlApiV1JobsUploadUrlPostRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewMintUploadUrlApiV1JobsUploadUrlPostRequestWithBody constructs an http.Request for the MintUploadUrlApiV1JobsUploadUrlPost method, with any body, and a specified content type
-func NewMintUploadUrlApiV1JobsUploadUrlPostRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/jobs/upload-url")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewFailJobApiV1JobsJobIdFailPostRequest calls the generic FailJobApiV1JobsJobIdFailPost builder with application/json body
-func NewFailJobApiV1JobsJobIdFailPostRequest(server string, jobId openapi_types.UUID, body FailJobApiV1JobsJobIdFailPostJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewFailJobApiV1JobsJobIdFailPostRequestWithBody(server, jobId, "application/json", bodyReader)
-}
-
-// NewFailJobApiV1JobsJobIdFailPostRequestWithBody constructs an http.Request for the FailJobApiV1JobsJobIdFailPost method, with any body, and a specified content type
-func NewFailJobApiV1JobsJobIdFailPostRequestWithBody(server string, jobId openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "job_id", jobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/jobs/%s/fail", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -4697,22 +3133,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/admin/raw-jobs/enqueue (the `EnqueueRawJobsApiV1AdminRawJobsEnqueuePost` operationId).
 	EnqueueRawJobsApiV1AdminRawJobsEnqueuePostWithResponse(ctx context.Context, params *EnqueueRawJobsApiV1AdminRawJobsEnqueuePostParams, body EnqueueRawJobsApiV1AdminRawJobsEnqueuePostJSONRequestBody, reqEditors ...RequestEditorFn) (*EnqueueRawJobsApiV1AdminRawJobsEnqueuePostResponse, error)
 
-	// ReapLeasesApiV1AdminReapLeasesPostWithResponse Reap Leases
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/admin/reap-leases (the `ReapLeasesApiV1AdminReapLeasesPost` operationId).
-	ReapLeasesApiV1AdminReapLeasesPostWithResponse(ctx context.Context, params *ReapLeasesApiV1AdminReapLeasesPostParams, reqEditors ...RequestEditorFn) (*ReapLeasesApiV1AdminReapLeasesPostResponse, error)
-
-	// GetAgentStatusApiV1AgentsStatusGetWithResponse Get Agent Status
-	//
-	// Retorna status agregado do agent do tenant.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /api/v1/agents/status (the `GetAgentStatusApiV1AgentsStatusGet` operationId).
-	GetAgentStatusApiV1AgentsStatusGetWithResponse(ctx context.Context, params *GetAgentStatusApiV1AgentsStatusGetParams, reqEditors ...RequestEditorFn) (*GetAgentStatusApiV1AgentsStatusGetResponse, error)
-
 	// GetAgentWhoamiApiV1AgentsWhoamiGetWithResponse Get Agent Whoami
 	//
 	// Retorna a identidade do cert mTLS; usado pelo smoke do `register`.
@@ -4864,48 +3284,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/billing/webhooks/stripe (the `ReceiveStripeWebhookApiV1BillingWebhooksStripePost` operationId).
 	ReceiveStripeWebhookApiV1BillingWebhooksStripePostWithResponse(ctx context.Context, params *ReceiveStripeWebhookApiV1BillingWebhooksStripePostParams, reqEditors ...RequestEditorFn) (*ReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse, error)
 
-	// CreateRequestApiV1DashboardAccessRequestsPostWithBodyWithResponse Create Request
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/dashboard/access-requests (the `CreateRequestApiV1DashboardAccessRequestsPost` operationId).
-	CreateRequestApiV1DashboardAccessRequestsPostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRequestApiV1DashboardAccessRequestsPostResponse, error)
-
-	// CreateRequestApiV1DashboardAccessRequestsPostWithResponse Create Request
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/dashboard/access-requests (the `CreateRequestApiV1DashboardAccessRequestsPost` operationId).
-	CreateRequestApiV1DashboardAccessRequestsPostWithResponse(ctx context.Context, body CreateRequestApiV1DashboardAccessRequestsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRequestApiV1DashboardAccessRequestsPostResponse, error)
-
-	// ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetWithResponse List Available Tenants
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /api/v1/dashboard/access-requests/available-tenants (the `ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGet` operationId).
-	ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetResponse, error)
-
-	// ListMineApiV1DashboardAccessRequestsMineGetWithResponse List Mine
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /api/v1/dashboard/access-requests/mine (the `ListMineApiV1DashboardAccessRequestsMineGet` operationId).
-	ListMineApiV1DashboardAccessRequestsMineGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMineApiV1DashboardAccessRequestsMineGetResponse, error)
-
-	// AgentsRunsApiV1DashboardAgentsRunsGetWithResponse Agents Runs
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /api/v1/dashboard/agents/runs (the `AgentsRunsApiV1DashboardAgentsRunsGet` operationId).
-	AgentsRunsApiV1DashboardAgentsRunsGetWithResponse(ctx context.Context, params *AgentsRunsApiV1DashboardAgentsRunsGetParams, reqEditors ...RequestEditorFn) (*AgentsRunsApiV1DashboardAgentsRunsGetResponse, error)
-
-	// AgentsStatusApiV1DashboardAgentsStatusGetWithResponse Agents Status
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /api/v1/dashboard/agents/status (the `AgentsStatusApiV1DashboardAgentsStatusGet` operationId).
-	AgentsStatusApiV1DashboardAgentsStatusGetWithResponse(ctx context.Context, params *AgentsStatusApiV1DashboardAgentsStatusGetParams, reqEditors ...RequestEditorFn) (*AgentsStatusApiV1DashboardAgentsStatusGetResponse, error)
-
 	// AuthMeApiV1DashboardAuthMeGetWithResponse Auth Me
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -4913,26 +3291,12 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/dashboard/auth/me (the `AuthMeApiV1DashboardAuthMeGet` operationId).
 	AuthMeApiV1DashboardAuthMeGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*AuthMeApiV1DashboardAuthMeGetResponse, error)
 
-	// GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetWithResponse Get Faturamento Chart
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /api/v1/dashboard/faturamento/by-establishment (the `GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGet` operationId).
-	GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetWithResponse(ctx context.Context, params *GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetParams, reqEditors ...RequestEditorFn) (*GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetResponse, error)
-
 	// MembershipsApiV1DashboardMembershipsGetWithResponse Memberships
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/dashboard/memberships (the `MembershipsApiV1DashboardMembershipsGet` operationId).
 	MembershipsApiV1DashboardMembershipsGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*MembershipsApiV1DashboardMembershipsGetResponse, error)
-
-	// GetOverviewApiV1DashboardOverviewGetWithResponse Get Overview
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /api/v1/dashboard/overview (the `GetOverviewApiV1DashboardOverviewGet` operationId).
-	GetOverviewApiV1DashboardOverviewGetWithResponse(ctx context.Context, params *GetOverviewApiV1DashboardOverviewGetParams, reqEditors ...RequestEditorFn) (*GetOverviewApiV1DashboardOverviewGetResponse, error)
 
 	// ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetWithResponse Read Serving Document
 	//
@@ -4942,13 +3306,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/dashboard/serving/{dataset_name}/{document_name} (the `ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGet` operationId).
 	ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetWithResponse(ctx context.Context, datasetName string, documentName string, reqEditors ...RequestEditorFn) (*ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse, error)
-
-	// ListTenantsApiV1DashboardTenantsGetWithResponse List Tenants
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /api/v1/dashboard/tenants (the `ListTenantsApiV1DashboardTenantsGet` operationId).
-	ListTenantsApiV1DashboardTenantsGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListTenantsApiV1DashboardTenantsGetResponse, error)
 
 	// NextJobApiV1EdgeJobsNextGetWithResponse Next Job
 	//
@@ -5003,62 +3360,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/edge/raw-manifests (the `RegisterRawManifestApiV1EdgeRawManifestsPost` operationId).
 	RegisterRawManifestApiV1EdgeRawManifestsPostWithResponse(ctx context.Context, body RegisterRawManifestApiV1EdgeRawManifestsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterRawManifestApiV1EdgeRawManifestsPostResponse, error)
-
-	// EnqueueApiV1ExtractionsEnqueuePostWithBodyWithResponse Enqueue
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/extractions/enqueue (the `EnqueueApiV1ExtractionsEnqueuePost` operationId).
-	EnqueueApiV1ExtractionsEnqueuePostWithBodyWithResponse(ctx context.Context, params *EnqueueApiV1ExtractionsEnqueuePostParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EnqueueApiV1ExtractionsEnqueuePostResponse, error)
-
-	// EnqueueApiV1ExtractionsEnqueuePostWithResponse Enqueue
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/extractions/enqueue (the `EnqueueApiV1ExtractionsEnqueuePost` operationId).
-	EnqueueApiV1ExtractionsEnqueuePostWithResponse(ctx context.Context, params *EnqueueApiV1ExtractionsEnqueuePostParams, body EnqueueApiV1ExtractionsEnqueuePostJSONRequestBody, reqEditors ...RequestEditorFn) (*EnqueueApiV1ExtractionsEnqueuePostResponse, error)
-
-	// RegisterJobApiV1JobsRegisterPostWithBodyWithResponse Register Job
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/jobs/register (the `RegisterJobApiV1JobsRegisterPost` operationId).
-	RegisterJobApiV1JobsRegisterPostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterJobApiV1JobsRegisterPostResponse, error)
-
-	// RegisterJobApiV1JobsRegisterPostWithResponse Register Job
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/jobs/register (the `RegisterJobApiV1JobsRegisterPost` operationId).
-	RegisterJobApiV1JobsRegisterPostWithResponse(ctx context.Context, body RegisterJobApiV1JobsRegisterPostJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterJobApiV1JobsRegisterPostResponse, error)
-
-	// MintUploadUrlApiV1JobsUploadUrlPostWithBodyWithResponse Mint Upload Url
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/jobs/upload-url (the `MintUploadUrlApiV1JobsUploadUrlPost` operationId).
-	MintUploadUrlApiV1JobsUploadUrlPostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MintUploadUrlApiV1JobsUploadUrlPostResponse, error)
-
-	// MintUploadUrlApiV1JobsUploadUrlPostWithResponse Mint Upload Url
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/jobs/upload-url (the `MintUploadUrlApiV1JobsUploadUrlPost` operationId).
-	MintUploadUrlApiV1JobsUploadUrlPostWithResponse(ctx context.Context, body MintUploadUrlApiV1JobsUploadUrlPostJSONRequestBody, reqEditors ...RequestEditorFn) (*MintUploadUrlApiV1JobsUploadUrlPostResponse, error)
-
-	// FailJobApiV1JobsJobIdFailPostWithBodyWithResponse Fail Job
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/jobs/{job_id}/fail (the `FailJobApiV1JobsJobIdFailPost` operationId).
-	FailJobApiV1JobsJobIdFailPostWithBodyWithResponse(ctx context.Context, jobId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FailJobApiV1JobsJobIdFailPostResponse, error)
-
-	// FailJobApiV1JobsJobIdFailPostWithResponse Fail Job
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/jobs/{job_id}/fail (the `FailJobApiV1JobsJobIdFailPost` operationId).
-	FailJobApiV1JobsJobIdFailPostWithResponse(ctx context.Context, jobId openapi_types.UUID, body FailJobApiV1JobsJobIdFailPostJSONRequestBody, reqEditors ...RequestEditorFn) (*FailJobApiV1JobsJobIdFailPostResponse, error)
 
 	// CreateLeadApiV1PublicLeadsPostWithBodyWithResponse Create Lead
 	//
@@ -5282,102 +3583,6 @@ func (r EnqueueRawJobsApiV1AdminRawJobsEnqueuePostResponse) ContentType() string
 	return ""
 }
 
-type ReapLeasesApiV1AdminReapLeasesPostResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *map[string]interface{}
-	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ReapLeasesApiV1AdminReapLeasesPostResponse) GetJSON200() *map[string]interface{} {
-	return r.JSON200
-}
-
-// GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r ReapLeasesApiV1AdminReapLeasesPostResponse) GetJSON422() *HTTPValidationError {
-	return r.JSON422
-}
-
-// GetBody returns the raw response body bytes
-func (r ReapLeasesApiV1AdminReapLeasesPostResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ReapLeasesApiV1AdminReapLeasesPostResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ReapLeasesApiV1AdminReapLeasesPostResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ReapLeasesApiV1AdminReapLeasesPostResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type GetAgentStatusApiV1AgentsStatusGetResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *CentralApiRoutesAgentsAgentStatusResponse
-	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetAgentStatusApiV1AgentsStatusGetResponse) GetJSON200() *CentralApiRoutesAgentsAgentStatusResponse {
-	return r.JSON200
-}
-
-// GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r GetAgentStatusApiV1AgentsStatusGetResponse) GetJSON422() *HTTPValidationError {
-	return r.JSON422
-}
-
-// GetBody returns the raw response body bytes
-func (r GetAgentStatusApiV1AgentsStatusGetResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r GetAgentStatusApiV1AgentsStatusGetResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetAgentStatusApiV1AgentsStatusGetResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetAgentStatusApiV1AgentsStatusGetResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type GetAgentWhoamiApiV1AgentsWhoamiGetResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -5594,13 +3799,13 @@ type CreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostResponse s
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *CentralApiRoutesTenantsTenantOut
+	JSON201 *TenantOut
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r CreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostResponse) GetJSON201() *CentralApiRoutesTenantsTenantOut {
+func (r CreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostResponse) GetJSON201() *TenantOut {
 	return r.JSON201
 }
 
@@ -5878,241 +4083,15 @@ func (r ReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse) ContentType(
 	return ""
 }
 
-type CreateRequestApiV1DashboardAccessRequestsPostResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *AccessRequestCreated
-	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r CreateRequestApiV1DashboardAccessRequestsPostResponse) GetJSON201() *AccessRequestCreated {
-	return r.JSON201
-}
-
-// GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r CreateRequestApiV1DashboardAccessRequestsPostResponse) GetJSON422() *HTTPValidationError {
-	return r.JSON422
-}
-
-// GetBody returns the raw response body bytes
-func (r CreateRequestApiV1DashboardAccessRequestsPostResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateRequestApiV1DashboardAccessRequestsPostResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateRequestApiV1DashboardAccessRequestsPostResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r CreateRequestApiV1DashboardAccessRequestsPostResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]CentralApiRoutesAccessRequestsTenantOut
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetResponse) GetJSON200() *[]CentralApiRoutesAccessRequestsTenantOut {
-	return r.JSON200
-}
-
-// GetBody returns the raw response body bytes
-func (r ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ListMineApiV1DashboardAccessRequestsMineGetResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]AccessRequestOut
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListMineApiV1DashboardAccessRequestsMineGetResponse) GetJSON200() *[]AccessRequestOut {
-	return r.JSON200
-}
-
-// GetBody returns the raw response body bytes
-func (r ListMineApiV1DashboardAccessRequestsMineGetResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListMineApiV1DashboardAccessRequestsMineGetResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListMineApiV1DashboardAccessRequestsMineGetResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListMineApiV1DashboardAccessRequestsMineGetResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type AgentsRunsApiV1DashboardAgentsRunsGetResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *AgentRunsResponse
-	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r AgentsRunsApiV1DashboardAgentsRunsGetResponse) GetJSON200() *AgentRunsResponse {
-	return r.JSON200
-}
-
-// GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r AgentsRunsApiV1DashboardAgentsRunsGetResponse) GetJSON422() *HTTPValidationError {
-	return r.JSON422
-}
-
-// GetBody returns the raw response body bytes
-func (r AgentsRunsApiV1DashboardAgentsRunsGetResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r AgentsRunsApiV1DashboardAgentsRunsGetResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r AgentsRunsApiV1DashboardAgentsRunsGetResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r AgentsRunsApiV1DashboardAgentsRunsGetResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type AgentsStatusApiV1DashboardAgentsStatusGetResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *CentralApiRoutesDashboardAgentStatusResponse
-	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r AgentsStatusApiV1DashboardAgentsStatusGetResponse) GetJSON200() *CentralApiRoutesDashboardAgentStatusResponse {
-	return r.JSON200
-}
-
-// GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r AgentsStatusApiV1DashboardAgentsStatusGetResponse) GetJSON422() *HTTPValidationError {
-	return r.JSON422
-}
-
-// GetBody returns the raw response body bytes
-func (r AgentsStatusApiV1DashboardAgentsStatusGetResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r AgentsStatusApiV1DashboardAgentsStatusGetResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r AgentsStatusApiV1DashboardAgentsStatusGetResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r AgentsStatusApiV1DashboardAgentsStatusGetResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type AuthMeApiV1DashboardAuthMeGetResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *AuthMeApiV1DashboardAuthMeGet200JSONResponseBody
+	JSON200 *AwsMeResponse
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r AuthMeApiV1DashboardAuthMeGetResponse) GetJSON200() *AuthMeApiV1DashboardAuthMeGet200JSONResponseBody {
+func (r AuthMeApiV1DashboardAuthMeGetResponse) GetJSON200() *AwsMeResponse {
 	return r.JSON200
 }
 
@@ -6139,54 +4118,6 @@ func (r AuthMeApiV1DashboardAuthMeGetResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AuthMeApiV1DashboardAuthMeGetResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *FaturamentoResponse
-	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetResponse) GetJSON200() *FaturamentoResponse {
-	return r.JSON200
-}
-
-// GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetResponse) GetJSON422() *HTTPValidationError {
-	return r.JSON422
-}
-
-// GetBody returns the raw response body bytes
-func (r GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6228,54 +4159,6 @@ func (r MembershipsApiV1DashboardMembershipsGetResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r MembershipsApiV1DashboardMembershipsGetResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type GetOverviewApiV1DashboardOverviewGetResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *OverviewResponse
-	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetOverviewApiV1DashboardOverviewGetResponse) GetJSON200() *OverviewResponse {
-	return r.JSON200
-}
-
-// GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r GetOverviewApiV1DashboardOverviewGetResponse) GetJSON422() *HTTPValidationError {
-	return r.JSON422
-}
-
-// GetBody returns the raw response body bytes
-func (r GetOverviewApiV1DashboardOverviewGetResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r GetOverviewApiV1DashboardOverviewGetResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetOverviewApiV1DashboardOverviewGetResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetOverviewApiV1DashboardOverviewGetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6324,47 +4207,6 @@ func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetRespon
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ListTenantsApiV1DashboardTenantsGetResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]TenantResponse
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListTenantsApiV1DashboardTenantsGetResponse) GetJSON200() *[]TenantResponse {
-	return r.JSON200
-}
-
-// GetBody returns the raw response body bytes
-func (r ListTenantsApiV1DashboardTenantsGetResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListTenantsApiV1DashboardTenantsGetResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListTenantsApiV1DashboardTenantsGetResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListTenantsApiV1DashboardTenantsGetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6557,198 +4399,6 @@ func (r RegisterRawManifestApiV1EdgeRawManifestsPostResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RegisterRawManifestApiV1EdgeRawManifestsPostResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type EnqueueApiV1ExtractionsEnqueuePostResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *EnqueueResponse
-	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r EnqueueApiV1ExtractionsEnqueuePostResponse) GetJSON201() *EnqueueResponse {
-	return r.JSON201
-}
-
-// GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r EnqueueApiV1ExtractionsEnqueuePostResponse) GetJSON422() *HTTPValidationError {
-	return r.JSON422
-}
-
-// GetBody returns the raw response body bytes
-func (r EnqueueApiV1ExtractionsEnqueuePostResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r EnqueueApiV1ExtractionsEnqueuePostResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r EnqueueApiV1ExtractionsEnqueuePostResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r EnqueueApiV1ExtractionsEnqueuePostResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type RegisterJobApiV1JobsRegisterPostResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *map[string]interface{}
-	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r RegisterJobApiV1JobsRegisterPostResponse) GetJSON200() *map[string]interface{} {
-	return r.JSON200
-}
-
-// GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r RegisterJobApiV1JobsRegisterPostResponse) GetJSON422() *HTTPValidationError {
-	return r.JSON422
-}
-
-// GetBody returns the raw response body bytes
-func (r RegisterJobApiV1JobsRegisterPostResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r RegisterJobApiV1JobsRegisterPostResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r RegisterJobApiV1JobsRegisterPostResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r RegisterJobApiV1JobsRegisterPostResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type MintUploadUrlApiV1JobsUploadUrlPostResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *UploadUrlResponse
-	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r MintUploadUrlApiV1JobsUploadUrlPostResponse) GetJSON201() *UploadUrlResponse {
-	return r.JSON201
-}
-
-// GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r MintUploadUrlApiV1JobsUploadUrlPostResponse) GetJSON422() *HTTPValidationError {
-	return r.JSON422
-}
-
-// GetBody returns the raw response body bytes
-func (r MintUploadUrlApiV1JobsUploadUrlPostResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r MintUploadUrlApiV1JobsUploadUrlPostResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r MintUploadUrlApiV1JobsUploadUrlPostResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r MintUploadUrlApiV1JobsUploadUrlPostResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type FailJobApiV1JobsJobIdFailPostResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *map[string]interface{}
-	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r FailJobApiV1JobsJobIdFailPostResponse) GetJSON200() *map[string]interface{} {
-	return r.JSON200
-}
-
-// GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r FailJobApiV1JobsJobIdFailPostResponse) GetJSON422() *HTTPValidationError {
-	return r.JSON422
-}
-
-// GetBody returns the raw response body bytes
-func (r FailJobApiV1JobsJobIdFailPostResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r FailJobApiV1JobsJobIdFailPostResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r FailJobApiV1JobsJobIdFailPostResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r FailJobApiV1JobsJobIdFailPostResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -7118,34 +4768,6 @@ func (c *ClientWithResponses) EnqueueRawJobsApiV1AdminRawJobsEnqueuePostWithResp
 	return ParseEnqueueRawJobsApiV1AdminRawJobsEnqueuePostResponse(rsp)
 }
 
-// ReapLeasesApiV1AdminReapLeasesPostWithResponse Reap Leases
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/admin/reap-leases (the `ReapLeasesApiV1AdminReapLeasesPost` operationId).
-func (c *ClientWithResponses) ReapLeasesApiV1AdminReapLeasesPostWithResponse(ctx context.Context, params *ReapLeasesApiV1AdminReapLeasesPostParams, reqEditors ...RequestEditorFn) (*ReapLeasesApiV1AdminReapLeasesPostResponse, error) {
-	rsp, err := c.ReapLeasesApiV1AdminReapLeasesPost(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseReapLeasesApiV1AdminReapLeasesPostResponse(rsp)
-}
-
-// GetAgentStatusApiV1AgentsStatusGetWithResponse Get Agent Status
-//
-// Retorna status agregado do agent do tenant.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /api/v1/agents/status (the `GetAgentStatusApiV1AgentsStatusGet` operationId).
-func (c *ClientWithResponses) GetAgentStatusApiV1AgentsStatusGetWithResponse(ctx context.Context, params *GetAgentStatusApiV1AgentsStatusGetParams, reqEditors ...RequestEditorFn) (*GetAgentStatusApiV1AgentsStatusGetResponse, error) {
-	rsp, err := c.GetAgentStatusApiV1AgentsStatusGet(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetAgentStatusApiV1AgentsStatusGetResponse(rsp)
-}
-
 // GetAgentWhoamiApiV1AgentsWhoamiGetWithResponse Get Agent Whoami
 //
 // Retorna a identidade do cert mTLS; usado pelo smoke do `register`.
@@ -7399,84 +5021,6 @@ func (c *ClientWithResponses) ReceiveStripeWebhookApiV1BillingWebhooksStripePost
 	return ParseReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse(rsp)
 }
 
-// CreateRequestApiV1DashboardAccessRequestsPostWithBodyWithResponse Create Request
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/dashboard/access-requests (the `CreateRequestApiV1DashboardAccessRequestsPost` operationId).
-func (c *ClientWithResponses) CreateRequestApiV1DashboardAccessRequestsPostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRequestApiV1DashboardAccessRequestsPostResponse, error) {
-	rsp, err := c.CreateRequestApiV1DashboardAccessRequestsPostWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateRequestApiV1DashboardAccessRequestsPostResponse(rsp)
-}
-
-// CreateRequestApiV1DashboardAccessRequestsPostWithResponse Create Request
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/dashboard/access-requests (the `CreateRequestApiV1DashboardAccessRequestsPost` operationId).
-func (c *ClientWithResponses) CreateRequestApiV1DashboardAccessRequestsPostWithResponse(ctx context.Context, body CreateRequestApiV1DashboardAccessRequestsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRequestApiV1DashboardAccessRequestsPostResponse, error) {
-	rsp, err := c.CreateRequestApiV1DashboardAccessRequestsPost(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateRequestApiV1DashboardAccessRequestsPostResponse(rsp)
-}
-
-// ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetWithResponse List Available Tenants
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /api/v1/dashboard/access-requests/available-tenants (the `ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGet` operationId).
-func (c *ClientWithResponses) ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetResponse, error) {
-	rsp, err := c.ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGet(ctx, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetResponse(rsp)
-}
-
-// ListMineApiV1DashboardAccessRequestsMineGetWithResponse List Mine
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /api/v1/dashboard/access-requests/mine (the `ListMineApiV1DashboardAccessRequestsMineGet` operationId).
-func (c *ClientWithResponses) ListMineApiV1DashboardAccessRequestsMineGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMineApiV1DashboardAccessRequestsMineGetResponse, error) {
-	rsp, err := c.ListMineApiV1DashboardAccessRequestsMineGet(ctx, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListMineApiV1DashboardAccessRequestsMineGetResponse(rsp)
-}
-
-// AgentsRunsApiV1DashboardAgentsRunsGetWithResponse Agents Runs
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /api/v1/dashboard/agents/runs (the `AgentsRunsApiV1DashboardAgentsRunsGet` operationId).
-func (c *ClientWithResponses) AgentsRunsApiV1DashboardAgentsRunsGetWithResponse(ctx context.Context, params *AgentsRunsApiV1DashboardAgentsRunsGetParams, reqEditors ...RequestEditorFn) (*AgentsRunsApiV1DashboardAgentsRunsGetResponse, error) {
-	rsp, err := c.AgentsRunsApiV1DashboardAgentsRunsGet(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAgentsRunsApiV1DashboardAgentsRunsGetResponse(rsp)
-}
-
-// AgentsStatusApiV1DashboardAgentsStatusGetWithResponse Agents Status
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /api/v1/dashboard/agents/status (the `AgentsStatusApiV1DashboardAgentsStatusGet` operationId).
-func (c *ClientWithResponses) AgentsStatusApiV1DashboardAgentsStatusGetWithResponse(ctx context.Context, params *AgentsStatusApiV1DashboardAgentsStatusGetParams, reqEditors ...RequestEditorFn) (*AgentsStatusApiV1DashboardAgentsStatusGetResponse, error) {
-	rsp, err := c.AgentsStatusApiV1DashboardAgentsStatusGet(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAgentsStatusApiV1DashboardAgentsStatusGetResponse(rsp)
-}
-
 // AuthMeApiV1DashboardAuthMeGetWithResponse Auth Me
 //
 // Returns a wrapper object for the known response body format(s).
@@ -7488,19 +5032,6 @@ func (c *ClientWithResponses) AuthMeApiV1DashboardAuthMeGetWithResponse(ctx cont
 		return nil, err
 	}
 	return ParseAuthMeApiV1DashboardAuthMeGetResponse(rsp)
-}
-
-// GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetWithResponse Get Faturamento Chart
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /api/v1/dashboard/faturamento/by-establishment (the `GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGet` operationId).
-func (c *ClientWithResponses) GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetWithResponse(ctx context.Context, params *GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetParams, reqEditors ...RequestEditorFn) (*GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetResponse, error) {
-	rsp, err := c.GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGet(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetResponse(rsp)
 }
 
 // MembershipsApiV1DashboardMembershipsGetWithResponse Memberships
@@ -7516,19 +5047,6 @@ func (c *ClientWithResponses) MembershipsApiV1DashboardMembershipsGetWithRespons
 	return ParseMembershipsApiV1DashboardMembershipsGetResponse(rsp)
 }
 
-// GetOverviewApiV1DashboardOverviewGetWithResponse Get Overview
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /api/v1/dashboard/overview (the `GetOverviewApiV1DashboardOverviewGet` operationId).
-func (c *ClientWithResponses) GetOverviewApiV1DashboardOverviewGetWithResponse(ctx context.Context, params *GetOverviewApiV1DashboardOverviewGetParams, reqEditors ...RequestEditorFn) (*GetOverviewApiV1DashboardOverviewGetResponse, error) {
-	rsp, err := c.GetOverviewApiV1DashboardOverviewGet(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetOverviewApiV1DashboardOverviewGetResponse(rsp)
-}
-
 // ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetWithResponse Read Serving Document
 //
 // Entrega o documento serving concedido: stream local ou envelope aws com URL assinada.
@@ -7542,19 +5060,6 @@ func (c *ClientWithResponses) ReadServingDocumentApiV1DashboardServingDatasetNam
 		return nil, err
 	}
 	return ParseReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse(rsp)
-}
-
-// ListTenantsApiV1DashboardTenantsGetWithResponse List Tenants
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /api/v1/dashboard/tenants (the `ListTenantsApiV1DashboardTenantsGet` operationId).
-func (c *ClientWithResponses) ListTenantsApiV1DashboardTenantsGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListTenantsApiV1DashboardTenantsGetResponse, error) {
-	rsp, err := c.ListTenantsApiV1DashboardTenantsGet(ctx, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListTenantsApiV1DashboardTenantsGetResponse(rsp)
 }
 
 // NextJobApiV1EdgeJobsNextGetWithResponse Next Job
@@ -7645,110 +5150,6 @@ func (c *ClientWithResponses) RegisterRawManifestApiV1EdgeRawManifestsPostWithRe
 		return nil, err
 	}
 	return ParseRegisterRawManifestApiV1EdgeRawManifestsPostResponse(rsp)
-}
-
-// EnqueueApiV1ExtractionsEnqueuePostWithBodyWithResponse Enqueue
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/extractions/enqueue (the `EnqueueApiV1ExtractionsEnqueuePost` operationId).
-func (c *ClientWithResponses) EnqueueApiV1ExtractionsEnqueuePostWithBodyWithResponse(ctx context.Context, params *EnqueueApiV1ExtractionsEnqueuePostParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EnqueueApiV1ExtractionsEnqueuePostResponse, error) {
-	rsp, err := c.EnqueueApiV1ExtractionsEnqueuePostWithBody(ctx, params, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseEnqueueApiV1ExtractionsEnqueuePostResponse(rsp)
-}
-
-// EnqueueApiV1ExtractionsEnqueuePostWithResponse Enqueue
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/extractions/enqueue (the `EnqueueApiV1ExtractionsEnqueuePost` operationId).
-func (c *ClientWithResponses) EnqueueApiV1ExtractionsEnqueuePostWithResponse(ctx context.Context, params *EnqueueApiV1ExtractionsEnqueuePostParams, body EnqueueApiV1ExtractionsEnqueuePostJSONRequestBody, reqEditors ...RequestEditorFn) (*EnqueueApiV1ExtractionsEnqueuePostResponse, error) {
-	rsp, err := c.EnqueueApiV1ExtractionsEnqueuePost(ctx, params, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseEnqueueApiV1ExtractionsEnqueuePostResponse(rsp)
-}
-
-// RegisterJobApiV1JobsRegisterPostWithBodyWithResponse Register Job
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/jobs/register (the `RegisterJobApiV1JobsRegisterPost` operationId).
-func (c *ClientWithResponses) RegisterJobApiV1JobsRegisterPostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterJobApiV1JobsRegisterPostResponse, error) {
-	rsp, err := c.RegisterJobApiV1JobsRegisterPostWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseRegisterJobApiV1JobsRegisterPostResponse(rsp)
-}
-
-// RegisterJobApiV1JobsRegisterPostWithResponse Register Job
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/jobs/register (the `RegisterJobApiV1JobsRegisterPost` operationId).
-func (c *ClientWithResponses) RegisterJobApiV1JobsRegisterPostWithResponse(ctx context.Context, body RegisterJobApiV1JobsRegisterPostJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterJobApiV1JobsRegisterPostResponse, error) {
-	rsp, err := c.RegisterJobApiV1JobsRegisterPost(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseRegisterJobApiV1JobsRegisterPostResponse(rsp)
-}
-
-// MintUploadUrlApiV1JobsUploadUrlPostWithBodyWithResponse Mint Upload Url
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/jobs/upload-url (the `MintUploadUrlApiV1JobsUploadUrlPost` operationId).
-func (c *ClientWithResponses) MintUploadUrlApiV1JobsUploadUrlPostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MintUploadUrlApiV1JobsUploadUrlPostResponse, error) {
-	rsp, err := c.MintUploadUrlApiV1JobsUploadUrlPostWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseMintUploadUrlApiV1JobsUploadUrlPostResponse(rsp)
-}
-
-// MintUploadUrlApiV1JobsUploadUrlPostWithResponse Mint Upload Url
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/jobs/upload-url (the `MintUploadUrlApiV1JobsUploadUrlPost` operationId).
-func (c *ClientWithResponses) MintUploadUrlApiV1JobsUploadUrlPostWithResponse(ctx context.Context, body MintUploadUrlApiV1JobsUploadUrlPostJSONRequestBody, reqEditors ...RequestEditorFn) (*MintUploadUrlApiV1JobsUploadUrlPostResponse, error) {
-	rsp, err := c.MintUploadUrlApiV1JobsUploadUrlPost(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseMintUploadUrlApiV1JobsUploadUrlPostResponse(rsp)
-}
-
-// FailJobApiV1JobsJobIdFailPostWithBodyWithResponse Fail Job
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/jobs/{job_id}/fail (the `FailJobApiV1JobsJobIdFailPost` operationId).
-func (c *ClientWithResponses) FailJobApiV1JobsJobIdFailPostWithBodyWithResponse(ctx context.Context, jobId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FailJobApiV1JobsJobIdFailPostResponse, error) {
-	rsp, err := c.FailJobApiV1JobsJobIdFailPostWithBody(ctx, jobId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseFailJobApiV1JobsJobIdFailPostResponse(rsp)
-}
-
-// FailJobApiV1JobsJobIdFailPostWithResponse Fail Job
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/jobs/{job_id}/fail (the `FailJobApiV1JobsJobIdFailPost` operationId).
-func (c *ClientWithResponses) FailJobApiV1JobsJobIdFailPostWithResponse(ctx context.Context, jobId openapi_types.UUID, body FailJobApiV1JobsJobIdFailPostJSONRequestBody, reqEditors ...RequestEditorFn) (*FailJobApiV1JobsJobIdFailPostResponse, error) {
-	rsp, err := c.FailJobApiV1JobsJobIdFailPost(ctx, jobId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseFailJobApiV1JobsJobIdFailPostResponse(rsp)
 }
 
 // CreateLeadApiV1PublicLeadsPostWithBodyWithResponse Create Lead
@@ -7993,72 +5394,6 @@ func ParseEnqueueRawJobsApiV1AdminRawJobsEnqueuePostResponse(rsp *http.Response)
 	return response, nil
 }
 
-// ParseReapLeasesApiV1AdminReapLeasesPostResponse parses an HTTP response from a ReapLeasesApiV1AdminReapLeasesPostWithResponse call
-func ParseReapLeasesApiV1AdminReapLeasesPostResponse(rsp *http.Response) (*ReapLeasesApiV1AdminReapLeasesPostResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ReapLeasesApiV1AdminReapLeasesPostResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest map[string]interface{}
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON422 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseGetAgentStatusApiV1AgentsStatusGetResponse parses an HTTP response from a GetAgentStatusApiV1AgentsStatusGetWithResponse call
-func ParseGetAgentStatusApiV1AgentsStatusGetResponse(rsp *http.Response) (*GetAgentStatusApiV1AgentsStatusGetResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetAgentStatusApiV1AgentsStatusGetResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest CentralApiRoutesAgentsAgentStatusResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON422 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseGetAgentWhoamiApiV1AgentsWhoamiGetResponse parses an HTTP response from a GetAgentWhoamiApiV1AgentsWhoamiGetWithResponse call
 func ParseGetAgentWhoamiApiV1AgentsWhoamiGetResponse(rsp *http.Response) (*GetAgentWhoamiApiV1AgentsWhoamiGetResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -8208,7 +5543,7 @@ func ParseCreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostRespo
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest CentralApiRoutesTenantsTenantOut
+		var dest TenantOut
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -8391,157 +5726,6 @@ func ParseReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse(rsp *http.R
 	return response, nil
 }
 
-// ParseCreateRequestApiV1DashboardAccessRequestsPostResponse parses an HTTP response from a CreateRequestApiV1DashboardAccessRequestsPostWithResponse call
-func ParseCreateRequestApiV1DashboardAccessRequestsPostResponse(rsp *http.Response) (*CreateRequestApiV1DashboardAccessRequestsPostResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateRequestApiV1DashboardAccessRequestsPostResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest AccessRequestCreated
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON422 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetResponse parses an HTTP response from a ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetWithResponse call
-func ParseListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetResponse(rsp *http.Response) (*ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListAvailableTenantsApiV1DashboardAccessRequestsAvailableTenantsGetResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []CentralApiRoutesAccessRequestsTenantOut
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseListMineApiV1DashboardAccessRequestsMineGetResponse parses an HTTP response from a ListMineApiV1DashboardAccessRequestsMineGetWithResponse call
-func ParseListMineApiV1DashboardAccessRequestsMineGetResponse(rsp *http.Response) (*ListMineApiV1DashboardAccessRequestsMineGetResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListMineApiV1DashboardAccessRequestsMineGetResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []AccessRequestOut
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseAgentsRunsApiV1DashboardAgentsRunsGetResponse parses an HTTP response from a AgentsRunsApiV1DashboardAgentsRunsGetWithResponse call
-func ParseAgentsRunsApiV1DashboardAgentsRunsGetResponse(rsp *http.Response) (*AgentsRunsApiV1DashboardAgentsRunsGetResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &AgentsRunsApiV1DashboardAgentsRunsGetResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest AgentRunsResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON422 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseAgentsStatusApiV1DashboardAgentsStatusGetResponse parses an HTTP response from a AgentsStatusApiV1DashboardAgentsStatusGetWithResponse call
-func ParseAgentsStatusApiV1DashboardAgentsStatusGetResponse(rsp *http.Response) (*AgentsStatusApiV1DashboardAgentsStatusGetResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &AgentsStatusApiV1DashboardAgentsStatusGetResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest CentralApiRoutesDashboardAgentStatusResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON422 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseAuthMeApiV1DashboardAuthMeGetResponse parses an HTTP response from a AuthMeApiV1DashboardAuthMeGetWithResponse call
 func ParseAuthMeApiV1DashboardAuthMeGetResponse(rsp *http.Response) (*AuthMeApiV1DashboardAuthMeGetResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -8557,44 +5741,11 @@ func ParseAuthMeApiV1DashboardAuthMeGetResponse(rsp *http.Response) (*AuthMeApiV
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest AuthMeApiV1DashboardAuthMeGet200JSONResponseBody
+		var dest AwsMeResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseGetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetResponse parses an HTTP response from a GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetWithResponse call
-func ParseGetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetResponse(rsp *http.Response) (*GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetFaturamentoChartApiV1DashboardFaturamentoByEstablishmentGetResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest FaturamentoResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON422 = &dest
 
 	}
 
@@ -8621,39 +5772,6 @@ func ParseMembershipsApiV1DashboardMembershipsGetResponse(rsp *http.Response) (*
 			return nil, err
 		}
 		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseGetOverviewApiV1DashboardOverviewGetResponse parses an HTTP response from a GetOverviewApiV1DashboardOverviewGetWithResponse call
-func ParseGetOverviewApiV1DashboardOverviewGetResponse(rsp *http.Response) (*GetOverviewApiV1DashboardOverviewGetResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetOverviewApiV1DashboardOverviewGetResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest OverviewResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON422 = &dest
 
 	}
 
@@ -8687,32 +5805,6 @@ func ParseReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResp
 			return nil, err
 		}
 		response.JSON422 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseListTenantsApiV1DashboardTenantsGetResponse parses an HTTP response from a ListTenantsApiV1DashboardTenantsGetWithResponse call
-func ParseListTenantsApiV1DashboardTenantsGetResponse(rsp *http.Response) (*ListTenantsApiV1DashboardTenantsGetResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListTenantsApiV1DashboardTenantsGetResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []TenantResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
 
 	}
 
@@ -8841,144 +5933,6 @@ func ParseRegisterRawManifestApiV1EdgeRawManifestsPostResponse(rsp *http.Respons
 			return nil, err
 		}
 		response.JSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON422 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseEnqueueApiV1ExtractionsEnqueuePostResponse parses an HTTP response from a EnqueueApiV1ExtractionsEnqueuePostWithResponse call
-func ParseEnqueueApiV1ExtractionsEnqueuePostResponse(rsp *http.Response) (*EnqueueApiV1ExtractionsEnqueuePostResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &EnqueueApiV1ExtractionsEnqueuePostResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest EnqueueResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON422 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseRegisterJobApiV1JobsRegisterPostResponse parses an HTTP response from a RegisterJobApiV1JobsRegisterPostWithResponse call
-func ParseRegisterJobApiV1JobsRegisterPostResponse(rsp *http.Response) (*RegisterJobApiV1JobsRegisterPostResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &RegisterJobApiV1JobsRegisterPostResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest map[string]interface{}
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case rsp.StatusCode == 404:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON422 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseMintUploadUrlApiV1JobsUploadUrlPostResponse parses an HTTP response from a MintUploadUrlApiV1JobsUploadUrlPostWithResponse call
-func ParseMintUploadUrlApiV1JobsUploadUrlPostResponse(rsp *http.Response) (*MintUploadUrlApiV1JobsUploadUrlPostResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &MintUploadUrlApiV1JobsUploadUrlPostResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest UploadUrlResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case rsp.StatusCode == 409:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON422 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseFailJobApiV1JobsJobIdFailPostResponse parses an HTTP response from a FailJobApiV1JobsJobIdFailPostWithResponse call
-func ParseFailJobApiV1JobsJobIdFailPostResponse(rsp *http.Response) (*FailJobApiV1JobsJobIdFailPostResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &FailJobApiV1JobsJobIdFailPostResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest map[string]interface{}
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError

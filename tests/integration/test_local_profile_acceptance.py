@@ -125,10 +125,6 @@ def test_health_local_nao_toca_postgres(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _local_env(tmp_path, monkeypatch)
-    monkeypatch.setattr(
-        "central_api.deps.create_engine",
-        lambda *args, **kwargs: pytest.fail("local health must not create a SQL engine"),
-    )
     from central_api.app import create_app
 
     with TestClient(create_app()) as client:

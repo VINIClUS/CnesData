@@ -333,7 +333,7 @@ def test_consulta_reaberta_preserva_prazo(database: _Database) -> None:
         pytest.param("33333333333343338333333333333333", _CONTEXT, id="agente-nao-canonico"),
         pytest.param(UUID(_AGENT), _CONTEXT, id="agente-objeto-uuid"),
         pytest.param("'; SELECT 1;--", _CONTEXT, id="agente-sql"),
-        pytest.param(_AGENT, RefreshTokenContext("not-a-uuid", _NOW), id="tenant-invalido"),
+        pytest.param(_AGENT, RefreshTokenContext("Not-A-Tenant", _NOW), id="tenant-invalido"),
         pytest.param(_AGENT, RefreshTokenContext(_TENANT, _NOW.replace(tzinfo=None)), id="naive"),
         pytest.param(
             _AGENT,

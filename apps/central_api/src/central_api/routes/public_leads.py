@@ -4,10 +4,9 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy.exc import SQLAlchemyError
 
 from central_api.ratelimit import limiter
-from central_api.repositories.leads_repo import LeadRecord
+from cnes_domain.public_leads import PublicLeadInput, PublicLeadUnavailable
 from cnes_infra import config
 
 logger = logging.getLogger(__name__)
@@ -42,17 +41,16 @@ def _leads_limit() -> str:
 @router.post("/leads", response_model=LeadReceived, status_code=202)
 @limiter.limit(_leads_limit)  # pyright: ignore[reportUnknownMemberType, reportUntypedFunctionDecorator]
 def create_lead(body: LeadCreate, request: Request) -> LeadReceived:
-    repo = request.app.state.leads_repo
+    store = request.app.state.public_leads
     fields: dict[str, Any] = {
         k: v.strip() if isinstance(v, str) else v for k, v in body.model_dump().items()
     }
-    record = LeadRecord(**fields)
     try:
-        lead_id = repo.create(record)
-    except SQLAlchemyError as e:
+        lead = store.create(PublicLeadInput(**fields))
+    except PublicLeadUnavailable as e:
         logger.error("lead_persist_failed error=%s", type(e).__name__)
         raise HTTPException(status_code=503, detail="leads_unavailable") from e
     # Only server-side values are logged: request fields would allow forged log
     # entries via newlines/control characters. The row itself holds the details.
-    logger.info("lead_received id=%s", lead_id)
+    logger.info("lead_received id=%s", lead.lead_id)
     return LeadReceived()

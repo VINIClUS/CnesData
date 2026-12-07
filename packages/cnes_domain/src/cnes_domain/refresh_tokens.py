@@ -3,7 +3,10 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from re import DOTALL, fullmatch
-from typing import cast
+from typing import Final, cast
+
+_UUID: Final = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+_TENANT: Final = r"[a-z0-9][a-z0-9_-]{0,62}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,7 +70,7 @@ def validate_refresh_token_context(token: str, context: RefreshTokenContext) -> 
     """Raises: RefreshTokenInvalid para segredo ou contexto inválido."""
     try:
         _require(isinstance(cast("object", token), str) and bool(token))
-        _require(bool(fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", context.tenant_id)))
+        _require(bool(fullmatch(_TENANT, context.tenant_id)))
         _require(isinstance(cast("object", context.now), datetime))
         _require(context.now.utcoffset() == timedelta(0))
     except (AttributeError, TypeError, ValueError):
@@ -80,8 +83,8 @@ def _require(valid: bool) -> None:
 
 
 def _validate_common(value: RefreshTokenInput | RefreshTokenRecord) -> None:
-    for identifier in (value.agent_id, value.tenant_id):
-        _require(bool(fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", identifier)))
+    _require(bool(fullmatch(_UUID, value.agent_id)))
+    _require(bool(fullmatch(_TENANT, value.tenant_id)))
     _require(bool(fullmatch(r".+", value.machine_fingerprint, flags=DOTALL)))
     _require(value.issued_at.utcoffset() == timedelta(0))
     _require(value.expires_at.utcoffset() == timedelta(0))
@@ -115,6 +118,6 @@ def validate_refresh_token_agent_context(agent_id: str, context: RefreshTokenCon
     """Raises: RefreshTokenInvalid para agente ou contexto inválido."""
     try:
         validate_refresh_token_context(agent_id, context)
-        _require(bool(fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", agent_id)))
+        _require(bool(fullmatch(_UUID, agent_id)))
     except (AttributeError, TypeError, ValueError):
         raise RefreshTokenInvalid("field=refresh_agent_context") from None
