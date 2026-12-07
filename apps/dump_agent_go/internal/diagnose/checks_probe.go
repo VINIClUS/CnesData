@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"io"
-	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -13,7 +12,7 @@ import (
 const probeNetTimeout = 5 * time.Second
 
 func init() {
-	probeChecks = []CheckFunc{probeCentralAPI, probeFirebird, probeMinIO}
+	probeChecks = []CheckFunc{probeCentralAPI, probeFirebird}
 }
 
 func probeCentralAPI(ctx context.Context, cfg Config) Check {
@@ -92,25 +91,6 @@ func probeFirebird(ctx context.Context, cfg Config) Check {
 			"dsn_redacted": redactDSN(cfg.FBDsn),
 			"latency_ms":   time.Since(start).Milliseconds(),
 		}}
-}
-
-func probeMinIO(ctx context.Context, cfg Config) Check {
-	if cfg.MinIOEP == "" {
-		return Check{Name: "minio", Severity: SeverityFail,
-			Message: "endpoint_missing"}
-	}
-	start := time.Now()
-	conn, err := net.DialTimeout("tcp", cfg.MinIOEP, probeNetTimeout)
-	latencyMs := time.Since(start).Milliseconds()
-	if err != nil {
-		return Check{Name: "minio", Severity: SeverityFail,
-			Message: "dial_failed",
-			Fields:  map[string]any{"endpoint": cfg.MinIOEP, "err": err.Error(), "latency_ms": latencyMs}}
-	}
-	_ = conn.Close()
-	return Check{Name: "minio", Severity: SeverityPass,
-		Message: "reachable",
-		Fields:  map[string]any{"endpoint": cfg.MinIOEP, "latency_ms": latencyMs}}
 }
 
 // redactDSN strips user/password from a DSN like "user:pass@host:port/path".

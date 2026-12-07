@@ -13,16 +13,16 @@ func TestReporter_TextRendersAllSeverities(t *testing.T) {
 			Fields: map[string]any{"days_remaining": 91}},
 		{Name: "outbox", Severity: SeverityWarn, Message: "approaching_cap",
 			Fields: map[string]any{"count": 8123}},
-		{Name: "minio", Severity: SeverityFail, Message: "dial_failed",
-			Fields: map[string]any{"endpoint": "minio:9000"}},
+		{Name: "central_api", Severity: SeverityFail, Message: "dial_failed",
+			Fields: map[string]any{"endpoint": "api:8000"}},
 	}
 	var buf bytes.Buffer
 	if err := Text(&buf, checks); err != nil {
 		t.Fatalf("Text: %v", err)
 	}
 	out := buf.String()
-	for _, want := range []string{"[PASS] cert", "[WARN] outbox", "[FAIL] minio",
-		"days_remaining=91", "count=8123", "endpoint=minio:9000",
+	for _, want := range []string{"[PASS] cert", "[WARN] outbox", "[FAIL] central_api",
+		"days_remaining=91", "count=8123", "endpoint=api:8000",
 		"Summary: 1 PASS, 1 WARN, 1 FAIL"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("text output missing %q\nfull output:\n%s", want, out)

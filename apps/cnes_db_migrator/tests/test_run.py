@@ -1,46 +1,38 @@
-"""Testes unitários do cnes_db_migrator."""
-from unittest.mock import MagicMock, patch
+"""Testes da lápide do cnes_db_migrator (MIG-014)."""
+import logging
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
+from cnes_db_migrator.run import main
+
+_APP = Path(__file__).resolve().parents[1]
 
 
-class TestMain:
-    def test_sai_com_erro_quando_db_url_nao_definida(self, monkeypatch):
-        monkeypatch.delenv("DB_URL", raising=False)
-        from cnes_db_migrator.run import main
-        with pytest.raises(SystemExit) as exc_info:
-            main()
-        assert exc_info.value.code == 1
+def test_loga_migrator_retired_e_retorna_zero(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="cnes_db_migrator.run")
 
-    def test_executa_upgrade_quando_db_url_configurada(self, monkeypatch):
-        monkeypatch.setenv("DB_URL", "postgresql://test:test@localhost/test")
-        with (
-            patch("cnes_db_migrator.run.Config") as mock_cfg_cls,
-            patch("cnes_db_migrator.run.command") as mock_cmd,
-        ):
-            mock_cfg = MagicMock()
-            mock_cfg_cls.return_value = mock_cfg
-            from cnes_db_migrator.run import main
-            main()
-        mock_cmd.upgrade.assert_called_once_with(mock_cfg, "head")
+    assert main() == 0
+    assert [r.getMessage() for r in caplog.records] == ["migrator_retired issue=280"]
 
-    def test_configura_script_location_e_url(self, monkeypatch):
-        monkeypatch.setenv("DB_URL", "postgresql://test:test@localhost/test")
-        captured = {}
-        with (
-            patch("cnes_db_migrator.run.Config") as mock_cfg_cls,
-            patch("cnes_db_migrator.run.command"),
-        ):
-            mock_cfg = MagicMock()
-            mock_cfg_cls.return_value = mock_cfg
 
-            def _capture_set(key, val):
-                captured[key] = val
+def test_nao_importa_alembic_nem_cnes_infra() -> None:
+    probe = (
+        "import sys, cnes_db_migrator.run as r; r.main(); "
+        "print(sorted(m for m in sys.modules "
+        "if m.split('.')[0] in {'alembic', 'sqlalchemy', 'cnes_infra'}))"
+    )
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", probe], capture_output=True, text=True, check=True,
+    )
+    assert result.stdout.strip() == "[]"
 
-            mock_cfg.set_main_option.side_effect = _capture_set
-            from cnes_db_migrator.run import main
-            main()
-        assert captured.get("sqlalchemy.url") == (
-            "postgresql://test:test@localhost/test"
-        )
-        assert captured.get("script_location") == "cnes_infra:alembic"
+
+def test_manifest_e_dockerfile_sem_dependencias() -> None:
+    manifest = (_APP / "pyproject.toml").read_text(encoding="utf-8")
+    dockerfile = (_APP / "Dockerfile").read_text(encoding="utf-8")
+
+    assert "dependencies = []" in manifest
+    assert "cnes_infra" not in dockerfile
+    assert "COPY packages/" not in dockerfile

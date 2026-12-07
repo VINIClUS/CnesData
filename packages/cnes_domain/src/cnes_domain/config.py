@@ -9,7 +9,6 @@ _RE_CNPJ_14: re.Pattern[str] = re.compile(r"^\d{14}$")
 
 
 class Settings(Protocol):
-    DB_URL: str
     DB_HOST: str
     DB_USER: str
     COD_MUN_IBGE: str

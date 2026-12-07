@@ -1,7 +1,7 @@
 """Testes do módulo telemetry — branches de inicialização OTEL."""
 import importlib
 import sys
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 
 def _reset_initialized():
@@ -49,16 +49,6 @@ class TestInitTelemetry:
             telemetry.init_telemetry("svc-teste")
             assert telemetry._initialized is True
         _reset_initialized()
-
-
-class TestInstrumentEngine:
-
-    def test_sem_instrumentor_nao_levanta(self):
-        from cnes_infra.telemetry import instrument_engine
-        with patch.dict(sys.modules, {
-            "opentelemetry.instrumentation.sqlalchemy": None,
-        }):
-            instrument_engine(MagicMock())
 
 
 class TestGetTracer:

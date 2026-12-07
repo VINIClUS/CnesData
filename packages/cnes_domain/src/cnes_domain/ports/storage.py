@@ -35,13 +35,13 @@ class UnitOfWorkPort(Protocol):
 
 class NullProfissionalStorage:
     def gravar(self, rows: Iterable[dict[str, Any]]) -> int:
-        _logger.warning("DB_URL nao configurado; profissionais nao gravados")
+        _logger.warning("gold_storage_unconfigured entidade=profissionais")
         return 0
 
 
 class NullEstabelecimentoStorage:
     def gravar(self, rows: Iterable[dict[str, Any]]) -> int:
-        _logger.warning("DB_URL nao configurado; estabelecimentos nao gravados")
+        _logger.warning("gold_storage_unconfigured entidade=estabelecimentos")
         return 0
 
 
@@ -50,7 +50,7 @@ class NullVinculoStorage:
         self, competencia: str, fonte: str, rows: Iterable[dict[str, Any]],
     ) -> int:
         _logger.warning(
-            "DB_URL nao configurado; vinculos nao gravados competencia=%s",
+            "gold_storage_unconfigured entidade=vinculos competencia=%s",
             competencia,
         )
         return 0

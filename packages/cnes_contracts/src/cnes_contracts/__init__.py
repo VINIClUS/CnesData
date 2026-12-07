@@ -14,14 +14,6 @@ from cnes_contracts.fatos import (
     ProducaoAmbulatorial,
     VinculoCNES,
 )
-from cnes_contracts.jobs import JobStatus, JobTransitionEvent
-from cnes_contracts.landing import (
-    Extraction,
-    ExtractionRegisterPayload,
-    FileManifest,
-    UploadUrlRequest,
-    UploadUrlResponse,
-)
 from cnes_contracts.manifests.outputs import OutputManifest, RunManifest, ServingDocument
 from cnes_contracts.manifests.processing import (
     MaterializeRequest,
@@ -39,12 +31,7 @@ __all__ = [
     "CID10",
     "Competencia",
     "Estabelecimento",
-    "Extraction",
-    "ExtractionRegisterPayload",
-    "FileManifest",
     "Internacao",
-    "JobStatus",
-    "JobTransitionEvent",
     "MaterializeRequest",
     "MaterializeResult",
     "Municipio",
@@ -62,8 +49,6 @@ __all__ = [
     "ServingDocument",
     "SnapshotMode",
     "SourceType",
-    "UploadUrlRequest",
-    "UploadUrlResponse",
     "VinculoCNES",
     "manifest_sha256",
     "validate_object_key",

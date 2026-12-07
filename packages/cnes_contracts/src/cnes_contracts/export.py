@@ -19,15 +19,6 @@ from cnes_contracts.fatos import (
     ProducaoAmbulatorial,
     VinculoCNES,
 )
-from cnes_contracts.jobs import JobTransitionEvent
-from cnes_contracts.landing import (
-    Extraction,
-    ExtractionFailPayload,
-    ExtractionRegisterPayload,
-    FileManifest,
-    UploadUrlRequest,
-    UploadUrlResponse,
-)
 from cnes_contracts.manifests.outputs import OutputManifest, RunManifest, ServingDocument
 from cnes_contracts.manifests.processing import (
     MaterializeRequest,
@@ -57,13 +48,6 @@ MODELS: list[tuple[type[BaseModel], str]] = [
     (ProducaoAmbulatorial, "producaoambulatorial.json"),
     (Internacao, "internacao.json"),
     (ProcedimentoAIH, "procedimentoaih.json"),
-    (Extraction, "extraction.json"),
-    (ExtractionRegisterPayload, "extractionregisterpayload.json"),
-    (ExtractionFailPayload, "extractionfailpayload.json"),
-    (FileManifest, "file_manifest.json"),
-    (JobTransitionEvent, "jobtransitionevent.json"),
-    (UploadUrlRequest, "uploadurlrequest.json"),
-    (UploadUrlResponse, "uploadurlresponse.json"),
     (RawManifest, "raw_manifest.json"),
     (OutputManifest, "output_manifest.json"),
     (RunManifest, "run_manifest.json"),

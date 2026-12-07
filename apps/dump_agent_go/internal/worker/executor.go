@@ -43,7 +43,7 @@ type Job struct {
 	ID           string
 	TenantID     string
 	UploadURL    string
-	MinioKey     string
+	ObjectKey    string
 	FatoSubtype  string
 	Params       extractor.ExtractionParams
 	Sha256       string
@@ -109,7 +109,7 @@ func (e *JobExecutor) RunRaw(ctx context.Context, job *Job) (sizeBytes int64, er
 	if err != nil {
 		return 0, err
 	}
-	job.Sha256, job.MinioKey, job.RowCount = spool.SHA256, raw.ObjectKey, int(raw.RowCount)
+	job.Sha256, job.ObjectKey, job.RowCount = spool.SHA256, raw.ObjectKey, int(raw.RowCount)
 	return size, nil
 }
 
