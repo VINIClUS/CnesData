@@ -20,3 +20,6 @@ Postgres legado. O app continua só como lápide: o contexto obrigatório
 - `deploy-main.yml` ainda constrói esta imagem e `deploy/prod/deploy.sh` roda
   `migrator`: numa promoção, a lápide sai 0 sem tocar o schema (já em head) até
   o delivery (#473) trocar a API da VPS.
+- Não remova o app nem a perna da matriz do Trivy sem antes tirar o contexto
+  `image (cnes_db_migrator)` do ruleset `required-checks-long-lived`, de
+  `release/**` e do delivery na mesma janela; senão todo PR fica preso no check.

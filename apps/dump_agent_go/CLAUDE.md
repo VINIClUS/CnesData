@@ -3,8 +3,8 @@
 ## Executive Summary
 
 Port Go do `dump_agent` Python (migração COMPLETE). Roda no edge (Firebird
-CNES/SIHD/BPA + DBF SIA) extraindo Parquet delta e enviando para MinIO via
-presigned PUT. mTLS por padrão via `dumpagent register`. Histórico
+CNES/SIHD/BPA + DBF SIA) extraindo Parquet delta e enviando o raw ao
+`central_api` (`/api/v1/edge/*`). mTLS por padrão via `dumpagent register`. Histórico
 de fases: `CHANGELOG.md` (não autoritativo).
 
 ## Role
@@ -75,8 +75,8 @@ check / self-update no agente ainda não existe (roadmap `Next`).
 
 ## Limitations
 
-- **Nunca acessa Postgres diretamente** — lê Firebird/DBF/GDB local e envia
-  Parquet ao MinIO via presigned PUT. Persistência em Postgres é
+- **Nunca acessa storage central diretamente** — lê Firebird/DBF/GDB local e
+  envia o raw pelo `central_api`; control plane e object store são
   responsabilidade exclusiva do `central_api` / `data_processor`.
 
 ## Gotchas

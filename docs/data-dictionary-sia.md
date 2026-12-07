@@ -3350,7 +3350,7 @@ arquivo ausente de um subtipo pedido → `sia_file_missing`.
 
 Source: `E:/siasus/MANUAL_OPERACIONAL_SIA.pdf` (43 páginas, ed. CGSI/DRAC/SAS/MS).
 
-Principais achados relevantes para Gold v2:
+Principais achados:
 
 - **Arquitetura do SIA (§2.1-2.2):** SIA é o sistema de processamento central
   operado pelo gestor local (SES/SMS). Recebe dados de três aplicativos de
@@ -3386,19 +3386,5 @@ Principais achados relevantes para Gold v2:
   disponibilizados pelo DATASUS.
 - **Chave operacional mínima:** toda produção ambulatorial carrega `CNES +
   Competência (AAAAMM) + Tipo de Registro`. Para deduplicação cross-sistema
-  recomendamos `(sk_estabelecimento, sk_competencia, fonte_sistema,
-  folha, seq)` em BPA e `(sk_estabelecimento, sk_competencia, num_apac)` em APAC.
-
-### Integração com Gold v2
-
-- SIGTAP procedimentos → `dim_procedimento_sus` (fonte de valor bruto, tipo
-  de financiamento, complexidade, CBO exigido, CID compatível, instrumento
-  de registro).
-- CBO profissionais → `dim_cbo` (tabela SUS importada via KIT SIA).
-- Subtipos ambulatoriais (APAC/BPA-I/BPA-C/RAAS) →
-  `fato_producao_ambulatorial.fonte_sistema` com domínio
-  `{SIA_APAC, SIA_BPA_I, SIA_BPA_C, SIA_RAAS}`.
-- Financiamento MAC/FAEC/PAB → `fato_producao_ambulatorial.tipo_financiamento`
-  (coluna categórica ou FK para `dim_financiamento`).
-- Número de autorização APAC (13 dígitos com DV) → coluna natural
-  `num_apac` em `fato_producao_ambulatorial` para rastreio de auditoria.
+  a chave natural é `(CNES, competência, folha, seq)` em BPA e
+  `(CNES, competência, num_apac)` em APAC.

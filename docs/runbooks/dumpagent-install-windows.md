@@ -5,7 +5,7 @@
 - Windows 10/11 ou Windows Server 2016+
 - Privilégios de administrador na máquina
 - Relógio sincronizado (NTP < 1min skew) — ver `edge-ntp-setup.md`
-- Acesso de rede HTTPS ao `central_api` + bucket MinIO de uploads
+- Acesso de rede HTTPS ao `central_api` (o raw sobe por `/api/v1/edge/*`)
 - `fbclient.dll` 64-bit presente (caso driver CGO — verificar com Spec 0)
 
 ## Arquivos entregues

@@ -4,8 +4,8 @@
 
 Servidor FastAPI que recebe manifests raw do `dump_agent_go` (`/api/v1/edge/*`),
 expõe dashboard API, device flow, provisionamento mTLS e rotas administrativas.
-A ingestão legada em `landing.extractions` está aposentada (MIG-012): sem escrita
-de landing nem URL presigned. Expõe OpenAPI em `/openapi.json`.
+A ingestão legada está aposentada (MIG-012): sem fila de landing nem URL
+presigned. Expõe OpenAPI em `/openapi.json`.
 
 ## Role
 
@@ -23,12 +23,13 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 - `/api/v1/dashboard/auth/me` (OIDC) e `/memberships`; no perfil local, `GET /api/v1/auth/me`
 - `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` — única leitura de produto: só o
   pointer `current`; dataset fora de `build_source_catalog()` → 404 `dataset_unknown`; conteúdo
-  ativo ausente → 503 `active_serving_unavailable`, sem fallback a versão anterior nem a Postgres.
+  ativo ausente → 503 `active_serving_unavailable`, sem fallback a versão anterior.
   `PROFILE=aws`: 200 `{url, version_id, expires_in}` com `Cache-Control: private, no-store`, sem
   `Location`; URL assinada e object key nunca em log nem `repr` (`ServingEnvelope`,
   `SignedServingGrant`)
 - `POST /api/v1/activate/confirm` — RFC 8628; `get_activation_gate` por perfil (OIDC +
-  `MembershipAuthorizer` em aws, cookie local do tenant), 10/min, log `activation_confirmed`
+  `MembershipAuthorizer` em aws, cookie local do tenant), 10/min, log `activation_confirmed`;
+  device codes e access tokens vivem em memória do processo
 - /oauth/device_authorization, /oauth/token — device flow, na raiz (o `dumpagent register` fixa
   esses paths)
 - /provision/cert, /provision/cert/rotate — cert enrollment + rotation (`agent_runtime.py`: registro
@@ -67,9 +68,8 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 
 ## Objectives
 
-- p99 de rotas Postgres-only < 200ms
-- Zero cross-tenant leak (RLS + middleware + teste contratual)
-- Uptime 99.9% (single-replica inicialmente; rolling restart no k8s suporta)
+- p99 das rotas de leitura < 200ms
+- Zero cross-tenant leak (tenant da credencial + chaves por tenant + teste contratual)
 
 ## Limitations
 
@@ -87,7 +87,7 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 ## Requirements
 
 **Runtime deps (apps/central_api/pyproject.toml):** `fastapi`, `uvicorn`,
-`sqlalchemy`, `psycopg`, `cnes_domain`, `cnes_infra` (`storage/*`, `telemetry`).
+`cnes_domain`, `cnes_infra` (adapters local/aws, `auth`, `billing`, `telemetry`).
 
 **Env vars:**
 
@@ -97,7 +97,6 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 | `/run/config/config.json` | não (host gate) | Objeto JSON de strings aplicado ao env antes do `.env` (`cnes_infra.config.carregar_config_json`); recusa conflito com o env e chaves de credencial/endpoint (inclusive `AWS_CONFIG_FILE`/`AWS_SHARED_CREDENTIALS_FILE`) |
 | `AWS_CONFIG_FILE` | sim (target `production`) | `/etc/cnesdata/aws-config` da imagem (0444): `[default]` só com `credential_process = /usr/bin/timeout 5 /usr/local/bin/cnesdata-aws-credentials /run/credentials/aws-credentials.json`. O leitor (`docker/aws_credentials.py`, stdlib, `-IS`) valida o JSON v1 que o host publica (Roles Anywhere no host) e falha fechado com `credentials_json=<código> path=`; o botocore renova na janela advisory sem restart. O compose do host não tem `environment` (bind de diretório `:ro` em `/run/credentials`) |
 | `AWS_SHARED_CREDENTIALS_FILE`, `AWS_EC2_METADATA_DISABLED` | sim (target `production`) | `/dev/null` e `true`, da imagem. O `production-entrypoint` exige os cinco settings (com `PROFILE=aws` e `AWS_PRODUCTION_POLICY=true`), sai com 2 e `key=value` para chave estática, perfil, web identity, provider de container, `AWS_CREDENTIAL_FILE` ou `BOTO_CONFIG`, e roda o leitor como preflight (stdout descartado) antes do `exec` do uvicorn |
-| `S3_*` (`S3_ENDPOINT_URL`, `S3_PUBLIC_ENDPOINT_URL`, `S3_REGION`, `S3_BUCKET`, `S3_ADDRESSING_STYLE`) | não | Sem leitor em `central_api` desde MIG-012 (presign legado removido); seguem definidas em `cnes_infra.config` |
 | `API_HOST` | opcional | Default `0.0.0.0` |
 | `API_PORT` | opcional | Default `8000` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | opcional | Tracing (se OTel SDK instalado) |
@@ -146,18 +145,13 @@ PROFILE=local TENANT_ID=354130 DATA_DIR=./data \
   — nunca com `0.0.0.0/0` ou similar, senão qualquer chamador pode forjar XFF e contornar o
   limite (issue #235).
 - **CORS nunca com `*`**: `cors_origins()` em `app.py` descarta wildcard; cada ambiente define
-  só a origem do dashboard (`deploy/{dev,prod}` compose). Preflight de origem desconhecida → 400.
+  só a origem do dashboard (compose de produção). Preflight de origem desconhecida → 400.
 
 - **Tenant vem só de credencial (#260):** `X-Tenant-Id` sozinho não define
   tenant. `require_tenant_header` (async, Bearer + membership) ou o cert mTLS
   (`require_agent_cert`) chamam `set_tenant_id()`. Dependência que define
   tenant precisa ser `async` — dep sync roda no threadpool e o ContextVar não
   chega ao endpoint.
-- **`test_smoke.py`** requer docker-compose completo (API + MinIO + DB) —
-  marcado `[e2e, postgres]` e pulado no filtro padrão de CI. `conftest.py`
-  sobe o profile `dev` (`docker compose --profile dev`); sem licença AIStor
-  em `./minio.license`, `minio` nunca fica `healthy` e o compose aborta —
-  ver comentário do serviço `minio` em `docker-compose.yml`.
 - **Prova de adoção da credencial é contrato com o host (#473):** em produção o lifespan chama
   `configure_json_stdout("central-api")` antes de tudo e recusa subir sem `custom-process`
   renovável. Eventos JSON do logger `cnes_infra.aws.credentials`: `aws_credentials_refreshed

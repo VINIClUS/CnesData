@@ -4,15 +4,14 @@
 
 Worker que compõe só os perfis `PROFILE=local` (SQLite/filesystem) e
 `PROFILE=aws` (DynamoDB, S3, Step Functions). Qualquer outro valor, inclusive
-ausente, falha fechado: loga `profile_required profile=<valor>` e sai com 1. A
-fila legada `landing.extractions` (claim/mark no Postgres) foi aposentada
-(MIG-012). Mantém helpers para validar SHA-256, ler Parquet delta (`_op`) e
-delegar I/U para callbacks/upserts específicos.
+ausente, falha fechado: loga `profile_required profile=<valor>` e sai com 1.
+Executa por fonte normalize → reconcile → materialize sobre o raw e publica os
+documentos de serving.
 
 ## Role
 
 **Central worker**. Stateless entre execuções; o estado vive no control plane
-do perfil (SQLite local ou DynamoDB), nunca em Postgres.
+do perfil (SQLite local ou DynamoDB).
 
 ## Functionalities
 
@@ -34,35 +33,33 @@ do perfil (SQLite local ou DynamoDB), nunca em Postgres.
   principal em `D-0.1`, o fallback em `0.1` e encerra com exit 3; o evento de expiração é
   best-effort e não pode atrasar o fallback. Sucesso e erro normal desarmam o timer.
 - `integrity_check.verify_parquet` para SHA-256 quando esperado
-- `cdc_merger.merge_delta` para linhas `_op ∈ {I,U,D}`
-- Adapters CNES/SIHD/BPA/SIA preservados para rotas de ingestão específicas
+- CNES nacional pelo contrato raw DATASUS (`pipeline/normalize_cnes_nacional.py`)
 
 ## Objectives
 
-- Nenhum caminho de escrita no Postgres nem no storage legado de landing
+- Escrita só no control plane e no object store do perfil
 - Zero cross-tenant leak (tenant vem do perfil/envelope do task, nunca de fila global)
 - Integridade verificável quando `sha256` vem do edge agent
 
 ## Limitations
 
 - **Não faz extract** — só consome metadata/artefatos já produzidos
-- **Não aplica regras de auditoria** — persiste dados canônicos; regras
-  rodam em serviço externo que consome Gold via SQL JOINs
+- **Não aplica regras de auditoria** — publica serving; regras rodam em
+  serviço externo
 - **Não tem UI** — é daemon puro, monitorado via logs + OTel
 - **Não conecta ao Firebird** — totalmente desacoplado das fontes
 - **Não orquestra jobs** — só executa; `central_api` decide prioridade/fila
 
 ## Requirements
 
-**Runtime deps (apps/data_processor/pyproject.toml):** `sqlalchemy`, `psycopg`,
-`polars`, `httpx`, `boto3` (via `cnes_infra`), `cnes_domain`, `cnes_infra`.
+**Runtime deps (apps/data_processor/pyproject.toml):** `polars`, `httpx`,
+`boto3` (via `cnes_infra`), `cnes_domain`, `cnes_infra`.
 
 **Env vars:**
 
 | Var | Obrigatória | Descrição |
 |---|---|---|
 | `PROFILE` | sim | `local` ou `aws`; ausente/outro valor sai com 1 (`profile_required`) |
-| `DB_URL` | sim (`local`) | Exigida por `cnes_infra.config`; AWS não importa essa configuração nem lê `.env` |
 | `TENANT_ID` | sim (`local`) | Tenant semeado no control plane SQLite |
 | `DATA_DIR` | opcional (`local`) | Raiz do SQLite/filesystem; default em `cnes_domain.profiles` |
 | `PROCESSOR_POLL_INTERVAL` | opcional | Intervalo do loop de recuperação local, default `5.0` s |
@@ -77,16 +74,13 @@ do perfil (SQLite local ou DynamoDB), nunca em Postgres.
 | `src/data_processor/aws_composition.py` | Factories AWS separadas de unidade e recuperação |
 | `src/data_processor/processor_wiring.py` | Registry de fontes e política de publicação compartilhados |
 | `src/data_processor/deadline.py` | Watchdog daemon com saída dura dentro do orçamento |
-| `src/data_processor/processor.py` | SHA-256 + delta route helpers |
 | `src/data_processor/config.py` | Config do worker (`POLL_INTERVAL`) |
 | `src/data_processor/adapters/cnes_local_adapter.py` | Parquet CNES raw → DataFrame canônico |
-| `src/data_processor/adapters/cnes_nacional_adapter.py` | Parquet BigQuery nacional → canônico |
 | `src/data_processor/adapters/sihd_local_adapter.py` | Parquet SIHD/AIH → canônico |
 | `src/data_processor/adapters/bpa_adapter.py` | Transformações Polars puras do raw `S_PRD` (sem lookup SQL) |
 | `src/data_processor/adapters/sia_adapter.py` | `canonicalize_apa` / `canonicalize_bpi` + `map_*_to_fato` legado |
 | `src/data_processor/adapters/sia_dim_sync.py` | `build_reference_sigtap` / `build_reference_municipio` (Polars puro, sem SQL) |
 | `src/data_processor/sources/sia/` | `normalize_sia` / `reconcile_sia` / `materialize_sia` — plugin Parquet SIA_LOCAL |
-| `src/data_processor/cdc_merger.py` | `merge_delta` — roteia `_op ∈ {I,U,D}` |
 | `src/data_processor/integrity_check.py` | `verify_parquet` — SHA-256 sobre Parquet baixado |
 | `src/data_processor/pipeline/normalize_cnes_local.py` | `normalize_cnes_local` — reconstrói FULL+DELTA |
 | `src/data_processor/pipeline/normalize_cnes_nacional.py` | `normalize_cnes_nacional` — raw FULL único |
@@ -108,30 +102,22 @@ do perfil (SQLite local ou DynamoDB), nunca em Postgres.
   O `os._exit(3)` não executa `finally`, `atexit` nem flush de telemetria; a
   observabilidade de `processor_deadline_exceeded` é best-effort.
 
-- **`fontes` JSONB merge + `vinculo_repo` upsert:** ver
-  `packages/cnes_infra/CLAUDE.md` (Gotchas) — regras únicas, não duplicar aqui.
 - **CircuitBreaker é sync + async, APIs separadas:** use `.call()` para
   função síncrona, `.call_async()` para coroutine. Misturar dispara
   `TypeError` explícito (evita falha silenciosa que motivou o fix original).
-- **Column names do BigQuery nacional** (confirmados empiricamente):
-  `cbo_2002` (não `id_cbo`), `indicador_atende_sus` inteiro 1/0 (não
-  `indicador_sus` string "S"/"N"). Ver `docs/data-dictionary-firebird-bigquery.md`.
-- **Sem perfil legado (MIG-012):** `PROFILE` ausente, `legacy` ou `vps` não sobe
-  worker nenhum; não há flag que reative `claim_next`/`mark_*` em
-  `landing.extractions`. Um container sem `PROFILE` reinicia em loop se o
-  compose o mantiver (`restart`), então remova o serviço junto.
+- **Sem perfil legado:** `PROFILE` ausente, `legacy` ou `vps` não sobe worker
+  nenhum. Um container sem `PROFILE` reinicia em loop se o compose o mantiver
+  (`restart`), então remova o serviço junto.
 - **Streaming download gzip:** parquet baixado chunk a chunk via httpx
   stream para evitar OOM em arquivos grandes. Marcado `# pragma: no cover`
   nos fallbacks de tempfile.
 - **Delta é o único formato de entrada** (sem flag, sem snapshot legado):
-  `cdc_merger.merge_delta` roteia por `_op ∈ {I,U,D}`; D vira `DELETE` inline
-  por template PK `(source, intent)` alinhado com `delta/profiles.go` do
-  edge agent; I/U passam por `apply_iu_fn` (upsert existente). `_op` ausente
-  → `ValueError("missing_op_column")`.
+  a reconstrução usa `_op ∈ {I,U,D}` por natural key, alinhada com
+  `delta/profiles.go` do edge agent. `_op` ausente →
+  `ValueError("missing_op_column")`.
 - **`verify_and_route_delta`** encadeia `verify_parquet` (SHA-256, pula se
   `expected_sha256 None`) → `pl.read_parquet` → `route_delta`; mismatch
-  propaga `IntegrityError` e falha o job. `landing.extractions.sha256` é
-  nullable (Alembic 018).
+  propaga `IntegrityError` e falha o job.
 - **BPA raw é `S_PRD`, não `BPA_*_LINHAS`:** o GDB real tem uma tabela única
   separada pelo Edge em `PRD_ORG='BPI'`→BPA_I e resto→BPA_C (origem ≠ `BPA`
   vira `origem_divergente`); introspecção em
