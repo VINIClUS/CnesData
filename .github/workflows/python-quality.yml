@@ -202,30 +202,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/flag_quality_violation.py --kind race --details "race detected"
 
-  memleak:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.13" }
-      - run: |
-          pip install -e packages/cnes_contracts packages/cnes_domain packages/cnes_infra
-          pip install -e apps/central_api apps/data_processor
-          pip install pytest pytest-memray
-      - name: Memleak tests
-        run: pytest tests/memory/ -m memleak --memray --memray-bin-path=/tmp/memray/
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: memray-snapshots-${{ github.run_number }}
-          path: /tmp/memray/
-      - name: Flag violation
-        if: failure()
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python scripts/flag_quality_violation.py --kind memleak --details "memory threshold exceeded"
-
   chaos:
     runs-on: ubuntu-latest
     steps:

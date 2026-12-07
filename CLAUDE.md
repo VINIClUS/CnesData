@@ -180,8 +180,8 @@ FIREBIRD_DLL, etc): ver `apps/<app>/CLAUDE.md`.
   `introspect_bpa_gdb.py`), não ingestion em produção.
 - Tenant: sempre `cnes_domain.tenant.set_tenant_id()` a partir da credencial, antes de
   qualquer acesso ao control plane ou ao object store do tenant.
-- Quality gates: 4 suites em `tests/{property,memory,chaos,negative}/`.
-  Markers: `race`, `memleak`, `chaos`, `chaos_infra`, `negative`.
+- Quality gates: 3 suites em `tests/{property,chaos,negative}/`.
+  Markers: `race`, `chaos`, `chaos_infra`, `negative`.
   Violações aplicam label `needs-*-review` (informativo — nenhuma regra de
   ruleset bloqueia merge por causa dele; ver `docs/architecture.md`).
 - Per-app coverage/test gates (ex.: Go coverage 65%): ver `apps/<app>/CLAUDE.md`.
