@@ -203,3 +203,9 @@ def test_main_no_escopo_sem_docs_ignora_readme(
     assert main(["--root", str(tmp_path), "--scope", "no-docs"]) == 0
     assert main(["--root", str(tmp_path)]) == 1
     assert "README.md:1: minio" in capsys.readouterr().out
+
+
+def test_import_de_submodulo_e_variante_e_achado(tmp_path: Path) -> None:
+    text = "import psycopg_pool\nimport psycopg2.extras\nfrom alembic.config import Config\n"
+
+    assert _tokens(tmp_path, "scripts/x.py", text) == ["psycopg", "psycopg", "alembic"]
