@@ -65,3 +65,16 @@ def test_cliente_local_assina_sigv4_com_path_style(monkeypatch):
     assert client.meta.endpoint_url == "http://localhost:4566"
     assert client.meta.config.signature_version == "s3v4"
     assert client.meta.config.s3 == {"addressing_style": "path"}
+
+
+def test_cliente_sem_endpoint_usa_cadeia_padrao_sem_exigir_chave(monkeypatch):
+    from scripts.compare_cnes_data_plane_cli import _local_s3_client
+
+    monkeypatch.delenv("AWS_ACCESS_KEY_ID", raising=False)
+    monkeypatch.delenv("AWS_SECRET_ACCESS_KEY", raising=False)
+
+    client = _local_s3_client(None)
+
+    assert client.meta.config.signature_version == "s3v4"
+    assert client.meta.config.s3 == {"addressing_style": "virtual"}
+    assert client.meta.endpoint_url.startswith("https://s3.")

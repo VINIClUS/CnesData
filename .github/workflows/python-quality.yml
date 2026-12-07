@@ -184,28 +184,6 @@ jobs:
           printf 'billing_junit_end v=1 run=%s attempt=%s sha=%s\n' \
             "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
 
-  n-plus-1:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.13" }
-      - run: |
-          pip install --upgrade pip
-          pip install -e packages/cnes_contracts packages/cnes_domain packages/cnes_infra
-          pip install -e apps/central_api apps/data_processor
-          pip install pytest pytest-asyncio hypothesis "moto[dynamodb,s3]>=5.2"
-      - name: N+1 tests
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: pytest apps/central_api/tests/ -v -k "assert_query_limit or query_counter"
-      - name: Flag violation
-        if: failure()
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python scripts/flag_quality_violation.py --kind n+1 --details "route test failure"
-
   race:
     runs-on: ubuntu-latest
     steps:

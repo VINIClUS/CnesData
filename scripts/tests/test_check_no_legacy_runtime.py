@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from scripts.check_no_legacy_runtime import Finding, main, scan
+from scripts.check_no_legacy_runtime import Finding, _python_hits, main, scan
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -214,3 +214,47 @@ def test_import_de_submodulo_e_variante_e_achado(tmp_path: Path) -> None:
 def test_main_recusa_root_inexistente(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         main(["--root", str(tmp_path / "ausente")])
+
+
+@pytest.mark.parametrize(("rel", "text", "token"), [
+    ("docker-compose.yml", "    image: postgres:16-alpine\n", "postgres-image"),
+    (".github/workflows/x.yml", "        image: postgres:16-alpine\n", "postgres-image"),
+    ("docker-compose.yml", "    image: quay.io/keycloak/keycloak:25.0\n", "keycloak"),
+    (".env.example", "URL=postgresql://u:p@h/db\n", "postgresql-url"),
+    (".github/workflows/x.yml", "  X: postgresql+asyncpg://u:p@h/db\n", "postgresql-url"),
+])
+def test_rejeita_servico_legado_em_compose_ci_e_env(
+    tmp_path: Path, rel: str, text: str, token: str,
+) -> None:
+    assert token in _tokens(tmp_path, rel, text)
+
+
+def test_servico_legado_so_vale_para_config(tmp_path: Path) -> None:
+    assert _tokens(tmp_path, "scripts/x.py", "# postgres:16 keycloak\n") == []
+
+
+def test_placeholder_de_producao_libera_a_url_postgresql(tmp_path: Path) -> None:
+    text = "  DB_URL: postgresql+psycopg://x\n"
+
+    assert _tokens(tmp_path, ".github/workflows/production-runtime.yml", text) == []
+
+
+@pytest.mark.parametrize("rel", [
+    "apps/dump_agent_go/scripts/ci/raw_local_smoke.ps1",
+    "apps/web_dashboard/scripts/smoke.sh",
+])
+def test_scripts_de_app_entram_no_escopo(tmp_path: Path, rel: str) -> None:
+    assert _tokens(tmp_path, rel, '$env:DB_URL = "x"\n') == ["DB_URL"]
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("import minio_helper\n", []),
+    ("import alembic_utils\n", []),
+    ("import minio\n", ["minio"]),
+    ("from minio.api import Minio\n", ["minio"]),
+    ("import psycopg2.extras\n", ["psycopg"]),
+    ("import psycopg_pool\n", ["psycopg"]),
+    ("from google.cloud import bigquery_storage\n", ["google-cloud-bigquery"]),
+])
+def test_import_compara_nome_exato_do_modulo(source: str, expected: list[str]) -> None:
+    assert [token for _l, _c, token in _python_hits(source)] == expected

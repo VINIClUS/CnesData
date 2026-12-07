@@ -46,16 +46,18 @@ def _local_s3_client(endpoint_url: str | None) -> Any:
     import boto3
     from botocore.config import Config
 
-    access_key = os.environ.get("AWS_ACCESS_KEY_ID")
-    secret_key = os.environ.get("AWS_SECRET_ACCESS_KEY")
+    access_key = os.environ.get("AWS_ACCESS_KEY_ID") if endpoint_url else None
+    secret_key = os.environ.get("AWS_SECRET_ACCESS_KEY") if endpoint_url else None
     # A local endpoint must never fall back to ~/.aws/credentials or IMDS: that would sign
-    # requests against LocalStack with someone's real AWS key.
-    if not (access_key and secret_key):
+    # requests against LocalStack with someone's real AWS key. Real S3 keeps the default
+    # provider chain and virtual-hosted addressing (path style gets 307 outside us-east-1).
+    if endpoint_url and not (access_key and secret_key):
         raise ValueError("s3_endpoint_url=set aws_credentials=missing")
+    style = "path" if endpoint_url else "virtual"
     return boto3.client(  # pyright: ignore[reportUnknownMemberType]
         "s3", region_name="us-east-1", endpoint_url=endpoint_url,
         aws_access_key_id=access_key, aws_secret_access_key=secret_key,
-        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+        config=Config(signature_version="s3v4", s3={"addressing_style": style}),
     )
 
 

@@ -24,7 +24,7 @@ DENY_TOKENS: tuple[str, ...] = (
 )
 
 RUNTIME_GLOBS: tuple[str, ...] = (
-    "apps/*/src/**/*.py", "packages/*/src/**/*.py", "apps/*/docker/**",
+    "apps/*/src/**/*.py", "packages/*/src/**/*.py", "apps/*/docker/**", "apps/*/scripts/**",
     "scripts/**/*.py", "scripts/**/*.sh", "scripts/**/*.ps1", "deploy/**/*.py",
     "deploy/**/*.sh", "apps/dump_agent_go/**/*.go", "apps/web_dashboard/src/**/*.ts",
     "apps/web_dashboard/src/**/*.tsx",
@@ -67,7 +67,7 @@ class PathException:
 
 
 _RAW_RUNTIME = "RAW_AWS_* belongs to the VPS raw runtime (#294)"
-_PLACEHOLDER = ("DB_URL", "psycopg")
+_PLACEHOLDER = ("DB_URL", "psycopg", "postgresql-url")
 _PROD_LEGACY = "VPS prod stays on the frozen legacy image until the last #280 step (#473)"
 EXCEPTIONS: tuple[PathException, ...] = (
     PathException("docs/superpowers/**", None, "approved specs and plans"),
@@ -118,10 +118,24 @@ _RULES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     [(name, _package_pattern(name)) for name in DENY_PACKAGES]
     + [(token, re.compile(_LEFT + re.escape(token))) for token in DENY_TOKENS]
 )
-_MODULE_PREFIXES: tuple[tuple[str, str], ...] = tuple(
-    (name, name.replace("-", ".") if name.startswith("google") else name.replace("-", "_"))
-    for name in DENY_PACKAGES
+_CONFIG_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("postgres-image", re.compile(r"(?<![\w.-])postgres:[\w.]")),
+    ("postgresql-url", re.compile(r"(?<![A-Za-z0-9])postgresql(?:\+\w+)?://")),
+    ("keycloak", re.compile(_LEFT + "keycloak", re.IGNORECASE)),
 )
+DENY_MODULES: dict[str, tuple[str, ...]] = {
+    "sqlalchemy": ("sqlalchemy",),
+    "psycopg": ("psycopg", "psycopg2", "psycopg_pool"),
+    "asyncpg": ("asyncpg",),
+    "alembic": ("alembic",),
+    "minio": ("minio",),
+    "basedosdados": ("basedosdados",),
+    "google-cloud-bigquery": (
+        "google.cloud.bigquery", "google.cloud.bigquery_storage",
+        "google.cloud.bigquery_connection",
+    ),
+    "pandas-gbq": ("pandas_gbq",),
+}
 
 
 def _matches(path: str, globs: tuple[str, ...]) -> bool:
@@ -149,11 +163,13 @@ def is_excepted(path: str, token: str) -> bool:
     )
 
 
-def _text_hits(text: str) -> list[tuple[int, int, str]]:
+def _text_hits(
+    text: str, rules: tuple[tuple[str, re.Pattern[str]], ...] = _RULES,
+) -> list[tuple[int, int, str]]:
     hits: list[tuple[int, int, str]] = []
     for number, line in enumerate(text.splitlines(), start=1):
         taken: set[int] = set()
-        for token, pattern in _RULES:
+        for token, pattern in rules:
             for match in pattern.finditer(line):
                 if match.start() not in taken:
                     taken.add(match.start())
@@ -182,8 +198,8 @@ def _python_hits(text: str) -> list[tuple[int, int, str]]:
     for line, col, module in _imported_modules(tree):
         lowered = module.lower()
         hits += [
-            (line, col, name) for name, prefix in _MODULE_PREFIXES
-            if lowered == prefix or lowered.startswith(prefix)
+            (line, col, token) for token, modules in DENY_MODULES.items()
+            if any(lowered == m or lowered.startswith(f"{m}.") for m in modules)
         ]
     return hits
 
@@ -199,7 +215,8 @@ def scan_file(root: Path, path: str, scope: str = "full") -> list[Finding]:
         text = target.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         return []
-    hits = _text_hits(text)
+    rules = _RULES + _CONFIG_RULES if _matches(path, CONFIG_GLOBS) else _RULES
+    hits = _text_hits(text, rules)
     if path.endswith(".py"):
         hits += _python_hits(text)
     seen: set[tuple[int, str]] = set()
