@@ -66,11 +66,12 @@ docker compose --profile floci down -v
 Isolation rules, the real-AWS check procedure and the divergence matrix:
 `docs/runbooks/floci-and-aws-capability.md`.
 
-Run only the API from the workspace (`PROFILE=local`, `TENANT_ID` and `DATA_DIR`
-as in `.env.example`):
+Run only the API from the workspace (`DATA_DIR` is optional; see
+`cnes_domain/profiles.py`):
 
 ```bash
-uv run uvicorn central_api.app:create_app --factory --reload
+PROFILE=local TENANT_ID=354130 DATA_DIR=./data \
+  uv run uvicorn central_api.app:create_app --factory --reload
 ```
 
 ## Contract Generation
