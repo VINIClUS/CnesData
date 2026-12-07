@@ -223,14 +223,14 @@ def scan(root: Path, paths: list[str], scope: str = "full") -> list[Finding]:
 def discover(root: Path) -> list[str]:
     """Args: root: raiz de um repositório git.
     Returns: Arquivos rastreados e não ignorados, incluindo novos ainda sem commit.
-    Raises: FileNotFoundError: git ausente no PATH.
+    Raises: FileNotFoundError: git ausente no PATH ou root inexistente.
     """
     git = shutil.which("git")
     if git is None:
         raise FileNotFoundError("executable=git")
     result = subprocess.run(
-        [git, "-C", str(root), "ls-files", "--cached", "--others", "--exclude-standard"],
-        check=True, capture_output=True, text=True,
+        [git, "ls-files", "--cached", "--others", "--exclude-standard"],
+        cwd=root.resolve(strict=True), check=True, capture_output=True, text=True,
     )
     return [line for line in result.stdout.splitlines() if line]
 

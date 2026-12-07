@@ -209,3 +209,8 @@ def test_import_de_submodulo_e_variante_e_achado(tmp_path: Path) -> None:
     text = "import psycopg_pool\nimport psycopg2.extras\nfrom alembic.config import Config\n"
 
     assert _tokens(tmp_path, "scripts/x.py", text) == ["psycopg", "psycopg", "alembic"]
+
+
+def test_main_recusa_root_inexistente(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        main(["--root", str(tmp_path / "ausente")])
