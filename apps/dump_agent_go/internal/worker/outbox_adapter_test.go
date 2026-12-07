@@ -314,6 +314,21 @@ func TestDrainerRawDescartaFilaSoLegadaSemChamarCliente(t *testing.T) {
 	require.Empty(t, remaining)
 }
 
+func TestDrainerRawPreservaEnvelopeLegadoQuandoExclusaoFalha(t *testing.T) {
+	out := newOutbox(t)
+	appendLegacyEnvelopes(t, out)
+	logs := captureLogs(t)
+	store := failingEnvelopeStore{Outbox: out, onDelete: func() error {
+		return errors.New("disk=full")
+	}}
+	err := NewRawDrainer(nil, nil).Drain(context.Background(), store)
+	require.ErrorContains(t, err, "disk=full")
+	remaining, err := out.Peek(10)
+	require.NoError(t, err)
+	require.Len(t, remaining, 2)
+	require.NotContains(t, logs.String(), "outbox_legacy_envelope_discarded")
+}
+
 func reopenRawFixture(t *testing.T, f *rawDrainFixture) {
 	t.Helper()
 	_ = f.store.Close()
@@ -395,4 +410,15 @@ func newOutbox(t *testing.T) *queue.Outbox {
 	}
 	t.Cleanup(func() { _ = ob.Close() })
 	return ob
+}
+
+func TestDrainerRawContextoCanceladoNaoDescartaEnvelopes(t *testing.T) {
+	out := newOutbox(t)
+	appendLegacyEnvelopes(t, out)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	require.ErrorIs(t, NewRawDrainer(nil, nil).Drain(ctx, out), context.Canceled)
+	remaining, err := out.Peek(10)
+	require.NoError(t, err)
+	require.Len(t, remaining, 2)
 }
