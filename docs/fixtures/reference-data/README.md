@@ -16,11 +16,3 @@ CSVs for seeding public dimensions (non-tenant data).
 Stub files with minimal rows for CI smoke tests. Full production sourcing
 is an operations task — replace with complete CSVs before loading gold
 data at scale.
-
-## Seed usage
-
-```bash
-python scripts/seed_dims_publicos.py --db-url "postgresql+psycopg://cnesdata:cnesdata_test@localhost:5433/cnesdata_test"
-```
-
-Idempotent via `ON CONFLICT (cod_*) DO NOTHING`.

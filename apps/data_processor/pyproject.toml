@@ -1,11 +1,10 @@
 [project]
 name = "data-processor"
 version = "0.1.0"
-description = "Server-side worker — downloads Parquet from MinIO, transforms, persists to Gold schema"
+description = "Worker — normaliza, reconcilia e materializa fontes raw nos perfis local e aws"
 requires-python = ">=3.13"
 dependencies = [
     "cnes-infra[etl]",
-    "httpx>=0.27",
 ]
 
 [tool.uv.sources]

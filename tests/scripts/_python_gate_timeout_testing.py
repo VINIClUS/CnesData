@@ -40,8 +40,8 @@ elif "scripts/gen_contracts.py" in args:
     output = Path(args[args.index("--output") + 1])
     shutil.copytree("docs/contracts/schemas", output, dirs_exist_ok=True)
     emit("complete", output=str(output), argv=args)
-elif "ruff" in args or "pyright" in args or "alembic" in args:
-    phase = "migration" if "alembic" in args else ("ruff" if "ruff" in args else "pyright")
+elif "ruff" in args or "pyright" in args:
+    phase = "ruff" if "ruff" in args else "pyright"
     emit("complete", argv=args)
 elif "pytest" in args:
     phase = "packages" if "packages/cnes_domain" in args else "apps"

@@ -6,7 +6,7 @@ requires-python = ">=3.13"
 dependencies = []
 
 [tool.uv.workspace]
-members = ["packages/*", "apps/central_api", "apps/billing_worker", "apps/data_processor", "apps/cnes_db_migrator", "apps/dump_agent"]
+members = ["packages/*", "apps/central_api", "apps/billing_worker", "apps/data_processor", "apps/cnes_db_migrator"]
 
 [tool.uv]
 override-dependencies = ["protobuf==6.33.6"]
@@ -21,7 +21,6 @@ dev-dependencies = [
     "pytest-benchmark>=4.0",
     "psutil>=5.9",
     "pytest-memray>=1.7.0; sys_platform != 'win32'",
-    "testcontainers[postgres,minio]>=4.0",
     "dbfread>=2.0.7",
     "pytest-httpx>=0.30",
     "moto[dynamodb,s3]>=5.2",
@@ -42,7 +41,6 @@ exclude = [
     "**/node_modules",
     "**/__pycache__",
     "**/.venv",
-    "**/alembic/versions",
     "apps/dump_agent_go",
     "apps/web_dashboard",
 ]
@@ -60,13 +58,10 @@ reportMissingModuleSource = "none"
 [tool.pytest.ini_options]
 markers = [
     "integration: testes que requerem banco Firebird ativo",
-    "bigquery: testes que requerem internet e credenciais Google Cloud",
-    "postgres: testes de integração que requerem PostgreSQL via Docker",
     "windows_only: requer Win32 API (pula em Linux/Docker)",
     "linux_only: requer POSIX signals/fcntl (pula em Windows)",
     "n_plus_1_debt: route has known N+1 excess (follow-up issue linked)",
     "race: hypothesis property-based race condition tests",
-    "memleak: pytest-memray memory leak tests",
     "chaos: fault injection resilience tests",
     "chaos_infra: testcontainers infra chaos tests",
     "negative: hypothesis-driven negative input tests",
@@ -83,7 +78,6 @@ extend-exclude = [
     ".venv",
     "fb_64",
     "node_modules",
-    "packages/cnes_infra/src/cnes_infra/alembic/versions",
 ]
 
 [tool.ruff.lint]
@@ -145,7 +139,6 @@ ignore = [
 "**/tests/**" = ["S101", "ARG", "PLR2004", "SLF001", "B017", "PT011"]
 "**/conftest.py" = ["ARG001"]
 "**/migrations/**" = ["E501", "ERA001"]
-"**/alembic/versions/**" = ["E501", "ERA001"]
 "typings/**" = ["N802", "A002"]
 "scripts/**" = ["S106", "S603", "S608", "PLW2901", "E501", "W291", "B905", "DTZ011"]
 
@@ -177,11 +170,6 @@ source = [
 omit = [
     "**/__pycache__/**",
     "**/tests/**",
-    "**/alembic/**",
-    "*/alembic/*",
-    "*/alembic/versions/*",
-    "*/cnes_infra/alembic/*",
-    "*/cnes_infra/alembic/versions/*",
 ]
 
 [tool.coverage.report]

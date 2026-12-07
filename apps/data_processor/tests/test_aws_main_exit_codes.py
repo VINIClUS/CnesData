@@ -99,7 +99,7 @@ async def _run_main(
 
     output = io.StringIO()
     root = logging.getLogger()
-    original_handlers = root.handlers[:]
+    original_handlers, original_level = root.handlers[:], root.level
     build = Mock(return_value=runtime, side_effect=build_error)
     try:
         with (
@@ -127,6 +127,7 @@ async def _run_main(
         for handler in root.handlers[:]:
             handler.close()
         root.handlers[:] = original_handlers
+        root.setLevel(original_level)
     return rc, events
 
 

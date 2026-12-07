@@ -28,7 +28,7 @@ class TestSetupLogging:
             infra_config, "LOG_FILE", tmp_path / "test.log",
         )
         root = logging.getLogger()
-        original_handlers = root.handlers[:]
+        original_handlers, original_level = root.handlers[:], root.level
         try:
             from data_processor.main import _setup_logging
             _setup_logging(verbose=True)
@@ -37,6 +37,7 @@ class TestSetupLogging:
             for h in root.handlers[:]:
                 if h not in original_handlers:
                     root.removeHandler(h)
+            root.setLevel(original_level)
 
     def test_setup_logging_verbose_false(self, tmp_path, monkeypatch):
         from cnes_infra import config as infra_config
@@ -45,7 +46,7 @@ class TestSetupLogging:
             infra_config, "LOG_FILE", tmp_path / "test.log",
         )
         root = logging.getLogger()
-        original_handlers = root.handlers[:]
+        original_handlers, original_level = root.handlers[:], root.level
         try:
             from data_processor.main import _setup_logging
             _setup_logging(verbose=False)
@@ -53,6 +54,7 @@ class TestSetupLogging:
             for h in root.handlers[:]:
                 if h not in original_handlers:
                     root.removeHandler(h)
+            root.setLevel(original_level)
 
 
 class TestMainProfileLocal:

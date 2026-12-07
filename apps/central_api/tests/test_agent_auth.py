@@ -13,11 +13,12 @@ from cryptography.x509.oid import NameOID
 
 from central_api.agent_auth import (
     AgentCertIdentity,
-    agent_identity_if_required,
     edge_identity_from_cert,
     require_agent_cert,
 )
 from central_api.schemas.raw_api import EdgeIdentity
+from cnes_domain.auth.certificates import CertificateKey, CertificateStoreUnavailable
+from cnes_domain.refresh_tokens import RefreshTokenInvalid, RefreshTokenUnavailable
 from cnes_domain.tenant import get_tenant_id
 from cnes_infra.auth import CertAuthority
 from cnes_infra.auth.errors import OAuthError
@@ -102,16 +103,16 @@ def _request(
     if cert is not None:
         der = cert.public_bytes(serialization.Encoding.DER)
         headers["X-SSL-Client-Cert"] = base64.b64encode(der).decode()
-    audit = MagicMock()
-    audit.is_serial_active.return_value = serial_active
+    certificates = MagicMock()
+    certificates.is_active.return_value = serial_active
     refresh = MagicMock()
     refresh.has_active_for_agent.return_value = refresh_active
     req = MagicMock()
     req.headers = headers
     req.client.host = peer
     req.app.state.cert_authority = ca
-    req.app.state.provisioned_certs = audit
-    req.app.state.refresh_token_store = refresh
+    req.app.state.certificates = certificates
+    req.app.state.refresh_tokens = refresh
     return req
 
 
@@ -155,9 +156,13 @@ def test_rejeita_cert_emitido_por_outra_ca():
     _assert_oauth(_request(_authority(), _leaf(_authority())), "invalid_token")
 
 
-def test_retorna_500_quando_ca_nao_configurada():
+def test_retorna_503_quando_ca_nao_configurada():
     cert = _leaf(_authority())
-    _assert_oauth(_request(None, cert), "server_error", status=500)
+    req = _request(None, cert)
+    _assert_oauth(req, "temporarily_unavailable", status=503)
+    with pytest.raises(OAuthError) as exc:
+        require_agent_cert(req)
+    assert exc.value.description == "cert_authority_unavailable"
 
 
 def test_rejeita_cert_com_serial_revogado_ou_desconhecido():
@@ -165,29 +170,45 @@ def test_rejeita_cert_com_serial_revogado_ou_desconhecido():
     leaf = _leaf(ca)
     req = _request(ca, leaf, serial_active=False)
     _assert_oauth(req, "cert_revoked")
-    req.app.state.provisioned_certs.is_serial_active.assert_called_once_with(
-        "agent-1", format(leaf.serial_number, "x"),
+    key, fingerprint, now = req.app.state.certificates.is_active.call_args.args
+    assert key == CertificateKey(
+        tenant_id="354130", agent_id="agent-1", serial=format(leaf.serial_number, "x"),
     )
+    assert fingerprint == leaf.fingerprint(hashes.SHA256()).hex()
+    assert now.tzinfo is dt.UTC
+    req.app.state.refresh_tokens.has_active_for_agent.assert_not_called()
 
 
 def test_rejeita_agente_sem_refresh_token_ativo():
     ca = _authority()
-    _assert_oauth(_request(ca, _leaf(ca), refresh_active=False), "agent_revoked")
+    req = _request(ca, _leaf(ca), refresh_active=False)
+    _assert_oauth(req, "agent_revoked")
+    agent_id, context = req.app.state.refresh_tokens.has_active_for_agent.call_args.args
+    assert (agent_id, context.tenant_id) == ("agent-1", "354130")
 
 
-def test_identidade_opcional_retorna_none_quando_mtls_desligado(
-    monkeypatch: pytest.MonkeyPatch,
-):
-    monkeypatch.setattr("cnes_infra.config.AGENT_MTLS_REQUIRED", False)
-    assert agent_identity_if_required(_request(None, None, peer="203.0.113.7")) is None
+def test_agente_com_identidade_fora_do_contrato_de_refresh_e_revogado():
+    ca = _authority()
+    req = _request(ca, _leaf(ca))
+    req.app.state.refresh_tokens.has_active_for_agent.side_effect = RefreshTokenInvalid("x")
+    _assert_oauth(req, "agent_revoked")
 
 
-def test_identidade_opcional_exige_cert_quando_mtls_ligado(
-    monkeypatch: pytest.MonkeyPatch,
-):
-    monkeypatch.setattr("cnes_infra.config.AGENT_MTLS_REQUIRED", True)
-    with pytest.raises(OAuthError):
-        agent_identity_if_required(_request(_authority(), None))
+@pytest.mark.parametrize(
+    ("store", "error"),
+    [
+        ("certificates", CertificateStoreUnavailable()),
+        ("refresh_tokens", RefreshTokenUnavailable("x")),
+    ],
+)
+def test_registro_indisponivel_responde_503(store: str, error: Exception):
+    ca = _authority()
+    req = _request(ca, _leaf(ca))
+    method = "is_active" if store == "certificates" else "has_active_for_agent"
+    getattr(getattr(req.app.state, store), method).side_effect = error
+    with pytest.raises(OAuthError) as exc:
+        require_agent_cert(req)
+    assert (exc.value.status_code, exc.value.description) == (503, "agent_store_unavailable")
 
 
 def test_edge_identity_usa_tenant_agent_e_sha256_do_der():

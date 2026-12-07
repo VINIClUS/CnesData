@@ -7,32 +7,32 @@ strict testing discipline, no speculative features.
 
 <project_context>
 Distributed data platform for Brazilian public-health workforce data. Edge
-agents extract raw data from municipal databases (Firebird CNES, SIHD),
-upload Parquet to object storage (MinIO), and a central worker persists to
-a multi-tenant Postgres Gold schema. Audit rules are applied downstream by
-an external service — out of scope for this repo.
+agents extract raw data from municipal sources (Firebird CNES, SIHD, BPA-Mag,
+SIA DBF) and upload raw Parquet manifests; a central worker normalizes,
+reconciles and materializes per-tenant serving documents read by the
+dashboard. Audit rules are applied downstream by an external service — out of
+scope for this repo.
 
 Pilot: Presidente Epitácio/SP (IBGE 354130, CNPJ 55.293.427/0001-17).
-Architecture ready for multi-municipality via per-tenant isolation
-(tenant from Bearer/mTLS credential + Postgres RLS). Not yet in production.
+Multi-municipality ready: tenant only from the Bearer/mTLS credential, scoped by
+`set_tenant_id()`. Not yet in production.
 
-Active sources: CNES (Firebird local + BigQuery nacional + DATASUS API),
-SIHD hospitalar. Roadmap: BPA, Esus PEC, HR PIS→CPF cross-walking.
+Active sources: CNES (Firebird local + DATASUS raw nacional), SIHD hospitalar,
+BPA-Mag, SIA. Roadmap: Esus PEC, HR PIS→CPF cross-walking.
 </project_context>
 
 <project_architecture>
-Monorepo uv workspace. 3 shared packages + 5 apps.
+Monorepo uv workspace. 3 shared packages + 6 apps (one tombstone).
 
-- **Data flow:** `[Edge: FB/SIHD] → dump_agent_go → MinIO (raw Parquet) →
-  central_api (queue) → data_processor (transform + upsert) →
-  Postgres Gold (dim_*, fato_*, RLS) → [External audit — out of scope]`
-
-- **Deploy target:** não é Kubernetes. VPS (produção atual, Docker Compose
-  via SSH forced-command) ou AWS (alvo, EPIC #94: Step Functions/ECS
-  Fargate/DynamoDB/Cognito) — ver `docs/architecture.md#deploy-target`.
-  On-prem edge agents (Windows Service / systemd) em ambos os perfis. Local
-  dev via `docker-compose.yml` (profiles: aws-test, dev, floci, local, perf,
-  shadow) — bring-up do profile `local`: `docs/runbooks/local-profile.md`.
+- **Runtime:** only `PROFILE=local` (SQLite + filesystem) and `PROFILE=aws`
+  (DynamoDB/S3/Step Functions/Cognito); no other runtime, no relational database.
+- **Data flow:** `[Edge: FB/SIHD/BPA/SIA] → dump_agent_go → raw Parquet →
+  central_api (raw jobs) → data_processor (normalize → reconcile → materialize)
+  → serving documents → dashboard`. External audit — out of scope.
+- **Deploy target:** não é Kubernetes. AWS (alvo, EPIC #94), API na VPS via
+  Compose; dev da VPS aposentado em 2026-12-06, prod da VPS na imagem legada até
+  o delivery #473 — ver `docs/architecture.md#deploy-target`. Edge agents on-prem.
+  Local dev: `docker-compose.yml` profile `local` (`docs/runbooks/local-profile.md`).
 </project_architecture>
 
 <resources>
@@ -43,16 +43,15 @@ don't fork it. Load on demand, never eagerly.
 - **Roadmap (fonte única de prioridades):** `docs/roadmap.md`
 - **Local setup + CI-equivalent commands:** `docs/development.md`
 - **Data dictionaries (CONSULTAR antes de escrever SQL/mocks):**
-  - `docs/data-dictionary-firebird-bigquery.md` — CNES Firebird local + nacional
-  - `docs/data-dictionary-cnes.md` — schema canônico Gold (CNES)
-  - `docs/data-dictionary-gold-v2.md` — Gold v2 landing + rotas
+  - `docs/data-dictionary-firebird-bigquery.md` — CNES Firebird local (CNES.GDB)
+  - `docs/data-dictionary-cnes.md` — tabelas e domínios CNES (DATASUS)
   - `docs/data-dictionary-sihd-hospital.md` — SIHD / AIH
   - `docs/data-dictionary-bpa.md` — BPA-Mag (status: preliminar)
   - `docs/data-dictionary-sia.md` — SIA (DBF, gerado por script)
   - `docs/data-dictionary-datasus-pf.md` — DATASUS CNES PF
 - **Per-app/package docs:** `apps/<app>/CLAUDE.md`,
   `packages/<pkg>/CLAUDE.md` — abrir ao editar dentro daquele diretório.
-- **Perf tests:** `docs/perf-testing.md` — 5 tiers (micro/macro/stress/soak/spike).
+- **Perf tests:** `docs/perf-testing.md` — só o tier micro tem testes.
 - **Runbooks operacionais:** `docs/runbooks/`
 - **Narrativa histórica:** `docs/project-context.md`
 - **Planos e specs (força-adicionados apesar do .gitignore; docs/wip/ é
@@ -84,7 +83,9 @@ don't fork it. Load on demand, never eagerly.
 - Parameterized queries only. No string interpolation into SQL, ever.
 - Commit format: `<type>(<scope>): <description>`. Never commit directly to `main`.
 - Every bug fix ships with a regression test proven to fail pre-fix.
-- Tenant isolation: every Postgres query passes through `set_tenant_id()`; never bypass RLS.
+- Tenant isolation: tenant comes only from the credential (Bearer + membership or agent
+  mTLS cert) via `set_tenant_id()`; every control-plane/object-store key is tenant-scoped.
+  Never take a tenant from a header, body or path alone.
 - Adding a new app in `apps/` → create `apps/<app>/CLAUDE.md` in the same PR.
 - Adding a new package in `packages/` → create `packages/<pkg>/CLAUDE.md` in the same PR.
 </engineering_and_quality_rules>
@@ -119,28 +120,24 @@ Before code: wrap analysis in `<thinking>`. Tests first, implementation second.
 
 ```bash
 # Lint + type check (global; pyright strict em packages/*/src e apps/*/src)
-.venv/Scripts/ruff.exe check .
-.venv/Scripts/pyright.exe
+uv run ruff check .
+uv run pyright
 
 # Tests — rápidos (sem docker); tests/production/infra: suíte nativa, ver docs/development.md
-.venv/Scripts/python.exe -m pytest --ignore=tests/production/infra \
-  -m "not integration and not postgres and not bigquery and not e2e and not stress and not soak \
-  and not spike and not windows_only and not s3_integration and not dynamodb_local \
-  and not floci" -q
+uv run pytest --ignore=tests/production/infra \
+  -m "not integration and not e2e and not stress and not soak and not spike \
+  and not windows_only and not s3_integration and not dynamodb_local and not floci" -q
 
 # Tests — single package/app
-.venv/Scripts/python.exe -m pytest packages/cnes_domain -q
-.venv/Scripts/python.exe -m pytest apps/data_processor -q
-
-# Tests — integration (requer docker compose up -d postgres)
-.venv/Scripts/python.exe -m pytest -m postgres -q
+uv run pytest packages/cnes_domain -q
+uv run pytest apps/data_processor -q
 
 # Coverage gates
-.venv/Scripts/python.exe -m pytest packages/ --cov --cov-config=pyproject.toml   # 100% branch
-.venv/Scripts/python.exe -m pytest apps/   --cov --cov-config=.coveragerc        # 90% line
+uv run pytest packages/ --cov --cov-config=pyproject.toml   # 100% branch
+uv run pytest apps/   --cov --cov-config=.coveragerc        # 90% line
 
-# Perf micro (todo PR)
-.venv/Scripts/python.exe -m pytest tests/perf/micro -m perf_micro --benchmark-only
+# Perf micro (local; nenhum workflow roda tests/perf)
+uv run pytest tests/perf/micro -m perf_micro --benchmark-only
 ```
 
 Go agent tests + `central_api` local run: ver `apps/dump_agent_go/CLAUDE.md` e
@@ -152,19 +149,20 @@ Go agent tests + `central_api` local run: ver `apps/dump_agent_go/CLAUDE.md` e
 |---|---|---|
 | `packages/cnes_contracts/` | library | Canonical pydantic contracts + Protocols + JSON Schema export |
 | `packages/cnes_domain/` | library | Ports, models, pipeline, processing — domain core |
-| `packages/cnes_infra/` | library | Storage, ingestion, telemetry, migrations |
-| `apps/central_api/` | FastAPI | Job orchestration, presigned URLs, health |
-| `apps/data_processor/` | worker | Parquet → transform → Postgres Gold (CNES + SIHD + BPA + SIA adapters) |
+| `packages/cnes_infra/` | library | Adapters local/aws, auth, billing, telemetry |
+| `apps/central_api/` | FastAPI | Edge raw jobs, dashboard/serving API, device flow, mTLS, billing |
+| `apps/data_processor/` | worker | Raw → normalize/reconcile/materialize → serving (CNES/SIHD/BPA/SIA) |
 | `apps/dump_agent_go/` | edge agent | Go edge extractor (CNES FB + SIHD + BPA GDB + SIA DBF) |
-| `apps/cnes_db_migrator/` | init-container | Alembic `upgrade head` |
+| `apps/billing_worker/` | CLI agendado | Ciclos de billing Stripe (inbox, reconcile, revoke) |
+| `apps/cnes_db_migrator/` | lápide | Imagem no-op do check obrigatório `image (cnes_db_migrator)` |
 | `apps/web_dashboard/` | SPA (Bun/React) | Dashboard, OIDC, ativação de agentes |
 | `docs/` | documentation | Dictionaries, architecture, roadmap, perf |
-| `tests/perf/` | perf suite | micro / macro / stress / soak / spike tiers |
+| `tests/perf/` | perf suite | micro (demais tiers só com harness) |
 
 ## Environment
 
 Variáveis mínimas para qualquer pytest: `.env.example` (fonte única — não
-duplicar valores aqui). Per-app env vars (MinIO, CENTRAL_API_URL, TENANT_ID,
+duplicar valores aqui). Per-app env vars (`PROFILE`, CENTRAL_API_URL, TENANT_ID,
 FIREBIRD_DLL, etc): ver `apps/<app>/CLAUDE.md`.
 
 ## Global conventions
@@ -172,7 +170,7 @@ FIREBIRD_DLL, etc): ver `apps/<app>/CLAUDE.md`.
 - No hardcoded paths/credentials — all via `cnes_infra.config` + `.env`.
 - No `print()` — use `logging` with structured `key=value`.
 - DataFrames: columns novas via `with_columns`; nunca mutar input in-place.
-- DB connections em `finally` ou context managers (UoW pattern).
+- Conexões e clientes de storage em `finally` ou context managers.
 - UI strings e docstrings em Português. Code e comentários em Inglês.
 - Firebird 1.5 embedded client para BPA-Mag: `python scripts/fb156_setup.py`
   após `git lfs pull`. Extrai em `.cache/firebird-1.5.6/` (x86-only DLL).
@@ -180,14 +178,15 @@ FIREBIRD_DLL, etc): ver `apps/<app>/CLAUDE.md`.
   `data_processor` não tocam Firebird diretamente. `scripts/` mantém
   utilitários Python de introspecção/fixture (`fb156_setup.py`,
   `introspect_bpa_gdb.py`), não ingestion em produção.
-- Tenant: sempre `cnes_domain.tenant.set_tenant_id()` antes de query Postgres.
-- Quality gates: 4 suites em `tests/{property,memory,chaos,negative}/` + N+1 middleware.
-  Markers: `race`, `memleak`, `chaos`, `chaos_infra`, `negative`, `n_plus_1_debt`.
+- Tenant: sempre `cnes_domain.tenant.set_tenant_id()` a partir da credencial, antes de
+  qualquer acesso ao control plane ou ao object store do tenant.
+- Quality gates: 3 suites em `tests/{property,chaos,negative}/`.
+  Markers: `race`, `chaos`, `chaos_infra`, `negative`.
   Violações aplicam label `needs-*-review` (informativo — nenhuma regra de
   ruleset bloqueia merge por causa dele; ver `docs/architecture.md`).
 - Per-app coverage/test gates (ex.: Go coverage 65%): ver `apps/<app>/CLAUDE.md`.
-- Self-hosted runners (`deploy-dev`, `deploy-prod`, homelab Proxmox) only run
-  jobs triggered by `push`/`workflow_dispatch` on `develop`/`main`. Never add a
+- Self-hosted runners (`deploy-prod`, homelab Proxmox) only run jobs
+  triggered by `push`/`workflow_dispatch` on `develop`/`main`. Never add a
   `self-hosted` `runs-on:` to a job reachable from `pull_request` — untrusted
   PR code must stay on GitHub-hosted runners with no SSH/deploy credential.
 

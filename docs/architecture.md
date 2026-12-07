@@ -7,89 +7,61 @@
 
 Plataforma distribuída edge/central para reconciliação de dados de saúde
 pública. Edge Agents (`dump_agent_go`) rodam próximo às fontes municipais
-(CNES Firebird, SIHD, BPA-Mag Firebird 1.5 e SIA DBF), extraem Parquet e
-registram manifests no `central_api`. O `central_api` (FastAPI) orquestra
-`landing.extractions`, dashboard, device flow e provisionamento mTLS. O
-`data_processor` (worker) consome a fila Gold v2, aplica rotas de delta e
-integridade quando recebe artefatos e persiste no Postgres com isolamento por
-tenant (RLS). Regras de auditoria são aplicadas por serviço externo via SQL
-JOINs contra o Gold.
+(CNES Firebird, SIHD, BPA-Mag Firebird 1.5 e SIA DBF), extraem Parquet raw e
+publicam manifests raw pelo `central_api`. O `central_api` (FastAPI) atende os
+jobs raw do edge, o dashboard, o device flow, o provisionamento mTLS e o
+billing. O `data_processor` executa por fonte as etapas normalize → reconcile →
+materialize e publica documentos de serving; o dashboard lê só o documento
+apontado pelo pointer `current`. Regras de auditoria ficam em serviço externo.
+
+O runtime tem exatamente dois perfis (`cnes_domain.profiles`):
+
+| Perfil | Control plane | Objetos | Orquestração | Login do dashboard |
+|---|---|---|---|---|
+| `PROFILE=local` | SQLite (`state/cnesdata.sqlite3`) | filesystem (`objects/`) | loop do `data_processor` | login local (cookie HttpOnly) |
+| `PROFILE=aws` | DynamoDB | S3 | Step Functions + ECS Fargate | Cognito (OIDC) |
+
+Não há banco relacional, migrations, storage legado de objetos, BigQuery nem
+Keycloak no código, no CI ou no compose local desde o MIG-014 (#280). O `apps/cnes_db_migrator` é lápide: a
+imagem no-op existe só porque o contexto obrigatório `image (cnes_db_migrator)`
+está no ruleset, em `release/**` e na governança do delivery.
 
 ## Data flow
 
-```
-┌───────────────────────────────────────────────────────────────┐
-│ EDGE (município)                                              │
-│                                                               │
-│  [CNES.GDB] [SIHD DB] [BPAMAG.GDB] [SIA DBF]                 │
-│         │        │          │           │                    │
-│         └────────┴──────────┴───────────┘                    │
-│                ▼                                              │
-│          dump_agent_go (daemon)                               │
-│          - discovery + per-source secrets                     │
-│          - row-fingerprint delta (CNES/SIHD/BPA)              │
-│          - full extract SIA DBF                               │
-│          - outbox + circuit breaker                           │
-│                │                                              │
-│                │ HTTPS API                                    │
-└────────────────┼──────────────────────────────────────────────┘
-                 │
-┌────────────────┼──────────────────────────────────────────────┐
-│ CENTRAL        ▼                                              │
-│         central_api (FastAPI)                                 │
-│          - /extractions/enqueue                               │
-│          - /jobs/register                                     │
-│          - /oauth/device_authorization + /oauth/token         │
-│          - /provision/cert + /provision/cert/rotate           │
-│          - tenant via Bearer ou cert mTLS (#260)              │
-│          - lease reaper (background task)                     │
-│                │                                              │
-│       ┌────────┴────────┐                                     │
-│       ▼                 ▼                                     │
-│  [Postgres landing] [MinIO]                                   │
-│       │                 ▲                                     │
-│       │                 │                                     │
-│       ▼                 │                                     │
-│   data_processor ───────┘                                     │
-│   - claim landing.extractions                                 │
-│   - verify SHA-256 when provided                              │
-│   - route _op delta rows                                      │
-│   - mark completed/failed                                     │
-│                │                                              │
-│                ▼                                              │
-│       [Postgres Gold]                                         │
-│        gold.dim_estabelecimento                               │
-│        gold.dim_profissional                                  │
-│        gold.fato_vinculo                                      │
-│        (RLS per tenant)                                       │
-│                │                                              │
-│                │ SQL JOINs                                    │
-│                ▼                                              │
-│       [Rules service — OUT OF SCOPE, repo externo]            │
-└───────────────────────────────────────────────────────────────┘
-```
+1. **Edge:** `dump_agent_go` lê CNES.GDB, SIHD, BPAMAG.GDB e os DBF do SIA,
+   aplica delta por fingerprint de linha (CNES/SIHD/BPA; SIA é full) e grava
+   Parquet raw com SHA-256.
+2. **Jobs raw:** o agente pede trabalho em `GET /api/v1/edge/jobs/next`, envia
+   o objeto em `PUT /api/v1/edge/jobs/{job_id}/raw-object`, mantém o lease com
+   `POST .../heartbeat` e fecha com `POST /api/v1/edge/raw-manifests`. Jobs são
+   criados por `POST /api/v1/admin/raw-jobs/enqueue` (ver
+   `docs/runbooks/raw-edge-jobs.md`).
+3. **Objetos:** o raw fica no object store do perfil (S3 ou filesystem), com o
+   tenant na chave; o manifest (`cnes_contracts.manifests.raw.RawManifest`)
+   referencia cada arquivo e seu hash.
+4. **Processamento:** o run de cada fonte passa por normalize, reconcile e
+   materialize (`apps/data_processor/src/data_processor/pipeline/` e
+   `sources/{bpa,sia,sihd}/`). O CNES nacional chega pelo contrato raw DATASUS
+   (`pipeline/normalize_cnes_nacional.py`) e é reconciliado com o CNES local
+   em `reconcile_cnes`.
+5. **Serving:** a publicação grava a versão nova e move o pointer `current`; o
+   dashboard lê `GET /api/v1/dashboard/serving/{dataset}/{document}` (stream
+   no perfil local, envelope com URL assinada no aws), sem fallback para versão
+   anterior.
 
-## BPA + SIA edge flow (2026-04)
+## BPA + SIA edge flow
 
-`dump_agent_go` also handles two additional sources alongside CNES + SIHD:
-
-- **BPA-Mag:** reads FB 1.5 `BPAMAG.GDB` via `nakagami/firebirdsql` Go driver.
-  Requires FB 1.5 server running on edge Windows x86 host.
-  Fixtures + server zip at `docs/fixtures/firebird/`; CI setup via
+- **BPA-Mag:** lê FB 1.5 `BPAMAG.GDB` via o driver Go `nakagami/firebirdsql`.
+  A tabela real é `S_PRD`, separada pelo Edge em BPA-C/BPA-I por `PRD_ORG`.
+  Fixtures e o zip do servidor em `docs/fixtures/firebird/`; setup de CI via
   `scripts/fb156_setup.py --server` + `apps/dump_agent_go/scripts/ci/start_fb15.ps1`.
-- **SIA:** reads `.DBF` files (S_APA, S_BPI, S_BPIHST, S_CDN, CADMUN) via
-  `LindsayBradford/go-dbf` with cp1252 sanitize.
+- **SIA:** lê `.DBF` (S_APA, S_BPI, S_BPIHST, S_CDN, CADMUN) via
+  `LindsayBradford/go-dbf` com sanitização cp1252. O Parquet do Edge em
+  `apps/data_processor/tests/fixtures/sia/edge_golden/` é o contrato verificado
+  pelos dois lados.
 
-All sources emit **N-file manifests**: one extraction per
-`(source_type, competencia)` → N Parquets uploaded to MinIO → single
-`POST /api/v1/jobs/register` with the manifest list and optional SHA-256.
-`data_processor` has BPA + SIA adapters downstream (see
-`apps/data_processor/CLAUDE.md`).
-
-**Spike status:** FB 1.5 compatibility is covered by schema-parity CI using a
-synthetic FB 2.5 ODS-11 GDB. Production nullability still needs manual
-`RDB$RELATION_FIELDS` introspection against a real `BPAMAG.GDB`; capture the
-result in `docs/data-dictionary-bpa.md`.
+Os plugins downstream estão em `apps/data_processor/src/data_processor/sources/`
+(ver `apps/data_processor/CLAUDE.md`).
 
 ## Edge agent reliability
 
@@ -109,17 +81,23 @@ Current `dump_agent_go` production path includes:
 
 ## Contratos entre apps
 
-### API surface atual
+### API surface do edge
 
 | Verb + Path | Consumidor | Descrição |
 |---|---|---|
 | `POST /oauth/device_authorization` | device flow init | `{device_code, user_code, verification_uri}` |
 | `POST /oauth/token` | device code grant | access token ou pending/denied |
-| `POST /api/v1/activate/confirm` | Bearer JWT + user code (dashboard via `apiFetch`) | activation confirmation; sem rota na raiz nem redirect |
-| `POST /provision/cert` | CSR + registration token | client certificate |
-| `POST /provision/cert/rotate` | mTLS + CSR | renewed client certificate |
-| `POST /api/v1/jobs/upload-url` | mTLS; `tenant_id` deve bater com o cert (`machine_id` gravado = CN do cert) | presigned PUT URL |
-| `POST /api/v1/jobs/register` | mTLS; manifest with files + optional `sha256` | `{job_id, status}` |
+| `POST /api/v1/activate/confirm` | Bearer + user code (dashboard) | confirmação da ativação; sem rota na raiz |
+| `POST /provision/cert` | CSR + registration token | certificado de cliente |
+| `POST /provision/cert/rotate` | mTLS + CSR | certificado renovado |
+| `GET /api/v1/edge/jobs/next` | agente | próximo job raw do tenant (204 sem trabalho) |
+| `POST /api/v1/edge/jobs/{job_id}/heartbeat` | agente | renova o lease |
+| `PUT /api/v1/edge/jobs/{job_id}/raw-object` | agente | upload do objeto raw |
+| `POST /api/v1/edge/raw-manifests` | agente | publica o manifest raw |
+
+Device codes e access tokens do device flow vivem em memória no processo da
+API. Certificados emitidos e refresh tokens ficam no adapter do perfil (SQLite
+ou DynamoDB; ver `docs/contracts/refresh-token-dynamodb.md`).
 
 mTLS: o Caddy (`client_auth verify_if_given`) prova a posse da chave e sobrescreve
 `X-SSL-Client-Cert`; o `central_api` só confia no header vindo de
@@ -128,172 +106,66 @@ mTLS: o Caddy (`client_auth verify_if_given`) prova a posse da chave e sobrescre
 `1.3.6.1.4.1.67386.1.{1,2}` do PEN IANA 67386, em DER UTF8String; ver
 `docs/contracts/agent-certificate-oids.md`.
 
-### Central → S3 (MinIO AIStor em dev, LocalStack em CI, S3 real em prod)
-
-- Bucket único: `cnesdata-landing` (configurável via `S3_BUCKET`), prefixo por
-  tenant. Endpoint via `S3_ENDPOINT_URL` (vazio = S3 real).
-- Artefatos Parquet ficam referenciados em `landing.extractions.files`
-- Hash SHA-256 opcional fica em `landing.extractions.sha256`
-
 ### Dashboard → Central
 
 | Verb + Path | Purpose |
 |---|---|
-| `GET /api/v1/dashboard/auth/me` | usuário autenticado + tenants |
-| `GET /api/v1/dashboard/tenants` | tenants disponíveis |
-| `GET /api/v1/dashboard/agents/status` | status dos edge agents |
-| `GET /api/v1/dashboard/agents/runs` | execuções recentes |
-| `GET /api/v1/dashboard/overview` | KPIs do tenant |
-| `GET /api/v1/dashboard/faturamento/by-establishment` | série 12m por estabelecimento |
-| `POST /api/v1/dashboard/access-requests` | solicitação JIT de acesso |
-| `GET /api/v1/dashboard/access-requests/mine` | solicitações do usuário |
-| `GET /api/v1/dashboard/access-requests/available-tenants` | tenants solicitáveis |
+| `GET /api/v1/dashboard/auth/me` | usuário autenticado + tenants com membership |
+| `GET /api/v1/dashboard/serving/{dataset}/{document}` | documento de serving do pointer `current` |
+| `/api/v1/billing/*` | Billing Owner API (404 `billing_disabled` fora do modo `stripe`) |
+| `POST /api/v1/public/leads` | formulário público de contato (sem auth) |
 
-### Processor → Postgres
-
-O loop atual consome `landing.extractions` diretamente por
-`cnes_infra.storage.extractions_repo.claim_next`, define `tenant_id` com
-`set_tenant_id()` e marca `completed` ou `failed`. Rotas auxiliares de
-`data_processor.processor` validam SHA-256 e roteiam deltas `_op` para
-callbacks/upserts quando usadas por ingestões específicas.
-
-## Modelo de dados Gold
-
-```
-┌──────────────────────────────┐
-│ dim_estabelecimento          │
-├──────────────────────────────┤
-│ tenant_id     VARCHAR  PK    │
-│ cnes          VARCHAR  PK    │
-│ cnpj          VARCHAR        │
-│ nome_fantasia VARCHAR        │
-│ municipio     VARCHAR        │
-│ fontes        JSONB          │  ← {"LOCAL": true, "WEB": true}
-│ criado_em     TIMESTAMPTZ    │
-│ atualizado_em TIMESTAMPTZ    │
-└──────────────────────────────┘
-          │
-          │ 1:N
-          ▼
-┌──────────────────────────────┐         ┌──────────────────────────────┐
-│ fato_vinculo                 │         │ dim_profissional             │
-├──────────────────────────────┤         ├──────────────────────────────┤
-│ tenant_id   VARCHAR  PK      │ N:1 ────│ tenant_id VARCHAR PK         │
-│ cnes        VARCHAR  PK,FK   │         │ cpf       VARCHAR PK         │
-│ cpf         VARCHAR  PK,FK   │         │ cns       VARCHAR            │
-│ competencia VARCHAR  PK      │         │ nome      VARCHAR            │
-│ cbo         VARCHAR          │         │ fontes    JSONB              │
-│ ch_total    INTEGER          │         │ atualizado_em TIMESTAMPTZ    │
-│ alerta_ch   VARCHAR          │         └──────────────────────────────┘
-│ fontes      JSONB            │
-│ atualizado_em TIMESTAMPTZ    │
-└──────────────────────────────┘
-```
-
-Todas as tabelas têm Row-Level Security ativa. Queries sem `tenant_id` no
-contexto (via `set_tenant_id()` do `cnes_domain.tenant`) retornam vazio.
-
-## Fluxo de jobs (landing.extractions)
-
-Tabela principal: `landing.extractions`.
-
-Campos centrais: `job_id`, `tenant_id`, `source_type`, `competencia`,
-`files` JSONB, `depends_on` UUID[], `status`, `lease_until`,
-`agent_version`, `machine_id`.
-
-Status aceitos pela migration atual:
-
-```text
-PENDING, UPLOADED, PROCESSING, INGESTED, FAILED, DLQ,
-REGISTERED, CLAIMED, COMPLETED
-```
-
-Fluxo implementado no código atual:
-
-```text
-POST /api/v1/extractions/enqueue
-  -> cria landing.extractions status=PENDING
-
-POST /api/v1/jobs/register
-  -> atualiza PENDING/CLAIMED para REGISTERED
-  -> grava files, agent_version, machine_id
-
-data_processor.poll
-  -> claim_next tenta mover PENDING para CLAIMED
-  -> mark_completed/mark_failed implementados
-  -> download, heartbeat e transição UPLOADED pendentes
-```
-
-Fluxo alvo: `REGISTERED`/`UPLOADED` -> `PROCESSING` -> `INGESTED` ou
-`FAILED`/`DLQ`, preservando `depends_on` para dimensões SIA antes dos fatos.
+O acesso a um tenant vem só de memberships (`MEMBERSHIP` no control plane; ver
+`docs/runbooks/dashboard-membership-grant.md`). Pedidos de acesso,
+`/dashboard/tenants`, status/execuções de agentes e o audit log SQL foram
+aposentados no MIG-014; ações do dashboard viram log estruturado. Leads
+públicos ficam em SQLite (local) ou DynamoDB (aws).
 
 ## Multi-tenancy
 
-Fluxo do `tenant_id` em cada request:
+O tenant vem só da credencial:
 
-```
-[Dashboard (Bearer + X-Tenant-Id)]      [Edge agent (cert mTLS via Caddy)]
-    │                                        │
-    ▼                                        ▼
-[deps.require_tenant_header]            [agent_auth.require_agent_cert]
-    │  X-Tenant-Id ∈ user.tenant_ids        │  tenant = extensão do cert
-    │  call: set_tenant_id(...)  ← ContextVar
-    ▼
-[route handler]
-    │  usa cnes_domain.tenant.get_tenant_id() se precisa
-    ▼
-[repository / UoW]
-    │  SQLAlchemy executa com RLS ativo (via event listener)
-    │  Postgres injeta WHERE tenant_id = current_setting('app.tenant_id')
-    ▼
-[Postgres Gold]
-```
+- **Dashboard:** Bearer (Cognito no aws, sessão local no local) +
+  `X-Tenant-Id`; `require_tenant_header` relê a membership do usuário naquele
+  tenant e só então chama `set_tenant_id()`.
+- **Edge:** certificado mTLS; `require_agent_cert` extrai o tenant da extensão
+  do certificado e chama `set_tenant_id()`.
 
-Instalação do listener RLS: `cnes_infra.storage.rls.install_rls_listener(engine)`
-no bootstrap do engine (em `central_api.deps` e `data_processor.main`).
-
-**Estado atual (#266):** os apps conectam com `POSTGRES_USER`, que a imagem
-oficial do Postgres cria como superusuário, e superusuário ignora RLS mesmo com
-`FORCE ROW LEVEL SECURITY`. Na prática o isolamento vem dos `WHERE tenant_id = :t`
-explícitos dos repositórios. Não será endurecido antes do cutover (Postgres sai).
+`cnes_domain.tenant.set_tenant_id()` grava um `ContextVar`. Toda chave do
+control plane (partição `TENANT#<hex(tenant)>` no DynamoDB, coluna `tenant_id` no
+SQLite) e
+do object store é escopada pelo tenant. `X-Tenant-Id`, corpo ou path sozinhos
+nunca definem tenant. A dependência que define o tenant precisa ser `async`:
+dependência sync roda no threadpool e o `ContextVar` não chega ao endpoint.
 
 ## Observabilidade
 
-- **Logs:** structured `key=value` via `logging` stdlib (sem prose). Root
-  handler escreve em stdout (container) e `logs/` (local).
+- **Logs:** structured `key=value` via `logging` stdlib (sem prose); JSON em
+  stdout na política de produção do perfil aws.
 - **Tracing:** OTel opcional — se `OTEL_EXPORTER_OTLP_ENDPOINT` setado,
   `cnes_infra.telemetry.init_telemetry("<service>")` exporta spans.
-  Sem a env var, `tracer` é no-op (pragma no cover).
-- **Métricas:** via OTel quando ativo; senão, nenhuma coleta própria
-  (CloudWatch no perfil AWS pode scrapar métricas do FastAPI via middleware
-  se configurado).
-- **Health:** `GET /api/v1/system/health` retorna `{status: ok, db_connected: bool}`.
+- **Métricas:** OTel quando ativo; métricas EMF de billing no perfil aws.
+- **Health:** `GET /api/v1/system/health`.
 
 ## Deploy target
 
-Não é Kubernetes. Dois perfis, sem sobreposição:
+Não é Kubernetes.
 
-- **VPS (perfil ativo):** Hostinger VPS via Docker Compose
-  (`deploy/prod/docker-compose.prod.yml` — postgres, minio, migrator,
-  central-api, web-dashboard, keycloak, caddy; o `data-processor` legado saiu no
-  MIG-012, ver `docs/runbooks/vps-processor-retirement.md`). Deploy via
-  `deploy-main.yml`/`deploy-develop.yml` em self-hosted runners (homelab
-  Proxmox) que fazem SSH forced-command para o VPS; ver `### Self-hosted
-  runners` abaixo. Pipeline aponta para `cnesdata.com.br` /
-  `api.cnesdata.com.br`; status do piloto (produção real vs. infra pronta)
-  segue `CLAUDE.md` ("Not yet in production").
-- **AWS (runtime integrado, ainda não ativo, EPIC #94):** S3+CloudFront
-  (frontend), FastAPI seguindo no mesmo VPS, Step Functions Standard + ECS
-  Fargate (processamento on-demand), DynamoDB (control plane), Cognito (OIDC).
-  Ver
-  `docs/superpowers/specs/2026-08-29-cnesdata-production-deployment-design.md`
-  e `docs/superpowers/plans/2026-08-31-cnesdata-production-*.md`. O runtime e
-  o gate de entrada `AWS-010…014` estão integrados; a evidência do SHA e dos
-  testes fica em `docs/production-readiness.md`.
+- **AWS (alvo, EPIC #94):** S3 + CloudFront (frontend), Step Functions
+  Standard + ECS Fargate (processamento), DynamoDB (control plane), S3 (raw e
+  serving) e Cognito (OIDC). A API roda na VPS (Docker Compose,
+  `deploy/compose.production.yaml`) com credencial Roles Anywhere publicada
+  pelo host. A promoção é o plano delivery (`tools/cnesdata_delivery`); a
+  evidência do runtime fica em `docs/production-readiness.md`.
+- **Stack dev da VPS:** aposentado em 2026-12-06. Os hostnames `dev.*`,
+  `api.dev.*` e `storage.dev.*` respondem 410.
+- **Prod da VPS:** ainda roda a imagem legada congelada `main-bd6b730e` até o
+  delivery #473 trocar a API. O passo final está no checklist do #280. Não
+  despachar `deploy-main.yml` depois que o cutover chegar ao `main` (ver
+  `docs/runbooks/deploy-main.md`).
 
-Edge (on-prem, ambos os perfis): `dump_agent_go` como Windows Service
-(municípios) ou systemd (servidores Linux) — não muda com o perfil de
-produção central.
+Edge (on-prem): `dump_agent_go` como Windows Service (municípios) ou systemd
+(servidores Linux).
 
 Distribuição do binário do edge agent é independente dos dois perfis acima: GitHub
 Releases é o registro canônico de versões (tag `dumpagent-go-v*`, notas, checksums) e
@@ -305,8 +177,7 @@ de download, com o GitHub Release como fallback. Workflow
 check / self-update no agente ainda não existe — hoje a instalação/atualização é manual
 (`docs/runbooks/dumpagent-install-windows.md`).
 
-Dockerfiles existem em cada `apps/*/Dockerfile`. `charts/web-dashboard/` é um
-Helm chart legado do frontend, não usado pelo caminho de deploy ativo.
+Dockerfiles existem em cada `apps/*/Dockerfile`.
 
 ## Fixtures (git-lfs)
 
@@ -326,83 +197,39 @@ python scripts/fb156_setup.py   # extract FB 1.5.6 client to .cache/
 
 ## Docker Compose (local)
 
-Single `docker-compose.yml` com 5 profiles:
+O profile `local` sobe `central-api-local`, `data-processor-local` e
+`web-dashboard-local` sobre o volume nomeado `local_data` (SQLite +
+filesystem). Bring-up, primeiro usuário, backup e restore:
+`docs/runbooks/local-profile.md`. Os profiles de teste AWS (`aws-test`,
+`floci`) servem às matrizes de adapters; ver `docs/development.md`.
 
-- **`dev`** — postgres, minio, migrator, central-api, web_dashboard,
-  keycloak, minio-init. Portas
-  5433/9000/9001/8000/5173/8080.
-- **`local`** — central-api-local, data-processor-local, web-dashboard-local.
-  SQLite + filesystem, sem Postgres/MinIO/Keycloak/AWS. Volume nomeado
-  `local_data`. Bring-up e operação: `docs/runbooks/local-profile.md`.
-- **`perf`** — postgres_perf (tuned), firebird_perf. Portas 5434/3051.
-- **`shadow`** — firebird-shadow (FB 2.5-ss), minio-shadow. Portas 3052/9100. Usado por `.github/workflows/shadow-e2e.yml`.
-- **`aws-test`** — dynamodb-local, localstack. Usado pela matriz de adapters AWS
-  (`tests/integration/test_aws_adapter_matrix.py`).
-
-Uso:
 ```bash
-docker compose --profile dev up -d
-docker compose --profile local up -d
-docker compose --profile perf up -d
-docker compose --profile shadow up -d
-docker compose --profile aws-test up -d
+docker compose --profile local up -d --build
 ```
 
-Nota: o worker atual marca jobs reclamados como `COMPLETED` sem baixar artefatos;
-download, roteamento, heartbeat e transição `UPLOADED` permanecem pendentes.
+## web_dashboard
 
-## web_dashboard (2026-04 — v1.0 + v1.1)
+`apps/web_dashboard/` — SPA Bun + React + TypeScript:
 
-`apps/web_dashboard/` — SPA Bun+React+TypeScript que oferece:
+- Login OIDC (Cognito) no perfil aws e login local no perfil local.
+- Página `/activate` (RFC 8628 device flow) para aprovar edge agents.
+- Páginas de produto lidas do serving (`/api/v1/dashboard/serving/*`).
+- Dark mode 3-state; orçamento de bundle por chunk gated em CI.
 
-**v1.0 (entregue):**
-
-- Login OIDC para gestor saúde municipal
-- Página `/activate` (RFC 8628 device flow) para aprovação de edge agents
-- Status dos edge agents do tenant (lag por fonte, últimas execuções) via
-  agregação de `landing.extractions` por `source_type`
-
-**v1.1 (entregue 2026-04):**
-
-- `/overview` — KPIs do tenant (total estabelecimentos, com produção mês,
-  procedimentos competência atual, % cobertura) + faturamento area chart
-  12m por estabelecimento via `@tremor/react` lazy-loaded
-- `/access-pending` — fluxo JIT de signup self-service: usuário sem tenant
-  preenche solicitação (`POST /api/v1/dashboard/access-requests`), grava em
-  `dashboard.access_requests` (status `pending`); aprovação manual via
-  SQL admin v1.1 (UI em v1.2 — ver `docs/runbooks/access-request-approval.md`)
-- Dark mode 3-state (light/dark/system) via `ThemeProvider` + matchMedia +
-  localStorage; FOUC mitigado por script inline no `<head>`
-- Per-chunk bundle budget gated em CI: main ≤ 200KB, tremor ≤ 100KB,
-  recharts ≤ 100KB, qualquer rota ≤ 100KB
-
-Servida por container Nginx próprio (build estático, `apps/web_dashboard/Dockerfile`)
-atrás de Caddy — único entrypoint público na VPS (`deploy/prod/caddy/Caddyfile`),
-que termina TLS e roteia `cnesdata.com.br` para `web-dashboard` e
-`api.cnesdata.com.br` para `central-api`. JWT validado
-em `central_api.middleware.AuthMiddleware` via
-`cnes_infra.auth.jwt.JWKSValidator`. Mapping user→tenant via
-`dashboard.user_tenants`. Audit em `dashboard.audit_log` (RLS por
-`app.tenant_id`, FORCE) — actions estendidas em v1.1: `request_access`,
-`approve_access`, `reject_access`, `view_overview`, `view_faturamento`.
-
-Roadmap: Faturamento+regressão e Drill estabelecimento (v1.2);
-admin UI para approve/reject (v1.2).
+Build estático servido atrás do Caddy na VPS ou por S3 + CloudFront no alvo AWS.
 
 ## Governance — Quality Gates
 
-Python PRs run 6 quality jobs via `.github/workflows/python-quality.yml`:
+Python PRs run 4 quality jobs via `.github/workflows/python-quality.yml`:
 
-- `n-plus-1` — middleware + SQLAlchemy listener + `assert_query_limit` fixture. Threshold: 15 queries / request.
-- `race` — hypothesis property-based tests on job queue, tenant context, MinIO presign, lease reaper.
-- `memleak` — pytest-memray per-test memory limits (Linux only; skipped on Windows).
-- `chaos` — fault-injection fixtures (DB, MinIO, HTTP).
+- `race` — hypothesis property-based tests on job claims, tenant context and leases.
+- `chaos` — fault-injection fixtures (control plane, object store, HTTP).
 - `chaos-infra` — testcontainers-python container restart chaos (PR label `run-chaos` or nightly).
 - `negative` — hypothesis-driven invalid input tests (CPF/CNS/competencia/tenant/SQL-injection).
 
 Violations auto-apply PR labels via `scripts/flag_quality_violation.py`:
 
-- `needs-quality-review` — N+1, race, memleak
+- `needs-quality-review` — race
 - `needs-chaos-review` — chaos test failure (design bug)
 - `needs-security-review` — negative-test failure (input handling bug)
 
@@ -475,7 +302,7 @@ mecanismo para suprimir achados fora desses dois arquivos versionados.
 
 ### Trivy image scans — OS patch cache busting
 
-`trivy.yml`, `deploy-develop.yml` and `deploy-main.yml` all build the four app
+`trivy.yml`, `deploy-main.yml` and `verify-production.yml` build the app
 images with `cache-from/cache-to: type=gha,scope=<app>`. Because Docker keys a
 `RUN` layer on its command string, the `apt-get upgrade`/`apk upgrade` layer in
 each runtime `Dockerfile` would cache-hit forever and freeze at whatever OS
@@ -488,11 +315,10 @@ pushed to GHCR.
 
 ### Self-hosted runners
 
-`deploy-develop.yml` and `deploy-main.yml` run their `deploy` job on
-self-hosted runners (`runner-cnes-dev` / `runner-cnes-prod`, homelab Proxmox,
-labels `cnesdata` + `deploy-dev`/`deploy-prod`) holding the SSH key to the
-Hostinger VPS. Both jobs trigger only on `push`/`workflow_dispatch` for
-`develop`/`main` respectively — never `pull_request` — so untrusted PR code
-never reaches a self-hosted runner or the deploy credential. All other jobs
-(CI, quality gates, Sonar, Trivy) stay on GitHub-hosted `ubuntu-latest`/
-`windows-latest`, which is free and unlimited for this public repo.
+`deploy-main.yml` runs its `deploy` job on the self-hosted runner
+`runner-cnes-prod` (homelab Proxmox, labels `cnesdata` + `deploy-prod`), which
+holds the SSH key to the Hostinger VPS. It triggers only on
+`workflow_dispatch` for `main` — never `pull_request` — so untrusted PR code
+never reaches a self-hosted runner or the deploy credential. The dev runner
+left with the dev stack (2026-12-06). All other jobs (CI, quality gates,
+Sonar, Trivy) stay on GitHub-hosted `ubuntu-latest`/`windows-latest`.

@@ -29,7 +29,7 @@ func (k FailureKind) String() string {
 	return "unknown"
 }
 
-// HTTPError representa resposta HTTP não-2xx do central_api ou MinIO.
+// HTTPError representa resposta HTTP não-2xx do central_api ou do storage de upload.
 type HTTPError struct {
 	StatusCode int
 	Body       string

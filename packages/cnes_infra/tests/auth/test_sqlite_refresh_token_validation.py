@@ -308,8 +308,8 @@ def test_token_invalido_e_rejeitado_antes_de_abrir_conexao(
 @pytest.mark.parametrize(
     "tenant",
     [
-        "not-a-uuid",
-        "11111111111141118111111111111111",
+        "Not-A-Tenant",
+        "tenant com espaço",
         "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA",
         UUID(_TENANT),
     ],

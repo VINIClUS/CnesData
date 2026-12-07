@@ -3,15 +3,16 @@
 ## Executive Summary
 
 Biblioteca de tipos, protocolos e primitivas do domínio. **Zero dependências
-de infra** (nada de SQLAlchemy, MinIO, httpx, fdb). Define o contrato entre
+de infra** (nada de boto3, httpx, fdb). Define o contrato entre
 os 4 apps via PEP 544 Protocols e modelos Pydantic. É consumida por
 `cnes_infra` (implementações concretas) e direta ou indiretamente por todos
 os apps deployáveis.
 
 ## Scope
 
-- **Ports (Protocols):** `ObjectStoragePort`, `UnitOfWork`,
-  `EstabelecimentoRepository`, `ProfissionalRepository`, `VinculoRepository`
+- **Ports (Protocols):** `ControlPlanePort`, `ObjectStorePort`, `ServingAccessPort`,
+  `ProcessorExecutorPort`, `AuditSinkPort`, `PublicLeadStore`, `RefreshTokenStore`,
+  gate de ambiente, `UnitOfWorkPort` e repositories de ingestão
 - **Models:** `ExtractionIntent`, `ExtractionParams`, request/response de API
 - **Contracts:** sets de colunas canônicas (CNES + SIHD)
 - **Pipeline primitives:** `CircuitBreaker` (sync + async, thread-safe)
@@ -23,9 +24,9 @@ os apps deployáveis.
 
 ## Conventions
 
-- **Nada aqui pode importar de `cnes_infra`, `sqlalchemy`, `httpx`, `minio`, `fdb`**
-- Ports são Protocols (PEP 544), não ABCs — `@runtime_checkable` em
-  `object_storage.py` e `repository.py` para suporte a `isinstance`
+- **Nada aqui pode importar de `cnes_infra`, `boto3`, `httpx`, `fdb`**
+- Ports são Protocols (PEP 544), não ABCs — `@runtime_checkable` só onde há
+  `isinstance` (ex.: `billing/ports.py`)
 - Funções de processing recebem/retornam `polars.DataFrame`
 - 100% branch coverage é gate de CI para este pacote
 - `_LAZY_ATTRS` em `cnes_infra.config` não tem equivalente aqui — domínio
@@ -40,12 +41,14 @@ os apps deployáveis.
 | `orchestration/source_definitions/sihd.py` | Pipeline SIHD: `SIHD_DEFINITION`, `SIHD_LAYOUT` |
 | `orchestration/mode_canary.py` | Namespace reservado `prod-canary-`, binding, record/control/ticket fechados (#499) |
 | `contracts/schemas.py` | PEP 544 Protocols para DataFrames canônicos |
-| `models/api.py` | Pydantic: `JobCreate`, `JobStatus`, `LeaseResponse` etc. |
+| `models/api.py` | Pydantic: `JobStatusResponse`, `AcquireJobRequest`, `HeartbeatRequest` etc. |
 | `models/extraction.py` | `ExtractionIntent` enum + `ExtractionParams` (regex CNES/IBGE) |
 | `pipeline/circuit_breaker.py` | Thread-safe CB com `call()` + `call_async()` |
-| `ports/object_storage.py` | `ObjectStoragePort` Protocol + `NullObjectStoragePort` |
-| `ports/repository.py` | 3 Repository Protocols runtime_checkable |
-| `ports/storage.py` | `UnitOfWork` + `NullUnitOfWork` + `NullStorage` |
+| `ports/control_plane.py` | `ControlPlanePort` + `TypedRawQueryPort` |
+| `ports/object_store.py` | `ObjectStorePort` + `ObjectStat` |
+| `ports/serving.py`, `processing.py` | `ServingAccessPort`; `ProcessorExecutorPort` e mensagens de run |
+| `ports/repository.py` | Repositories de ingestão (estabelecimento, profissional, equipe) |
+| `ports/storage.py` | `UnitOfWorkPort`, storage ports e `Null*` |
 | `ports/execution_status.py` | `ExecutionStatus`, sem pydantic (reexportado por `ports/processing.py`, #473) |
 | `control_plane/dispatch_identity.py` | `require_dispatch_id` e `request_json_sha256`, sem pydantic (#473) |
 | `processing/transformer.py` | Pipeline CPF (strip_chars → replace_all \D → pad_start → RQ-002), flag CH zero |

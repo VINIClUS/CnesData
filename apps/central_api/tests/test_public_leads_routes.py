@@ -7,11 +7,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from slowapi.errors import RateLimitExceeded
-from sqlalchemy.exc import OperationalError
 
 from central_api.ratelimit import limiter, rate_limit_handler
-from central_api.repositories.leads_repo import LeadRecord
 from central_api.routes import public_leads
+from cnes_domain.public_leads import PublicLeadInput, PublicLeadUnavailable
 from cnes_infra import config
 
 if TYPE_CHECKING:
@@ -38,9 +37,15 @@ def _payload(**overrides: object) -> dict[str, object]:
     return base
 
 
+def _store() -> MagicMock:
+    store = MagicMock()
+    store.create.return_value.lead_id = uuid4()
+    return store
+
+
 def _build(repo: MagicMock, *, peer: str = "testclient") -> TestClient:
     app = FastAPI()
-    app.state.leads_repo = repo
+    app.state.public_leads = repo
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, cast("ExceptionHandler", rate_limit_handler))
     app.include_router(public_leads.router, prefix="/api/v1/public")
@@ -53,14 +58,13 @@ def _reset_limiter() -> None:
 
 
 def test_post_responde_202_e_persiste_registro_normalizado() -> None:
-    repo = MagicMock()
-    repo.create.return_value = uuid4()
+    repo = _store()
     client = _build(repo)
     r = client.post(_URL, json=_payload())
     assert r.status_code == 202
     assert r.json() == {"status": "received"}
     record = repo.create.call_args.args[0]
-    assert isinstance(record, LeadRecord)
+    assert isinstance(record, PublicLeadInput)
     assert record.name == "Pessoa de teste"
     assert record.interest == "early_access"
     assert record.privacy_notice_version == "1"
@@ -68,8 +72,7 @@ def test_post_responde_202_e_persiste_registro_normalizado() -> None:
 
 
 def test_post_nao_exige_autenticacao() -> None:
-    repo = MagicMock()
-    repo.create.return_value = uuid4()
+    repo = _store()
     r = _build(repo).post(_URL, json=_payload(), headers={})
     assert r.status_code == 202
 
@@ -101,9 +104,9 @@ def test_post_responde_422_sem_campos_obrigatorios() -> None:
     repo.create.assert_not_called()
 
 
-def test_post_responde_503_quando_banco_falha() -> None:
+def test_post_responde_503_quando_armazenamento_falha() -> None:
     repo = MagicMock()
-    repo.create.side_effect = OperationalError("insert", {}, Exception("down"))
+    repo.create.side_effect = PublicLeadUnavailable()
     r = _build(repo).post(_URL, json=_payload())
     assert r.status_code == 503
     assert r.json() == {"detail": "leads_unavailable"}
@@ -111,8 +114,7 @@ def test_post_responde_503_quando_banco_falha() -> None:
 
 def test_post_responde_429_apos_limite_com_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(config, "LEADS_RATE_LIMIT", "2/minute")
-    repo = MagicMock()
-    repo.create.return_value = uuid4()
+    repo = _store()
     client = _build(repo)
     assert client.post(_URL, json=_payload()).status_code == 202
     assert client.post(_URL, json=_payload()).status_code == 202
@@ -126,8 +128,7 @@ def test_post_responde_429_apos_limite_com_retry_after(monkeypatch: pytest.Monke
 def test_limite_e_por_ip_do_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(config, "LEADS_RATE_LIMIT", "1/minute")
     monkeypatch.setenv("TRUSTED_PROXY_CIDRS", "172.16.0.0/12")
-    repo = MagicMock()
-    repo.create.return_value = uuid4()
+    repo = _store()
     client = _build(repo, peer="172.20.0.2")
     h1 = {"X-Forwarded-For": "203.0.113.1"}
     h2 = {"X-Forwarded-For": "203.0.113.2"}
@@ -138,8 +139,7 @@ def test_limite_e_por_ip_do_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_log_nao_inclui_campos_da_requisicao(caplog: pytest.LogCaptureFixture) -> None:
     """Request fields must never reach the log line (S5145: forged log entries)."""
-    repo = MagicMock()
-    repo.create.return_value = uuid4()
+    repo = _store()
     client = _build(repo)
     injected = "contato\nWARNING falso-alerta"
     with caplog.at_level("INFO", logger="central_api.routes.public_leads"):
@@ -153,7 +153,7 @@ def test_log_nao_inclui_campos_da_requisicao(caplog: pytest.LogCaptureFixture) -
 
 def test_log_de_falha_nao_inclui_campos_da_requisicao(caplog: pytest.LogCaptureFixture) -> None:
     repo = MagicMock()
-    repo.create.side_effect = OperationalError("insert", {}, Exception("down"))
+    repo.create.side_effect = PublicLeadUnavailable()
     client = _build(repo)
     with caplog.at_level("ERROR", logger="central_api.routes.public_leads"):
         r = client.post(_URL, json=_payload(source_cta="piloto\nERROR forjado"))

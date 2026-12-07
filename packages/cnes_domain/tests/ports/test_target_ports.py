@@ -12,7 +12,6 @@ from pydantic import ValidationError
 from cnes_domain.ports.audit import AuditSinkPort
 from cnes_domain.ports.control_plane import ControlPlanePort
 from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
-from cnes_domain.ports.object_storage import NullObjectStoragePort, ObjectStoragePort
 from cnes_domain.ports.object_store import ObjectStat, ObjectStorePort
 from cnes_domain.ports.processing import (
     CancelRunExecution,
@@ -44,7 +43,7 @@ NOW = datetime(2026, 8, 26, 12, tzinfo=UTC)
 HEX_ID = "0123456789abcdef"
 OTHER_HEX_ID = "fedcba9876543210"
 LEGACY_PROTOCOLS = (
-    ObjectStoragePort, EstabelecimentoRepository, ProfissionalRepository, EquipeRepository,
+    EstabelecimentoRepository, ProfissionalRepository, EquipeRepository,
     ProfissionalStoragePort, EstabelecimentoStoragePort, VinculoStoragePort, UnitOfWorkPort,
 )
 CONTROL_PLANE_SIGNATURES = {
@@ -283,10 +282,6 @@ def test_protocolos_legados_permanecem_importaveis(protocol):
 
 
 def test_ports_nulos_legados_permanecem_operacionais():
-    objects = NullObjectStoragePort()
-    assert objects.generate_presigned_upload_url("bucket", "key") == "null://bucket/key"
-    assert not objects.object_exists("bucket", "key")
-    assert objects.get_presigned_download_url("bucket", "key") == "null://bucket/key"
     with NullUnitOfWork() as unit_of_work:
         assert unit_of_work.profissionais.gravar(()) == 0
         assert unit_of_work.estabelecimentos.gravar(()) == 0
