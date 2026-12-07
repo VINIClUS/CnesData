@@ -6,7 +6,7 @@ package obs
 //	1xxx  auth (P4 — OAuth, mTLS, cert lifecycle)
 //	2xxx  queue (P5.2 — bbolt persistence)
 //	3xxx  extraction (Firebird/SIA/BPA jobs)
-//	4xxx  upload (MinIO PUT, presigned URL)
+//	4xxx  upload (PUT no storage, presigned URL)
 //	5xxx  diagnose (P5.4)
 //	8xxx  breaker state transitions (P5.2)
 //	9xxx  generic (panic, startup, shutdown, unknown)

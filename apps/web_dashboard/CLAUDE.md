@@ -135,6 +135,10 @@ bun run typecheck
 - **`prettier-plugin-tailwindcss`** auto-sorts Tailwind classes; idempotent.
 - **`endOfLine: "auto"`** in `.prettierrc` lets Windows + Linux both pass
   format:check despite different line endings (CRLF vs LF).
+- **IdP:** Cognito (OIDC) no perfil aws; login local (cookie HttpOnly) no perfil local. Sem
+  Keycloak nem seed de realm.
+- **Acesso só por membership:** não há pedido de acesso no SPA; a concessão está em
+  `docs/runbooks/dashboard-membership-grant.md`.
 - **Páginas públicas (`/`, `/recursos`, `/sobre`, `/contato`, `/precos`, `/login`) usam `HeroSurface`** com classe `dark`
   literal: hero/footer/CTA ficam navy em qualquer tema; seções claras seguem o toggle.
   Cores de marca via `--navy*`/`--brand*` em `styles.css` (aliases `bg-navy`, `text-brand`).
@@ -146,7 +150,7 @@ bun run typecheck
 - **Leads: `POST ${VITE_API_BASE_URL}/public/leads`** (`src/api/marketingLeads.ts`) → `central_api`
   `routes/public_leads.py`. Falha real (422/429/5xx/rede) sem simular sucesso; "Tentar novamente"
   só para indisponibilidade/rede; "Enviar e-mail" sempre. Hosts de API vêm só de
-  `VITE_API_BASE_URL` (build-arg do Dockerfile; dev = `https://api.dev.cnesdata.com.br/api/v1`,
+  `VITE_API_BASE_URL` (build-arg do Dockerfile;
   prod = `https://api.cnesdata.com.br/api/v1`, local = `/api/v1` via proxy do Vite/nginx).
 - **CSP `connect-src`** recebe `${API_ORIGIN}` em runtime (`nginx/entrypoint.sh`); o compose de
   cada ambiente define `API_ORIGIN`. Sem ele, chamadas cross-origin à API são bloqueadas.
@@ -163,8 +167,8 @@ bun run typecheck
 - **`/access-pending` fica FORA do `_app` guard**: `_app.tsx` redireciona para lá quando
   `/dashboard/memberships` vem vazio. Pedidos de acesso e status de agentes foram aposentados.
 - **Leitura de produto é pointer-only (MIG-011):** `/overview` consome só
-  `/dashboard/serving/cnes/overview`; `/dashboard/overview` e `/dashboard/faturamento/*` respondem
-  410 — não reintroduzir. `useServingOverview` não refaz busca no foco da janela e repete 1x,
+  `/dashboard/serving/cnes/overview`; as rotas legadas `/dashboard/overview` e `/faturamento/*`
+  saíram da API — não reintroduzir. `useServingOverview` não refaz busca no foco da janela e repete 1x,
   nunca em 503 `active_serving_unavailable`.
 - **Per-chunk bundle budget**: main ≤ 200KB gzipped,
   recharts ≤ 100KB, qualquer rota ≤ 100KB (gate em `scripts/bundle-check.ts`).

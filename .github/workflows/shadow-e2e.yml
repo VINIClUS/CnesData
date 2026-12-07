@@ -21,8 +21,6 @@ jobs:
       github.event_name == 'push' ||
       (github.event_name == 'pull_request' && github.event.label.name == 'run-shadow')
     runs-on: ubuntu-latest
-    env:
-      DB_URL: postgresql+psycopg://cnesdata:cnesdata_test@localhost:5433/cnesdata_test
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,7 +47,7 @@ jobs:
         run: |
           docker compose -f docker-compose.yml --profile shadow up -d
           for i in $(seq 1 30); do
-              if docker inspect --format='{{.State.Health.Status}}' cnesdata_minio_shadow 2>/dev/null | grep -q healthy; then
+              if docker inspect --format='{{.State.Health.Status}}' cnesdata_s3_shadow 2>/dev/null | grep -q healthy; then
                   echo "s3_shadow_ready"
                   break
               fi
@@ -100,7 +98,7 @@ jobs:
             --output /tmp/reports/cnes-golden-gate-report.json \
             --mode golden
 
-      - name: Compare CNES shadow gate via minio-shadow (CND-054)
+      - name: Compare CNES shadow gate via s3-shadow (CND-054)
         env:
           S3_ENDPOINT_URL: http://localhost:9100
           S3_BUCKET: cnesdata-shadow-gate

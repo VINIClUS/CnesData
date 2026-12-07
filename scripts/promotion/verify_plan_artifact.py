@@ -24,7 +24,7 @@ from scripts.promotion._plan_contract import closed, validate_reference
 
 type Node = dict[str, Any]
 REPOSITORY = "VINIClUS/CnesData"
-PRODUCER_SHA = "04bd735217490e50bbf882f1f57538b44ebe02dd"
+PRODUCER_SHA = "ed439aba575aead6155d991a2fed35b310b41696"
 PRODUCER_READY = True
 CONTRACT = {
     "contract_repository": REPOSITORY,

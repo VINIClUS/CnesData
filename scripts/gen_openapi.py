@@ -4,16 +4,10 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import os
 import sys
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
-
-
-def _bootstrap_env() -> None:
-    os.environ.setdefault("DB_URL", "postgresql+psycopg://user:pw@localhost/placeholder")
-    os.environ.setdefault("S3_BUCKET", "placeholder")
 
 
 def generate(output_path: Path) -> int:
@@ -25,7 +19,6 @@ def generate(output_path: Path) -> int:
     Returns:
         Código de saída (0 em sucesso).
     """
-    _bootstrap_env()
     from central_api.app import create_app
 
     app = create_app()

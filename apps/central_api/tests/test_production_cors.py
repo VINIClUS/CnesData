@@ -37,10 +37,6 @@ class _RejectingVerifier:
 def _make_app() -> "FastAPI":
     with (
         patch("central_api.app.init_telemetry"),
-        patch("central_api.deps.install_rls_listener"),
-        patch("central_api.deps.instrument_engine"),
-        patch("central_api.deps.install_query_counter"),
-        patch("central_api.deps.create_engine"),
     ):
         from central_api.app import create_app
         return create_app()

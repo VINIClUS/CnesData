@@ -155,32 +155,6 @@ Ordem canônica de operação do BPA-Mag em cada competência:
 5. **Exportação** (§9) — geração do TXT de remessa conforme layout acima,
    encaminhado ao gestor estadual/municipal para ingestão no SIA.
 
-## Integração com Gold v2
-
-Mapeamento alvo (multi-tenant, pilot Presidente Epitácio):
-
-- **BPA-C (consolidado)** → `fato_producao_ambulatorial` com
-  `fonte_sistema = 'SIA_BPA_C'`. Sem `sk_paciente` (agregado). Chave natural
-  operacional: `(sk_estabelecimento, sk_competencia, sk_cbo, idade, sk_procedimento)`.
-- **BPA-I (individualizado)** → `fato_producao_ambulatorial` com
-  `fonte_sistema = 'SIA_BPA_I'`. Inclui `sk_paciente`, `dt_atendimento`,
-  `cid10`, `caracter_atendimento`, `num_autorizacao`.
-- **Dedup com SIA oficial (PA/AR/AB):** quando o município receber os `.dbc`
-  processados pelo SIA Nacional via DATASUS após a remessa, aplicar chave:
-  `(sk_estab, sk_prof, sk_procedimento, sk_competencia, dt_atendimento,
-  sk_paciente)` para casar registros BPA-I locais ↔ SIA centralizado. Usar
-  `fontes` JSONB (padrão do repo) para merge idempotente.
-- **Origem do registro** (`prd-org`) → coluna categórica
-  `origem_captacao` com domínio `{BPA, PNI, SIE, SIB, MIN, PAC, SCL, EXT}`.
-- **Raça/cor, etnia, nacionalidade** → já presentes em `dim_pessoa` v2;
-  preencher a partir dos campos `prd-raca`, `prd-etnia`, `prd-nac`.
-- **Equipe (INE + área + sequencial)** → `dim_equipe_sus` (nova dimensão
-  candidata) ou colunas desnormalizadas em `fato_producao_ambulatorial`.
-- **Endereço do paciente** → `dim_endereco` (CEP, logradouro, bairro,
-  telefone, e-mail) SCD2 para rastreio histórico.
-- **Campo de controle `cbc-smt-vrf`** → validação de integridade pós-ingestão
-  (recomputar e comparar); não persistir em Gold.
-
 ## Schema real do BPAMAG.GDB
 
 Introspecção de 2026-09-24 no BPA-Mag do piloto (Firebird 1.5.6). Só

@@ -1,29 +1,17 @@
-"""Minimal migration runner — init-container / CI step."""
+"""Lápide do migrator: o schema legado foi aposentado no MIG-014 (#280)."""
 
 import logging
-import os
 import sys
-
-from alembic import command
-from alembic.config import Config
 
 logger = logging.getLogger(__name__)
 
 
-def main() -> None:
-    db_url = os.environ.get("DB_URL")
-    if not db_url:
-        logger.error("DB_URL not set")
-        sys.exit(1)
-
-    cfg = Config()
-    cfg.set_main_option(
-        "script_location", "cnes_infra:alembic",
-    )
-    cfg.set_main_option("sqlalchemy.url", db_url)
-    command.upgrade(cfg, "head")
-    logger.info("migration_complete target=head")
+def main() -> int:
+    """Returns: 0 sempre; registra que o migrator foi aposentado."""
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    logger.info("migrator_retired issue=280")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

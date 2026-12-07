@@ -43,6 +43,11 @@ def _trusted_networks() -> tuple[_IpNetwork, ...]:
     return _parse_networks(os.getenv("TRUSTED_PROXY_CIDRS", ""))
 
 
+def trusted_proxy_configured() -> bool:
+    """Returns: True se TRUSTED_PROXY_CIDRS tem ao menos uma rede válida."""
+    return bool(_trusted_networks())
+
+
 def is_trusted_proxy_peer(request: Request) -> bool:
     """Returns: True se o peer do socket está em TRUSTED_PROXY_CIDRS."""
     return _is_trusted(get_remote_address(request), _trusted_networks())

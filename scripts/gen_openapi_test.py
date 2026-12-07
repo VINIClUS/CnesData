@@ -17,15 +17,14 @@ def test_generate_escreve_json_valido(tmp_path: Path) -> None:
     assert "paths" in data
 
 
-def test_generate_inclui_rotas_jobs(tmp_path: Path) -> None:
+def test_generate_inclui_rotas_edge_sem_rotas_legadas(tmp_path: Path) -> None:
     output = tmp_path / "openapi.json"
     generate(output)
-    data = json.loads(output.read_text(encoding="utf-8"))
-    paths = data["paths"]
+    paths = json.loads(output.read_text(encoding="utf-8"))["paths"]
 
-    assert "/api/v1/jobs/acquire" in paths
-    assert "/api/v1/jobs/{job_id}/heartbeat" in paths
-    assert "/api/v1/jobs/{job_id}/complete-upload" in paths
+    assert "/api/v1/edge/jobs/next" in paths
+    assert "/api/v1/edge/jobs/{job_id}/heartbeat" in paths
+    assert "/api/v1/jobs/register" not in paths
 
 
 def test_generate_deterministico(tmp_path: Path) -> None:

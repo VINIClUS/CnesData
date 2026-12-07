@@ -1,4 +1,4 @@
-"""Rota de prontidão do host gate: corpo constante só com banco e STS respondendo."""
+"""Rota de prontidão do host gate: corpo constante só com STS respondendo."""
 
 from __future__ import annotations
 
@@ -8,13 +8,8 @@ from typing import TYPE_CHECKING, Any, Final, Protocol, cast
 
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Request
 from fastapi.responses import Response
-from sqlalchemy import text
-from sqlalchemy.engine import Engine  # noqa: TC002 - resolved at runtime by FastAPI
-from sqlalchemy.exc import SQLAlchemyError
-
-from central_api.deps import get_health_engine
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -70,22 +65,10 @@ def sts_readiness(session: Session, settings: AwsRuntimeSettings) -> StsReadines
     return StsReadiness(client)
 
 
-def _database_ready(engine: Engine | None) -> bool:
-    if engine is None:
-        return True
-    try:
-        with engine.connect() as connection:
-            connection.execute(text("SELECT 1"))
-    except SQLAlchemyError as error:
-        logger.warning("readiness_db_failed error=%s", type(error).__name__)
-        return False
-    return True
-
-
 @router.get(READINESS_PATH)
-def readiness(request: Request, engine: Engine | None = Depends(get_health_engine)) -> Response:
+def readiness(request: Request) -> Response:
     sts = cast("StsReadiness | None", getattr(request.app.state, "sts_readiness", None))
-    ready = _database_ready(engine) and (sts is None or sts.ready())
+    ready = sts is None or sts.ready()
     return Response(
         READY_BODY if ready else NOT_READY_BODY,
         status_code=200 if ready else 503,

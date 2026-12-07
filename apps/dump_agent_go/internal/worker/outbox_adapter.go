@@ -193,7 +193,7 @@ func (e *JobExecutor) replayRaw(job *Job) (int64, bool, error) {
 	if raw.TenantID != job.TenantID {
 		return 0, true, errors.New("raw_tenant=identity_invalid")
 	}
-	job.Sha256, job.MinioKey, job.RowCount = raw.ObjectSHA256, raw.ObjectKey, int(raw.RowCount)
+	job.Sha256, job.ObjectKey, job.RowCount = raw.ObjectSHA256, raw.ObjectKey, int(raw.RowCount)
 	return raw.SizeBytes, true, nil
 }
 

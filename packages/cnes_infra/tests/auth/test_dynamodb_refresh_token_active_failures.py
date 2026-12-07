@@ -80,7 +80,7 @@ INVALID_INPUTS = [
     pytest.param("33333333333343338333333333333333", context(), id="agente-nao-canonico"),
     pytest.param(UUID(AGENT), context(), id="agente-objeto-uuid"),
     pytest.param("' OR 1=1 --", context(), id="agente-injecao"),
-    pytest.param(AGENT, RefreshTokenContext("invalid-tenant", context().now), id="tenant"),
+    pytest.param(AGENT, RefreshTokenContext("Invalid-Tenant", context().now), id="tenant"),
     pytest.param(
         AGENT, RefreshTokenContext(TENANT, context().now.replace(tzinfo=None)), id="now-naive"
     ),

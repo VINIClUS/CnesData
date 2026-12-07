@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import shutil
 import subprocess
 import sys
@@ -41,20 +42,33 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 
 
+def _local_s3_client(endpoint_url: str | None) -> Any:
+    import boto3
+    from botocore.config import Config
+
+    access_key = os.environ.get("AWS_ACCESS_KEY_ID") if endpoint_url else None
+    secret_key = os.environ.get("AWS_SECRET_ACCESS_KEY") if endpoint_url else None
+    # A local endpoint must never fall back to ~/.aws/credentials or IMDS: that would sign
+    # requests against LocalStack with someone's real AWS key. Real S3 keeps the default
+    # provider chain and virtual-hosted addressing (path style gets 307 outside us-east-1).
+    if endpoint_url and not (access_key and secret_key):
+        raise ValueError("s3_endpoint_url=set aws_credentials=missing")
+    style = "path" if endpoint_url else "virtual"
+    return boto3.client(  # pyright: ignore[reportUnknownMemberType]
+        "s3", region_name="us-east-1", endpoint_url=endpoint_url,
+        aws_access_key_id=access_key, aws_secret_access_key=secret_key,
+        config=Config(signature_version="s3v4", s3={"addressing_style": style}),
+    )
+
+
 def _shadow_store(run_id: str) -> ObjectStorePort:
     from botocore.exceptions import ClientError
 
     from cnes_infra.object_store.s3 import S3ObjectStore
-    from cnes_infra.storage.s3_presigned import build_s3_client
 
-    # Este gate roda sempre contra um MinIO/LocalStack local (nunca AWS real),
-    # por isso a região é fixa aqui, não herdada de config.S3_REGION
-    # (sa-east-1 — o default de produção).
-    client = build_s3_client(
-        region_name="us-east-1",
-        endpoint_url=config.S3_ENDPOINT_URL or None,
-        addressing_style="path",
-    )
+    # This gate always runs against a local LocalStack (never real AWS), so the region is
+    # fixed instead of inheriting config.S3_REGION (sa-east-1, the production default).
+    client = _local_s3_client(config.S3_ENDPOINT_URL or None)
     try:
         client.create_bucket(Bucket=config.S3_BUCKET)
     except ClientError as error:

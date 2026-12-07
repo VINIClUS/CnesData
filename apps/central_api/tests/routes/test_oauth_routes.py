@@ -5,26 +5,24 @@ from fastapi.testclient import TestClient
 from cnes_infra.auth import AccessTokenStore, DeviceCodeStore
 
 
-def _make_app(session_root_ca, monkeypatch, *, fixed_now=None):
-    cert_path, key_path = session_root_ca
-    monkeypatch.setenv("AUTH_CA_CERT_PATH", str(cert_path))
-    monkeypatch.setenv("AUTH_CA_KEY_PATH", str(key_path))
-    monkeypatch.setenv("AUTH_DEVICE_VERIFICATION_URI", "https://example/activate")
-    monkeypatch.setenv("DB_URL", "postgresql+psycopg://u:p@localhost/x")
-    monkeypatch.setenv("MINIO_ENDPOINT", "x:9000")
-    monkeypatch.setenv("MINIO_ACCESS_KEY", "x")
-    monkeypatch.setenv("MINIO_SECRET_KEY", "x")
-    monkeypatch.setenv("MINIO_BUCKET", "x")
-    from central_api.app import create_app
-    app = create_app()
+def _make_app(local_profile_env, monkeypatch, *, fixed_now=None):
+    del local_profile_env
     if fixed_now is not None:
-        app.state.device_code_store = DeviceCodeStore(now=fixed_now)
-        app.state.access_token_store = AccessTokenStore(now=fixed_now)
-    return app
+        from functools import partial
+
+        from central_api import agent_runtime
+        monkeypatch.setattr(
+            agent_runtime, "DeviceCodeStore", partial(DeviceCodeStore, now=fixed_now),
+        )
+        monkeypatch.setattr(
+            agent_runtime, "AccessTokenStore", partial(AccessTokenStore, now=fixed_now),
+        )
+    from central_api.app import create_app
+    return create_app()
 
 
-def test_device_authorization_retorna_payload_rfc8628(session_root_ca, monkeypatch):
-    app = _make_app(session_root_ca, monkeypatch)
+def test_device_authorization_retorna_payload_rfc8628(local_profile_env, monkeypatch):
+    app = _make_app(local_profile_env, monkeypatch)
     with TestClient(app) as client:
         r = client.post(
             "/oauth/device_authorization",
@@ -42,8 +40,8 @@ def test_device_authorization_retorna_payload_rfc8628(session_root_ca, monkeypat
     assert body["interval"] == 5
 
 
-def test_device_authorization_rejeita_client_id_invalido(session_root_ca, monkeypatch):
-    app = _make_app(session_root_ca, monkeypatch)
+def test_device_authorization_rejeita_client_id_invalido(local_profile_env, monkeypatch):
+    app = _make_app(local_profile_env, monkeypatch)
     with TestClient(app) as client:
         r = client.post(
             "/oauth/device_authorization",
@@ -52,8 +50,8 @@ def test_device_authorization_rejeita_client_id_invalido(session_root_ca, monkey
     assert r.status_code == 422
 
 
-def test_token_retorna_authorization_pending(session_root_ca, monkeypatch):
-    app = _make_app(session_root_ca, monkeypatch)
+def test_token_retorna_authorization_pending(local_profile_env, monkeypatch):
+    app = _make_app(local_profile_env, monkeypatch)
     with TestClient(app) as client:
         auth = client.post(
             "/oauth/device_authorization",
@@ -71,8 +69,8 @@ def test_token_retorna_authorization_pending(session_root_ca, monkeypatch):
     assert r.json() == {"error": "authorization_pending"}
 
 
-def test_token_rejeita_grant_type_incorreto(session_root_ca, monkeypatch):
-    app = _make_app(session_root_ca, monkeypatch)
+def test_token_rejeita_grant_type_incorreto(local_profile_env, monkeypatch):
+    app = _make_app(local_profile_env, monkeypatch)
     with TestClient(app) as client:
         r = client.post(
             "/oauth/token",
@@ -87,9 +85,9 @@ def test_token_rejeita_grant_type_incorreto(session_root_ca, monkeypatch):
 
 
 def test_token_retorna_invalid_grant_para_device_code_desconhecido(
-    session_root_ca, monkeypatch,
+    local_profile_env, monkeypatch,
 ):
-    app = _make_app(session_root_ca, monkeypatch)
+    app = _make_app(local_profile_env, monkeypatch)
     with TestClient(app) as client:
         r = client.post(
             "/oauth/token",
@@ -105,9 +103,9 @@ def test_token_retorna_invalid_grant_para_device_code_desconhecido(
 
 @pytest.mark.asyncio
 async def test_token_retorna_access_token_apos_autorizacao(
-    session_root_ca, monkeypatch,
+    local_profile_env, monkeypatch,
 ):
-    app = _make_app(session_root_ca, monkeypatch)
+    app = _make_app(local_profile_env, monkeypatch)
     with TestClient(app) as client:
         auth = client.post(
             "/oauth/device_authorization",
@@ -132,9 +130,9 @@ async def test_token_retorna_access_token_apos_autorizacao(
     assert len(body["access_token"]) == 43
 
 
-def test_token_aciona_slow_down_em_poll_rapido(session_root_ca, monkeypatch):
+def test_token_aciona_slow_down_em_poll_rapido(local_profile_env, monkeypatch):
     fake_t = [0.0]
-    app = _make_app(session_root_ca, monkeypatch, fixed_now=lambda: fake_t[0])
+    app = _make_app(local_profile_env, monkeypatch, fixed_now=lambda: fake_t[0])
     with TestClient(app) as client:
         auth = client.post(
             "/oauth/device_authorization",

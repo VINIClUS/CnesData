@@ -12,10 +12,6 @@ if TYPE_CHECKING:
 def _make_app():
     with (
         patch("central_api.app.init_telemetry"),
-        patch("central_api.deps.install_rls_listener"),
-        patch("central_api.deps.instrument_engine"),
-        patch("central_api.deps.install_query_counter"),
-        patch("central_api.deps.create_engine"),
     ):
         from central_api.app import create_app
         return create_app()
@@ -25,7 +21,11 @@ def test_app_inclui_router_dashboard() -> None:
     app = _make_app()
     paths = {cast("APIRoute", r).path for r in app.routes}
     assert "/api/v1/dashboard/auth/me" in paths
-    assert "/api/v1/dashboard/tenants" in paths
+    assert "/api/v1/dashboard/memberships" in paths
+    assert not {
+        "/api/v1/dashboard/tenants", "/api/v1/dashboard/agents/status",
+        "/api/v1/dashboard/agents/runs", "/api/v1/agents/status",
+    } & paths
 
 
 def test_app_registra_auth_middleware() -> None:
@@ -36,13 +36,13 @@ def test_app_registra_auth_middleware() -> None:
 
 
 def test_app_ordem_middleware_cors_depois_auth() -> None:
-    """CORS answers preflight first; Auth wraps QueryCounter."""
+    """CORS answers preflight first, then Auth."""
     from fastapi.middleware.cors import CORSMiddleware
 
-    from central_api.middleware import AuthMiddleware, QueryCounterMiddleware
+    from central_api.middleware import AuthMiddleware
     app = _make_app()
     classes = [m.cls for m in app.user_middleware]
-    assert classes == [CORSMiddleware, AuthMiddleware, QueryCounterMiddleware]
+    assert classes == [CORSMiddleware, AuthMiddleware]
 
 
 def test_app_inclui_public_leads_router() -> None:
@@ -62,23 +62,20 @@ def test_app_inclui_billing_e_webhook_routes() -> None:
     assert "/api/v1/billing/webhooks/stripe" in paths
 
 
-def test_app_inclui_access_requests_router() -> None:
+def test_app_nao_monta_rotas_aposentadas() -> None:
     app = _make_app()
     paths = {cast("APIRoute", r).path for r in app.routes}
-    assert "/api/v1/dashboard/access-requests/mine" in paths
-    assert "/api/v1/dashboard/access-requests" in paths
-    assert "/api/v1/dashboard/access-requests/available-tenants" in paths
+    retired = {
+        "/api/v1/dashboard/access-requests", "/api/v1/dashboard/access-requests/mine",
+        "/api/v1/jobs/upload-url", "/api/v1/jobs/register", "/api/v1/extractions/enqueue",
+        "/api/v1/admin/reap-leases", "/api/v1/dashboard/overview",
+        "/api/v1/dashboard/faturamento/by-establishment",
+    }
+    assert not retired & paths
 
 
 def test_oauth_error_handler_renderiza_body_rfc():
     """OAuthError raised inside route → 400 + {"error": "..."} body."""
-    import os
-    os.environ.setdefault("DB_URL", "postgresql+psycopg://u:p@localhost/x")
-    os.environ.setdefault("MINIO_ENDPOINT", "x:9000")
-    os.environ.setdefault("MINIO_ACCESS_KEY", "x")
-    os.environ.setdefault("MINIO_SECRET_KEY", "x")
-    os.environ.setdefault("MINIO_BUCKET", "x")
-
     from fastapi.testclient import TestClient
 
     from central_api.app import create_app
@@ -91,8 +88,7 @@ def test_oauth_error_handler_renderiza_body_rfc():
         raise OAuthError("slow_down", description="aguarde",
                          extra={"interval": 10})
 
-    with TestClient(app) as client:
-        r = client.get("/_test_oauth_error")
+    r = TestClient(app).get("/_test_oauth_error")
     assert r.status_code == 400
     body = r.json()
     assert body["error"] == "slow_down"
@@ -101,13 +97,6 @@ def test_oauth_error_handler_renderiza_body_rfc():
 
 
 def test_oauth_error_handler_status_401_quando_invalid_token():
-    import os
-    os.environ.setdefault("DB_URL", "postgresql+psycopg://u:p@localhost/x")
-    os.environ.setdefault("MINIO_ENDPOINT", "x:9000")
-    os.environ.setdefault("MINIO_ACCESS_KEY", "x")
-    os.environ.setdefault("MINIO_SECRET_KEY", "x")
-    os.environ.setdefault("MINIO_BUCKET", "x")
-
     from fastapi.testclient import TestClient
 
     from central_api.app import create_app
@@ -119,8 +108,7 @@ def test_oauth_error_handler_status_401_quando_invalid_token():
     def _raise_it():
         raise OAuthError("invalid_token", status_code=401)
 
-    with TestClient(app) as client:
-        r = client.get("/_test_invalid_token")
+    r = TestClient(app).get("/_test_invalid_token")
     assert r.status_code == 401
     assert r.json() == {"error": "invalid_token"}
 

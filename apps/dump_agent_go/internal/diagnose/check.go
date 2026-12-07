@@ -24,7 +24,6 @@ type Config struct {
 	AppData          string
 	BaseURL          string
 	FBDsn            string
-	MinIOEP          string
 	DiscoverYAMLPath string
 	DeltaDBPath      string
 }

@@ -1,42 +1,46 @@
 # CnesData
 
-Plataforma distribuida para ingestao, reconciliacao e persistencia de dados
-publicos de saude municipal em um schema Gold multi-tenant.
+Plataforma distribuida para ingestao, reconciliacao e publicacao de dados
+publicos de saude municipal, com isolamento por tenant.
 
-O piloto atual e Presidente Epitacio/SP. A arquitetura ja isola tenants por
-middleware, `ContextVar` e Row-Level Security no Postgres.
+O piloto atual e Presidente Epitacio/SP. O tenant vem so da credencial (Bearer
+com membership ou certificado mTLS do agente) e e fixado por `ContextVar`
+(`cnes_domain.tenant.set_tenant_id()`).
 
 ## Arquitetura Atual
 
-O repositorio e um monorepo com pacotes compartilhados e apps implantaveis.
+O repositorio e um monorepo com pacotes compartilhados e apps implantaveis. O
+runtime tem dois perfis: `PROFILE=local` (SQLite + filesystem) e `PROFILE=aws`
+(DynamoDB, S3, Step Functions e Cognito).
 
 | Path | Tipo | Responsabilidade |
 |---|---|---|
 | `packages/cnes_contracts/` | Biblioteca | Contratos Pydantic, Protocols e JSON Schema |
 | `packages/cnes_domain/` | Biblioteca | Ports, modelos, pipeline primitives, tenant context |
-| `packages/cnes_infra/` | Biblioteca | Postgres, MinIO, ingestion clients, migrations, telemetry |
+| `packages/cnes_infra/` | Biblioteca | Adapters local/aws, auth, billing, ingestion clients, telemetry |
 | `apps/dump_agent_go/` | Edge agent | Extrai CNES, SIHD, BPA e SIA no ambiente municipal |
-| `apps/central_api/` | FastAPI | Orquestra jobs, dashboard API, device flow e provisionamento |
-| `apps/data_processor/` | Worker | Consome `landing.extractions` e aplica rotas Gold v2 |
-| `apps/cnes_db_migrator/` | Init container | Executa Alembic `upgrade head` |
-| `apps/web_dashboard/` | SPA | Dashboard Bun, React, OIDC, ativacao de agentes e overview |
+| `apps/central_api/` | FastAPI | Jobs raw do edge, dashboard/serving, device flow e provisionamento |
+| `apps/data_processor/` | Worker | Normaliza, reconcilia e materializa documentos de serving |
+| `apps/billing_worker/` | CLI agendado | Ciclos de billing Stripe |
+| `apps/cnes_db_migrator/` | Lapide | Imagem no-op mantida pelo check obrigatorio `image (cnes_db_migrator)` |
+| `apps/web_dashboard/` | SPA | Dashboard Bun, React, OIDC, ativacao de agentes e serving |
 
 Fluxo operacional:
 
-1. `dump_agent_go` descobre fontes locais, extrai dados e gera Parquet.
-2. `central_api` cria ou registra jobs em `landing.extractions`.
-3. Artefatos ficam no MinIO com hash SHA-256 registrado.
-4. `data_processor` reclama jobs pendentes e marca o ciclo Gold v2.
-5. O dashboard consome endpoints autenticados do `central_api`.
-6. Regras de auditoria rodam fora deste repo, sobre o Gold.
+1. `dump_agent_go` descobre fontes locais, extrai dados e gera Parquet raw.
+2. O agente envia manifest raw e artefatos via `central_api` (`/api/v1/edge/*`).
+3. Artefatos ficam no object store do perfil (S3 ou filesystem) com SHA-256.
+4. `data_processor` executa normalize, reconcile e materialize por fonte.
+5. O dashboard le o documento de serving apontado por `current`.
+6. Regras de auditoria rodam fora deste repo.
 
 ## Fontes Ativas
 
 | Fonte | Edge | Downstream |
 |---|---|---|
-| CNES local | Firebird municipal via `dump_agent_go` | Gold CNES |
-| CNES nacional | BigQuery / DATASUS adapters | Gold CNES |
-| SIHD | Base hospitalar local | Gold hospitalar |
+| CNES local | Firebird municipal via `dump_agent_go` | Serving CNES |
+| CNES nacional | Contrato raw DATASUS (`normalize_cnes_nacional`) | Serving CNES |
+| SIHD | Base hospitalar local | Serving hospitalar |
 | BPA-Mag | Firebird 1.5 `BPAMAG.GDB` | Producao ambulatorial |
 | SIA | Arquivos DBF DATASUS | Producao ambulatorial e dimensoes |
 
@@ -49,14 +53,12 @@ Com o `central_api` em execucao:
 | Swagger UI | `http://localhost:8000/docs` |
 | ReDoc | `http://localhost:8000/redoc` |
 | OpenAPI runtime | `http://localhost:8000/openapi.json` |
-| OpenAPI versionado | `docs/openapi.json` |
-| OpenAPI para dashboard codegen | `docs/contracts/openapi.json` |
+| OpenAPI versionado (verificado no CI) | `docs/contracts/openapi.json` |
 
 Regenerar o contrato versionado:
 
-```powershell
-.venv/Scripts/python.exe scripts/gen_openapi.py --output docs/openapi.json
-.venv/Scripts/python.exe scripts/gen_openapi.py --output docs/contracts/openapi.json
+```bash
+uv run python scripts/gen_openapi.py
 ```
 
 ## Desenvolvimento Local
@@ -72,53 +74,38 @@ Pre-requisitos:
 
 Instalar as dependencias e criar a configuracao local:
 
-```powershell
+```bash
 uv sync
-Copy-Item .env.example .env
+cp .env.example .env
 ```
 
-Subir stack central, dashboard e Keycloak dev:
+Subir o perfil local (API, worker e dashboard sobre SQLite + filesystem):
 
-```powershell
-docker compose --profile dev up -d
+```bash
+docker compose --profile local up -d --build
 ```
 
-Servicos principais:
-
-| Servico | Porta |
-|---|---|
-| Postgres | `5433` |
-| MinIO API | `9000` |
-| MinIO Console | `9001` |
-| Central API | `8000` |
-| Web dashboard | `5173` |
-| Keycloak dev | `8080` |
-
-Executar API local fora do compose:
-
-```powershell
-uv run uvicorn central_api.app:create_app --factory --reload
-```
+Primeiro usuario, backup e restore: `docs/runbooks/local-profile.md`.
 
 ## Testes e Qualidade
 
 Comandos rapidos sem Docker:
 
-```powershell
-.venv/Scripts/ruff.exe check .
-.venv/Scripts/python.exe -m pytest -m "not integration and not postgres and not bigquery and not e2e and not stress and not soak and not spike and not windows_only" -q
+```bash
+uv run ruff check .
+uv run pytest --ignore=tests/production/infra -m "not integration and not e2e and not stress and not soak and not spike and not windows_only and not s3_integration and not dynamodb_local and not floci" -q
 ```
 
 Go edge agent:
 
-```powershell
+```bash
 cd apps/dump_agent_go
 go test -race -count=1 -coverprofile=coverage.out ./...
 ```
 
 Dashboard:
 
-```powershell
+```bash
 cd apps/web_dashboard
 bun install
 bun run typecheck
@@ -135,5 +122,5 @@ duas nao ficarem dessincronizadas.
 ## Variaveis Minimas
 
 Ver `.env.example` (fonte unica — nao duplicar valores aqui nem em
-`CLAUDE.md`). Credenciais de Firebird, MinIO, OIDC e certificados ficam nos
+`CLAUDE.md`). Credenciais de Firebird, AWS, OIDC e certificados ficam nos
 apps ou no ambiente de deploy. Nao hardcode caminhos ou segredos no codigo.

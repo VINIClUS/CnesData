@@ -1,6 +1,6 @@
 # CnesData — Project Context
 
-> Living document. Last updated: 2026-07-08.
+> Living document. Last updated: 2026-12-06.
 > Audience: developers, operators, and future AI sessions that need the
 > project shape without rediscovering the whole repository.
 
@@ -13,8 +13,8 @@ processing and audit services.
 
 Pilot municipality: Presidente Epitacio/SP (`tenant_id=354130`, CNPJ
 `55.293.427/0001-17`). The architecture is multi-municipality by design:
-tenant isolation is enforced with `X-Tenant-Id`, `cnes_domain.tenant`, and
-Postgres RLS.
+the tenant comes only from the credential (Bearer + membership, or the agent
+mTLS certificate) and is scoped with `cnes_domain.tenant.set_tenant_id()`.
 
 Current repository scope:
 
@@ -22,11 +22,14 @@ Current repository scope:
 - Central API and dashboard (`apps/central_api`, `apps/web_dashboard`)
 - Canonical contracts and storage/adapters (`packages/cnes_contracts`,
   `packages/cnes_domain`, `packages/cnes_infra`)
-- Migration runner (`apps/cnes_db_migrator`)
-- Data processor worker loop plus source adapters/repositories
+- Data processor worker (`apps/data_processor`): normalize, reconcile and
+  materialize per source
+- Billing worker (`apps/billing_worker`)
+- `apps/cnes_db_migrator`: tombstone no-op image kept only for the required
+  `image (cnes_db_migrator)` check
 
-Out of scope for this repo: the rules/audit service that consumes the central
-Gold or landing schemas through SQL.
+Out of scope for this repo: the rules/audit service that consumes the published
+serving documents.
 
 ## Why It Exists
 
@@ -42,7 +45,7 @@ CnesData exists to make that process deterministic and repeatable:
   Firebird access.
 - Preserve provenance by source (`CNES_LOCAL`, `CNES_NACIONAL`, `SIHD`,
   `BPA_MAG`, `SIA_LOCAL`).
-- Store raw landing manifests and canonical facts under tenant isolation.
+- Store raw manifests and published serving documents under tenant isolation.
 - Let audit rules run downstream against stable contracts instead of raw source
   schemas.
 
@@ -51,46 +54,28 @@ CnesData exists to make that process deterministic and repeatable:
 The current implementation is a monorepo with shared packages and deployable
 apps.
 
-```text
-Municipal edge sources
-  CNES Firebird / SIHD / BPA-Mag Firebird / SIA DBF
-        |
-        v
-  dump_agent_go
-  - extracts raw rows
-  - writes parquet.gz files
-  - registers N-file manifests with object-storage keys
-  - registers manifests with central_api
-        |
-        v
-  central_api
-  - tenant middleware
-  - extraction enqueue/register endpoints
-  - dashboard read APIs
-  - OAuth device activation
-  - certificate provisioning and rotation
-        |
-        +--> MinIO/S3 landing bucket
-        +--> Postgres schemas: landing, gold, dashboard, auth
-        |
-        v
-  data_processor
-  - claims landing.extractions
-  - marks work completed or failed without downloading artifacts
-  - full Parquet-to-Gold routing is not wired into the worker loop
-```
+The runtime has two profiles: `PROFILE=local` (SQLite + filesystem) and
+`PROFILE=aws` (DynamoDB, S3, Step Functions, Cognito).
+
+1. `dump_agent_go` extracts CNES Firebird, SIHD, BPA-Mag and SIA DBF into raw
+   Parquet and publishes raw manifests through `central_api` (`/api/v1/edge/*`).
+2. `central_api` serves raw edge jobs, the dashboard and serving reads, OAuth
+   device activation, certificate provisioning/rotation and billing.
+3. `data_processor` runs normalize, reconcile and materialize per source and
+   moves the serving pointer `current`.
+4. The dashboard reads only the current serving document.
 
 See `docs/architecture.md` for the more detailed system model, route map, job
 state, and deploy target.
 
 ## Source Contracts
 
-Landing source types are defined in `packages/cnes_contracts/src/cnes_contracts/landing.py`.
+Raw source types are defined in `packages/cnes_contracts/src/cnes_contracts/manifests/raw.py`.
 
 | Source type | Meaning | File subtypes |
 |---|---|---|
 | `CNES_LOCAL` | Municipal CNES Firebird extract | `CNES_VINCULO` |
-| `CNES_NACIONAL` | National CNES extract | `CNES_VINCULO` |
+| `CNES_NACIONAL` | National CNES raw DATASUS contract | `CNES_VINCULO` |
 | `SIHD` | Hospital AIH production | `SIHD_INTERNACAO`, `SIHD_PROC_AIH` |
 | `BPA_MAG` | BPA-Mag Firebird extract | `BPA_C`, `BPA_I` |
 | `SIA_LOCAL` | Local SIA DBF extract | `DIM_SIGTAP`, `DIM_MUNICIPIO`, `SIA_APA`, `SIA_BPI`, `SIA_BPIHST` |
@@ -133,9 +118,10 @@ Important historical discoveries still matter:
 | Python workspace | `uv` monorepo |
 | Go edge agent | Go 1.26 |
 | Frontend | Bun 1.3, React, Vite, TanStack Router/Query |
-| Central API | FastAPI + SQLAlchemy + MinIO + Keycloak/OIDC |
-| Database | PostgreSQL 16 locally; Kubernetes target for central services |
-| Object storage | MinIO locally; S3-compatible interface |
+| Central API | FastAPI; Cognito OIDC (aws) or local login (local) |
+| Control plane | SQLite (local) or DynamoDB (aws) |
+| Object storage | filesystem (local) or S3 (aws) |
+| Processing | in-process loop (local) or Step Functions + ECS Fargate (aws) |
 | Edge runtime | Windows Service target, Linux supported for dev/CI |
 | Observability | stdlib structured logs; optional OTel |
 | Generated contracts | OpenAPI + JSON Schema under `docs/contracts/` |
@@ -145,21 +131,22 @@ Important historical discoveries still matter:
 Implemented and useful now:
 
 - Go edge extractors and Parquet writers for the active source families.
-- Central API route surface for health, dashboard, activation, provisioning,
-  extraction enqueue, and job registration.
-- Postgres migrations through `018_add_sha256_landing`.
-- Dashboard v1.1 for tenant overview, agent status, activation, dark mode, and
-  access-request flow.
+- Raw edge jobs, raw manifests and per-source normalize/reconcile/materialize
+  for CNES (local + national), SIHD, BPA and SIA.
+- Pointer-only serving reads for the dashboard; dashboard access by memberships.
+- Certificates, refresh tokens and public leads in SQLite/DynamoDB; device
+  flow in memory.
 - Quality suites for Python, Go and frontend paths.
 
 Known boundaries:
 
-- `data_processor` claims landing work and marks it completed without downloading
-  artifacts or invoking the available SHA-256, delta, and source-specific routes.
-- `extractions_repo` implements claim, completion, failure, and expired-lease
-  reaping; heartbeat and uploaded transitions are still deferred.
+- MIG-014 (#280) removed PostgreSQL/Alembic, the legacy MinIO storage,
+  BigQuery and Keycloak; access requests, `/dashboard/tenants`, agent
+  status/runs, the SQL audit log and QueryCounter/N+1 were retired without a
+  target equivalent.
+- The VPS dev stack was retired on 2026-12-06. VPS production still runs the
+  frozen legacy image until delivery #473 swaps the API.
 - Rules/audit output is intentionally external to this repository.
-- Production Kubernetes manifests are incomplete outside the dashboard chart.
 
 ## New Session Guide
 

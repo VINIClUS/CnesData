@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Bucket S3-compatible isolado da infra de tenants (MinIO produção). Armazena artefatos
+Bucket S3-compatible isolado dos buckets de dados dos tenants. Armazena artefatos
 `.zip` do dumpagent Go, o manifesto de update por canal e a cópia imutável por versão.
 Distribuição pública (leitura via domínio custom); publicação segue restrita ao workflow
 de release. Ver `dumpagent-release.md` para o contrato do manifesto e o corte de release.

@@ -49,7 +49,7 @@ func parseDiagnoseFlags(args []string) diagnose.Config {
 	return cfg
 }
 
-// resolveDiagnoseConfig fills AuthDir/AppData/BaseURL/FBDsn/MinIOEP from defaults + env.
+// resolveDiagnoseConfig fills AuthDir/AppData/BaseURL/FBDsn from defaults + env.
 // Errors are tolerated — checks themselves report missing dirs as FAIL.
 func resolveDiagnoseConfig(cfg *diagnose.Config) {
 	if cfg.AuthDir == "" {
@@ -73,8 +73,5 @@ func resolveDiagnoseConfig(cfg *diagnose.Config) {
 	}
 	if cfg.FBDsn == "" {
 		cfg.FBDsn = os.Getenv("FB_DSN")
-	}
-	if cfg.MinIOEP == "" {
-		cfg.MinIOEP = os.Getenv("MINIO_ENDPOINT")
 	}
 }
