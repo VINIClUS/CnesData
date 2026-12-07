@@ -10,8 +10,8 @@ de fases: `CHANGELOG.md` (não autoritativo).
 ## Role
 
 Edge Agent. Binário estático Windows amd64 (alvo primário) + Linux amd64
-(dev/CI). Long-poll `central_api`, 3 goroutines coordenadas por errgroup
-(extract/write/upload), panic recovery sandboxed.
+(dev/CI). Faz claim de jobs raw em `/api/v1/edge/jobs/next`, extrai, envia o
+Parquet e confirma o manifesto pelo outbox; panic recovery sandboxed.
 
 ## Layout
 
@@ -25,12 +25,14 @@ Edge Agent. Binário estático Windows amd64 (alvo primário) + Linux amd64
 - `internal/delta/` — SHA-256 row-fingerprint delta (types/profiles/
   fingerprint/compute/store/writer)
 - `internal/auth/` — mTLS cert lifecycle: CA pin, rotation (`rotate.go`)
-- `internal/queue/` — bbolt outbox (CompleteJob/FailJob persistence)
+- `internal/queue/` — bbolt outbox de manifests raw
 - `internal/breaker/` — circuit breaker CLOSED/OPEN/HALF_OPEN
 - `internal/writer/` — Parquet+gzip streaming via io.Pipe
 - `internal/upload/` — HTTP PUT streaming
+- `internal/rawclient/` — claim, heartbeat e manifests `/api/v1/edge/*`
 - `internal/apiclient/` — gerado via oapi-codegen
-- `internal/worker/` — JobExecutor, Consumer.Loop, heartbeat
+- `internal/worker/` — JobExecutor (raw + delta), RawDrainer, Consumer/JobAPIClient
+  (interface sem implementação de produção desde o MIG-014)
 
 ## Build
 
@@ -87,9 +89,10 @@ check / self-update no agente ainda não existe (roadmap `Next`).
   Skew > 60min → exit(1).
 - Panic recovery: TODO spawn de goroutine passa por `SafeGo`/`SafeRun`. Nunca
   `go func()...()` direto em código de produção.
-- **Caminho legado `/api/v1/jobs`: delta é o único modo** (sem flag): CNES/
-  SIHD/BPA usam fingerprint SHA-256 linha-a-linha (`internal/delta`); SIA
-  segue full-extract. Parquet emite coluna `_op ∈ {I,U,D}`.
+- **Protocolo raw é o único** (MIG-014): o cliente legado `/api/v1/jobs`,
+  `AGENT_RAW_MODE`, `--raw`, `DUMP_SHADOW_MODE` e o drain legado foram removidos. Envelopes
+  antigos (`complete`/`fail`) ainda no outbox são descartados pelo
+  `RawDrainer` com o evento `outbox_legacy_envelope_discarded`.
 - **mTLS por padrão:** `dumpagent register` provisiona o cert; sem cert
   registrado, `AGENT_ALLOW_INSECURE=true` é o único fallback (fail-closed
   por padrão). `internal/auth/rotate.go` renova em background quando resta
@@ -117,13 +120,10 @@ check / self-update no agente ainda não existe (roadmap `Next`).
   (`NewRawPayloadExtractor`): SIHD = `TB_HAIH`/`TB_HPA` cru `AH_*`/`PA_*` em Parquet
   puro; BPA/SIA = mesmos bytes gzip do legado. Slot vazio e `S_BPIHST.DBF` ausente →
   Parquet zero-row; demais DBFs ausentes falham. Chave delta store: CNES mantém
-  `cnes/profissionais`, demais `lower(source)/lower(subtype)`. Raw é o padrão de
-  `dumpagent run`, do serviço e da execução sem argumentos (`rawModeDefault` em
-  `cmd/dumpagent/cmd_run_mode.go`). Só `AGENT_RAW_MODE=false` (qualquer caixa) ou
-  `--raw=false` seleciona o legado `/api/v1/jobs` (servidor devolve 410 desde MIG-012;
-  MIG-014 remove). Ausente, vazio ou outro valor (`0`, `no`) mantém raw; a flag da CLI
-  prevalece sobre a variável; o evento `run_mode` loga protocolo e valor lido no boot.
+  `cnes/profissionais`, demais `lower(source)/lower(subtype)`.
   Ver `docs/runbooks/raw-edge-jobs.md`.
 - **Audit trail HMAC-JSONL:** `%PROGRAMDATA%\dumpagent\audit\events-*.jsonl`,
   lifecycle extracted→uploaded→committed/aborted. Verificar com
   `dumpagent audit verify <path>`.
+  O caminho raw ainda não emite eventos (o writer `audit.Logger` só era ligado
+  no protocolo legado); `audit verify` continua lendo arquivos existentes.

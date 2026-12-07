@@ -26,3 +26,22 @@ func TestClaimRawMontaJobComIdentidadeDoServidor(t *testing.T) {
 	require.Equal(t, job.RawRequest.CreatedAt.Truncate(time.Microsecond),
 		job.RawRequest.CreatedAt)
 }
+
+func TestClaimRawUsaTenantComoMunicipioQuandoCodMunAusente(t *testing.T) {
+	t.Setenv("COD_MUN_IBGE", "")
+	client := rawclient.New("https://api.example", nil, "", "")
+	claim := rawclient.Claim{
+		JobID: "job-1", AgentID: "agent", SourceType: "CNES_LOCAL",
+		FileSubtype: "CNES_VINCULO", Competencia: "2026-09", SnapshotMode: "FULL",
+		FencingToken: 2, RawUploadPath: "/api/v1/edge/jobs/job-1/raw-object",
+	}
+
+	job, err := rawJobFromClaim(client, "354130", claim)
+	require.NoError(t, err)
+	require.Equal(t, "354130", job.Params.CodMunGest)
+
+	t.Setenv("COD_MUN_IBGE", "354100")
+	job, err = rawJobFromClaim(client, "tenant-x", claim)
+	require.NoError(t, err)
+	require.Equal(t, "354100", job.Params.CodMunGest)
+}

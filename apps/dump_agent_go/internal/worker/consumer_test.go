@@ -25,7 +25,6 @@ type apiStub struct {
 	mintFn     func(ctx context.Context, spec worker.JobSpec) (*worker.Job, error)
 	registerFn func(ctx context.Context, job worker.Job, size int64) error
 	failFn     func(ctx context.Context, job worker.Job, err error) error
-	hbFn       func(ctx context.Context, jobID string) error
 
 	mintCalls     int32
 	registerCalls int32
@@ -47,12 +46,6 @@ func (a *apiStub) FailJob(ctx context.Context, job worker.Job, err error) error 
 		return nil
 	}
 	return a.failFn(ctx, job, err)
-}
-func (a *apiStub) SendHeartbeat(ctx context.Context, jobID string) error {
-	if a.hbFn == nil {
-		return nil
-	}
-	return a.hbFn(ctx, jobID)
 }
 
 type execStub struct {
@@ -101,7 +94,6 @@ func TestConsumerLoop_ExitsOnContextDone(t *testing.T) {
 	cons := worker.NewConsumer(api, src, &execStub{}, worker.ConsumerConfig{
 		PollInterval:      5 * time.Millisecond,
 		InterJobJitterMax: time.Millisecond,
-		HeartbeatInterval: 100 * time.Millisecond,
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
@@ -130,7 +122,6 @@ func TestConsumerLoop_RegistersAfterSuccessfulRun(t *testing.T) {
 	cons := worker.NewConsumer(api, src, exec, worker.ConsumerConfig{
 		PollInterval:      time.Millisecond,
 		InterJobJitterMax: time.Millisecond,
-		HeartbeatInterval: time.Second,
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
@@ -162,7 +153,6 @@ func TestConsumerLoop_FailsJobOnError(t *testing.T) {
 	cons := worker.NewConsumer(api, src, exec, worker.ConsumerConfig{
 		PollInterval:      time.Millisecond,
 		InterJobJitterMax: time.Millisecond,
-		HeartbeatInterval: time.Second,
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
@@ -189,7 +179,6 @@ func TestConsumerLoop_LogsMintFailureAtError(t *testing.T) {
 	cons := worker.NewConsumer(api, src, &execStub{}, worker.ConsumerConfig{
 		PollInterval:      time.Millisecond,
 		InterJobJitterMax: time.Millisecond,
-		HeartbeatInterval: time.Second,
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 	defer cancel()
@@ -226,7 +215,6 @@ func TestConsumerLoop_LogsExecErrAtErrorBeforeFailJob(t *testing.T) {
 	cons := worker.NewConsumer(api, src, exec, worker.ConsumerConfig{
 		PollInterval:      time.Millisecond,
 		InterJobJitterMax: time.Millisecond,
-		HeartbeatInterval: time.Second,
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
@@ -258,8 +246,7 @@ func TestLoop_SequenceMintRunRegister(t *testing.T) {
 	}
 	src := &sourceStub{nextFn: func(_ context.Context) (*worker.JobSpec, error) { return spec, nil }}
 	cons := worker.NewConsumer(api, src, exec, worker.ConsumerConfig{
-		PollInterval:      time.Millisecond,
-		HeartbeatInterval: time.Hour,
+		PollInterval: time.Millisecond,
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
@@ -289,22 +276,18 @@ func TestConsumerRawAguardaDrainerSemRegistrarOuFalharJobLegado(t *testing.T) {
 			return &worker.JobSpec{}, nil
 		}}
 		consumer := worker.NewConsumer(api, source, executor,
-			worker.ConsumerConfig{HeartbeatInterval: time.Hour})
+			worker.ConsumerConfig{})
 		require.NoError(t, consumer.Loop(ctx))
 		require.Zero(t, api.registerCalls)
 		require.Zero(t, executor.committedCalls)
 	}
 }
 
-func TestConsumerRawMantemHeartbeatAteEnvelopeTerminal(t *testing.T) {
+func TestConsumerRawAguardaEnvelopeTerminalAntesDoProximoJob(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	var heartbeats atomic.Int32
 	api := &apiStub{mintFn: func(context.Context, worker.JobSpec) (*worker.Job, error) {
 		return &worker.Job{ID: "raw-job", RawRequest: &manifest.BuildRequest{}}, nil
-	}, hbFn: func(context.Context, string) error {
-		heartbeats.Add(1)
-		return nil
 	}}
 	waiting, terminal := make(chan struct{}), make(chan struct{})
 	executor := &rawWaitExecStub{execStub: &execStub{
@@ -322,11 +305,12 @@ func TestConsumerRawMantemHeartbeatAteEnvelopeTerminal(t *testing.T) {
 		return &worker.JobSpec{}, nil
 	}}
 	consumer := worker.NewConsumer(api, source, executor, worker.ConsumerConfig{
-		PollInterval: time.Millisecond, HeartbeatInterval: time.Millisecond})
+		PollInterval: time.Millisecond})
 	done := make(chan error, 1)
 	go func() { done <- consumer.Loop(ctx) }()
 	<-waiting
-	require.Eventually(t, func() bool { return heartbeats.Load() > 0 }, time.Second, time.Millisecond)
+	time.Sleep(20 * time.Millisecond)
+	require.Equal(t, int32(1), atomic.LoadInt32(&api.mintCalls))
 	close(terminal)
 	cancel()
 	require.NoError(t, <-done)
@@ -549,7 +533,7 @@ func verifySpoolReplay(t *testing.T, executor *worker.JobExecutor, original []by
 		require.True(t, uploaded)
 		return worker.RawManifestResponse{StatusCode: 200, ManifestSHA256: env.ManifestSHA256}, nil
 	})
-	drainer := worker.NewRawDrainer(client, executor.DeltaStore, nil)
+	drainer := worker.NewRawDrainer(client, executor.DeltaStore)
 	drainer.SpoolDirectory = executor.RawSpoolDirectory
 	drainer.Uploader = rawUploadFunc(func(_ context.Context,
 		request upload.RawPutRequest,

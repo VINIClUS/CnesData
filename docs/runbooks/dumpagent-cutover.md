@@ -25,63 +25,11 @@ Shadow mode      Go ativo PE        Rollout tenants    Python deprecation
 
 ## Fase A — Shadow mode em PE (1 semana)
 
-### A.1 — Deploy shadow
-
-Na máquina do piloto PE (já com Python rodando normalmente):
-
-```powershell
-# baixar dumpagent-shadow do bucket (mesma versão stable)
-Expand-Archive .\dumpagent-v0.1.0-shadow.zip "C:\Program Files\CnesAgentShadow"
-```
-
-### A.2 — Configurar shadow
-
-`C:\Program Files\CnesAgentShadow\config.env`:
-
-```env
-# copiar da config Python + adicionar:
-DUMP_SHADOW_MODE=true
-DUMP_SHADOW_DIR=C:\ProgramData\CnesAgent\shadow
-```
-
-### A.3 — Executar shadow em foreground
-
-```powershell
-cd "C:\Program Files\CnesAgentShadow"
-.\dumpagent.exe run --verbose
-```
-
-Deixar rodando em parallel ao Python (lock não conflita porque são serviços
-distintos — considerar renomear para `CnesDumpAgentShadow` se conflitar).
-
-**Importante:** shadow NÃO chama CompleteJob — portanto o Python completa
-o mesmo job, fila não bloqueia.
-
-### A.4 — Comparar
-
-Diariamente:
-
-```powershell
-# para cada parquet shadow gerado:
-Get-ChildItem "C:\ProgramData\CnesAgent\shadow\*.parquet.gz" | ForEach-Object {
-    $job_id = $_.BaseName -replace '\.parquet$', ''
-    $python_baseline = "C:\CnesAgent\production_output\$job_id.parquet"
-    python scripts\shadow_diff.py --python $python_baseline --go $_.FullName
-}
-```
-
-Registrar resultados em planilha/doc:
-- jobs comparados
-- diffs identificados (row count, byte count, field-level)
-- encoding issues (§10.1.1 spec)
-
-### A.5 — Critério de saída Fase A
-
-- [ ] 100 jobs consecutivos com `shadow_diff` retornando `identical=True`
-- [ ] Fixtures sujas de encoding testadas (ao menos 3 rows com char WIN1252
-      corrompido preservadas via `SanitizeString`)
-- [ ] Zero crashes do shadow por 7 dias
-- [ ] Aprovação da equipe central para avançar
+O modo shadow do agente (`DUMP_SHADOW_MODE`/`DUMP_SHADOW_DIR`) foi removido
+no MIG-014 junto com o protocolo legado `/api/v1/jobs`: o agente só roda o
+protocolo raw (`/api/v1/edge/*`) e não há mais extração local sem upload. Esta
+fase fica como registro histórico do cutover Python → Go; para validar um
+tenant novo, use a observação da Fase B.
 
 ## Fase B — Go ativo em PE (1-2 semanas)
 
@@ -135,9 +83,8 @@ Métricas-alvo:
 Replicar Fase B para os demais tenants, 1-2 por semana:
 
 1. Operador do tenant recebe link presigned + runbook install
-2. Executar shadow local 48h (mini-Fase A)
-3. Cutover com janela pré-agendada
-4. 7 dias de observação antes de marcar "estável"
+2. Cutover com janela pré-agendada
+3. 7 dias de observação antes de marcar "estável"
 
 Taxa-alvo: 80% dos tenants migrados em 4 semanas.
 

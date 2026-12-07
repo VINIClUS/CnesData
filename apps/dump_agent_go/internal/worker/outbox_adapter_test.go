@@ -1,9 +1,11 @@
 package worker
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,15 +20,6 @@ import (
 	"github.com/cnesdata/dumpagent/internal/writer"
 	"github.com/stretchr/testify/require"
 )
-
-type mockJobAPI struct {
-	mintCalls      int
-	registerCalls  int
-	failCalls      int
-	heartbeatCalls int
-	mintErr        error
-	mintJob        *Job
-}
 
 func newFixtureSpool(t *testing.T) (string, upload.RawSpool) {
 	t.Helper()
@@ -45,7 +38,7 @@ func (fixtureRawUploader) PutRaw(_ context.Context, request upload.RawPutRequest
 }
 
 func (f rawDrainFixture) drainer(client RawManifestClient) *RawDrainer {
-	drainer := NewRawDrainer(client, f.store, nil)
+	drainer := NewRawDrainer(client, f.store)
 	drainer.SpoolDirectory, drainer.Uploader = f.spoolDirectory, fixtureRawUploader{}
 	return drainer
 }
@@ -266,14 +259,74 @@ func TestPendenteCompletoExisteAntesDePersistirEnvelope(t *testing.T) {
 	require.Error(t, executor.enqueueRaw(cycle, raw))
 }
 
-func TestRawDrainerTambemEntregaEnvelopesLegados(t *testing.T) {
-	api := &stubJobAPI{}
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	return &buf
+}
+
+func appendLegacyEnvelopes(t *testing.T, out *queue.Outbox) {
+	t.Helper()
+	require.NoError(t, out.Append(queue.Envelope{Type: queue.EnvelopeType("complete"),
+		JobUUID: "legado-ok", EnqueuedAt: time.Now()}))
+	require.NoError(t, out.Append(queue.Envelope{Type: queue.EnvelopeType("fail"),
+		JobUUID: "legado-falha", EnqueuedAt: time.Now()}))
+}
+
+func TestDrainerRawDescartaEnvelopesLegadosEEntregaRaw(t *testing.T) {
+	f := newRawDrainFixture(t)
+	items, err := f.out.Peek(10)
+	require.NoError(t, err)
+	require.NoError(t, f.out.Delete(items[0].Key))
+	appendLegacyEnvelopes(t, f.out)
+	require.NoError(t, f.out.Append(f.env))
+	logs := captureLogs(t)
+	sent := 0
+	client := rawClientFunc(func(context.Context, queue.Envelope) (RawManifestResponse, error) {
+		sent++
+		return RawManifestResponse{StatusCode: 201, ManifestSHA256: strings.Repeat("b", 64)}, nil
+	})
+	require.NoError(t, f.drainer(client).Drain(context.Background(), f.out))
+	require.Equal(t, 1, sent)
+	remaining, err := f.out.Peek(10)
+	require.NoError(t, err)
+	require.Empty(t, remaining)
+	logged := logs.String()
+	require.Contains(t, logged, "outbox_legacy_envelope_discarded")
+	require.Contains(t, logged, "job_uuid=legado-ok")
+	require.Contains(t, logged, "type=fail")
+	require.Contains(t, logged, "job_uuid=legado-falha")
+}
+
+func TestDrainerRawDescartaFilaSoLegadaSemChamarCliente(t *testing.T) {
 	out := newOutbox(t)
-	require.NoError(t, out.Append(queue.Envelope{Type: queue.TypeComplete,
-		JobUUID: "legacy", EnqueuedAt: time.Now(), SizeBytes: 123}))
-	require.NoError(t, NewRawDrainer(nil, nil, api).Drain(context.Background(), out))
-	require.Equal(t, "legacy", api.lastJob.ID)
-	require.Equal(t, int64(123), api.lastSize)
+	appendLegacyEnvelopes(t, out)
+	client := rawClientFunc(func(context.Context, queue.Envelope) (RawManifestResponse, error) {
+		t.Fatal("cliente chamado para envelope legado")
+		return RawManifestResponse{}, nil
+	})
+	require.NoError(t, NewRawDrainer(client, nil).Drain(context.Background(), out))
+	remaining, err := out.Peek(10)
+	require.NoError(t, err)
+	require.Empty(t, remaining)
+}
+
+func TestDrainerRawPreservaEnvelopeLegadoQuandoExclusaoFalha(t *testing.T) {
+	out := newOutbox(t)
+	appendLegacyEnvelopes(t, out)
+	logs := captureLogs(t)
+	store := failingEnvelopeStore{Outbox: out, onDelete: func() error {
+		return errors.New("disk=full")
+	}}
+	err := NewRawDrainer(nil, nil).Drain(context.Background(), store)
+	require.ErrorContains(t, err, "disk=full")
+	remaining, err := out.Peek(10)
+	require.NoError(t, err)
+	require.Len(t, remaining, 2)
+	require.NotContains(t, logs.String(), "outbox_legacy_envelope_discarded")
 }
 
 func reopenRawFixture(t *testing.T, f *rawDrainFixture) {
@@ -349,23 +402,6 @@ func simulateRawCrash(t *testing.T, f *rawDrainFixture, phase string) {
 	}
 }
 
-func (m *mockJobAPI) MintUploadURL(_ context.Context, _ JobSpec) (*Job, error) {
-	m.mintCalls++
-	return m.mintJob, m.mintErr
-}
-func (m *mockJobAPI) RegisterJob(_ context.Context, _ Job, _ int64) error {
-	m.registerCalls++
-	return nil
-}
-func (m *mockJobAPI) FailJob(_ context.Context, _ Job, _ error) error {
-	m.failCalls++
-	return nil
-}
-func (m *mockJobAPI) SendHeartbeat(_ context.Context, _ string) error {
-	m.heartbeatCalls++
-	return nil
-}
-
 func newOutbox(t *testing.T) *queue.Outbox {
 	t.Helper()
 	ob, err := queue.Open(filepath.Join(t.TempDir(), "ob.db"))
@@ -376,107 +412,13 @@ func newOutbox(t *testing.T) *queue.Outbox {
 	return ob
 }
 
-func TestOutboxAdapter_RegisterWritesEnvelopeNotInner(t *testing.T) {
-	mock := &mockJobAPI{}
-	ob := newOutbox(t)
-	a := NewOutboxAdapter(mock, ob)
-	job := Job{ID: "uuid-1"}
-	if err := a.RegisterJob(context.Background(), job, 4096); err != nil {
-		t.Fatalf("RegisterJob: %v", err)
-	}
-	if mock.registerCalls != 0 {
-		t.Errorf("inner.RegisterJob called %d times, want 0", mock.registerCalls)
-	}
-	items, _ := ob.Peek(10)
-	if len(items) != 1 || items[0].Envelope.Type != queue.TypeComplete ||
-		items[0].Envelope.JobUUID != "uuid-1" || items[0].Envelope.SizeBytes != 4096 {
-		t.Fatalf("envelope mismatch: %+v", items)
-	}
-}
-
-func TestOutboxAdapter_FailWritesEnvelopeNotInner(t *testing.T) {
-	mock := &mockJobAPI{}
-	ob := newOutbox(t)
-	a := NewOutboxAdapter(mock, ob)
-	job := Job{ID: "uuid-2"}
-	cause := errors.New("extract_failed")
-	if err := a.FailJob(context.Background(), job, cause); err != nil {
-		t.Fatalf("FailJob: %v", err)
-	}
-	if mock.failCalls != 0 {
-		t.Errorf("inner.FailJob called %d times, want 0", mock.failCalls)
-	}
-	items, _ := ob.Peek(10)
-	if len(items) != 1 || items[0].Envelope.Type != queue.TypeFail ||
-		items[0].Envelope.Cause != "extract_failed" {
-		t.Fatalf("envelope mismatch: %+v", items)
-	}
-}
-
-func TestOutboxAdapter_MintUploadURLDelegates(t *testing.T) {
-	mock := &mockJobAPI{mintJob: &Job{ID: "back"}}
-	ob := newOutbox(t)
-	a := NewOutboxAdapter(mock, ob)
-	job, err := a.MintUploadURL(context.Background(), JobSpec{})
-	if err != nil {
-		t.Fatalf("MintUploadURL: %v", err)
-	}
-	if job == nil || job.ID != "back" {
-		t.Fatalf("got %+v, want delegated Job", job)
-	}
-	if mock.mintCalls != 1 {
-		t.Fatalf("inner.MintUploadURL called %d times, want 1", mock.mintCalls)
-	}
-	items, _ := ob.Peek(10)
-	if len(items) != 0 {
-		t.Fatalf("unexpected envelope from MintUploadURL: %+v", items)
-	}
-}
-
-func TestOutboxAdapter_RegisterJob_PersistsSha256AndMinioKey(t *testing.T) {
-	mock := &mockJobAPI{}
-	ob := newOutbox(t)
-	a := NewOutboxAdapter(mock, ob)
-	job := Job{
-		ID:          "11111111-2222-3333-4444-555555555555",
-		Sha256:      "a" + strings.Repeat("0", 63),
-		MinioKey:    "354130/CNES_VINCULO/2026-01-01/abc.parquet.gz",
-		FatoSubtype: "CNES_VINCULO",
-	}
-	if err := a.RegisterJob(context.Background(), job, 4096); err != nil {
-		t.Fatalf("RegisterJob: %v", err)
-	}
-	items, _ := ob.Peek(10)
-	if len(items) != 1 {
-		t.Fatalf("envelope count = %d want 1", len(items))
-	}
-	env := items[0].Envelope
-	if env.SHA256 != job.Sha256 {
-		t.Errorf("SHA256 = %q want %q", env.SHA256, job.Sha256)
-	}
-	if env.MinioKey != job.MinioKey {
-		t.Errorf("MinioKey = %q want %q", env.MinioKey, job.MinioKey)
-	}
-	if env.FatoSubtype != job.FatoSubtype {
-		t.Errorf("FatoSubtype = %q want %q", env.FatoSubtype, job.FatoSubtype)
-	}
-	if env.SizeBytes != 4096 {
-		t.Errorf("SizeBytes = %d want 4096", env.SizeBytes)
-	}
-}
-
-func TestOutboxAdapter_HeartbeatDelegates(t *testing.T) {
-	mock := &mockJobAPI{}
-	ob := newOutbox(t)
-	a := NewOutboxAdapter(mock, ob)
-	if err := a.SendHeartbeat(context.Background(), "uuid-3"); err != nil {
-		t.Fatalf("SendHeartbeat: %v", err)
-	}
-	if mock.heartbeatCalls != 1 {
-		t.Fatalf("inner.SendHeartbeat called %d times, want 1", mock.heartbeatCalls)
-	}
-	items, _ := ob.Peek(10)
-	if len(items) != 0 {
-		t.Fatalf("unexpected envelope from Heartbeat: %+v", items)
-	}
+func TestDrainerRawContextoCanceladoNaoDescartaEnvelopes(t *testing.T) {
+	out := newOutbox(t)
+	appendLegacyEnvelopes(t, out)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	require.ErrorIs(t, NewRawDrainer(nil, nil).Drain(ctx, out), context.Canceled)
+	remaining, err := out.Peek(10)
+	require.NoError(t, err)
+	require.Len(t, remaining, 2)
 }

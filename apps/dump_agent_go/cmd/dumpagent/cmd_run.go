@@ -14,8 +14,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/cnesdata/dumpagent/internal/apiclient"
-	"github.com/cnesdata/dumpagent/internal/audit"
 	"github.com/cnesdata/dumpagent/internal/auth"
 	"github.com/cnesdata/dumpagent/internal/delta"
 	"github.com/cnesdata/dumpagent/internal/discover"
@@ -25,14 +23,11 @@ import (
 	"github.com/cnesdata/dumpagent/internal/secrets"
 	"github.com/cnesdata/dumpagent/internal/service"
 	"github.com/cnesdata/dumpagent/internal/transport"
-	"github.com/cnesdata/dumpagent/internal/upload"
-	"github.com/cnesdata/dumpagent/internal/worker"
 )
 
 // RunFlags parâmetros CLI extras passados via `dumpagent run`.
 // BPA/SIA only; CNES/SIHD seguem via env vars tradicionais.
 type RunFlags struct {
-	Raw          bool
 	BPAGDBPath   string
 	SIADir       string
 	FBClientPath string
@@ -40,7 +35,6 @@ type RunFlags struct {
 
 func defaultRunFlags() RunFlags {
 	return RunFlags{
-		Raw:          rawModeDefault(),
 		BPAGDBPath:   os.Getenv("BPA_GDB_PATH"),
 		SIADir:       os.Getenv("SIA_DIR"),
 		FBClientPath: os.Getenv("FBCLIENT_PATH"),
@@ -50,9 +44,6 @@ func defaultRunFlags() RunFlags {
 func parseRunFlags(args []string) RunFlags {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	raw := fs.Bool(
-		"raw", rawModeDefault(), "run raw Edge jobs; --raw=false selects the legacy protocol",
-	)
 	bpaGdb := fs.String("bpa-gdb", os.Getenv("BPA_GDB_PATH"), "BPAMAG.GDB absolute path")
 	siaDir := fs.String("sia-dir", os.Getenv("SIA_DIR"), "SIA DBF directory")
 	fbClient := fs.String(
@@ -61,7 +52,7 @@ func parseRunFlags(args []string) RunFlags {
 	fs.Bool("verbose", false, "enable DEBUG logging")
 	fs.Bool("v", false, "enable DEBUG logging (short)")
 	_ = fs.Parse(args)
-	return RunFlags{Raw: *raw, BPAGDBPath: *bpaGdb, SIADir: *siaDir, FBClientPath: *fbClient}
+	return RunFlags{BPAGDBPath: *bpaGdb, SIADir: *siaDir, FBClientPath: *fbClient}
 }
 
 // setupBootLogger resolves logs dir + builds the rotating/eventlog handler
@@ -122,8 +113,7 @@ func logPasswordSource(logger *slog.Logger, source string, ps PasswordSource) {
 }
 
 // runFlagsToCLIFlags adapts RunFlags to the per-source FBDSNFlags.
-// Today RunFlags carries BPA + SIA only; CNES + SIHD ride env-only at
-// the legacy code path.
+// RunFlags carries BPA + SIA only; CNES + SIHD come from env/YAML.
 func runFlagsToCLIFlags(rf RunFlags) RunCLIFlags {
 	return RunCLIFlags{
 		BPA: FBDSNFlags{DatabasePath: rf.BPAGDBPath},
@@ -161,7 +151,6 @@ func runForeground(ctx context.Context, verbose bool, flags RunFlags) int {
 		return 1
 	}
 	defer closer()
-	logRunMode(slog.Default(), flags)
 
 	boot, ok := initializeRun(ctx, flags)
 	if !ok {
@@ -186,19 +175,7 @@ func runForeground(ctx context.Context, verbose bool, flags RunFlags) int {
 	if !sleepCancellable(ctx, jitter) {
 		return 0
 	}
-	if flags.Raw {
-		return runRawForeground(ctx, boot)
-	}
-
-	resources, ok := openRunResources(ctx, boot)
-	if !ok {
-		return 1
-	}
-	defer resources.close()
-	_ = buildDispatchConfig(flags, resources.innerAPIClient)
-	return runWorker(ctx, workerRunConfig{
-		appData: boot.appData, db: resources.db, machineID: boot.machineID,
-	}, resources.apiClient)
+	return runRawForeground(ctx, boot)
 }
 
 func startRotatorIfPossible(
@@ -344,72 +321,12 @@ func openFirebird(p discover.FBDSN, password string) (*sql.DB, error) {
 	return db, nil
 }
 
-func fbPort() int {
-	p, err := strconv.Atoi(os.Getenv("DB_PORT"))
-	if err != nil || p <= 0 {
-		return 3050
-	}
-	return p
-}
-
 func envOr(k, def string) string {
 	if v := os.Getenv(k); v != "" {
 		return v
 	}
 	return def
 }
-
-func buildAPIClient(machineID string, httpClient *http.Client) (*apiclient.Adapter, error) {
-	baseURL := envOr("CENTRAL_API_URL", "http://localhost:8000")
-	tenantID := os.Getenv("TENANT_ID")
-	if tenantID == "" {
-		return nil, &stubErr{msg: "env_required var=TENANT_ID"}
-	}
-	return apiclient.NewAdapter(apiclient.AdapterConfig{
-		BaseURL:      baseURL,
-		TenantID:     tenantID,
-		MachineID:    machineID,
-		AgentVersion: Version,
-		HTTPClient:   httpClient,
-	})
-}
-
-func buildJobSource() (worker.JobSpecSource, error) {
-	fonte := envOr("FONTE_SISTEMA", "CNES_LOCAL")
-	tipo := envOr("TIPO_EXTRACAO", "cnes_estabelecimentos")
-	// Default must match a key central_api's _FATO_SUBTYPE_FOR actually maps
-	// (apps/central_api/src/central_api/routes/jobs.py): "estabelecimentos"
-	// (unprefixed) 422s on every upload-url mint attempt. Confirmed
-	// empirically (H10, docs/edge-agent-audit-2026-09-20.md) — this was the
-	// out-of-the-box failure mode for a fresh install.
-	//
-	// outbox_adapter.go's validateRawScope compares against the bare form
-	// ("profissionais") — that is NOT a second, colliding vocabulary: it
-	// receives its input pre-split via splitIntent, which always strips the
-	// "cnes_" prefix before the comparison runs. There is one vocabulary at
-	// the wire (prefixed) and one internal form (bare); they don't need
-	// reconciling. (Retracts a prior note in
-	// docs/edge-agent-audit-2026-09-20.md claiming a latent collision here.)
-	intent := envOr("INTENT", "cnes_estabelecimentos")
-	compRaw := os.Getenv("COMPETENCIA_YYYYMM")
-	if compRaw == "" {
-		return nil, &stubErr{msg: "env_required var=COMPETENCIA_YYYYMM"}
-	}
-	comp, err := strconv.Atoi(compRaw)
-	if err != nil {
-		return nil, fmt.Errorf("invalid_competencia value=%q: %w", compRaw, err)
-	}
-	return worker.NewStaticSource(worker.StaticSpec{
-		FonteSistema: fonte,
-		TipoExtracao: tipo,
-		Competencia:  comp,
-		Intent:       intent,
-	}), nil
-}
-
-type stubErr struct{ msg string }
-
-func (s *stubErr) Error() string { return s.msg }
 
 // buildLoggerHandler composes the rotating-file handler with the Windows
 // Event Log handler under a MultiHandler. EventLogHandler is a no-op
@@ -422,59 +339,6 @@ func buildLoggerHandler(logPath string, level slog.Level) (slog.Handler, func())
 		rotatingCloser()
 		_ = eventlog.Close()
 	}
-}
-
-// buildExecutor returns a ShadowExecutor when DUMP_SHADOW_MODE=true,
-// otherwise a live JobExecutor wired with deltaStore + auditLogger.
-func buildExecutor(
-	appData string, db *sql.DB, deltaStore *delta.Store,
-	auditLogger *audit.Logger,
-) (worker.JobExecutorIface, error) {
-	if os.Getenv("DUMP_SHADOW_MODE") == "true" {
-		shadowDir := envOr("DUMP_SHADOW_DIR", filepath.Join(appData, "shadow"))
-		if err := os.MkdirAll(shadowDir, 0o700); err != nil {
-			return nil, fmt.Errorf("shadow_dir_mkdir=%w", err)
-		}
-		if err := platform.RestrictStateTree(shadowDir); err != nil {
-			return nil, fmt.Errorf("shadow_dir_acl=%w", err)
-		}
-		slog.Info("shadow_mode_enabled", "output_dir", shadowDir)
-		return &worker.ShadowExecutor{DB: db, OutputDir: shadowDir}, nil
-	}
-	return &worker.JobExecutor{
-		DB:          db,
-		Uploader:    upload.NewHTTP(nil),
-		DeltaStore:  deltaStore,
-		AuditLogger: auditLogger,
-	}, nil
-}
-
-// wireAuditLogger initializes the HMAC-signed audit log writer.
-// Returns nil + WARN if HMAC key load/generate fails (cycle continues
-// without audit emission; boot does not abort).
-func wireAuditLogger(appData, machineID, tenantID string) *audit.Logger {
-	store := secrets.NewStore(filepath.Join(appData, "secrets"))
-	key, err := audit.LoadOrCreate(store)
-	if err != nil {
-		slog.Warn("audit_hmac_init_failed", "err", err.Error())
-		return nil
-	}
-	logger := audit.New(filepath.Join(appData, "audit"),
-		machineID, tenantID, key)
-	slog.Info("audit_logger_ready",
-		"dir", filepath.Join(appData, "audit"))
-	return logger
-}
-
-// wireDeltaStore opens the delta state DB and returns the store + a closer.
-// Delta mode is the only execution path; failure to open is fatal at boot.
-func wireDeltaStore(appData string) (*delta.Store, func()) {
-	store := openDeltaStore(appData)
-	if store == nil {
-		return nil, func() {}
-	}
-	slog.Info("delta_mode_enabled")
-	return store, func() { _ = store.Close() }
 }
 
 // openDeltaStore opens the delta state DB at <appData>/state/delta.db and
