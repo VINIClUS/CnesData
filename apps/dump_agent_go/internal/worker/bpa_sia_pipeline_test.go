@@ -48,11 +48,11 @@ func TestRunSIAPipeline_UploadsNFilesAndRegistersOnce(t *testing.T) {
 		SourceType:  "SIA_LOCAL",
 		Competencia: "202601",
 		Files: []worker.FileManifestRef{
-			{FatoSubtype: "SIA_APA", MinioKey: "sia/2026-01/apa.parquet.gz", PresignedURL: upServer.URL + "/apa"},
-			{FatoSubtype: "SIA_BPI", MinioKey: "sia/2026-01/bpi.parquet.gz", PresignedURL: upServer.URL + "/bpi"},
-			{FatoSubtype: "DIM_MUNICIPIO", MinioKey: "sia/2026-01/cadmun.parquet.gz", PresignedURL: upServer.URL + "/cad"},
+			{FatoSubtype: "SIA_APA", ObjectKey: "sia/2026-01/apa.parquet.gz", PresignedURL: upServer.URL + "/apa"},
+			{FatoSubtype: "SIA_BPI", ObjectKey: "sia/2026-01/bpi.parquet.gz", PresignedURL: upServer.URL + "/bpi"},
+			{FatoSubtype: "DIM_MUNICIPIO", ObjectKey: "sia/2026-01/cadmun.parquet.gz", PresignedURL: upServer.URL + "/cad"},
 			{
-				FatoSubtype: "DIM_SIGTAP", MinioKey: "sia/2026-01/sigtap.parquet.gz",
+				FatoSubtype: "DIM_SIGTAP", ObjectKey: "sia/2026-01/sigtap.parquet.gz",
 				PresignedURL: upServer.URL + "/sig",
 			},
 		},
@@ -88,7 +88,7 @@ func TestRunSIAPipeline_PropagatesUploadError(t *testing.T) {
 		JobID:      "11111111-1111-1111-1111-111111111111",
 		SourceType: "SIA_LOCAL",
 		Files: []worker.FileManifestRef{
-			{FatoSubtype: "SIA_APA", MinioKey: "x.parquet.gz", PresignedURL: upServer.URL + "/x"},
+			{FatoSubtype: "SIA_APA", ObjectKey: "x.parquet.gz", PresignedURL: upServer.URL + "/x"},
 		},
 	}
 	err := worker.RunSIAPipeline(context.Background(), cfg, job)
@@ -106,7 +106,7 @@ func TestRunSIAPipeline_UnknownSubtype(t *testing.T) {
 	job := worker.ClaimedJob{
 		JobID: "11111111-1111-1111-1111-111111111111",
 		Files: []worker.FileManifestRef{
-			{FatoSubtype: "BOGUS", MinioKey: "x.parquet.gz", PresignedURL: "http://localhost/x"},
+			{FatoSubtype: "BOGUS", ObjectKey: "x.parquet.gz", PresignedURL: "http://localhost/x"},
 		},
 	}
 	err := worker.RunSIAPipeline(context.Background(), cfg, job)
@@ -125,7 +125,7 @@ func TestRunSIAPipeline_ExtractErrorNaoFazUpload(t *testing.T) {
 		SourceType:  "SIA_LOCAL",
 		Competencia: "209912",
 		Files: []worker.FileManifestRef{
-			{FatoSubtype: "DIM_SIGTAP", MinioKey: "x.parquet.gz", PresignedURL: "http://127.0.0.1:1/x"},
+			{FatoSubtype: "DIM_SIGTAP", ObjectKey: "x.parquet.gz", PresignedURL: "http://127.0.0.1:1/x"},
 		},
 	}
 	err := worker.RunSIAPipeline(context.Background(), cfg, job)
@@ -147,7 +147,7 @@ func TestRunSIAPipeline_NilRegister(t *testing.T) {
 		JobID:      "11111111-1111-1111-1111-111111111111",
 		SourceType: "SIA_LOCAL",
 		Files: []worker.FileManifestRef{
-			{FatoSubtype: "SIA_APA", MinioKey: "x.parquet.gz", PresignedURL: upServer.URL + "/x"},
+			{FatoSubtype: "SIA_APA", ObjectKey: "x.parquet.gz", PresignedURL: upServer.URL + "/x"},
 		},
 	}
 	err := worker.RunSIAPipeline(context.Background(), cfg, job)
@@ -170,7 +170,7 @@ func TestRunSIAPipeline_RegisterError(t *testing.T) {
 		JobID:      "11111111-1111-1111-1111-111111111111",
 		SourceType: "SIA_LOCAL",
 		Files: []worker.FileManifestRef{
-			{FatoSubtype: "SIA_APA", MinioKey: "x.parquet.gz", PresignedURL: upServer.URL + "/x"},
+			{FatoSubtype: "SIA_APA", ObjectKey: "x.parquet.gz", PresignedURL: upServer.URL + "/x"},
 		},
 	}
 	err := worker.RunSIAPipeline(context.Background(), cfg, job)
@@ -200,7 +200,7 @@ func TestDispatch_SIALocalRoutes(t *testing.T) {
 		JobID:      "11111111-1111-1111-1111-111111111111",
 		SourceType: "SIA_LOCAL",
 		Files: []worker.FileManifestRef{
-			{FatoSubtype: "SIA_APA", MinioKey: "x.parquet.gz", PresignedURL: upServer.URL + "/x"},
+			{FatoSubtype: "SIA_APA", ObjectKey: "x.parquet.gz", PresignedURL: upServer.URL + "/x"},
 		},
 	}
 	require.NoError(t, worker.Dispatch(context.Background(), job, cfg))
@@ -221,7 +221,7 @@ func TestDispatch_BPARoutesWithoutFBReturnsExtractError(t *testing.T) {
 		SourceType:  "BPA_MAG",
 		Competencia: "202601",
 		Files: []worker.FileManifestRef{
-			{FatoSubtype: "BPA_C", MinioKey: "x.parquet.gz", PresignedURL: "http://127.0.0.1:1/x"},
+			{FatoSubtype: "BPA_C", ObjectKey: "x.parquet.gz", PresignedURL: "http://127.0.0.1:1/x"},
 		},
 	}
 	err := worker.Dispatch(context.Background(), job, cfg)
@@ -265,7 +265,7 @@ func TestRunBPAPipeline_FBUnreachablePropagates(t *testing.T) {
 		SourceType:  "BPA_MAG",
 		Competencia: "202601",
 		Files: []worker.FileManifestRef{
-			{FatoSubtype: "BPA_C", MinioKey: "x.parquet.gz",
+			{FatoSubtype: "BPA_C", ObjectKey: "x.parquet.gz",
 				PresignedURL: "http://127.0.0.1:1/x"},
 		},
 	}

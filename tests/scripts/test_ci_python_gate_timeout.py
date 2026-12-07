@@ -12,7 +12,6 @@ _PREPARED = (
     "contracts:complete",
     "ruff:complete",
     "pyright:complete",
-    "migration:complete",
 )
 _PACKAGES_MARKERS = "not bigquery and not e2e and not stress and not soak and not spike"
 _APPS_MARKERS = (
@@ -23,7 +22,7 @@ _CLOCK_TOLERANCE = 2.0  # Integer clock resolution plus process scheduling allow
 
 
 def _preparacao_e_trap_funcionaram(result: GateRun) -> None:
-    assert result.events[:5] == _PREPARED
+    assert result.events[:4] == _PREPARED
     assert len(result.temporary_outputs) == 2
     assert all(not Path(output).exists() for output in result.temporary_outputs)
     assert result.surviving_pids == ()
@@ -95,7 +94,7 @@ def test_resumo_e_cobertura_antes_de_600_nao_interrompem_cauda_finita(tmp_path: 
     result = run_gate(tmp_path, "finite_tail")
     _preparacao_e_trap_funcionaram(result)
     assert not result.deadline_expired
-    assert result.events[:10] == (
+    assert result.events[:9] == (
         *_PREPARED,
         "packages:start",
         "packages:work",
@@ -105,7 +104,7 @@ def test_resumo_e_cobertura_antes_de_600_nao_interrompem_cauda_finita(tmp_path: 
     )
     assert "coverage-packages.xml" in result.reports
     assert result.returncode == 0, f"events={result.events} reports={result.reports}"
-    assert result.events[10:] == (
+    assert result.events[9:] == (
         "packages:process_exit",
         "packages:complete",
         "apps:start",

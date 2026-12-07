@@ -15,11 +15,11 @@ import (
 	"github.com/cnesdata/dumpagent/internal/writer"
 )
 
-// FileManifestRef slot esperado no ClaimedJob: fato_subtype + minio_key +
+// FileManifestRef slot esperado no ClaimedJob: fato_subtype + object key +
 // presigned URL já mintada pelo central para upload PUT.
 type FileManifestRef struct {
 	FatoSubtype  string
-	MinioKey     string
+	ObjectKey    string
 	PresignedURL string
 }
 
@@ -35,7 +35,7 @@ type ClaimedJob struct {
 // ManifestEntry corresponde a 1 arquivo no POST /api/v1/jobs/register.
 // Campos serializam exatamente conforme contrato apiclient.FileManifest.
 type ManifestEntry struct {
-	MinioKey    string
+	ObjectKey   string
 	FatoSubtype string
 	SizeBytes   int64
 	Sha256      string
@@ -192,7 +192,7 @@ func uploadAndManifest(
 	}
 	sum := sha256.Sum256(payload)
 	return ManifestEntry{
-		MinioKey:    f.MinioKey,
+		ObjectKey:   f.ObjectKey,
 		FatoSubtype: f.FatoSubtype,
 		SizeBytes:   int64(len(payload)),
 		Sha256:      hex.EncodeToString(sum[:]),

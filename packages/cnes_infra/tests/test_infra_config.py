@@ -78,38 +78,6 @@ def reload_config(monkeypatch):
     importlib.reload(config)
 
 
-class TestS3PublicEndpointUrl:
-    """S3_PUBLIC_ENDPOINT_URL precisa cair para S3_ENDPOINT_URL tanto quando
-    a env var está ausente quanto quando está presente mas vazia — o segundo
-    caso é o que docker-compose produz (`${S3_PUBLIC_ENDPOINT_URL}` sem
-    default no compose, variável ausente do .env) e `os.getenv(key, default)`
-    só cobre o primeiro (default só vale quando a env var está ausente)."""
-
-    def test_cai_para_endpoint_interno_quando_ausente(self, monkeypatch, reload_config):
-        monkeypatch.setenv("S3_ENDPOINT_URL", "http://minio:9000")
-        monkeypatch.delenv("S3_PUBLIC_ENDPOINT_URL", raising=False)
-        from cnes_infra import config
-        importlib.reload(config)
-        assert config.S3_PUBLIC_ENDPOINT_URL == "http://minio:9000"
-
-    def test_cai_para_endpoint_interno_quando_vazia(self, monkeypatch, reload_config):
-        """Regressão: docker-compose substitui variável ausente do .env por
-        string vazia, não por variável ausente — S3_PUBLIC_ENDPOINT_URL=""
-        no ambiente do container, não unset."""
-        monkeypatch.setenv("S3_ENDPOINT_URL", "http://minio:9000")
-        monkeypatch.setenv("S3_PUBLIC_ENDPOINT_URL", "")
-        from cnes_infra import config
-        importlib.reload(config)
-        assert config.S3_PUBLIC_ENDPOINT_URL == "http://minio:9000"
-
-    def test_respeita_override_explicito(self, monkeypatch, reload_config):
-        monkeypatch.setenv("S3_ENDPOINT_URL", "http://minio:9000")
-        monkeypatch.setenv("S3_PUBLIC_ENDPOINT_URL", "https://storage.dev.example.com")
-        from cnes_infra import config
-        importlib.reload(config)
-        assert config.S3_PUBLIC_ENDPOINT_URL == "https://storage.dev.example.com"
-
-
 class TestAgentMtlsRequired:
     @pytest.mark.parametrize("raw", [None, "", "true", "TRUE", "garbage"])
     def test_exige_mtls_por_padrao_e_para_valor_desconhecido(
@@ -147,13 +115,7 @@ class TestSemPostgresNoBoot:
         monkeypatch.delenv("DB_URL", raising=False)
         from cnes_infra import config
         importlib.reload(config)
-        assert config.DB_URL == ""
-
-    def test_db_url_presente_e_repassado_sem_reescrita(self, monkeypatch, reload_config):
-        monkeypatch.setenv("DB_URL", "postgresql://u:p@db:5432/gold")
-        from cnes_infra import config
-        importlib.reload(config)
-        assert config.DB_URL == "postgresql://u:p@db:5432/gold"
+        assert not hasattr(config, "DB_URL")
 
     def test_s3_bucket_sem_default_legado(self, monkeypatch, reload_config):
         monkeypatch.delenv("S3_BUCKET", raising=False)

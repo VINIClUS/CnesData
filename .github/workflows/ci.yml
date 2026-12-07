@@ -22,6 +22,8 @@ on:
       - '.github/workflows/ci.yml'
       - 'docker-compose.yml'
       - 'scripts/ci_python_gate.sh'
+      - 'scripts/check_no_legacy_runtime.py'
+      - 'scripts/tests/test_check_no_legacy_runtime.py'
       - 'scripts/ci_phase2_adapters.sh'
       - 'scripts/local_backup.py'
       - 'scripts/local_backup_test.py'
@@ -41,28 +43,12 @@ jobs:
   lint-test-coverage:
     runs-on: ubuntu-latest
     env:
-      DB_URL: postgresql+psycopg://cnesdata:cnesdata_test@localhost:5433/cnesdata_test
-      PG_TEST_URL: postgresql+psycopg://cnesdata:cnesdata_test@localhost:5433/cnesdata_test
       COMPETENCIA_ANO: "2026"
       COMPETENCIA_MES: "1"
       DISABLE_PANDERA_IMPORT_WARNING: "True"
       COD_MUN_IBGE: "354130"
       ID_MUNICIPIO_IBGE7: "3541308"
       CNPJ_MANTENEDORA: "55293427000117"
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: cnesdata
-          POSTGRES_PASSWORD: cnesdata_test
-          POSTGRES_DB: cnesdata_test
-        ports: ["5433:5432"]
-        options: >-
-          --health-cmd "pg_isready -U cnesdata -d cnesdata_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -77,6 +63,12 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked --all-packages
+
+      - name: Check no legacy runtime (MIG-014)
+        run: |
+          uv run --no-build python scripts/check_no_legacy_runtime.py --scope no-docs
+          uv run --no-build pytest -q scripts/tests/test_check_no_legacy_runtime.py \
+            tests/acceptance/test_no_legacy_runtime.py
 
       - name: Run Python gate
         run: bash scripts/ci_python_gate.sh

@@ -2,7 +2,6 @@ $ErrorActionPreference = "Stop"
 $root = (Resolve-Path "../..").Path
 $python = Join-Path $root ".venv/Scripts/python.exe"
 $agent = "C:\tmp\dumpagent-raw.exe"
-$env:DB_URL = "postgresql://test:test@localhost:5432/test"
 $env:PROFILE = "local"
 $env:TENANT_ID = "354130"
 $env:DATA_DIR = "C:\tmp\raw-local"
