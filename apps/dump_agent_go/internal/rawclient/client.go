@@ -107,18 +107,48 @@ func (c *Client) Next(ctx context.Context) (*Claim, error) {
 	return &claim, nil
 }
 
-func (c *Client) Heartbeat(ctx context.Context, jobID string, fence uint64) error {
+// HeartbeatError descreve uma renovação de lease recusada pelo servidor.
+type HeartbeatError struct {
+	Status int
+	Detail string
+}
+
+func (e *HeartbeatError) Error() string {
+	return fmt.Sprintf("raw_heartbeat_status=%d detail=%s", e.Status, e.Detail)
+}
+
+// LeaseLost indica que o job não pertence mais a este agente nem a este fence.
+func (e *HeartbeatError) LeaseLost() bool {
+	if e.Status == http.StatusNotFound {
+		return true
+	}
+	switch e.Detail {
+	case "job_fence_rejected", "job_owner_lost", "job_lease_expired", "job_not_leased":
+		return e.Status == http.StatusConflict
+	}
+	return false
+}
+
+func (c *Client) Heartbeat(ctx context.Context, jobID string, fence uint64) (time.Time, error) {
 	body, _ := json.Marshal(map[string]uint64{"fencing_token": fence})
 	response, err := c.request(ctx, http.MethodPost,
 		"/api/v1/edge/jobs/"+url.PathEscape(jobID)+"/heartbeat", bytes.NewReader(body))
 	if err != nil {
-		return err
+		return time.Time{}, err
 	}
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("raw_heartbeat_status=%d", response.StatusCode)
+	var payload struct {
+		LeaseUntil time.Time `json:"lease_until"`
+		Detail     string    `json:"detail"`
 	}
-	return nil
+	decodeErr := json.NewDecoder(response.Body).Decode(&payload)
+	if response.StatusCode != http.StatusOK {
+		return time.Time{}, &HeartbeatError{Status: response.StatusCode, Detail: payload.Detail}
+	}
+	if decodeErr != nil {
+		return time.Time{}, decodeErr
+	}
+	return payload.LeaseUntil, nil
 }
 
 func (c *Client) SendRawManifest(

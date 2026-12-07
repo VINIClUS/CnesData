@@ -1,11 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import { useActivate } from "@/api/hooks/useActivate";
-import {
-  type AuthorizedMunicipality,
-  tenantId as municipalityId,
-  tenantName,
-} from "@/api/hooks/useTenants";
+import type { Membership } from "@/api/hooks/useTenants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,16 +13,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-type Props = { tenants: AuthorizedMunicipality[] };
+type Props = { tenants: Membership[] };
 
 export function ActivateForm({ tenants }: Props) {
   const [userCode, setUserCode] = useState("");
-  const [tenantId, setTenantId] = useState(tenants[0] ? municipalityId(tenants[0]) : "");
-  const authorizedId = tenants.find((tenant) => municipalityId(tenant) === tenantId)
+  const [tenantId, setTenantId] = useState(tenants[0]?.tenant_id ?? "");
+  const authorizedId = tenants.some((tenant) => tenant.tenant_id === tenantId)
     ? tenantId
-    : tenants[0]
-      ? municipalityId(tenants[0])
-      : "";
+    : (tenants[0]?.tenant_id ?? "");
   const activate = useActivate();
 
   const submit = (e: FormEvent) => {
@@ -85,9 +79,8 @@ function MunicipalitySelect({ tenants, value, onChange }: MunicipalitySelectProp
         </SelectTrigger>
         <SelectContent>
           {tenants.map((t) => (
-            <SelectItem key={municipalityId(t)} value={municipalityId(t)}>
-              {tenantName(t)}
-              {"uf" in t ? ` / ${t.uf} — ${t.ibge6}` : ""}
+            <SelectItem key={t.tenant_id} value={t.tenant_id}>
+              {t.municipality_name}
             </SelectItem>
           ))}
         </SelectContent>

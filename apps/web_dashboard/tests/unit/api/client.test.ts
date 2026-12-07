@@ -28,12 +28,12 @@ describe("apiFetch", () => {
   test("anexa_x_tenant_id_quando_passado", async () => {
     let captured: string | null = null;
     server.use(
-      http.get("/api/v1/dashboard/agents/status", ({ request }) => {
+      http.get("/api/v1/dashboard/memberships", ({ request }) => {
         captured = request.headers.get("x-tenant-id");
         return HttpResponse.json({ sources: [] });
       }),
     );
-    await apiFetch("/dashboard/agents/status", { tenantId: "354130" });
+    await apiFetch("/dashboard/memberships", { tenantId: "354130" });
     expect(captured).toBe("354130");
   });
 

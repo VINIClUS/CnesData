@@ -3,9 +3,12 @@ package rawclient
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/cnesdata/dumpagent/internal/queue"
 	"github.com/stretchr/testify/require"
@@ -59,23 +62,54 @@ func TestClaimDistingueFilaVaziaErroHTTPERespostaInvalida(t *testing.T) {
 	}
 }
 
-func TestHeartbeatEnviaFenceERejeitaFalha(t *testing.T) {
-	status := http.StatusOK
+func TestHeartbeatEnviaFenceERetornaNovaLease(t *testing.T) {
+	until := time.Date(2026, 12, 6, 12, 5, 0, 0, time.UTC)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "/api/v1/edge/jobs/job-1/heartbeat", r.URL.Path)
 		require.Equal(t, http.MethodPost, r.Method)
 		var body map[string]uint64
 		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
 		require.Equal(t, uint64(7), body["fencing_token"])
-		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"job_id": "job-1", "fencing_token": 7, "lease_until": until})
 	}))
 	defer srv.Close()
 	client := New(srv.URL, srv.Client(), "", "")
 
-	require.NoError(t, client.Heartbeat(context.Background(), "job-1", 7))
-	status = http.StatusConflict
-	require.ErrorContains(t, client.Heartbeat(context.Background(), "job-1", 7),
-		"raw_heartbeat_status=409")
+	got, err := client.Heartbeat(context.Background(), "job-1", 7)
+	require.NoError(t, err)
+	require.True(t, until.Equal(got))
+}
+
+func TestHeartbeatClassificaPerdaDeLease(t *testing.T) {
+	cases := []struct {
+		status int
+		detail string
+		lost   bool
+	}{
+		{http.StatusConflict, "job_fence_rejected", true},
+		{http.StatusConflict, "job_owner_lost", true},
+		{http.StatusConflict, "job_lease_expired", true},
+		{http.StatusConflict, "job_not_leased", true},
+		{http.StatusNotFound, "job_missing", true},
+		{http.StatusConflict, "conflict", false},
+		{http.StatusServiceUnavailable, "", false},
+		{http.StatusForbidden, "job_identity_mismatch", false},
+	}
+	for _, tc := range cases {
+		t.Run(fmt.Sprintf("%d_%s", tc.status, tc.detail), func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tc.status)
+				_ = json.NewEncoder(w).Encode(map[string]string{"detail": tc.detail})
+			}))
+			defer srv.Close()
+			_, err := New(srv.URL, srv.Client(), "", "").Heartbeat(context.Background(), "job-1", 7)
+			require.ErrorContains(t, err, fmt.Sprintf("raw_heartbeat_status=%d", tc.status))
+			var lost interface{ LeaseLost() bool }
+			require.True(t, errors.As(err, &lost))
+			require.Equal(t, tc.lost, lost.LeaseLost())
+		})
+	}
 }
 
 func TestManifestRecebeHashEInstrucaoDeRessincronizacao(t *testing.T) {
@@ -113,4 +147,16 @@ func TestUploadURLRejeitaDestinoForaDaAPI(t *testing.T) {
 	url, err := client.UploadURL("/api/v1/edge/jobs/job-1/raw-object")
 	require.NoError(t, err)
 	require.Equal(t, "https://api.example/api/v1/edge/jobs/job-1/raw-object", url)
+}
+
+func TestHeartbeatPropagaErroDeTransporteERespostaInvalida(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("not-json"))
+	}))
+	client := New(srv.URL, srv.Client(), "", "")
+	_, err := client.Heartbeat(context.Background(), "job-1", 7)
+	require.Error(t, err)
+	srv.Close()
+	_, err = client.Heartbeat(context.Background(), "job-1", 7)
+	require.Error(t, err)
 }

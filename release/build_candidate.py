@@ -14,6 +14,7 @@ import tempfile
 import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from time import sleep
 from typing import IO, Any
 from urllib.error import HTTPError
 from urllib.parse import urlparse
@@ -45,11 +46,20 @@ CONFIG_PATHS = {
 }
 MAX_ARCHIVE_BYTES = 2 * 1024**3
 MAX_METADATA_BYTES = 4 * 1024**2
+# GitHub may 404 a freshly listed artifact ZIP for over a minute (S29 read-after-list lag).
+ARTIFACT_LAG_DELAYS = (5, 10, 15, 30, 60, 60)
 
 
 class _NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
+
+
+def _follow_redirect(error: HTTPError) -> Any:
+    require(error.code == 302, f"artifact=download_status status={error.code}")
+    location = error.headers.get("Location", "")
+    require(urlparse(location).scheme == "https", "artifact=redirect_scheme")
+    return urlopen(location, timeout=120)
 
 
 class GitHub:
@@ -72,21 +82,30 @@ class GitHub:
 
     def download(self, artifact: dict[str, Any], target: Path) -> None:
         """Args: artifact da API e destino ZIP temporário; nenhum token em redirects."""
-        path = self.base + f"actions/artifacts/{artifact['id']}/zip"
-        request = Request(path, headers=self.headers)
-        try:
-            response = build_opener(_NoRedirect()).open(request, timeout=60)
-        except HTTPError as error:
-            require(error.code == 302, "artifact=download_status")
-            location = error.headers.get("Location", "")
-            require(urlparse(location).scheme == "https", "artifact=redirect_scheme")
-            response = urlopen(location, timeout=120)
+        response = self._artifact_response(artifact["id"])
         with response, target.open("wb") as output:
             remaining = MAX_ARCHIVE_BYTES + 1
             while chunk := response.read(min(1024**2, remaining)):
                 remaining -= len(chunk)
                 require(remaining > 0, "artifact=download_size")
                 output.write(chunk)
+
+    def _artifact_response(self, artifact_id: object) -> Any:
+        request = Request(self.base + f"actions/artifacts/{artifact_id}/zip", headers=self.headers)
+        delays = iter(ARTIFACT_LAG_DELAYS)
+        attempt = 1
+        while True:
+            try:
+                return build_opener(_NoRedirect()).open(request, timeout=60)
+            except HTTPError as error:
+                error.close()
+                delay = next(delays, None) if error.code == 404 else None
+                if delay is None:
+                    return _follow_redirect(error)
+                logging.warning("artifact=download_retry id=%s status=404 attempt=%d wait=%d",
+                                artifact_id, attempt, delay)
+                sleep(delay)
+                attempt += 1
 
 
 def _pages(api: Any, path: str, key: str | None = None) -> list[dict[str, Any]]:

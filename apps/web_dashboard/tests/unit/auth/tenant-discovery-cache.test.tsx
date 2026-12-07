@@ -20,14 +20,6 @@ const ME_PATH = "/api/v1/dashboard/auth/me";
 const grants = (id: string) => [
   { tenant_id: `tenant-${id}`, municipality_name: `Município ${id}`, role: "gestor" },
 ];
-const legacy = (id: string) => ({
-  user_id: id,
-  email: `${id}@example.test`,
-  display_name: id,
-  role: "gestor",
-  tenant_ids: [`tenant-${id}`],
-  has_pending_request: false,
-});
 const identity = (id: string, subject = id) => ({
   subject,
   issuer: `https://${id}.idp.example.test`,
@@ -73,28 +65,16 @@ function mount() {
   return client;
 }
 
-function network(aws = false, sameSubject = false) {
+function network(sameSubject = false) {
   const seen: { user: string; tenant: string | null }[] = [];
   server.use(
     http.get(ME_PATH, ({ request }) =>
       HttpResponse.json(
-        aws
-          ? identity(principal(request), sameSubject ? "shared-subject" : principal(request))
-          : legacy(principal(request)),
+        identity(principal(request), sameSubject ? "shared-subject" : principal(request)),
       ),
     ),
     http.get("/api/v1/dashboard/memberships", ({ request }) =>
       HttpResponse.json(grants(principal(request))),
-    ),
-    http.get("/api/v1/dashboard/tenants", ({ request }) =>
-      HttpResponse.json([
-        {
-          ibge6: `tenant-${principal(request)}`,
-          ibge7: "3541308",
-          nome: `Município ${principal(request)}`,
-          uf: "SP",
-        },
-      ]),
     ),
     http.get("/api/v1/dashboard/serving/cnes/overview", ({ request }) => {
       const tenant = request.headers.get("x-tenant-id");
@@ -152,14 +132,11 @@ function awsOverview(id: string, tenant: string | null) {
 }
 
 function awsNetwork(sharedTenant = false, pendingA?: Promise<Response>) {
-  const serving = network(true, true);
+  const serving = network(true);
   const memberships: { bearer: string | null; tenant: string | null }[] = [];
   const product: { bearer: string | null; tenant: string | null }[] = [];
   const completedMemberships: string[] = [];
   server.use(
-    http.get("/api/v1/dashboard/tenants", () =>
-      HttpResponse.json({ detail: "tenant_header_required" }, { status: 400 }),
-    ),
     http.get("/api/v1/dashboard/memberships", async ({ request }) => {
       const id = principal(request);
       memberships.push({
@@ -206,7 +183,7 @@ describe("isolamento de identidade e caches", () => {
   test.each([false, true])(
     "cache_me_isolado_por_issuer_e_subject_mesmo_subject_%s",
     async (sameSubject) => {
-      network(true, sameSubject);
+      network(sameSubject);
       mount();
       await waitFor(() =>
         expect(screen.getByTestId("me")).toHaveTextContent("https://A.idp.example.test"),
@@ -254,21 +231,21 @@ describe("isolamento de identidade e caches", () => {
           blocked = true;
           return response;
         }
-        return HttpResponse.json(legacy("B"));
+        return HttpResponse.json(identity("B"));
       }),
     );
     mount();
     await waitFor(() => expect(blocked).toBe(true));
     await changeSession("B");
     await act(async () => {
-      release(HttpResponse.json(legacy("A")));
+      release(HttpResponse.json(identity("A")));
       await response;
     });
     await waitFor(() => expect(screen.getByTestId("me")).not.toHaveTextContent("A@example.test"));
     expect(screen.getByTestId("session")).toHaveTextContent("authenticated|B@example.test");
     expect(screen.getByTestId("tenants")).not.toHaveTextContent("Município A");
   });
-  test("sessao_legada_unica_exibe_somente_tenant_e_serving_autorizados", async () => {
+  test("sessao_unica_exibe_somente_tenant_e_serving_autorizados", async () => {
     const seen = network();
     mount();
     await waitFor(() => expect(screen.getByTestId("serving")).toHaveTextContent("tenant-A"));
@@ -278,18 +255,12 @@ describe("isolamento de identidade e caches", () => {
   });
 
   test("memberships_aws_nao_vazam_depois_da_troca_de_principal", async () => {
-    network(true);
-    server.use(
-      http.get("/api/v1/dashboard/tenants", () =>
-        HttpResponse.json({ detail: "tenant_header_required" }, { status: 400 }),
-      ),
-    );
+    network();
     mount();
     await waitFor(() => expect(screen.getByTestId("tenants")).toHaveTextContent("Município A"));
     await changeSession("B");
     expect(screen.getByTestId("tenants")).not.toHaveTextContent("Município A");
     await waitFor(() => expect(screen.getByTestId("tenants")).toHaveTextContent("Município B"));
-    expect(screen.getByTestId("tenants")).not.toHaveTextContent("ibge7");
   });
 
   test("resposta_atrasada_de_tenants_de_A_nao_reaparece_para_B", async () => {
@@ -300,23 +271,19 @@ describe("isolamento de identidade e caches", () => {
       release = resolve;
     });
     server.use(
-      http.get("/api/v1/dashboard/tenants", ({ request }) => {
+      http.get("/api/v1/dashboard/memberships", ({ request }) => {
         if (principal(request) === "A") {
           blocked = true;
           return pending;
         }
-        return HttpResponse.json([
-          { ibge6: "tenant-B", ibge7: "3509502", nome: "Município B", uf: "SP" },
-        ]);
+        return HttpResponse.json(grants("B"));
       }),
     );
     mount();
     await waitFor(() => expect(blocked).toBe(true));
     await changeSession("B");
     await act(async () => {
-      release(
-        HttpResponse.json([{ ibge6: "tenant-A", ibge7: "3541308", nome: "Município A", uf: "SP" }]),
-      );
+      release(HttpResponse.json(grants("A")));
       await pending;
     });
     await waitFor(() => expect(screen.getByTestId("tenants")).toHaveTextContent("Município B"));

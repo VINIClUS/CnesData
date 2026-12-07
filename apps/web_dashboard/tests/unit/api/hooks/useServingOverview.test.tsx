@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } fro
 import type { MockInstance } from "vitest";
 
 import { server } from "../../../mocks/server";
-import { LegacySession } from "../../helpers/LegacySession";
+import { AwsSession } from "../../helpers/sessions";
 
 import { ApiError } from "@/api/client";
 import {
@@ -24,11 +24,11 @@ vi.mock("@/auth/oidc", () => ({
 }));
 
 const SERVING_PATH = "/api/v1/dashboard/serving/cnes/overview";
-const TENANTS_PATH = "/api/v1/dashboard/tenants";
+const TENANTS_PATH = "/api/v1/dashboard/memberships";
 const LEGACY_OVERVIEW_PATH = "/api/v1/dashboard/overview";
 const LEGACY_FATURAMENTO_PATH = "/api/v1/dashboard/faturamento/by-establishment";
 const TENANT = "354130";
-const TENANT_ROW = { ibge6: TENANT, ibge7: "3541308", nome: "Presidente Epitácio", uf: "SP" };
+const TENANT_ROW = { tenant_id: TENANT, municipality_name: "Presidente Epitácio", role: "gestor" };
 const S3_ORIGIN = "https://cnesdata-prod-data.s3.us-east-2.amazonaws.com";
 const S3_PATH = `/serving/${TENANT}/run-1/overview.json`;
 const S3_URL = `${S3_ORIGIN}${S3_PATH}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=abc`;
@@ -46,7 +46,7 @@ function wrap({ children }: { children: React.ReactNode }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={qc}>
-      <LegacySession>{children}</LegacySession>
+      <AwsSession>{children}</AwsSession>
     </QueryClientProvider>
   );
 }
@@ -95,7 +95,7 @@ function withClient(client: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={client}>
-        <LegacySession>{children}</LegacySession>
+        <AwsSession>{children}</AwsSession>
       </QueryClientProvider>
     );
   };

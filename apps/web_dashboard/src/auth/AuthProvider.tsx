@@ -28,19 +28,7 @@ type Session = { status: AuthStatus; user: Me | null; token: string | null; vers
 
 async function loadSession(): Promise<Pick<Session, "status" | "user" | "token">> {
   if (env.VITE_AUTH_MODE === "local") {
-    const principal = await getLocalPrincipal();
-    return {
-      status: "authenticated",
-      token: null,
-      user: {
-        user_id: principal.user_id,
-        email: principal.email,
-        display_name: null,
-        role: principal.role,
-        tenant_ids: [principal.tenant_id],
-        has_pending_request: false,
-      },
-    };
+    return { status: "authenticated", token: null, user: await getLocalPrincipal() };
   }
   const token = await getAccessToken();
   try {

@@ -15,14 +15,14 @@ vi.mock("@/auth/oidc", () => ({
 }));
 
 describe("LoginPage", () => {
-  test("redireciona_para_agentes_quando_autenticado", async () => {
+  test("redireciona_para_overview_quando_autenticado", async () => {
     const { router } = renderWithRouter(
       <AuthProvider>
         <LoginPage />
       </AuthProvider>,
       "/login",
     );
-    await waitFor(() => expect(router.state.location.pathname).toBe("/agentes"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/overview"));
   });
 
   test("renderiza_formulario_para_anonimo", async () => {

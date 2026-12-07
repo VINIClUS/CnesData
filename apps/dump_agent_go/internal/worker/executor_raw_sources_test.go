@@ -235,7 +235,7 @@ func TestFonteRawEmiteTodosOsManifestsPeloOutboxEDrainer(t *testing.T) {
 			adapter, err := apiclient.NewAdapter(apiclient.AdapterConfig{BaseURL: srv.URL,
 				TenantID: "tenant", MachineID: "machine", HTTPClient: srv.Client()})
 			require.NoError(t, err)
-			drainer := worker.NewRawDrainer(adapter, exe.DeltaStore, nil)
+			drainer := worker.NewRawDrainer(adapter, exe.DeltaStore)
 			drainer.SpoolDirectory, drainer.Uploader = exe.RawSpoolDirectory, exe.RawUploader
 			require.NoError(t, drainer.Drain(ctx, exe.RawOutbox))
 
