@@ -54,7 +54,7 @@ func rawJobFromClaim(
 	}
 	return &worker.Job{
 		ID: claim.JobID, TenantID: tenant, UploadURL: url,
-		FencingToken: claim.FencingToken, Attempt: claim.Attempt,
+		FencingToken: claim.FencingToken, Attempt: claim.Attempt, LeaseUntil: claim.LeaseUntil,
 		Params: extractor.ExtractionParams{
 			Intent: intent, Competencia: strings.ReplaceAll(claim.Competencia, "-", ""),
 			CodMunGest: envOr("COD_MUN_IBGE", tenant),
@@ -179,28 +179,36 @@ func rawCnesExtractor(db *sql.DB) func(context.Context, worker.Job) ([]delta.Row
 	}
 }
 
+const (
+	rawLeaseFloor   = 5 * time.Second
+	rawLeaseCeiling = 60 * time.Second
+	rawSettlePause  = 5 * time.Second
+)
+
 func (r rawRun) loop(ctx context.Context) int {
 	for ctx.Err() == nil {
-		jobs, stops := r.claimBatch(ctx)
+		jobs := r.claimBatch(ctx)
 		if len(jobs) > 0 {
-			r.processBatch(ctx, jobs)
+			r.processBatch(jobs)
+			r.exe.SettleRaw(ctx, r.drain, jobs, rawSettlePause)
 		}
-		for _, stop := range stops {
-			stop()
-		}
-		if err := r.drainer.Drain(ctx, r.outbox); err != nil {
+		if err := r.drain(ctx); err != nil {
 			slog.Warn("raw_drain_pending", "err", err.Error())
 		}
-		if !sleepCancellable(ctx, 5*time.Second) {
+		if !sleepCancellable(ctx, rawSettlePause) {
 			break
 		}
 	}
 	return 0
 }
 
-func (r rawRun) claimBatch(ctx context.Context) ([]*worker.Job, []func()) {
-	var jobs []*worker.Job
-	var stops []func()
+func (r rawRun) drain(ctx context.Context) error {
+	return r.drainer.Drain(ctx, r.outbox)
+}
+
+func (r rawRun) claimBatch(ctx context.Context) []worker.LeasedJob {
+	lease := worker.RawLease{Renewer: r.client, Floor: rawLeaseFloor, Ceiling: rawLeaseCeiling}
+	var jobs []worker.LeasedJob
 	for len(jobs) < 10 {
 		claim, err := r.client.Next(ctx)
 		if err != nil {
@@ -215,34 +223,15 @@ func (r rawRun) claimBatch(ctx context.Context) ([]*worker.Job, []func()) {
 			slog.Error("raw_claim_invalid", "err", err.Error())
 			continue
 		}
-		jobs = append(jobs, job)
-		stops = append(stops, r.startHeartbeat(ctx, job))
+		jobCtx, stop := lease.Keep(ctx, job)
+		jobs = append(jobs, worker.LeasedJob{Job: job, Ctx: jobCtx, Stop: stop})
 	}
-	return jobs, stops
+	return jobs
 }
 
-func (r rawRun) startHeartbeat(ctx context.Context, job *worker.Job) func() {
-	heartbeatCtx, cancel := context.WithCancel(ctx)
-	done := obs.SafeGo(func() error {
-		ticker := time.NewTicker(60 * time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-heartbeatCtx.Done():
-				return nil
-			case <-ticker.C:
-				if err := r.client.Heartbeat(heartbeatCtx, job.ID, job.FencingToken); err != nil {
-					slog.Warn("raw_heartbeat_failed", "job_id", job.ID, "err", err.Error())
-				}
-			}
-		}
-	}, "raw_heartbeat")
-	return func() { cancel(); <-done }
-}
-
-func (r rawRun) processBatch(ctx context.Context, jobs []*worker.Job) {
+func (r rawRun) processBatch(jobs []worker.LeasedJob) {
 	sort.Slice(jobs, func(i, j int) bool {
-		left, right := jobs[i].RawRequest, jobs[j].RawRequest
+		left, right := jobs[i].Job.RawRequest, jobs[j].Job.RawRequest
 		if left.SourceType != right.SourceType {
 			return left.SourceType < right.SourceType
 		}
@@ -251,8 +240,9 @@ func (r rawRun) processBatch(ctx context.Context, jobs []*worker.Job) {
 		}
 		return left.FileSubtype < right.FileSubtype
 	})
-	for _, job := range jobs {
-		if _, err := r.exe.RunRawSource(ctx, []*worker.Job{job}); err != nil {
+	for _, leased := range jobs {
+		job := leased.Job
+		if _, err := r.exe.RunRawSource(leased.Ctx, []*worker.Job{job}); err != nil {
 			slog.Error("raw_source_failed", "source", job.RawRequest.SourceType,
 				"err", err.Error())
 		}

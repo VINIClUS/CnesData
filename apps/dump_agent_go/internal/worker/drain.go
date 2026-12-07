@@ -186,7 +186,7 @@ func obsoleteRawUpload(err error) bool {
 
 func obsoleteRawDetail(detail string) bool {
 	switch detail {
-	case "job_fence_rejected", "job_owner_lost", "job_lease_expired":
+	case "job_fence_rejected", "job_owner_lost", "job_lease_expired", "job_not_leased":
 		return true
 	}
 	return false
