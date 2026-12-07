@@ -15,6 +15,7 @@ import (
 	"github.com/cnesdata/dumpagent/internal/delta"
 	"github.com/cnesdata/dumpagent/internal/extractor"
 	"github.com/cnesdata/dumpagent/internal/manifest"
+	"github.com/cnesdata/dumpagent/internal/obs"
 	"github.com/cnesdata/dumpagent/internal/queue"
 	"github.com/cnesdata/dumpagent/internal/upload"
 	"github.com/cnesdata/dumpagent/internal/writer"
@@ -50,6 +51,41 @@ func TestFenceObsoletoDescartaSomenteTentativaAntiga(t *testing.T) {
 	})
 
 	require.NoError(t, f.drainer(client).Drain(context.Background(), f.out))
+	items, err := f.out.Peek(10)
+	require.NoError(t, err)
+	require.Empty(t, items)
+	require.NoFileExists(t, filepath.Join(f.spoolDirectory, f.env.SpoolName))
+}
+
+func TestManifestoComJobSemLeaseDescartaTentativaObsoleta(t *testing.T) {
+	f := newRawDrainFixture(t)
+	client := rawClientFunc(func(context.Context, queue.Envelope) (RawManifestResponse, error) {
+		return RawManifestResponse{StatusCode: 409, Reason: "job_not_leased"}, nil
+	})
+
+	require.NoError(t, f.drainer(client).Drain(context.Background(), f.out))
+	items, err := f.out.Peek(10)
+	require.NoError(t, err)
+	require.Empty(t, items)
+	require.NoFileExists(t, filepath.Join(f.spoolDirectory, f.env.SpoolName))
+}
+
+type notLeasedUploader struct{}
+
+func (notLeasedUploader) PutRaw(context.Context, upload.RawPutRequest) (int64, error) {
+	return 0, &obs.HTTPError{StatusCode: 409, Body: `{"detail":"job_not_leased"}`}
+}
+
+func TestUploadComJobSemLeaseDescartaTentativaSemEnviarManifesto(t *testing.T) {
+	f := newRawDrainFixture(t)
+	client := rawClientFunc(func(context.Context, queue.Envelope) (RawManifestResponse, error) {
+		t.Error("manifesto_enviado_apos_upload_obsoleto=true")
+		return RawManifestResponse{}, nil
+	})
+	drainer := f.drainer(client)
+	drainer.Uploader = notLeasedUploader{}
+
+	require.NoError(t, drainer.Drain(context.Background(), f.out))
 	items, err := f.out.Peek(10)
 	require.NoError(t, err)
 	require.Empty(t, items)
