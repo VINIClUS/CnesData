@@ -10,7 +10,6 @@ import { HeroSurface } from "@/components/marketing/HeroSurface";
 import { LanguageSelector } from "@/components/marketing/LanguageSelector";
 import { MarketingFooter } from "@/components/marketing/MarketingFooter";
 import { ThemeIconButton } from "@/components/marketing/ThemeIconButton";
-import { env } from "@/lib/env";
 
 export function LoginPage() {
   const { status } = useAuth();
@@ -18,8 +17,7 @@ export function LoginPage() {
 
   useEffect(() => {
     if (status === "authenticated") {
-      const destination = env.VITE_AUTH_MODE === "local" ? "/overview" : "/agentes";
-      void navigate({ to: destination });
+      void navigate({ to: "/overview" });
     }
   }, [status, navigate]);
 

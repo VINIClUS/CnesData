@@ -1,39 +1,30 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiFetch } from "@/api/client";
-import { isAwsMe } from "@/auth/types";
+import { type Me, isAwsMe } from "@/auth/types";
 import { useAuth } from "@/auth/useAuth";
 import { env } from "@/lib/env";
 
-export type Tenant = {
-  ibge6: string;
-  ibge7: string;
-  nome: string;
-  uf: string;
-};
-
 export type Membership = { tenant_id: string; municipality_name: string; role: string };
-export type AuthorizedMunicipality = Tenant | Membership;
 
-export function tenantId(tenant: AuthorizedMunicipality): string {
-  return "tenant_id" in tenant ? tenant.tenant_id : tenant.ibge6;
-}
-
-export function tenantName(tenant: AuthorizedMunicipality): string {
-  return "municipality_name" in tenant ? tenant.municipality_name : tenant.nome;
+function localMemberships(user: Me | null): Membership[] {
+  if (!user || isAwsMe(user)) return [];
+  return [{ tenant_id: user.tenant_id, municipality_name: user.tenant_id, role: user.role }];
 }
 
 export function useTenants() {
   const session = useAuth();
-  const aws = session.user !== null && isAwsMe(session.user);
+  const local = env.VITE_AUTH_MODE === "local";
   return useQuery({
-    queryKey: ["tenants", session.scope, aws],
+    queryKey: ["tenants", session.scope],
     queryFn: ({ signal }) =>
-      apiFetch<AuthorizedMunicipality[]>(aws ? "/dashboard/memberships" : "/dashboard/tenants", {
-        signal,
-        accessToken: session.accessToken,
-      }),
-    enabled: env.VITE_AUTH_MODE !== "local" && session.status === "authenticated",
+      local
+        ? Promise.resolve(localMemberships(session.user))
+        : apiFetch<Membership[]>("/dashboard/memberships", {
+            signal,
+            accessToken: session.accessToken,
+          }),
+    enabled: session.status === "authenticated",
     staleTime: 5 * 60_000,
   });
 }
@@ -42,10 +33,10 @@ export function useSelectedTenant() {
   const session = useAuth();
   const tenants = useTenants();
   const selected =
-    tenants.data?.find((tenant) => tenantId(tenant) === session.selectedTenantId) ??
+    tenants.data?.find((tenant) => tenant.tenant_id === session.selectedTenantId) ??
     tenants.data?.[0];
   const selectTenant = (id: string) => {
-    if (tenants.data?.some((tenant) => tenantId(tenant) === id)) session.selectTenant(id);
+    if (tenants.data?.some((tenant) => tenant.tenant_id === id)) session.selectTenant(id);
   };
   return { tenants, selected, selectTenant };
 }

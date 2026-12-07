@@ -29,26 +29,25 @@ describe("Sidebar", () => {
   });
 
   test("renderiza_itens_v1_e_marca_v1_1_em_breve", async () => {
-    renderSidebar("/agentes");
+    renderSidebar("/overview");
     expect(await screen.findByText("Visão geral")).toBeInTheDocument();
-    expect(screen.getByText("Status agentes")).toBeInTheDocument();
+    expect(screen.queryByText("Status agentes")).not.toBeInTheDocument();
     expect(screen.getByText("Ativar agente")).toBeInTheDocument();
     const future = screen.getAllByText("em breve");
     expect(future.length).toBeGreaterThanOrEqual(2);
   });
 
   test("destaca_item_ativo_via_aria_current", async () => {
-    renderSidebar("/agentes");
-    const link = await screen.findByRole("link", { name: /Status agentes/ });
+    renderSidebar("/activate");
+    const link = await screen.findByRole("link", { name: /Ativar agente/ });
     expect(link).toHaveAttribute("aria-current", "page");
   });
 
-  test("local_oculta_rotas_dependentes_do_backend_postgres", async () => {
+  test("local_oculta_ativacao_de_agentes", async () => {
     env.VITE_AUTH_MODE = "local";
     renderSidebar("/overview");
 
     expect(await screen.findByRole("link", { name: "Visão geral" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Status agentes" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ativar agente" })).not.toBeInTheDocument();
   });
 });

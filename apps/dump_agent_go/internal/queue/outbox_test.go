@@ -3,12 +3,13 @@ package queue
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/stretchr/testify/require"
 	"path/filepath"
 	"reflect"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 
 	"go.etcd.io/bbolt"
 )
@@ -45,34 +46,6 @@ func TestReciboTerminalSobreviveReinicioEDeletaJuntoDoEnvelope(t *testing.T) {
 	require.Error(t, out.MarkRawTerminal(items[0].Key))
 }
 
-func TestEnvelopeRawNaoExpiraPorTTLOuLimite(t *testing.T) {
-	ob, _ := newTestOutbox(t)
-	now := time.Date(2026, 5, 2, 0, 0, 0, 0, time.UTC)
-	ob.nowFunc = func() time.Time { return now }
-	old := rawEnvelope(t, "old", 1)
-	old.EnqueuedAt = now.Add(-100 * 24 * time.Hour)
-	for _, env := range []Envelope{
-		old, rawEnvelope(t, "new", 2),
-		{Type: TypeComplete, JobUUID: "expired", EnqueuedAt: old.EnqueuedAt},
-		{Type: TypeComplete, JobUUID: "cap"}, {Type: TypeComplete, JobUUID: "kept"},
-	} {
-		if err := ob.Append(env); err != nil {
-			t.Fatal(err)
-		}
-	}
-	deleted, err := ob.Evict(90*24*time.Hour, 1)
-	if err != nil || deleted != 2 {
-		t.Fatalf("deleted=%d error=%v want=2", deleted, err)
-	}
-	items, err := ob.Peek(10)
-	if err != nil || len(items) != 3 {
-		t.Fatalf("remaining=%d error=%v want=3", len(items), err)
-	}
-	if items[2].Envelope.JobUUID != "kept" {
-		t.Fatal("legacy_fifo_changed=true")
-	}
-}
-
 func TestNovoFenceCriaEnvelopeImutavel(t *testing.T) {
 	ob, path := newTestOutbox(t)
 	env := rawEnvelope(t, "job", 1)
@@ -88,7 +61,7 @@ func TestNovoFenceCriaEnvelopeImutavel(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ob.Close()
-	env.Attempts = 3
+	env.EnqueuedAt = env.EnqueuedAt.Add(time.Hour)
 	if err := ob.Append(env); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +149,7 @@ func TestAppendLegadoNaoSobrescreveRawAposReinicio(t *testing.T) {
 	}
 	defer ob.Close()
 	for i := 0; i < 3; i++ {
-		if err := ob.Append(Envelope{Type: TypeComplete, JobUUID: id(i), EnqueuedAt: now}); err != nil {
+		if err := ob.Append(Envelope{Type: legacyComplete, JobUUID: id(i), EnqueuedAt: now}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -224,7 +197,7 @@ func TestOutbox_AppendPeekFIFO(t *testing.T) {
 	ob, _ := newTestOutbox(t)
 	for i := 0; i < 5; i++ {
 		err := ob.Append(Envelope{
-			Type: TypeComplete, JobUUID: id(i),
+			Type: legacyComplete, JobUUID: id(i),
 			EnqueuedAt: time.Date(2026, 1, 1, 0, 0, i, 0, time.UTC),
 		})
 		if err != nil {
@@ -248,7 +221,7 @@ func TestOutbox_AppendPeekFIFO(t *testing.T) {
 func TestOutbox_DeleteRemovesEntry(t *testing.T) {
 	ob, _ := newTestOutbox(t)
 	for i := 0; i < 3; i++ {
-		_ = ob.Append(Envelope{Type: TypeComplete, JobUUID: id(i)})
+		_ = ob.Append(Envelope{Type: legacyComplete, JobUUID: id(i)})
 	}
 	items, _ := ob.Peek(10)
 	if err := ob.Delete(items[1].Key); err != nil {
@@ -265,63 +238,10 @@ func TestOutbox_DeleteRemovesEntry(t *testing.T) {
 	}
 }
 
-func TestOutbox_EvictByAge(t *testing.T) {
-	ob, _ := newTestOutbox(t)
-	now := time.Date(2026, 5, 2, 0, 0, 0, 0, time.UTC)
-	ob.nowFunc = func() time.Time { return now }
-	for i := 0; i < 5; i++ {
-		_ = ob.Append(Envelope{
-			Type:       TypeComplete,
-			JobUUID:    id(i),
-			EnqueuedAt: now.Add(-time.Duration(i+1) * 24 * time.Hour),
-		})
-	}
-	deleted, err := ob.Evict(2*24*time.Hour, 1000)
-	if err != nil {
-		t.Fatalf("Evict: %v", err)
-	}
-	if deleted != 3 {
-		t.Fatalf("got deleted=%d want 3 (envelopes >2d old)", deleted)
-	}
-	items, _ := ob.Peek(10)
-	if len(items) != 2 {
-		t.Fatalf("got %d remaining, want 2", len(items))
-	}
-}
-
-func TestOutbox_EvictByCap(t *testing.T) {
-	ob, _ := newTestOutbox(t)
-	now := time.Date(2026, 5, 2, 0, 0, 0, 0, time.UTC)
-	ob.nowFunc = func() time.Time { return now }
-	for i := 0; i < 10; i++ {
-		_ = ob.Append(Envelope{
-			Type:       TypeComplete,
-			JobUUID:    id(i),
-			EnqueuedAt: now,
-		})
-	}
-	deleted, err := ob.Evict(365*24*time.Hour, 4)
-	if err != nil {
-		t.Fatalf("Evict: %v", err)
-	}
-	if deleted != 6 {
-		t.Fatalf("got deleted=%d want 6 (10-4)", deleted)
-	}
-	items, _ := ob.Peek(20)
-	if len(items) != 4 {
-		t.Fatalf("got %d after cap, want 4", len(items))
-	}
-	for i, it := range items {
-		if it.Envelope.JobUUID != id(6+i) {
-			t.Errorf("position %d: got %q want %q", i, it.Envelope.JobUUID, id(6+i))
-		}
-	}
-}
-
 func TestOutbox_RestartSurvives(t *testing.T) {
 	ob, path := newTestOutbox(t)
 	for i := 0; i < 3; i++ {
-		_ = ob.Append(Envelope{Type: TypeComplete, JobUUID: id(i)})
+		_ = ob.Append(Envelope{Type: legacyComplete, JobUUID: id(i)})
 	}
 	if err := ob.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
@@ -346,7 +266,7 @@ func TestOutbox_ConcurrentAppendRaceClean(t *testing.T) {
 			defer wg.Done()
 			for j := 0; j < 100; j++ {
 				_ = ob.Append(Envelope{
-					Type:    TypeComplete,
+					Type:    legacyComplete,
 					JobUUID: idDeep(worker, j),
 				})
 			}

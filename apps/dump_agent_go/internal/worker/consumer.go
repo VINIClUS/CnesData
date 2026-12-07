@@ -6,8 +6,6 @@ import (
 	"log/slog"
 	"math/rand"
 	"time"
-
-	"github.com/cnesdata/dumpagent/internal/obs"
 )
 
 // JobAPIClient contrato que Consumer precisa.
@@ -17,7 +15,6 @@ type JobAPIClient interface {
 	MintUploadURL(ctx context.Context, spec JobSpec) (*Job, error)
 	RegisterJob(ctx context.Context, job Job, sizeBytes int64) error
 	FailJob(ctx context.Context, job Job, cause error) error
-	HeartbeatClient
 }
 
 // JobExecutorIface permite injetar stub em testes. Run pode mutar
@@ -43,7 +40,6 @@ type JobSpecSource interface {
 type ConsumerConfig struct {
 	PollInterval      time.Duration
 	InterJobJitterMax time.Duration
-	HeartbeatInterval time.Duration
 }
 
 // Consumer loop principal.
@@ -109,16 +105,11 @@ func (c *Consumer) processJob(ctx context.Context, job Job) {
 	jobCtx, jobCancel := context.WithCancel(ctx)
 	defer jobCancel()
 
-	hbCh := obs.SafeGo(func() error {
-		return HeartbeatLoop(jobCtx, c.api, job.ID, c.config.HeartbeatInterval)
-	}, "heartbeat")
-
 	size, execErr := c.executor.Run(jobCtx, &job)
 	if waiter, ok := c.executor.(rawTerminalWaiter); ok && job.RawRequest != nil {
 		execErr = errors.Join(execErr, waiter.WaitRawTerminal(jobCtx, &job))
 	}
 	jobCancel()
-	<-hbCh
 
 	if job.RawRequest != nil {
 		if execErr != nil {

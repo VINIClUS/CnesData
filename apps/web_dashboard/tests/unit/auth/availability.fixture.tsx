@@ -86,12 +86,11 @@ vi.mock("oidc-client-ts", async (importOriginal) => {
   };
 });
 
-export type Profile = "aws" | "legacy" | "local";
+export type Profile = "aws" | "generic" | "local";
 export type Failure = "503" | "network" | "401";
 export type Seen = { path: string; bearer: string | null; tenant: string | null };
 export const ME = "/api/v1/dashboard/auth/me";
 export const MEMBERSHIPS = "/api/v1/dashboard/memberships";
-export const TENANTS = "/api/v1/dashboard/tenants";
 export const SERVING = "/api/v1/dashboard/serving/cnes/overview";
 export const LOCAL_ME = "/api/v1/auth/me";
 const ISSUER = "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_Example";
@@ -206,18 +205,7 @@ function identityResponse(state: Network, request: Request) {
       role: "gestor",
     });
   }
-  return HttpResponse.json(
-    state.profile === "aws"
-      ? identities[token]
-      : {
-          user_id: "legacy-A",
-          email: "A@test",
-          display_name: "A",
-          role: "gestor",
-          tenant_ids: ["354130"],
-          has_pending_request: false,
-        },
-  );
+  return HttpResponse.json(identities[token]);
 }
 
 function membershipResponse(state: Network, request: Request) {
@@ -248,10 +236,6 @@ function network(profile: Profile): Network {
     http.get(`*${ME}`, ({ request }) => identityResponse(state, request)),
     http.get(`*${LOCAL_ME}`, ({ request }) => identityResponse(state, request)),
     http.get(`*${MEMBERSHIPS}`, ({ request }) => membershipResponse(state, request)),
-    http.get(`*${TENANTS}`, ({ request }) => {
-      record(state, request);
-      return HttpResponse.json([{ ibge6: "354130", ibge7: "3541308", nome: "Epitácio", uf: "SP" }]);
-    }),
     http.get(`*${SERVING}`, ({ request }) => {
       const token = record(state, request);
       return HttpResponse.json({

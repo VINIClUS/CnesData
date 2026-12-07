@@ -10,6 +10,7 @@ import (
 	"os"
 	"runtime/debug"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -50,6 +51,7 @@ type Job struct {
 	FencingToken uint64
 	Attempt      int
 	RawRequest   *manifest.BuildRequest
+	LeaseUntil   time.Time
 }
 
 // JobExecutor executa 1 job end-to-end: DB conn → pipeline → upload.

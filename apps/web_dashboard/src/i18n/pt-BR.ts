@@ -4,7 +4,6 @@ export const t = {
     subtitle: "Painel municipal",
   },
   nav: {
-    agentes: "Status agentes",
     activate: "Ativar agente",
     overview: "Visão geral",
     faturamento: "Faturamento",

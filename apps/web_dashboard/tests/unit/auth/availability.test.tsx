@@ -200,8 +200,8 @@ test.each(["missing", "expired"] as const)(
 );
 
 const existingFailures: [Profile, Failure][] = [
-  ["legacy", "503"],
-  ["legacy", "network"],
+  ["generic", "503"],
+  ["generic", "network"],
   ["local", "503"],
   ["local", "network"],
 ];
@@ -232,7 +232,7 @@ test.each(existingFailures)(
   },
 );
 
-test.each(["legacy", "local"] as const)("perfil_%s_preserva_sucesso_200", async (profile) => {
+test.each(["generic", "local"] as const)("perfil_%s_preserva_sucesso_200", async (profile) => {
   await initialSession(profile);
   await expect(guardOutcome()).resolves.toEqual({ allowed: true });
   expect(screen.getByTestId("status")).toHaveTextContent(/^authenticated$/);

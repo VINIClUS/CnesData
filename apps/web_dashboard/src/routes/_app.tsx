@@ -5,7 +5,7 @@ import type { Membership } from "@/api/hooks/useTenants";
 import { getLocalPrincipal } from "@/auth/local";
 import { getAccessToken } from "@/auth/oidc";
 import { sessionGeneration } from "@/auth/sessionEvents";
-import { type Me, isAwsMe } from "@/auth/types";
+import type { Me } from "@/auth/types";
 import { Shell } from "@/components/layout/Shell";
 import { env } from "@/lib/env";
 
@@ -48,10 +48,8 @@ export const Route = createFileRoute("/_app")({
 
 async function tenantAccess(accessToken: string) {
   try {
-    const me = await identity(accessToken);
-    const tenants = isAwsMe(me)
-      ? await apiFetch<Membership[]>("/dashboard/memberships", { accessToken })
-      : me.tenant_ids;
+    await identity(accessToken);
+    const tenants = await apiFetch<Membership[]>("/dashboard/memberships", { accessToken });
     return { allowed: tenants.length > 0 };
   } catch (error) {
     return { error };

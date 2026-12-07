@@ -1,4 +1,4 @@
-import { authenticatedJson } from "./fixtures/api";
+import { authenticatedJson, routeDiscovery } from "./fixtures/api";
 import { expect, test } from "./fixtures/oidc";
 
 const SERVING_PATH = "/api/v1/dashboard/serving/cnes/overview";
@@ -41,25 +41,9 @@ const V2 = {
 };
 
 test.beforeEach(async ({ context, page, oidc }) => {
-  await context.route("**/api/v1/dashboard/auth/me", (r) =>
-    authenticatedJson(r, {
-      json: {
-        user_id: "u-1",
-        email: "g@m",
-        display_name: "G",
-        role: "gestor",
-        tenant_ids: ["354130"],
-        has_pending_request: false,
-      },
-    }),
-  );
-  await context.route("**/api/v1/dashboard/tenants", (r) =>
-    authenticatedJson(r, {
-      json: [{ ibge6: "354130", ibge7: "3541308", nome: "Presidente Epitácio", uf: "SP" }],
-    }),
-  );
+  await routeDiscovery(context);
   await oidc.login(page);
-  await expect(page).toHaveURL(/\/agentes$/);
+  await expect(page).toHaveURL(/\/overview$/);
 });
 
 test("troca_atomica_do_pointer_renderiza_somente_a_nova_versao_sem_rotas_legadas", async ({

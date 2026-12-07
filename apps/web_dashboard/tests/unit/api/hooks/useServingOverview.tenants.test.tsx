@@ -4,7 +4,7 @@ import { http, HttpResponse, type JsonBodyType } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
 import { server } from "../../../mocks/server";
-import { LEGACY_SCOPE, LegacySession } from "../../helpers/LegacySession";
+import { AWS_SCOPE, AwsSession } from "../../helpers/sessions";
 
 import { ApiError } from "@/api/client";
 import {
@@ -18,16 +18,16 @@ vi.mock("@/auth/oidc", () => ({
 }));
 
 const SERVING_PATH = "/api/v1/dashboard/serving/cnes/overview";
-const TENANTS_PATH = "/api/v1/dashboard/tenants";
+const TENANTS_PATH = "/api/v1/dashboard/memberships";
 const TENANT = "354130";
 const OTHER_TENANT = "350950";
-const TENANT_ROW = { ibge6: TENANT, ibge7: "3541308", nome: "Presidente Epitácio", uf: "SP" };
+const TENANT_ROW = { tenant_id: TENANT, municipality_name: "Presidente Epitácio", role: "gestor" };
 
 function wrap({ children }: { children: React.ReactNode }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={qc}>
-      <LegacySession>{children}</LegacySession>
+      <AwsSession>{children}</AwsSession>
     </QueryClientProvider>
   );
 }
@@ -58,7 +58,7 @@ function withClient(client: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={client}>
-        <LegacySession>{children}</LegacySession>
+        <AwsSession>{children}</AwsSession>
       </QueryClientProvider>
     );
   };
@@ -127,7 +127,7 @@ describe("useServingOverview", () => {
     let selected = TENANT;
     const seen: (string | null)[] = [];
     server.use(
-      http.get(TENANTS_PATH, () => HttpResponse.json([{ ...TENANT_ROW, ibge6: selected }])),
+      http.get(TENANTS_PATH, () => HttpResponse.json([{ ...TENANT_ROW, tenant_id: selected }])),
       http.get(SERVING_PATH, ({ request }) => {
         const tenant = request.headers.get("x-tenant-id");
         seen.push(tenant);
@@ -161,9 +161,7 @@ describe("useServingOverview", () => {
 
     failing = true;
     await act(() => client.invalidateQueries({ queryKey: ["tenants"] }));
-    await waitFor(() =>
-      expect(client.getQueryState(["tenants", LEGACY_SCOPE, false])?.status).toBe("error"),
-    );
+    await waitFor(() => expect(client.getQueryState(["tenants", AWS_SCOPE])?.status).toBe("error"));
 
     expect(result.current).toMatchObject({ data: FIXTURE, isError: false, error: null });
   });

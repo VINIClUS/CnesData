@@ -1,26 +1,11 @@
-import { authenticatedJson } from "./fixtures/api";
+import { authenticatedJson, routeDiscovery } from "./fixtures/api";
 import { expect, test } from "./fixtures/oidc";
 
 const ACTIVATE_PATH = "/api/v1/activate/confirm";
 const LEGACY_PATH = "/activate/confirm";
 
 test.beforeEach(async ({ context, page, oidc }) => {
-  await context.route("**/api/v1/dashboard/auth/me", (r) =>
-    authenticatedJson(r, {
-      json: {
-        user_id: "u-1",
-        email: "g@m",
-        display_name: "G",
-        role: "gestor",
-        tenant_ids: ["354130"],
-      },
-    }),
-  );
-  await context.route("**/api/v1/dashboard/tenants", (r) =>
-    authenticatedJson(r, {
-      json: [{ ibge6: "354130", ibge7: "3541308", nome: "Presidente Epitácio", uf: "SP" }],
-    }),
-  );
+  await routeDiscovery(context);
   await context.route(`**${ACTIVATE_PATH}`, (r) =>
     authenticatedJson(r, {
       json: { status: "approved", expires_in_seconds: 300 },
@@ -28,7 +13,7 @@ test.beforeEach(async ({ context, page, oidc }) => {
     }),
   );
   await oidc.login(page);
-  await expect(page).toHaveURL(/\/agentes$/);
+  await expect(page).toHaveURL(/\/overview$/);
 });
 
 test("gestor_aprova_user_code_e_ve_sucesso", async ({ page }) => {

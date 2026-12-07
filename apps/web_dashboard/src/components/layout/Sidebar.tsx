@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Activity, Building2, FileBarChart, Home, KeyRound, type LucideIcon } from "lucide-react";
+import { Building2, FileBarChart, Home, KeyRound, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n/pt-BR";
 import { env } from "@/lib/env";
@@ -13,7 +13,6 @@ type Item = {
 
 const _ITEMS: Item[] = [
   { label: t.nav.overview, to: "/overview", icon: Home },
-  { label: t.nav.agentes, to: "/agentes", icon: Activity },
   { label: t.nav.activate, to: "/activate", icon: KeyRound },
   { label: t.nav.faturamento, icon: FileBarChart, future: true },
   { label: t.nav.estabelecimentos, icon: Building2, future: true },
@@ -21,9 +20,7 @@ const _ITEMS: Item[] = [
 
 export function Sidebar({ activePath }: { activePath: string }) {
   const items =
-    env.VITE_AUTH_MODE === "local"
-      ? _ITEMS.filter((item) => item.to !== "/agentes" && item.to !== "/activate")
-      : _ITEMS;
+    env.VITE_AUTH_MODE === "local" ? _ITEMS.filter((item) => item.to !== "/activate") : _ITEMS;
 
   return (
     <nav
