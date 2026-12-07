@@ -153,7 +153,6 @@ Quality suites:
 
 ```bash
 uv run pytest tests/property/ -m race --hypothesis-show-statistics -v
-uv run pytest tests/memory/ -m memleak --memray --memray-bin-path=/tmp/memray/
 uv run pytest tests/chaos/ -m "chaos and not chaos_infra" -v
 uv run pytest tests/negative/ -m negative -v
 ```

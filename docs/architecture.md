@@ -220,17 +220,16 @@ Build estático servido atrás do Caddy na VPS ou por S3 + CloudFront no alvo AW
 
 ## Governance — Quality Gates
 
-Python PRs run 5 quality jobs via `.github/workflows/python-quality.yml`:
+Python PRs run 4 quality jobs via `.github/workflows/python-quality.yml`:
 
 - `race` — hypothesis property-based tests on job claims, tenant context and leases.
-- `memleak` — pytest-memray per-test memory limits (Linux only; skipped on Windows).
 - `chaos` — fault-injection fixtures (control plane, object store, HTTP).
 - `chaos-infra` — testcontainers-python container restart chaos (PR label `run-chaos` or nightly).
 - `negative` — hypothesis-driven invalid input tests (CPF/CNS/competencia/tenant/SQL-injection).
 
 Violations auto-apply PR labels via `scripts/flag_quality_violation.py`:
 
-- `needs-quality-review` — race, memleak
+- `needs-quality-review` — race
 - `needs-chaos-review` — chaos test failure (design bug)
 - `needs-security-review` — negative-test failure (input handling bug)
 
