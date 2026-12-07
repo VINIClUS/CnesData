@@ -95,11 +95,13 @@ def _components(control_plane: DynamoDBControlPlane, store: Any, client: Any, ta
     )
 
 
-def _seed_tenant(control_plane: DynamoDBControlPlane) -> None:
+def _seed_tenant(control_plane: DynamoDBControlPlane, tenant_id: str = TENANT) -> None:
     now = datetime.now(UTC)
-    control_plane.put_tenant(Tenant(tenant_id=TENANT, municipality_name="Epitácio", created_at=now))
+    control_plane.put_tenant(
+        Tenant(tenant_id=tenant_id, municipality_name="Epitácio", created_at=now),
+    )
     control_plane.put_membership(Membership(
-        tenant_id=TENANT, user_id=SUBJECT, role="gestor", created_at=now, oidc_issuer=ISSUER,
+        tenant_id=tenant_id, user_id=SUBJECT, role="gestor", created_at=now, oidc_issuer=ISSUER,
     ))
 
 
@@ -136,11 +138,11 @@ def stack(session_root_ca, tmp_path, monkeypatch) -> Iterator[SimpleNamespace]:
             client.delete_table(TableName=table)
 
 
-def _activate(client: TestClient):
+def _activate(client: TestClient, tenant_id: str = TENANT):
     return lambda user_code: client.post(
         "/api/v1/activate/confirm",
         headers={"Authorization": "Bearer valid-token"},
-        json={"user_code": user_code, "tenant_id": TENANT},
+        json={"user_code": user_code, "tenant_id": tenant_id},
     )
 
 
@@ -215,6 +217,15 @@ def test_header_de_cert_de_cidr_nao_confiavel_e_recusado_no_aws(stack: SimpleNam
         response = whoami(untrusted, body["cert_pem"])
     assert response.status_code == 401
     assert response.json()["error"] == "invalid_token"
+
+
+def test_tenant_slug_ativa_e_provisiona_agente_no_aws(stack: SimpleNamespace) -> None:
+    slug = "consorcio-alta-paulista_2"
+    _seed_tenant(stack.control_plane, slug)
+    body = provision(stack.client, access_token(stack.client, _activate(stack.client, slug)))
+    identity = whoami(stack.client, body["cert_pem"])
+    assert identity.status_code == 200, identity.text
+    assert identity.json()["tenant_id"] == slug
 
 
 _LEAD = {

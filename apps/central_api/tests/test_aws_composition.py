@@ -413,3 +413,20 @@ def test_deps_aws_falha_fechado_com_backend_raw_legado(
                 pass
 
     build.assert_not_called()
+
+
+@pytest.mark.parametrize(("cidrs", "warned"), [("", True), ("172.16.0.0/12", False)])
+def test_deps_aws_avisa_no_boot_sem_trusted_proxy_cidrs(
+    cidrs: str, warned: bool, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    _set_env(monkeypatch, _aws_values() | {"TRUSTED_PROXY_CIDRS": cidrs})
+    app = _make_app()
+
+    with (
+        caplog.at_level("WARNING", logger="central_api.deps"),
+        patch("central_api.deps.build_runtime", return_value=_aws_components()),
+        TestClient(app),
+    ):
+        pass
+
+    assert ("edge_identity trusted_proxy_cidrs=empty" in caplog.messages) is warned

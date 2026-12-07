@@ -25,7 +25,7 @@ _DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 
 class ActivateConfirmRequest(BaseModel):
     user_code: str = Field(min_length=8, max_length=10, pattern=r"^[A-Z0-9-]{8,10}$")
-    tenant_id: str = Field(min_length=6, max_length=6)
+    tenant_id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$")
 
 
 class ActivateConfirmResponse(BaseModel):

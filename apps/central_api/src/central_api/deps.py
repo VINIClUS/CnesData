@@ -147,8 +147,11 @@ def _serving_principal_resolver(
 
 def _install_edge_identity(app: FastAPI) -> None:
     from central_api.agent_auth import edge_identity_from_cert
+    from central_api.ratelimit import trusted_proxy_configured
     from central_api.routes.raw_jobs import get_edge_identity
 
+    if not trusted_proxy_configured():
+        logger.warning("edge_identity trusted_proxy_cidrs=empty")
     app.dependency_overrides[get_edge_identity] = edge_identity_from_cert
 
 

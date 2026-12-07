@@ -4,8 +4,7 @@
       "ActivateConfirmRequest": {
         "properties": {
           "tenant_id": {
-            "maxLength": 6,
-            "minLength": 6,
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
             "title": "Tenant Id",
             "type": "string"
           },

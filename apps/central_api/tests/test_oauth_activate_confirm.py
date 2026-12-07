@@ -93,6 +93,28 @@ def test_valida_formato_user_code() -> None:
     assert r.status_code == 422
 
 
+@pytest.mark.parametrize("tenant_id", ["354130", "consorcio-alta-paulista_2", "a"])
+def test_aceita_tenant_ibge_ou_slug(tenant_id: str) -> None:
+    store = _store()
+    r = _build(store, _gate(allowed=(tenant_id,))).post(
+        _ACTIVATE, json=_BODY | {"tenant_id": tenant_id},
+    )
+    assert r.status_code == 200
+    store.redeem_user_code.assert_awaited_once_with("WDJB-MJHT", tenant_id=tenant_id)
+
+
+@pytest.mark.parametrize(
+    "tenant_id", ["", "Tenant", "-abc", "abc.def", "abc def", "a" * 64],
+)
+def test_recusa_tenant_fora_do_formato(tenant_id: str) -> None:
+    store = _store()
+    r = _build(store, _gate(allowed=(tenant_id,))).post(
+        _ACTIVATE, json=_BODY | {"tenant_id": tenant_id},
+    )
+    assert r.status_code == 422
+    store.redeem_user_code.assert_not_awaited()
+
+
 def test_vincula_tenant_do_corpo_antes_de_resgatar() -> None:
     store = _store()
     seen: list[str | None] = []
