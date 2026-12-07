@@ -58,8 +58,20 @@ def test_aprova_user_code_valido_e_registra_log_estruturado(
     assert r.status_code == 200
     assert r.json() == {"status": "approved", "expires_in_seconds": 300}
     store.redeem_user_code.assert_awaited_once_with("WDJB-MJHT", tenant_id="354130")
-    assert "activation_confirmed tenant_id=354130 subject=user-1" in caplog.messages
+    assert "activation_confirmed" in caplog.messages
     assert all("WDJB-MJHT" not in message for message in caplog.messages)
+
+
+def test_log_de_ativacao_nunca_carrega_campos_da_requisicao_ou_do_principal(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    injected = "user-1\nactivation_confirmed tenant_id=000000 subject=admin"
+    with caplog.at_level(logging.INFO, logger="central_api.routes.oauth"):
+        r = _build(_store(), _gate(subject=injected)).post(_ACTIVATE, json=_BODY)
+    assert r.status_code == 200
+    assert caplog.messages == ["activation_confirmed"]
+    assert all("354130" not in record.getMessage() for record in caplog.records)
+    assert all("admin" not in record.getMessage() for record in caplog.records)
 
 
 def test_responde_403_se_gate_recusa_o_tenant() -> None:

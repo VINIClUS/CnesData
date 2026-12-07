@@ -104,11 +104,11 @@ async def activate_confirm(
     request: Request,
     gate: ActivationGate = Depends(get_activation_gate),
 ) -> ActivateConfirmResponse:
-    subject = await run_in_threadpool(gate, request, body.tenant_id)
+    await run_in_threadpool(gate, request, body.tenant_id)
     set_tenant_id(body.tenant_id)
     store = request.app.state.device_code_store
     ok = await store.redeem_user_code(body.user_code, tenant_id=body.tenant_id)
     if not ok:
         raise HTTPException(status_code=400, detail="invalid_or_expired_user_code")
-    logger.info("activation_confirmed tenant_id=%s subject=%s", body.tenant_id, subject)
+    logger.info("activation_confirmed")
     return ActivateConfirmResponse(status="approved", expires_in_seconds=300)
