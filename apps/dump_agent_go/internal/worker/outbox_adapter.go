@@ -51,23 +51,12 @@ func allEnvelopeItems(out EnvelopeOutbox) ([]queue.Item, error) {
 
 // WaitRawTerminal mantém a lease até o ack remoto estar durável ou o envelope sumir.
 func (e *JobExecutor) WaitRawTerminal(ctx context.Context, job *Job) error {
-	if job == nil || e.RawOutbox == nil {
-		return errors.New("raw_executor=unconfigured")
-	}
-	ref := delta.PendingRef{JobID: job.ID, FencingToken: job.FencingToken}
 	ticker := time.NewTicker(rawTerminalPollInterval)
 	defer ticker.Stop()
 	for {
-		item, exists, err := findRawItem(e.RawOutbox, ref)
-		if err != nil || !exists {
+		settled, err := e.rawSettled(job)
+		if err != nil || settled {
 			return err
-		}
-		terminal, err := e.RawOutbox.RawTerminal(item.Key)
-		if err != nil {
-			return err
-		}
-		if terminal {
-			return nil
 		}
 		select {
 		case <-ctx.Done():
@@ -75,6 +64,18 @@ func (e *JobExecutor) WaitRawTerminal(ctx context.Context, job *Job) error {
 		case <-ticker.C:
 		}
 	}
+}
+
+func (e *JobExecutor) rawSettled(job *Job) (bool, error) {
+	if job == nil || e.RawOutbox == nil {
+		return false, errors.New("raw_executor=unconfigured")
+	}
+	ref := delta.PendingRef{JobID: job.ID, FencingToken: job.FencingToken}
+	item, exists, err := findRawItem(e.RawOutbox, ref)
+	if err != nil || !exists {
+		return !exists && err == nil, err
+	}
+	return e.RawOutbox.RawTerminal(item.Key)
 }
 
 func (e *JobExecutor) prepareRaw(ctx context.Context, job *Job) (rawCycle, error) {
