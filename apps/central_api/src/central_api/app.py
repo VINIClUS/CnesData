@@ -11,21 +11,16 @@ from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 
 from central_api.deps import lifespan
-from central_api.middleware import AuthMiddleware, QueryCounterMiddleware
+from central_api.middleware import AuthMiddleware
 from central_api.ratelimit import limiter, rate_limit_handler
 from central_api.routes import (
-    access_requests,
-    admin,
     agents,
     billing,
     billing_admin,
     dashboard,
-    extractions,
     health,
-    jobs,
     local_auth,
     oauth,
-    overview,
     provision,
     provision_rotate,
     public_leads,
@@ -125,24 +120,15 @@ def create_app() -> FastAPI:
         version="1.0.0",
         lifespan=lifespan,
     )
-    app.add_middleware(QueryCounterMiddleware)
     app.add_middleware(AuthMiddleware)
     _install_cors(app, policy)
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, cast("ExceptionHandler", rate_limit_handler))
     app.add_exception_handler(OAuthError, cast("ExceptionHandler", _oauth_error_handler))
-    app.include_router(jobs.router, prefix="/api/v1")
     app.include_router(health.router, prefix="/api/v1")
     app.include_router(readiness.router)
-    app.include_router(admin.router, prefix="/api/v1")
     app.include_router(agents.router, prefix="/api/v1")
-    app.include_router(extractions.router, prefix="/api/v1")
     app.include_router(dashboard.router, prefix="/api/v1/dashboard")
-    app.include_router(overview.router, prefix="/api/v1/dashboard")
-    app.include_router(
-        access_requests.router,
-        prefix="/api/v1/dashboard/access-requests",
-    )
     app.include_router(public_leads.router, prefix="/api/v1/public")
     app.include_router(oauth.router)
     app.include_router(oauth.activation_router, prefix="/api/v1")

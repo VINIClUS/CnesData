@@ -253,7 +253,7 @@ def test_mesmo_digest_em_outro_tenant_nao_colide(database: _SQLiteBoundary) -> N
     ("field", "value"),
     [
         pytest.param("tenant_id", "", id="tenant-vazio"),
-        pytest.param("tenant_id", "not-a-uuid", id="tenant-invalido"),
+        pytest.param("tenant_id", "Not-A-Tenant", id="tenant-invalido"),
         pytest.param("agent_id", "", id="agent-vazio"),
         pytest.param("agent_id", "33333333333343338333333333333333", id="agent-nao-canonico"),
         pytest.param("machine_fingerprint", "", id="fingerprint-vazio"),
@@ -284,7 +284,7 @@ def test_create_rejeita_entrada_invalida_antes_de_abrir_conexao(
 @pytest.mark.parametrize(
     ("field", "value"),
     [
-        pytest.param("tenant_id", "not-a-uuid", id="tenant-invalido"),
+        pytest.param("tenant_id", "Not-A-Tenant", id="tenant-invalido"),
         pytest.param("agent_id", "", id="agent-vazio"),
         pytest.param("machine_fingerprint", "", id="fingerprint-vazio"),
         pytest.param("issued_at", _ISSUED.replace(tzinfo=None), id="issued-naive"),

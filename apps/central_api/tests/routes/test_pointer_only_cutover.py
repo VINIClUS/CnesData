@@ -1,4 +1,4 @@
-"""Cutover pointer-only: serving lê só o pointer current; rotas SQL legadas aposentadas."""
+"""Cutover pointer-only: serving lê só o pointer current, sem fallback a versão anterior."""
 
 from __future__ import annotations
 
@@ -7,15 +7,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
 from io import BytesIO
-from typing import TYPE_CHECKING, Any
-from uuid import uuid4
+from typing import TYPE_CHECKING
 
 import pytest
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from central_api.middleware import AuthenticatedUser
-from central_api.routes import overview, serving
+from central_api.routes import serving
 from central_api.routes.serving import ServingPrincipal
 from central_api.services.serving_access import LocalServingAccess
 from cnes_contracts.manifests.outputs import OutputManifest, RunManifest
@@ -39,20 +37,7 @@ DOCUMENT = "overview"
 NOW = datetime(2026, 7, 2, tzinfo=UTC)
 CATALOG_DATASETS = ("cnes", "sihd", "bpa", "sia")
 UNKNOWN_DATASETS = ("demo", "gold", "CNES", "cnes-v2")
-LEGACY_PATHS = (
-    "/api/v1/dashboard/overview",
-    "/api/v1/dashboard/faturamento/by-establishment",
-)
 RUN_DEPENDENCIES = build_source_catalog().for_pipeline("cnes").dependencies
-
-
-class RepoSpy:
-    def __init__(self) -> None:
-        self.calls: list[str] = []
-
-    def __getattr__(self, name: str) -> Any:
-        self.calls.append(name)
-        raise AssertionError(f"dashboard_repo.{name}")
 
 
 class RecordingAccess:
@@ -136,22 +121,13 @@ def _publish_command(publication: Publication) -> PublishDataset:
     )
 
 
-def build_app(access: RecordingAccess, store: ObjectStorePort, repo: RepoSpy) -> FastAPI:
+def build_app(access: RecordingAccess, store: ObjectStorePort) -> FastAPI:
     app = FastAPI()
-    app.state.dashboard_repo = repo
     app.include_router(serving.router)
-    app.include_router(overview.router, prefix="/api/v1/dashboard")
     principal = ServingPrincipal(tenant_id=TENANT, user_id=USER)
     app.dependency_overrides[serving.get_serving_principal] = lambda: principal
     app.dependency_overrides[serving.get_serving_access] = lambda: access
     app.dependency_overrides[serving.get_serving_object_store] = lambda: store
-
-    @app.middleware("http")
-    async def authenticated(request: Request, call_next):
-        request.state.user = AuthenticatedUser(
-            user_id=uuid4(), email="g@m", display_name=None, role="gestor", tenant_ids=[TENANT],
-        )
-        return await call_next(request)
 
     return app
 
@@ -164,9 +140,8 @@ class Cutover:
             Membership(tenant_id=TENANT, user_id=USER, role="viewer", created_at=NOW)
         )
         self.store = FilesystemObjectStore(root / "objects")
-        self.repo = RepoSpy()
         self.access = RecordingAccess(LocalServingAccess(self.control_plane, self.store))
-        self.client = TestClient(build_app(self.access, self.store, self.repo))
+        self.client = TestClient(build_app(self.access, self.store))
 
     def publish(self, publication: Publication) -> None:
         _stage_objects(self.store, publication)
@@ -197,7 +172,6 @@ def test_serving_entrega_somente_o_run_do_pointer_current(cutover: Cutover, data
     assert response.status_code == 200
     assert response.json() == {"dataset": dataset, "run_id": current}
     assert response.headers["X-Dataset-Version"] == current
-    assert cutover.repo.calls == []
 
 
 @pytest.mark.parametrize("omit", ["serving_object", "run_manifest"])
@@ -215,18 +189,6 @@ def test_conteudo_ativo_ausente_retorna_503_sem_cair_na_versao_anterior(
     assert response.status_code == 503
     assert response.json() == {"detail": "active_serving_unavailable"}
     assert "X-Dataset-Version" not in response.headers
-    assert cutover.repo.calls == []
-
-
-@pytest.mark.parametrize("path", LEGACY_PATHS)
-def test_rotas_legadas_retornam_410_sem_tocar_o_repositorio_sql(
-    cutover: Cutover, path: str
-) -> None:
-    response = cutover.client.get(path, headers={"X-Tenant-Id": TENANT})
-
-    assert response.status_code == 410
-    assert response.json() == {"detail": "legacy_route_retired"}
-    assert cutover.repo.calls == []
 
 
 @pytest.mark.parametrize("dataset", UNKNOWN_DATASETS)
@@ -240,4 +202,3 @@ def test_dataset_fora_do_catalogo_retorna_404_mesmo_com_pointer_publicado(
     assert response.status_code == 404
     assert response.json() == {"detail": "dataset_unknown"}
     assert cutover.access.requests == []
-    assert cutover.repo.calls == []

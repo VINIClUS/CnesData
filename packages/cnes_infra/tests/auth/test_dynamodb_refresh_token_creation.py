@@ -200,7 +200,7 @@ def test_entrada_invalida_precede_fabrica_e_sdk(dynamodb_case: tuple[Any, Any]) 
         return TOKEN
 
     with pytest.raises(RefreshTokenInvalid):
-        fresh_store(boundary, secret).create(token_input(tenant_id="bad"))
+        fresh_store(boundary, secret).create(token_input(tenant_id="Bad"))
     assert calls == 0
     assert requests_for(boundary, "transact_write_items") == []
 

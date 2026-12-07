@@ -31,10 +31,6 @@ CHECKOUT_BODY = {
 def _make_app():
     with (
         patch("central_api.app.init_telemetry"),
-        patch("central_api.deps.install_rls_listener"),
-        patch("central_api.deps.instrument_engine"),
-        patch("central_api.deps.install_query_counter"),
-        patch("central_api.deps.create_engine"),
     ):
         from central_api.app import create_app
         return create_app()
@@ -266,27 +262,6 @@ def test_create_aws_clients_mantem_assinatura() -> None:
     ]
 
 
-def test_legado_billing_responde_503_nao_configurado(monkeypatch) -> None:
-    from fastapi.testclient import TestClient
-
-    monkeypatch.delenv("PROFILE", raising=False)
-    monkeypatch.setenv("DB_URL", "postgresql+psycopg://u:p@localhost/x")
-    with (
-        patch("central_api.deps.create_engine"),
-        patch("central_api.deps.install_rls_listener"),
-        patch("central_api.deps.instrument_engine"),
-        patch("central_api.deps.install_query_counter"),
-        TestClient(_make_app()) as client,
-    ):
-        status = client.get("/api/v1/billing/status?billing_account_id=x")
-        webhook = client.post("/api/v1/billing/webhooks/stripe", content=b"{}")
-
-    assert (status.status_code, status.json()) == (503, {"detail": "billing_not_configured"})
-    assert (webhook.status_code, webhook.json()) == (
-        503, {"detail": "billing_not_configured"},
-    )
-
-
 def test_install_billing_local_disabled_nao_toca_secrets_manager(monkeypatch) -> None:
     from central_api import billing_deps
     from central_api.routes import billing, stripe_webhook
@@ -320,6 +295,8 @@ def test_build_local_state_usa_mesma_session_no_runtime_e_no_billing(
         patch("central_api.deps.install_billing") as install,
         patch("central_api.deps._install_local_auth_and_serving"),
         patch("central_api.deps._install_edge_overrides"),
+        patch("central_api.deps.local_agent_stores"),
+        patch("central_api.deps.install_agent_auth"),
     ):
         deps._build_local_state(_make_app())
 
@@ -367,7 +344,7 @@ def _signed_event(event_id: str) -> tuple[bytes, str]:
     return payload, f"t={timestamp},v1={digest}"
 
 
-def test_aws_stripe_nao_habilita_rota_admin_raw_jobs_sem_control_plane(monkeypatch) -> None:
+def test_aws_stripe_compoe_rota_admin_raw_jobs_com_control_plane_do_runtime(monkeypatch) -> None:
     from cnes_infra import config
 
     monkeypatch.setattr(config, "ADMIN_TOKEN", ADMIN_TOKEN, raising=False)
@@ -378,10 +355,8 @@ def test_aws_stripe_nao_habilita_rota_admin_raw_jobs_sem_control_plane(monkeypat
             headers={**_bearer(), "X-Admin-Token": ADMIN_TOKEN, "Idempotency-Key": KEY},
         )
 
-    assert (response.status_code, response.json()) == (
-        503, {"detail": "control_plane_not_configured"},
-    )
-    built.return_value.control_plane.assert_not_called()
+    assert response.status_code == 201, response.text
+    assert built.return_value.control_plane.method_calls
 
 
 def test_aws_stripe_status_alcanca_projecao_com_catalogo_e_projecao_compostos(

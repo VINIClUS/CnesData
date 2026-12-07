@@ -104,7 +104,7 @@ def test_create_invalido_de_cada_campo_nao_faz_io(
     boundary, _ = dynamodb_case
     invalid: dict[str, Any] = {
         "agent_id": "bad",
-        "tenant_id": "bad",
+        "tenant_id": "Bad",
         "machine_fingerprint": object(),
         "issued_at": "bad",
         "expires_at": "bad",
@@ -144,7 +144,7 @@ def test_import_classifica_digest_e_limite_de_storage(
 @pytest.mark.parametrize(
     ("token", "context"),
     [
-        (TOKEN, RefreshTokenContext("bad", NOW)),
+        (TOKEN, RefreshTokenContext("Bad", NOW)),
         (TOKEN, RefreshTokenContext(TENANT, NOW.replace(tzinfo=None))),
     ],
 )

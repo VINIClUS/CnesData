@@ -131,7 +131,6 @@ def aws(monkeypatch: pytest.MonkeyPatch) -> Iterator[AwsBoundary]:
         "AWS_ACCESS_KEY_ID": "testing",
         "AWS_SECRET_ACCESS_KEY": "testing",
         "AWS_EC2_METADATA_DISABLED": "true",
-        "DB_URL": "sqlite+pysqlite:///:memory:",
     }
     with patch.dict("os.environ", env, clear=True), mock_aws():
         boundary = AwsBoundary(boto3.Session(), values)
@@ -423,11 +422,7 @@ def test_lifespan_aws_atende_sem_audit_e_fecha_oidc(
     caplog: Any,
 ) -> None:
     app = observed_app(scheduler)
-    with (
-        patch.object(deps, "get_engine", side_effect=AssertionError("postgres=forbidden")),
-        patch.object(deps, "create_engine", side_effect=AssertionError("postgres=forbidden")),
-        TestClient(app) as client,
-    ):
+    with TestClient(app) as client:
         assert client.portal is not None
         client.portal.call(scheduler.barrier)
         _check_routes(client, oidc)

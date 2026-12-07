@@ -20,8 +20,8 @@ importam classes concretas diretamente (exceto factories no bootstrap).
   `dashboard`. Versions numeradas `001_*` a `019_*` (latest
   `019_marketing_leads.py`)
 - **Telemetry:** init OTel (opcional — pragmas no cover se SDK não instalado)
-- **Config:** `_exigir`, `_exigir_inteiro`, `_sanitizar_db_url`,
-  lazy lookups com `@lru_cache` (ex.: `DB_PASSWORD`, `FIREBIRD_DLL`)
+- **Config:** `_exigir`, `_exigir_inteiro`, lazy lookups com `@lru_cache`
+  (ex.: `DB_PASSWORD`, `FIREBIRD_DLL`); `DB_URL` é opcional (só o Alembic legado lê)
 
 ## Conventions
 
@@ -86,7 +86,7 @@ importam classes concretas diretamente (exceto factories no bootstrap).
   `alembic.ini` em `packages/cnes_infra/`). CLI precisa rodar a partir de
   `packages/cnes_infra/`.
 - **`_LAZY_ATTRS` com `@lru_cache`:** `_firebird_db_path`,
-  `_firebird_db_password`, `_firebird_dll`, `_gcp_project_id`. Testes que
+  `_firebird_db_password`, `_firebird_dll`. Testes que
   mudam env precisam chamar `.cache_clear()` antes do access.
 - **`load_dotenv(override=False)`** no topo de `config.py` repopula env a
   partir de `.env` em IMPORT time. Se `monkeypatch.delenv` rodar antes do

@@ -360,7 +360,7 @@ def test_deps_aws_instala_verificador_oidc_do_issuer_configurado(
     )
 
 
-def test_deps_aws_health_nao_exige_identidade_nem_postgres(
+def test_deps_aws_health_nao_exige_identidade(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _set_env(monkeypatch, _aws_values())
@@ -368,8 +368,6 @@ def test_deps_aws_health_nao_exige_identidade_nem_postgres(
 
     with (
         patch("central_api.deps.build_runtime", return_value=_aws_components()),
-        patch("central_api.deps.get_engine") as get_engine,
-        patch("central_api.deps.create_engine") as create_engine,
         TestClient(app) as client,
     ):
         response = client.get(
@@ -378,8 +376,6 @@ def test_deps_aws_health_nao_exige_identidade_nem_postgres(
 
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
-    get_engine.assert_not_called()
-    create_engine.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -415,26 +411,5 @@ def test_deps_aws_falha_fechado_com_backend_raw_legado(
         with pytest.raises(AwsRuntimeConfigurationError, match="raw_backend=forbidden"):
             with TestClient(app):
                 pass
-
-    build.assert_not_called()
-
-
-def test_raw_backend_aws_preservado_fora_do_perfil_aws(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv("PROFILE", raising=False)
-    monkeypatch.setenv("RAW_BACKEND", "aws")
-    raw = (Mock(name="control"), Mock(name="upload"), Mock(name="ingestion"))
-    app = _make_app()
-
-    with (
-        patch("central_api.raw_aws_runtime.RawAWSConfig.from_env"),
-        patch("central_api.raw_aws_runtime.build_raw_aws_runtime", return_value=raw),
-        patch("central_api.deps.build_runtime") as build,
-        TestClient(app),
-    ):
-        assert app.state.raw_ingestion is raw[2]
-        assert app.state.control_plane is raw[0]
-        assert not hasattr(app.state, "oidc_verifier")
 
     build.assert_not_called()

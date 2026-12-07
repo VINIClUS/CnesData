@@ -1,9 +1,11 @@
 """OAuth routes — device flow na raiz (`router`) + ativação versionada (`activation_router`)."""
+import logging
+from typing import Protocol
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
-from central_api.deps import require_auth
-from central_api.middleware import AuthenticatedUser
 from central_api.ratelimit import limiter
 from cnes_domain.tenant import set_tenant_id
 from cnes_infra.auth import (
@@ -12,6 +14,8 @@ from cnes_infra.auth import (
     TokenResponse,
 )
 from cnes_infra.auth.errors import OAuthError
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["oauth"])
 activation_router = APIRouter(tags=["oauth"])
@@ -27,6 +31,15 @@ class ActivateConfirmRequest(BaseModel):
 class ActivateConfirmResponse(BaseModel):
     status: str
     expires_in_seconds: int
+
+
+class ActivationGate(Protocol):
+    def __call__(self, request: Request, tenant_id: str) -> str: ...
+
+
+def get_activation_gate() -> ActivationGate:
+    """Raises: HTTPException 401 até o perfil compor o principal de ativação."""
+    raise HTTPException(status_code=401, detail="auth_required")
 
 
 @router.post("/oauth/device_authorization", response_model=DeviceAuthorizationResponse)
@@ -89,18 +102,13 @@ async def token(
 async def activate_confirm(
     body: ActivateConfirmRequest,
     request: Request,
-    user: AuthenticatedUser = Depends(require_auth),
+    gate: ActivationGate = Depends(get_activation_gate),
 ) -> ActivateConfirmResponse:
-    if body.tenant_id not in user.tenant_ids:
-        raise HTTPException(status_code=403, detail="tenant_not_allowed")
+    subject = await run_in_threadpool(gate, request, body.tenant_id)
     set_tenant_id(body.tenant_id)
     store = request.app.state.device_code_store
     ok = await store.redeem_user_code(body.user_code, tenant_id=body.tenant_id)
     if not ok:
         raise HTTPException(status_code=400, detail="invalid_or_expired_user_code")
-    repo = request.app.state.dashboard_repo
-    repo.log_action(
-        user_id=user.user_id, tenant_id=body.tenant_id, action="activate_agent",
-        metadata={"user_code": body.user_code},
-    )
+    logger.info("activation_confirmed tenant_id=%s subject=%s", body.tenant_id, subject)
     return ActivateConfirmResponse(status="approved", expires_in_seconds=300)
