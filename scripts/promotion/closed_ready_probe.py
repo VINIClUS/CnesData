@@ -30,6 +30,7 @@ POLL_SECONDS: Final = 5
 API_ATTEMPTS: Final = 3
 API_RETRY_SECONDS: Final = 2
 API_TIMEOUT_SECONDS: Final = 20
+ARCHIVE_404_DELAYS: Final = (2, 4, 8, 15, 30)
 ASSUMED_RATE_LIMIT: Final = 5000
 PROBE_ARTIFACT_READS_PER_POLL: Final = 1
 PROBE_JOBS_READS_PER_MINUTE: Final = 1
@@ -217,6 +218,10 @@ class _Transient(Exception):
     pass
 
 
+class _Missing(Exception):
+    pass
+
+
 def _listing(body: bytes, key: str) -> list[dict[str, Any]]:
     try:
         value = json.loads(body)[key]
@@ -274,6 +279,8 @@ class HttpApi:
             return self._download(error.headers.get("Location", ""))
         if error.code >= 500:
             raise _Transient
+        if error.code == 404:
+            raise _Missing
         raise ValueError("closed_ready_probe=api")
 
     def _download(self, url: str) -> bytes:
@@ -300,6 +307,10 @@ class HttpApi:
                 if attempt + 1 < API_ATTEMPTS:
                     self._transport.sleep(API_RETRY_SECONDS)
                 continue
+            except _Missing:
+                if key is None and not conditional:
+                    raise
+                raise ValueError("closed_ready_probe=api") from None
             if conditional and etag:
                 self._cache[path] = (etag, body)
             return value
@@ -314,7 +325,15 @@ class HttpApi:
         return self._get(path, conditional=True, key="jobs")
 
     def archive(self, artifact_id: int) -> bytes:
-        return self._get(f"{self._base}/artifacts/{artifact_id}/zip", conditional=False)
+        """O zip recém-listado pode responder 404 por alguns segundos; só isso é repetido."""
+        for delay in (*ARCHIVE_404_DELAYS, None):
+            try:
+                return self._get(f"{self._base}/artifacts/{artifact_id}/zip", conditional=False)
+            except _Missing:
+                if delay is None:
+                    raise ValueError("closed_ready_probe=api") from None
+            self._transport.sleep(delay)
+        raise ValueError("closed_ready_probe=api")
 
 
 def _exit_line(api: Any) -> str:
