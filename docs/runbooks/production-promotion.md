@@ -55,6 +55,13 @@ existentes e contra a Task 12 do plano de entrega e operações de 2026-08-31, e
      payloads dos produtores (cerca de 155 s no S34 e no S35) e roda o plano. Com a phase-b de
      360 s, o S35 (run 48038723014) foi recusado no limite exato; a governança passou a phase-b
      para 420 s (unit 120, final 60, soma 1830).
+   - No host, cada comando do `host_gate.py --host` tem teto fixo de 20 s. No S37 (run
+     48116872716), o `docker compose pull api` da imagem nova passou do teto: o pull ficou com
+     resultado desconhecido, a operação foi para `RECOVERY_REQUIRED` e o lease do host ficou
+     `HELD`, recusando todo `host-gate` seguinte. Antes do passo 22, baixe como root no host a
+     imagem da API pelo digest da binding (`docker pull <imagem>@sha256:...`), para o pull do
+     gate só conferir o manifesto. Um lease `HELD` só sai pela recuperação revisada como root
+     (`HostLease.recover_stale`), com prova de que o Caddyfile não mudou e o processo dono acabou.
 4. Phase C, recovery e depois audit, com reabertura (#474): [recovery-drill.md](recovery-drill.md).
 5. Smoke de produção (#476) e, se preciso, rollback (#475): [rollback.md](rollback.md).
 
