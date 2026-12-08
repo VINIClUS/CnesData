@@ -1,6 +1,10 @@
-"""Sonda closed-ready: o zip recém-listado que responde 404 é relido; outras leituras seguem falhando fechado."""
+"""Sonda closed-ready: o zip recém-listado com 404 é relido; o resto falha fechado."""
+
+from __future__ import annotations
+
 import io
 import urllib.error
+from typing import ClassVar
 
 import pytest
 
@@ -8,32 +12,39 @@ from scripts.promotion.closed_ready_probe import HttpApi, Target, Transport
 
 
 class Response:
-    headers: dict[str, str] = {}
+    headers: ClassVar[dict[str, str]] = {}
 
-    def __enter__(self):
+    def __enter__(self) -> Response:
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, *exc: object) -> bool:
         return False
 
-    def read(self):
+    def read(self) -> bytes:
         return b"zip"
 
 
-class Opener:
-    def __init__(self, misses):
-        self.steps = [urllib.error.HTTPError("https://x", 404, "x", {}, io.BytesIO(b"")) for _ in range(misses)] + [Response()]
+def _missing() -> urllib.error.HTTPError:
+    return urllib.error.HTTPError("https://x", 404, "x", {}, io.BytesIO(b""))  # type: ignore[arg-type]
 
-    def open(self, request, timeout=None):
+
+class Opener:
+    steps: list[object]
+
+    def __init__(self, misses: int) -> None:
+        self.steps = [*(_missing() for _ in range(misses)), Response()]
+
+    def open(self, request: object, timeout: float | None = None) -> object:
         step = self.steps.pop(0)
         if isinstance(step, BaseException):
             raise step
         return step
 
 
-def _api(misses, slept):
+def _api(misses: int, slept: list[float]) -> HttpApi:
     transport = Transport(opener=Opener(misses), sleep=slept.append)
-    return HttpApi("VINIClUS/CnesData", Target(1, 1, "application / execute"), "synthetic", transport)
+    target = Target(1, 1, "application / execute")
+    return HttpApi("VINIClUS/CnesData", target, "synthetic", transport)
 
 
 def test_sonda_repete_404_do_zip_recem_listado() -> None:
