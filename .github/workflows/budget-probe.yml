@@ -1,0 +1,16 @@
+name: budget-probe
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ler o balde de rate limit do GITHUB_TOKEN do repositório
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api rate_limit --jq '.resources.core | "github_budget used=\(.used) remaining=\(.remaining) reset=\(.reset)"'
