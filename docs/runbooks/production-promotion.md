@@ -39,6 +39,11 @@ existentes e contra a Task 12 do plano de entrega e operações de 2026-08-31, e
    [infrastructure-plan.md](infrastructure-plan.md#publicador-estático-473).
    - O close do fence pelo ABI2 é o `close-drain` (`scripts/promotion/promote_close.py`):
      `promotion_id` = `owner_sha256`, vetor de chamadas em `close_drain_call_vector.json`.
+   - O secret de repositório `CNESDATA_HOST_GOVERNANCE` é lido quando o run entra na fila, não
+     quando o job `host-gate` começa. Grave o secret e o handoff do host antes do dispatch do
+     `promote-production.yml`; o `host_gate.py` liga a governança ao run vivo (`live_caller`),
+     então `run_id`/`run_attempt` do documento são só marcadores. Gravado depois do dispatch, o
+     job lê o documento anterior e recusa com `Producer pin` (run 47982531796).
 4. Phase C, recovery e depois audit, com reabertura (#474): [recovery-drill.md](recovery-drill.md).
 5. Smoke de produção (#476) e, se preciso, rollback (#475): [rollback.md](rollback.md).
 
