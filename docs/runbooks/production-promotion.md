@@ -44,6 +44,11 @@ existentes e contra a Task 12 do plano de entrega e operações de 2026-08-31, e
      `promote-production.yml`; o `host_gate.py` liga a governança ao run vivo (`live_caller`),
      então `run_id`/`run_attempt` do documento são só marcadores. Gravado depois do dispatch, o
      job lê o documento anterior e recusa com `Producer pin` (run 47982531796).
+   - Cada estágio só admite a mudança de infraestrutura se `agora + 90 + 37 < deadline`
+     (timeout da operação mais a margem de publicação). Antes dela, o job de deploy espera os
+     payloads dos produtores (cerca de 155 s no S34 e no S35) e roda o plano. Com a phase-b de
+     360 s, o S35 (run 48038723014) foi recusado no limite exato; a governança passou a phase-b
+     para 420 s (unit 120, final 60, soma 1830).
 4. Phase C, recovery e depois audit, com reabertura (#474): [recovery-drill.md](recovery-drill.md).
 5. Smoke de produção (#476) e, se preciso, rollback (#475): [rollback.md](rollback.md).
 
