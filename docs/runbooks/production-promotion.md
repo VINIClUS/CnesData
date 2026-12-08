@@ -62,6 +62,12 @@ existentes e contra a Task 12 do plano de entrega e operações de 2026-08-31, e
      imagem da API pelo digest da binding (`docker pull <imagem>@sha256:...`), para o pull do
      gate só conferir o manifesto. Um lease `HELD` só sai pela recuperação revisada como root
      (`HostLease.recover_stale`), com prova de que o Caddyfile não mudou e o processo dono acabou.
+   - A API candidata só sobe com credencial AWS com mais de 960 s de vida
+     (`credentials_json=expiration_window`). No S38 (run 48152032500) o arquivo publicado no host
+     tinha vencido em 2026-11-17: o `personal-platform-credential-reload.timer` está instalado
+     mas desligado. Rode `personal-platform-credential-reload.service` uma vez logo antes do
+     dispatch do passo 22, com o timer ainda desligado para ele não segurar o lease do host no
+     meio do deploy, e ligue o timer assim que o passo 22 terminar com sucesso.
 4. Phase C, recovery e depois audit, com reabertura (#474): [recovery-drill.md](recovery-drill.md).
 5. Smoke de produção (#476) e, se preciso, rollback (#475): [rollback.md](rollback.md).
 
