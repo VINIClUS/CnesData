@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 # infra-ansible 758e4b5b (X10 mergeado) tools/cnesdata_delivery/{lifecycle_contract,host_gate}.py.
-IA_PIN = "79a2bc884153eabdb5135d4d6fd44f1483015a46"
+IA_PIN = "ae70896e276a4bc4c3e208a241c701f04b696bbc"
 IA_MIRRORED_SOURCES = {
     "tools/cnesdata_delivery/lifecycle_contract.py": (
         "1d64734abe0656648489f2b277d60fd67ef71bca0d001817e77a935dae20a9af"
