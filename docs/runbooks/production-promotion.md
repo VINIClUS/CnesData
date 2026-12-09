@@ -68,6 +68,18 @@ existentes e contra a Task 12 do plano de entrega e operações de 2026-08-31, e
      mas desligado. Rode `personal-platform-credential-reload.service` uma vez logo antes do
      dispatch do passo 22, com o timer ainda desligado para ele não segurar o lease do host no
      meio do deploy, e ligue o timer assim que o passo 22 terminar com sucesso.
+   - Um passo 22 cancelado depois do `host-gate` deixa o lease do host `RELEASED` com dono o run
+     cancelado. O `host_gate.py` exige que esse run tenha concluído `success` (`producer
+     success`), então o reload de credencial e o `host-gate` seguinte recusam (S42, S43). Saída:
+     `HostLease.recover_stale` revisado como root; depois dele, o `previous_accepted_sha256` da
+     governança do host é o checkpoint do run cancelado, não null, e a porta candidata vem de uma
+     leitura nova do host (o slot vivo pode ter trocado).
+   - O mesmo cancelamento deixa o estático publicado. A inventory seguinte sai `PLANNED` com
+     `upload_order` vazio; desde o #656 o `static_plan` usa `upload_order` ∪ `already_published`
+     como `candidate_keys`.
+   - Uma resposta da API do GitHub sem os cabeçalhos `x-ratelimit-*` derruba o `stage_wait` com
+     `github=rate_limit value=na` (S44, run 48352272958, job do produtor de audit). É transitório:
+     recupere o estado e repita o ciclo.
 4. Phase C, recovery e depois audit, com reabertura (#474): [recovery-drill.md](recovery-drill.md).
 5. Smoke de produção (#476) e, se preciso, rollback (#475): [rollback.md](rollback.md).
 
