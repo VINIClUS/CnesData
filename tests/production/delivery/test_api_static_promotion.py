@@ -11,6 +11,7 @@ import pytest
 
 from scripts.promotion import promote_api
 from scripts.promotion._api_static_handoff import HOST_GATE_SHA
+from scripts.promotion._api_static_records import canonical
 from scripts.promotion.build_host_archive import (
     HostRelease,
     build_archive,
@@ -256,15 +257,27 @@ def test_static_plan_espelha_campos_do_iam_498() -> None:
         promote_api.static_plan(inventory, "arn:aws:cloudfront::1:distribution/x")
 
 
-def test_static_plan_recusa_release_ja_publicada() -> None:
+def test_static_plan_de_release_ja_publicada_lista_as_chaves_publicadas() -> None:
     port = FakeStaticPort()
     files = release_files()
     seeded = [(key, port.seed(key, body, NOW - timedelta(days=30)))
               for key, body in sorted(files.items())]
     inputs = _inventory_inputs(files, **{"static-baseline": baseline(seeded, None)})
     _, context = _run(port, "inventory", inputs)
+    inventory = context.observed[0][1]
+    record = json.loads(inventory)
+    assert (record["outcome"], record["upload_order"]) == ("PLANNED", [])
+    plan = json.loads(promote_api.static_plan(inventory, ARN))
+    assert plan["candidate_keys"] == sorted(files) == sorted(record["already_published"])
+    assert plan["inventory_sha256"] == sha(inventory)
+
+
+def test_static_plan_recusa_inventory_sem_chave_alguma() -> None:
+    inventory, _ = _planned(FakeStaticPort(), _inventory_inputs(release_files()))
+    record = json.loads(inventory)
+    record["upload_order"], record["already_published"] = [], []
     with pytest.raises(PublicationError, match="static_plan=candidate_keys"):
-        promote_api.static_plan(context.observed[0][1], ARN)
+        promote_api.static_plan(canonical(record), ARN)
 
 
 def test_static_plan_recusa_par_de_rollback_incompleto() -> None:
