@@ -75,7 +75,7 @@ def test_record_do_modo_sai_das_fontes_autenticadas_do_estagio(
     assert record["stage_deadline"] == "2026-11-13T12:07:00Z"
     assert record["canary_deadline"] == "2026-11-13T12:07:00Z"
     assert record["expires_at"] == record["canary_deadline"]
-    wrapper = json.loads(fx.mode_input())["context_manifest"]
+    wrapper = json.loads(fx.mode_input())["mode_canary"]["context_manifest"]
     assert record["context_manifest_sha256"] == wrapper["sha256"]
 
 
@@ -148,6 +148,16 @@ def test_record_recusa_binding_divergente(
         monkeypatch: pytest.MonkeyPatch, caso: str, changes: dict[str, bytes]) -> None:
     with pytest.raises(ValueError, match=r"^mode=record_binding$"):
         fx.execute(monkeypatch, "unit-record", fx.record_inputs("unit", **changes))
+
+
+@pytest.mark.parametrize("caso", ["sem-envelope", "chave-extra"])
+def test_record_recusa_mode_input_fora_do_envelope_do_ia(
+        monkeypatch: pytest.MonkeyPatch, caso: str) -> None:
+    inner = json.loads(fx.mode_input())["mode_canary"]
+    body = inner if caso == "sem-envelope" else {"mode_canary": inner, "extra": 1}
+    inputs = fx.record_inputs("unit", **{"mode-input": fx.canonical(body)})
+    with pytest.raises(ValueError, match="mode_canary"):
+        fx.execute(monkeypatch, "unit-record", inputs)
 
 
 def test_record_recusa_manifest_de_outro_owner(monkeypatch: pytest.MonkeyPatch) -> None:

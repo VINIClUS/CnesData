@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Final, cast
 
 from scripts.promotion._adapter_abi import close_drain_document, document, stage_deadline
 from scripts.promotion._api_static_records import canonical, sha
-from scripts.promotion.mode_canary_contract import _OWNER_FIELDS, record_bytes
+from scripts.promotion.mode_canary_contract import _OWNER_FIELDS, ContractError, record_bytes
 from scripts.promotion.mode_canary_seed import SEED_SCHEMA
 from scripts.promotion.prepare_mode_canary import check_mode_canary_input
 from scripts.promotion.promote_close import _COMMON, _activation, bound_to_owner
@@ -83,10 +83,16 @@ def _mode_record(mode: str, request: Mapping[str, Any], inputs: Mapping[str, byt
                       "audit_event_ids": event_ids})
 
 
+def _mode_canary(envelope: Any) -> Node:
+    if type(envelope) is not dict or set(cast("Node", envelope)) != {"mode_canary"}:
+        raise ContractError("reason=invalid field=mode_canary")
+    return cast("Node", cast("Node", envelope)["mode_canary"])
+
+
 def _sources(request: Mapping[str, Any], inputs: Mapping[str, bytes]) -> _Sources:
     activation, account = _activation(inputs["activation"], request)
     close = close_drain_document(inputs["close-drain"], "mode", request["stage"]["windows"])
-    value = cast("Node", document(inputs["mode-input"], "mode-input"))
+    value = _mode_canary(document(inputs["mode-input"], "mode-input"))
     manifest = check_mode_canary_input(value)
     return _Sources(request["owner"]["owner_sha256"], activation, account, close, manifest,
                     value["resources"])

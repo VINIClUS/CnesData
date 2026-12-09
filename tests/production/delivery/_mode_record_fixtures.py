@@ -100,7 +100,8 @@ def mode_input(owner: dict[str, Any] = OWNER, scope: dict[str, Any] | None = Non
     text = canonical(fields).decode()
     wrapper = parse_context_manifest({"canonical_utf8": text, "sha256": sha(text.encode())})
     principal = f"arn:aws:iam::{ACCOUNT}:role/cnesdata-prod-application"
-    return canonical(mode_canary_input(wrapper, values, principal, "2026-11-13T14:00:00Z"))
+    return canonical({"mode_canary": mode_canary_input(wrapper, values, principal,
+                                                       "2026-11-13T14:00:00Z")})
 
 
 def record_inputs(mode: str, **changes: bytes) -> dict[str, bytes]:
