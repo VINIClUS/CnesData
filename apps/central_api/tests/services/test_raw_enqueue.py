@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, cast
 
@@ -6,22 +8,29 @@ import pytest
 from central_api.services.raw_enqueue import RawEnqueueRequest, RawEnqueueService
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.errors import Conflict
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
+from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from cnes_domain.control_plane.entities import Job
+    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
 NOW = datetime(2026, 9, 26, tzinfo=UTC)
 
 
-def _service(tmp_path):
-    control = SQLiteControlPlane(tmp_path / "raw.db", lambda: NOW)
-    control.initialize()
-    return control, RawEnqueueService(control, lambda: NOW)
+@pytest.fixture
+def control() -> Iterator[DynamoDBControlPlane]:
+    with open_dynamodb_plane(lambda: NOW) as plane:
+        yield plane
 
 
-def test_cria_dez_pares_raw_e_replay_idempotente(tmp_path) -> None:
-    control, service = _service(tmp_path)
+def _service(control: DynamoDBControlPlane) -> RawEnqueueService:
+    return RawEnqueueService(control, lambda: NOW)
+
+
+def test_cria_dez_pares_raw_e_replay_idempotente(control) -> None:
+    service = _service(control)
     request = RawEnqueueRequest(
         tenant_id="354130", agent_id="agent-1", competencia="2026-09",
     )
@@ -48,8 +57,8 @@ def test_cria_dez_pares_raw_e_replay_idempotente(tmp_path) -> None:
     )
 
 
-def test_replay_completa_criacao_interrompida(tmp_path) -> None:
-    control, service = _service(tmp_path)
+def test_replay_completa_criacao_interrompida(control) -> None:
+    service = _service(control)
     request = RawEnqueueRequest(tenant_id="354130", agent_id="agent-1", competencia="2026-09")
     original = control.create_job
     calls = 0
@@ -69,8 +78,8 @@ def test_replay_completa_criacao_interrompida(tmp_path) -> None:
     assert len(service.enqueue(request, "same-key")) == 10
 
 
-def test_mesma_chave_com_pedido_diferente_rejeitada(tmp_path) -> None:
-    _, service = _service(tmp_path)
+def test_mesma_chave_com_pedido_diferente_rejeitada(control) -> None:
+    service = _service(control)
     request = RawEnqueueRequest(tenant_id="354130", agent_id="agent-1", competencia="2026-09")
     service.enqueue(request, "same-key")
 

@@ -20,13 +20,16 @@ from cnes_domain.control_plane.entities import ManifestRef, Run, RunDependency, 
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
 from cnes_domain.ports.object_store import ObjectStat
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
 from data_processor.orchestration.attempt_store import attempt_object_key, unit_attempt_prefix
 from data_processor.orchestration.publisher import DatasetPublisher, PublishRequest
+from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from contextlib import AbstractContextManager as ContextManager
     from typing import BinaryIO
+
+    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
 _TENANT = "354130"
 _RUN_ID = "run-a"
@@ -72,10 +75,9 @@ class _FakeObjectStore:
 
 
 @pytest.fixture
-def adapter(tmp_path) -> SQLiteControlPlane:
-    control_plane = SQLiteControlPlane(tmp_path / "cp.db", lambda: _NOW)
-    control_plane.initialize()
-    return control_plane
+def adapter() -> Iterator[DynamoDBControlPlane]:
+    with open_dynamodb_plane(lambda: _NOW) as control_plane:
+        yield control_plane
 
 
 @pytest.fixture
@@ -440,6 +442,6 @@ def test_conflito_de_cas_propaga_sem_reverter_pointer(adapter, store):
     with pytest.raises(Conflict) as excinfo:
         publisher.publish(_request(run_b, (unit_b,)))
 
-    assert excinfo.value.code is ControlPlaneErrorCode.POINTER_CAS
+    assert excinfo.value.code is ControlPlaneErrorCode.POINTER_VERSION_CONFLICT
     pointer = adapter.get_dataset_pointer(_TENANT, "gold")
     assert pointer.version_id == winner.version.version_id == _RUN_ID

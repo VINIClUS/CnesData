@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import tempfile
 from datetime import timedelta
 from io import BytesIO
 from pathlib import Path
@@ -33,7 +32,6 @@ from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import decode_model
 from cnes_infra.control_plane.dynamodb_keys import item_key, unit_key
 from cnes_infra.executor.step_functions_probe import StepFunctionsExecutionProbe
-from cnes_infra.object_store.filesystem import FilesystemObjectStore
 from data_processor.orchestration.unit_worker import UnitWorker, UnitWorkerDependencies
 from packages.cnes_infra.tests.aws.mode_canary_native import (
     MACHINE,
@@ -41,6 +39,7 @@ from packages.cnes_infra.tests.aws.mode_canary_native import (
     Recorder,
     native_start,
 )
+from scripts.memory_object_store import InMemoryObjectStore
 from scripts.promotion.mode_canary import execute_mode_canary
 from tests.production.delivery import test_mode_canary_dispatch_contract as dispatch_contract
 from tests.production.delivery.test_mode_canary import _Context, _record
@@ -110,12 +109,12 @@ def _processor(unit: RunUnit, store: Any) -> tuple[OutputManifest, ...]:
         object_sha256=digest, row_count=1, created_at=dispatch_contract.CLOCKS["producao"][0]),)
 
 
-def _commit_units(client: Any, result: dict[str, Any], root: Path) -> list[Any]:
+def _commit_units(client: Any, result: dict[str, Any]) -> list[Any]:
     now = dispatch_contract.CLOCKS["producao"][0] + timedelta(seconds=30)
     recorder = Recorder(client)
     plane = DynamoDBControlPlane(cast("Any", recorder), dispatch_contract.TABLE, lambda: now)
     worker = UnitWorker(UnitWorkerDependencies(cast("Any", _Steps(plane, recorder)),
-                                               FilesystemObjectStore(root), _processor,
+                                               InMemoryObjectStore(), _processor,
                                                lambda: now))
     for unit_id in result["unit_ids"]:
         worker.execute(ClaimRunUnit(
@@ -129,7 +128,7 @@ def _commit_units(client: Any, result: dict[str, Any], root: Path) -> list[Any]:
 
 def _product() -> tuple[dict[str, Any], list[Any], list[Any]]:
     now = dispatch_contract.CLOCKS["producao"][0]
-    with mock_aws(), tempfile.TemporaryDirectory() as root:
+    with mock_aws():
         client: Any = boto3.client("dynamodb", region_name="us-east-1")
         dispatch_contract.dyn._create_table(dispatch_contract._Named(client))
         dispatch_contract._seeded(client, now)
@@ -139,7 +138,7 @@ def _product() -> tuple[dict[str, Any], list[Any], list[Any]]:
         result = native_start(client, dispatch_contract.TABLE, NativeCase(
             dispatch_contract.TENANT, dispatch_contract.RUN, now, _PRODUCTION_LEASE_SECONDS,
             dispatch_contract.OWNER))["result"]
-        reads = _commit_units(client, result, Path(root))
+        reads = _commit_units(client, result)
         items = [client.get_item(TableName=dispatch_contract.TABLE, Key=item_key(*unit_key(
             dispatch_contract.TENANT, dispatch_contract.RUN, unit_id)),
                                  ConsistentRead=True)["Item"] for unit_id in result["unit_ids"]]

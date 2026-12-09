@@ -79,7 +79,6 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.environment_gate import PermitHolder
     from cnes_domain.ports.environment_gate import ExecutionObservation
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-    from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
     from data_processor.orchestration.coordinator import CoordinatorResult
 
 type _Pass = Callable[[], RunLaunchResult | CoordinatorResult]
@@ -119,7 +118,7 @@ def _throttled(dispatch_id: str) -> ExecutionObservation:
     raise ProcessorExecutionUnavailable("ThrottlingException")
 
 def _waiting_with_closed_fence(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, gate: DynamoDBControlPlane,
     clock: _MutableClock,
 ) -> None:
     adapter.put_run(_run(state=RunState.WAITING_INPUTS))
@@ -128,7 +127,7 @@ def _waiting_with_closed_fence(
     assert gate.close_promotion_fence(ClosePromotionFence(_ENVIRONMENT, "release-2", clock.now()))
 
 def _cancel_requested_with_claimed_unit(
-    adapter: SQLiteControlPlane, service: RunPlanningService, clock: _MutableClock,
+    adapter: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
 ) -> None:
     service.launch(_TENANT, _RUN_ID)
     adapter.claim_run_unit(_claim(_active(adapter), clock))
@@ -140,7 +139,7 @@ def _with_execution(service: RunPlanningService, **changes: Any) -> RunPlanningS
     return RunPlanningService(service._dependencies, execution, service._clock)
 
 def _ambiguous_launch(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     production: RunPlanningService,
 ) -> RunDispatch:
     _planned(adapter, store)
@@ -208,7 +207,7 @@ def _accepted_local_manifest() -> RawManifestRecord:
 
 
 def test_identidade_divergente_nao_adquire_o_permit(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService,
 ) -> None:
     _planned(adapter, store)
@@ -223,7 +222,7 @@ def test_identidade_divergente_nao_adquire_o_permit(
 
 
 def test_erro_ambiguo_na_reentrada_tardia_nao_libera(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
 ) -> None:
     production = _with_execution(service, dispatch_lease_seconds=3600)
@@ -247,7 +246,7 @@ def test_erro_ambiguo_na_reentrada_tardia_nao_libera(
 
 
 def test_reentrada_sem_bind_com_fence_fechado_nao_inicia_execucao_nova(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
 ) -> None:
     production = _with_execution(service, dispatch_lease_seconds=3600)
@@ -272,7 +271,7 @@ def test_reentrada_sem_bind_com_fence_fechado_nao_inicia_execucao_nova(
 
 
 def test_reentrada_sem_reconciliador_nativo_mantem_claim_sem_reenviar(
-    adapter: SQLiteControlPlane,
+    adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -295,7 +294,7 @@ def test_reentrada_sem_reconciliador_nativo_mantem_claim_sem_reenviar(
 
 
 def test_erro_de_probe_num_run_nao_deixa_os_seguintes_em_waiting_inputs(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     service: RunPlanningService, monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -323,7 +322,7 @@ def test_erro_de_probe_num_run_nao_deixa_os_seguintes_em_waiting_inputs(
 
 
 def test_reconcile_abre_a_passada_da_api_antes_de_listar_os_runs(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, service: RunPlanningService,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, service: RunPlanningService,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     recorder = _AdmissionRecorder()
@@ -343,7 +342,7 @@ def test_reconcile_abre_a_passada_da_api_antes_de_listar_os_runs(
 
 
 def test_recover_libera_o_permit_da_execucao_encerrada_com_fence_fechado(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
 ) -> None:
     _waiting_with_closed_fence(adapter, store, gate, clock)
@@ -357,7 +356,7 @@ def test_recover_libera_o_permit_da_execucao_encerrada_com_fence_fechado(
 
 
 def test_erro_do_reconcile_falha_o_recover_da_api_depois_de_lancar_os_runs(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -374,7 +373,7 @@ def test_erro_do_reconcile_falha_o_recover_da_api_depois_de_lancar_os_runs(
 
 
 def test_dispatch_desabilitado_nao_liquida_a_unidade_reivindicada(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, service: RunPlanningService,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, service: RunPlanningService,
     clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
@@ -401,7 +400,7 @@ def test_dispatch_desabilitado_nao_reconcilia_o_gate(service: RunPlanningService
 
 
 def test_cancelamento_sem_gate_nao_rele_as_unidades(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, service: RunPlanningService,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, service: RunPlanningService,
     clock: _MutableClock, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ungated = _with_execution(service, admission=UNGATED_ADMISSION)
@@ -422,7 +421,7 @@ def test_cancelamento_sem_gate_nao_rele_as_unidades(
 
 @pytest.mark.parametrize("caller", _CALLERS, ids=["inicial", "recovery"])
 def test_quota_esgotada_nao_chama_executor(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
     caller: _Caller,
 ) -> None:
@@ -439,7 +438,7 @@ def test_quota_esgotada_nao_chama_executor(
 
 @pytest.mark.parametrize("caller", _CALLERS, ids=["inicial", "recovery"])
 def test_quota_esgotada_libera_permit_de_unidade(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, gate: DynamoDBControlPlane,
     service: RunPlanningService, clock: _MutableClock, caller: _Caller,
 ) -> None:
     _planned(adapter, store)
@@ -453,7 +452,7 @@ def test_quota_esgotada_libera_permit_de_unidade(
 
 @pytest.mark.parametrize("caller", _CALLERS, ids=["inicial", "recovery"])
 def test_task_hours_fora_do_caminho_de_decisao(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
     caller: _Caller,
 ) -> None:
@@ -479,7 +478,7 @@ def test_task_hours_fora_do_caminho_de_decisao(
     ids=["api", "processor"],
 )
 def test_reconcile_sem_cas_nativo_mantem_permit_preso_por_erro_na_quota(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
     monkeypatch: pytest.MonkeyPatch, recover: Callable[[RunPlanningService], tuple[Any, ...]],
 ) -> None:

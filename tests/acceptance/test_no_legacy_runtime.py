@@ -1,4 +1,4 @@
-"""Aceitação MIG-014: composições local e aws sobem sem importar o runtime legado."""
+"""Aceitação MIG-014: a composição aws sobe sem importar o runtime legado."""
 # ruff: noqa: S603
 from __future__ import annotations
 
@@ -7,11 +7,8 @@ import os
 import socket
 import subprocess
 import sys
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import NoReturn
-
-import pytest
 
 FORBIDDEN_MODULES: tuple[str, ...] = (
     "sqlalchemy", "psycopg", "psycopg2", "psycopg_pool", "asyncpg", "alembic", "minio",
@@ -31,10 +28,6 @@ STATE_MACHINE_FIXTURE = (
 )
 STATE_MACHINE_ARN = "arn:aws:states:us-east-1:000000000000:stateMachine:cnesdata-test"
 TIMEOUT_SECONDS = 120
-
-
-def _local_values(data_dir: str) -> dict[str, str]:
-    return {"PROFILE": "local", "TENANT_ID": "354130", "DATA_DIR": data_dir}
 
 
 def _aws_values() -> dict[str, str]:
@@ -71,21 +64,14 @@ def _fake_session() -> object:
     return session
 
 
-def _compose(profile: str, data_dir: str) -> None:
+def _compose() -> None:
     from central_api.app import create_app
     from central_api.composition import build_runtime
-    from cnes_domain.profiles import parse_profile
     from data_processor import main as processor_main
-    from data_processor.composition import build_local_processor_runtime
 
     del processor_main
     create_app()
-    if profile == "aws":
-        build_runtime("aws", _aws_values(), _fake_session())  # type: ignore[arg-type]
-        return
-    values = _local_values(data_dir)
-    build_runtime("local", values, _fake_session())  # type: ignore[arg-type]
-    build_local_processor_runtime(parse_profile(values), lambda: datetime.now(UTC))
+    build_runtime("aws", _aws_values(), _fake_session())  # type: ignore[arg-type]
 
 
 def _loaded_forbidden() -> list[str]:
@@ -95,35 +81,33 @@ def _loaded_forbidden() -> list[str]:
     )
 
 
-def _probe(profile: str, data_dir: str) -> None:
+def _probe() -> None:
     socket.socket.connect = _refuse_network  # type: ignore[method-assign]
     socket.create_connection = _refuse_network  # type: ignore[assignment]
-    _compose(profile, data_dir)
+    _compose()
     sys.stdout.write(json.dumps({"forbidden": _loaded_forbidden()}) + "\n")
 
 
-def _child_env(profile: str, data_dir: Path) -> dict[str, str]:
+def _child_env() -> dict[str, str]:
     env = {
         key: value for key, value in os.environ.items()
         if not key.startswith(SCRUBBED_PREFIXES)
     }
-    values = _aws_values() if profile == "aws" else _local_values(str(data_dir))
-    return env | values
+    return env | _aws_values()
 
 
-@pytest.mark.parametrize("profile", ["local", "aws"])
-def test_composicao_nao_importa_runtime_legado(profile: str, tmp_path: Path) -> None:
+def test_composicao_nao_importa_runtime_legado(tmp_path: Path) -> None:
     result = subprocess.run(
-        [sys.executable, str(Path(__file__).resolve()), profile, str(tmp_path / "data")],
-        cwd=tmp_path, env=_child_env(profile, tmp_path / "data"), capture_output=True,
+        [sys.executable, str(Path(__file__).resolve())],
+        cwd=tmp_path, env=_child_env(), capture_output=True,
         text=True, timeout=TIMEOUT_SECONDS, check=False,
     )
 
-    detail = f"profile={profile}\nstdout={result.stdout}\nstderr={result.stderr[-4000:]}"
+    detail = f"stdout={result.stdout}\nstderr={result.stderr[-4000:]}"
     assert result.returncode == 0, detail
     report = json.loads(result.stdout.strip().splitlines()[-1])
     assert report["forbidden"] == [], detail
 
 
 if __name__ == "__main__":
-    _probe(sys.argv[1], sys.argv[2])
+    _probe()

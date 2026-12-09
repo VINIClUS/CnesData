@@ -80,7 +80,7 @@ def test_agente_novo_passa_pelo_gate_e_consome_capacidade(stack: ApiStack) -> No
         assert [r.status for r in reservations] == [ReservationStatus.CONSUMED]
         assert reservations[0].resource_id == "agent-1"
         assert capacity_counter(stack, "agent_count") == 1
-    elif stack.case.dynamo:
+    else:
         assert capacity_reservations(stack) == []
 
 
