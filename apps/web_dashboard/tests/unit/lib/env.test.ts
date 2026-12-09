@@ -31,23 +31,7 @@ describe("parseEnv", () => {
   test("aceita_apenas_api_base_url_em_dev", () => {
     const env = parseEnv({ VITE_API_BASE_URL: "/api/v1" });
     expect(env.VITE_RUNTIME_POLICY).toBe("generic");
-    expect(env.VITE_AUTH_MODE).toBe("oidc");
     expect(env.VITE_OIDC_AUTHORITY).toBeUndefined();
-  });
-
-  test("aceita_modo_de_autenticacao_local", () => {
-    const env = parseEnv({
-      VITE_RUNTIME_POLICY: "generic",
-      VITE_API_BASE_URL: "/api/v1",
-      VITE_AUTH_MODE: "local",
-    });
-
-    expect(env.VITE_AUTH_MODE).toBe("local");
-    expect(env.VITE_API_BASE_URL).toBe("/api/v1");
-  });
-
-  test("rejeita_modo_de_autenticacao_desconhecido", () => {
-    expect(() => parseEnv({ VITE_AUTH_MODE: "unknown" })).toThrow();
   });
 
   test("rejeita_authority_sem_url_valida", () => {
@@ -104,7 +88,6 @@ describe("parseEnv em politica de producao", () => {
     const env = parseEnv({
       VITE_RUNTIME_POLICY: "production",
       VITE_API_BASE_URL: PRODUCTION_API_BASE_URL,
-      VITE_AUTH_MODE: "oidc",
     });
 
     expect(env.VITE_RUNTIME_POLICY).toBe("production");
@@ -117,7 +100,7 @@ describe("parseEnv em politica de producao", () => {
       VITE_API_BASE_URL: `${PRODUCTION_API_BASE_URL}/`,
     });
 
-    expect(env.VITE_AUTH_MODE).toBe("oidc");
+    expect(env.VITE_API_BASE_URL).toBe(`${PRODUCTION_API_BASE_URL}/`);
   });
 
   test.each([
@@ -137,16 +120,6 @@ describe("parseEnv em politica de producao", () => {
 
   test("rejeita_base_default_relativa_quando_ausente", () => {
     expect(() => parseEnv({ VITE_RUNTIME_POLICY: "production" })).toThrow(/VITE_API_BASE_URL/);
-  });
-
-  test("rejeita_modo_de_autenticacao_local", () => {
-    expect(() =>
-      parseEnv({
-        VITE_RUNTIME_POLICY: "production",
-        VITE_API_BASE_URL: PRODUCTION_API_BASE_URL,
-        VITE_AUTH_MODE: "local",
-      }),
-    ).toThrow(/VITE_AUTH_MODE: production_requires=oidc/);
   });
 });
 

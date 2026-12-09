@@ -3,7 +3,6 @@ import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "@/api/client";
 import { type Membership, useSelectedTenant } from "@/api/hooks/useTenants";
 import { useAuth } from "@/auth/useAuth";
-import { env } from "@/lib/env";
 
 export type ServingKpis = {
   match_count: number;
@@ -150,9 +149,8 @@ function withoutTenant(
 export function useServingOverview(): ServingOverviewResult {
   const session = useAuth();
   const { tenants, selected } = useSelectedTenant();
-  const local = env.VITE_AUTH_MODE === "local";
-  const tenantId = local ? undefined : selected?.tenant_id;
-  const ready = session.status === "authenticated" && (local || tenantId !== undefined);
+  const tenantId = selected?.tenant_id;
+  const ready = session.status === "authenticated" && tenantId !== undefined;
   const serving = useQuery({
     queryKey: ["serving-overview", session.scope, tenantId ?? null],
     queryFn: () => fetchServingOverview(tenantId, session.accessToken),

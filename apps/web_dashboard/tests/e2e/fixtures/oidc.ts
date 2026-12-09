@@ -22,7 +22,6 @@ async function appServer(port: number, provide: (origin: string) => Promise<void
     env: {
       ...process.env,
       VITE_RUNTIME_POLICY: "generic",
-      VITE_AUTH_MODE: "oidc",
       VITE_API_BASE_URL: "/api/v1",
       VITE_OIDC_AUTHORITY: `${origin}/test-idp`,
       VITE_OIDC_CLIENT_ID: CLIENT_ID,

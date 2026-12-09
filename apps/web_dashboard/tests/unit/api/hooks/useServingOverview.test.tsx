@@ -17,7 +17,6 @@ import {
   shouldRetryServing,
   useServingOverview,
 } from "@/api/hooks/useServingOverview";
-import { env } from "@/lib/env";
 
 vi.mock("@/auth/oidc", () => ({
   getAccessToken: vi.fn().mockResolvedValue("tok"),
@@ -40,7 +39,6 @@ const S3_REQUEST_INIT = {
   headers: {},
   referrerPolicy: "no-referrer",
 };
-const AUTH_MODE = env.VITE_AUTH_MODE;
 
 function wrap({ children }: { children: React.ReactNode }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -109,7 +107,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  env.VITE_AUTH_MODE = AUTH_MODE;
   fetchSpy.mockRestore();
 });
 
@@ -316,19 +313,6 @@ describe("useServingOverview", () => {
 
     expect(result.current.data).toEqual(NEXT_FIXTURE);
     expect(s3Requests).toHaveLength(1);
-  });
-
-  test("perfil_local_busca_sem_esperar_tenant", async () => {
-    env.VITE_AUTH_MODE = "local";
-    const paths = recordPaths();
-    const tenants = serveOverview();
-
-    const { result } = renderHook(() => useServingOverview(), { wrapper: wrap });
-    await waitFor(() => expect(result.current.data).toBeDefined());
-
-    expect(tenants).toEqual([null]);
-    expect(paths).toEqual([SERVING_PATH]);
-    expect(result.current.data).toEqual(FIXTURE);
   });
 
   test("estado_503_indisponivel_nao_e_silencioso", async () => {

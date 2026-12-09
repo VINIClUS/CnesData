@@ -12,7 +12,6 @@ import { useTenants } from "@/api/hooks/useTenants";
 import { AuthProvider } from "@/auth/AuthProvider";
 import { getAccessToken } from "@/auth/oidc";
 import { useAuth } from "@/auth/useAuth";
-import { env } from "@/lib/env";
 
 vi.mock("@/auth/oidc", () => ({ getAccessToken: vi.fn() }));
 let token: string | null = "A";
@@ -31,7 +30,6 @@ const principal = (request: Request) =>
 
 beforeEach(() => {
   token = "A";
-  env.VITE_AUTH_MODE = "oidc";
   vi.mocked(getAccessToken).mockImplementation(() => Promise.resolve(token));
 });
 
