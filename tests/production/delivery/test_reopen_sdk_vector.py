@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
 __all__ = ["_relogio"]
 VECTOR = Path(__file__).with_name("reopen_sdk_vector.json")
-VECTOR_SHA256 = "86e9d493ebbdd1aedcb4c422416dbcf06d28b9e925dc934966cff7718b35b99f"
+VECTOR_SHA256 = "469eff8880d8d445c4dce96079915733ce13f600d4514ee6c652b37e888880e1"
 
 
 def _calls(context: Context) -> list[dict[str, Any]]:

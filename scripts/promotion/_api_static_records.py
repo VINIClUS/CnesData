@@ -102,12 +102,13 @@ def static_plan(inventory: bytes, distribution_arn: Any) -> bytes:
     """Returns:
     Carrier canônico do plano; seu sha256 é o static_plan_sha256 do binding #498.
     Raises:
-    PublicationError: ARN fora do contrato, nada a publicar ou par de rollback incompleto.
+    PublicationError: ARN fora do contrato, nenhuma chave candidata ou par de rollback incompleto.
     """
     record = read_record(inventory)
     if not isinstance(distribution_arn, str) or _ARN.fullmatch(distribution_arn) is None:
         raise PublicationError("static_plan=distribution")
-    if record["outcome"] != "PLANNED" or not record["upload_order"]:
+    keys = sorted(set(record["upload_order"]) | set(record["already_published"]))
+    if record["outcome"] != "PLANNED" or not keys:
         raise PublicationError(f"static_plan=candidate_keys outcome={record['outcome']}")
     rollback = record["rollback_versions"]
     if rollback and (sorted(item["key"] for item in rollback) != sorted(ENTRYPOINTS)
@@ -118,7 +119,7 @@ def static_plan(inventory: bytes, distribution_arn: Any) -> bytes:
         "bucket": STATIC_BUCKET,
         "distribution_arn": distribution_arn,
         "inventory_sha256": sha(inventory),
-        "candidate_keys": sorted(record["upload_order"]),
+        "candidate_keys": keys,
         "rollback_versions": [{"key": item["key"], "version_id": item["version_id"]}
                               for item in rollback],
         "retire_versions": [],
