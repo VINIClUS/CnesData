@@ -24,15 +24,15 @@ BPA-Mag, SIA. Roadmap: Esus PEC, HR PIS→CPF cross-walking.
 <project_architecture>
 Monorepo uv workspace. 3 shared packages + 6 apps (one tombstone).
 
-- **Runtime:** only `PROFILE=local` (SQLite + filesystem) and `PROFILE=aws`
-  (DynamoDB/S3/Step Functions/Cognito); no other runtime, no relational database.
+- **Runtime:** only `PROFILE=aws` (DynamoDB/S3/Step Functions/Cognito); no other
+  runtime, no relational database. Dev = tests with moto + emulators (`aws-test`, `floci`).
 - **Data flow:** `[Edge: FB/SIHD/BPA/SIA] → dump_agent_go → raw Parquet →
   central_api (raw jobs) → data_processor (normalize → reconcile → materialize)
   → serving documents → dashboard`. External audit — out of scope.
 - **Deploy target:** não é Kubernetes. AWS (alvo, EPIC #94), API na VPS via
   Compose; dev da VPS aposentado em 2026-12-06, prod da VPS na imagem legada até
   o delivery #473 — ver `docs/architecture.md#deploy-target`. Edge agents on-prem.
-  Local dev: `docker-compose.yml` profile `local` (`docs/runbooks/local-profile.md`).
+  No local full-stack bring-up (`docs/development.md`).
 </project_architecture>
 
 <resources>

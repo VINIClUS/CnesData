@@ -2,21 +2,19 @@
 
 ## Executive Summary
 
-Worker que compõe só os perfis `PROFILE=local` (SQLite/filesystem) e
-`PROFILE=aws` (DynamoDB, S3, Step Functions). Qualquer outro valor, inclusive
-ausente, falha fechado: loga `profile_required profile=<valor>` e sai com 1.
+Worker que compõe só o perfil `PROFILE=aws` (DynamoDB, S3, Step Functions).
+Qualquer outro valor, inclusive ausente, falha fechado: loga `profile_required profile=<valor>` e sai com 1.
 Executa por fonte normalize → reconcile → materialize sobre o raw e publica os
 documentos de serving.
 
 ## Role
 
 **Central worker**. Stateless entre execuções; o estado vive no control plane
-do perfil (SQLite local ou DynamoDB).
+do perfil (DynamoDB).
 
 ## Functionalities
 
-- `local`: `build_local_processor_runtime` + loop de recuperação (`_poll_until_shutdown`)
-- `aws`: três modos (`run-unit`, `recover-once`, `dispatch-outbox-once`), com seleção/validação
+- Três modos (`run-unit`, `recover-once`, `dispatch-outbox-once`), com seleção/validação
   pura antes de I/O; `build_aws_unit_runtime` ou
   `build_aws_recovery_runtime` ou `build_aws_audit_runtime` +
   `run_aws_entrypoint(invocation, runtime)`.
@@ -59,22 +57,18 @@ do perfil (SQLite local ou DynamoDB).
 
 | Var | Obrigatória | Descrição |
 |---|---|---|
-| `PROFILE` | sim | `local` ou `aws`; ausente/outro valor sai com 1 (`profile_required`) |
-| `TENANT_ID` | sim (`local`) | Tenant semeado no control plane SQLite |
-| `DATA_DIR` | opcional (`local`) | Raiz do SQLite/filesystem; default em `cnes_domain.profiles` |
-| `PROCESSOR_POLL_INTERVAL` | opcional | Intervalo do loop de recuperação local, default `5.0` s |
-| `AWS_*` | sim (`aws`) | Recursos e envelope do task: ver `.env.example` (seção Perfil aws) |
+| `PROFILE` | sim | `aws`; ausente/outro valor sai com 1 (`profile_required`) |
+| `AWS_*` | sim | Recursos e envelope do task: ver `.env.example` (seção Perfil aws) |
 
 ## Module Map
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `src/data_processor/main.py` | Entrypoint async + `_setup_logging` + perfis `local`/`aws`; fail-closed nos demais |
+| `src/data_processor/main.py` | Entrypoint síncrono; só `aws`, fail-closed nos demais |
 | `src/data_processor/aws_entrypoint.py` | Seleção pura de invocação e execução única do modo validado |
 | `src/data_processor/aws_composition.py` | Factories AWS separadas de unidade e recuperação |
 | `src/data_processor/processor_wiring.py` | Registry de fontes e política de publicação compartilhados |
 | `src/data_processor/deadline.py` | Watchdog daemon com saída dura dentro do orçamento |
-| `src/data_processor/config.py` | Config do worker (`POLL_INTERVAL`) |
 | `src/data_processor/adapters/cnes_local_adapter.py` | Parquet CNES raw → DataFrame canônico |
 | `src/data_processor/adapters/sihd_local_adapter.py` | Parquet SIHD/AIH → canônico |
 | `src/data_processor/adapters/bpa_adapter.py` | Transformações Polars puras do raw `S_PRD` (sem lookup SQL) |

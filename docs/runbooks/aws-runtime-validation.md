@@ -49,7 +49,6 @@ Valor inválido derruba o boot com `AwsRuntimeConfigurationError(<código>)`.
 | Variável | Regra | Código |
 |---|---|---|
 | `PROFILE` | `aws` minúsculo; `AWS` roteia, mas não valida | `profile_must_be_aws` |
-| `AUTH_MODE` | `oidc` | `auth_mode_must_be_oidc` |
 | `OIDC_ISSUER` | `https`, sem `?`/`#`; `http` só com `AWS_ENDPOINT_URL` | `oidc_issuer_invalid` |
 | `OIDC_AUDIENCE` | obrigatória | `missing=OIDC_AUDIENCE` |
 | `AWS_REGION` | obrigatória | `missing=AWS_REGION` |
@@ -83,7 +82,7 @@ Valor inválido derruba o boot com `AwsRuntimeConfigurationError(<código>)`.
   `aws/processor_settings.py`.
   Unidade e recovery exigem região, tabela, data bucket, ARN States sem alias/versão e nome do container;
   validam concorrência (1–40, default 8), ambiente/rede e flags de política/billing. Não exigem
-  `AUTH_MODE`, `OIDC_*`, audit bucket/retention ou serving TTL, nem carregam `.env`.
+  `OIDC_*`, audit bucket/retention ou serving TTL, nem carregam `.env`.
   Em produção exigem região `us-east-2`, concorrência 1, lease 3600 e subnets/SG explícitos.
 - `run-unit` mantém lease de dispatch genérico 300 (30–3600); `recover-once` fixa lease 3600
   e batch 100, inclusive fora da política de produção. Omitir os dois knobs usa esses valores;
@@ -315,8 +314,7 @@ de hoje; ninguém na aplicação chama ECS.
   retenção suficiente (`GetObjectRetention`); senão, `Conflict`.
 - Quem publica audit AWS é o comando dedicado `dispatch-outbox-once`. A API não agenda
   dispatcher, timer, thread ou retry de outbox. A entrega é at-least-once por `event_id`.
-  O processor local mantém a drenagem com `LocalAuditSink`. Agendamento e ativação de IAM
-  do comando dedicado seguem os gates de infraestrutura.
+  Agendamento e ativação de IAM do comando dedicado seguem os gates de infraestrutura.
 - Retenção `COMPLIANCE` não pode ser encurtada nem apagada por ninguém, root incluído; o valor
   de `AWS_AUDIT_RETENTION_DAYS` é decisão da spec de deployment.
 
@@ -441,8 +439,7 @@ são o que impede replay de execução terminal, e a edição manual os contorna
   retenção `COMPLIANCE`, e claims e dispatches de generation antiga são recusados pelo
   fencing. Esperado, mas não coberto por este gate: runs em voo seguem pela próxima passada do
   `recover-once` na imagem restaurada.
-- Não há caminho legado nos binários desde o MIG-014 (#280): o único perfil alternativo é
-  `local`, que não é alvo de produção.
+- Não há caminho legado nos binários desde o MIG-014 (#280); `PROFILE=aws` é o único perfil.
 
 ## Fora do escopo deste gate
 

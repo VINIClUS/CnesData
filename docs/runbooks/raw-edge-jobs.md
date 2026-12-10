@@ -27,11 +27,9 @@ ao `main` (ver `deploy-main.md`). Tabelas e objetos raw de `prod` ficam preserva
 para replay. Para o agente, rollback é restaurar o canal anterior no manifesto de
 release (`dumpagent-release.md`).
 
-## Enqueue e smoke local
+## Enqueue
 
-No profile `local`, definir `RAW_LOCAL_TOKEN` na API e no agente. O agente
-envia `X-Raw-Token` e `X-Raw-Agent-Id`; a API associa o tenant configurado.
-Na VPS, a identidade vem apenas do certificado mTLS validado pelo Caddy.
+A identidade do agente vem apenas do certificado mTLS validado pelo Caddy.
 
 Criar os dez jobs com:
 
@@ -48,8 +46,5 @@ as fontes (`CNES_LOCAL`, `SIHD`, `BPA_MAG`, `SIA_LOCAL`);
 `cnes_snapshot_mode=DELTA` só altera CNES. Reutilizar a chave com outro
 pedido durante 24 horas retorna 409.
 
-O smoke opt-in do CI Windows usa a label `run-raw-smoke`. Ele cria as fixtures
-CNES, SIHD, BPA e SIA, inicia `central_api` real no profile `local`, executa
-o binário, aguarda os dez jobs em `SUCCEEDED`, reproduz o enqueue
-e reinicia o agente. Os testes Go de outbox cobrem interrupções antes e depois
+Os testes Go de outbox cobrem interrupções antes e depois
 do upload, replay do spool, erro transitório e perda de fence.

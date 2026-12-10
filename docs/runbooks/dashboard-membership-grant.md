@@ -3,27 +3,13 @@
 ## Visão geral
 
 O acesso ao dashboard vem só de memberships. Não existe fluxo de pedido de
-acesso nem aprovação por SQL: o usuário autentica (Cognito no perfil `aws`,
-login local no perfil `local`) e só enxerga os tenants em que tem uma
+acesso nem aprovação por SQL: o usuário autentica (Cognito) e só enxerga os tenants em que tem uma
 `Membership` `(tenant_id, user_id, role, oidc_issuer)`. O `central_api` relê a
 membership na chave base a cada request (`auth/aws_oidc.py`); sem ela a
 resposta é 403 `membership_not_active`.
 
 Roles em uso: `gestor` (dono do tenant, inclusive billing) e `viewer`
 (leitura).
-
-## Perfil local
-
-O primeiro usuário e sua membership saem do bootstrap do profile local; ver
-[local-profile.md](local-profile.md#primeiro-usuário):
-
-```bash
-docker compose exec central-api-local \
-  python -m central_api.bootstrap --email gestor@epitacio.sp.gov.br --role gestor
-```
-
-Reexecutar com outro `--user-id` cria um segundo usuário no tenant do
-`data_dir`.
 
 ## Perfil aws
 

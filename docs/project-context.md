@@ -54,8 +54,8 @@ CnesData exists to make that process deterministic and repeatable:
 The current implementation is a monorepo with shared packages and deployable
 apps.
 
-The runtime has two profiles: `PROFILE=local` (SQLite + filesystem) and
-`PROFILE=aws` (DynamoDB, S3, Step Functions, Cognito).
+The runtime has a single profile, `PROFILE=aws` (DynamoDB, S3, Step
+Functions, Cognito); the former `local` profile (SQLite + filesystem) was retired.
 
 1. `dump_agent_go` extracts CNES Firebird, SIHD, BPA-Mag and SIA DBF into raw
    Parquet and publishes raw manifests through `central_api` (`/api/v1/edge/*`).
@@ -118,9 +118,9 @@ Important historical discoveries still matter:
 | Python workspace | `uv` monorepo |
 | Go edge agent | Go 1.26 |
 | Frontend | Bun 1.3, React, Vite, TanStack Router/Query |
-| Central API | FastAPI; Cognito OIDC (aws) or local login (local) |
-| Control plane | SQLite (local) or DynamoDB (aws) |
-| Object storage | filesystem (local) or S3 (aws) |
+| Central API | FastAPI; Cognito OIDC |
+| Control plane | DynamoDB |
+| Object storage | S3 |
 | Processing | in-process loop (local) or Step Functions + ECS Fargate (aws) |
 | Edge runtime | Windows Service target, Linux supported for dev/CI |
 | Observability | stdlib structured logs; optional OTel |
@@ -134,7 +134,7 @@ Implemented and useful now:
 - Raw edge jobs, raw manifests and per-source normalize/reconcile/materialize
   for CNES (local + national), SIHD, BPA and SIA.
 - Pointer-only serving reads for the dashboard; dashboard access by memberships.
-- Certificates, refresh tokens and public leads in SQLite/DynamoDB; device
+- Certificates, refresh tokens and public leads in DynamoDB; device
   flow in memory.
 - Quality suites for Python, Go and frontend paths.
 
