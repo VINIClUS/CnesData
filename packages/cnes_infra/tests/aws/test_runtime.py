@@ -44,7 +44,6 @@ def _settings(
     settings = AwsRuntimeSettings.from_mapping(
         {
             "PROFILE": "aws",
-            "AUTH_MODE": "oidc",
             "AWS_REGION": "us-east-1",
             "AWS_CONTROL_PLANE_TABLE": "cnesdata-test-control-plane",
             "AWS_DATA_BUCKET": "cnesdata-test-data",

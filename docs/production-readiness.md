@@ -2,9 +2,9 @@
 
 ## Cutover MIG-014 — 2026-12-06
 
-O runtime ficou só com `PROFILE=local` (SQLite + filesystem) e `PROFILE=aws`
-(DynamoDB, S3, Step Functions, Cognito). O PostgreSQL e suas migrations, o
-storage legado de objetos, BigQuery e Keycloak saíram do código, do CI e do compose local (#280);
+O runtime ficou só com `PROFILE=aws` (DynamoDB, S3, Step Functions, Cognito);
+o perfil `local` (SQLite + filesystem) foi aposentado. O PostgreSQL e suas migrations, o
+storage legado de objetos, BigQuery e Keycloak saíram do código, do CI e do compose (#280);
 o stack dev da VPS foi aposentado e o `Deploy develop` deixou de existir. A
 prod da VPS segue na imagem legada `main-bd6b730e` até o delivery #473 trocar
 a API; o passo final está no checklist do #280.

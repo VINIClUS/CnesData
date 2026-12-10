@@ -1,4 +1,4 @@
-"""Regressões do ACK tardio no bind nativo SQLite/DynamoDB."""
+"""Regressões do ACK tardio no bind nativo DynamoDB."""
 
 from datetime import timedelta
 
@@ -12,14 +12,14 @@ from packages.cnes_infra.tests.contracts.clock import (
     _commit_command,
     _event,
 )
-from packages.cnes_infra.tests.control_plane.test_dynamodb_promotion_snapshot import (
-    ddb,  # noqa: F401
-)
-from packages.cnes_infra.tests.control_plane.test_sqlite_dispatch_start import (
+from packages.cnes_infra.tests.control_plane.test_dispatch_start_claims import (
     _bind,
 )
-from packages.cnes_infra.tests.control_plane.test_sqlite_dispatch_start import (
+from packages.cnes_infra.tests.control_plane.test_dispatch_start_claims import (
     started_store as started_store_fixture,  # noqa: F401
+)
+from packages.cnes_infra.tests.control_plane.test_dynamodb_promotion_snapshot import (
+    ddb,  # noqa: F401
 )
 
 

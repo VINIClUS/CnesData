@@ -129,7 +129,6 @@ def _app(control, authorizer):
 @pytest.fixture
 def discovery(monkeypatch):
     for name, value in {
-        "DB_URL": "sqlite+pysqlite:///:memory:",
         "PROFILE": "aws",
         "AWS_ACCESS_KEY_ID": "test",
         "AWS_SECRET_ACCESS_KEY": "test",

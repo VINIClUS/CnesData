@@ -149,17 +149,8 @@ def _exigir_inteiro(nome: str, padrao: int) -> int:
 DB_HOST: str = os.getenv("DB_HOST", "localhost")
 DB_USER: str = os.getenv("DB_USER", "SYSDBA")
 
-CACHE_DIR: Path = RAIZ_PROJETO / os.getenv("CACHE_DIR", "data/cache")
-
-_output_dir = os.getenv("OUTPUT_DIR", "data/processed")
-_output_filename = os.getenv("OUTPUT_FILENAME", "Relatorio_Profissionais_CNES.csv")
-OUTPUT_PATH: Path = RAIZ_PROJETO / _output_dir / _output_filename
-
 COMPETENCIA_ANO: int = _exigir_inteiro("COMPETENCIA_ANO", 2026)
 COMPETENCIA_MES: int = _exigir_inteiro("COMPETENCIA_MES", 1)
-
-LOGS_DIR: Path = RAIZ_PROJETO / "logs"
-LOG_FILE: Path = LOGS_DIR / "cnes_exporter.log"
 
 DLQ_THRESHOLD: float = float(os.getenv("DLQ_THRESHOLD", "0.05"))
 
@@ -194,10 +185,6 @@ AUTH_DEVICE_VERIFICATION_URI: str = os.environ.get(
 AUTH_DEVICE_CODE_TTL: int = _exigir_inteiro("AUTH_DEVICE_CODE_TTL", 600)
 AUTH_ACCESS_TOKEN_TTL: int = _exigir_inteiro("AUTH_ACCESS_TOKEN_TTL", 300)
 AUTH_CERT_TTL_DAYS: int = _exigir_inteiro("AUTH_CERT_TTL_DAYS", 90)
-# Fail-closed: only an explicit "false" (local stack without Caddy) disables it.
-AGENT_MTLS_REQUIRED: bool = (
-    os.environ.get("AGENT_MTLS_REQUIRED", "true").strip().lower() != "false"
-)
 
 
 @lru_cache(maxsize=1)

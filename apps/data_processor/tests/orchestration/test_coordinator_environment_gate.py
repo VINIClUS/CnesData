@@ -5,10 +5,8 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import TYPE_CHECKING, cast
 
-import boto3
 import pytest
 from botocore.exceptions import ReadTimeoutError
-from moto import mock_aws
 
 from apps.data_processor.tests.orchestration.test_coordinator import (
     _NOW,
@@ -43,7 +41,6 @@ from cnes_domain.orchestration.dispatch_admission import (
     UnitPermitLost,
 )
 from cnes_domain.ports.environment_gate import (
-    UNGATED_ADMISSION,
     DeferralReason,
     DispatchDeferred,
     ExecutionObservation,
@@ -51,10 +48,6 @@ from cnes_domain.ports.environment_gate import (
     UnitAdmission,
 )
 from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig, ExecutionStatus
-from cnes_domain.profiles import parse_profile
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
-from data_processor.composition import build_local_processor_runtime
 from data_processor.orchestration.coordinator import (
     CoordinatorDependencies,
     CoordinatorResult,
@@ -68,17 +61,14 @@ from data_processor.orchestration.unit_worker import (
     UnitWorkerDependencies,
     UnitWorkerPolicy,
 )
-from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
-    _TABLE_NAME,
-    _create_table,
-)
+from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
-    from pathlib import Path
 
     from cnes_domain.control_plane.entities import Run, RunDispatch
     from cnes_domain.ports.processing import CancelRunExecution, StartRunExecution
+    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
 _ENVIRONMENT = "prod"
 _LEASE_SECONDS = 3600
@@ -131,10 +121,9 @@ def clock() -> _MutableClock:
     return _MutableClock(_NOW)
 
 @pytest.fixture
-def adapter(tmp_path: Path, clock: _MutableClock) -> SQLiteControlPlane:
-    control_plane = SQLiteControlPlane(tmp_path / "cp.db", clock.now)
-    control_plane.initialize()
-    return control_plane
+def adapter(clock: _MutableClock) -> Iterator[DynamoDBControlPlane]:
+    with open_dynamodb_plane(clock.now) as control_plane:
+        yield control_plane
 
 
 @pytest.fixture
@@ -148,16 +137,13 @@ def executor() -> _StepFunctions:
 
 
 @pytest.fixture
-def gate(clock: _MutableClock) -> Iterator[DynamoDBControlPlane]:
-    with mock_aws():
-        client = boto3.client("dynamodb", region_name="us-east-1")
-        _create_table(client)
-        yield DynamoDBControlPlane(client, _TABLE_NAME, clock.now)
+def gate(adapter: DynamoDBControlPlane) -> DynamoDBControlPlane:
+    return adapter
 
 
 @pytest.fixture
 def coordinator(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, store: _FakeObjectStore,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, store: _FakeObjectStore,
     clock: _MutableClock, gate: DynamoDBControlPlane,
 ) -> PipelineCoordinator:
     dependencies = CoordinatorDependencies(
@@ -177,7 +163,7 @@ def _held(gate: DynamoDBControlPlane) -> UnitPermit:
     return cast("UnitPermit", _permit(gate))
 
 
-def _active(adapter: SQLiteControlPlane) -> RunDispatch:
+def _active(adapter: DynamoDBControlPlane) -> RunDispatch:
     return cast("RunDispatch", adapter.get_active_run_dispatch(_TENANT, _RUN_ID))
 
 
@@ -213,7 +199,7 @@ def _claim(dispatch: RunDispatch, clock: _MutableClock) -> ClaimRunUnit:
 
 
 def test_fence_fechado_nao_chama_step_functions(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
@@ -231,7 +217,7 @@ def test_fence_fechado_nao_chama_step_functions(
 
 
 def test_erro_ambiguo_mantem_permit_apos_grace_sem_prova_de_cancelamento(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator, clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
@@ -252,7 +238,7 @@ def test_erro_ambiguo_mantem_permit_apos_grace_sem_prova_de_cancelamento(
 
 
 def test_erro_ambiguo_sem_recovery_nativo_mantem_claim_sem_reenviar(
-    adapter: SQLiteControlPlane,
+    adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator,
@@ -284,7 +270,7 @@ def test_erro_ambiguo_sem_recovery_nativo_mantem_claim_sem_reenviar(
     ids=["ausencia-provada", "execucao-terminal"],
 )
 def test_permit_orfao_e_reconciliado_no_acquire(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator, clock: _MutableClock,
     statuses: dict[str, ExecutionStatus], elapsed: timedelta,
 ) -> None:
@@ -302,7 +288,7 @@ def test_permit_orfao_e_reconciliado_no_acquire(
 
 
 def test_permit_sem_bind_de_execucao_viva_e_vinculado_e_adia(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator, clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
@@ -318,7 +304,7 @@ def test_permit_sem_bind_de_execucao_viva_e_vinculado_e_adia(
 
 
 def test_permit_vivo_com_bind_rejeita_segundo_acquire(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator, clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
@@ -337,7 +323,7 @@ def test_permit_vivo_com_bind_rejeita_segundo_acquire(
 
 
 def test_recover_devolve_adiamento_e_nao_excecao(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator, clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
@@ -352,7 +338,7 @@ def test_recover_devolve_adiamento_e_nao_excecao(
 
 
 def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator, clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
@@ -373,7 +359,7 @@ def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(
 
 
 def test_compensacao_do_start_libera_o_permit(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator, clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
@@ -388,14 +374,15 @@ def test_compensacao_do_start_libera_o_permit(
 
 
 def test_permit_perdido_no_confirm_cancela_a_execucao_sem_tocar_o_rival(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator, clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
 
     def _steal() -> None:
         lost = _held(gate)
-        gate.release_unit_permit(ReleaseUnitPermit(_ENVIRONMENT, lost.token, clock.now()))
+        release = ReleaseUnitPermit(_ENVIRONMENT, lost.token, clock.now(), proof=b"settled")
+        gate.release_unit_permit(release)
         _hold(gate, clock)
 
     executor.on_start = _steal
@@ -410,7 +397,7 @@ def test_permit_perdido_no_confirm_cancela_a_execucao_sem_tocar_o_rival(
 
 
 def test_falha_final_do_run_libera_o_permit(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator, store: _FakeObjectStore, clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
@@ -426,7 +413,7 @@ def test_falha_final_do_run_libera_o_permit(
 
 @pytest.mark.parametrize("publishing", [False, True], ids=["fan-in", "retomada-publishing"])
 def test_publicacao_libera_o_permit_da_ultima_onda(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator, store: _FakeObjectStore, clock: _MutableClock,
     publishing: bool,
 ) -> None:
@@ -445,7 +432,7 @@ def test_publicacao_libera_o_permit_da_ultima_onda(
 
 
 def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator, clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
@@ -464,7 +451,7 @@ def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(
 
 
 def test_after_persist_dentro_da_execucao_publica_sem_probe_e_mantem_o_permit(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator, store: _FakeObjectStore, clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
@@ -488,13 +475,3 @@ def test_after_persist_dentro_da_execucao_publica_sem_probe_e_mantem_o_permit(
     assert (executor.calls.count("probe"), _held(gate).holder) == (probes, _holder(last))
     executor.set_status(f"exec-{last.dispatch_id}", ExecutionStatus.SUCCEEDED)
     assert _rival(gate, executor).admit(_NEXT, clock.now()) == UnitAdmission(_ENVIRONMENT, 4)
-
-
-def test_perfil_local_compoe_o_coordinator_sem_gate(
-    tmp_path: Path, clock: _MutableClock,
-) -> None:
-    settings = parse_profile({"TENANT_ID": _TENANT, "DATA_DIR": str(tmp_path)})
-
-    runtime = build_local_processor_runtime(settings, clock.now)
-
-    assert runtime.coordinator._execution.admission is UNGATED_ADMISSION

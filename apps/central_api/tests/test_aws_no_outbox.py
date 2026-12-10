@@ -47,7 +47,6 @@ from central_api.serving import S3SignedServingAccess
 from cnes_domain import outbox_dispatcher
 from cnes_domain.control_plane.entities import Membership
 from cnes_domain.orchestration.source_catalog import SourceCatalog
-from cnes_infra.audit.local_sink import LocalAuditSink
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.executor.step_functions import StepFunctionsExecutor
 from cnes_infra.object_store import S3ObjectStore
@@ -371,7 +370,6 @@ async def test_barreira_executa_worker_real_limitado() -> None:
 def test_composicao_aws_sem_permissao_audit_preserva_grafo(aws: AwsBoundary) -> None:
     runtime = build_runtime("aws", aws.values, cast("Any", aws))
 
-    assert runtime.audit_sink is None
     assert aws.forbidden() == []
     assert aws.clients == ["dynamodb", "s3", "stepfunctions"]
     assert isinstance(runtime.control_plane, DynamoDBControlPlane)
@@ -429,17 +427,6 @@ def test_lifespan_aws_atende_sem_audit_e_fecha_oidc(
         client.portal.call(scheduler.barrier)
     assert_closed(oidc)
     assert_quiet(aws, scheduler, caplog)
-
-
-def test_composicao_local_preserva_sink_real(tmp_path: Any) -> None:
-    runtime = build_runtime(
-        "local",
-        {"PROFILE": "local", "TENANT_ID": TENANT, "DATA_DIR": str(tmp_path)},
-        cast("Any", object()),
-    )
-
-    assert isinstance(runtime.audit_sink, LocalAuditSink)
-    assert runtime.control_plane.get_tenant(TENANT) is not None
 
 
 @pytest.mark.asyncio

@@ -10,9 +10,7 @@ from fastapi.testclient import TestClient
 
 from central_api.routes.serving import (
     ServingPrincipal,
-    get_serving_access,
     get_serving_delivery,
-    get_serving_object_store,
     get_serving_principal,
     router,
     signed_serving_delivery,
@@ -82,13 +80,6 @@ def _app() -> FastAPI:
     return app
 
 
-def _local_client(access: EntitledServingAccess, store: Mock) -> TestClient:
-    app = _app()
-    app.dependency_overrides[get_serving_access] = lambda: access
-    app.dependency_overrides[get_serving_object_store] = lambda: store
-    return TestClient(app)
-
-
 def _aws_client(access: EntitledServingAccess, store: Mock, signer: Mock) -> TestClient:
     signed = S3SignedServingAccess(
         access, store, signer, SignedServingSettings(bucket="bucket", ttl_seconds=300),
@@ -102,26 +93,6 @@ def _aws_client(access: EntitledServingAccess, store: Mock, signer: Mock) -> Tes
 
 def _store() -> Mock:
     return Mock(spec=ObjectStorePort)
-
-
-@pytest.mark.parametrize(
-    ("projection", "status", "detail"),
-    [
-        (Projection(SubscriptionStatus.ADMIN_REVOKED), 403, "serving_entitlement_denied"),
-        (
-            Projection(SubscriptionStatus.ACTIVE, BillingDependencyError("dynamodb_down")),
-            503, "billing_dependency_unavailable",
-        ),
-    ],
-)
-def test_entrega_local_nega_antes_de_abrir_o_object_store(projection, status, detail) -> None:
-    store = _store()
-
-    response = _local_client(_entitled(projection), store).get(URL)
-
-    assert (response.status_code, response.json()["detail"]) == (status, detail)
-    store.stat.assert_not_called()
-    store.open.assert_not_called()
 
 
 @pytest.mark.parametrize(

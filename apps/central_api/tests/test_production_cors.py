@@ -173,7 +173,6 @@ def test_cors_policy_de_producao_e_exata(profile: str) -> None:
 @pytest.mark.parametrize("values", [
     {},
     {"AWS_PRODUCTION_POLICY": "invalida"},
-    {"PROFILE": "local", "AWS_PRODUCTION_POLICY": "true"},
     {"PROFILE": "aws"},
     {"PROFILE": "aws", "AWS_PRODUCTION_POLICY": "false"},
     {"PROFILE": "awss", "AWS_PRODUCTION_POLICY": "true"},

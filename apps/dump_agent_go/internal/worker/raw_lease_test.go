@@ -177,7 +177,7 @@ func TestDrainMaisLentoQueALeaseMantemManifestoAceito(t *testing.T) {
 	edge.leaseUntil = time.Now().Add(edge.ttl)
 	srv := httptest.NewServer(http.HandlerFunc(edge.serve))
 	t.Cleanup(srv.Close)
-	client := rawclient.New(srv.URL, srv.Client(), "", "")
+	client := rawclient.New(srv.URL, srv.Client())
 	exe, job := newRawExecutor(t), rawJob()
 	exe.RawUploader = upload.NewHTTP(client.HTTPClient())
 	job.UploadURL, job.LeaseUntil = srv.URL+"/api/v1/edge/jobs/full-job/raw-object", edge.leaseUntil

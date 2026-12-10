@@ -1,4 +1,4 @@
-"""Claims persistidos recusam replays obsoletos e vínculos misturados."""
+"""Claims de dispatch persistidos recusam replays obsoletos e vínculos misturados."""
 
 from datetime import timedelta
 
@@ -7,23 +7,18 @@ import pytest
 from cnes_domain.control_plane.commands import (
     BindRunDispatch,
     CancelReservedRunDispatch,
-    ClaimRunDispatchStart,
     FailRunUnit,
     FinishRunDispatch,
     ReserveRunDispatch,
 )
-from cnes_domain.control_plane.dispatch_start import DispatchStartClaim
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunUnitState
-from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost
+from cnes_domain.control_plane.errors import Conflict, LeaseLost
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
-from cnes_infra.control_plane.sqlite_claims import write_dispatch_record
 from packages.cnes_infra.tests.contracts.clock import (
     MutableClock,
     _claim_unit_command,
     _commit_command,
     _event,
-    _prepare_unit,
 )
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import _TABLE_NAME
 from packages.cnes_infra.tests.control_plane.test_dynamodb_promotion_snapshot import (
@@ -37,34 +32,10 @@ from packages.cnes_infra.tests.control_plane.test_dynamodb_promotion_snapshot im
 ddb = dynamodb_fixture
 
 
-@pytest.fixture(params=["sqlite", "dynamodb"])
-def started_store(request, tmp_path):
-    if request.param == "dynamodb":
-        adapter, _ = request.getfixturevalue("ddb")
-    else:
-        adapter = SQLiteControlPlane(tmp_path / "claims.sqlite", lambda: NOW)
-        adapter.initialize()
-    return adapter, seed(adapter) if request.param == "dynamodb" else _sqlite_seed(adapter)
-
-
-def _sqlite_seed(adapter):
-    dispatch = _prepare_unit(adapter, MutableClock(NOW))
-    claim = DispatchStartClaim(
-        dispatch_id=dispatch.dispatch_id,
-        generation=dispatch.generation,
-        permit_token=1,
-        fence_version=0,
-        request_sha256="a" * 64,
-    )
-    command = ClaimRunDispatchStart(
-        tenant_id=dispatch.tenant_id,
-        run_id=dispatch.run_id,
-        dispatch_id=dispatch.dispatch_id,
-        claim=claim,
-        now=NOW,
-        lease_seconds=300,
-    )
-    return dispatch, None, None, claim, command
+@pytest.fixture
+def started_store(ddb):
+    adapter, _ = ddb
+    return adapter, seed(adapter)
 
 
 def _bind(dispatch, claim):
@@ -200,74 +171,6 @@ def test_claim_persistido_sobrevive_ao_lease_e_bind_e_idempotente(started_store)
     assert adapter.bind_run_dispatch(bind) == started
 
 
-def test_sqlite_claim_impede_nova_wave_mesmo_apos_expirar(tmp_path):
-    adapter = SQLiteControlPlane(tmp_path / "claims.sqlite", lambda: NOW)
-    adapter.initialize()
-    dispatch, _, _, _, command = _sqlite_seed(adapter)
-    claimed = adapter.claim_run_dispatch_start(command)
-    with pytest.raises(Conflict, match="dispatch_live"):
-        adapter.reserve_run_dispatch(
-            ReserveRunDispatch(
-                tenant_id=dispatch.tenant_id,
-                run_id=dispatch.run_id,
-                wave_id="b" * 16,
-                unit_ids=dispatch.unit_ids,
-                now=NOW + timedelta(hours=1),
-                lease_seconds=300,
-            )
-        )
-    assert adapter.get_run_dispatch(dispatch.tenant_id, dispatch.run_id) == claimed
-
-
-@pytest.mark.parametrize("divergent", [False, True])
-def test_sqlite_bind_legado_sem_resposta_preserva_vinculo_persistido(tmp_path, divergent):
-    adapter = SQLiteControlPlane(tmp_path / "legacy.sqlite", lambda: NOW)
-    adapter.initialize()
-    dispatch, _, _, claim, command = _sqlite_seed(adapter)
-    adapter.claim_run_dispatch_start(command)
-    bind = _bind(dispatch, claim)
-    started = adapter.bind_run_dispatch(bind)
-    with adapter.write_transaction() as connection:
-        connection.execute("ALTER TABLE run_dispatch_bind_writes DROP COLUMN response_data")
-        connection.execute("ALTER TABLE run_dispatch_bind_writes ADD COLUMN response_data TEXT")
-        if divergent:
-            write_dispatch_record(
-                connection, started.model_copy(update={"execution_ref": "exec-b"})
-            )
-    if divergent:
-        with pytest.raises(Conflict, match="dispatch_binding_conflict"):
-            adapter.bind_run_dispatch(bind)
-    else:
-        assert adapter.bind_run_dispatch(bind) == started
-    persisted = adapter.get_run_dispatch(dispatch.tenant_id, dispatch.run_id)
-    assert persisted is not None
-    assert persisted.execution_ref == ("exec-b" if divergent else "exec-a")
-
-
-def test_sqlite_starting_corrompido_sem_claim_falha_fechado(tmp_path):
-    from pydantic import ValidationError
-
-    adapter = SQLiteControlPlane(tmp_path / "legacy.sqlite", lambda: NOW)
-    adapter.initialize()
-    dispatch, _, _, _, _ = _sqlite_seed(adapter)
-    starting = dispatch.model_copy(update={"state": DispatchState.STARTING})
-    with adapter.write_transaction() as connection:
-        write_dispatch_record(connection, starting)
-    with pytest.raises(ValidationError, match="start_claim_required"):
-        adapter.reserve_run_dispatch(
-            ReserveRunDispatch(
-                tenant_id=dispatch.tenant_id,
-                run_id=dispatch.run_id,
-                wave_id=dispatch.wave_id,
-                unit_ids=dispatch.unit_ids,
-                now=NOW + timedelta(hours=1),
-                lease_seconds=300,
-            )
-        )
-    with adapter.read_connection() as connection:
-        assert connection.execute("SELECT state FROM run_dispatches").fetchone() == ("STARTING",)
-
-
 def _settle_unit(adapter, dispatch, claimed, failure):
     command = _commit_command(dispatch.dispatch_id, "worker-a", claimed.fencing_token)
     event = _event("starting-unit-finished")
@@ -301,45 +204,12 @@ def test_unidade_starting_persiste_antes_do_ack_sem_alterar_dispatch(started_sto
     assert adapter.get_run_dispatch(dispatch.tenant_id, dispatch.run_id) == starting
 
 
-@pytest.mark.parametrize(
-    ("update", "code"),
-    [
-        ({"owner": "intruder"}, "owner_mismatch"),
-        ({"fencing_token": 999}, "fence_mismatch"),
-        ({"dispatch_id": "0" * 16}, "dispatch_mismatch"),
-    ],
-)
-def test_sqlite_starting_recusa_fence_divergente_sem_efeito(tmp_path, update, code):
-    adapter = SQLiteControlPlane(tmp_path / "fence.sqlite", lambda: NOW)
-    adapter.initialize()
-    dispatch, _, _, _, command = _sqlite_seed(adapter)
-    starting = adapter.claim_run_dispatch_start(command)
-    claimed = adapter.claim_run_unit(_claim_unit_command(
-        dispatch.dispatch_id, "worker-a", MutableClock(NOW),
-    ))
-    assert claimed is not None
-    commit = _commit_command(dispatch.dispatch_id, "worker-a", claimed.fencing_token)
-    before = adapter.list_run_units(dispatch.tenant_id, dispatch.run_id)
-    events = adapter.read_outbox_page(None, 100).events
-    with pytest.raises((FenceRejected, LeaseLost), match=code):
-        adapter.commit_run_unit(commit.model_copy(update=update), _event("rejected"))
-    assert adapter.list_run_units(dispatch.tenant_id, dispatch.run_id) == before
-    assert adapter.read_outbox_page(None, 100).events == events
-    assert adapter.get_run_dispatch(dispatch.tenant_id, dispatch.run_id) == starting
-
-
-@pytest.fixture(params=["sqlite", "dynamodb"])
-def timed_store(request, tmp_path):
+@pytest.fixture
+def timed_store(ddb):
     clock = MutableClock(NOW)
-    if request.param == "dynamodb":
-        _, client = request.getfixturevalue("ddb")
-        adapter = DynamoDBControlPlane(client, _TABLE_NAME, clock.now)
-        initial = seed(adapter)
-    else:
-        adapter = SQLiteControlPlane(tmp_path / "clock.sqlite", clock.now)
-        adapter.initialize()
-        initial = _sqlite_seed(adapter)
-    dispatch, _, _, claim, command = initial
+    _, client = ddb
+    adapter = DynamoDBControlPlane(client, _TABLE_NAME, clock.now)
+    dispatch, _, _, claim, command = seed(adapter)
     assert adapter.claim_run_dispatch_start(command) is not None
     bound = adapter.bind_run_dispatch(_bind(dispatch, claim))
     unit_command = _claim_unit_command(dispatch.dispatch_id, "worker-a", clock)
@@ -378,26 +248,3 @@ def test_claim_duravel_nao_autoriza_nova_admissao_apos_expirar_dispatch(timed_st
     command = _claim_unit_command(dispatch.dispatch_id, "new-worker", clock)
     assert adapter.claim_run_unit(command) is None
     assert adapter.list_run_units(dispatch.tenant_id, dispatch.run_id) == before
-
-
-def test_sqlite_starting_finalizado_nao_aceita_commit_nem_evento(tmp_path):
-    adapter = SQLiteControlPlane(tmp_path / "terminal.sqlite", lambda: NOW)
-    adapter.initialize()
-    dispatch, _, _, claim, command = _sqlite_seed(adapter)
-    adapter.claim_run_dispatch_start(command)
-    unit = adapter.claim_run_unit(_claim_unit_command(
-        dispatch.dispatch_id, "worker-a", MutableClock(NOW),
-    ))
-    assert unit is not None
-    finished = adapter.finish_run_dispatch(FinishRunDispatch(
-        tenant_id=dispatch.tenant_id, run_id=dispatch.run_id, dispatch_id=dispatch.dispatch_id,
-        outcome=DispatchOutcome.CANCELED, finished_at=NOW, claim=claim,
-    ))
-    commit = _commit_command(dispatch.dispatch_id, "worker-a", unit.fencing_token)
-    before = adapter.list_run_units(dispatch.tenant_id, dispatch.run_id)
-    events = adapter.read_outbox_page(None, 100).events
-    with pytest.raises(LeaseLost, match="dispatch_inactive"):
-        adapter.commit_run_unit(commit, _event("terminal-rejected"))
-    assert adapter.list_run_units(dispatch.tenant_id, dispatch.run_id) == before
-    assert adapter.read_outbox_page(None, 100).events == events
-    assert adapter.get_run_dispatch(dispatch.tenant_id, dispatch.run_id) == finished

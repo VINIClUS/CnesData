@@ -14,7 +14,6 @@ from cnes_infra.aws.settings import (
 def _valid_values() -> dict[str, str]:
     return {
         "PROFILE": "aws",
-        "AUTH_MODE": "oidc",
         "AWS_REGION": "us-east-1",
         "AWS_CONTROL_PLANE_TABLE": "cnesdata-test-control-plane",
         "AWS_DATA_BUCKET": "cnesdata-test-data",
@@ -105,7 +104,6 @@ def test_impede_mutacao() -> None:
     ("key", "value", "error"),
     [
         ("PROFILE", "local", "profile_must_be_aws"),
-        ("AUTH_MODE", "local", "auth_mode_must_be_oidc"),
         ("AWS_SERVING_URL_TTL_SECONDS", "901", "serving_ttl_out_of_range"),
         ("AWS_AUDIT_RETENTION_DAYS", "0", "audit_retention_days_invalid"),
         ("AWS_PROCESSOR_MAX_CONCURRENCY", "0", "processor_concurrency_invalid"),
@@ -146,12 +144,12 @@ def test_rejeita_profile_ausente() -> None:
 
 @pytest.mark.parametrize(
     ("key", "value"),
-    [("AUTH_MODE", "jwt"), ("OIDC_ISSUER", ""), ("OIDC_ISSUER", "   ")],
+    [("OIDC_ISSUER", ""), ("OIDC_ISSUER", "   ")],
 )
-def test_traduz_erro_de_profile_settings(key: str, value: str) -> None:
+def test_rejeita_issuer_vazio_ou_em_branco(key: str, value: str) -> None:
     values = _valid_values() | {key: value}
 
-    with pytest.raises(AwsRuntimeConfigurationError, match="profile_settings_invalid"):
+    with pytest.raises(AwsRuntimeConfigurationError, match="oidc_issuer_invalid"):
         AwsRuntimeSettings.from_mapping(values)
 
 
@@ -159,7 +157,7 @@ def test_rejeita_issuer_ausente() -> None:
     values = _valid_values()
     del values["OIDC_ISSUER"]
 
-    with pytest.raises(AwsRuntimeConfigurationError, match="profile_settings_invalid"):
+    with pytest.raises(AwsRuntimeConfigurationError, match="oidc_issuer_invalid"):
         AwsRuntimeSettings.from_mapping(values)
 
 
@@ -173,14 +171,6 @@ def test_ignora_campos_de_profile_fora_do_escopo_aws() -> None:
     settings = AwsRuntimeSettings.from_mapping(values)
 
     assert settings.region == "us-east-1"
-
-
-def test_exige_auth_mode_explicito() -> None:
-    values = _valid_values()
-    del values["AUTH_MODE"]
-
-    with pytest.raises(AwsRuntimeConfigurationError, match="auth_mode_must_be_oidc"):
-        AwsRuntimeSettings.from_mapping(values)
 
 
 @pytest.mark.parametrize(

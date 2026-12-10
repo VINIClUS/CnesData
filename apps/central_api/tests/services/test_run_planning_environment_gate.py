@@ -5,7 +5,6 @@ from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from typing import TYPE_CHECKING, cast
 
-import boto3
 import pytest
 from botocore.exceptions import ReadTimeoutError
 
@@ -21,7 +20,6 @@ from apps.central_api.tests.services.test_run_planning import (
     _seed_full_chain,
     _stored_dispatch,
 )
-from central_api.composition import build_local_runtime
 from central_api.services.run_planning import (
     RunLaunchResult,
     RunPlanningDependencies,
@@ -45,21 +43,17 @@ from cnes_domain.orchestration.dispatch_admission import (
 )
 from cnes_domain.orchestration.source_catalog import build_source_catalog
 from cnes_domain.ports.environment_gate import (
-    UNGATED_ADMISSION,
     DeferralReason,
     DispatchDeferred,
     ExecutionObservation,
     ExecutionPresence,
 )
 from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig, ExecutionStatus
-from cnes_domain.profiles import parse_profile
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
 from data_processor.orchestration.coordinator import allow_execution, noop_execution_started
+from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from pathlib import Path
 
     from cnes_domain.control_plane.entities import Run, RunDispatch
     from cnes_domain.ports.processing import (
@@ -68,6 +62,7 @@ if TYPE_CHECKING:
         ExecutionStarted,
         StartRunExecution,
     )
+    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
 _ENVIRONMENT = "prod"
 _LEASE_SECONDS = 3600
@@ -118,10 +113,9 @@ def clock() -> _MutableClock:
 
 
 @pytest.fixture
-def adapter(tmp_path: Path, clock: _MutableClock) -> SQLiteControlPlane:
-    control_plane = SQLiteControlPlane(tmp_path / "cp.db", clock.now)
-    control_plane.initialize()
-    return control_plane
+def adapter(clock: _MutableClock) -> Iterator[DynamoDBControlPlane]:
+    with open_dynamodb_plane(clock.now) as control_plane:
+        yield control_plane
 
 
 @pytest.fixture
@@ -135,24 +129,13 @@ def executor() -> _StepFunctions:
 
 
 @pytest.fixture
-def gate(clock: _MutableClock) -> Iterator[DynamoDBControlPlane]:
-    # Lazy: the n-plus-1 CI job collects these tests without moto installed.
-    from moto import mock_aws
-
-    from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
-        _TABLE_NAME,
-        _create_table,
-    )
-
-    with mock_aws():
-        client = boto3.client("dynamodb", region_name="us-east-1")
-        _create_table(client)
-        yield DynamoDBControlPlane(client, _TABLE_NAME, clock.now)
+def gate(adapter: DynamoDBControlPlane) -> DynamoDBControlPlane:
+    return adapter
 
 
 @pytest.fixture
 def service(
-    adapter: SQLiteControlPlane, executor: _StepFunctions, store: _FakeObjectStore,
+    adapter: DynamoDBControlPlane, executor: _StepFunctions, store: _FakeObjectStore,
     clock: _MutableClock, gate: DynamoDBControlPlane,
 ) -> RunPlanningService:
     dependencies = RunPlanningDependencies(
@@ -175,7 +158,7 @@ def _variant(
     )
 
 
-def _planned(adapter: SQLiteControlPlane, store: _FakeObjectStore) -> None:
+def _planned(adapter: DynamoDBControlPlane, store: _FakeObjectStore) -> None:
     adapter.put_run(_run())
     _seed_full_chain(adapter, store)
 
@@ -188,7 +171,7 @@ def _held(gate: DynamoDBControlPlane) -> UnitPermit:
     return cast("UnitPermit", _permit(gate))
 
 
-def _active(adapter: SQLiteControlPlane) -> RunDispatch:
+def _active(adapter: DynamoDBControlPlane) -> RunDispatch:
     return cast("RunDispatch", adapter.get_active_run_dispatch(_TENANT, _RUN_ID))
 
 
@@ -220,7 +203,7 @@ def _claim(dispatch: RunDispatch, clock: _MutableClock) -> ClaimRunUnit:
 
 
 def test_fence_fechado_nao_chama_step_functions(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService,
 ) -> None:
     _planned(adapter, store)
@@ -239,7 +222,7 @@ def test_fence_fechado_nao_chama_step_functions(
 
 
 def test_erro_ambiguo_mantem_permit_apos_grace_sem_prova_de_cancelamento(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
@@ -263,7 +246,7 @@ def test_erro_ambiguo_mantem_permit_apos_grace_sem_prova_de_cancelamento(
     ids=["ausencia-provada", "execucao-terminal"],
 )
 def test_permit_orfao_e_reconciliado_no_acquire(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
     statuses: dict[str, ExecutionStatus], elapsed: timedelta,
 ) -> None:
@@ -281,7 +264,7 @@ def test_permit_orfao_e_reconciliado_no_acquire(
 
 
 def test_permit_vivo_com_bind_rejeita_segundo_acquire(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
@@ -299,7 +282,7 @@ def test_permit_vivo_com_bind_rejeita_segundo_acquire(
 
 
 def test_recover_devolve_adiamento_e_nao_excecao(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
 ) -> None:
     adapter.put_run(_run(state=RunState.WAITING_INPUTS))
@@ -315,7 +298,7 @@ def test_recover_devolve_adiamento_e_nao_excecao(
 
 
 def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
@@ -336,7 +319,7 @@ def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(
 
 
 def test_billing_negado_nao_adquire_o_permit(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService,
 ) -> None:
     _planned(adapter, store)
@@ -357,7 +340,7 @@ def test_billing_negado_nao_adquire_o_permit(
 
 
 def test_compensacao_do_bind_libera_o_permit(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
@@ -372,7 +355,7 @@ def test_compensacao_do_bind_libera_o_permit(
 
 
 def test_compensacao_do_callback_started_libera_o_permit_vinculado(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
@@ -395,7 +378,7 @@ def test_compensacao_do_callback_started_libera_o_permit_vinculado(
 
 
 def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
@@ -414,7 +397,7 @@ def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(
 
 
 def test_cancelamento_mantem_o_permit_da_execucao_ainda_viva(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
@@ -432,7 +415,7 @@ def test_cancelamento_mantem_o_permit_da_execucao_ainda_viva(
 
 
 def test_dispatch_desabilitado_nao_consulta_o_gate(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
     gate: DynamoDBControlPlane, service: RunPlanningService,
 ) -> None:
     _planned(adapter, store)
@@ -450,13 +433,3 @@ def test_dispatch_desabilitado_nao_consulta_o_gate(
     assert canceled.run.state is RunState.CANCELED
     assert executor.calls == []
     assert _permit(gate) is None
-
-
-def test_perfil_local_compoe_o_planejamento_sem_gate(
-    tmp_path: Path, clock: _MutableClock,
-) -> None:
-    settings = parse_profile({"TENANT_ID": _TENANT, "DATA_DIR": str(tmp_path)})
-
-    runtime = build_local_runtime(settings, clock.now)
-
-    assert runtime.run_planning._execution.admission is UNGATED_ADMISSION

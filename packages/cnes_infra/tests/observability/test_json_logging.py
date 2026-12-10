@@ -186,7 +186,7 @@ def test_redige_argumento_posicional_rotulado_como_sensivel() -> None:
     configure_json_stdout("worker", stream)
 
     logger.info(
-        "local_bootstrap_user_created user_id=%s email=%s tenant_id=%s role=%s",
+        "user_created user_id=%s email=%s tenant_id=%s role=%s",
         "user-1", "secret-value", "354130", "admin",
     )
     logger.info("download Signed_URL='%s' ok=100%% n=%d", "secret-value", 3)
@@ -194,7 +194,7 @@ def test_redige_argumento_posicional_rotulado_como_sensivel() -> None:
 
     assert "secret-value" not in stream.getvalue()
     assert [event["event"] for event in _linhas(stream)] == [
-        "local_bootstrap_user_created user_id=user-1 email=[REDACTED] tenant_id=354130 role=admin",
+        "user_created user_id=user-1 email=[REDACTED] tenant_id=354130 role=admin",
         "download Signed_URL='[REDACTED]' ok=100% n=3",
         "header Authorization: [REDACTED]",
     ]

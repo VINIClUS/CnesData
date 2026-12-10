@@ -3,7 +3,6 @@
 import json
 from collections.abc import Iterator
 from copy import deepcopy
-from pathlib import Path
 from typing import Any
 
 import boto3
@@ -22,12 +21,12 @@ from packages.cnes_infra.tests.control_plane.outbox_cursor_support import (
 
 
 @pytest.fixture
-def dynamo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[OutboxHarness]:
+def dynamo(monkeypatch: pytest.MonkeyPatch) -> Iterator[OutboxHarness]:
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
     monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
     with mock_aws():
-        yield OutboxHarness("dynamodb", tmp_path)
+        yield OutboxHarness()
 
 
 @pytest.mark.parametrize("state", ["missing", "delivered", "position"])
@@ -44,7 +43,7 @@ def test_candidato_gsi_invalido_consume_pagina_bruta_e_avanca_ate_evento_bom(
     assert queries[0]["Limit"] == 1
     assert dynamo.stored("good").delivered_at is None
     assert dispatch_once(dynamo.adapter, sink, _NOW, 1) == DispatchResult(1, 0)
-    assert [record.event_id for record in dynamo.local_records()] == ["good"]
+    assert [record.event_id for record in dynamo.sink_records()] == ["good"]
 
 
 def test_cada_append_tem_getitem_forte_da_identidade_correta(dynamo: OutboxHarness) -> None:
@@ -310,7 +309,7 @@ def _observar_segunda_revalidacao(dynamo: OutboxHarness, sink: Any, result: Any)
     return {
         "result": result,
         "attempts": [event.event_id for event in sink.attempts],
-        "records": [event.event_id for event in dynamo.local_records()],
+        "records": [event.event_id for event in dynamo.sink_records()],
         "second_item": _item_da_segunda_outbox(dynamo),
         "second_markers": len(markers),
         "cursor_version": following.expected.version,

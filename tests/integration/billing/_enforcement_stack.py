@@ -68,11 +68,9 @@ if TYPE_CHECKING:
     from cnes_infra.control_plane.dynamodb_codec import Item
     from packages.cnes_infra.tests.billing.revocation_support import RevEnv
 
-SQLITE_DISABLED = Case("sqlite-disabled", dynamo=False, stripe=False)
-DYNAMO_DISABLED = Case("dynamodb-disabled", dynamo=True, stripe=False)
-DYNAMO_STRIPE = Case("dynamodb-stripe", dynamo=True, stripe=True)
+DYNAMO_DISABLED = Case("dynamodb-disabled", stripe=False)
+DYNAMO_STRIPE = Case("dynamodb-stripe", stripe=True)
 MATRIX = [
-    pytest.param(SQLITE_DISABLED, id=SQLITE_DISABLED.name),
     pytest.param(DYNAMO_DISABLED, id=DYNAMO_DISABLED.name),
     pytest.param(DYNAMO_STRIPE, id=DYNAMO_STRIPE.name),
 ]

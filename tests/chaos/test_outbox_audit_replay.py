@@ -2,8 +2,7 @@
 from __future__ import annotations
 
 import hashlib
-import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from io import BytesIO
 from types import SimpleNamespace
@@ -15,14 +14,12 @@ from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_domain.control_plane.entities import ManifestRef, OutboxEvent, Run, RunDependency, RunUnit
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
 from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
-from cnes_infra.audit.local_sink import LocalAuditSink
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
-from cnes_infra.object_store.filesystem import FilesystemObjectStore
 from data_processor.orchestration.attempt_store import attempt_object_key, unit_attempt_prefix
 from data_processor.orchestration.publisher import DatasetPublisher, PublishRequest
+from scripts.memory_object_store import InMemoryObjectStore
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
 pytestmark = [pytest.mark.chaos]
 
@@ -37,41 +34,42 @@ class _Publicacao:
     units: tuple[RunUnit, ...]
 
 
-@dataclass
-class _SinkIndisponivel:
-    delegate: LocalAuditSink
-    falhas: int = field(default=0)
-    disponivel: bool = field(default=False)
+class _SinkEmMemoria:
+    def __init__(self, *, falhar_antes: bool = False, falhar_apos: bool = False) -> None:
+        self.falhar_antes = falhar_antes
+        self.falhar_apos = falhar_apos
+        self.falhas = 0
+        self.eventos: list[OutboxEvent] = []
 
     def append(self, event: OutboxEvent) -> None:
-        if not self.disponivel:
+        if self.falhar_antes:
             self.falhas += 1
             raise OSError("audit_sink=indisponivel")
-        self.delegate.append(event)
-
-
-class _SinkComFalhaUnica(LocalAuditSink):
-    def __init__(self, root: Path) -> None:
-        self._disparado = False
-        super().__init__(root)
-
-    def _fault(self, boundary: str) -> None:
-        if boundary == "after_file_write" and not self._disparado:
-            self._disparado = True
+        self.eventos.append(event)
+        if self.falhar_apos:
+            self.falhas += 1
+            self.falhar_apos = False
             raise OSError("audit_sink=falha_apos_escrita")
 
 
-def _control_plane(root: Path) -> SQLiteControlPlane:
-    adapter = SQLiteControlPlane(root / "cp.sqlite3", lambda: _NOW)
-    adapter.initialize()
-    return adapter
+@pytest.fixture
+def adapter():
+    from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
+
+    with open_dynamodb_plane(lambda: _NOW) as control_plane:
+        yield control_plane
+
+
+@pytest.fixture
+def store() -> InMemoryObjectStore:
+    return InMemoryObjectStore()
 
 
 def _chave_run_manifest(run_id: str) -> str:
     return f"reconciliation/{_TENANT}/{_COMPETENCIA}/{run_id}/run-manifest.json"
 
 
-def _semear(store: FilesystemObjectStore, run_id: str) -> _Publicacao:
+def _semear(store: InMemoryObjectStore, run_id: str) -> _Publicacao:
     run = Run(
         tenant_id=_TENANT, run_id=run_id, competencia=_COMPETENCIA, dataset_name="gold",
         state=RunState.PUBLISHING,
@@ -110,7 +108,7 @@ def _semear(store: FilesystemObjectStore, run_id: str) -> _Publicacao:
     return _Publicacao(run=run, units=(unit,))
 
 
-def _publicar(store: FilesystemObjectStore, adapter: SQLiteControlPlane, run_id: str):
+def _publicar(store: InMemoryObjectStore, adapter: DynamoDBControlPlane, run_id: str):
     publicacao = _semear(store, run_id)
     adapter.put_run(publicacao.run)
     publisher = DatasetPublisher(store=store, control_plane=adapter)
@@ -120,56 +118,40 @@ def _publicar(store: FilesystemObjectStore, adapter: SQLiteControlPlane, run_id:
     return publisher.publish(request)
 
 
-def test_crash_apos_pointer_antes_do_sink_reenvia_sem_republicar(tmp_path: Path) -> None:
-    store = FilesystemObjectStore(tmp_path / "objects")
-    database_path = tmp_path / "cp.sqlite3"
-    audit_root = tmp_path / "audit-root"
-    adapter = SQLiteControlPlane(database_path, lambda: _NOW)
-    adapter.initialize()
+def test_crash_apos_pointer_antes_do_sink_reenvia_sem_republicar(adapter, store) -> None:
     run_id = "run-audit"
     resultado = _publicar(store, adapter, run_id)
     manifest_stat_antes = store.stat(_chave_run_manifest(run_id))
 
-    indisponivel = _SinkIndisponivel(delegate=LocalAuditSink(audit_root))
+    indisponivel = _SinkEmMemoria(falhar_antes=True)
     primeiro = dispatch_once(adapter, indisponivel, _NOW)
     assert primeiro == DispatchResult(delivered=0, failed=1)
     assert indisponivel.falhas == 1
 
-    reopened_adapter = SQLiteControlPlane(database_path, lambda: _NOW)
-    reopened_adapter.initialize()
-    segundo = dispatch_once(reopened_adapter, LocalAuditSink(audit_root), _NOW)
-    terceiro = dispatch_once(reopened_adapter, LocalAuditSink(audit_root), _NOW)
+    sink = _SinkEmMemoria()
+    segundo = dispatch_once(adapter, sink, _NOW)
+    terceiro = dispatch_once(adapter, sink, _NOW)
 
     assert segundo == DispatchResult(delivered=1, failed=0)
     assert terceiro == DispatchResult(delivered=0, failed=0)
-    assert reopened_adapter.read_outbox_page(None, 10).events == ()
-
-    log_path = audit_root / "audit" / _TENANT / "2026" / "01" / "15" / "events.jsonl"
-    linhas = log_path.read_text(encoding="utf-8").splitlines()
-    assert len(linhas) == 1
-    assert json.loads(linhas[0])["event_id"] == f"reconciliation.published:{_TENANT}:{run_id}"
-    assert reopened_adapter.get_dataset_pointer(_TENANT, "gold") == resultado.pointer
+    assert adapter.read_outbox_page(None, 10).events == ()
+    assert [e.event_id for e in sink.eventos] == [f"reconciliation.published:{_TENANT}:{run_id}"]
+    assert adapter.get_dataset_pointer(_TENANT, "gold") == resultado.pointer
     assert store.stat(_chave_run_manifest(run_id)) == manifest_stat_antes
 
 
-def test_log_parcial_do_sink_nao_duplica_evento_apos_reabertura(tmp_path: Path) -> None:
-    store = FilesystemObjectStore(tmp_path / "objects")
-    database_path = tmp_path / "cp.sqlite3"
-    audit_root = tmp_path / "audit-root"
-    adapter = SQLiteControlPlane(database_path, lambda: _NOW)
-    adapter.initialize()
+def test_falha_apos_escrita_do_sink_reentrega_com_mesmo_event_id(adapter, store) -> None:
     run_id = "run-audit-torn"
     _publicar(store, adapter, run_id)
 
-    sink_com_falha = _SinkComFalhaUnica(audit_root)
-    primeira = dispatch_once(adapter, sink_com_falha, _NOW)
+    sink = _SinkEmMemoria(falhar_apos=True)
+    primeira = dispatch_once(adapter, sink, _NOW)
     assert primeira == DispatchResult(delivered=0, failed=1)
 
-    reopened_adapter = SQLiteControlPlane(database_path, lambda: _NOW)
-    reopened_adapter.initialize()
-    segunda = dispatch_once(reopened_adapter, LocalAuditSink(audit_root), _NOW)
+    segunda = dispatch_once(adapter, sink, _NOW)
 
     assert segunda == DispatchResult(delivered=1, failed=0)
-    assert reopened_adapter.read_outbox_page(None, 10).events == ()
-    log_path = audit_root / "audit" / _TENANT / "2026" / "01" / "15" / "events.jsonl"
-    assert len(log_path.read_text(encoding="utf-8").splitlines()) == 1
+    assert adapter.read_outbox_page(None, 10).events == ()
+    assert {e.event_id for e in sink.eventos} == {
+        f"reconciliation.published:{_TENANT}:{run_id}"
+    }

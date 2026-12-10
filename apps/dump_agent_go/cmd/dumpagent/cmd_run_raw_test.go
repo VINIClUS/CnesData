@@ -9,7 +9,7 @@ import (
 )
 
 func TestClaimRawMontaJobComIdentidadeDoServidor(t *testing.T) {
-	client := rawclient.New("https://api.example", nil, "", "")
+	client := rawclient.New("https://api.example", nil)
 	claim := rawclient.Claim{
 		JobID: "job-1", AgentID: "registered-agent", SourceType: "SIHD",
 		FileSubtype: "SIHD_INTERNACAO", Competencia: "2026-09",
@@ -29,7 +29,7 @@ func TestClaimRawMontaJobComIdentidadeDoServidor(t *testing.T) {
 
 func TestClaimRawUsaTenantComoMunicipioQuandoCodMunAusente(t *testing.T) {
 	t.Setenv("COD_MUN_IBGE", "")
-	client := rawclient.New("https://api.example", nil, "", "")
+	client := rawclient.New("https://api.example", nil)
 	claim := rawclient.Claim{
 		JobID: "job-1", AgentID: "agent", SourceType: "CNES_LOCAL",
 		FileSubtype: "CNES_VINCULO", Competencia: "2026-09", SnapshotMode: "FULL",
@@ -48,7 +48,7 @@ func TestClaimRawUsaTenantComoMunicipioQuandoCodMunAusente(t *testing.T) {
 
 func TestClaimRawPropagaLeaseUntilParaOJob(t *testing.T) {
 	until := time.Date(2026, 12, 6, 12, 5, 0, 0, time.UTC)
-	client := rawclient.New("https://api.example", nil, "", "")
+	client := rawclient.New("https://api.example", nil)
 	claim := rawclient.Claim{
 		JobID: "job-1", AgentID: "agent", SourceType: "CNES_LOCAL",
 		FileSubtype: "CNES_VINCULO", Competencia: "2026-09", SnapshotMode: "FULL",

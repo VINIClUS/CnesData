@@ -21,7 +21,6 @@ from cnes_infra.control_plane.edge_registration import (
     EdgeAgentCreation,
     NewEdgeAgent,
 )
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import _create_table
 
 NOW = datetime(2026, 9, 26, tzinfo=UTC)
@@ -63,35 +62,15 @@ class _ConflictingClient:
 
 
 class _Backend:
-    def __init__(self, kind: str, tmp_path: Any, raw_client: Any = None) -> None:
-        self.kind = kind
+    def __init__(self, raw_client: Any) -> None:
         self.raw_client = raw_client
-        self.tmp_path = tmp_path
-        self.adapter = self.build(raw_client)
-
-    def build(self, client: Any) -> Any:
-        if self.kind == "sqlite":
-            adapter = SQLiteControlPlane(self.tmp_path / "raw.db", lambda: NOW)
-            adapter.initialize()
-            return adapter
-        return DynamoDBControlPlane(client, TABLE, lambda: NOW)
+        self.adapter = DynamoDBControlPlane(raw_client, TABLE, lambda: NOW)
 
     def agents_stored(self) -> int:
-        if self.kind == "sqlite":
-            with self.adapter.read_connection() as connection:
-                return connection.execute("SELECT COUNT(*) FROM agents").fetchone()[0]
         items = self.raw_client.scan(TableName=TABLE)["Items"]
         return sum(1 for item in items if item["entity"]["S"] == "AGENT")
 
     def idempotency_resource(self, reservation: str) -> str | None:
-        if self.kind == "sqlite":
-            with self.adapter.read_connection() as connection:
-                row = connection.execute(
-                    "SELECT data FROM idempotency_records "
-                    "WHERE tenant_id = ? AND scope = ? AND key = ?",
-                    (TENANT, EDGE_AGENT_SCOPE, reservation),
-                ).fetchone()
-            return None if row is None else _resource_id(row[0])
         pk, sk = idempotency_key(TENANT, EDGE_AGENT_SCOPE, reservation)
         item = self.raw_client.get_item(
             TableName=TABLE, Key={"pk": {"S": pk}, "sk": {"S": sk}}, ConsistentRead=True
@@ -105,15 +84,12 @@ def _resource_id(payload: str) -> str:
     return IdempotencyRecord.model_validate_json(payload).resource_id
 
 
-@pytest.fixture(params=["sqlite", "dynamodb"])
-def backend(request, tmp_path) -> Iterator[_Backend]:
-    if request.param == "sqlite":
-        yield _Backend("sqlite", tmp_path)
-        return
+@pytest.fixture
+def backend() -> Iterator[_Backend]:
     with mock_aws():
         client = boto3.client("dynamodb", region_name="us-east-1")
         _create_table(client)
-        yield _Backend("dynamodb", tmp_path, client)
+        yield _Backend(client)
 
 
 def test_cria_agente_novo_com_reserva_como_chave_de_idempotencia(backend) -> None:
@@ -131,14 +107,10 @@ def test_cria_agente_novo_com_reserva_como_chave_de_idempotencia(backend) -> Non
 def test_registro_de_idempotencia_tem_hash_e_expiracao(backend) -> None:
     backend.adapter.create_edge_agent(_command())
 
-    if backend.kind == "sqlite":
-        with backend.adapter.read_connection() as connection:
-            data = connection.execute("SELECT data FROM idempotency_records").fetchone()[0]
-    else:
-        pk, sk = idempotency_key(TENANT, EDGE_AGENT_SCOPE, "res-1")
-        data = backend.raw_client.get_item(
-            TableName=TABLE, Key={"pk": {"S": pk}, "sk": {"S": sk}}
-        )["Item"]["payload"]["S"]
+    pk, sk = idempotency_key(TENANT, EDGE_AGENT_SCOPE, "res-1")
+    data = backend.raw_client.get_item(
+        TableName=TABLE, Key={"pk": {"S": pk}, "sk": {"S": sk}}
+    )["Item"]["payload"]["S"]
     from cnes_domain.control_plane.entities import IdempotencyRecord
 
     record = IdempotencyRecord.model_validate_json(data)

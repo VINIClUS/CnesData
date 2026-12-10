@@ -1,29 +1,29 @@
-# cnes_infra — Infra adapters (local SQLite/filesystem + AWS + external APIs)
+# cnes_infra — Infra adapters (AWS + external APIs)
 
 ## Executive Summary
 
 Implementações concretas dos Ports declarados em `cnes_domain`. Conecta a
-infra real dos dois perfis — `local` (SQLite + filesystem) e `aws` (DynamoDB,
-S3, Step Functions, Cognito) — e as fontes externas (DATASUS raw, Dados Abertos). Depende de
+infra real do perfil `aws` (DynamoDB,
+S3, Step Functions, Cognito) e as fontes externas (DATASUS raw, Dados Abertos). Depende de
 `cnes_domain`; apps deployáveis usam este pacote via DI pelos Ports — nunca
 importam classes concretas diretamente (exceto factories no bootstrap).
 
 ## Scope
 
-- **Control plane:** `control_plane/sqlite_*` (local) e `dynamodb_*` (aws) —
+- **Control plane:** `control_plane/dynamodb_*` —
   tenants, memberships, jobs raw, runs, publicação/pointer, outbox, billing
-- **Object store:** `object_store/filesystem.py` (local) e `s3.py` (aws)
-- **Auth:** certificados e refresh tokens em SQLite/DynamoDB, login local,
+- **Object store:** `object_store/s3.py`
+- **Auth:** certificados e refresh tokens em DynamoDB,
   OIDC (Cognito), device codes/access tokens em memória
-- **Leads públicos:** `public_leads/sqlite.py` e `dynamodb.py`
+- **Leads públicos:** `public_leads/dynamodb.py`
 - **Ingestion clients:** DATASUS CNES raw (`datasus_cnes_raw`) e Dados Abertos CNES
 - **Telemetry:** init OTel (opcional — pragmas no cover se SDK não instalado)
 - **Config:** `_exigir`, `_exigir_inteiro`, lazy lookups com `@lru_cache`
 
 ## Conventions
 
-- Cada adapter implementa um Port de `cnes_domain`; os dois perfis passam pela
-  mesma suíte de conformidade (`scripts/ci_phase2_adapters.sh`)
+- Cada adapter implementa um Port de `cnes_domain`; os adapters AWS passam pela
+  suíte de conformidade (`scripts/ci_phase2_adapters.sh`)
 - Toda chave de control plane/object store é escopada pelo tenant
   (partição `TENANT#<hex(tenant)>` no DynamoDB, via `dynamodb_keys.key_component`)
 - `stripe`/`botocore` só são importados nos ramos que precisam deles
@@ -37,10 +37,10 @@ importam classes concretas diretamente (exceto factories no bootstrap).
 | `aws/mode_canary.py` | `ModeCanaryContext`: provider de admissão sintética (record+control fortes, #499) |
 | `ingestion/cnes_oficial_web_adapter.py` | API de Dados Abertos do Ministério da Saúde (CNES oficial) |
 | `ingestion/datasus_cnes_raw.py`, `datasus_cnes_transport.py` | CNES nacional raw DATASUS (DBC) |
-| `control_plane/sqlite_adapter.py`, `dynamodb_adapter.py` | `ControlPlanePort` local e aws (memberships, jobs, runs, outbox) |
-| `object_store/filesystem.py`, `s3.py` | `ObjectStorePort` local e aws |
-| `auth/sqlite_*`, `auth/dynamodb_*` | Certificados, refresh tokens e memberships por perfil |
-| `public_leads/sqlite.py`, `dynamodb.py` | Leads do formulário público |
+| `control_plane/dynamodb_adapter.py` | `ControlPlanePort` (memberships, jobs, runs, outbox) |
+| `object_store/s3.py` | `ObjectStorePort` |
+| `auth/dynamodb_*` | Certificados, refresh tokens e memberships |
+| `public_leads/dynamodb.py` | Leads do formulário público |
 | `telemetry.py` | `init_telemetry(service)` |
 | `config.py` | `API_*`, `COMPETENCIA_*`, `_LAZY_ATTRS` |
 | `auth/oidc.py`, `auth/jwt.py` | Verificação do JWT OIDC (Cognito) |
@@ -56,7 +56,7 @@ importam classes concretas diretamente (exceto factories no bootstrap).
 | `billing/audit_outbox.py` | `DynamoBillingAudit`: `BillingAuditPort` no outbox canônico (tenant `_billing`) |
 | `billing/stripe_gateway.py`, `secrets_manager.py`, `webhook_*.py`, `projector.py`, `recovery*.py` | Stripe (BIL-020/021); `stripe`/`botocore` só importados no ramo `stripe` |
 | `billing/reconciliation*.py`, `snapshot_mapping.py`, `metrics.py` | Reconciliação Stripe (drift por CAS, cursor retomável), mapeamento compartilhado com o projector, métricas EMF (BIL-023) |
-| `control_plane/dynamodb_billing.py`, `sqlite_billing.py` | Extensões billing do `ControlPlanePort` (companion, run sem medição, claim) |
+| `control_plane/dynamodb_billing.py` | Extensões billing do `ControlPlanePort` (companion, run sem medição, claim) |
 | `control_plane/dynamodb_transaction.py` | `execute_transaction` de chaves únicas, sem pydantic (child `-I` do application gate, #473) |
 | `executor/step_functions_probe.py` | `StepFunctionsExecutionProbe` e `ProcessorExecutionUnavailable`, sem pydantic (#473) |
 

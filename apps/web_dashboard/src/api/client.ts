@@ -4,7 +4,7 @@ import type { Env } from "@/lib/env";
 
 export type ApiOptions = RequestInit & { tenantId?: string; accessToken?: string | null };
 
-export type ApiClientConfig = Pick<Env, "VITE_API_BASE_URL" | "VITE_AUTH_MODE">;
+export type ApiClientConfig = Pick<Env, "VITE_API_BASE_URL">;
 
 export type ApiFetch = <T = unknown>(path: string, opts?: ApiOptions) => Promise<T>;
 
@@ -73,11 +73,7 @@ function resolveEndpoint(rawBase: string, path: string): URL {
   return url;
 }
 
-function credentialsFor(
-  mode: Env["VITE_AUTH_MODE"],
-  requested: RequestCredentials | undefined,
-): RequestCredentials {
-  if (mode === "local") return requested ?? "include";
+function credentialsFor(requested: RequestCredentials | undefined): RequestCredentials {
   if (requested === "include") throw new ApiBoundaryError("credentials_forbidden");
   return "omit";
 }
@@ -106,13 +102,8 @@ async function readBody<T>(res: Response): Promise<T> {
 export function createApiFetch(config: ApiClientConfig): ApiFetch {
   return async <T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> => {
     const url = resolveEndpoint(config.VITE_API_BASE_URL, path);
-    const credentials = credentialsFor(config.VITE_AUTH_MODE, opts.credentials);
-    const token =
-      config.VITE_AUTH_MODE === "oidc"
-        ? opts.accessToken === undefined
-          ? await getAccessToken()
-          : opts.accessToken
-        : null;
+    const credentials = credentialsFor(opts.credentials);
+    const token = opts.accessToken === undefined ? await getAccessToken() : opts.accessToken;
     const { tenantId: _tenantId, accessToken: _accessToken, ...init } = opts;
     const res = await fetch(url.href, { ...init, credentials, headers: headersFor(opts, token) });
     return readBody<T>(res);

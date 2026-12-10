@@ -32,7 +32,6 @@ function productionApiFetch(base = API_BASE) {
     parseEnv({
       VITE_RUNTIME_POLICY: "production",
       VITE_API_BASE_URL: base,
-      VITE_AUTH_MODE: "oidc",
     }),
   );
 }
@@ -173,14 +172,14 @@ describe("join estrito da URL da API", () => {
     "https://exa mple.test/api/v1",
     "data:text/plain,api",
   ])("rejeita base %j antes de qualquer fetch", async (base) => {
-    const apiFetch = createApiFetch({ VITE_API_BASE_URL: base, VITE_AUTH_MODE: "oidc" });
+    const apiFetch = createApiFetch({ VITE_API_BASE_URL: base });
 
     await expectBlocked(apiFetch("/dashboard/auth/me"), "api_origin_mismatch");
   });
 
   test("monta a URL numa base sem caminho", async () => {
     const requests = captureGets(`${ROOT_BASE}/dashboard/auth/me`);
-    const apiFetch = createApiFetch({ VITE_API_BASE_URL: `${ROOT_BASE}/`, VITE_AUTH_MODE: "oidc" });
+    const apiFetch = createApiFetch({ VITE_API_BASE_URL: `${ROOT_BASE}/` });
 
     await apiFetch("/dashboard/auth/me");
 
@@ -191,7 +190,7 @@ describe("join estrito da URL da API", () => {
   test.each([".evil.test/x", "@evil.test/x", ":8443/x", ":99999/x"])(
     "rejeita endpoint %j que altera a autoridade de uma base sem caminho",
     async (path) => {
-      const apiFetch = createApiFetch({ VITE_API_BASE_URL: ROOT_BASE, VITE_AUTH_MODE: "oidc" });
+      const apiFetch = createApiFetch({ VITE_API_BASE_URL: ROOT_BASE });
 
       await expectBlocked(apiFetch(path), "api_origin_mismatch");
     },

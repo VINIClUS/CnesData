@@ -1,6 +1,5 @@
 """Stack real de execucao faturada: control plane, callbacks de billing e coordinator."""
 
-import json
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field, replace
@@ -39,7 +38,6 @@ from cnes_infra.billing.wiring import (
 )
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import outbox_key
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
 from data_processor.orchestration.coordinator import CoordinatorDependencies, PipelineCoordinator
 from data_processor.orchestration.publisher import DatasetPublisher
 from data_processor.orchestration.unit_worker import UnitWorker, UnitWorkerDependencies
@@ -68,7 +66,6 @@ DEPENDENCIES = (
 @dataclass(frozen=True, slots=True)
 class Case:
     name: str
-    dynamo: bool
     stripe: bool
     enforcement: BillingEnforcementMode = BillingEnforcementMode.ENFORCE
 
@@ -124,11 +121,7 @@ class Stack:
     coordinator: PipelineCoordinator
 
 
-def _build_plane(case: Case, clock: MutableClock, tmp_path: Path) -> tuple[Any, Any]:
-    if not case.dynamo:
-        plane = SQLiteControlPlane(tmp_path / "cp.db", clock.now)
-        plane.initialize()
-        return plane, None
+def _build_plane(case: Case, clock: MutableClock) -> tuple[Any, Any]:
     client = boto3.client("dynamodb", region_name="us-east-1")
     create_table(client)
     seed_snapshot(client, make_quota_snapshot())
@@ -140,11 +133,7 @@ def _build_coordinator(
     case: Case, plane: Any, clock: MutableClock, client: Any,
 ) -> tuple[Any, ...]:
     recorder, executor, store = PermitRecorder(), HookedExecutor(), _FakeObjectStore()
-    resources = (
-        BillingGateResources(clock.now, DEPLOYMENT_LIMIT, client, TABLE_NAME)
-        if case.dynamo
-        else BillingGateResources(clock.now, DEPLOYMENT_LIMIT)
-    )
+    resources = BillingGateResources(clock.now, DEPLOYMENT_LIMIT, client, TABLE_NAME)
     real = build_execution_callbacks(case.settings, plane, resources, recorder.started)
     callbacks = ExecutionCallbacks(RecordingPolicy(real.policy, recorder), real.started)
     execution = ExecutionPolicyConfig(DEPLOYMENT_LIMIT, LEASE_SECONDS, callbacks)
@@ -157,9 +146,8 @@ def _build_coordinator(
 def open_stack(case: Case, tmp_path: Path) -> Iterator[Stack]:
     clock = MutableClock(NOW)
     with ExitStack() as exits:
-        if case.dynamo:
-            exits.enter_context(mock_aws())
-        plane, client = _build_plane(case, clock, tmp_path)
+        exits.enter_context(mock_aws())
+        plane, client = _build_plane(case, clock)
         recorder, executor, store, coordinator = _build_coordinator(case, plane, clock, client)
         yield Stack(case, plane, clock, client, executor, recorder, store, coordinator)
 
@@ -247,19 +235,10 @@ def complete_wave(stack: Stack) -> RunDispatch:
 
 def overwrite_companion(stack: Stack, **changes: Any) -> None:
     changed = encode_run_billing_state(replace(billing_state(stack), **changes))
-    if stack.case.dynamo:
-        stack.client.put_item(TableName=TABLE_NAME, Item=changed)
-        return
-    with stack.plane.write_transaction() as connection:
-        connection.execute(
-            "UPDATE run_billing_states SET data = ? WHERE tenant_id = ? AND run_id = ?",
-            (json.dumps(changed), TENANT, RUN_ID),
-        )
+    stack.client.put_item(TableName=TABLE_NAME, Item=changed)
 
 
 def has_outbox_event(stack: Stack, event_id: str) -> bool:
-    if stack.client is None:
-        return False
     _, sort_key = outbox_key(event_id)
     items = stack.client.scan(TableName=TABLE_NAME, ConsistentRead=True)["Items"]
     return any(item["sk"]["S"] == sort_key for item in items)

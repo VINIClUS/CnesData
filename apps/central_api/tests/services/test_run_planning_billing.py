@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -20,7 +21,12 @@ from apps.central_api.tests.services.test_run_planning import (
 from cnes_domain.billing.errors import EntitlementDenied
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
 from cnes_domain.ports.processing import ExecutionPermit
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
+from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
 _READY_UNITS = 2
 
@@ -60,10 +66,9 @@ def clock() -> _MutableClock:
 
 
 @pytest.fixture
-def adapter(tmp_path, clock) -> SQLiteControlPlane:
-    control_plane = SQLiteControlPlane(tmp_path / "cp.db", clock.now)
-    control_plane.initialize()
-    return control_plane
+def adapter(clock) -> Iterator[DynamoDBControlPlane]:
+    with open_dynamodb_plane(clock.now) as control_plane:
+        yield control_plane
 
 
 @pytest.fixture

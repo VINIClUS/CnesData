@@ -80,8 +80,7 @@ def test_sem_gates_nao_sobrescreve_admissao() -> None:
 
 
 def test_install_billing_disabled_instala_admissao_com_gates_do_runtime(monkeypatch) -> None:
-    monkeypatch.setenv("PROFILE", "local")
-    monkeypatch.setenv("TENANT_ID", TENANT)
+    monkeypatch.setenv("PROFILE", "aws")
     monkeypatch.setenv("BILLING_MODE", "disabled")
     gates, gate = _gates()
     registry = _registry()
@@ -160,8 +159,7 @@ def _stripe_runtime(gates: ApiBillingGates | None, storage: BillingStorage | Non
 def test_install_billing_disabled_rejeita_webhook_com_404(monkeypatch) -> None:
     from central_api.routes import stripe_webhook
 
-    monkeypatch.setenv("PROFILE", "local")
-    monkeypatch.setenv("TENANT_ID", TENANT)
+    monkeypatch.setenv("PROFILE", "aws")
     monkeypatch.setenv("BILLING_MODE", "disabled")
     app = FastAPI()
 
@@ -219,8 +217,7 @@ def test_install_stripe_billing_sobrescreve_dependencias_dos_routers(monkeypatch
 def test_install_billing_usa_cloudwatch_quando_ambiente_configurado(monkeypatch) -> None:
     from unittest.mock import patch
 
-    monkeypatch.setenv("PROFILE", "local")
-    monkeypatch.setenv("TENANT_ID", TENANT)
+    monkeypatch.setenv("PROFILE", "aws")
     monkeypatch.setenv("BILLING_MODE", "disabled")
     monkeypatch.setenv("BILLING_METRICS_ENVIRONMENT", "prod")
     with (
@@ -237,8 +234,7 @@ def test_install_billing_usa_cloudwatch_quando_ambiente_configurado(monkeypatch)
 def test_install_billing_com_provider_delega_ao_stripe(monkeypatch) -> None:
     from unittest.mock import patch
 
-    monkeypatch.setenv("PROFILE", "local")
-    monkeypatch.setenv("TENANT_ID", TENANT)
+    monkeypatch.setenv("PROFILE", "aws")
     monkeypatch.setenv("BILLING_MODE", "disabled")
     runtime = SimpleNamespace(billing_gates=None)
     provider = Mock(name="provider")

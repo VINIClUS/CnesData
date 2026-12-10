@@ -10,25 +10,15 @@ from packages.cnes_infra.tests.control_plane.outbox_cursor_support import Outbox
 harness = shared_cursor_tests.harness
 
 
-def _snapshot_sqlite(harness: OutboxHarness) -> tuple[str, ...]:
-    with harness.adapter.read_connection() as connection:
-        return tuple(connection.iterdump())
-
-
 def test_duas_leituras_iniciais_nao_criam_nem_alteram_cursor(harness: OutboxHarness) -> None:
     harness.put(evento("first"))
-    before = _snapshot_sqlite(harness) if harness.backend == "sqlite" else None
-    if harness.backend == "dynamodb":
-        harness.sdk.calls.clear()
+    harness.sdk.calls.clear()
     first = harness.adapter.read_outbox_page(None, 1)
     second = harness.restart().read_outbox_page(None, 1)
     assert first.expected is second.expected is None
     assert first.events == second.events == (evento("first"),)
     assert first.next_cursor == second.next_cursor
-    if harness.backend == "sqlite":
-        assert _snapshot_sqlite(harness) == before
-    else:
-        assert {name for name, _ in harness.sdk.calls} <= {"get_item", "query"}
+    assert {name for name, _ in harness.sdk.calls} <= {"get_item", "query"}
     assert harness.adapter.advance_outbox_cursor(first.expected, first.next_cursor)
     assert not harness.adapter.advance_outbox_cursor(second.expected, second.next_cursor)
 
@@ -132,26 +122,10 @@ def test_cursor_rejeita_posicao_fora_do_contrato(
 
 @pytest.mark.parametrize("limit", [0, -1])
 def test_read_rejeita_limite_nao_positivo_sem_escrever(
-    harness: OutboxHarness, limit: int, monkeypatch: pytest.MonkeyPatch,
+    harness: OutboxHarness, limit: int,
 ) -> None:
-    before = _snapshot_sqlite(harness) if harness.backend == "sqlite" else None
-    if harness.backend == "dynamodb":
-        harness.sdk.calls.clear()
-    connections: list[str] = []
-    connect = harness.adapter._connect if harness.backend == "sqlite" else (lambda: None)
-
-    def observe_connection() -> Any:
-        connections.append("connect")
-        return connect()
-
-    with monkeypatch.context() as patch:
-        if harness.backend == "sqlite":
-            patch.setattr(harness.adapter, "_connect", observe_connection)
-        with pytest.raises(ValueError):
-            harness.adapter.read_outbox_page(None, limit)
-        assert connections == []
-    if harness.backend == "sqlite":
-        assert _snapshot_sqlite(harness) == before
-    else:
-        assert harness.sdk.calls == []
+    harness.sdk.calls.clear()
+    with pytest.raises(ValueError):
+        harness.adapter.read_outbox_page(None, limit)
+    assert harness.sdk.calls == []
     assert harness.adapter.read_outbox_page(None, 1).expected is None

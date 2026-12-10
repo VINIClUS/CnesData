@@ -260,7 +260,7 @@ def _message(dispatch: RunDispatch, unit_id: str = "unit-m") -> RunUnitMessage:
     )
 
 
-async def _invoke_unit(
+def _invoke_unit(
     aws: _OfflineAws, values: dict[str, str], dispatch: RunDispatch,
 ) -> tuple[int, list[dict[str, Any]]]:
     values = values | {
@@ -274,7 +274,7 @@ async def _invoke_unit(
     try:
         with (patch.dict(os.environ, values, clear=True),
               patch.object(sys, "argv", ["data_processor"]), patch.object(sys, "stdout", stream)):
-            rc = await aws.app.main()
+            rc = aws.app.main()
         return rc, [json.loads(line) for line in stream.getvalue().splitlines()]
     finally:
         for handler in root.handlers[:]:
@@ -333,16 +333,15 @@ def _assert_normalized(aws: _OfflineAws, clock: str = "2026-01-15T12:00:00+00:00
     }]
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("variant", ["full", "minimal", "malformed"])
-async def test_unidade_materializa_publica_e_preserva_permit_da_execucao(
+def test_unidade_materializa_publica_e_preserva_permit_da_execucao(
     offline_aws: _OfflineAws, variant: str,
 ) -> None:
     dispatch = _prepare_materialize(offline_aws)
     permit = _hold(offline_aws, dispatch)
     offline_aws.reset_observations()
 
-    rc, events = await _invoke_unit(offline_aws, _values(variant), dispatch)
+    rc, events = _invoke_unit(offline_aws, _values(variant), dispatch)
 
     assert rc == 0, events
     _assert_materialized(offline_aws)

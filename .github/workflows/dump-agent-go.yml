@@ -81,7 +81,6 @@ jobs:
   integration-windows:
     if: >-
       contains(github.event.pull_request.labels.*.name, 'run-windows-integration')
-      || contains(github.event.pull_request.labels.*.name, 'run-raw-smoke')
       || github.event_name == 'push'
       || github.event_name == 'schedule'
       || github.event_name == 'workflow_dispatch'
@@ -129,25 +128,6 @@ jobs:
           SIHD_DB_PATH: C:/tmp/SIHD_test.gdb
         run: go test -tags=integration -race -v ./test/integration/... ./internal/extractor/...
 
-      - name: Setup Python for opt-in raw smoke
-        if: contains(github.event.pull_request.labels.*.name, 'run-raw-smoke')
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-
-      - name: Setup uv for opt-in raw smoke
-        if: contains(github.event.pull_request.labels.*.name, 'run-raw-smoke')
-        uses: astral-sh/setup-uv@v6
-
-      - name: Install central_api for opt-in raw smoke
-        if: contains(github.event.pull_request.labels.*.name, 'run-raw-smoke')
-        working-directory: .
-        run: uv sync --all-packages --frozen
-
-      - name: Raw Edge smoke against central_api local
-        if: contains(github.event.pull_request.labels.*.name, 'run-raw-smoke')
-        run: .\scripts\ci\raw_local_smoke.ps1
-        shell: powershell
 
       - name: Upload logs on failure
         if: failure()

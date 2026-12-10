@@ -1,4 +1,4 @@
-"""Regressões de concorrência na fronteira DynamoDB/SQLite e callers reais."""
+"""Regressões de concorrência na fronteira DynamoDB e callers reais."""
 
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
@@ -21,7 +21,6 @@ from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
 from cnes_domain.ports.environment_gate import ExecutionObservation, ExecutionPresence
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
 from packages.cnes_infra.tests.contracts.clock import MutableClock, _prepare_unit
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import _TABLE_NAME, _create_table
 from packages.cnes_infra.tests.control_plane.test_environment_gate import ScriptedClient
@@ -131,50 +130,6 @@ def test_terminal_libera_permit(ddb):
     assert adapter.observe_environment_gate("prod").permit is None
 
 
-@pytest.mark.parametrize("elapsed", [0, 3600])
-def test_sqlite_vincula_claim(tmp_path, elapsed):
-    adapter = SQLiteControlPlane(tmp_path / "cp.sqlite", lambda: NOW)
-    adapter.initialize()
-    dispatch = _prepare_unit(adapter, MutableClock(NOW))
-    claim = DispatchStartClaim(
-        dispatch_id=dispatch.dispatch_id,
-        generation=dispatch.generation,
-        permit_token=1,
-        fence_version=0,
-        request_sha256="a" * 64,
-    )
-    assert adapter.claim_run_dispatch_start(
-        ClaimRunDispatchStart(
-            tenant_id=dispatch.tenant_id,
-            run_id=dispatch.run_id,
-            dispatch_id=dispatch.dispatch_id,
-            claim=claim,
-            now=NOW,
-            lease_seconds=300,
-        )
-    )
-    bound = adapter.bind_run_dispatch(
-        BindRunDispatch(
-            tenant_id=dispatch.tenant_id,
-            run_id=dispatch.run_id,
-            dispatch_id=dispatch.dispatch_id,
-            claim=claim,
-            execution_ref="exec-a",
-            now=NOW + timedelta(seconds=elapsed),
-            lease_seconds=300,
-        )
-    )
-    assert bound.execution_ref == "exec-a"
-
-    from cnes_domain.control_plane.commands import ReserveRunDispatch
-
-    replay = adapter.reserve_run_dispatch(ReserveRunDispatch(
-        tenant_id=dispatch.tenant_id, run_id=dispatch.run_id, wave_id=dispatch.wave_id,
-        unit_ids=dispatch.unit_ids, now=NOW + timedelta(hours=2), lease_seconds=300))
-    assert replay.dispatch_id == bound.dispatch_id
-    assert replay.start_claim == claim
-
-
 @pytest.mark.parametrize("caller", ["api", "processor"])
 def test_caller_nativo_nao_envia_apos_close(ddb, caller):
     from central_api.services.run_planning import _start_and_bind as api_start
@@ -269,48 +224,6 @@ def test_release_cancel_before_send_recusa_claim_starting(ddb):
     )
     assert adapter.observe_environment_gate("prod").permit is not None
     assert adapter.observe_environment_gate("prod").settlement is None
-
-
-def test_sqlite_cancelamento_reserved_registra_prova_distinta(tmp_path):
-    from cnes_domain.control_plane.commands import CancelReservedRunDispatch
-
-    adapter = SQLiteControlPlane(tmp_path / "cancel.sqlite", lambda: NOW)
-    adapter.initialize()
-    dispatch = _prepare_unit(adapter, MutableClock(NOW))
-    claim = DispatchStartClaim(
-        dispatch_id=dispatch.dispatch_id,
-        generation=dispatch.generation,
-        permit_token=1,
-        fence_version=0,
-        request_sha256="a" * 64,
-    )
-    canceled = adapter.cancel_reserved_run_dispatch(
-        CancelReservedRunDispatch(
-            tenant_id=dispatch.tenant_id,
-            run_id=dispatch.run_id,
-            dispatch_id=dispatch.dispatch_id,
-            claim=claim,
-            canceled_at=NOW,
-        )
-    )
-    assert canceled is not None
-    assert canceled.canceled_before_send is True
-    reloaded = adapter.get_run_dispatch(dispatch.tenant_id, dispatch.run_id)
-    assert reloaded is not None
-    assert reloaded.canceled_before_send is True
-    assert (
-        adapter.claim_run_dispatch_start(
-            ClaimRunDispatchStart(
-                tenant_id=dispatch.tenant_id,
-                run_id=dispatch.run_id,
-                dispatch_id=dispatch.dispatch_id,
-                claim=claim,
-                now=NOW,
-                lease_seconds=300,
-            )
-        )
-        is None
-    )
 
 
 def test_confirmacao_do_close_e_duravel_e_idempotente(ddb):

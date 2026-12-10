@@ -191,9 +191,9 @@ _MUTANTS = {
     "chave_leitura_mapping": (
         6,
         SETTINGS,
-        "        profile = _profile(values)",
+        "        _require_aws_profile(values)",
         '        aws_access_key_id = values.get("AWS_ACCESS_KEY_ID")\n'
-        "        profile = _profile(values)",
+        "        _require_aws_profile(values)",
     ),
     "scan_chamada_direta": (7, DYNAMO, QUERY, "        response = self._client.scan(**request)"),
     "scan_paginador": (

@@ -11,7 +11,6 @@ the CI workflows where practical.
 | Python package manager | `uv` |
 | Go | 1.26 |
 | Frontend runtime | Bun 1.3 |
-| Runtime local | SQLite + filesystem (`PROFILE=local`) |
 | AWS emulators | DynamoDB Local, LocalStack and Floci via Docker Compose |
 
 For Firebird fixture archives, run:
@@ -23,32 +22,11 @@ uv run python scripts/fb156_setup.py
 
 ## Local Stack
 
-The runtime has two profiles: `PROFILE=local` (SQLite + filesystem) and
-`PROFILE=aws` (DynamoDB, S3, Step Functions, Cognito). There is no relational
-database, legacy object storage, BigQuery or Keycloak. Start the local stack (API, worker and dashboard
-on the `local_data` volume):
-
-```bash
-docker compose --profile local up -d --build
-```
-
-First user, backup and restore: `docs/runbooks/local-profile.md`.
-
-For direct/local HTTP access, keep `TRUST_X_FORWARDED_PROTO=false` and
-`TRUSTED_PROXY_CIDRS` empty. Only enable them when the API is behind the
-trusted TLS-terminating Caddy proxy of the production stack — an empty
-`TRUSTED_PROXY_CIDRS` makes the rate limiter ignore `X-Forwarded-For` entirely
-and key on the socket address instead, which is correct for the `local`
-profile that publishes port 8000 directly.
-
-Useful endpoints:
-
-| Service | URL |
-|---|---|
-| Central API | http://localhost:8000 |
-| Swagger UI | http://localhost:8000/docs |
-| Health | http://localhost:8000/api/v1/system/health |
-| Web dashboard | http://localhost:5173 |
+The runtime has a single profile, `PROFILE=aws` (DynamoDB, S3, Step Functions,
+Cognito); the `local` profile (SQLite + filesystem) was retired. There is no
+relational database, legacy object storage, BigQuery or Keycloak. There is no
+local full-stack bring-up: development runs through tests, which use moto and
+the emulator profiles `aws-test` and `floci` below.
 
 `--profile aws-test` (DynamoDB Local + LocalStack, used by
 `scripts/ci_phase2_adapters.sh` and the AWS adapter matrix) needs no license.
@@ -65,14 +43,6 @@ docker compose --profile floci down -v
 
 Isolation rules, the real-AWS check procedure and the divergence matrix:
 `docs/runbooks/floci-and-aws-capability.md`.
-
-Run only the API from the workspace (`DATA_DIR` is optional; see
-`cnes_domain/profiles.py`):
-
-```bash
-PROFILE=local TENANT_ID=354130 DATA_DIR=./data \
-  uv run uvicorn central_api.app:create_app --factory --reload
-```
 
 ## Contract Generation
 

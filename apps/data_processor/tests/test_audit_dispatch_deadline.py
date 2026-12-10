@@ -14,7 +14,7 @@ import pytest
 from apps.data_processor.tests.test_audit_dispatch_mode import _MINIMUM
 
 _ROOT = Path(__file__).parents[3]
-_CHILD = """import asyncio, importlib, json, os, socket, sys, time
+_CHILD = """import importlib, json, os, socket, sys, time
 from pathlib import Path
 from contextlib import contextmanager
 from unittest.mock import Mock
@@ -79,7 +79,7 @@ def run():
         app.processor_deadline = accelerated
         sys.argv[:] = ["data_processor", "dispatch-outbox-once"]
         note("main-entry")
-        rc = asyncio.run(app.main())
+        rc = app.main()
         note("returned", rc=rc)
         return rc
 try:

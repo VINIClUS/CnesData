@@ -1,7 +1,6 @@
 import { type ReactNode, createContext, useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError, apiFetch } from "@/api/client";
-import { getLocalPrincipal } from "@/auth/local";
 import { getAccessToken } from "@/auth/oidc";
 import { SESSION_CHANGED } from "@/auth/sessionEvents";
 import { type Me, principalKey } from "@/auth/types";
@@ -27,9 +26,6 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 type Session = { status: AuthStatus; user: Me | null; token: string | null; version: number };
 
 async function loadSession(): Promise<Pick<Session, "status" | "user" | "token">> {
-  if (env.VITE_AUTH_MODE === "local") {
-    return { status: "authenticated", token: null, user: await getLocalPrincipal() };
-  }
   const token = await getAccessToken();
   try {
     const user = token ? await apiFetch<Me>("/dashboard/auth/me", { accessToken: token }) : null;

@@ -25,7 +25,6 @@ from cnes_infra.control_plane.dynamodb_keys import (
     raw_partition,
     raw_resync_key,
 )
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
 from packages.cnes_infra.tests.contracts.clock import (
     _TENANT,
     MutableClock,
@@ -51,13 +50,6 @@ _TABLE_NAME = "cnesdata-control-plane"
 @pytest.fixture
 def clock() -> MutableClock:
     return MutableClock(datetime(2026, 7, 15, 12, tzinfo=UTC))
-
-
-@pytest.fixture
-def sqlite_control_plane(tmp_path, clock: MutableClock) -> SQLiteControlPlane:
-    adapter = SQLiteControlPlane(tmp_path / "control-plane.sqlite3", clock.now)
-    adapter.initialize()
-    return adapter
 
 
 @pytest.fixture
@@ -112,54 +104,9 @@ class _FullMarkerRaceSpy:
         return getattr(self.client, name)
 
 
-def test_sqlite_persiste_registro_raw_atomico(sqlite_control_plane, clock) -> None:
-    _case_raw_registration_state(sqlite_control_plane, clock)
-
-
 def test_dynamodb_persiste_registro_raw_atomico(dynamodb_adapter) -> None:
     adapter, clock = dynamodb_adapter
     _case_raw_registration_state(adapter, clock)
-
-
-def test_sqlite_rejeita_fork_delta_concorrente(sqlite_control_plane, clock) -> None:
-    _case_delta_completion_cas(sqlite_control_plane, clock)
-
-
-def test_sqlite_aceite_antigo_nao_regride_cabeca(sqlite_control_plane, clock) -> None:
-    sqlite_control_plane.put_agent(_agent("agent-a"))
-    newest = _raw_record("newest", "agent-a", 1, clock.now())
-    older = _raw_record("older", "agent-a", 1, clock.now())
-    _accept_record(sqlite_control_plane, newest, clock, "job-z-newest")
-    with sqlite_control_plane.write_transaction() as connection:
-        connection.execute("DELETE FROM raw_agent_heads")
-    _accept_record(sqlite_control_plane, older, clock, "job-a-older")
-    oldest = _raw_record("oldest", "agent-a", 1, clock.now())
-    _accept_record(sqlite_control_plane, oldest, clock, "job-0-oldest")
-    query = AgentRawManifestChainQuery(
-        RawIdentity(_TENANT, "CNES", "ST", "2026-07"), "agent-a"
-    )
-    chain = sqlite_control_plane.query_agent_raw_manifest_chain(query)
-    assert tuple(item.manifest_id for item in chain) == (newest.manifest_id,)
-
-
-def test_sqlite_aceita_primeiro_delta_de_banco_anterior_ao_ponteiro(
-    sqlite_control_plane, clock
-) -> None:
-    sqlite_control_plane.put_agent(_agent("agent-a"))
-    base = _raw_record("base-agent-a", "agent-a", 1, clock.now())
-    _accept_record(sqlite_control_plane, base, clock, "job-z-base")
-    with sqlite_control_plane.write_transaction() as connection:
-        connection.execute("DELETE FROM raw_agent_heads")
-    delta = _raw_record("delta-upgrade", "agent-a", 2, clock.now()).model_copy(
-        update={"previous_manifest_sha256": base.manifest_sha256}
-    )
-    completion = _delta_completion(sqlite_control_plane, delta, clock, "job-a-delta")
-    sqlite_control_plane.complete_job(completion, _event("delta-upgrade-accepted"))
-    query = AgentRawManifestChainQuery(
-        RawIdentity(_TENANT, "CNES", "ST", "2026-07"), "agent-a"
-    )
-    chain = sqlite_control_plane.query_agent_raw_manifest_chain(query)
-    assert tuple(item.manifest_id for item in chain) == (base.manifest_id, delta.manifest_id)
 
 
 def test_dynamodb_rejeita_fork_delta_concorrente(dynamodb_adapter) -> None:
@@ -167,17 +114,9 @@ def test_dynamodb_rejeita_fork_delta_concorrente(dynamodb_adapter) -> None:
     _case_delta_completion_cas(adapter, clock)
 
 
-def test_sqlite_rejeita_delta_se_marcador_surgir(sqlite_control_plane, clock) -> None:
-    _case_delta_completion_rejects_marker(sqlite_control_plane, clock)
-
-
 def test_dynamodb_rejeita_delta_se_marcador_surgir(dynamodb_adapter) -> None:
     adapter, clock = dynamodb_adapter
     _case_delta_completion_rejects_marker(adapter, clock)
-
-
-def test_sqlite_rejeicao_obsoleta_nao_bloqueia_full(sqlite_control_plane, clock) -> None:
-    _case_rejection_loses_to_full(sqlite_control_plane, clock)
 
 
 def test_dynamodb_rejeicao_obsoleta_nao_bloqueia_full(dynamodb_adapter) -> None:
@@ -223,10 +162,6 @@ def _guarded_failure(
     )
 
 
-def test_sqlite_rejeicao_guardada_perde_para_full(sqlite_control_plane, clock) -> None:
-    _case_guarded_rejection_loses_to_full(sqlite_control_plane, clock)
-
-
 def test_dynamodb_rejeicao_guardada_perde_para_full(dynamodb_adapter) -> None:
     adapter, clock = dynamodb_adapter
     _case_guarded_rejection_loses_to_full(adapter, clock)
@@ -252,10 +187,6 @@ def _case_guarded_rejection_loses_to_full(adapter: Any, clock: MutableClock) -> 
     with pytest.raises(Conflict):
         adapter.fail_job(stale, _event("stale-marker-resync"))
     assert adapter.get_job(_TENANT, second.job_id).state is JobState.LEASED
-
-
-def test_sqlite_full_de_recuperacao_antigo_vira_cabeca(sqlite_control_plane, clock) -> None:
-    _case_recovery_full_becomes_head(sqlite_control_plane, clock)
 
 
 def test_dynamodb_full_de_recuperacao_antigo_vira_cabeca(dynamodb_adapter) -> None:
@@ -342,15 +273,6 @@ def test_dynamodb_rejeita_resync_se_head_observado_sumir(dynamodb_adapter) -> No
     assert adapter.get_job(_TENANT, rejected.job_id).state is JobState.LEASED
 
 
-def test_sqlite_rejeita_delta_se_head_sumir(sqlite_control_plane, clock) -> None:
-    sqlite_control_plane.put_agent(_agent("agent-a"))
-    delta = _raw_record("delta-sem-head", "agent-a", 2, clock.now())
-    completion = _delta_completion(sqlite_control_plane, delta, clock, "job-delta-sem-head")
-    with pytest.raises(Conflict):
-        sqlite_control_plane.complete_job(completion, _event("delta-sem-head-accepted"))
-    assert sqlite_control_plane.get_job(_TENANT, completion.job_id).state is JobState.LEASED
-
-
 def test_rejeicao_dynamodb_preserva_marcador_criado_em_corrida(dynamodb_adapter) -> None:
     adapter, clock = dynamodb_adapter
     adapter.put_agent(_agent("agent-a"))
@@ -365,23 +287,6 @@ def test_rejeicao_dynamodb_preserva_marcador_criado_em_corrida(dynamodb_adapter)
     assert failed.state is JobState.FAILED_FINAL
     assert adapter.query_raw_resync_state(RawResyncStateQuery(identity, "agent-a")) is not None
     assert len(spy.transactions) == 1
-
-
-def test_sqlite_omite_cadeia_se_lookup_da_cabeca_sumir(sqlite_control_plane, clock) -> None:
-    base = _raw_record("full-base", "agent-a", 1, clock.now())
-    record = _raw_record("full-corrupted", "agent-a", 1, clock.now())
-    sqlite_control_plane.put_agent(_agent("agent-a"))
-    _accept_record(sqlite_control_plane, base, clock, "job-a-base")
-    _accept_record(sqlite_control_plane, record, clock, "job-z-corrupted")
-    with sqlite_control_plane.write_transaction() as connection:
-        connection.execute(
-            "DELETE FROM raw_manifests WHERE tenant_id = ? AND manifest_id = ?",
-            (_TENANT, record.manifest_id),
-        )
-    query = AgentRawManifestChainQuery(
-        RawIdentity(_TENANT, "CNES", "ST", "2026-07"), "agent-a"
-    )
-    assert sqlite_control_plane.query_agent_raw_manifest_chain(query) == ()
 
 
 def test_dynamodb_omite_cadeia_se_lookup_da_cabeca_sumir(dynamodb_adapter) -> None:

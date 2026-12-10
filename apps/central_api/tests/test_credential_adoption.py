@@ -191,7 +191,6 @@ def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[_Api]:
         "AWS_SHARED_CREDENTIALS_FILE": os.devnull,
         "AWS_EC2_METADATA_DISABLED": "true",
         "MOTO_ACCOUNT_ID": ACCOUNT_ID,
-        "DB_URL": "sqlite+pysqlite:///:memory:",
     }
     root = logging.getLogger()
     handlers, level = root.handlers[:], root.level

@@ -1,4 +1,4 @@
-"""Contrato de certificados executado nos dois adapters reais."""
+"""Contrato de certificados executado no adapter DynamoDB."""
 
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta, timezone
@@ -15,8 +15,6 @@ from cnes_domain.auth.certificates import (
     CertificateRegisterPort,
 )
 from cnes_infra.auth.dynamodb_certificates import DynamoDBCertificateRegister
-from cnes_infra.auth.sqlite_certificates import SQLiteCertificateRegister
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
 
 _NOW = datetime(2026, 10, 26, 12, tzinfo=UTC)
 _FINGERPRINT = "a" * 64
@@ -44,15 +42,8 @@ def _key(**changes: str) -> CertificateKey:
     )
 
 
-@pytest.fixture(params=("sqlite", "dynamodb"))
-def register(
-    request: pytest.FixtureRequest, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[CertificateRegisterPort]:
-    if request.param == "sqlite":
-        plane = SQLiteControlPlane(tmp_path / "control.sqlite3", lambda: _NOW)
-        plane.initialize()
-        yield SQLiteCertificateRegister(plane)
-        return
+@pytest.fixture
+def register(monkeypatch: pytest.MonkeyPatch) -> Iterator[CertificateRegisterPort]:
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
     monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")

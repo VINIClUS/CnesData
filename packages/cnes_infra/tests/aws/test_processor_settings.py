@@ -48,7 +48,7 @@ def test_producao_aceita_somente_recursos_e_politicas_do_worker(
     kind: type[AwsUnitSettings],
 ) -> None:
     settings = kind.from_mapping(_PRODUCTION | {
-        "AUTH_MODE": "invalid", "OIDC_ISSUER": "invalid", "OIDC_AUDIENCE": "",
+        "OIDC_ISSUER": "invalid", "OIDC_AUDIENCE": "",
         "AWS_AUDIT_BUCKET": "", "AWS_AUDIT_RETENTION_DAYS": "invalid",
     })
 

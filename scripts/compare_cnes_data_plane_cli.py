@@ -22,7 +22,6 @@ if __package__ in (None, ""):  # `python scripts/compare_cnes_data_plane_cli.py`
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from cnes_infra import config
-from cnes_infra.object_store.filesystem import FilesystemObjectStore
 from scripts.compare_cnes_data_plane import (
     APPROVED_RULES,
     ComparisonDifference,
@@ -35,6 +34,7 @@ from scripts.compare_cnes_data_plane import (
     require_explained,
     run_vertical_slice,
 )
+from scripts.memory_object_store import InMemoryObjectStore
 
 if TYPE_CHECKING:
     from cnes_domain.ports.object_store import ObjectStorePort
@@ -78,9 +78,9 @@ def _shadow_store(run_id: str) -> ObjectStorePort:
     return S3ObjectStore(client, config.S3_BUCKET, prefix=f"compare-cnes-data-plane/{run_id}")
 
 
-def _build_store(mode: str, tmp_dir: Path, run_id: str) -> ObjectStorePort:
+def _build_store(mode: str, run_id: str) -> ObjectStorePort:
     if mode == "golden":
-        return FilesystemObjectStore(tmp_dir / "store")
+        return InMemoryObjectStore()
     return _shadow_store(run_id)
 
 
@@ -127,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
     with TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
         run_id = f"compare-{args.mode}-{uuid4().hex[:8]}"
-        store = _build_store(args.mode, tmp_dir, run_id)
+        store = _build_store(args.mode, run_id)
         artifacts = run_vertical_slice(args.fixtures, store, run_id)
         expected_dir, actual_dir = tmp_dir / "expected", tmp_dir / "actual"
         materialize_expected_directory(args.fixtures, expected_dir)

@@ -1,4 +1,4 @@
-"""E2E das fontes retidas: três ondas até PUBLISHED sobre SQLite e filesystem reais."""
+"""E2E das fontes retidas: três ondas até PUBLISHED sobre DynamoDB e S3 em moto."""
 from __future__ import annotations
 
 import json
@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import polars as pl
 import pytest
@@ -33,9 +33,6 @@ from cnes_infra.billing import (
     BillingGateResources,
     build_execution_callbacks,
 )
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
-from cnes_infra.object_store import FilesystemObjectStore
-from data_processor.composition import build_source_registry
 from data_processor.orchestration.coordinator import (
     CoordinatorDependencies,
     PipelineCoordinator,
@@ -49,6 +46,18 @@ from data_processor.orchestration.unit_worker import (
     UnitWorkerPolicy,
 )
 from data_processor.pipeline.stage_processor import StageProcessor
+from data_processor.processor_wiring import build_source_registry
+from packages.cnes_infra.tests.aws_backend import (
+    open_dynamodb_plane,
+    open_s3_store,
+    seed_raw_manifest,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.object_store.s3 import S3ObjectStore
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 _TENANT = "354130"
@@ -109,8 +118,8 @@ class _FakeExecutor:
 
 @dataclass(frozen=True, slots=True)
 class _Runtime:
-    control_plane: SQLiteControlPlane
-    store: FilesystemObjectStore
+    control_plane: DynamoDBControlPlane
+    store: S3ObjectStore
     executor: _FakeExecutor
     service: RunPlanningService
     coordinator: PipelineCoordinator
@@ -125,40 +134,39 @@ class _Wave:
     stages: tuple[RunStage, ...]
 
 
-def _build_runtime(tmp_path: Path) -> _Runtime:
+@pytest.fixture
+def runtime() -> Iterator[_Runtime]:
     clock = _MutableClock(_NOW)
-    control_plane = SQLiteControlPlane(tmp_path / "state.db", clock.now)
-    control_plane.initialize()
-    control_plane.put_tenant(Tenant(
-        tenant_id=_TENANT, municipality_name="tenant-354130", created_at=_NOW,
-    ))
-    store = FilesystemObjectStore(tmp_path / "objects")
-    executor = _FakeExecutor()
-    processor = StageProcessor(control_plane, store, build_source_registry(), clock.now)
-    publisher = DatasetPublisher(store=store, control_plane=control_plane)
-    execution = ExecutionPolicyConfig(_LIMIT, _LEASE, build_execution_callbacks(
-        LOCAL_BILLING_SETTINGS, control_plane, BillingGateResources(clock.now, _LIMIT),
-        noop_execution_started,
-    ))
-    coordinator = PipelineCoordinator(
-        CoordinatorDependencies(control_plane, executor, publisher, clock.now), execution,
-    )
-    worker = UnitWorker(
-        UnitWorkerDependencies(
-            control_plane=control_plane, store=store, processor=processor, clock=clock.now,
-        ),
-        UnitWorkerPolicy(after_persist=lambda unit: coordinator.resume(
-            unit.tenant_id, unit.run_id,
-        )),
-    )
-    service = RunPlanningService(
-        RunPlanningDependencies(control_plane, store, executor, build_source_catalog()),
-        execution, clock.now,
-    )
-    return _Runtime(
-        control_plane, store, executor, service, coordinator, RunUnitCommandHandler(worker),
-        clock,
-    )
+    with open_dynamodb_plane(clock.now) as control_plane, open_s3_store() as store:
+        control_plane.put_tenant(Tenant(
+            tenant_id=_TENANT, municipality_name="tenant-354130", created_at=_NOW,
+        ))
+        executor = _FakeExecutor()
+        processor = StageProcessor(control_plane, store, build_source_registry(), clock.now)
+        publisher = DatasetPublisher(store=store, control_plane=control_plane)
+        execution = ExecutionPolicyConfig(_LIMIT, _LEASE, build_execution_callbacks(
+            LOCAL_BILLING_SETTINGS, control_plane, BillingGateResources(clock.now, _LIMIT),
+            noop_execution_started,
+        ))
+        coordinator = PipelineCoordinator(
+            CoordinatorDependencies(control_plane, executor, publisher, clock.now), execution,
+        )
+        worker = UnitWorker(
+            UnitWorkerDependencies(
+                control_plane=control_plane, store=store, processor=processor, clock=clock.now,
+            ),
+            UnitWorkerPolicy(after_persist=lambda unit: coordinator.resume(
+                unit.tenant_id, unit.run_id,
+            )),
+        )
+        service = RunPlanningService(
+            RunPlanningDependencies(control_plane, store, executor, build_source_catalog()),
+            execution, clock.now,
+        )
+        yield _Runtime(
+            control_plane, store, executor, service, coordinator, RunUnitCommandHandler(worker),
+            clock,
+        )
 
 
 def _fixture(source: str, name: str) -> Any:
@@ -221,7 +229,7 @@ def _seed_raw(
 
 
 def _register(
-    control_plane: SQLiteControlPlane, manifest: RawManifest, key: str, digest: str,
+    control_plane: DynamoDBControlPlane, manifest: RawManifest, key: str, digest: str,
 ) -> None:
     record = RawManifestRecord(
         tenant_id=_TENANT, manifest_id=manifest.manifest_id, manifest_key=key,
@@ -231,8 +239,7 @@ def _register(
         sequence=manifest.sequence, previous_manifest_sha256=None, manifest_sha256=digest,
         created_at=_NOW,
     )
-    with control_plane.write_transaction() as connection:
-        control_plane.put_manifest_record(connection, record)
+    seed_raw_manifest(control_plane, record)
 
 
 def _planned_run(runtime: _Runtime, pipeline_id: str) -> tuple[Run, tuple[RawManifestRef, ...]]:
@@ -324,8 +331,7 @@ def _assert_manifest_integrity(runtime: _Runtime, run: Run, pipeline_id: str) ->
 
 
 @pytest.mark.parametrize("pipeline_id", ["sihd", "bpa", "sia"])
-def test_fonte_retida_publica_em_tres_ondas(tmp_path: Path, pipeline_id: str) -> None:
-    runtime = _build_runtime(tmp_path)
+def test_fonte_retida_publica_em_tres_ondas(runtime: _Runtime, pipeline_id: str) -> None:
     definition = build_source_catalog().for_pipeline(pipeline_id)
     assert all(SourceType(source_type) for source_type in definition.source_types)
     planned, refs = _planned_run(runtime, pipeline_id)

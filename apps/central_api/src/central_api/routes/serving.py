@@ -8,7 +8,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from central_api.services.serving_access import ServingUnavailable
@@ -18,20 +18,17 @@ from central_api.serving.aws_signed import (
     SignedServingRequest,
 )
 from cnes_domain.orchestration.source_catalog import build_source_catalog
-from cnes_domain.ports.object_store import ObjectStorePort  # noqa: TC001
-from cnes_domain.ports.serving import ServingAccessPort, ServingRequest
+from cnes_domain.ports.serving import ServingRequest
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable
     from datetime import datetime
 
     from central_api.serving.aws_signed import S3SignedServingAccess
-    from cnes_domain.ports.serving import ServingGrant
 
 router = APIRouter(prefix="/api/v1/dashboard/serving", tags=["dashboard-serving"])
 
 _SAFE_SEGMENT = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
-_CHUNK_SIZE = 1024 * 1024
 _ENTITLEMENT_DENIED_CODES = frozenset(
     {"billing_account_missing", "entitlement_denied", "retention_expired"}
 )
@@ -70,25 +67,10 @@ def get_serving_principal() -> ServingPrincipal:
     raise HTTPException(status_code=401, detail="auth_required")
 
 
-def get_serving_access() -> ServingAccessPort:
-    """Falha fechado até a composição fornecer o serviço de autorização."""
+def get_serving_delivery() -> ServingDelivery:
+    """Falha fechado até a composição fornecer a entrega assinada."""
 
-    raise HTTPException(status_code=503, detail="serving_access_not_configured")
-
-
-def get_serving_object_store() -> ObjectStorePort:
-    """Falha fechado até a composição fornecer o object store."""
-
-    raise HTTPException(status_code=503, detail="object_store_not_configured")
-
-
-def get_serving_delivery(
-    access: Annotated[ServingAccessPort, Depends(get_serving_access)],
-    store: Annotated[ObjectStorePort, Depends(get_serving_object_store)],
-) -> ServingDelivery:
-    """Entrega local: transmite o documento concedido pelo próprio BFF."""
-
-    return partial(_stream_document, access, store)
+    raise HTTPException(status_code=503, detail="serving_delivery_not_configured")
 
 
 def signed_serving_delivery(
@@ -108,12 +90,6 @@ def _validated_document(dataset_name: str, document_name: str) -> _DocumentPath:
     return _DocumentPath(dataset_name=dataset_name, document_name=document_name)
 
 
-def _stream(store: ObjectStorePort, key: str) -> Iterator[bytes]:
-    with store.open(key) as source:
-        while chunk := source.read(_CHUNK_SIZE):
-            yield chunk
-
-
 def _serving_request(principal: ServingPrincipal, path: _DocumentPath) -> ServingRequest:
     return ServingRequest(
         user_id=principal.user_id,
@@ -130,36 +106,6 @@ def _policy_error(error: ServingUnavailable) -> HTTPException:
     if error.code == "entitlement_unavailable":
         return HTTPException(status_code=503, detail="billing_dependency_unavailable")
     return HTTPException(status_code=503, detail="active_serving_unavailable")
-
-
-def _authorize_or_raise(
-    access: ServingAccessPort, principal: ServingPrincipal, path: _DocumentPath
-) -> ServingGrant:
-    try:
-        return access.authorize(_serving_request(principal, path))
-    except ServingUnavailable as error:
-        raise _policy_error(error) from error
-
-
-def _stream_document(
-    access: ServingAccessPort,
-    store: ObjectStorePort,
-    principal: ServingPrincipal,
-    path: _DocumentPath,
-) -> StreamingResponse:
-    grant = _authorize_or_raise(access, principal, path)
-    key = f"serving/{grant.tenant_id}/{grant.run_id}/{path.document_name}.json"
-    if key not in grant.object_keys:
-        raise HTTPException(status_code=404, detail="serving_document_not_found")
-    stat = store.stat(key)
-    if stat is None:
-        raise HTTPException(status_code=503, detail="active_serving_unavailable")
-    headers = {
-        "ETag": f'"{stat.sha256}"',
-        "X-Dataset-Version": grant.version_id,
-        "Cache-Control": "private, max-age=30",
-    }
-    return StreamingResponse(_stream(store, key), media_type="application/json", headers=headers)
 
 
 def _envelope_signed(
@@ -193,6 +139,6 @@ def read_serving_document(
     principal: Annotated[ServingPrincipal, Depends(get_serving_principal)],
     deliver: Annotated[ServingDelivery, Depends(get_serving_delivery)],
 ) -> Response:
-    """Entrega o documento serving concedido: stream local ou envelope aws com URL assinada."""
+    """Entrega o documento serving concedido por envelope com URL assinada."""
 
     return deliver(principal, path)
