@@ -103,7 +103,7 @@ func TestForeground_SmokeRawEndToEnd(t *testing.T) {
 	store, err := delta.Open(filepath.Join(dir, "delta.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
-	client := rawclient.New(srv.URL, srv.Client(), "", "")
+	client := rawclient.New(srv.URL, srv.Client())
 	spool := filepath.Join(dir, "spool")
 	exe := &worker.JobExecutor{DeltaStore: store, RawOutbox: out, RawSpoolDirectory: spool,
 		RawUploader: upload.NewHTTP(client.HTTPClient()),
