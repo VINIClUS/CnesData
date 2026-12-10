@@ -1,4 +1,4 @@
-"""Composição do billing no lifespan: aws, local e legado."""
+"""Composição do billing no lifespan aws."""
 import dataclasses
 import hashlib
 import hmac
@@ -67,7 +67,7 @@ def _aws_runtime(billing_storage):
     control_plane = Mock(name="control_plane")
     control_plane.get_membership.side_effect = _membership
     return RuntimeComponents(
-        control_plane=control_plane, object_store=Mock(), executor=Mock(), audit_sink=Mock(),
+        control_plane=control_plane, object_store=Mock(), executor=Mock(),
         raw_ingestion=Mock(), source_catalog=Mock(), run_planning=Mock(),
         services=AwsApiServices(
             membership_authorizer=MembershipAuthorizer(control_plane, Mock()),
@@ -262,13 +262,12 @@ def test_create_aws_clients_mantem_assinatura() -> None:
     ]
 
 
-def test_install_billing_local_disabled_nao_toca_secrets_manager(monkeypatch) -> None:
+def test_install_billing_disabled_nao_toca_secrets_manager(monkeypatch) -> None:
     from central_api import billing_deps
     from central_api.routes import billing, stripe_webhook
     from cnes_domain.profiles import BillingMode
 
-    monkeypatch.setenv("PROFILE", "local")
-    monkeypatch.setenv("TENANT_ID", AWS_TENANT)
+    monkeypatch.setenv("PROFILE", "aws")
     monkeypatch.setenv("BILLING_MODE", "disabled")
     session = _session_spy()
     app = _make_app()
@@ -278,31 +277,6 @@ def test_install_billing_local_disabled_nao_toca_secrets_manager(monkeypatch) ->
     assert _secretsmanager_calls(session) == []
     assert app.dependency_overrides[billing.get_billing_mode]() is BillingMode.DISABLED
     assert stripe_webhook.get_stripe_webhook_verifier in app.dependency_overrides
-
-
-def test_build_local_state_usa_mesma_session_no_runtime_e_no_billing(
-    tmp_path, monkeypatch,
-) -> None:
-    from central_api import deps
-
-    monkeypatch.setenv("PROFILE", "local")
-    monkeypatch.setenv("TENANT_ID", AWS_TENANT)
-    monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    session = _session_spy()
-    with (
-        patch("central_api.deps.Session", return_value=session),
-        patch("central_api.deps.build_runtime") as build,
-        patch("central_api.deps.install_billing") as install,
-        patch("central_api.deps._install_local_auth_and_serving"),
-        patch("central_api.deps._install_edge_overrides"),
-        patch("central_api.deps.local_agent_stores"),
-        patch("central_api.deps.install_agent_auth"),
-    ):
-        deps._build_local_state(_make_app())
-
-    assert build.call_args.args[2] is session
-    assert install.call_args.args[2] is session
-    assert install.call_args.args[1] is build.return_value
 
 
 ADMIN_TOKEN = "admin-token-de-teste"  # noqa: S105

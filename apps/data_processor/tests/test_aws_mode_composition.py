@@ -145,7 +145,7 @@ def _offline_aws(monkeypatch: pytest.MonkeyPatch) -> Iterator[_OfflineAws]:
             )
 
 
-async def _invoke_recovery(
+def _invoke_recovery(
     aws: _OfflineAws, values: dict[str, str],
 ) -> tuple[int, list[dict[str, Any]]]:
     output = io.StringIO()
@@ -158,7 +158,7 @@ async def _invoke_recovery(
             patch.object(sys, "argv", ["data_processor", "recover-once"]),
             patch.object(sys, "stdout", output),
         ):
-            rc = await aws.app.main()
+            rc = aws.app.main()
         return rc, [json.loads(line) for line in output.getvalue().splitlines()]
     finally:
         for handler in root.handlers[:]:
@@ -307,12 +307,11 @@ def _publication_snapshot(aws: _OfflineAws) -> tuple[Any, str]:
     return pointer, published[0].event_id
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("variant", ["full", "minimal", "malformed"])
-async def test_recovery_compoe_e_conclui_com_ambiente_do_worker(
+def test_recovery_compoe_e_conclui_com_ambiente_do_worker(
     offline_aws: _OfflineAws, variant: str,
 ) -> None:
-    rc, events = await _invoke_recovery(offline_aws, _values(variant))
+    rc, events = _invoke_recovery(offline_aws, _values(variant))
 
     assert rc == 0, events
     _assert_recovery(offline_aws, events)
@@ -320,44 +319,41 @@ async def test_recovery_compoe_e_conclui_com_ambiente_do_worker(
     assert (completed["scanned"], completed["recovered"]) == (0, 0)
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("forbidden_type", [
     SourceRegistry, StageProcessor, UnitWorker, S3ObjectLockAuditSink,
 ], ids=lambda cls: cls.__name__)
-async def test_recovery_nao_constroi_dependencias_de_unidade_ou_auditoria(
+def test_recovery_nao_constroi_dependencias_de_unidade_ou_auditoria(
     offline_aws: _OfflineAws, forbidden_type: type,
 ) -> None:
     forbidden = Mock(side_effect=AssertionError(f"forbidden={forbidden_type.__name__}"))
     with patch.object(forbidden_type, "__init__", forbidden):
-        rc, events = await _invoke_recovery(offline_aws, _values())
+        rc, events = _invoke_recovery(offline_aws, _values())
 
     assert rc == 0, (forbidden_type.__name__, forbidden.call_count, events)
     forbidden.assert_not_called()
     _assert_recovery(offline_aws, events)
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("variant", ["full", "minimal"])
-async def test_recovery_publica_e_reexecuta_sem_duplicar_resultado(
+def test_recovery_publica_e_reexecuta_sem_duplicar_resultado(
     offline_aws: _OfflineAws, variant: str,
 ) -> None:
     _seed_publication(offline_aws)
-    rc, events = await _invoke_recovery(offline_aws, _values(variant))
+    rc, events = _invoke_recovery(offline_aws, _values(variant))
 
     assert rc == 0, events
     _assert_recovery(offline_aws, events)
     snapshot = _publication_snapshot(offline_aws)
     offline_aws.reset_observations()
-    rc, events = await _invoke_recovery(offline_aws, _values(variant))
+    rc, events = _invoke_recovery(offline_aws, _values(variant))
 
     assert rc == 0, events
     _assert_recovery(offline_aws, events)
     assert _publication_snapshot(offline_aws) == snapshot
 
 
-@pytest.mark.asyncio
-async def test_billing_invalido_falha_antes_de_session(offline_aws: _OfflineAws) -> None:
-    rc, events = await _invoke_recovery(
+def test_billing_invalido_falha_antes_de_session(offline_aws: _OfflineAws) -> None:
+    rc, events = _invoke_recovery(
         offline_aws, _values() | {"BILLING_ENFORCEMENT_MODE": "invalid"},
     )
 
@@ -367,14 +363,13 @@ async def test_billing_invalido_falha_antes_de_session(offline_aws: _OfflineAws)
     assert offline_aws.dynamodb.query_requests == []
 
 
-@pytest.mark.asyncio
-async def test_recovery_classifica_falha_real_de_cliente_como_operacional(
+def test_recovery_classifica_falha_real_de_cliente_como_operacional(
     offline_aws: _OfflineAws,
 ) -> None:
     offline_aws.step_functions.describe_state_machine.side_effect = ClientError(
         {"Error": {"Code": "AccessDenied", "Message": "offline"}}, "DescribeStateMachine",
     )
-    rc, events = await _invoke_recovery(offline_aws, _values())
+    rc, events = _invoke_recovery(offline_aws, _values())
 
     assert rc == 1
     failures = [event for event in events if event["event"] == "processor_entrypoint_failed"]

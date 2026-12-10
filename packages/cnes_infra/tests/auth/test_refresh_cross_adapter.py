@@ -1,10 +1,8 @@
-"""Conformidade pública de refresh entre SQLite e DynamoDB."""
+"""Conformidade pública de refresh entre instâncias independentes do DynamoDB."""
 
 import json
 import logging
-import sqlite3
 from collections.abc import Callable, Iterator
-from contextlib import closing
 from copy import deepcopy
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,7 +18,6 @@ from cnes_domain.refresh_tokens import (
     RefreshTokenRecord,
 )
 from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
-from cnes_infra.auth.sqlite_refresh_tokens import SQLiteRefreshTokenStore
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
     DynamoBoundary,
     assert_log_privacy,
@@ -69,45 +66,9 @@ RAW_STATES = {
     "last": ("2026-01-03T03:04:05.654320+00:00", None, 1),
     "sibling": ("2026-01-02T04:05:06.234567+00:00", None, 7),
 }
-SCHEMA = """
-CREATE TABLE auth_refresh_tokens (
-    token_sha256 TEXT NOT NULL, agent_id TEXT NOT NULL, tenant_id TEXT NOT NULL,
-    machine_fingerprint TEXT NOT NULL, issued_at TEXT NOT NULL, expires_at TEXT NOT NULL,
-    last_used_at TEXT, revoked_at TEXT, version INTEGER NOT NULL,
-    PRIMARY KEY (tenant_id, token_sha256)
-)
-"""
-SELECT = (
-    "SELECT token_sha256, agent_id, tenant_id, machine_fingerprint, issued_at, expires_at, "
-    "last_used_at, revoked_at, version FROM auth_refresh_tokens ORDER BY tenant_id, token_sha256"
-)
 ASSET = Path(__file__).parents[1] / "fixtures/auth/refresh_dynamodb_cas_schema1.json"
 PAIRS: dict[str, Any] = json.loads("".join(json.loads(ASSET.read_text(encoding="utf-8"))))
 OBSERVATIONS: list[dict[str, Any]] = []
-
-
-class SQLiteBoundary:
-    def __init__(self, path: Path) -> None:
-        self.path = path
-        self.connections: list[sqlite3.Connection] = []
-        with closing(sqlite3.connect(path)) as connection:
-            connection.execute(SCHEMA)
-            connection.commit()
-
-    def connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path)
-        self.connections.append(connection)
-        return connection
-
-    def native(self) -> list[Any]:
-        with closing(sqlite3.connect(self.path)) as connection:
-            return connection.execute(SELECT).fetchall()
-
-    def assert_closed(self) -> None:
-        assert self.connections
-        for connection in self.connections:
-            with pytest.raises(sqlite3.ProgrammingError, match="closed"):
-                connection.execute("SELECT 1")
 
 
 class CrossCase:
@@ -138,41 +99,28 @@ def dynamodb_native(observer: DynamoBoundary) -> list[Any]:
     return sorted(items, key=lambda item: (item["pk"]["S"], item["sk"]["S"]))
 
 
-@pytest.fixture(params=["sqlite", "dynamodb"])
+@pytest.fixture
 def cross_adapter(
     request: pytest.FixtureRequest,
-    tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> Iterator[CrossCase]:
     caplog.set_level(logging.DEBUG)
-    database = None
-    boundaries: list[DynamoBoundary] = []
-    if request.param == "sqlite":
-        database = SQLiteBoundary(tmp_path / "refresh.sqlite3")
-        case = CrossCase(
-            lambda secret: SQLiteRefreshTokenStore(database.connect, secret),
-            database.native,
-            "sqlite",
-        )
-    else:
-        original, _ = request.getfixturevalue("dynamodb_case")
-        observer = original.independent()
-        boundaries.extend((original, observer))
+    original, _ = request.getfixturevalue("dynamodb_case")
+    observer = original.independent()
+    boundaries: list[DynamoBoundary] = [original, observer]
 
-        def make(secret: Callable[[], str]) -> RefreshTokenStore:
-            boundary = original.independent()
-            boundaries.append(boundary)
-            return DynamoDBRefreshTokenStore(boundary.client, "refresh-tokens", secret)
+    def make(secret: Callable[[], str]) -> RefreshTokenStore:
+        boundary = original.independent()
+        boundaries.append(boundary)
+        return DynamoDBRefreshTokenStore(boundary.client, "refresh-tokens", secret)
 
-        case = CrossCase(make, lambda: dynamodb_native(observer), "dynamodb")
+    case = CrossCase(make, lambda: dynamodb_native(observer), "dynamodb")
     try:
         yield case
     finally:
         OBSERVATIONS.append({"nodeid": request.node.nodeid, "states": case.observations})
         assert case.factory_calls == 1
         assert_log_privacy(caplog.records)
-        if database is not None:
-            database.assert_closed()
         for boundary in boundaries:
             assert boundary.client.describe_table(TableName="refresh-tokens")["Table"]
             boundary.client.close()
@@ -183,18 +131,6 @@ def assert_public_state(case: CrossCase, tenant: str, state: str, now: datetime)
     context = RefreshTokenContext(tenant, now)
     assert store.validate(PLAINTEXT, context) == PUBLIC[state]
     assert store.has_active_for_agent(AGENT, context) is (state != "inactive")
-
-
-def expected_rows(states: tuple[str, ...]) -> list[Any]:
-    rows = {
-        "created": (DIGEST, AGENT, TENANT, FINGERPRINT, ISSUED_RAW, EXPIRES_RAW),
-        "used": (DIGEST, AGENT, TENANT, FINGERPRINT, ISSUED_RAW, EXPIRES_RAW),
-        "reused": (DIGEST, AGENT, TENANT, FINGERPRINT, ISSUED_RAW, EXPIRES_RAW),
-        "revoked": (DIGEST, AGENT, TENANT, FINGERPRINT, ISSUED_RAW, EXPIRES_RAW),
-        "last": (DIGEST, AGENT, TENANT, FINGERPRINT, ISSUED_RAW, EXPIRES_RAW),
-        "sibling": (DIGEST, AGENT, OTHER, FINGERPRINT, ISSUED_RAW, SIBLING_EXPIRES_RAW),
-    }
-    return [rows[state] + RAW_STATES[state] for state in states]
 
 
 def expected_items(states: tuple[str, ...]) -> list[Any]:
@@ -216,7 +152,7 @@ def expected_items(states: tuple[str, ...]) -> list[Any]:
 def assert_native_state(case: CrossCase, states: tuple[str, ...]) -> None:
     actual = case.native()
     case.observations.append({"states": states, "native": actual})
-    expected = expected_rows(states) if case.backend == "sqlite" else expected_items(states)
+    expected = expected_items(states)
     assert actual == expected
 
 

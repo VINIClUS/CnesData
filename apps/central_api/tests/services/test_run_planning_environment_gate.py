@@ -20,7 +20,6 @@ from apps.central_api.tests.services.test_run_planning import (
     _seed_full_chain,
     _stored_dispatch,
 )
-from central_api.composition import build_local_runtime
 from central_api.services.run_planning import (
     RunLaunchResult,
     RunPlanningDependencies,
@@ -44,20 +43,17 @@ from cnes_domain.orchestration.dispatch_admission import (
 )
 from cnes_domain.orchestration.source_catalog import build_source_catalog
 from cnes_domain.ports.environment_gate import (
-    UNGATED_ADMISSION,
     DeferralReason,
     DispatchDeferred,
     ExecutionObservation,
     ExecutionPresence,
 )
 from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig, ExecutionStatus
-from cnes_domain.profiles import parse_profile
 from data_processor.orchestration.coordinator import allow_execution, noop_execution_started
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from pathlib import Path
 
     from cnes_domain.control_plane.entities import Run, RunDispatch
     from cnes_domain.ports.processing import (
@@ -437,13 +433,3 @@ def test_dispatch_desabilitado_nao_consulta_o_gate(
     assert canceled.run.state is RunState.CANCELED
     assert executor.calls == []
     assert _permit(gate) is None
-
-
-def test_perfil_local_compoe_o_planejamento_sem_gate(
-    tmp_path: Path, clock: _MutableClock,
-) -> None:
-    settings = parse_profile({"TENANT_ID": _TENANT, "DATA_DIR": str(tmp_path)})
-
-    runtime = build_local_runtime(settings, clock.now)
-
-    assert runtime.run_planning._execution.admission is UNGATED_ADMISSION

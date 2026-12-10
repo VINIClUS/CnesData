@@ -10,7 +10,6 @@ PRODUCTION_STATE_MACHINE_ARN = (
 PRODUCTION_OIDC_DOMAIN = "https://cnesdata-prod-example.auth.us-east-2.amazoncognito.com"
 PRODUCTION_VALUES = MappingProxyType({
     "PROFILE": "aws",
-    "AUTH_MODE": "oidc",
     "AWS_PRODUCTION_POLICY": "true",
     "AWS_ENVIRONMENT": "prod",
     "AWS_REGION": "us-east-2",

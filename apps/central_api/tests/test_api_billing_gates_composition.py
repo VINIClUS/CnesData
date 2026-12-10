@@ -1,4 +1,4 @@
-"""Composição dos gates de billing da API: local, aws e serving."""
+"""Composição dos gates de billing da API: aws e serving."""
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -8,10 +8,9 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from central_api import composition, deps
+from central_api import composition
 from central_api.composition import (
     api_billing_gates,
-    build_local_runtime,
     entitled_serving_access,
 )
 from central_api.services.serving_access import LocalServingAccess
@@ -19,7 +18,7 @@ from central_api.services.serving_entitlement import EntitledServingAccess
 from central_api.serving import S3SignedServingAccess
 from cnes_domain.billing.models import BillingEnforcementMode
 from cnes_domain.billing.shadow import NULL_SHADOW_OBSERVER, ShadowEntitlementObserver
-from cnes_domain.profiles import BillingMode, parse_profile
+from cnes_domain.profiles import BillingMode
 from cnes_infra.aws import AwsRuntimeSettings
 from cnes_infra.aws.runtime import AwsProcessorCore
 from cnes_infra.billing import BillingGateResources, BillingSettings
@@ -27,9 +26,7 @@ from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
 
 if TYPE_CHECKING:
-    from fastapi import FastAPI
 
-    from central_api.composition import RuntimeComponents
     from cnes_infra.aws.runtime import AwsClients
 
 if TYPE_CHECKING:
@@ -40,10 +37,6 @@ TENANT = "354130"
 
 def _clock() -> datetime:
     return datetime.now(UTC)
-
-
-def _settings(tmp_path):
-    return parse_profile({"TENANT_ID": TENANT, "DATA_DIR": str(tmp_path)})
 
 
 def _billing(mode: BillingMode, enforcement: BillingEnforcementMode) -> BillingSettings:
@@ -63,15 +56,6 @@ def _aws_settings() -> AwsRuntimeSettings:
         "AWS_PROCESSOR_CONTAINER_NAME": "processor", "AWS_AUDIT_RETENTION_DAYS": "365",
         "OIDC_ISSUER": "https://id.example.test", "OIDC_AUDIENCE": "cnesdata-dashboard",
     })
-
-
-def test_runtime_local_compartilha_gate_entre_runs_e_gates_da_api(tmp_path) -> None:
-    runtime = build_local_runtime(_settings(tmp_path), _clock)
-
-    gates = cast("ApiBillingGates", runtime.billing_gates)
-    assert gates.mode is BillingMode.DISABLED
-    assert cast("Any", runtime.run_authorization)._gate is gates.gate
-    assert gates.accounts.resolve(TENANT) == f"local-{TENANT}"
 
 
 def test_api_billing_gates_enforce_usa_catalogo_e_capacidade_dynamodb() -> None:
@@ -159,41 +143,6 @@ def test_runtime_aws_envolve_serving_assinado_com_gate() -> None:
     assert isinstance(services.serving_access._access_policy, EntitledServingAccess)
     assert services.serving_access._access_policy._gates is gates
     assert cast("Any", services.billing_storage).table_name == "tabela"
-
-
-def test_serving_local_e_envolvido_quando_ha_gates(tmp_path) -> None:
-    from central_api.routes import serving
-
-    settings = _settings(tmp_path)
-    runtime = composition.RuntimeComponents.from_local(build_local_runtime(settings, _clock))
-    app = SimpleNamespace(state=SimpleNamespace(), dependency_overrides={})
-
-    deps._install_local_auth_and_serving(cast("FastAPI", app), runtime, settings)
-
-    access = app.dependency_overrides[serving.get_serving_access]()
-    assert isinstance(access, EntitledServingAccess)
-    assert access._gates is runtime.billing_gates
-    assert app.state.serving_access is access
-
-
-def test_serving_local_sem_gates_usa_acesso_local_direto(tmp_path) -> None:
-    from central_api.routes import serving
-
-    settings = _settings(tmp_path)
-    local = build_local_runtime(settings, _clock)
-    runtime = composition.RuntimeComponents.from_local(local)
-    runtime = SimpleNamespace(
-        control_plane=runtime.control_plane, object_store=runtime.object_store,
-        billing_gates=None,
-    )
-    app = SimpleNamespace(state=SimpleNamespace(), dependency_overrides={})
-
-    deps._install_local_auth_and_serving(
-        cast("FastAPI", app), cast("RuntimeComponents", runtime), settings
-    )
-
-    access = app.dependency_overrides[serving.get_serving_access]()
-    assert isinstance(access, LocalServingAccess)
 
 
 def test_runtime_aws_api_usa_o_mesmo_gate_em_runs_serving_e_runtime() -> None:

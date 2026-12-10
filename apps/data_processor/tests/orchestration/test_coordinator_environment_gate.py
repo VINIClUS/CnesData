@@ -41,7 +41,6 @@ from cnes_domain.orchestration.dispatch_admission import (
     UnitPermitLost,
 )
 from cnes_domain.ports.environment_gate import (
-    UNGATED_ADMISSION,
     DeferralReason,
     DispatchDeferred,
     ExecutionObservation,
@@ -49,8 +48,6 @@ from cnes_domain.ports.environment_gate import (
     UnitAdmission,
 )
 from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig, ExecutionStatus
-from cnes_domain.profiles import parse_profile
-from data_processor.composition import build_local_processor_runtime
 from data_processor.orchestration.coordinator import (
     CoordinatorDependencies,
     CoordinatorResult,
@@ -68,7 +65,6 @@ from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
-    from pathlib import Path
 
     from cnes_domain.control_plane.entities import Run, RunDispatch
     from cnes_domain.ports.processing import CancelRunExecution, StartRunExecution
@@ -479,13 +475,3 @@ def test_after_persist_dentro_da_execucao_publica_sem_probe_e_mantem_o_permit(
     assert (executor.calls.count("probe"), _held(gate).holder) == (probes, _holder(last))
     executor.set_status(f"exec-{last.dispatch_id}", ExecutionStatus.SUCCEEDED)
     assert _rival(gate, executor).admit(_NEXT, clock.now()) == UnitAdmission(_ENVIRONMENT, 4)
-
-
-def test_perfil_local_compoe_o_coordinator_sem_gate(
-    tmp_path: Path, clock: _MutableClock,
-) -> None:
-    settings = parse_profile({"TENANT_ID": _TENANT, "DATA_DIR": str(tmp_path)})
-
-    runtime = build_local_processor_runtime(settings, clock.now)
-
-    assert runtime.coordinator._execution.admission is UNGATED_ADMISSION

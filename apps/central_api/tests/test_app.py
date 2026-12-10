@@ -1,5 +1,4 @@
-"""Testes de integração leve para central_api via TestClient (perfis local e aws)."""
-from typing import TYPE_CHECKING, cast
+"""Testes de integração leve para central_api via TestClient (PROFILE=aws)."""
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -7,9 +6,6 @@ from fastapi.testclient import TestClient
 from slowapi.errors import RateLimitExceeded
 
 from central_api.ratelimit import rate_limit_handler
-
-if TYPE_CHECKING:
-    from fastapi import FastAPI
 
 
 def _make_app():
@@ -38,8 +34,8 @@ class TestHealthEndpoint:
 
 
 class TestBootPorPerfil:
-    @pytest.mark.parametrize("profile", [None, "", "dev", "legacy"])
-    def test_boot_sem_perfil_local_ou_aws_falha_com_profile_required(
+    @pytest.mark.parametrize("profile", [None, "", "dev", "legacy", "local"])
+    def test_boot_sem_perfil_aws_falha_com_profile_required(
         self, monkeypatch, profile,
     ):
         if profile is None:
@@ -48,83 +44,6 @@ class TestBootPorPerfil:
             monkeypatch.setenv("PROFILE", profile)
         with pytest.raises(ValueError, match="code=profile_required"), TestClient(_make_app()):
             pass
-
-
-class TestLocalCompositionDependencies:
-    def test_lifespan_local_instala_auth_serving_e_agentes(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("PROFILE", "local")
-        monkeypatch.setenv("TENANT_ID", "354130")
-        monkeypatch.setenv("DATA_DIR", str(tmp_path))
-        monkeypatch.delenv("AUTH_CA_CERT_PATH", raising=False)
-        from central_api.routes.local_auth import get_local_auth_service
-        from central_api.routes.oauth import get_activation_gate
-        from central_api.routes.serving import (
-            get_serving_access,
-            get_serving_object_store,
-            get_serving_principal,
-        )
-
-        with TestClient(_make_app()) as client:
-            app = cast("FastAPI", client.app)
-
-            assert app.state.local_auth_service is not None
-            assert app.state.serving_access is not None
-            assert app.state.cert_authority is None
-            for dependency in (
-                get_local_auth_service, get_serving_access, get_serving_object_store,
-                get_serving_principal, get_activation_gate,
-            ):
-                assert dependency in app.dependency_overrides
-
-    def test_resolver_de_principal_rejeita_cookie_ausente(self):
-        from fastapi import HTTPException
-        from starlette.requests import Request
-
-        from central_api.deps import _serving_principal_resolver
-
-        request = Request({"type": "http", "headers": []})
-        resolver = _serving_principal_resolver(MagicMock())
-
-        with pytest.raises(HTTPException, match="session_required"):
-            resolver(request)
-
-    def test_resolver_de_principal_retorna_sessao_valida(self):
-        from starlette.requests import Request
-
-        from central_api.deps import _serving_principal_resolver
-        from central_api.routes.serving import ServingPrincipal
-
-        auth_service = MagicMock()
-        auth_service.resolve_session.return_value = MagicMock(
-            tenant_id="354130", user_id="user-1"
-        )
-        request = Request({
-            "type": "http",
-            "headers": [(b"cookie", b"cnesdata_session=session-token")],
-        })
-
-        principal = _serving_principal_resolver(auth_service)(request)
-
-        assert principal == ServingPrincipal(tenant_id="354130", user_id="user-1")
-
-    def test_resolver_de_principal_rejeita_sessao_invalida(self):
-        from fastapi import HTTPException
-        from starlette.requests import Request
-
-        from central_api.deps import _serving_principal_resolver
-        from cnes_infra.auth.local_auth import AuthenticationRejected, AuthRejectionCode
-
-        auth_service = MagicMock()
-        auth_service.resolve_session.side_effect = AuthenticationRejected(
-            AuthRejectionCode.SESSION_INVALID
-        )
-        request = Request({
-            "type": "http",
-            "headers": [(b"cookie", b"cnesdata_session=session-token")],
-        })
-
-        with pytest.raises(HTTPException, match="session_invalid"):
-            _serving_principal_resolver(auth_service)(request)
 
 
 _ADMIN_KEY = "token-configurado"

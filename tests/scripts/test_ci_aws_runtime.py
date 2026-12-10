@@ -65,7 +65,6 @@ _PYTHON_FILES = (
     _INFRA_TESTS + "control_plane/test_outbox_cursor.py",
     _INFRA_TESTS + "control_plane/test_outbox_cursor_reads.py",
     _INFRA_TESTS + "control_plane/test_outbox_cursor_dynamodb_boundary.py",
-    _INFRA_TESTS + "control_plane/test_outbox_cursor_sqlite_boundary.py",
     _PY + "test_tenant_discovery.py",
     _PY + "test_outbox_cursor_loop.py",
     _PY + "test_aws_no_outbox.py",

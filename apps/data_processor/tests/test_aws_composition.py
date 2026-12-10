@@ -15,7 +15,6 @@ from cnes_domain.control_plane.environment_gate import PermitHolder
 from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
 from cnes_domain.orchestration.mode_canary import ModeCanaryBinding
 from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
-from cnes_domain.profiles import parse_profile
 from cnes_infra.aws import AwsRuntimeConfigurationError
 from cnes_infra.aws.mode_canary import ModeCanaryContext
 from cnes_infra.aws.processor_settings import AwsRecoverySettings, AwsUnitSettings
@@ -27,13 +26,12 @@ from cnes_infra.executor.step_functions import (
     StepFunctionsExecutor,
 )
 from cnes_infra.object_store import S3ObjectStore
-from data_processor import composition
+from data_processor import processor_wiring
 from data_processor.aws_composition import (
     AwsExecutionPolicy,
     build_aws_recovery_runtime,
     build_aws_unit_runtime,
 )
-from data_processor.composition import build_local_processor_runtime
 from data_processor.mode_canary import CanaryControlPlane, ModeCanaryExecutor
 from data_processor.orchestration.coordinator import (
     PipelineCoordinator,
@@ -60,7 +58,6 @@ STATE_MACHINE_FIXTURE = (
     / "packages/cnes_infra/tests/fixtures/step_functions/standard_inline_ecs.json"
 )
 PRODUCTION_FIXTURE = STATE_MACHINE_FIXTURE.with_name("production_public_ip.json")
-PROCESSOR_COMPOSITION = Path(composition.__file__)
 ECS_ENVELOPE = {
     "TENANT_ID": "354130",
     "RUN_ID": "run-01",
@@ -128,26 +125,6 @@ def recovery_session() -> Mock:
     return _session(lease_seconds=3600)
 
 
-def test_processor_local_compoe_runtime_canonico_sem_aws(session: Mock, tmp_path: Path) -> None:
-    values = {"PROFILE": "local", "TENANT_ID": "354130", "DATA_DIR": str(tmp_path)}
-    runtime = build_local_processor_runtime(
-        parse_profile(values), lambda: datetime(2026, 10, 12, tzinfo=UTC),
-        BillingSettings.from_mapping(values),
-    )
-
-    assert isinstance(runtime.coordinator, PipelineCoordinator)
-    assert isinstance(runtime.publisher, DatasetPublisher)
-    assert isinstance(runtime.source_registry, SourceRegistry)
-    assert isinstance(runtime.stage_processor, StageProcessor)
-    assert isinstance(runtime.unit_worker, UnitWorker)
-    assert isinstance(runtime.unit_handler, RunUnitCommandHandler)
-    assert runtime.coordinator._dependencies.executor is runtime.executor
-    assert runtime.coordinator._dependencies.publisher is runtime.publisher
-    assert runtime.unit_handler._worker is runtime.unit_worker
-    session.client.assert_not_called()
-    runtime.executor.close()
-
-
 def test_processor_aws_reusa_executor_publisher_e_registry_canonicos(session: Mock) -> None:
     values = _aws_values()
     runtime = build_aws_unit_runtime(
@@ -168,7 +145,7 @@ def test_processor_aws_reusa_executor_publisher_e_registry_canonicos(session: Mo
     assert [registry.for_pipeline(name).pipeline_id for name in ("cnes", "sihd", "bpa", "sia")] == [
         "cnes", "sihd", "bpa", "sia",
     ]
-    assert registry.for_pipeline("cnes").normalize is composition.normalize_cnes
+    assert registry.for_pipeline("cnes").normalize is processor_wiring.normalize_cnes
     assert stage._control_plane is worker._dependencies.control_plane
     assert stage._source_store is worker._dependencies.store
     session.clients["stepfunctions"].describe_state_machine.assert_called_once_with(
@@ -234,17 +211,6 @@ def test_processor_aws_retoma_o_coordinator_apos_persistir_unidade(session: Mock
 
     with patch.object(PipelineCoordinator, "resume") as resume:
         runtime.unit_handler._worker._policy.after_persist(unit)
-
-    resume.assert_called_once_with("354130", "run-01", settle=False)
-
-
-def test_processor_local_retoma_sem_liquidar_apos_persistir_unidade(tmp_path: Path) -> None:
-    settings = parse_profile({"TENANT_ID": "354130", "DATA_DIR": str(tmp_path)})
-    runtime = build_local_processor_runtime(settings, lambda: datetime(2026, 10, 12, tzinfo=UTC))
-    unit = Mock(tenant_id="354130", run_id="run-01")
-
-    with patch.object(PipelineCoordinator, "resume") as resume:
-        runtime.unit_worker._policy.after_persist(unit)
 
     resume.assert_called_once_with("354130", "run-01", settle=False)
 
@@ -352,34 +318,31 @@ def test_processor_aws_producao_sem_security_group_falha_antes_da_aws(session: M
     session.client.assert_not_called()
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("profile", ["", "gcp", "legacy"])
-async def test_processor_perfil_desconhecido_falha(
+def test_processor_perfil_desconhecido_falha(
     session: Mock, profile: str, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from data_processor import main as app
 
     monkeypatch.setenv("PROFILE", profile)
     with (
-        patch.object(app, "_setup_logging"),
         patch.object(app, "init_telemetry"),
         patch.object(app, "Session", session),
     ):
-        assert await app.main() == 1
+        assert app.main() == 1
 
     session.assert_not_called()
     session.client.assert_not_called()
 
 
 def test_builders_e_helpers_tem_corpo_menor_que_cinquenta_linhas() -> None:
-    from data_processor import aws_composition, processor_wiring
+    from data_processor import aws_composition
 
     targets = {
         Path(aws_composition.__file__): {"build_aws_unit_runtime", "build_aws_recovery_runtime",
                                          "_validate_runtime"},
         Path(processor_wiring.__file__): {"build_source_registry", "build_publication_policy"},
-        PROCESSOR_COMPOSITION: {"build_local_processor_runtime"},
-    }
+        }
     for path, names in targets.items():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         functions = {node.name: node for node in ast.walk(tree)
@@ -390,15 +353,14 @@ def test_builders_e_helpers_tem_corpo_menor_que_cinquenta_linhas() -> None:
             assert body_lines < 50, (name, body_lines)
 
 
-@pytest.mark.asyncio
-async def test_main_normaliza_perfil_aws_maiusculo_no_roteamento(
+def test_main_normaliza_perfil_aws_maiusculo_no_roteamento(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from data_processor import main as app
 
     monkeypatch.setenv("PROFILE", "AWS")
     with patch.object(app, "_run_aws_profile", return_value=0) as run:
-        assert await app.main() == 0
+        assert app.main() == 0
 
     run.assert_called_once_with()
 

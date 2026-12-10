@@ -75,11 +75,10 @@ def _invalid(case: str) -> tuple[dict[str, str], list[str]]:
     return {key: value for key, value in {**_VALUES, **changes}.items() if value is not None}, args
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("case", [
     "unknown", "partial", "envelope", "unit-settings", "recovery-settings", "billing",
 ])
-async def test_preflight_invalido_sai_2_sem_observabilidade_ou_dependencias(
+def test_preflight_invalido_sai_2_sem_observabilidade_ou_dependencias(
     probe: Any, case: str, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture,
 ) -> None:
     app, trace, monkeypatch = probe
@@ -93,7 +92,7 @@ async def test_preflight_invalido_sai_2_sem_observabilidade_ou_dependencias(
     with (patch.dict(os.environ, values, clear=True),
           patch.object(sys, "argv", ["data_processor", *args]),
           patch.object(logging, "getLogger", lookup)):
-        rc = await app.main()
+        rc = app.main()
     assert (rc, trace) == (2, [])
     assert capsys.readouterr() == ("", "")
     assert caplog.records == []
@@ -138,11 +137,10 @@ def _prepare(probe: Any, mode: str, outcome: str) -> Any:
     return work
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ["run-unit", "recover-once"])
 @pytest.mark.parametrize("outcome", [
     "success", "session-error", "build-config-error", "work-error"])
-async def test_main_arma_uma_vez_antes_do_bootstrap_e_desarma_apos_resultado(
+def test_main_arma_uma_vez_antes_do_bootstrap_e_desarma_apos_resultado(
     probe: Any, mode: str, outcome: str,
 ) -> None:
     app, trace, _ = probe
@@ -156,7 +154,7 @@ async def test_main_arma_uma_vez_antes_do_bootstrap_e_desarma_apos_resultado(
     with (patch.dict(os.environ, values, clear=True),
           patch.object(sys, "argv", ["data_processor", *([] if mode == "run-unit" else [mode])]),
           patch.object(logging, "getLogger", return_value=logger)):
-        rc = await app.main()
+        rc = app.main()
     seconds = 300 if mode == "run-unit" else 3600
     expected: list[Any] = [("arm", mode, seconds), "configure", "telemetry", "Session"]
     if outcome != "session-error":
@@ -181,7 +179,7 @@ async def test_main_arma_uma_vez_antes_do_bootstrap_e_desarma_apos_resultado(
         work.assert_not_called()
 
 
-_CHILD_GUARD = '''import asyncio, importlib, json, logging, os, socket, sys, threading, time
+_CHILD_GUARD = '''import importlib, json, logging, os, socket, sys, threading, time
 from pathlib import Path
 from unittest.mock import Mock, patch
 BASE = Path.cwd()
@@ -240,7 +238,7 @@ with (patch.object(app, "Session", session), patch.object(app, "init_telemetry")
       patch.object(app, "processor_deadline", nullcontext),
       patch("data_processor.deadline.threading.Timer", no_timer)):
     sys.argv[:] = ["data_processor", "recover-once"]
-    note("returned", rc=asyncio.run(app.main()))
+    note("returned", rc=app.main())
 '''
 _NATIVE_RUNTIME = '''def instrument(deadline):
     arm, disarm = deadline.DeadlineWatchdog.arm, deadline.DeadlineWatchdog.disarm

@@ -101,6 +101,5 @@ create_control_plane_table(dynamodb_client())
 create_buckets(s3_client())
 PY
 
-uv run --no-build pytest -q tests/integration/test_local_adapter_matrix.py -m local_profile
 uv run --no-build pytest -q tests/integration/test_aws_adapter_matrix.py \
   -m "dynamodb_local and s3_integration"

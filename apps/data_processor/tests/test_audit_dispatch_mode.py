@@ -1,17 +1,19 @@
-"""Contrato público do modo dedicado e entrega real SQLite/local."""
+"""Contrato público do modo dedicado e entrega real com control plane DynamoDB."""
 
 import importlib
 import logging
 import os
 import socket
 import sys
-from pathlib import Path
+from collections.abc import Iterator
 from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
+from moto import mock_aws
 
 from cnes_domain.billing.models import BillingAuditEvent
+from cnes_domain.control_plane.entities import OutboxEvent
 from cnes_infra.billing.dynamodb_items import audit_outbox_event
 from packages.cnes_infra.tests.contracts.clock import _NOW
 from packages.cnes_infra.tests.control_plane.outbox_cursor_support import OutboxHarness, evento
@@ -97,7 +99,6 @@ def _invalidos() -> list[Any]:
     return cases
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("changes", "argv"),
     [
@@ -110,7 +111,7 @@ def _invalidos() -> list[Any]:
         ),
     ],
 )
-async def test_configuracao_invalida_falha_antes_de_observabilidade_e_sessao(
+def test_configuracao_invalida_falha_antes_de_observabilidade_e_sessao(
     monkeypatch: pytest.MonkeyPatch,
     changes: dict[str, Any],
     argv: list[str],
@@ -122,9 +123,9 @@ async def test_configuracao_invalida_falha_antes_de_observabilidade_e_sessao(
             values.pop(key, None)
         else:
             values[key] = value
-    spies = [Mock(side_effect=AssertionError("preflight=io_forbidden")) for _ in range(4)]
+    spies = [Mock(side_effect=AssertionError("preflight=io_forbidden")) for _ in range(3)]
     for name, spy in zip(
-        ("configure_json_stdout", "init_telemetry", "Session", "_setup_logging"), spies, strict=True
+        ("configure_json_stdout", "init_telemetry", "Session"), spies, strict=True
     ):
         monkeypatch.setattr(app, name, spy)
     logger = Mock(side_effect=AssertionError("preflight=logging_forbidden"))
@@ -133,14 +134,15 @@ async def test_configuracao_invalida_falha_antes_de_observabilidade_e_sessao(
         patch.object(sys, "argv", ["data_processor", *argv]),
         patch.object(logging, "getLogger", logger),
     ):
-        assert await app.main() == 2
+        assert app.main() == 2
     for spy in [*spies, logger]:
         spy.assert_not_called()
 
 
 @pytest.fixture
-def local(tmp_path: Path) -> OutboxHarness:
-    return OutboxHarness("sqlite", tmp_path)
+def outbox() -> Iterator[OutboxHarness]:
+    with mock_aws():
+        yield OutboxHarness()
 
 
 def _executar(control_plane: Any, sink: Any) -> int:
@@ -150,17 +152,17 @@ def _executar(control_plane: Any, sink: Any) -> int:
     return dispatch.run_audit_dispatch_once(runtime)
 
 
-def _confirmar(local: OutboxHarness, events: list[Any]) -> None:
+def _confirmar(outbox: OutboxHarness, events: list[Any]) -> None:
     for event in events:
-        assert local.stored(event.event_id) == event.model_copy(update={"delivered_at": _NOW})
-    assert sorted(local.local_records(), key=lambda event: event.event_id) == sorted(
+        assert outbox.stored(event.event_id) == event.model_copy(update={"delivered_at": _NOW})
+    assert sorted(outbox.sink_records(), key=lambda event: event.event_id) == sorted(
         events,
         key=lambda event: event.event_id,
     )
 
 
-def _sink_poison(local: OutboxHarness) -> Any:
-    sink = local.sink()
+def _sink_poison(outbox: OutboxHarness) -> Any:
+    sink = outbox.sink()
 
     def indisponivel(event: Any) -> None:
         if event.event_id.startswith("poison"):
@@ -170,45 +172,45 @@ def _sink_poison(local: OutboxHarness) -> Any:
     return sink
 
 
-def _pagina_cheia(local: OutboxHarness) -> list[Any]:
+def _pagina_cheia(outbox: OutboxHarness) -> list[Any]:
     events = [evento("poison"), *[evento(f"entrega{index:03}", index) for index in range(1, 100)]]
     for event in [*events, evento("bom", 101)]:
-        local.put(event)
+        outbox.put(event)
     return events
 
 
-def _cursor(local: OutboxHarness, version: int, continuation: bool) -> None:
-    page = local.restart().read_outbox_page(None, 100)
+def _cursor(outbox: OutboxHarness, version: int, continuation: bool) -> None:
+    page = outbox.restart().read_outbox_page(None, 100)
     assert page.expected is not None
     assert page.expected.version == version
     assert (page.expected.position is not None) is continuation
 
 
-def test_passada_vazia_retorna_zero_e_persiste_cursor(local: OutboxHarness) -> None:
-    assert _executar(local.adapter, local.sink()) == 0
+def test_passada_vazia_retorna_zero_e_persiste_cursor(outbox: OutboxHarness) -> None:
+    assert _executar(outbox.adapter, outbox.sink()) == 0
 
-    page = local.restart().read_outbox_page(None, 100)
+    page = outbox.restart().read_outbox_page(None, 100)
     assert page.events == ()
     assert page.expected is not None
     assert (page.expected.version, page.expected.position) == (1, None)
-    assert local.local_records() == []
+    assert outbox.sink_records() == []
 
 
-def test_entrega_evento_real_e_reinicio_nao_duplica(local: OutboxHarness) -> None:
+def test_entrega_evento_real_e_reinicio_nao_duplica(outbox: OutboxHarness) -> None:
     event = evento("entregue")
-    local.put(event)
+    outbox.put(event)
 
-    assert _executar(local.adapter, local.sink()) == 0
-    _confirmar(local, [event])
-    assert _executar(local.restart(), local.sink()) == 0
-    _confirmar(local, [event])
+    assert _executar(outbox.adapter, outbox.sink()) == 0
+    _confirmar(outbox, [event])
+    assert _executar(outbox.restart(), outbox.sink()) == 0
+    _confirmar(outbox, [event])
 
 
-def test_seletor_e_entrypoint_publicos_entregam_evento_sem_envelope(local: OutboxHarness) -> None:
+def test_seletor_e_entrypoint_publicos_entregam_evento_sem_envelope(outbox: OutboxHarness) -> None:
     entrypoint = importlib.import_module("data_processor.aws_entrypoint")
     composition = importlib.import_module("data_processor.aws_composition")
     event = evento("publico")
-    local.put(event)
+    outbox.put(event)
     invocation = None
     try:
         invocation = entrypoint.select_aws_invocation(_MINIMUM, ["dispatch-outbox-once"])
@@ -217,12 +219,12 @@ def test_seletor_e_entrypoint_publicos_entregam_evento_sem_envelope(local: Outbo
 
     assert invocation is not None, "audit_mode=must_be_selected"
     assert (invocation.mode.value, invocation.envelope) == ("dispatch-outbox-once", None)
-    runtime = composition.AwsAuditRuntime(local.adapter, local.sink(), lambda: _NOW)
+    runtime = composition.AwsAuditRuntime(outbox.adapter, outbox.sink(), lambda: _NOW)
     assert entrypoint.run_aws_entrypoint(invocation, runtime) == 0
-    _confirmar(local, [event])
+    _confirmar(outbox, [event])
 
 
-def test_billing_valido_com_tenant_canonico_chega_ao_sink(local: OutboxHarness) -> None:
+def test_billing_valido_com_tenant_canonico_chega_ao_sink(outbox: OutboxHarness) -> None:
     billing = BillingAuditEvent(
         event_id="billing:000",
         event_type="entitlement.changed",
@@ -233,12 +235,12 @@ def test_billing_valido_com_tenant_canonico_chega_ao_sink(local: OutboxHarness) 
         attributes={"entitlement_version": 1},
     )
     event = audit_outbox_event(billing)
-    local.put(event)
+    outbox.put(event)
 
-    assert _executar(local.adapter, local.sink()) == 0
+    assert _executar(outbox.adapter, outbox.sink()) == 0
 
-    _confirmar(local, [event])
-    [record] = local.local_records()
+    _confirmar(outbox, [event])
+    [record] = outbox.sink_records()
     assert (record.tenant_id, record.event_type, record.payload) == (
         "_billing",
         "entitlement.changed",
@@ -250,100 +252,95 @@ def test_billing_valido_com_tenant_canonico_chega_ao_sink(local: OutboxHarness) 
     )
 
 
-def test_falha_real_de_fsync_retorna_um_e_preserva_pending(
-    local: OutboxHarness,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    event = evento("fsync")
-    local.put(event)
-    sink = local.sink()
-    real_fsync = os.fsync
-    reached: list[int] = []
+def test_falha_do_sink_retorna_um_e_preserva_pending(outbox: OutboxHarness) -> None:
+    event = evento("sink")
+    outbox.put(event)
+    sink = outbox.sink()
+    reached: list[str] = []
 
-    def falhar(descriptor: int) -> None:
-        reached.append(descriptor)
-        raise OSError("disk=unavailable")
+    def falhar(attempt: OutboxEvent) -> None:
+        reached.append(attempt.event_id)
+        raise OSError("sink=unavailable")
 
-    monkeypatch.setattr(os, "fsync", falhar)
-    assert _executar(local.adapter, sink) == 1
-    assert reached
-    assert local.stored(event.event_id) == event
-    monkeypatch.setattr(os, "fsync", real_fsync)
-    assert _executar(local.restart(), local.sink()) == 0
-    assert _executar(local.restart(), local.sink()) == 0
-    _confirmar(local, [event])
+    sink.before = falhar
+    assert _executar(outbox.adapter, sink) == 1
+    assert reached == [event.event_id]
+    assert outbox.stored(event.event_id) == event
+    assert _executar(outbox.restart(), outbox.sink()) == 0
+    assert _executar(outbox.restart(), outbox.sink()) == 0
+    _confirmar(outbox, [event])
 
 
 def test_falha_de_persistencia_apos_append_e_retry_sao_idempotentes(
-    local: OutboxHarness,
+    outbox: OutboxHarness,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     event = evento("first")
-    local.put(event)
-    local.fail_marker_once(monkeypatch, OSError("sqlite=unavailable"))
+    outbox.put(event)
+    outbox.fail_marker_once(OSError("control_plane=unavailable"))
 
-    assert _executar(local.adapter, local.sink()) == 1
-    assert local.stored("first") == event
-    assert local.local_records() == [event]
-    assert _executar(local.restart(), local.sink()) == 0
-    assert _executar(local.restart(), local.sink()) == 0
-    _confirmar(local, [event])
+    assert _executar(outbox.adapter, outbox.sink()) == 1
+    assert outbox.stored("first") == event
+    assert outbox.sink_records() == [event]
+    assert _executar(outbox.restart(), outbox.sink()) == 0
+    assert _executar(outbox.restart(), outbox.sink()) == 0
+    _confirmar(outbox, [event])
 
 
 def test_cem_poison_limitam_uma_passada_e_proxima_invocacao_entrega_bom(
-    local: OutboxHarness,
+    outbox: OutboxHarness,
 ) -> None:
     poison = [evento(f"poison/{index:03}", index) for index in range(100)]
     for event in poison:
-        local.put(event)
+        outbox.put(event)
     good = evento("bom", 101)
-    local.put(good)
-    sink = _sink_poison(local)
+    outbox.put(good)
+    sink = _sink_poison(outbox)
 
-    assert _executar(local.adapter, sink) == 1
-    assert local.stored("bom") == good
-    assert local.local_records() == []
-    _cursor(local, 1, True)
-    assert local.restart().read_outbox_page(None, 100).events == (good,)
-    assert _executar(local.restart(), sink) == 0
-    _confirmar(local, [good])
-    assert all(local.stored(event.event_id) == event for event in poison)
-    _cursor(local, 2, False)
-    assert local.restart().read_outbox_page(None, 100).events == tuple(poison)
+    assert _executar(outbox.adapter, sink) == 1
+    assert outbox.stored("bom") == good
+    assert outbox.sink_records() == []
+    _cursor(outbox, 1, True)
+    assert outbox.restart().read_outbox_page(None, 100).events == (good,)
+    assert _executar(outbox.restart(), sink) == 0
+    _confirmar(outbox, [good])
+    assert all(outbox.stored(event.event_id) == event for event in poison)
+    _cursor(outbox, 2, False)
+    assert outbox.restart().read_outbox_page(None, 100).events == tuple(poison)
 
 
-def test_wrap_retry_e_novo_runtime_preservam_eventos_e_idempotencia(local: OutboxHarness) -> None:
-    first_page = _pagina_cheia(local)
+def test_wrap_retry_e_novo_runtime_preservam_eventos_e_idempotencia(outbox: OutboxHarness) -> None:
+    first_page = _pagina_cheia(outbox)
     poison, good, behind = first_page[0], evento("bom", 101), evento("atras", -1)
-    sink = _sink_poison(local)
-    assert _executar(local.adapter, sink) == 1
-    _cursor(local, 1, True)
-    _confirmar(local, first_page[1:])
-    assert local.stored("poison") == poison
-    assert local.restart().read_outbox_page(None, 100).events == (good,)
-    local.put(behind)
-    assert _executar(local.restart(), sink) == 0
-    _cursor(local, 2, False)
-    assert local.stored("atras") == behind
-    _confirmar(local, [*first_page[1:], good])
-    assert _executar(local.restart(), sink) == 1
-    _cursor(local, 3, False)
-    assert local.stored("poison") == poison
-    _confirmar(local, [*first_page[1:], good, behind])
+    sink = _sink_poison(outbox)
+    assert _executar(outbox.adapter, sink) == 1
+    _cursor(outbox, 1, True)
+    _confirmar(outbox, first_page[1:])
+    assert outbox.stored("poison") == poison
+    assert outbox.restart().read_outbox_page(None, 100).events == (good,)
+    outbox.put(behind)
+    assert _executar(outbox.restart(), sink) == 0
+    _cursor(outbox, 2, False)
+    assert outbox.stored("atras") == behind
+    _confirmar(outbox, [*first_page[1:], good])
+    assert _executar(outbox.restart(), sink) == 1
+    _cursor(outbox, 3, False)
+    assert outbox.stored("poison") == poison
+    _confirmar(outbox, [*first_page[1:], good, behind])
     assert sum(event.event_id == "poison" for event in sink.attempts) == 2
     sink.before = None
-    assert _executar(local.restart(), sink) == 0
-    _cursor(local, 4, False)
-    assert _executar(local.restart(), local.sink()) == 0
-    _cursor(local, 5, False)
-    _confirmar(local, [*first_page, good, behind])
+    assert _executar(outbox.restart(), sink) == 0
+    _cursor(outbox, 4, False)
+    assert _executar(outbox.restart(), outbox.sink()) == 0
+    _cursor(outbox, 5, False)
+    _confirmar(outbox, [*first_page, good, behind])
 
 
-def test_sink_local_aceita_barra_no_id_sem_duplicar_no_reinicio(local: OutboxHarness) -> None:
+def test_sink_local_aceita_barra_no_id_sem_duplicar_no_reinicio(outbox: OutboxHarness) -> None:
     event = evento("invalido/id")
-    local.put(event)
+    outbox.put(event)
 
-    assert _executar(local.adapter, local.sink()) == 0
-    assert _executar(local.restart(), local.sink()) == 0
+    assert _executar(outbox.adapter, outbox.sink()) == 0
+    assert _executar(outbox.restart(), outbox.sink()) == 0
 
-    _confirmar(local, [event])
+    _confirmar(outbox, [event])

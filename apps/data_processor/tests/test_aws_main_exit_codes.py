@@ -82,7 +82,7 @@ def _set_worker_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("AWS_ENVIRONMENT", raising=False)
 
 
-async def _run_main(
+def _run_main(
     monkeypatch: pytest.MonkeyPatch,
     argv: tuple[str, ...],
     runtime: Any = None,
@@ -116,7 +116,7 @@ async def _run_main(
                 app, "build_aws_recovery_runtime", build,
             ),
         ):
-            rc = await app.main()
+            rc = app.main()
         if argv == ("desconhecido",) or (
             argv == ("recover-once",) and runtime is not None
             and isinstance(runtime, AwsUnitRuntime)
@@ -169,35 +169,32 @@ def _operational_cases() -> list[tuple[Callable[[], BaseException], str]]:
     ]
 
 
-@pytest.mark.asyncio
-async def test_modo_desconhecido_rejeita_sem_trabalho(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_modo_desconhecido_rejeita_sem_trabalho(monkeypatch: pytest.MonkeyPatch) -> None:
     _clear_envelope(monkeypatch)
     runtime = _runtime()
-    rc, events = await _run_main(monkeypatch, ("desconhecido",), runtime)
+    rc, events = _run_main(monkeypatch, ("desconhecido",), runtime)
 
     runtime.unit_handler.handle.assert_not_called()
     assert (rc, events) == (2, [])
 
 
-@pytest.mark.asyncio
-async def test_envelope_parcial_rejeita_sem_trabalho(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_envelope_parcial_rejeita_sem_trabalho(monkeypatch: pytest.MonkeyPatch) -> None:
     _clear_envelope(monkeypatch)
     monkeypatch.setenv("TENANT_ID", "354130")
     runtime = _runtime()
-    rc, events = await _run_main(monkeypatch, ("recover-once",), runtime)
+    rc, events = _run_main(monkeypatch, ("recover-once",), runtime)
 
     runtime.unit_handler.handle.assert_not_called()
     assert (rc, events) == (2, [])
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("phase", ["build", "execution"])
 @pytest.mark.parametrize(
     ("error_factory", "exception_type"),
     _terminal_cases(),
     ids=["entrypoint", "aws-runtime", "state-machine", "billing"],
 )
-async def test_configuracao_terminal_classificada_em_build_e_execucao(
+def test_configuracao_terminal_classificada_em_build_e_execucao(
     monkeypatch: pytest.MonkeyPatch,
     phase: str,
     error_factory: Callable[[], BaseException],
@@ -206,18 +203,17 @@ async def test_configuracao_terminal_classificada_em_build_e_execucao(
     _clear_envelope(monkeypatch)
     runtime = _runtime()
     if phase == "build":
-        rc, events = await _run_main(
+        rc, events = _run_main(
             monkeypatch, ("recover-once",), build_error=error_factory(),
         )
     else:
         _set_unit_envelope(monkeypatch)
         runtime.unit_handler.handle.side_effect = error_factory()
-        rc, events = await _run_main(monkeypatch, (), runtime)
+        rc, events = _run_main(monkeypatch, (), runtime)
 
     _assert_failure(events, rc, 2, exception_type)
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("phase", ["build", "execution"])
 @pytest.mark.parametrize(
     ("error_factory", "exception_type"),
@@ -227,7 +223,7 @@ async def test_configuracao_terminal_classificada_em_build_e_execucao(
         "state-machine-arn", "no-such-bucket", "access-denied",
     ],
 )
-async def test_falha_operacional_classificada_em_build_e_execucao(
+def test_falha_operacional_classificada_em_build_e_execucao(
     monkeypatch: pytest.MonkeyPatch,
     phase: str,
     error_factory: Callable[[], BaseException],
@@ -236,16 +232,16 @@ async def test_falha_operacional_classificada_em_build_e_execucao(
     _clear_envelope(monkeypatch)
     runtime = _runtime()
     if phase == "build":
-        rc, events = await _run_main(
+        rc, events = _run_main(
             monkeypatch, ("recover-once",), build_error=error_factory(),
         )
     elif exception_type == "RecoveryFailed":
         runtime = _recovery_runtime()
         runtime.recovery.run_once.side_effect = error_factory()
-        rc, events = await _run_main(monkeypatch, ("recover-once",), runtime)
+        rc, events = _run_main(monkeypatch, ("recover-once",), runtime)
     else:
         _set_unit_envelope(monkeypatch)
         runtime.unit_handler.handle.side_effect = error_factory()
-        rc, events = await _run_main(monkeypatch, (), runtime)
+        rc, events = _run_main(monkeypatch, (), runtime)
 
     _assert_failure(events, rc, 1, exception_type)

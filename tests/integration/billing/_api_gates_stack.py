@@ -253,10 +253,8 @@ def _billing_overrides(stack: ApiStack) -> dict[Callable[..., Any], Callable[...
     }
 
 
-def _serving_delivery(stack: ApiStack, redirect: bool) -> serving.ServingDelivery:
+def _serving_delivery(stack: ApiStack) -> serving.ServingDelivery:
     access = entitled_serving_access(stack.plane, stack.store, stack.gates)
-    if not redirect:
-        return serving.get_serving_delivery(access, stack.store)
     signed = S3SignedServingAccess(
         access, stack.store, stack.signer, SignedServingSettings("bucket", 300),
     )
@@ -272,7 +270,7 @@ def with_enforcement(stack: ApiStack, enforcement: BillingEnforcementMode) -> Ap
 
 
 def build_client(
-    stack: ApiStack, redirect: bool = False, enforcement: BillingEnforcementMode | None = None,
+    stack: ApiStack, enforcement: BillingEnforcementMode | None = None,
 ) -> TestClient:
     if enforcement is not None:
         stack = with_enforcement(stack, enforcement)
@@ -287,7 +285,7 @@ def build_client(
     }
     if stack.case.stripe:
         overrides |= _billing_overrides(stack)
-        delivery = _serving_delivery(stack, redirect)
+        delivery = _serving_delivery(stack)
         overrides[serving.get_serving_delivery] = lambda: delivery
     app.dependency_overrides.update(overrides)
     return TestClient(app, follow_redirects=False)

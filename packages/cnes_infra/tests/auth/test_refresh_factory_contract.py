@@ -1,15 +1,12 @@
-"""Fábricas de refresh vazias falham antes da persistência SQLite e DynamoDB."""
+"""Fábricas de refresh vazias falham antes da persistência no DynamoDB."""
 
 import json
-import sqlite3
 from collections.abc import Callable, Iterator
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import boto3
-import pytest
 from moto import mock_aws
 
 from cnes_domain.ports.refresh_tokens import RefreshTokenStore
@@ -20,7 +17,6 @@ from cnes_domain.refresh_tokens import (
     RefreshTokenUnavailable,
 )
 from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
-from cnes_infra.auth.sqlite_refresh_tokens import SQLiteRefreshTokenStore
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient
@@ -36,18 +32,6 @@ _INPUT = RefreshTokenInput(
     datetime(2026, 1, 2, 3, tzinfo=UTC),
     datetime(2026, 1, 3, 3, tzinfo=UTC),
 )
-_SCHEMA = """
-CREATE TABLE auth_refresh_tokens (
-    token_sha256 TEXT NOT NULL, agent_id TEXT NOT NULL, tenant_id TEXT NOT NULL,
-    machine_fingerprint TEXT NOT NULL, issued_at TEXT NOT NULL, expires_at TEXT NOT NULL,
-    last_used_at TEXT, revoked_at TEXT, version INTEGER NOT NULL,
-    PRIMARY KEY (tenant_id, token_sha256)
-)
-"""
-_SELECT = (
-    "SELECT token_sha256, agent_id, tenant_id, machine_fingerprint, issued_at, expires_at, "
-    "last_used_at, revoked_at, version FROM auth_refresh_tokens ORDER BY tenant_id, token_sha256"
-)
 _WRITES = {
     "put_item",
     "update_item",
@@ -58,26 +42,6 @@ _WRITES = {
     "batch_execute_statement",
     "execute_transaction",
 }
-
-
-class _SQLiteBoundary:
-    def __init__(self, path: Path) -> None:
-        self.path = path
-        self.attempts = 0
-        with closing(sqlite3.connect(path)) as connection:
-            connection.execute(_SCHEMA)
-            connection.commit()
-
-    def connect(self) -> sqlite3.Connection:
-        self.attempts += 1
-        return sqlite3.connect(self.path)
-
-    def snapshot(self) -> list[tuple[object, ...]]:
-        with closing(sqlite3.connect(self.path)) as connection:
-            return connection.execute(_SELECT).fetchall()
-
-    def store(self, factory: Callable[[], str]) -> RefreshTokenStore:
-        return SQLiteRefreshTokenStore(self.connect, factory)
 
 
 class _DynamoBoundary:
@@ -108,10 +72,7 @@ class _DynamoBoundary:
 
 
 @contextmanager
-def _boundary(backend: str, path: Path) -> Iterator[_SQLiteBoundary | _DynamoBoundary]:
-    if backend == "sqlite":
-        yield _SQLiteBoundary(path)
-        return
+def _boundary() -> Iterator[_DynamoBoundary]:
     with mock_aws():
         client = boto3.client(
             "dynamodb",
@@ -134,7 +95,7 @@ def _boundary(backend: str, path: Path) -> Iterator[_SQLiteBoundary | _DynamoBou
         yield _DynamoBoundary(client)
 
 
-def _positive_control(boundary: _SQLiteBoundary | _DynamoBoundary) -> None:
+def _positive_control(boundary: _DynamoBoundary) -> None:
     store = boundary.store(lambda: "abc")
     assert store.create(_INPUT) == "abc"
     assert store.validate("abc", RefreshTokenContext(_TENANT, _INPUT.issued_at)) == (
@@ -154,13 +115,10 @@ def _positive_control(boundary: _SQLiteBoundary | _DynamoBoundary) -> None:
     assert boundary.attempts > 0
 
 
-@pytest.mark.parametrize("backend", ["sqlite", "dynamodb"])
 def test_rejeita_segredo_vazio_antes_de_persistir(
-    backend: str,
-    tmp_path: Path,
     record_property: Callable[[str, object], None],
 ) -> None:
-    with _boundary(backend, tmp_path / "refresh.sqlite") as boundary:
+    with _boundary() as boundary:
         _positive_control(boundary)
         before = boundary.snapshot()
         attempts = boundary.attempts

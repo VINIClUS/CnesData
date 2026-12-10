@@ -69,7 +69,6 @@ def external_trace() -> Iterator[list[str]]:
             yield trace
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("name", "value"),
     [
@@ -86,7 +85,7 @@ def external_trace() -> Iterator[list[str]]:
         pytest.param("LEASE_SECONDS", "trezentos", id="lease-nao-inteiro"),
     ],
 )
-async def test_rejeita_envelope_malformado_antes_de_session(
+def test_rejeita_envelope_malformado_antes_de_session(
     external_trace: list[str], name: str, value: str,
 ) -> None:
     from data_processor.main import main
@@ -95,12 +94,11 @@ async def test_rejeita_envelope_malformado_antes_de_session(
         patch.dict(os.environ, UNIT_ENV | {name: value}),
         patch.object(sys, "argv", ["data-processor"]),
     ):
-        result = await main()
+        result = main()
 
     assert (result, external_trace) == (2, [])
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "partial",
     [
@@ -115,7 +113,7 @@ async def test_rejeita_envelope_malformado_antes_de_session(
         ),
     ],
 )
-async def test_rejeita_envelope_parcial_antes_de_session(
+def test_rejeita_envelope_parcial_antes_de_session(
     external_trace: list[str], partial: dict[str, str],
 ) -> None:
     from data_processor.main import main
@@ -124,12 +122,11 @@ async def test_rejeita_envelope_parcial_antes_de_session(
         patch.dict(os.environ, partial),
         patch.object(sys, "argv", ["data-processor"]),
     ):
-        result = await main()
+        result = main()
 
     assert (result, external_trace) == (2, [])
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "name",
     [
@@ -137,7 +134,7 @@ async def test_rejeita_envelope_parcial_antes_de_session(
         "LEASE_SECONDS",
     ],
 )
-async def test_recover_rejeita_variavel_de_unidade_presente_vazia_antes_de_session(
+def test_recover_rejeita_variavel_de_unidade_presente_vazia_antes_de_session(
     external_trace: list[str], name: str,
 ) -> None:
     from data_processor.main import main
@@ -146,12 +143,11 @@ async def test_recover_rejeita_variavel_de_unidade_presente_vazia_antes_de_sessi
         patch.dict(os.environ, {name: ""}),
         patch.object(sys, "argv", ["data-processor", "recover-once"]),
     ):
-        result = await main()
+        result = main()
 
     assert (result, external_trace) == (2, [])
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("values", "args"),
     [
@@ -163,7 +159,7 @@ async def test_recover_rejeita_variavel_de_unidade_presente_vazia_antes_de_sessi
         pytest.param(UNIT_ENV, ["--extra"], id="unidade-com-argumento-extra"),
     ],
 )
-async def test_rejeita_argv_invalido_antes_de_session(
+def test_rejeita_argv_invalido_antes_de_session(
     external_trace: list[str], values: dict[str, str], args: list[str],
 ) -> None:
     from data_processor.main import main
@@ -172,12 +168,11 @@ async def test_rejeita_argv_invalido_antes_de_session(
         patch.dict(os.environ, values),
         patch.object(sys, "argv", ["data-processor", *args]),
     ):
-        result = await main()
+        result = main()
 
     assert (result, external_trace) == (2, [])
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("values", "args"),
     [
@@ -185,7 +180,7 @@ async def test_rejeita_argv_invalido_antes_de_session(
         pytest.param({}, ["recover-once"], id="recover-valido"),
     ],
 )
-async def test_invocacao_valida_alcanca_session_e_classifica_falha_externa_como_1(
+def test_invocacao_valida_alcanca_session_e_classifica_falha_externa_como_1(
     external_trace: list[str], values: dict[str, str], args: list[str],
 ) -> None:
     from data_processor.main import main
@@ -194,6 +189,6 @@ async def test_invocacao_valida_alcanca_session_e_classifica_falha_externa_como_
         patch.dict(os.environ, values),
         patch.object(sys, "argv", ["data-processor", *args]),
     ):
-        result = await main()
+        result = main()
 
     assert (result, external_trace) == (1, ["Session"])
