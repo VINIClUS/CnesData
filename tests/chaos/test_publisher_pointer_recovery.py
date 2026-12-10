@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from io import BytesIO
 from types import SimpleNamespace
@@ -10,31 +9,43 @@ from typing import cast
 
 import pytest
 
+from scripts.memory_object_store import InMemoryObjectStore
+
 _TENANT = "354130"
 _RUN_ID = "run-chaos-pub"
 _COMPETENCIA = "2026-01"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
 
 
-@dataclass
-class _CrashOnceInjector:
-    boundary: str
-    fail_at_call: int
-    calls: int = field(default=0, init=False)
-    triggered: bool = field(default=False, init=False)
+class _CrashOnPromoteStore(InMemoryObjectStore):
+    def __init__(self) -> None:
+        super().__init__()
+        self.crash_on_promote_call = 0
+        self.promote_calls = 0
 
-    def __call__(self, boundary: str) -> None:
-        if self.triggered or boundary != self.boundary:
-            return
-        self.calls += 1
-        if self.calls == self.fail_at_call:
-            self.triggered = True
+    def promote(self, source_key: str, destination_key: str, expected_sha256: str):
+        stat = super().promote(source_key, destination_key, expected_sha256)
+        self.promote_calls += 1
+        if self.promote_calls == self.crash_on_promote_call:
             raise OSError("simulated_crash")
+        return stat
+
+
+@pytest.fixture
+def adapter():
+    from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
+
+    with open_dynamodb_plane(lambda: _NOW) as control_plane:
+        yield control_plane
+
+
+@pytest.fixture
+def store() -> _CrashOnPromoteStore:
+    return _CrashOnPromoteStore()
 
 
 @pytest.mark.chaos
-@pytest.mark.local_profile
-def test_crash_durante_promocao_nao_avanca_pointer(tmp_path):
+def test_crash_durante_promocao_nao_avanca_pointer(adapter, store):
     """Invariant: a crash mid-promotion never advances the dataset pointer; retrying
     after the fault clears republishes cleanly because promote is content-addressed
     (idempotent) and the control-plane CAS was never attempted."""
@@ -42,8 +53,6 @@ def test_crash_durante_promocao_nao_avanca_pointer(tmp_path):
         from cnes_contracts.manifests.outputs import OutputManifest
         from cnes_domain.control_plane.entities import ManifestRef, Run, RunDependency, RunUnit
         from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
-        from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
-        from cnes_infra.object_store.filesystem import FilesystemObjectStore
         from data_processor.orchestration.attempt_store import (
             attempt_object_key,
             unit_attempt_prefix,
@@ -52,13 +61,6 @@ def test_crash_durante_promocao_nao_avanca_pointer(tmp_path):
     except ImportError:
         pytest.skip("control plane / orchestration modules not available")
 
-    try:
-        store = FilesystemObjectStore(tmp_path / "objects")
-    except OSError:
-        pytest.skip("filesystem object store unsupported")
-
-    adapter = SQLiteControlPlane(tmp_path / "cp.db", lambda: _NOW)
-    adapter.initialize()
     run = Run(
         tenant_id=_TENANT, run_id=_RUN_ID, competencia=_COMPETENCIA, dataset_name="gold",
         state=RunState.PUBLISHING,
@@ -104,7 +106,7 @@ def test_crash_durante_promocao_nao_avanca_pointer(tmp_path):
     publisher = DatasetPublisher(store=store, control_plane=adapter)
     request = PublishRequest(run=run, units=tuple(units), expected_version_id=None, now=_NOW)
 
-    store._fault_injector = _CrashOnceInjector(boundary="destination_linked", fail_at_call=2)
+    store.crash_on_promote_call = 2
     with pytest.raises(OSError):
         publisher.publish(request)
 
@@ -122,8 +124,7 @@ def test_crash_durante_promocao_nao_avanca_pointer(tmp_path):
 
 
 @pytest.mark.chaos
-@pytest.mark.local_profile
-def test_crash_apos_cas_permite_replay_sem_republicar(tmp_path):
+def test_crash_apos_cas_permite_replay_sem_republicar(adapter, store):
     """Invariant: retrying an identical publish request after the caller lost the
     response (e.g. crash right after CAS committed) replays the stored pointer
     via the control plane's replay path instead of advancing the dataset again."""
@@ -131,8 +132,6 @@ def test_crash_apos_cas_permite_replay_sem_republicar(tmp_path):
         from cnes_contracts.manifests.outputs import OutputManifest
         from cnes_domain.control_plane.entities import ManifestRef, Run, RunDependency, RunUnit
         from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
-        from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
-        from cnes_infra.object_store.filesystem import FilesystemObjectStore
         from data_processor.orchestration.attempt_store import (
             attempt_object_key,
             unit_attempt_prefix,
@@ -141,13 +140,6 @@ def test_crash_apos_cas_permite_replay_sem_republicar(tmp_path):
     except ImportError:
         pytest.skip("control plane / orchestration modules not available")
 
-    try:
-        store = FilesystemObjectStore(tmp_path / "objects")
-    except OSError:
-        pytest.skip("filesystem object store unsupported")
-
-    adapter = SQLiteControlPlane(tmp_path / "cp.db", lambda: _NOW)
-    adapter.initialize()
     run = Run(
         tenant_id=_TENANT, run_id=_RUN_ID, competencia=_COMPETENCIA, dataset_name="gold",
         state=RunState.PUBLISHING,

@@ -29,6 +29,7 @@ on:
       - 'scripts/local_backup_test.py'
       - 'scripts/run_historical_shadow*.py'
       - 'scripts/shadow_diff*.py'
+      - 'scripts/memory_object_store*.py'
       - 'docs/fixtures/migration/**'
       - 'docs/fixtures/data-plane/**'
       - 'scripts/gen_sia_dbf_fixtures.py'
@@ -96,5 +97,7 @@ jobs:
           uv run --no-build pytest -q scripts/run_historical_shadow_test.py
           scripts/run_historical_shadow_integrity_test.py scripts/shadow_diff_test.py
 
+      - name: Run golden in-memory object store tests
+        run: uv run --no-build pytest -q scripts/memory_object_store_test.py
       - name: Check SIA DBF fixtures against the real SIASUS layout
         run: uv run --no-build pytest -q scripts/tests/test_gen_sia_dbf.py

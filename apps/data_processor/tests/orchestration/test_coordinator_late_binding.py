@@ -64,7 +64,6 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.entities import Run
     from cnes_domain.ports.processing import StartRunExecution
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-    from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
 
 __all__ = ["adapter", "clock", "executor", "gate", "store"]
 _OPTIONAL = "CNES_NACIONAL/CNES_VINCULO"
@@ -72,7 +71,7 @@ _OPTIONAL = "CNES_NACIONAL/CNES_VINCULO"
 
 @dataclass
 class _Race:
-    adapter: SQLiteControlPlane
+    adapter: DynamoDBControlPlane
     executor: _StepFunctions
     store: _FakeObjectStore
     clock: _MutableClock
@@ -318,7 +317,7 @@ def test_run_falho_com_onda_parcial_nao_e_aceito_como_conclusao(race: _Race) -> 
 
     race.inside_start(fail_one)
 
-    with pytest.raises(Conflict, match="parent_not_processing"):
+    with pytest.raises(Conflict, match="run_not_processing"):
         race.coordinator().resume(_TENANT, _RUN_ID)
 
     units = race.adapter.list_run_units(_TENANT, _RUN_ID)
@@ -341,7 +340,7 @@ def test_run_terminal_com_unidade_incompativel_nao_suprime_conflito(
 
     race.inside_start(terminate)
 
-    with pytest.raises(Conflict, match="parent_not_processing"):
+    with pytest.raises(Conflict, match="run_not_processing"):
         race.coordinator().resume(_TENANT, _RUN_ID)
 
     assert race.run().state is RunState.FAILED

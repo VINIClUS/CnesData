@@ -1,4 +1,4 @@
-"""Guardas negativas do bind tardio com falhas sintéticas na fronteira SQLite."""
+"""Guardas negativas do bind tardio com falhas sintéticas na fronteira do control plane."""
 
 from __future__ import annotations
 

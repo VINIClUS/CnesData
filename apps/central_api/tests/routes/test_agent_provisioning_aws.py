@@ -27,8 +27,8 @@ from cnes_domain.control_plane.enums import JobState
 from cnes_infra.auth import OidcPrincipal
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.object_store import FilesystemObjectStore
 from packages.cnes_infra.tests.billing.revocation_support import create_named_table
+from scripts.memory_object_store import InMemoryObjectStore
 
 from .agent_flow import (
     PROXY_PEER,
@@ -115,7 +115,7 @@ class _Verifier:
 
 
 @pytest.fixture
-def stack(session_root_ca, tmp_path, monkeypatch) -> Iterator[SimpleNamespace]:
+def stack(session_root_ca, monkeypatch) -> Iterator[SimpleNamespace]:
     client = _local_client()
     table = f"agent-auth-{uuid4().hex[:12]}"
     create_named_table(client, table)
@@ -123,7 +123,7 @@ def stack(session_root_ca, tmp_path, monkeypatch) -> Iterator[SimpleNamespace]:
         monkeypatch.setenv(name, value)
     control_plane = DynamoDBControlPlane(client, table, lambda: datetime.now(UTC))
     _seed_tenant(control_plane)
-    runtime = _components(control_plane, FilesystemObjectStore(tmp_path), client, table)
+    runtime = _components(control_plane, InMemoryObjectStore(), client, table)
     try:
         with (
             patch("central_api.deps.build_runtime", return_value=runtime),

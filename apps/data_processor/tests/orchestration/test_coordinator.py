@@ -44,7 +44,6 @@ from cnes_domain.ports.processing import (
     ExecutionStatus,
     StartRunExecution,
 )
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
 from data_processor.orchestration.coordinator import (
     CoordinatorDependencies,
     CoordinatorResult,
@@ -60,12 +59,15 @@ from data_processor.orchestration.unit_worker import (
     UnitWorkerDependencies,
     UnitWorkerPolicy,
 )
+from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from contextlib import AbstractContextManager as ContextManager
     from typing import BinaryIO
 
     from cnes_domain.control_plane.commands import BindRunDispatch
+    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
 _TENANT = "354130"
 _RUN_ID = "run-a"
@@ -148,10 +150,9 @@ def clock() -> _MutableClock:
 
 
 @pytest.fixture
-def adapter(tmp_path, clock: _MutableClock) -> SQLiteControlPlane:
-    control_plane = SQLiteControlPlane(tmp_path / "cp.db", clock.now)
-    control_plane.initialize()
-    return control_plane
+def adapter(clock: _MutableClock) -> Iterator[DynamoDBControlPlane]:
+    with open_dynamodb_plane(clock.now) as control_plane:
+        yield control_plane
 
 
 @pytest.fixture
@@ -198,7 +199,7 @@ def _local_only_manifests() -> tuple[RawManifestRef, ...]:
 
 
 def _seed(
-    adapter: SQLiteControlPlane, *, manifests: tuple[RawManifestRef, ...],
+    adapter: DynamoDBControlPlane, *, manifests: tuple[RawManifestRef, ...],
     missing_sources: tuple[str, ...] = (), deployment_limit: int = 2,
 ) -> Run:
     run = _run(missing_sources=missing_sources)
@@ -211,7 +212,7 @@ def _seed(
 
 
 def _reconstruct_plan(
-    adapter: SQLiteControlPlane, run: Run, deployment_limit: int = 2
+    adapter: DynamoDBControlPlane, run: Run, deployment_limit: int = 2
 ) -> RunPlan:
     units = adapter.list_run_units(_TENANT, _RUN_ID)
     return RunPlan(
@@ -260,7 +261,7 @@ def _fails_always(unit: RunUnit, store: object) -> tuple[OutputManifest, ...]:
 
 
 def _dependencies(
-    adapter: SQLiteControlPlane, executor: _FakeExecutor, store: _FakeObjectStore,
+    adapter: DynamoDBControlPlane, executor: _FakeExecutor, store: _FakeObjectStore,
     clock: _MutableClock,
 ) -> CoordinatorDependencies:
     return CoordinatorDependencies(
@@ -277,7 +278,7 @@ def _execution(
 
 
 def _complete_dispatch(
-    adapter: SQLiteControlPlane, executor: _FakeExecutor, store: _FakeObjectStore,
+    adapter: DynamoDBControlPlane, executor: _FakeExecutor, store: _FakeObjectStore,
     clock: _MutableClock, *, processor=_processor, max_attempts: int = 3,
 ) -> None:
     dispatch = cast("RunDispatch", adapter.get_active_run_dispatch(_TENANT, _RUN_ID))
@@ -375,16 +376,11 @@ def test_protocolo_reserve_start_bind_na_ordem_exata(adapter, executor, store, c
     assert order == ["reserve", "start", "bind"]
 
 
-def _stored_dispatch(adapter: SQLiteControlPlane) -> RunDispatch:
-    with adapter.read_connection() as connection:
-        row = connection.execute(
-            "SELECT data FROM run_dispatches WHERE tenant_id = ? AND run_id = ?",
-            (_TENANT, _RUN_ID),
-        ).fetchone()
-    return RunDispatch.model_validate_json(row[0])
+def _stored_dispatch(adapter: DynamoDBControlPlane) -> RunDispatch:
+    return cast("RunDispatch", adapter.get_run_dispatch(_TENANT, _RUN_ID))
 
 
-def _fail_first_bind(adapter: SQLiteControlPlane) -> None:
+def _fail_first_bind(adapter: DynamoDBControlPlane) -> None:
     original = adapter.bind_run_dispatch
     calls: list[BindRunDispatch] = []
 

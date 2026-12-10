@@ -21,14 +21,14 @@ from cnes_domain.control_plane.commands import PublicationPermit, PublishDataset
 from cnes_domain.control_plane.entities import DatasetVersion, Membership, OutboxEvent, Run
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.orchestration.source_catalog import build_source_catalog
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
-from cnes_infra.object_store import FilesystemObjectStore
+from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane, open_s3_store
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from collections.abc import Iterator
 
     from cnes_domain.ports.object_store import ObjectStorePort
     from cnes_domain.ports.serving import ServingGrant, ServingRequest
+    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
 TENANT = "354130"
 USER = "user-1"
@@ -133,13 +133,12 @@ def build_app(access: RecordingAccess, store: ObjectStorePort) -> FastAPI:
 
 
 class Cutover:
-    def __init__(self, root: Path) -> None:
-        self.control_plane = SQLiteControlPlane(root / "state.db", lambda: NOW)
-        self.control_plane.initialize()
+    def __init__(self, control_plane: DynamoDBControlPlane, store: ObjectStorePort) -> None:
+        self.control_plane = control_plane
         self.control_plane.put_membership(
             Membership(tenant_id=TENANT, user_id=USER, role="viewer", created_at=NOW)
         )
-        self.store = FilesystemObjectStore(root / "objects")
+        self.store = store
         self.access = RecordingAccess(LocalServingAccess(self.control_plane, self.store))
         self.client = TestClient(build_app(self.access, self.store))
 
@@ -159,8 +158,9 @@ class Cutover:
 
 
 @pytest.fixture
-def cutover(tmp_path: Path) -> Cutover:
-    return Cutover(tmp_path)
+def cutover() -> Iterator[Cutover]:
+    with open_dynamodb_plane(lambda: NOW) as control_plane, open_s3_store() as store:
+        yield Cutover(control_plane, store)
 
 
 @pytest.mark.parametrize("dataset", CATALOG_DATASETS)
