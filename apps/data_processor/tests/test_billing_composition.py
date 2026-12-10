@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import Mock
 
@@ -11,17 +10,13 @@ import pytest
 
 from cnes_domain.billing import (
     BillingConcurrencyPolicy,
-    BillingExecutionStarted,
-    RunExecutionPermit,
 )
 from cnes_domain.billing.publication import BillingPublicationPolicy
-from cnes_domain.profiles import BillingMode, parse_profile
+from cnes_domain.profiles import BillingMode
 from cnes_infra.aws.processor_settings import AwsRecoverySettings
 from cnes_infra.billing import BillingConfigurationError, BillingSettings
-from cnes_infra.billing.wiring import ChainedExecutionStarted
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from data_processor.aws_composition import AwsExecutionPolicy, build_aws_recovery_runtime
-from data_processor.composition import build_local_processor_runtime
 from data_processor.orchestration.coordinator import noop_execution_started
 
 STATE_MACHINE_ARN = "arn:aws:states:us-east-1:000000000000:stateMachine:cnesdata-test"
@@ -70,55 +65,8 @@ def session() -> Mock:
     return fake
 
 
-def _local_values(tmp_path: Path) -> dict[str, str]:
-    return {"PROFILE": "local", "TENANT_ID": "354130", "DATA_DIR": str(tmp_path)}
-
-
 def _callbacks(runtime: Any):
     return runtime.recovery._coordinator._execution.callbacks
-
-
-def test_local_disabled_usa_callbacks_de_billing_encadeados_ao_noop(tmp_path: Path) -> None:
-    values = _local_values(tmp_path)
-    runtime = build_local_processor_runtime(
-        parse_profile(values), lambda: datetime(2026, 10, 12, tzinfo=UTC),
-        BillingSettings.from_mapping(values),
-    )
-
-    callbacks = runtime.coordinator._execution.callbacks
-    assert isinstance(callbacks.policy, BillingConcurrencyPolicy)
-    assert isinstance(callbacks.started, ChainedExecutionStarted)
-    assert isinstance(callbacks.started.billing, BillingExecutionStarted)
-    assert callbacks.started.downstream is noop_execution_started
-
-
-def test_local_disabled_emite_permit_com_contexto_de_binding(tmp_path: Path) -> None:
-    values = _local_values(tmp_path)
-    runtime = build_local_processor_runtime(
-        parse_profile(values), lambda: datetime(2026, 10, 12, tzinfo=UTC),
-        BillingSettings.from_mapping(values),
-    )
-    run = SimpleNamespace(tenant_id="354130", run_id="run-01")
-    dispatch = SimpleNamespace(
-        tenant_id="354130", run_id="run-01", wave_id="1" * 16, dispatch_id="2" * 16,
-        generation=1,
-    )
-
-    permit = cast("Any", runtime.coordinator._execution.callbacks).policy(
-        run, dispatch, 2,
-    )
-
-    assert permit.max_concurrency == 2
-    assert isinstance(permit.binding_context, RunExecutionPermit)
-
-
-def test_local_stripe_e_rejeitado_no_startup(tmp_path: Path) -> None:
-    values = _local_values(tmp_path) | {"BILLING_MODE": "stripe"}
-
-    with pytest.raises(BillingConfigurationError) as error:
-        BillingSettings.from_mapping(values)
-
-    assert error.value.code == "local_billing_disabled"
 
 
 @pytest.mark.parametrize(
@@ -173,19 +121,6 @@ def test_aws_rejeita_enforcement_invalido(session: Mock) -> None:
         lambda: datetime(2026, 10, 12, tzinfo=UTC),
         AwsExecutionPolicy(BillingSettings.from_mapping(values), noop_execution_started),
     )
-
-
-def test_local_disabled_injeta_politica_de_publicacao_sem_medicao(tmp_path: Path) -> None:
-    values = _local_values(tmp_path)
-    runtime = build_local_processor_runtime(
-        parse_profile(values), lambda: datetime(2026, 10, 12, tzinfo=UTC),
-        BillingSettings.from_mapping(values),
-    )
-
-    policy = runtime.publisher._publication_policy
-    assert isinstance(policy, BillingPublicationPolicy)
-    assert policy._dependencies.mode is BillingMode.DISABLED
-    assert policy._dependencies.control_plane is runtime.control_plane
 
 
 @pytest.mark.parametrize(

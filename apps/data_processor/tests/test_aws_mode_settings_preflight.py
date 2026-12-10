@@ -78,7 +78,7 @@ def external_trace() -> Iterator[list[str]]:
             yield trace
 
 
-async def _invoke(mode: str, changes: dict[str, str | None]) -> int:
+def _invoke(mode: str, changes: dict[str, str | None]) -> int:
     from data_processor.main import main
 
     values = dict(UNIT_ENV if mode == "run-unit" else RECOVERY_ENV)
@@ -92,20 +92,18 @@ async def _invoke(mode: str, changes: dict[str, str | None]) -> int:
         patch.dict(os.environ, values, clear=True),
         patch.object(sys, "argv", ["data-processor", *args]),
     ):
-        return await main()
+        return main()
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ["run-unit", "recover-once"])
-async def test_configuracao_minima_sem_api_ou_audit_alcanca_session(
+def test_configuracao_minima_sem_api_ou_audit_alcanca_session(
     external_trace: list[str], mode: str,
 ) -> None:
-    result = await _invoke(mode, {})
+    result = _invoke(mode, {})
 
     assert (result, external_trace) == (1, ["Session"])
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "changes",
     [
@@ -117,20 +115,19 @@ async def test_configuracao_minima_sem_api_ou_audit_alcanca_session(
         ),
     ],
 )
-async def test_recover_aceita_batch_100_e_lease_3600_explicitos(
+def test_recover_aceita_batch_100_e_lease_3600_explicitos(
     external_trace: list[str], changes: dict[str, str | None],
 ) -> None:
-    result = await _invoke("recover-once", changes)
+    result = _invoke("recover-once", changes)
 
     assert (result, external_trace) == (1, ["Session"])
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ["run-unit", "recover-once"])
-async def test_api_e_audit_malformados_sao_irrelevantes_ao_worker(
+def test_api_e_audit_malformados_sao_irrelevantes_ao_worker(
     external_trace: list[str], mode: str,
 ) -> None:
-    result = await _invoke(mode, {
+    result = _invoke(mode, {
         "AUTH_MODE": "invalid",
         "OIDC_ISSUER": "invalid",
         "OIDC_AUDIENCE": "",
@@ -143,17 +140,15 @@ async def test_api_e_audit_malformados_sao_irrelevantes_ao_worker(
     assert (result, external_trace) == (1, ["Session"])
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("batch", ["99", "", "invalid"])
-async def test_unidade_nao_consume_knob_de_batch_da_recuperacao(
+def test_unidade_nao_consume_knob_de_batch_da_recuperacao(
     external_trace: list[str], batch: str,
 ) -> None:
-    result = await _invoke("run-unit", {"AWS_PROCESSOR_RECOVERY_BATCH_SIZE": batch})
+    result = _invoke("run-unit", {"AWS_PROCESSOR_RECOVERY_BATCH_SIZE": batch})
 
     assert (result, external_trace) == (1, ["Session"])
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("name", "value"),
     [
@@ -167,25 +162,23 @@ async def test_unidade_nao_consume_knob_de_batch_da_recuperacao(
         pytest.param("AWS_PROCESSOR_LEASE_SECONDS", "invalid", id="lease-nao-inteiro"),
     ],
 )
-async def test_recover_rejeita_batch_ou_lease_divergente_antes_de_session(
+def test_recover_rejeita_batch_ou_lease_divergente_antes_de_session(
     external_trace: list[str], name: str, value: str,
 ) -> None:
-    result = await _invoke("recover-once", {name: value})
+    result = _invoke("recover-once", {name: value})
 
     assert (result, external_trace) == (2, [])
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("lease", ["300", "", "invalid"])
-async def test_unidade_de_producao_exige_configuracao_de_lease_3600(
+def test_unidade_de_producao_exige_configuracao_de_lease_3600(
     external_trace: list[str], lease: str,
 ) -> None:
-    result = await _invoke("run-unit", {"AWS_PROCESSOR_LEASE_SECONDS": lease})
+    result = _invoke("run-unit", {"AWS_PROCESSOR_LEASE_SECONDS": lease})
 
     assert (result, external_trace) == (2, [])
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("mode", "changes"),
     [
@@ -208,15 +201,14 @@ async def test_unidade_de_producao_exige_configuracao_de_lease_3600(
         pytest.param("recover-once", {"AWS_REGION": " "}, id="recover-regiao-branca"),
     ],
 )
-async def test_recurso_obrigatorio_ausente_ou_branco_falha_antes_de_session(
+def test_recurso_obrigatorio_ausente_ou_branco_falha_antes_de_session(
     external_trace: list[str], mode: str, changes: dict[str, str | None],
 ) -> None:
-    result = await _invoke(mode, changes)
+    result = _invoke(mode, changes)
 
     assert (result, external_trace) == (2, [])
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("mode", "changes"),
     [
@@ -243,15 +235,14 @@ async def test_recurso_obrigatorio_ausente_ou_branco_falha_antes_de_session(
         pytest.param("run-unit", {"AWS_SECURITY_GROUP_ID": "sg-invalid"}, id="unit-sg-invalido"),
     ],
 )
-async def test_politica_de_producao_invalida_falha_antes_de_session(
+def test_politica_de_producao_invalida_falha_antes_de_session(
     external_trace: list[str], mode: str, changes: dict[str, str | None],
 ) -> None:
-    result = await _invoke(mode, changes)
+    result = _invoke(mode, changes)
 
     assert (result, external_trace) == (2, [])
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("values", "args"),
     [
@@ -312,7 +303,7 @@ async def test_politica_de_producao_invalida_falha_antes_de_session(
         ),
     ],
 )
-async def test_aws_generico_sem_config_api_ou_audit_alcanca_session(
+def test_aws_generico_sem_config_api_ou_audit_alcanca_session(
     external_trace: list[str], values: dict[str, str], args: list[str],
 ) -> None:
     from data_processor.main import main
@@ -321,6 +312,6 @@ async def test_aws_generico_sem_config_api_ou_audit_alcanca_session(
         patch.dict(os.environ, values, clear=True),
         patch.object(sys, "argv", ["data-processor", *args]),
     ):
-        result = await main()
+        result = main()
 
     assert (result, external_trace) == (1, ["Session"])

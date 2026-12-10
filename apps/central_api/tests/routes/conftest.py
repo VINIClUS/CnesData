@@ -1,4 +1,4 @@
-"""Fixtures das rotas: CA de teste, CSR e perfil local."""
+"""Fixtures das rotas: CA de teste e CSR."""
 from __future__ import annotations
 
 import pytest
@@ -63,21 +63,3 @@ def make_csr_pem():
         )
         return csr.public_bytes(serialization.Encoding.PEM)
     return _make
-
-
-@pytest.fixture
-def local_profile_env(session_root_ca, monkeypatch, tmp_path):
-    """Perfil local com CA de teste e proxy confiável; devolve o DATA_DIR."""
-    cert_path, key_path = session_root_ca
-    values = {
-        "PROFILE": "local",
-        "TENANT_ID": "354130",
-        "DATA_DIR": str(tmp_path / "data"),
-        "AUTH_CA_CERT_PATH": str(cert_path),
-        "AUTH_CA_KEY_PATH": str(key_path),
-        "AUTH_DEVICE_VERIFICATION_URI": "https://example/activate",
-        "TRUSTED_PROXY_CIDRS": "172.16.0.0/12",
-    }
-    for name, value in values.items():
-        monkeypatch.setenv(name, value)
-    return tmp_path / "data"

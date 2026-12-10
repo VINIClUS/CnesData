@@ -33,7 +33,6 @@ from cnes_infra.billing import (
     BillingGateResources,
     build_execution_callbacks,
 )
-from data_processor.composition import build_source_registry
 from data_processor.orchestration.coordinator import (
     CoordinatorDependencies,
     PipelineCoordinator,
@@ -47,6 +46,7 @@ from data_processor.orchestration.unit_worker import (
     UnitWorkerPolicy,
 )
 from data_processor.pipeline.stage_processor import StageProcessor
+from data_processor.processor_wiring import build_source_registry
 from packages.cnes_infra.tests.aws_backend import (
     open_dynamodb_plane,
     open_s3_store,

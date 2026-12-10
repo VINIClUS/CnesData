@@ -1,7 +1,6 @@
 """test_config.py — Testes unitários do módulo de configuração."""
 
 import os
-from pathlib import Path
 from typing import cast
 
 import pytest
@@ -28,15 +27,6 @@ class TestCaminhosDoProjeto:
 
     def test_raiz_projeto_e_diretorio(self):
         assert config.RAIZ_PROJETO.is_dir()
-
-    def test_output_path_tem_extensao_csv(self):
-        assert config.OUTPUT_PATH.suffix == ".csv"
-
-    def test_logs_dir_e_path(self):
-        assert isinstance(config.LOGS_DIR, Path)
-
-    def test_log_file_nome_correto(self):
-        assert config.LOG_FILE.name == "cnes_exporter.log"
 
 
 class TestVariaveisLazy:

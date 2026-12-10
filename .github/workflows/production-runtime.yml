@@ -73,7 +73,6 @@ jobs:
           packages/cnes_infra/tests/control_plane/test_outbox_cursor.py
           packages/cnes_infra/tests/control_plane/test_outbox_cursor_reads.py
           packages/cnes_infra/tests/control_plane/test_outbox_cursor_dynamodb_boundary.py
-          packages/cnes_infra/tests/control_plane/test_outbox_cursor_sqlite_boundary.py
           apps/central_api/tests/test_tenant_discovery.py
           apps/central_api/tests/test_outbox_cursor_loop.py
           apps/central_api/tests/test_aws_no_outbox.py

@@ -172,7 +172,7 @@ def _aws_runtime(signed):
     control_plane = Mock(name="control_plane")
     control_plane.get_membership.side_effect = _membership
     return RuntimeComponents(
-        control_plane=control_plane, object_store=Mock(), executor=Mock(), audit_sink=Mock(),
+        control_plane=control_plane, object_store=Mock(), executor=Mock(),
         raw_ingestion=Mock(), source_catalog=Mock(), run_planning=Mock(),
         services=AwsApiServices(
             membership_authorizer=MembershipAuthorizer(control_plane, Mock()),

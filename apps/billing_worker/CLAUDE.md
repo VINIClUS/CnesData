@@ -55,7 +55,7 @@ um ciclo limitado e termina; a repetição é responsabilidade do scheduler.
 
 | Variável | Obrigatória | Uso |
 |---|---|---|
-| `PROFILE`, `BILLING_MODE` | sim | validadas por `BillingSettings` (local exige `TENANT_ID`, proíbe stripe) |
+| `PROFILE`, `BILLING_MODE` | sim | validadas por `BillingSettings` (`PROFILE=aws` obrigatório) |
 | `AWS_REGION` | stripe | região da sessão boto3 |
 | `AWS_CONTROL_PLANE_TABLE` | stripe | tabela DynamoDB de billing |
 | `DYNAMODB_ENDPOINT_URL` | não | endpoint local; vazio vira `None` |
@@ -88,6 +88,4 @@ Credenciais AWS vêm da cadeia padrão do boto3 (role da task).
   só é criada no modo stripe: em disabled nenhum cliente AWS ou Stripe existe.
 - `PermanentBillingError` no ciclo também sai com 1: o scheduler repete e o
   alarme operacional vem do log `billing_worker_cycle_failed code=...`.
-- Sem `PROFILE`, `BillingSettings` assume o profile local e exige `TENANT_ID`
-  (exit 2 `code=tenant_id_required`); o worker agendado sempre define
-  `PROFILE=aws`.
+- `PROFILE` é obrigatório e deve ser `aws`; o worker agendado sempre o define.

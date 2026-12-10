@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 from unittest.mock import Mock
 
 import pytest
@@ -17,11 +17,7 @@ from data_processor.aws_entrypoint import (
     run_aws_entrypoint,
     select_aws_invocation,
 )
-from data_processor.composition import LocalProcessorRuntime
 from data_processor.recovery import ProcessorRecovery
-
-if TYPE_CHECKING:
-    from data_processor.aws_composition import AwsModeRuntime
 
 NOW = datetime(2026, 9, 27, 12, tzinfo=UTC)
 EXECUTION_ARN = "arn:aws:states:us-east-1:000000000000:execution:cnesdata-test:2222222222222222"
@@ -140,20 +136,6 @@ def test_modo_recovery_exige_somente_recover_once(
         select_aws_invocation({}, argv)
 
     recovery_runtime.recovery.run_once.assert_not_called()
-
-
-def test_runtime_local_e_rejeitado_na_fronteira_aws() -> None:
-    local = LocalProcessorRuntime(**{
-        name: Mock(name=name) for name in (
-            "control_plane", "object_store", "audit_sink", "executor", "publisher",
-            "source_registry", "stage_processor", "coordinator", "unit_worker", "unit_handler",
-        )
-    })
-
-    with pytest.raises(EntrypointConfigurationError):
-        run_aws_entrypoint(select_aws_invocation(ENVELOPE, ()), cast("AwsModeRuntime", local))
-
-    cast("Any", local.unit_handler).handle.assert_not_called()
 
 
 @pytest.mark.parametrize("mode", [AwsMode.RUN_UNIT, AwsMode.RECOVER_ONCE])

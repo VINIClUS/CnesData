@@ -33,9 +33,9 @@ _FORBIDDEN = frozenset({"ModeCanaryContext", "_mode_canary_parts", "_build_assem
 
 
 @pytest.fixture
-def outbox(tmp_path: Path) -> Iterator[OutboxHarness]:
+def outbox() -> Iterator[OutboxHarness]:
     with mock_aws():
-        yield OutboxHarness("dynamodb", tmp_path)
+        yield OutboxHarness()
 
 
 def _function(name: str) -> ast.FunctionDef:

@@ -19,7 +19,6 @@ from central_api.routes import (
     billing_admin,
     dashboard,
     health,
-    local_auth,
     oauth,
     provision,
     provision_rotate,
@@ -137,7 +136,6 @@ def create_app() -> FastAPI:
     app.include_router(raw_jobs.router)
     app.include_router(raw_admin.router)
     app.include_router(raw_manifests.router)
-    app.include_router(local_auth.router)
     app.include_router(serving.router)
     app.include_router(billing.router)
     app.include_router(tenants.router)

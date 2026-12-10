@@ -10,8 +10,8 @@ com membership ou certificado mTLS do agente) e e fixado por `ContextVar`
 ## Arquitetura Atual
 
 O repositorio e um monorepo com pacotes compartilhados e apps implantaveis. O
-runtime tem dois perfis: `PROFILE=local` (SQLite + filesystem) e `PROFILE=aws`
-(DynamoDB, S3, Step Functions e Cognito).
+runtime tem um unico perfil, `PROFILE=aws` (DynamoDB, S3, Step Functions e
+Cognito); o perfil `local` (SQLite + filesystem) foi aposentado.
 
 | Path | Tipo | Responsabilidade |
 |---|---|---|
@@ -79,13 +79,8 @@ uv sync
 cp .env.example .env
 ```
 
-Subir o perfil local (API, worker e dashboard sobre SQLite + filesystem):
-
-```bash
-docker compose --profile local up -d --build
-```
-
-Primeiro usuario, backup e restore: `docs/runbooks/local-profile.md`.
+Nao ha bring-up local da stack completa: o desenvolvimento roda por testes com
+moto e os emuladores `aws-test`/`floci` (ver `docs/development.md`).
 
 ## Testes e Qualidade
 

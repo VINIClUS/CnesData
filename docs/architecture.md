@@ -14,15 +14,15 @@ billing. O `data_processor` executa por fonte as etapas normalize → reconcile 
 materialize e publica documentos de serving; o dashboard lê só o documento
 apontado pelo pointer `current`. Regras de auditoria ficam em serviço externo.
 
-O runtime tem exatamente dois perfis (`cnes_domain.profiles`):
+O runtime tem exatamente um perfil (`cnes_domain.profiles`); o perfil `local`
+(SQLite + filesystem) foi aposentado:
 
 | Perfil | Control plane | Objetos | Orquestração | Login do dashboard |
 |---|---|---|---|---|
-| `PROFILE=local` | SQLite (`state/cnesdata.sqlite3`) | filesystem (`objects/`) | loop do `data_processor` | login local (cookie HttpOnly) |
 | `PROFILE=aws` | DynamoDB | S3 | Step Functions + ECS Fargate | Cognito (OIDC) |
 
 Não há banco relacional, migrations, storage legado de objetos, BigQuery nem
-Keycloak no código, no CI ou no compose local desde o MIG-014 (#280). O `apps/cnes_db_migrator` é lápide: a
+Keycloak no código, no CI ou no compose desde o MIG-014 (#280). O `apps/cnes_db_migrator` é lápide: a
 imagem no-op existe só porque o contexto obrigatório `image (cnes_db_migrator)`
 está no ruleset, em `release/**` e na governança do delivery.
 
@@ -45,8 +45,8 @@ está no ruleset, em `release/**` e na governança do delivery.
    (`pipeline/normalize_cnes_nacional.py`) e é reconciliado com o CNES local
    em `reconcile_cnes`.
 5. **Serving:** a publicação grava a versão nova e move o pointer `current`; o
-   dashboard lê `GET /api/v1/dashboard/serving/{dataset}/{document}` (stream
-   no perfil local, envelope com URL assinada no aws), sem fallback para versão
+   dashboard lê `GET /api/v1/dashboard/serving/{dataset}/{document}` (envelope
+   com URL assinada), sem fallback para versão
    anterior.
 
 ## BPA + SIA edge flow
@@ -96,8 +96,7 @@ Current `dump_agent_go` production path includes:
 | `POST /api/v1/edge/raw-manifests` | agente | publica o manifest raw |
 
 Device codes e access tokens do device flow vivem em memória no processo da
-API. Certificados emitidos e refresh tokens ficam no adapter do perfil (SQLite
-ou DynamoDB; ver `docs/contracts/refresh-token-dynamodb.md`).
+API. Certificados emitidos e refresh tokens ficam no adapter DynamoDB (ver `docs/contracts/refresh-token-dynamodb.md`).
 
 mTLS: o Caddy (`client_auth verify_if_given`) prova a posse da chave e sobrescreve
 `X-SSL-Client-Cert`; o `central_api` só confia no header vindo de
@@ -119,22 +118,21 @@ O acesso a um tenant vem só de memberships (`MEMBERSHIP` no control plane; ver
 `docs/runbooks/dashboard-membership-grant.md`). Pedidos de acesso,
 `/dashboard/tenants`, status/execuções de agentes e o audit log SQL foram
 aposentados no MIG-014; ações do dashboard viram log estruturado. Leads
-públicos ficam em SQLite (local) ou DynamoDB (aws).
+públicos ficam em DynamoDB.
 
 ## Multi-tenancy
 
 O tenant vem só da credencial:
 
-- **Dashboard:** Bearer (Cognito no aws, sessão local no local) +
+- **Dashboard:** Bearer (Cognito) +
   `X-Tenant-Id`; `require_tenant_header` relê a membership do usuário naquele
   tenant e só então chama `set_tenant_id()`.
 - **Edge:** certificado mTLS; `require_agent_cert` extrai o tenant da extensão
   do certificado e chama `set_tenant_id()`.
 
 `cnes_domain.tenant.set_tenant_id()` grava um `ContextVar`. Toda chave do
-control plane (partição `TENANT#<hex(tenant)>` no DynamoDB, coluna `tenant_id` no
-SQLite) e
-do object store é escopada pelo tenant. `X-Tenant-Id`, corpo ou path sozinhos
+control plane (partição `TENANT#<hex(tenant)>` no DynamoDB) e do object store é
+escopada pelo tenant. `X-Tenant-Id`, corpo ou path sozinhos
 nunca definem tenant. A dependência que define o tenant precisa ser `async`:
 dependência sync roda no threadpool e o `ContextVar` não chega ao endpoint.
 
@@ -167,7 +165,7 @@ Não é Kubernetes.
 Edge (on-prem): `dump_agent_go` como Windows Service (municípios) ou systemd
 (servidores Linux).
 
-Distribuição do binário do edge agent é independente dos dois perfis acima: GitHub
+Distribuição do binário do edge agent é independente do perfil de runtime: GitHub
 Releases é o registro canônico de versões (tag `dumpagent-go-v*`, notas, checksums) e
 Cloudflare R2 (`releases.cnesdata.com.br`, leitura pública) é a camada primária
 de download, com o GitHub Release como fallback. Workflow
@@ -195,23 +193,16 @@ git lfs pull
 python scripts/fb156_setup.py   # extract FB 1.5.6 client to .cache/
 ```
 
-## Docker Compose (local)
+## Docker Compose
 
-O profile `local` sobe `central-api-local`, `data-processor-local` e
-`web-dashboard-local` sobre o volume nomeado `local_data` (SQLite +
-filesystem). Bring-up, primeiro usuário, backup e restore:
-`docs/runbooks/local-profile.md`. Os profiles de teste AWS (`aws-test`,
+Não há profile de stack completa. Os profiles de teste AWS (`aws-test`,
 `floci`) servem às matrizes de adapters; ver `docs/development.md`.
-
-```bash
-docker compose --profile local up -d --build
-```
 
 ## web_dashboard
 
 `apps/web_dashboard/` — SPA Bun + React + TypeScript:
 
-- Login OIDC (Cognito) no perfil aws e login local no perfil local.
+- Login OIDC (Cognito).
 - Página `/activate` (RFC 8628 device flow) para aprovar edge agents.
 - Páginas de produto lidas do serving (`/api/v1/dashboard/serving/*`).
 - Dark mode 3-state; orçamento de bundle por chunk gated em CI.

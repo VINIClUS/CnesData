@@ -1,19 +1,27 @@
 """Teste da rota GET /api/v1/agents/whoami e da remoção de /agents/status."""
 
 from collections.abc import Iterator
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from central_api.agent_auth import AgentCertIdentity, require_agent_cert
-from central_api.app import create_app
+from central_api.app import _oauth_error_handler  # pyright: ignore[reportPrivateUsage]
+from central_api.routes import agents
+from cnes_infra.auth.errors import OAuthError
+
+if TYPE_CHECKING:
+    from starlette.types import ExceptionHandler
 
 
 @pytest.fixture
-def app(local_profile_env) -> FastAPI:
-    del local_profile_env
-    return create_app()
+def app() -> FastAPI:
+    application = FastAPI()
+    application.add_exception_handler(OAuthError, cast("ExceptionHandler", _oauth_error_handler))
+    application.include_router(agents.router, prefix="/api/v1")
+    return application
 
 
 @pytest.fixture

@@ -51,7 +51,6 @@ def _child_environment(case: str) -> dict[str, str]:
 
 _SHORT_MAIN_CHILD = textwrap.dedent(
     """
-    import asyncio
     import importlib
     import os
     import socket
@@ -76,7 +75,7 @@ _SHORT_MAIN_CHILD = textwrap.dedent(
             app, "build_aws_recovery_runtime", side_effect=build_error, return_value=runtime,
         ),
     ):
-        raise SystemExit(asyncio.run(app.main()))
+        raise SystemExit(app.main())
     """
 )
 
@@ -129,7 +128,6 @@ def _blocked_entrypoint_child(ready: Path, sentinel: Path) -> str:
 
         socket.socket.connect = deny_network
         socket.create_connection = deny_network
-        import asyncio
         import importlib
         import os
         import sys
@@ -159,7 +157,7 @@ def _blocked_entrypoint_child(ready: Path, sentinel: Path) -> str:
             patch.object(app, "Session"),
             patch.object(app, "build_aws_unit_runtime", return_value=runtime),
         ):
-            raise SystemExit(asyncio.run(app.main()))
+            raise SystemExit(app.main())
         """
     )
 

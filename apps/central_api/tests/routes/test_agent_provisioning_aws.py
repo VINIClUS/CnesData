@@ -88,7 +88,7 @@ def _components(control_plane: DynamoDBControlPlane, store: Any, client: Any, ta
         control_plane, DynamoDBMembershipCandidates(client, table),
     )
     return RuntimeComponents(
-        control_plane=control_plane, object_store=store, executor=Mock(), audit_sink=None,
+        control_plane=control_plane, object_store=store, executor=Mock(),
         raw_ingestion=RawIngestionService(control_plane, store, DeltaPolicy()),
         source_catalog=Mock(), run_planning=Mock(),
         services=AwsApiServices(membership_authorizer=membership, serving_access=Mock()),

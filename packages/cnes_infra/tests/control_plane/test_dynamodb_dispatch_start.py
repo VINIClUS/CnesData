@@ -7,6 +7,7 @@ from cnes_domain.control_plane.environment_gate import ReleaseUnitPermit
 from cnes_domain.control_plane.errors import Conflict
 from cnes_infra.control_plane.dynamodb_environment_gate import semaphore_key
 from cnes_infra.control_plane.dynamodb_keys import item_key, unit_key
+from packages.cnes_infra.tests.control_plane.test_dispatch_start_claims import _bind, _cancel
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import _TABLE_NAME
 from packages.cnes_infra.tests.control_plane.test_dynamodb_promotion_snapshot import (
     NOW,
@@ -16,7 +17,6 @@ from packages.cnes_infra.tests.control_plane.test_dynamodb_promotion_snapshot im
     ddb as dynamodb_fixture,
 )
 from packages.cnes_infra.tests.control_plane.test_environment_gate import _raise
-from packages.cnes_infra.tests.control_plane.test_sqlite_dispatch_start import _bind, _cancel
 
 ddb = dynamodb_fixture
 

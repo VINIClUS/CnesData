@@ -28,16 +28,9 @@ def _projector_enforcer(worker: Any) -> object:
     return projector._deps.enforcer
 
 
-@pytest.mark.parametrize(
-    "values",
-    [
-        {"PROFILE": "aws", "BILLING_MODE": "disabled"},
-        {"PROFILE": "local", "TENANT_ID": "354130", "BILLING_MODE": "disabled"},
-    ],
-)
-def test_modo_desabilitado_nao_compoe_nem_cria_sessao(values) -> None:
+def test_modo_desabilitado_nao_compoe_nem_cria_sessao() -> None:
     factory = Mock()
-    assert build_worker(values, factory) is None
+    assert build_worker({"PROFILE": "aws", "BILLING_MODE": "disabled"}, factory) is None
     factory.assert_not_called()
 
 

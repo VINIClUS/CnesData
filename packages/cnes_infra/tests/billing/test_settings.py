@@ -10,12 +10,11 @@ from cnes_infra.billing.settings import (
     BillingSettings,
 )
 
-_LOCAL = {"PROFILE": "local", "TENANT_ID": "354130"}
 _AWS = {"PROFILE": "aws"}
 
 
-def test_local_defaulta_billing_disabled():
-    settings = BillingSettings.from_mapping(_LOCAL)
+def test_aws_defaulta_billing_disabled():
+    settings = BillingSettings.from_mapping(_AWS)
 
     assert settings.mode is BillingMode.DISABLED
     assert settings.enforcement_mode is BillingEnforcementMode.OFF
@@ -34,14 +33,6 @@ def test_aws_sem_billing_mode_defaulta_disabled():
     assert BillingSettings.from_mapping(_AWS).mode is BillingMode.DISABLED
 
 
-def test_local_com_stripe_rejeita_configuracao():
-    with pytest.raises(BillingConfigurationError) as caught:
-        BillingSettings.from_mapping({**_LOCAL, "BILLING_MODE": "stripe"})
-
-    assert caught.value.code == "local_billing_disabled"
-    assert str(caught.value) == "code=local_billing_disabled"
-
-
 def test_billing_mode_invalido_rejeita_configuracao():
     with pytest.raises(BillingConfigurationError) as caught:
         BillingSettings.from_mapping({**_AWS, "BILLING_MODE": "bogus"})
@@ -49,37 +40,17 @@ def test_billing_mode_invalido_rejeita_configuracao():
     assert caught.value.code == "billing_profile_invalid"
 
 
-def test_profile_invalido_rejeita_configuracao():
+@pytest.mark.parametrize("env", [{}, {"PROFILE": "local"}, {"PROFILE": "bogus"}])
+def test_profile_ausente_ou_invalido_rejeita_configuracao(env):
     with pytest.raises(BillingConfigurationError) as caught:
-        BillingSettings.from_mapping({"PROFILE": "bogus"})
+        BillingSettings.from_mapping(env)
 
     assert caught.value.code == "billing_profile_invalid"
-
-
-@pytest.mark.parametrize("tenant", ["tenant-a", "", "12345"])
-def test_aws_ignora_tenant_id_fora_do_formato_local(tenant):
-    settings = BillingSettings.from_mapping({**_AWS, "TENANT_ID": tenant, "BILLING_MODE": "stripe"})
-
-    assert settings.mode is BillingMode.STRIPE
-
-
-def test_local_continua_validando_tenant_id():
-    with pytest.raises(BillingConfigurationError) as caught:
-        BillingSettings.from_mapping({"PROFILE": "local", "TENANT_ID": "tenant-a"})
-
-    assert caught.value.code == "billing_profile_invalid"
-
-
-def test_local_sem_tenant_rejeita_configuracao():
-    with pytest.raises(BillingConfigurationError) as caught:
-        BillingSettings.from_mapping({"PROFILE": "local"})
-
-    assert caught.value.code == "tenant_id_required"
 
 
 @pytest.mark.parametrize("raw", ["0", "60"])
 def test_ttl_aceita_limites(raw):
-    settings = BillingSettings.from_mapping({**_LOCAL, "BILLING_CACHE_TTL_SECONDS": raw})
+    settings = BillingSettings.from_mapping({**_AWS, "BILLING_CACHE_TTL_SECONDS": raw})
 
     assert settings.cache_ttl_seconds == int(raw)
 
@@ -87,21 +58,21 @@ def test_ttl_aceita_limites(raw):
 @pytest.mark.parametrize("raw", ["-1", "61"])
 def test_ttl_fora_da_faixa_rejeita_configuracao(raw):
     with pytest.raises(BillingConfigurationError) as caught:
-        BillingSettings.from_mapping({**_LOCAL, "BILLING_CACHE_TTL_SECONDS": raw})
+        BillingSettings.from_mapping({**_AWS, "BILLING_CACHE_TTL_SECONDS": raw})
 
     assert caught.value.code == "billing_cache_ttl_out_of_range"
 
 
 def test_ttl_nao_inteiro_rejeita_configuracao():
     with pytest.raises(BillingConfigurationError) as caught:
-        BillingSettings.from_mapping({**_LOCAL, "BILLING_CACHE_TTL_SECONDS": "abc"})
+        BillingSettings.from_mapping({**_AWS, "BILLING_CACHE_TTL_SECONDS": "abc"})
 
     assert caught.value.code == "billing_cache_ttl_invalid"
 
 
 @pytest.mark.parametrize("mode", list(BillingEnforcementMode))
 def test_enforcement_mode_valido_e_interpretado(mode):
-    settings = BillingSettings.from_mapping({**_LOCAL, "BILLING_ENFORCEMENT_MODE": mode.value})
+    settings = BillingSettings.from_mapping({**_AWS, "BILLING_ENFORCEMENT_MODE": mode.value})
 
     assert settings.enforcement_mode is mode
 
@@ -109,7 +80,7 @@ def test_enforcement_mode_valido_e_interpretado(mode):
 @pytest.mark.parametrize("raw", ["ENFORCE", "strict"])
 def test_enforcement_mode_invalido_rejeita_configuracao(raw):
     with pytest.raises(BillingConfigurationError) as caught:
-        BillingSettings.from_mapping({**_LOCAL, "BILLING_ENFORCEMENT_MODE": raw})
+        BillingSettings.from_mapping({**_AWS, "BILLING_ENFORCEMENT_MODE": raw})
 
     assert caught.value.code == "billing_enforcement_mode_invalid"
 
@@ -134,7 +105,7 @@ def test_erro_de_configuracao_e_value_error():
 
 
 def test_chaves_nao_relacionadas_sao_ignoradas():
-    settings = BillingSettings.from_mapping({**_LOCAL, "AUTH_MODE": "oidc"})
+    settings = BillingSettings.from_mapping({**_AWS, "TENANT_ID": "354130"})
 
     assert settings.mode is BillingMode.DISABLED
 
@@ -155,8 +126,8 @@ def test_modo_de_execucao_so_exige_companion_com_stripe_em_enforce(
 
 
 def test_metrics_environment_ausente_ou_vazio_vira_none():
-    assert BillingSettings.from_mapping(_LOCAL).metrics_environment is None
-    values = {**_LOCAL, "BILLING_METRICS_ENVIRONMENT": "   "}
+    assert BillingSettings.from_mapping(_AWS).metrics_environment is None
+    values = {**_AWS, "BILLING_METRICS_ENVIRONMENT": "   "}
     assert BillingSettings.from_mapping(values).metrics_environment is None
 
 

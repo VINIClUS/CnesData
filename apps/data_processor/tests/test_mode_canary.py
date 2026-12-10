@@ -343,9 +343,9 @@ def _audit_runtime(harness: OutboxHarness) -> tuple[AwsAuditRuntime, Any]:
 
 
 @pytest.fixture
-def outbox(tmp_path: Any) -> Iterator[OutboxHarness]:
+def outbox() -> Iterator[OutboxHarness]:
     with mock_aws():
-        yield OutboxHarness("dynamodb", tmp_path)
+        yield OutboxHarness()
 
 
 def _cursor_digest(harness: OutboxHarness) -> str:

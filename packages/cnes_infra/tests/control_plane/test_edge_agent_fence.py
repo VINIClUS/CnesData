@@ -17,7 +17,6 @@ from cnes_infra.control_plane.edge_registration import (
     EntitlementFence,
     NewEdgeAgent,
 )
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
@@ -188,13 +187,6 @@ def test_conflito_sem_agente_com_snapshot_intacto_continua_conflict(
 
     with pytest.raises(Conflict):
         env.control_plane._existing_creation(command, entity_key(TENANT, "AGENT", AGENT))
-
-
-def test_sqlite_ignora_fence_em_modo_disabled(tmp_path) -> None:
-    plane = SQLiteControlPlane(tmp_path / "cp.db", lambda: NOW)
-    plane.initialize()
-
-    assert plane.create_edge_agent(_command(version=99)).created is True
 
 
 def test_expiracao_e_checada_no_relogio_do_adapter_no_commit(env: QuotaEnv) -> None:

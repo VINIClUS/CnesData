@@ -13,7 +13,7 @@
 | SIHD hospitalar | Ativo | `dump_agent_go/internal/extractor` + `data_processor/sources/sihd/` |
 | BPA (Boletim Produção Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractBPA` + `data_processor/sources/bpa/` |
 | SIA (Sistema Info Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractSIA` + `data_processor/sources/sia/` |
-| Runtime `local`/`aws` (MIG-014) | Código concluído | SQLite/filesystem e DynamoDB/S3/Step Functions/Cognito; sem banco relacional, BigQuery ou Keycloak |
+| Runtime `aws` (MIG-014) | Código concluído; perfil `local` aposentado | DynamoDB/S3/Step Functions/Cognito; sem banco relacional, BigQuery, Keycloak ou SQLite/filesystem |
 | Multi-tenant (tenant da credencial + memberships) | Pronto, piloto PE/SP | `cnes_domain.tenant` + `central_api.middleware` + `auth/aws_oidc.py` |
 | Perf test pipeline (5 tiers) | Pronto | `tests/perf/{micro,macro,stress,soak,spike}/` + nightly workflow |
 | CI com gates triplos (Python packages 100% branch, apps 90% line; Go agent 65% filtered) | Pronto | `.github/workflows/ci.yml` + `.github/workflows/dump-agent-go.yml` |
@@ -98,9 +98,9 @@ está integrado; infraestrutura parcial em código não significa promoção AWS
 |---|---|
 | CLI monolítico `src/main.py` | Substituído por apps distribuídos edge + central + processor |
 | `pipeline/orchestrator.py` | Substituído por jobs raw e workers stateless |
-| PostgreSQL Gold e migrations, `landing.extractions`, storage legado de objetos | MIG-014: control plane SQLite/DynamoDB e object store filesystem/S3 |
+| PostgreSQL Gold e migrations, `landing.extractions`, storage legado de objetos | MIG-014: control plane DynamoDB e object store S3 |
 | CNES nacional via BigQuery | MIG-014: contrato raw DATASUS |
-| Keycloak (JWKS) | MIG-014: Cognito no aws, login local no local |
+| Keycloak (JWKS) | MIG-014: Cognito |
 | Pedidos de acesso, `/dashboard/tenants`, status/execuções de agentes, audit log SQL, QueryCounter/N+1 | MIG-014: sem equivalente alvo; acesso por memberships e log estruturado |
 | Camada interna de regras RQ-002 a RQ-011 | Movida para serviço externo |
 | Excel/CSV exporters (`csv_exporter`, `report_generator`) | Obsoleto com rules service/dashboard |

@@ -131,7 +131,7 @@ func prepareRawRun(
 		return rawRun{}, nil, fmt.Errorf("env_required var=TENANT_ID")
 	}
 	client := rawclient.New(envOr("CENTRAL_API_URL", "http://localhost:8000"),
-		httpClientFor(boot.mtls), os.Getenv("RAW_LOCAL_TOKEN"), boot.machineID)
+		httpClientFor(boot.mtls))
 	outbox, err := queue.Open(filepath.Join(boot.appData, "queue", "outbox.db"))
 	if err != nil {
 		return rawRun{}, nil, err

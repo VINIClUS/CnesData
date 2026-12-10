@@ -2,22 +2,17 @@
 
 from __future__ import annotations
 
-import asyncio
-import contextlib
 import logging
 import os
-import signal
 import sys
 import threading
 from datetime import UTC, datetime
-from logging.handlers import RotatingFileHandler
 from typing import TYPE_CHECKING
 
 from boto3.session import Session
 
 from cnes_domain.control_plane.environment_gate import PermitHolder
 from cnes_domain.orchestration.mode_canary import is_mode_canary_namespace
-from cnes_domain.outbox_dispatcher import dispatch_once
 from cnes_infra.aws.processor_settings import (
     AwsAuditDispatchSettings,
     AwsRecoverySettings,
@@ -47,43 +42,7 @@ from data_processor.mode_canary import enforce_mode_canary
 from data_processor.orchestration.coordinator import noop_execution_started
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
-    from cnes_domain.ports.audit import AuditSinkPort
-    from cnes_domain.ports.control_plane import ControlPlanePort
     from data_processor.aws_composition import AwsModeRuntime
-    from data_processor.orchestration.coordinator import PipelineCoordinator
-
-fmt = logging.Formatter(
-    "%(asctime)s %(levelname)-5s %(name)s %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S",
-)
-
-
-def _setup_logging(verbose: bool = False) -> None:
-    from cnes_infra import config
-
-    config.LOGS_DIR.mkdir(parents=True, exist_ok=True)
-    console = logging.StreamHandler(sys.stdout)
-    console.setLevel(logging.DEBUG if verbose else logging.INFO)
-    console.setFormatter(fmt)
-    arquivo = RotatingFileHandler(
-        config.LOG_FILE,
-        maxBytes=10 * 1024 * 1024,
-        backupCount=5,
-        encoding="utf-8",
-    )
-    arquivo.setLevel(logging.DEBUG)
-    arquivo.setFormatter(fmt)
-    root = logging.getLogger()
-    root.setLevel(logging.DEBUG)
-    root.addHandler(console)
-    root.addHandler(arquivo)
-
-
-def _profile_is_local() -> bool:
-    return os.environ.get("PROFILE", "").strip().lower() == "local"
-
 
 def _profile_is_aws() -> bool:
     return os.environ.get("PROFILE", "").strip().lower() == "aws"
@@ -91,76 +50,6 @@ def _profile_is_aws() -> bool:
 
 def _utc_now() -> datetime:
     return datetime.now(UTC)
-
-
-def _install_shutdown_handler(shutdown: asyncio.Event) -> None:
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        with contextlib.suppress(NotImplementedError, RuntimeError):
-            loop.add_signal_handler(sig, shutdown.set)
-
-
-async def _recover_tick(coordinator: PipelineCoordinator) -> None:
-    try:
-        results = coordinator.recover()
-    except Exception:
-        logging.getLogger(__name__).exception("local_profile_recover_tick_error")
-        return
-    if results:
-        logging.getLogger(__name__).info("local_profile_recover_tick runs=%d", len(results))
-
-
-def _audit_tick(control_plane: ControlPlanePort, audit_sink: AuditSinkPort) -> None:
-    result = dispatch_once(control_plane, audit_sink, _utc_now())
-    if result.delivered or result.failed:
-        logging.getLogger(__name__).info(
-            "local_profile_audit_tick delivered=%d failed=%d",
-            result.delivered,
-            result.failed,
-        )
-
-
-async def _poll_until_shutdown(
-    coordinator: PipelineCoordinator,
-    shutdown: asyncio.Event,
-    interval: float,
-    audit_tick: Callable[[], None] | None = None,
-) -> None:
-    while not shutdown.is_set():
-        await _recover_tick(coordinator)
-        if audit_tick is not None:
-            try:
-                audit_tick()
-            except Exception:
-                logging.getLogger(__name__).exception("local_profile_audit_tick_error")
-        with contextlib.suppress(TimeoutError):
-            await asyncio.wait_for(shutdown.wait(), timeout=interval)
-
-
-async def _run_local_profile() -> None:
-    """Compõe o runtime local e mantém o processo vivo drenando runs recuperáveis."""
-    from cnes_domain.profiles import parse_profile
-    from data_processor.composition import build_local_processor_runtime
-    from data_processor.config import POLL_INTERVAL
-
-    settings = parse_profile(os.environ)
-    runtime = build_local_processor_runtime(settings, _utc_now)
-    logging.getLogger(__name__).info(
-        "local_profile_composed tenant_id=%s data_dir=%s",
-        settings.tenant_id,
-        settings.data_dir,
-    )
-    shutdown = asyncio.Event()
-    _install_shutdown_handler(shutdown)
-    try:
-        await _poll_until_shutdown(
-            runtime.coordinator,
-            shutdown,
-            POLL_INTERVAL,
-            audit_tick=lambda: _audit_tick(runtime.control_plane, runtime.audit_sink),
-        )
-    finally:
-        runtime.executor.close()
 
 
 def _aws_failure_exit_code(error: BaseException) -> int:
@@ -257,17 +146,9 @@ def _build_aws_runtime(
     return build_aws_unit_runtime(settings, session, _utc_now, policy)
 
 
-async def main() -> int:
+def main() -> int:
     if _profile_is_aws():
         return _run_aws_profile()
-    verbose = "--verbose" in sys.argv or "-v" in sys.argv
-    _setup_logging(verbose)
-    init_telemetry("data-processor")
-
-    if _profile_is_local():
-        await _run_local_profile()
-        return 0
-
     logging.getLogger(__name__).error(
         "profile_required profile=%s",
         os.environ.get("PROFILE", "").strip().lower(),
@@ -276,4 +157,4 @@ async def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main()))
+    sys.exit(main())

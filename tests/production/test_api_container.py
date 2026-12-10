@@ -34,8 +34,6 @@ LF_ATTRIBUTES = {
     READER_PATH: "apps/central_api/docker/*.py text eol=lf",
     AWS_CONFIG_PATH: "apps/central_api/docker/aws-config text eol=lf",
 }
-DEVELOP_DOCKERFILE_SHA256 = "2d537a3fd87370d320f2db14d23cb41afdc3358223d8a6098ddde6406491d08a"
-FINAL_STAGE_SHA256 = "115fb7d91c00c857f278d2f53fa443788cedfd811a1b94d004000bcfcb750142"
 BASE_IMAGE = "python:3.13-slim"
 RUNTIME_ID = 10001
 MAX_COLUMNS = 100
@@ -70,6 +68,9 @@ HOST_IMAGE = "ghcr.io/viniclus/cnesdata/central_api@sha256:" + "0" * 64
 UVICORN_EXEC = (
     "exec /usr/local/bin/uvicorn central_api.app:create_app --factory --host 0.0.0.0 --port 8000"
 )
+UVICORN_ARGV = [
+    "uvicorn", "central_api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000",
+]
 STATIC_CREDENTIAL_NAMES = (
     "AWS_ACCESS_KEY_ID",
     "AWS_SECRET_ACCESS_KEY",
@@ -187,12 +188,9 @@ def _require_tool(name: str) -> str:
     pytest.skip(message)
 
 
-def test_dockerfile_insere_production_antes_do_estagio_final(stages: list[Stage]) -> None:
-    final = stages[-1]
-
-    assert [stage.name for stage in stages] == ["builder", "production", None]
-    assert stages[-2].base == final.base == BASE_IMAGE
-    assert all("--from=production" not in argument for argument in final.arguments("COPY"))
+def test_dockerfile_termina_no_estagio_production(stages: list[Stage]) -> None:
+    assert [stage.name for stage in stages] == ["builder", "production"]
+    assert stages[-1].base == BASE_IMAGE
 
 
 def test_estagio_de_producao_roda_sem_root_e_read_only(production: Stage) -> None:
@@ -258,14 +256,6 @@ def test_imagem_de_producao_nao_carrega_chave_estatica() -> None:
     ]
 
 
-def test_target_default_inalterado(stages: list[Stage]) -> None:
-    default_target = "".join(stage.text for stage in stages if stage.name != "production")
-
-    assert stages[-1].name is None
-    assert _sha256(stages[-1].text) == FINAL_STAGE_SHA256
-    assert _sha256(default_target) == DEVELOP_DOCKERFILE_SHA256
-
-
 def test_arquivos_de_producao_cabem_em_100_colunas(production: Stage) -> None:
     texts = (
         production.text,
@@ -305,18 +295,15 @@ def test_compose_do_host_monta_o_diretorio_do_perfil_sem_environment(production:
     assert host["user"] == production.arguments("USER")[0]
 
 
-def test_entrypoint_de_producao_e_posix_e_termina_com_exec_do_uvicorn(
-    stages: list[Stage],
-) -> None:
+def test_entrypoint_de_producao_e_posix_e_termina_com_exec_do_uvicorn() -> None:
     source = ENTRYPOINT_SOURCE.read_text(encoding="utf-8")
     lines = [line.strip() for line in source.splitlines() if line.strip()]
-    default_entrypoint = json.loads(stages[-1].arguments("ENTRYPOINT")[0])
     exec_argv = shlex.split(UVICORN_EXEC)[1:]
 
     assert lines[0] == "#!/bin/sh"
     assert "set -eu" in lines
     assert lines[-1] == UVICORN_EXEC
-    assert [Path(exec_argv[0]).name, *exec_argv[1:]] == default_entrypoint
+    assert [Path(exec_argv[0]).name, *exec_argv[1:]] == UVICORN_ARGV
     assert ROLES_ANYWHERE_DIRECTORY not in source
     assert READER_TARGET in source
     assert not BASHISMS.search(source)

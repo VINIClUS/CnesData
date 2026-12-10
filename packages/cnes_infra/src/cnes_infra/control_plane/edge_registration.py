@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import timedelta
 from hashlib import sha256
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 from botocore.exceptions import ClientError
 
@@ -26,12 +26,9 @@ from cnes_infra.control_plane.edge_capacity import (
     consume_reservation_actions,
     usable_agent_reservation,
 )
-from cnes_infra.control_plane.sqlite_schema import deserialize_model, serialize_model
 
 if TYPE_CHECKING:
-    import sqlite3
     from collections.abc import Callable
-    from contextlib import AbstractContextManager
     from datetime import datetime
 
     from cnes_infra.billing.settings import BillingSettings
@@ -241,60 +238,3 @@ class DynamoEdgeRegistrationMixin:
         ):
             raise EntitlementDenied("reason=snapshot_changed")
         self._usable_reservation(command, self._clock())
-
-
-class SQLiteEdgeRegistrationMixin:
-    if TYPE_CHECKING:
-        def write_transaction(self) -> AbstractContextManager[sqlite3.Connection]: ...
-        def get_agent_record(
-            self, connection: sqlite3.Connection, tenant_id: str, agent_id: str
-        ) -> Agent | None: ...
-
-    def register_edge_agent(
-        self, tenant_id: str, agent_id: str, fingerprint: str, now: datetime
-    ) -> Agent:
-        with self.write_transaction() as connection:
-            current = self.get_agent_record(connection, tenant_id, agent_id)
-            agent = edge_agent(current, tenant_id, agent_id, fingerprint, now)
-            connection.execute(
-                "INSERT INTO agents (tenant_id, agent_id, state, data) VALUES (?, ?, ?, ?) "
-                "ON CONFLICT (tenant_id, agent_id) DO UPDATE SET data = excluded.data",
-                (tenant_id, agent_id, agent.state.value, serialize_model(agent)),
-            )
-            return agent
-
-    def create_edge_agent(self, command: NewEdgeAgent) -> EdgeAgentCreation:
-        """Cria o agente novo e o registro de idempotência da reserva.
-
-        Args: command: Agente novo e reserva de capacidade que o originou.
-        Returns: Agente gravado; created indica se esta reserva o criou.
-        """
-        with self.write_transaction() as connection:
-            stored = self.get_agent_record(connection, command.tenant_id, command.agent_id)
-            if stored is not None:
-                return self._existing_creation(connection, command, stored)
-            agent = _new_agent(command)
-            record = _creation_record(command)
-            connection.execute(
-                "INSERT INTO agents (tenant_id, agent_id, state, data) VALUES (?, ?, ?, ?)",
-                (agent.tenant_id, agent.agent_id, agent.state.value, serialize_model(agent)),
-            )
-            connection.execute(
-                "INSERT INTO idempotency_records (tenant_id, scope, key, data) "
-                "VALUES (?, ?, ?, ?)",
-                (record.tenant_id, record.scope, record.key, serialize_model(record)),
-            )
-            return EdgeAgentCreation(agent=agent, created=True)
-
-    def _existing_creation(
-        self, connection: Any, command: NewEdgeAgent, stored: Agent
-    ) -> EdgeAgentCreation:
-        row = connection.execute(
-            "SELECT data FROM idempotency_records WHERE tenant_id = ? AND scope = ? AND key = ?",
-            (command.tenant_id, EDGE_AGENT_SCOPE, command.reservation_id),
-        ).fetchone()
-        created = (
-            row is not None
-            and deserialize_model(row[0], IdempotencyRecord).resource_id == command.agent_id
-        )
-        return EdgeAgentCreation(agent=stored, created=created)

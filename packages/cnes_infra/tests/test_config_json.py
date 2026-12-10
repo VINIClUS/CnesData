@@ -59,7 +59,7 @@ def test_conflito_com_o_ambiente_e_recusado_sem_alterar_nada(tmp_path: Path) -> 
 
     ambiente = _credenciais(tmp_path) | {"PROFILE": "aws"}
     antes = dict(ambiente)
-    arquivo = _config(tmp_path, {"AWS_REGION": "us-east-2", "PROFILE": "local"})
+    arquivo = _config(tmp_path, {"AWS_REGION": "us-east-2", "PROFILE": "gcp"})
     with pytest.raises(OSError, match="config_json=conflict key=PROFILE"):
         carregar_config_json(arquivo, ambiente)
     assert ambiente == antes

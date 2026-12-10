@@ -75,7 +75,6 @@ from cnes_domain.control_plane.transitions import (
 )
 from cnes_domain.ports.control_plane import TypedRawQueryPort
 from cnes_domain.profiles import (
-    AuthMode,
     BillingMode,
     ProfileSettings,
     RuntimeProfile,
@@ -87,7 +86,6 @@ __all__ = [
     "AccessRequestState",
     "Agent",
     "AgentState",
-    "AuthMode",
     "BeginIdempotency",
     "BillingMode",
     "BindRunDispatch",

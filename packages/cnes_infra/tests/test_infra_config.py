@@ -78,35 +78,12 @@ def reload_config(monkeypatch):
     importlib.reload(config)
 
 
-class TestAgentMtlsRequired:
-    @pytest.mark.parametrize("raw", [None, "", "true", "TRUE", "garbage"])
-    def test_exige_mtls_por_padrao_e_para_valor_desconhecido(
-        self, monkeypatch, reload_config, raw,
-    ):
-        if raw is None:
-            monkeypatch.delenv("AGENT_MTLS_REQUIRED", raising=False)
-        else:
-            monkeypatch.setenv("AGENT_MTLS_REQUIRED", raw)
-        from cnes_infra import config
-        importlib.reload(config)
-        assert config.AGENT_MTLS_REQUIRED is True
-
-    @pytest.mark.parametrize("raw", ["false", "False", " FALSE "])
-    def test_desliga_mtls_somente_com_false_explicito(
-        self, monkeypatch, reload_config, raw,
-    ):
-        monkeypatch.setenv("AGENT_MTLS_REQUIRED", raw)
-        from cnes_infra import config
-        importlib.reload(config)
-        assert config.AGENT_MTLS_REQUIRED is False
-
-
 class TestSemPostgresNoBoot:
     @pytest.fixture(autouse=True)
     def _sem_dotenv(self, monkeypatch):
         monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: True)
 
-    @pytest.mark.parametrize("perfil", [None, "", "local", "aws"])
+    @pytest.mark.parametrize("perfil", [None, "", "aws"])
     def test_importa_sem_db_url_em_qualquer_perfil(self, monkeypatch, reload_config, perfil):
         if perfil is None:
             monkeypatch.delenv("PROFILE", raising=False)
