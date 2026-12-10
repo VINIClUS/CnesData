@@ -15,7 +15,7 @@
    "run_attempt": 1,
    "generation": 7,
    "product_source_sha": "1111111111111111111111111111111111111111",
-   "shared_source_sha": "87245f9d807413ad58fc0e4e32ed46ae44b8aeac",
+   "shared_source_sha": "b1c5c340afa052321a86fbf34d9cace57b0e4650",
    "static_plan_sha256": null
   },
   "inventory_sha256": null,
@@ -40,7 +40,7 @@
    "run_attempt": 1,
    "generation": 7,
    "product_source_sha": "1111111111111111111111111111111111111111",
-   "shared_source_sha": "87245f9d807413ad58fc0e4e32ed46ae44b8aeac",
+   "shared_source_sha": "b1c5c340afa052321a86fbf34d9cace57b0e4650",
    "static_plan_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
   },
   "candidate_keys": [
@@ -134,9 +134,9 @@
  },
  "provenance": {
   "producer_repository": "VINIClUS/infra-ansible",
-  "producer_sha": "87245f9d807413ad58fc0e4e32ed46ae44b8aeac",
+  "producer_sha": "b1c5c340afa052321a86fbf34d9cace57b0e4650",
   "composition": "tools/cnesdata_delivery/application_gate.py _static_promotion_args projects the application fragment to enabled_until and evidence; plan_inputs.static_bootstrap_input builds the observer-bootstrap static_promotion; the operational case carries the same projection over the synthetic plan fields",
-  "command": "git -C infra-ansible worktree add --detach <dir> 87245f9d807413ad58fc0e4e32ed46ae44b8aeac && python3 -I render_static_promotion.py <dir> render.json 87245f9d807413ad58fc0e4e32ed46ae44b8aeac out.json",
+  "command": "git -C infra-ansible worktree add --detach <dir> b1c5c340afa052321a86fbf34d9cace57b0e4650 && python3 -I render_static_promotion.py <dir> render.json b1c5c340afa052321a86fbf34d9cace57b0e4650 out.json",
   "script": [
    "import json, sys",
    "sys.path.insert(0, sys.argv[1])",
