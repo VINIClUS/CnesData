@@ -2,7 +2,6 @@ import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { ApiError, apiFetch } from "@/api/client";
 import type { Membership } from "@/api/hooks/useTenants";
-import { getLocalPrincipal } from "@/auth/local";
 import { getAccessToken } from "@/auth/oidc";
 import { sessionGeneration } from "@/auth/sessionEvents";
 import type { Me } from "@/auth/types";
@@ -11,15 +10,6 @@ import { env } from "@/lib/env";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async () => {
-    if (env.VITE_AUTH_MODE === "local") {
-      try {
-        await getLocalPrincipal();
-      } catch {
-        // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router pattern
-        throw redirect({ to: "/login" });
-      }
-      return;
-    }
     for (;;) {
       const generation = sessionGeneration();
       const token = await getAccessToken().catch(() => null);

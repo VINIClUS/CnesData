@@ -40,7 +40,6 @@ const SERVING_PATH = "/api/v1/dashboard/serving/cnes/overview";
 const guard = Route.options.beforeLoad as () => Promise<unknown>;
 
 beforeEach(() => {
-  env.VITE_AUTH_MODE = "oidc";
   env.VITE_RUNTIME_POLICY = "generic";
 });
 

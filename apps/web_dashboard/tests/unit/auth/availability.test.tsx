@@ -4,7 +4,6 @@ import { useState } from "react";
 import { expect, test } from "vitest";
 
 import {
-  LOCAL_ME,
   ME,
   MEMBERSHIPS,
   SERVING,
@@ -202,8 +201,6 @@ test.each(["missing", "expired"] as const)(
 const existingFailures: [Profile, Failure][] = [
   ["generic", "503"],
   ["generic", "network"],
-  ["local", "503"],
-  ["local", "network"],
 ];
 
 test.each(existingFailures)(
@@ -221,23 +218,21 @@ test.each(existingFailures)(
     expectPrivateContext();
     expect(state.seen.slice(offset)).toEqual(
       Array.from({ length: 2 }, () => ({
-        path: profile === "local" ? LOCAL_ME : ME,
-        bearer: profile === "local" ? null : "Bearer A1",
+        path: ME,
+        bearer: "Bearer A1",
         tenant: null,
       })),
     );
-    if (profile === "local") expect(sdk.reads).toBe(0);
-    else await expectSdkRetained();
+    await expectSdkRetained();
     expect(sdk.signout).not.toHaveBeenCalled();
   },
 );
 
-test.each(["generic", "local"] as const)("perfil_%s_preserva_sucesso_200", async (profile) => {
-  await initialSession(profile);
+test("perfil_generic_preserva_sucesso_200", async () => {
+  await initialSession("generic");
   await expect(guardOutcome()).resolves.toEqual({ allowed: true });
   expect(screen.getByTestId("status")).toHaveTextContent(/^authenticated$/);
-  if (profile === "local") expect(sdk.reads).toBe(0);
-  else await expectSdkRetained();
+  await expectSdkRetained();
 });
 
 test("guard_descarta_503_obsoleto_de_A_e_autoriza_B_atual", async () => {
