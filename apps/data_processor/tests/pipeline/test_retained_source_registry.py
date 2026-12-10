@@ -35,10 +35,10 @@ from cnes_domain.orchestration.source_definitions.bpa import BPA_DEPENDENCIES, B
 from cnes_domain.orchestration.source_definitions.sia import SIA_DEPENDENCIES, SIA_LAYOUT
 from cnes_domain.orchestration.source_definitions.sihd import SIHD_DEPENDENCIES, SIHD_LAYOUT
 from cnes_domain.ports.object_store import ObjectStat
-from data_processor.composition import build_source_registry
 from data_processor.orchestration.attempt_store import AttemptObjectStore
 from data_processor.pipeline.source_registry import SourcePipeline, SourceRegistry
 from data_processor.pipeline.stage_processor import StageProcessor
+from data_processor.processor_wiring import build_source_registry
 from data_processor.sources.bpa.normalize import normalize_bpa
 from data_processor.sources.bpa.reconcile import reconcile_bpa
 from data_processor.sources.bpa.serving import materialize_bpa

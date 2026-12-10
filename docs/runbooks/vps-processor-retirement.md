@@ -5,7 +5,7 @@ A partir do MIG-012 o write-fence é incondicional.
 - O `central_api` responde 410 `legacy_ingestion_retired` em `/api/v1/jobs/upload-url`,
   `/api/v1/jobs/register`, `/api/v1/jobs/{job_id}/fail`, `/api/v1/extractions/enqueue` e
   `/api/v1/admin/reap-leases`, e não roda mais o reaper de leases.
-- O `data_processor` sai com `profile_required` fora de `PROFILE=local|aws`.
+- O `data_processor` sai com `profile_required` fora de `PROFILE=aws`.
 
 A VPS não define `PROFILE`. Com a imagem nova, o serviço `data-processor` (`restart: on-failure`)
 entraria em crash-loop. Por isso ele sai do Compose **antes** do deploy da imagem com o fence.

@@ -1,16 +1,13 @@
-"""Lifespan público discrimina despacho da API e preserva o loop do processor local."""
+"""Lifespan público aws não despacha o outbox da API."""
 
-import asyncio
 from typing import Any, cast
 from unittest.mock import patch
 
-import pytest
 from fastapi.testclient import TestClient
 
 from apps.central_api.tests import test_aws_no_outbox as harness
 from central_api import deps
 from central_api.composition import build_runtime
-from packages.cnes_infra.tests.control_plane.outbox_cursor_support import OutboxHarness, evento
 
 _isolar_rede = harness._isolar_rede
 aws = harness.aws
@@ -36,31 +33,3 @@ def test_lifespan_aws_nao_despacha_com_runtime_completo_isolado(
         client.portal.call(scheduler.barrier)
     harness.assert_closed(oidc)
     harness.assert_quiet(aws, scheduler, caplog)
-
-
-@pytest.mark.asyncio
-async def test_loop_local_do_processor_entrega_evento_real(tmp_path: Any) -> None:
-    from data_processor.main import _audit_tick, _poll_until_shutdown
-
-    harness = OutboxHarness("sqlite", tmp_path)
-    event = evento("local-control")
-    harness.put(event)
-    shutdown = asyncio.Event()
-
-    class Coordinator:
-        def recover(self) -> tuple[()]:
-            shutdown.set()
-            return ()
-
-    await asyncio.wait_for(
-        _poll_until_shutdown(
-            cast("Any", Coordinator()),
-            shutdown,
-            interval=0,
-            audit_tick=lambda: _audit_tick(harness.adapter, harness.sink()),
-        ),
-        timeout=5,
-    )
-
-    assert harness.stored(event.event_id).delivered_at is not None
-    assert harness.local_records() == [event]

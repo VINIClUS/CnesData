@@ -243,7 +243,7 @@ def _bloquear_rede(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(socket.socket, name, negar)
 
 
-async def _invoke(aws: _Aws, values: dict[str, str]) -> tuple[int, list[Any]]:
+def _invoke(aws: _Aws, values: dict[str, str]) -> tuple[int, list[Any]]:
     output = io.StringIO()
     root = logging.getLogger()
     handlers, level = root.handlers[:], root.level
@@ -255,7 +255,7 @@ async def _invoke(aws: _Aws, values: dict[str, str]) -> tuple[int, list[Any]]:
             patch.object(sys, "argv", ["data_processor", "dispatch-outbox-once"]),
             patch.object(sys, "stdout", output),
         ):
-            rc = await aws.app.main()
+            rc = aws.app.main()
         return rc, [json.loads(line) for line in output.getvalue().splitlines()]
     finally:
         for handler in root.handlers[:]:
@@ -301,11 +301,10 @@ def _assert_sink(
     assert OutboxEvent.model_validate_json(identity["Body"].read()) == event
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "variant", ["minimo", "producao", "irrelevantes", "endpoints", "retencao30"]
 )
-async def test_main_entrega_no_bucket_e_tabela_configurados_sem_outros_recursos(
+def test_main_entrega_no_bucket_e_tabela_configurados_sem_outros_recursos(
     aws: _Aws,
     variant: str,
     record_property: Any,
@@ -325,7 +324,7 @@ async def test_main_entrega_no_bucket_e_tabela_configurados_sem_outros_recursos(
     if variant == "retencao30":
         values |= {"AWS_AUDIT_RETENTION_DAYS": "30"}
 
-    rc, events = await _invoke(aws, values)
+    rc, events = _invoke(aws, values)
 
     assert rc == 0, events
     _assert_session(aws, variant == "endpoints")
@@ -348,9 +347,8 @@ async def test_main_entrega_no_bucket_e_tabela_configurados_sem_outros_recursos(
     record_property("s3_seed_runtime_observation", repr(aws.s3.calls))
 
 
-@pytest.mark.asyncio
-async def test_main_vazio_retorna_zero_sem_escrita_de_evento(aws: _Aws) -> None:
-    rc, events = await _invoke(aws, _MINIMUM | _POISON_BILLING)
+def test_main_vazio_retorna_zero_sem_escrita_de_evento(aws: _Aws) -> None:
+    rc, events = _invoke(aws, _MINIMUM | _POISON_BILLING)
 
     assert rc == 0, events
     _assert_session(aws, False)
@@ -363,9 +361,8 @@ def _error(code: str, operation: str) -> ClientError:
     return ClientError({"Error": {"Code": code, "Message": "offline"}}, operation)
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("operation", ["query", "get_item", "update_item"])
-async def test_erro_sdk_de_query_cursor_ou_marcacao_retorna_um_e_preserva_pending(
+def test_erro_sdk_de_query_cursor_ou_marcacao_retorna_um_e_preserva_pending(
     aws: _Aws,
     operation: str,
 ) -> None:
@@ -373,14 +370,13 @@ async def test_erro_sdk_de_query_cursor_ou_marcacao_retorna_um_e_preserva_pendin
     aws.seed(event)
     aws.dynamodb.failure = (operation, _error("AccessDenied", operation))
 
-    rc, events = await _invoke(aws, _MINIMUM)
+    rc, events = _invoke(aws, _MINIMUM)
 
     assert rc == 1, events
     assert any(phase == "runtime" and name == operation for phase, name, _ in aws.dynamodb.calls)
     assert aws.stored(event.event_id) == event
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("code", "expected"),
     [
@@ -388,14 +384,14 @@ async def test_erro_sdk_de_query_cursor_ou_marcacao_retorna_um_e_preserva_pendin
         ("AccessDenied", 1),
     ],
 )
-async def test_falha_operacional_do_bucket_nao_vira_configuracao(
+def test_falha_operacional_do_bucket_nao_vira_configuracao(
     aws: _Aws,
     code: str,
     expected: int,
 ) -> None:
     aws.s3.failure = ("get_object_lock_configuration", _error(code, "GetObjectLockConfiguration"))
 
-    rc, events = await _invoke(aws, _MINIMUM)
+    rc, events = _invoke(aws, _MINIMUM)
 
     assert rc == expected, events
     assert any(
@@ -404,8 +400,7 @@ async def test_falha_operacional_do_bucket_nao_vira_configuracao(
     )
 
 
-@pytest.mark.asyncio
-async def test_object_lock_desabilitado_e_configuracao_terminal(aws: _Aws) -> None:
+def test_object_lock_desabilitado_e_configuracao_terminal(aws: _Aws) -> None:
     aws.s3.put_object_lock_configuration(
         Bucket=_BUCKET,
         ObjectLockConfiguration={"ObjectLockEnabled": "Enabled"},
@@ -417,7 +412,7 @@ async def test_object_lock_desabilitado_e_configuracao_terminal(aws: _Aws) -> No
         return {"ObjectLockConfiguration": {}}
 
     with patch.object(aws.s3.client, "get_object_lock_configuration", disabled):
-        rc, events = await _invoke(aws, _MINIMUM)
+        rc, events = _invoke(aws, _MINIMUM)
 
     assert rc == 2, events
     assert any(
@@ -426,21 +421,19 @@ async def test_object_lock_desabilitado_e_configuracao_terminal(aws: _Aws) -> No
     )
 
 
-@pytest.mark.asyncio
-async def test_valueerror_operacional_nao_vira_configuracao_e_diagnostico_tem_deadline(
+def test_valueerror_operacional_nao_vira_configuracao_e_diagnostico_tem_deadline(
     aws: _Aws,
 ) -> None:
     aws.s3.failure = ("get_object_lock_configuration", ValueError("remote_payload=invalid"))
 
-    rc, events = await _invoke(aws, _MINIMUM)
+    rc, events = _invoke(aws, _MINIMUM)
 
     assert rc == 1, events
     assert aws.trace[0] == ("arm", "dispatch-outbox-once", 60)
     assert aws.trace[-2:] == ["diagnostic", ("disarm", "dispatch-outbox-once", 60)]
 
 
-@pytest.mark.asyncio
-async def test_cursor_corrupto_preserva_item_e_retorna_falha_operacional(aws: _Aws) -> None:
+def test_cursor_corrupto_preserva_item_e_retorna_falha_operacional(aws: _Aws) -> None:
     cursor = {
         "pk": {"S": "OUTBOX#CURSOR"},
         "sk": {"S": "CURRENT"},
@@ -450,7 +443,7 @@ async def test_cursor_corrupto_preserva_item_e_retorna_falha_operacional(aws: _A
     }
     aws.dynamodb.put_item(TableName=_TABLE, Item=cursor)
 
-    rc, events = await _invoke(aws, _MINIMUM)
+    rc, events = _invoke(aws, _MINIMUM)
 
     assert rc == 1, events
     aws.dynamodb.phase = "observation"
@@ -465,14 +458,13 @@ async def test_cursor_corrupto_preserva_item_e_retorna_falha_operacional(aws: _A
     )
 
 
-@pytest.mark.asyncio
-async def test_falha_no_cas_do_cursor_nao_desfaz_evento_entregue(aws: _Aws) -> None:
+def test_falha_no_cas_do_cursor_nao_desfaz_evento_entregue(aws: _Aws) -> None:
     event = evento("entregue")
     aws.seed(event)
     aws.dynamodb.failure_key = item_key("OUTBOX#CURSOR", "CURRENT")
     aws.dynamodb.failure = ("update_item", _error("AccessDenied", "UpdateItem"))
 
-    rc, events = await _invoke(aws, _MINIMUM)
+    rc, events = _invoke(aws, _MINIMUM)
 
     assert rc == 1, events
     assert aws.stored(event.event_id) == event.model_copy(update={"delivered_at": _NOW})

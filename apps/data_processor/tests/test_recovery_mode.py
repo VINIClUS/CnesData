@@ -292,19 +292,18 @@ def test_mesmo_dispatch_reservado_concorrente_reutiliza_cas_sem_nova_task(
     }))
 
 
-@pytest.mark.asyncio
-async def test_permit_livre_inicia_uma_task_e_ocupado_adia_com_exit_zero(
+def test_permit_livre_inicia_uma_task_e_ocupado_adia_com_exit_zero(
     offline_aws: _OfflineAws,
 ) -> None:
     _seed_graph(offline_aws)
     executions = _Executions(offline_aws)
-    rc, events = await _invoke_recovery(offline_aws, _values())
+    rc, events = _invoke_recovery(offline_aws, _values())
     assert rc == 0, events
     _assert_active(offline_aws, executions)
     before = _snapshot(offline_aws)
     _other_graph(offline_aws, "rival")
 
-    rc, events = await _invoke_recovery(offline_aws, _values())
+    rc, events = _invoke_recovery(offline_aws, _values())
 
     assert rc == 0, events
     assert _snapshot(offline_aws) == before
@@ -367,11 +366,10 @@ def _assert_failure_summary(events: list[dict[str, Any]], kind: str) -> None:
         assert forbidden not in rendered
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("scenario", [
     ("run", False), ("reconcile", False), ("run", True), ("reconcile", True),
 ], ids=["run-factory", "reconcile-factory", "run-main", "reconcile-main"])
-async def test_falha_real_preserva_resumo_e_processa_candidato_restante(
+def test_falha_real_preserva_resumo_e_processa_candidato_restante(
     offline_aws: _OfflineAws, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
     scenario: tuple[str, bool],
 ) -> None:
@@ -380,7 +378,7 @@ async def test_falha_real_preserva_resumo_e_processa_candidato_restante(
     caplog.set_level(logging.INFO)
     failure: RecoveryFailed | None = None
     if public:
-        rc, events = await _invoke_recovery(offline_aws, _values())
+        rc, events = _invoke_recovery(offline_aws, _values())
         assert rc == 1, events
         failure_event = next(e for e in events if e["event"] == "processor_entrypoint_failed")
         assert failure_event["exception_type"] == "RecoveryFailed"
@@ -409,8 +407,7 @@ async def test_falha_real_preserva_resumo_e_processa_candidato_restante(
     _assert_failure_summary(events, kind)
 
 
-@pytest.mark.asyncio
-async def test_permit_running_persistido_adia_sem_start_e_retorna_zero(
+def test_permit_running_persistido_adia_sem_start_e_retorna_zero(
     offline_aws: _OfflineAws,
 ) -> None:
     _seed_graph(offline_aws)
@@ -421,7 +418,7 @@ async def test_permit_running_persistido_adia_sem_start_e_retorna_zero(
     }
     permit = offline_aws.control_plane.observe_environment_gate("prod").permit
 
-    rc, events = await _invoke_recovery(offline_aws, _values())
+    rc, events = _invoke_recovery(offline_aws, _values())
 
     assert rc == 0, events
     assert executions.calls == []

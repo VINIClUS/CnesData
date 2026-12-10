@@ -2,31 +2,27 @@
 
 from __future__ import annotations
 
-import os
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
-from unittest.mock import patch
 
 import polars as pl
-import pytest
-from fastapi.testclient import TestClient
 
-from central_api.app import create_app
+from central_api.services.delta_policy import DeltaPolicy
 from central_api.services.national_ingestion import (
     NationalIngestionService,
     NationalRefreshRequest,
 )
+from central_api.services.raw_ingestion import RawIngestionService
 from cnes_contracts import SnapshotMode, SourceType
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.queries import RawIdentity, RawManifestChainQuery
 from cnes_infra.ingestion import DatasusCnesRawAdapter, DatasusCnesRequest
+from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane, open_s3_store
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from pathlib import Path
-
-pytestmark = pytest.mark.local_profile
 
 TENANT = "354130"
 COMPETENCIA = "2026-01"
@@ -82,10 +78,6 @@ class SpyControlPlane:
         self.direct_calls.append("fail_job")
         return self._inner.fail_job(command, event)
 
-    def put_manifest_record(self, connection: Any, manifest: Any) -> Any:
-        self.direct_calls.append("put_manifest_record")
-        return self._inner.put_manifest_record(connection, manifest)
-
 
 def row(**updates: object) -> dict[str, object]:
     values: dict[str, object] = {
@@ -110,19 +102,21 @@ def now() -> datetime:
 
 
 @contextmanager
-def local_app(data_dir: Path) -> Iterator[Any]:
-    env = {"PROFILE": "local", "TENANT_ID": TENANT, "DATA_DIR": str(data_dir)}
-    with patch.dict(os.environ, env):
-        app = create_app()
-        with TestClient(app):
-            yield app
+def aws_app() -> Iterator[Any]:
+    with ExitStack() as stack:
+        control_plane = stack.enter_context(open_dynamodb_plane(now))
+        object_store = stack.enter_context(open_s3_store())
+        raw_ingestion = RawIngestionService(control_plane, object_store, DeltaPolicy())
+        yield SimpleNamespace(
+            control_plane=control_plane, object_store=object_store, raw_ingestion=raw_ingestion
+        )
 
 
 def national_service(app: Any, transport: FakeTransport) -> NationalIngestionService:
-    control_plane = SpyControlPlane(app.state.control_plane)
-    adapter = DatasusCnesRawAdapter(transport, app.state.object_store, now)
+    control_plane = SpyControlPlane(app.control_plane)
+    adapter = DatasusCnesRawAdapter(transport, app.object_store, now)
     return NationalIngestionService(
-        cast("Any", control_plane), adapter, app.state.raw_ingestion, now
+        cast("Any", control_plane), adapter, app.raw_ingestion, now
     )
 
 
@@ -142,17 +136,17 @@ def data_key(snapshot_id: str = SNAPSHOT) -> str:
 
 def chain(app: Any) -> tuple[Any, ...]:
     identity = RawIdentity(TENANT, SourceType.CNES_NACIONAL.value, "CNES_VINCULO", COMPETENCIA)
-    return app.state.control_plane.query_raw_manifest_chain(RawManifestChainQuery(identity))
+    return app.control_plane.query_raw_manifest_chain(RawManifestChainQuery(identity))
 
 
-def test_refresh_nacional_fake_gera_mesmo_contrato_pf(tmp_path: Path) -> None:
+def test_refresh_nacional_fake_gera_mesmo_contrato_pf() -> None:
     transport = FakeTransport([row()])
-    with local_app(tmp_path) as app:
+    with aws_app() as app:
         acceptance = national_service(app, transport).refresh(refresh_request())
 
         assert acceptance.accepted is True
         assert acceptance.full_resync_required is False
-        with app.state.object_store.open(data_key()) as stored:
+        with app.object_store.open(data_key()) as stored:
             frame = pl.read_parquet(stored)
         assert tuple(frame.columns) == PF_COLUMNS
         assert frame.height == 1
@@ -172,46 +166,50 @@ def test_refresh_nacional_fake_gera_mesmo_contrato_pf(tmp_path: Path) -> None:
         ]
 
 
-def test_refresh_nacional_registra_apenas_via_raw_ingestion(tmp_path: Path) -> None:
+def test_refresh_nacional_registra_apenas_via_raw_ingestion() -> None:
     transport = FakeTransport([row()])
-    with local_app(tmp_path) as app:
-        control_plane = SpyControlPlane(app.state.control_plane)
-        adapter = DatasusCnesRawAdapter(transport, app.state.object_store, now)
+    with aws_app() as app:
+        control_plane = SpyControlPlane(app.control_plane)
+        adapter = DatasusCnesRawAdapter(transport, app.object_store, now)
         service = NationalIngestionService(
-            cast("Any", control_plane), adapter, app.state.raw_ingestion, now
+            cast("Any", control_plane), adapter, app.raw_ingestion, now
         )
 
         service.refresh(refresh_request())
 
         assert control_plane.direct_calls == []
         assert [ref.manifest_id for ref in chain(app)] == [SNAPSHOT]
-        job = app.state.control_plane.get_job(TENANT, control_plane.created_jobs[0])
+        job = app.control_plane.get_job(TENANT, control_plane.created_jobs[0])
         assert job.state is JobState.SUCCEEDED
         assert job.result_manifest_id == SNAPSHOT
         assert job.requested_snapshot_mode == SnapshotMode.FULL.value
 
 
-def test_replay_apos_crash_converge_sem_duplicar_cadeia(tmp_path: Path) -> None:
+def test_replay_apos_crash_converge_sem_duplicar_cadeia() -> None:
     transport = FakeTransport([row()])
-    with local_app(tmp_path) as app:
+    with aws_app() as app:
         first = national_service(app, transport).refresh(refresh_request())
+        restarted = SimpleNamespace(
+            control_plane=app.control_plane,
+            object_store=app.object_store,
+            raw_ingestion=RawIngestionService(app.control_plane, app.object_store, DeltaPolicy()),
+        )
 
-    with local_app(tmp_path) as restarted:
         second = national_service(restarted, transport).refresh(refresh_request())
 
         assert first == second
         assert [ref.manifest_id for ref in chain(restarted)] == [SNAPSHOT]
         accepted = [
             event.event_type
-            for event in restarted.state.control_plane.read_outbox_page(None, 100).events
+            for event in restarted.control_plane.read_outbox_page(None, 100).events
             if event.event_type == "raw.manifest.accepted"
         ]
         assert accepted == ["raw.manifest.accepted"]
 
 
-def test_refresh_nacional_nao_toca_dataset_ativo(tmp_path: Path) -> None:
+def test_refresh_nacional_nao_toca_dataset_ativo() -> None:
     transport = FakeTransport([row()])
-    with local_app(tmp_path) as app:
+    with aws_app() as app:
         national_service(app, transport).refresh(refresh_request())
 
-        assert app.state.control_plane.get_dataset_pointer(TENANT, "cnes") is None
+        assert app.control_plane.get_dataset_pointer(TENANT, "cnes") is None

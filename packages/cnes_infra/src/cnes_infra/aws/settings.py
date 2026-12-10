@@ -6,11 +6,8 @@ from dataclasses import dataclass
 from typing import NamedTuple, Self
 from urllib.parse import urlsplit
 
-from pydantic import ValidationError
+from cnes_domain.profiles import RuntimeProfile
 
-from cnes_domain.profiles import AuthMode, ProfileSettings, RuntimeProfile, parse_profile
-
-_PROFILE_KEYS = ("PROFILE", "AUTH_MODE", "OIDC_ISSUER")
 _POLICY_FLAGS = {"true": True, "false": False}
 _DEFAULT_ENVIRONMENT = "default"
 _ENVIRONMENT_NAME = re.compile(r"[a-z][a-z0-9-]{0,31}")
@@ -111,7 +108,7 @@ class AwsRuntimeSettings:
         Returns: Configuração validada, sem credenciais estáticas.
         Raises: AwsRuntimeConfigurationError: Quando a configuração é inválida.
         """
-        profile = _profile(values)
+        _require_aws_profile(values)
         production = production_policy_enabled(values)
         if not production:
             _forbid_production_settings(values)
@@ -124,7 +121,7 @@ class AwsRuntimeSettings:
             state_machine_arn=_required(values, "AWS_STATE_MACHINE_ARN"),
             processor_container_name=_required(values, "AWS_PROCESSOR_CONTAINER_NAME"),
             oidc_issuer=_issuer(
-                profile.oidc_issuer or "", allow_http=service_endpoint_url is not None,
+                values.get("OIDC_ISSUER", ""), allow_http=service_endpoint_url is not None,
             ),
             oidc_audience=_required(values, "OIDC_AUDIENCE"),
             dynamodb_endpoint_url=values.get("DYNAMODB_ENDPOINT_URL") or None,
@@ -152,16 +149,9 @@ def production_policy_enabled(values: Mapping[str, str]) -> bool:
     return _POLICY_FLAGS[raw]
 
 
-def _profile(values: Mapping[str, str]) -> ProfileSettings:
+def _require_aws_profile(values: Mapping[str, str]) -> None:
     if values.get("PROFILE") != RuntimeProfile.AWS:
         raise AwsRuntimeConfigurationError("profile_must_be_aws")
-    try:
-        profile = parse_profile({key: values[key] for key in _PROFILE_KEYS if key in values})
-    except ValidationError as error:
-        raise AwsRuntimeConfigurationError("profile_settings_invalid") from error
-    if profile.auth_mode is not AuthMode.OIDC:
-        raise AwsRuntimeConfigurationError("auth_mode_must_be_oidc")
-    return profile
 
 
 def _required(values: Mapping[str, str], key: str) -> str:

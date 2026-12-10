@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from boto3.session import Session
     from fastapi import FastAPI
 
-    from central_api.composition import AwsApiServices, RuntimeComponents
+    from central_api.composition import RuntimeComponents
     from central_api.services.agent_admission import EdgeAgentRegistry
     from central_api.services.billing_gates import ApiBillingGates
     from cnes_domain.billing.ports import BillingMetricsPort, SecretProviderPort
@@ -95,7 +95,7 @@ def _install_stripe_billing(
         build_stripe_billing,
     )
     services = runtime.services
-    if services is None or services.billing_storage is None:
+    if services.billing_storage is None:
         raise BillingConfigurationError("billing_dynamodb_required")
     components = build_stripe_billing(
         StripeRuntimeSettings.from_mapping(os.environ), provider,
@@ -138,8 +138,7 @@ def _revocation_service(
     )
     from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 
-    services = cast("AwsApiServices", runtime.services)
-    storage = cast("BillingStorage", services.billing_storage)
+    storage = cast("BillingStorage", runtime.services.billing_storage)
     store = DynamoRevocationStore(storage.client, storage.table_name, _utc_now)
     return ImmediateRevocationService(
         RevocationDependencies(

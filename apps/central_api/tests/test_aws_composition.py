@@ -16,7 +16,6 @@ from central_api import composition
 from central_api.auth import MembershipAuthorizer
 from central_api.composition import (
     AwsApiServices,
-    LocalRuntime,
     RuntimeComponents,
     _notify_accepted,
     build_runtime,
@@ -28,10 +27,8 @@ from central_api.serving import S3SignedServingAccess
 from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
 from cnes_domain.orchestration.source_catalog import SourceCatalog
 from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
-from cnes_domain.profiles import parse_profile
 from cnes_infra.auth import OidcVerifier
 from cnes_infra.aws import AwsClients, AwsRuntimeConfigurationError, AwsRuntimeSettings
-from cnes_infra.billing import BillingSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.executor.step_functions import (
     IncompatibleStateMachine,
@@ -56,8 +53,8 @@ STATE_MACHINE_FIXTURE = (
 )
 PRODUCTION_FIXTURE = STATE_MACHINE_FIXTURE.with_name("production_public_ip.json")
 API_COMPOSITION = Path(composition.__file__)
-LOCAL_FIELDS = (
-    "control_plane", "object_store", "executor", "audit_sink", "raw_ingestion",
+COMPONENT_FIELDS = (
+    "control_plane", "object_store", "executor", "raw_ingestion",
     "source_catalog", "run_planning",
 )
 
@@ -80,10 +77,6 @@ def _aws_values() -> dict[str, str]:
         "OIDC_ISSUER": "https://id.example.test",
         "OIDC_AUDIENCE": "cnesdata-dashboard",
     }
-
-
-def _local_values() -> dict[str, str]:
-    return {"PROFILE": "local", "TENANT_ID": "354130", "DATA_DIR": "/srv/cnesdata"}
 
 
 def _step_functions_client(
@@ -122,13 +115,9 @@ def session() -> Mock:
     return _session()
 
 
-def _local_api_runtime() -> LocalRuntime:
-    return LocalRuntime(**{field: Mock(name=field) for field in LOCAL_FIELDS})
-
-
 def _aws_components() -> RuntimeComponents:
     return RuntimeComponents(
-        **{field: Mock(name=field) for field in LOCAL_FIELDS},
+        **{field: Mock(name=field) for field in COMPONENT_FIELDS},
         services=AwsApiServices(
             membership_authorizer=Mock(spec=MembershipAuthorizer),
             serving_access=Mock(spec=S3SignedServingAccess),
@@ -148,30 +137,12 @@ def _set_env(monkeypatch: pytest.MonkeyPatch, values: dict[str, str]) -> None:
         monkeypatch.setenv(name, value)
 
 
-def test_api_local_delega_ao_runtime_cnd_sem_cliente_aws(session: Mock) -> None:
-    local = _local_api_runtime()
-    with patch(
-        "central_api.composition.build_local_runtime", return_value=local,
-    ) as build_local:
-        runtime = build_runtime("local", _local_values(), session)
-
-    build_local.assert_called_once_with(
-        parse_profile(_local_values()), composition._utc_now,
-        BillingSettings.from_mapping(_local_values()),
-    )
-    for field in LOCAL_FIELDS:
-        assert getattr(runtime, field) is getattr(local, field)
-    assert runtime.services is None
-    session.client.assert_not_called()
-
-
 def test_api_aws_instala_runtime_completo_oidc_e_serving(session: Mock) -> None:
     runtime = build_runtime("aws", _aws_values(), session)
 
     assert isinstance(runtime.control_plane, DynamoDBControlPlane)
     assert isinstance(runtime.object_store, S3ObjectStore)
     assert isinstance(runtime.executor, StepFunctionsExecutor)
-    assert runtime.audit_sink is None
     assert isinstance(runtime.raw_ingestion, RawIngestionService)
     assert isinstance(runtime.source_catalog, SourceCatalog)
     assert isinstance(runtime.run_planning, RunPlanningService)
@@ -203,6 +174,10 @@ def test_api_aws_planeja_com_executor_e_politica_canonicos(session: Mock) -> Non
     )
 
 
+def test_noop_execution_started_nao_retorna_valor() -> None:
+    assert noop_execution_started(Mock(), Mock(), "ref", Mock()) is None
+
+
 def test_api_aws_encadeia_noop_quando_nao_injeta_callback(session: Mock) -> None:
     runtime = build_runtime("aws", _aws_values(), session)
 
@@ -217,13 +192,6 @@ def test_api_aws_manifesto_aceito_notifica_o_planejamento(session: Mock) -> None
         runtime.raw_ingestion._accepted_manifest(sentinel.record)
 
     accepted.assert_called_once_with(sentinel.record)
-
-
-def test_api_aws_falha_fechado_sem_oidc(session: Mock) -> None:
-    with pytest.raises(AwsRuntimeConfigurationError, match="auth_mode_must_be_oidc"):
-        build_runtime("aws", _aws_values() | {"AUTH_MODE": "local"}, session)
-
-    session.client.assert_not_called()
 
 
 def test_api_aws_falha_no_startup_com_state_machine_incompativel() -> None:
@@ -298,7 +266,7 @@ def test_api_aws_producao_sem_security_group_falha_antes_da_aws() -> None:
     step_functions.describe_state_machine.assert_not_called()
 
 
-@pytest.mark.parametrize("profile", ["", "gcp", "AWS"])
+@pytest.mark.parametrize("profile", ["", "gcp", "AWS", "local"])
 def test_api_perfil_desconhecido_falha_no_startup(session: Mock, profile: str) -> None:
     with pytest.raises(ValueError, match="profile=unknown"):
         build_runtime(profile, _aws_values(), session)
@@ -328,20 +296,18 @@ def test_builders_e_helpers_tem_corpo_menor_que_cinquenta_linhas() -> None:
         assert body_lines < 50, (name, body_lines)
 
 
-@pytest.mark.parametrize("profile", ["local", "aws"])
 def test_deps_instala_o_mesmo_runtime_consumido_por_billing(
-    profile: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    values = _aws_values() if profile == "aws" else _local_values()
-    _set_env(monkeypatch, values | {"DATA_DIR": str(tmp_path)})
-    expected = _aws_components() if profile == "aws" else Mock(spec=RuntimeComponents)
+    _set_env(monkeypatch, _aws_values())
+    expected = _aws_components()
     app = _make_app()
 
     with patch("central_api.deps.build_runtime", return_value=expected) as build:
         with TestClient(app):
             assert app.state.runtime is expected
 
-    build.assert_called_once_with(profile, os.environ, ANY)
+    build.assert_called_once_with("aws", os.environ, ANY)
 
 
 def test_deps_aws_instala_verificador_oidc_do_issuer_configurado(

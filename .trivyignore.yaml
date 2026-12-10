@@ -3,6 +3,14 @@ misconfigurations:
     statement: >-
       apps/web_dashboard/Dockerfile nginx runs as root; non-root nginx needs port
       >1024 rearchitecture, tracked as follow-up, review 2026-12-17
+  - id: DS-0031
+    paths:
+      - apps/central_api/Dockerfile
+    statement: >-
+      False positive on the production stage ENV: AWS_CONFIG_FILE points to the
+      image's public profile (/etc/cnesdata/aws-config, only credential_process) and
+      AWS_SHARED_CREDENTIALS_FILE is /dev/null; both block static credentials. Surfaced
+      when the local stage was removed and production became the final stage.
   - id: AWS-0132
     paths:
       - deploy/aws/raw/main.tf

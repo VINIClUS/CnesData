@@ -86,13 +86,12 @@ vi.mock("oidc-client-ts", async (importOriginal) => {
   };
 });
 
-export type Profile = "aws" | "generic" | "local";
+export type Profile = "aws" | "generic";
 export type Failure = "503" | "network" | "401";
 export type Seen = { path: string; bearer: string | null; tenant: string | null };
 export const ME = "/api/v1/dashboard/auth/me";
 export const MEMBERSHIPS = "/api/v1/dashboard/memberships";
 export const SERVING = "/api/v1/dashboard/serving/cnes/overview";
-export const LOCAL_ME = "/api/v1/auth/me";
 const ISSUER = "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_Example";
 const identities = {
   A1: { subject: "subject-A", issuer: ISSUER, email: "A@test", display_name: "A" },
@@ -140,7 +139,6 @@ function configure(profile: Profile) {
     env,
     parseEnv({
       VITE_RUNTIME_POLICY: profile === "aws" ? "production" : "generic",
-      VITE_AUTH_MODE: profile === "local" ? "local" : "oidc",
       VITE_API_BASE_URL: profile === "aws" ? "https://api.cnesdata.com.br/api/v1" : "/api/v1",
       VITE_OIDC_AUTHORITY: ISSUER,
       VITE_OIDC_CLIENT_ID: "dashboard",
@@ -182,10 +180,6 @@ function record(state: Network, request: Request) {
     bearer,
     tenant: request.headers.get("x-tenant-id"),
   });
-  if (state.profile === "local") {
-    expect(bearer).toBeNull();
-    return "A1";
-  }
   expect(bearer === "Bearer A1" || bearer === "Bearer B").toBe(true);
   return bearer!.slice(7);
 }
@@ -197,14 +191,6 @@ function identityResponse(state: Network, request: Request) {
     return state.hold.pending;
   }
   if (state.failure) return failureResponse(state.failure);
-  if (state.profile === "local") {
-    return HttpResponse.json({
-      user_id: "local-A",
-      email: "A@test",
-      tenant_id: "354130",
-      role: "gestor",
-    });
-  }
   return HttpResponse.json(identities[token]);
 }
 
@@ -234,7 +220,6 @@ function network(profile: Profile): Network {
   };
   server.use(
     http.get(`*${ME}`, ({ request }) => identityResponse(state, request)),
-    http.get(`*${LOCAL_ME}`, ({ request }) => identityResponse(state, request)),
     http.get(`*${MEMBERSHIPS}`, ({ request }) => membershipResponse(state, request)),
     http.get(`*${SERVING}`, ({ request }) => {
       const token = record(state, request);
@@ -260,9 +245,8 @@ export async function startSession(profile: Profile, probe: ReactNode) {
   await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent(/^authenticated$/));
   await waitFor(() => expect(screen.getByTestId("serving")).toHaveTextContent('"run_id":"A1:1:'));
   expect(screen.getByTestId("identity")).toHaveTextContent('"email":"A@test"');
-  expect(screen.getByTestId("credential")).toHaveTextContent(profile === "local" ? "null" : '"A1"');
-  if (profile === "local") expect(sdk.reads).toBe(0);
-  else expect(await getAccessToken()).toBe("A1");
+  expect(screen.getByTestId("credential")).toHaveTextContent('"A1"');
+  expect(await getAccessToken()).toBe("A1");
   return state;
 }
 

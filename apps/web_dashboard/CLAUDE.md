@@ -49,53 +49,53 @@ Persona secundária: técnico hospitalar redimindo `user_code` na rota
 
 **Env vars (`.env.local`, prefix `VITE_`):**
 
-| Var                      | Obrigatória | Descrição                                                    |
-| ------------------------ | ----------- | ------------------------------------------------------------ |
-| `VITE_API_BASE_URL`      | sim         | Default `/api/v1`                                            |
-| `VITE_OIDC_AUTHORITY`    | opcional    | URL do issuer (ex.: user pool Cognito)                       |
-| `VITE_OIDC_CLIENT_ID`    | opcional    | Default `cnesdata-dashboard`                                 |
-| `VITE_OIDC_REDIRECT_URI` | opcional    | Default `http://localhost:5173/auth/callback`                |
+| Var                      | Obrigatória | Descrição                                     |
+| ------------------------ | ----------- | --------------------------------------------- |
+| `VITE_API_BASE_URL`      | sim         | Default `/api/v1`                             |
+| `VITE_OIDC_AUTHORITY`    | opcional    | URL do issuer (ex.: user pool Cognito)        |
+| `VITE_OIDC_CLIENT_ID`    | opcional    | Default `cnesdata-dashboard`                  |
+| `VITE_OIDC_REDIRECT_URI` | opcional    | Default `http://localhost:5173/auth/callback` |
 
 Se `VITE_OIDC_AUTHORITY` estiver ausente o `oidc.ts` faz fail-soft (lazy
 manager) — SPA carrega mas login falha controladamente.
 
 ## Module Map
 
-| Path                            | Responsabilidade                                                                                                               |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `src/main.tsx`                  | render React root                                                                                                              |
-| `src/App.tsx`                   | providers (Theme + Query + Auth + Router)                                                                                      |
-| `src/routes/`                   | TanStack Router file-based                                                                                                     |
-| `src/routes/access-pending.tsx` | top-level (fora `_app` guard) — aviso de acesso pendente (sem membership)                                                      |
-| `src/routes/_app.overview.tsx`  | /overview KPIs do serving ativo (`useServingOverview`)                                                                         |
-| `src/api/client.ts`             | fetch wrapper, anexa Bearer + X-Tenant-Id                                                                                      |
-| `src/api/generated.ts`          | types gerados via openapi-typescript (gitignored)                                                                              |
-| `src/api/hooks/`                | TanStack Query hooks; `useTenants`: memberships (oidc) ou tenant do `/auth/me` (local)                                         |
-| `src/auth/oidc.ts`              | UserManager config (lazy)                                                                                                      |
-| `src/auth/AuthProvider.tsx`     | context user                                                                                                                   |
-| `src/theme/ThemeProvider.tsx`   | 3-state (light/dark/system) + localStorage + matchMedia (v1.1)                                                                 |
-| `src/theme/useTheme.ts`         | hook export                                                                                                                    |
-| `src/components/ui/`            | shadcn primitives                                                                                                              |
-| `src/components/layout/`        | Shell + Sidebar + ThemeToggle                                                                                                  |
-| `src/components/brand/`         | Logo / LogoMark (SVG inline)                                                                                                   |
-| `src/components/marketing/`     | Navbar, Footer, HeroSurface (dark forçado), CtaBand, FeatureItem, DashboardPreview estático                                    |
-| `src/components/landing/`       | LandingPage (`/`)                                                                                                              |
-| `src/components/pricing/`       | PricingPage (`/precos`) + PricingCard + FaqList                                                                                |
-| `src/components/resources/`     | ResourcesPage (`/recursos`) — blocos alternados + fluxo, visuais ilustrativos reaproveitando `preview/*`                        |
-| `src/components/about/`         | AboutPage (`/sobre`) — corpo editorial `max-w-[720px]`                                                                        |
-| `src/components/contact/`       | ContactPage (`/contato`) + LeadForm/useLeadForm/leadSchema; `contactInterest.ts` valida `?interesse`                          |
-| `src/components/login/`         | LoginPage + LoginForm (senha renderizada, nunca enviada)                                                                       |
-| `src/components/overview/`      | KpiCard + KpiGrid (v1.1)                                                                                                       |
-| `src/lib/env.ts`                | Zod-validated env                                                                                                              |
-| `src/lib/format.ts`             | BRL, datas pt-BR, lag                                                                                                          |
-| `src/i18n/pt-BR.ts`             | strings do painel; `marketing.ts`, `landing.ts`, `pricing.ts`, `login.ts` para páginas públicas                                |
-| `tests/unit/`                   | Vitest                                                                                                                         |
-| `tests/e2e/`                    | Playwright                                                                                                                     |
-| `tests/mocks/`                  | msw setup                                                                                                                      |
-| `eslint.config.js`              | ESLint flat config (typescript-eslint, react-hooks, react-refresh, jsx-a11y, import-x; eslint-config-prettier last)            |
-| `.prettierrc`                   | Prettier 3 config + tailwindcss plugin (`endOfLine: auto` for cross-OS)                                                        |
-| `.prettierignore`               | mirror of common ignores                                                                                                       |
-| `.oxlintrc.json`                | OxLint pre-commit config (correctness=error, suspicious=warn)                                                                  |
+| Path                            | Responsabilidade                                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `src/main.tsx`                  | render React root                                                                                                   |
+| `src/App.tsx`                   | providers (Theme + Query + Auth + Router)                                                                           |
+| `src/routes/`                   | TanStack Router file-based                                                                                          |
+| `src/routes/access-pending.tsx` | top-level (fora `_app` guard) — aviso de acesso pendente (sem membership)                                           |
+| `src/routes/_app.overview.tsx`  | /overview KPIs do serving ativo (`useServingOverview`)                                                              |
+| `src/api/client.ts`             | fetch wrapper, anexa Bearer + X-Tenant-Id                                                                           |
+| `src/api/generated.ts`          | types gerados via openapi-typescript (gitignored)                                                                   |
+| `src/api/hooks/`                | TanStack Query hooks; `useTenants`: memberships do OIDC                                                             |
+| `src/auth/oidc.ts`              | UserManager config (lazy)                                                                                           |
+| `src/auth/AuthProvider.tsx`     | context user                                                                                                        |
+| `src/theme/ThemeProvider.tsx`   | 3-state (light/dark/system) + localStorage + matchMedia (v1.1)                                                      |
+| `src/theme/useTheme.ts`         | hook export                                                                                                         |
+| `src/components/ui/`            | shadcn primitives                                                                                                   |
+| `src/components/layout/`        | Shell + Sidebar + ThemeToggle                                                                                       |
+| `src/components/brand/`         | Logo / LogoMark (SVG inline)                                                                                        |
+| `src/components/marketing/`     | Navbar, Footer, HeroSurface (dark forçado), CtaBand, FeatureItem, DashboardPreview estático                         |
+| `src/components/landing/`       | LandingPage (`/`)                                                                                                   |
+| `src/components/pricing/`       | PricingPage (`/precos`) + PricingCard + FaqList                                                                     |
+| `src/components/resources/`     | ResourcesPage (`/recursos`) — blocos alternados + fluxo, visuais ilustrativos reaproveitando `preview/*`            |
+| `src/components/about/`         | AboutPage (`/sobre`) — corpo editorial `max-w-[720px]`                                                              |
+| `src/components/contact/`       | ContactPage (`/contato`) + LeadForm/useLeadForm/leadSchema; `contactInterest.ts` valida `?interesse`                |
+| `src/components/login/`         | LoginPage + LoginForm (senha renderizada, nunca enviada)                                                            |
+| `src/components/overview/`      | KpiCard + KpiGrid (v1.1)                                                                                            |
+| `src/lib/env.ts`                | Zod-validated env                                                                                                   |
+| `src/lib/format.ts`             | BRL, datas pt-BR, lag                                                                                               |
+| `src/i18n/pt-BR.ts`             | strings do painel; `marketing.ts`, `landing.ts`, `pricing.ts`, `login.ts` para páginas públicas                     |
+| `tests/unit/`                   | Vitest                                                                                                              |
+| `tests/e2e/`                    | Playwright                                                                                                          |
+| `tests/mocks/`                  | msw setup                                                                                                           |
+| `eslint.config.js`              | ESLint flat config (typescript-eslint, react-hooks, react-refresh, jsx-a11y, import-x; eslint-config-prettier last) |
+| `.prettierrc`                   | Prettier 3 config + tailwindcss plugin (`endOfLine: auto` for cross-OS)                                             |
+| `.prettierignore`               | mirror of common ignores                                                                                            |
+| `.oxlintrc.json`                | OxLint pre-commit config (correctness=error, suspicious=warn)                                                       |
 
 ## Commands
 
@@ -135,7 +135,7 @@ bun run typecheck
 - **`prettier-plugin-tailwindcss`** auto-sorts Tailwind classes; idempotent.
 - **`endOfLine: "auto"`** in `.prettierrc` lets Windows + Linux both pass
   format:check despite different line endings (CRLF vs LF).
-- **IdP:** Cognito (OIDC) no perfil aws; login local (cookie HttpOnly) no perfil local. Sem
+- **IdP:** Cognito (OIDC). Sem
   Keycloak nem seed de realm.
 - **Acesso só por membership:** não há pedido de acesso no SPA; a concessão está em
   `docs/runbooks/dashboard-membership-grant.md`.

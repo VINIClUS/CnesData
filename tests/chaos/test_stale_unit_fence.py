@@ -58,9 +58,21 @@ class _FakeObjectStore:
         raise RuntimeError("promote_forbidden")
 
 
+@pytest.fixture
+def clock() -> _MutableClock:
+    return _MutableClock(_NOW)
+
+
+@pytest.fixture
+def adapter(clock: _MutableClock):
+    from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
+
+    with open_dynamodb_plane(clock.now) as control_plane:
+        yield control_plane
+
+
 @pytest.mark.chaos
-@pytest.mark.local_profile
-def test_worker_atrasado_nao_sobrescreve_output_apos_supersede(tmp_path):
+def test_worker_atrasado_nao_sobrescreve_output_apos_supersede(adapter, clock):
     """Invariant: a stale worker whose dispatch is superseded mid-flight never
     commits into RunUnit.output_manifests — its writes stay confined to tmp/."""
     try:
@@ -74,14 +86,10 @@ def test_worker_atrasado_nao_sobrescreve_output_apos_supersede(tmp_path):
         from cnes_domain.control_plane.entities import ManifestRef, Run, RunDependency, RunUnit
         from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
         from cnes_domain.control_plane.errors import FenceRejected, LeaseLost
-        from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
         from data_processor.orchestration.unit_worker import UnitWorker, UnitWorkerDependencies
     except ImportError:
         pytest.skip("control plane / orchestration modules not available")
 
-    clock = _MutableClock(_NOW)
-    adapter = SQLiteControlPlane(tmp_path / "cp.db", clock.now)
-    adapter.initialize()
     adapter.put_run(Run(
         tenant_id=_TENANT, run_id=_RUN_ID, competencia="2026-01", dataset_name="gold",
         state=RunState.PROCESSING,

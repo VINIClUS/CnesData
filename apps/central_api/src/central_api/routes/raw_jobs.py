@@ -97,7 +97,7 @@ def _utc_now() -> datetime:
 
 
 def get_edge_identity() -> EdgeIdentity:
-    """Falha fechado; fora do profile local o lifespan sobrescreve com edge_identity_from_cert."""
+    """Falha fechado; o lifespan aws sobrescreve com edge_identity_from_cert."""
 
     raise HTTPException(status_code=401, detail="mtls_required")
 

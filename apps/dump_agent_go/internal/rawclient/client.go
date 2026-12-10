@@ -33,31 +33,11 @@ type Client struct {
 	http    *http.Client
 }
 
-type tokenTransport struct {
-	base  http.RoundTripper
-	token string
-	agent string
-}
-
-func (t tokenTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	copy := req.Clone(req.Context())
-	if t.token != "" {
-		copy.Header.Set("X-Raw-Token", t.token)
-		copy.Header.Set("X-Raw-Agent-Id", t.agent)
-	}
-	return t.base.RoundTrip(copy)
-}
-
-func New(baseURL string, httpClient *http.Client, localToken, localAgent string) *Client {
+func New(baseURL string, httpClient *http.Client) *Client {
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
 	copy := *httpClient
-	transport := copy.Transport
-	if transport == nil {
-		transport = http.DefaultTransport
-	}
-	copy.Transport = tokenTransport{transport, localToken, localAgent}
 	return &Client{baseURL: strings.TrimRight(baseURL, "/"), http: &copy}
 }
 

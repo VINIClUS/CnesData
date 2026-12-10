@@ -37,7 +37,7 @@ from tests.integration.billing._enforcement_stack import DYNAMO_STRIPE
 from tests.integration.billing._execution_stack import Case
 
 DYNAMO_SHADOW = Case(
-    "dynamodb-shadow", dynamo=True, stripe=True, enforcement=BillingEnforcementMode.SHADOW,
+    "dynamodb-shadow", stripe=True, enforcement=BillingEnforcementMode.SHADOW,
 )
 REVOKED = replace(default_snapshot(), subscription_status=SubscriptionStatus.ADMIN_REVOKED)
 

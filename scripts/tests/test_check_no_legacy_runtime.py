@@ -175,7 +175,7 @@ def test_main_sai_0_sem_achados(tmp_path: Path, capsys: pytest.CaptureFixture[st
 
 @pytest.mark.parametrize("rel", [
     "README.md", "CLAUDE.md", "apps/central_api/CLAUDE.md", "docs/architecture.md",
-    "docs/runbooks/local-profile.md",
+    "docs/runbooks/operacao-geral.md",
 ])
 def test_escopo_sem_docs_ignora_docs_operacionais(tmp_path: Path, rel: str) -> None:
     _write(tmp_path, rel, "Sobe o MinIO com DB_URL.\n")
@@ -240,7 +240,7 @@ def test_placeholder_de_producao_libera_a_url_postgresql(tmp_path: Path) -> None
 
 
 @pytest.mark.parametrize("rel", [
-    "apps/dump_agent_go/scripts/ci/raw_local_smoke.ps1",
+    "apps/dump_agent_go/scripts/ci/raw_smoke.ps1",
     "apps/web_dashboard/scripts/smoke.sh",
 ])
 def test_scripts_de_app_entram_no_escopo(tmp_path: Path, rel: str) -> None:

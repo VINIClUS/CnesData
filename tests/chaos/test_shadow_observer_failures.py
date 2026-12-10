@@ -38,7 +38,7 @@ from tests.integration.billing._execution_stack import Case
 pytestmark = [pytest.mark.chaos]
 
 DYNAMO_SHADOW = Case(
-    "dynamodb-shadow", dynamo=True, stripe=True, enforcement=BillingEnforcementMode.SHADOW,
+    "dynamodb-shadow", stripe=True, enforcement=BillingEnforcementMode.SHADOW,
 )
 REVOKED = replace(default_snapshot(), subscription_status=SubscriptionStatus.ADMIN_REVOKED)
 

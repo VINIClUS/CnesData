@@ -48,7 +48,7 @@ def test_outro_conflito_do_bind_nao_e_suprimido_apos_publicar(race: _Race) -> No
 
     race.inside_start(bound_elsewhere)
 
-    with pytest.raises(Conflict, match="dispatch_bind_conflict"):
+    with pytest.raises(Conflict, match="dispatch_binding_conflict"):
         race.coordinator().resume(_TENANT, _RUN_ID)
 
     assert race.run().state is RunState.PUBLISHED
@@ -99,8 +99,10 @@ def test_bind_conflict_claim_generation_divergente_preserva_row_sem_cancelar(
     )
     race.inside_start(bound_elsewhere)
 
-    with pytest.raises(Conflict, match="dispatch_bind_conflict"):
+    with pytest.raises(Conflict, match="dispatch_binding_conflict"):
         coordinator.resume(_TENANT, _RUN_ID)
+
+    monkeypatch.undo()
 
     assert _permit(gate) is not None
     assert _stored_dispatch(race.adapter).execution_ref == "exec-concorrente"

@@ -1,9 +1,8 @@
-"""Regressões compartilhadas de cursor/CAS com SQLite e DynamoDB reais."""
+"""Regressões de cursor/CAS da outbox com DynamoDB (moto)."""
 
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
-from pathlib import Path
 from threading import Barrier
 from typing import Any
 
@@ -14,7 +13,6 @@ from cnes_domain.billing.models import BillingAuditEvent
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
 from cnes_infra.billing.audit_outbox import DynamoBillingAudit
-from cnes_infra.billing.dynamodb_items import audit_outbox_event
 from packages.cnes_infra.tests.contracts.clock import _NOW
 from packages.cnes_infra.tests.control_plane.outbox_cursor_support import (
     OutboxHarness,
@@ -22,15 +20,13 @@ from packages.cnes_infra.tests.control_plane.outbox_cursor_support import (
 )
 
 
-@pytest.fixture(params=["sqlite", "dynamodb"])
-def harness(
-    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[OutboxHarness]:
+@pytest.fixture
+def harness(monkeypatch: pytest.MonkeyPatch) -> Iterator[OutboxHarness]:
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
     monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
     with mock_aws():
-        yield OutboxHarness(request.param, tmp_path)
+        yield OutboxHarness()
 
 
 def _billing(harness: OutboxHarness, index: int) -> None:
@@ -39,10 +35,7 @@ def _billing(harness: OutboxHarness, index: int) -> None:
         aggregate_id="ba_01", actor_id="stripe", reason_code="webhook_projection",
         occurred_at=_NOW + timedelta(seconds=index), attributes={"entitlement_version": 1},
     )
-    if harness.backend == "dynamodb":
-        DynamoBillingAudit(harness.client, "cnesdata-control-plane").append(audit)
-    else:
-        harness.put(audit_outbox_event(audit))
+    DynamoBillingAudit(harness.client, "cnesdata-control-plane").append(audit)
 
 
 def test_cem_falhas_transitorias_de_billing_nao_impedem_segunda_pagina(
@@ -69,7 +62,7 @@ def test_billing_valido_e_entregue_pelo_sink_real(harness: OutboxHarness) -> Non
     _billing(harness, 0)
     result = dispatch_once(harness.adapter, harness.sink(), _NOW)
     assert result == DispatchResult(1, 0)
-    [record] = harness.local_records()
+    [record] = harness.sink_records()
     assert (record.tenant_id, record.event_id, record.event_type) == (
         "_billing", "billing:000", "entitlement.changed"
     )
@@ -120,7 +113,7 @@ def test_cursor_da_volta_repete_poison_e_entrega_novo_evento_atras(
     for _ in range(4):
         dispatch_once(harness.adapter, sink, _NOW, 1)
     assert harness.stored("poison").delivered_at == _NOW
-    assert sorted(record.event_id for record in harness.local_records()) == [
+    assert sorted(record.event_id for record in harness.sink_records()) == [
         "good", "new-behind", "poison"
     ]
 
@@ -246,7 +239,7 @@ def test_revalida_segundo_candidato_imediatamente_antes_do_append(
 
     sink.before = alterar_segundo
     dispatch_once(harness.adapter, sink, _NOW, 2)
-    assert [record.event_id for record in harness.local_records()] == ["first"]
+    assert [record.event_id for record in harness.sink_records()] == ["first"]
     assert [event.event_id for event in sink.attempts] == ["first"]
 
 
@@ -269,16 +262,16 @@ def test_crash_apos_append_reinicia_com_replay_canonico_idempotente(
     original = evento("first")
     harness.put(original)
     sink = harness.sink()
-    harness.fail_marker_once(monkeypatch, _ProcessCrash("process=terminated"))
+    harness.fail_marker_once(_ProcessCrash("process=terminated"))
     with pytest.raises(_ProcessCrash):
         dispatch_once(harness.adapter, sink, _NOW, 1)
     assert harness.stored("first") == original
-    assert harness.local_records() == [original]
+    assert harness.sink_records() == [original]
     restarted = harness.restart()
     for _ in range(3):
         dispatch_once(restarted, sink, _NOW, 1)
     assert harness.stored("first").delivered_at == _NOW
-    assert harness.local_records() == [original]
+    assert harness.sink_records() == [original]
     assert sink.attempts == [original, original]
 
 
@@ -288,7 +281,7 @@ def test_falha_no_marcador_avanca_pagina_e_repete_append_apos_volta(
     harness.put(evento("first"))
     harness.put(evento("second", 1))
     sink = harness.sink()
-    harness.fail_marker_once(monkeypatch, OSError("marker=unavailable"))
+    harness.fail_marker_once(OSError("marker=unavailable"))
     assert dispatch_once(harness.adapter, sink, _NOW, 1) == DispatchResult(0, 1)
     assert harness.stored("first").delivered_at is None
     assert dispatch_once(harness.adapter, sink, _NOW, 1) == DispatchResult(1, 0)
@@ -296,7 +289,7 @@ def test_falha_no_marcador_avanca_pagina_e_repete_append_apos_volta(
     for _ in range(4):
         dispatch_once(harness.adapter, sink, _NOW, 1)
     assert harness.stored("first").delivered_at == _NOW
-    assert sorted(record.event_id for record in harness.local_records()) == ["first", "second"]
+    assert sorted(record.event_id for record in harness.sink_records()) == ["first", "second"]
 
 
 def test_dispatch_perde_cas_e_retoma_cursor_vencedor_na_proxima_chamada(
@@ -317,4 +310,4 @@ def test_dispatch_perde_cas_e_retoma_cursor_vencedor_na_proxima_chamada(
     assert contender.read_outbox_page(None, 1).expected == page.next_cursor
     assert harness.stored("second").delivered_at is None
     assert dispatch_once(harness.adapter, sink, _NOW, 1) == DispatchResult(1, 0)
-    assert [record.event_id for record in harness.local_records()] == ["first", "second"]
+    assert [record.event_id for record in harness.sink_records()] == ["first", "second"]

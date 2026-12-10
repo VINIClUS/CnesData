@@ -20,23 +20,23 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 - `POST /api/v1/admin/raw-jobs/enqueue` — cria até dez jobs raw idempotentes por competência
 - `GET /api/v1/agents/whoami` — identidade do cert mTLS (`require_agent_cert`); smoke do `register`
 - AuthMiddleware (OIDC, só `PROFILE=aws`) — Bearer + `X-Tenant-Id` em /api/v1/dashboard/*
-- `/api/v1/dashboard/auth/me` (OIDC) e `/memberships`; no perfil local, `GET /api/v1/auth/me`
+- `/api/v1/dashboard/auth/me` (OIDC) e `/memberships`
 - `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` — única leitura de produto: só o
   pointer `current`; dataset fora de `build_source_catalog()` → 404 `dataset_unknown`; conteúdo
   ativo ausente → 503 `active_serving_unavailable`, sem fallback a versão anterior.
   `PROFILE=aws`: 200 `{url, version_id, expires_in}` com `Cache-Control: private, no-store`, sem
   `Location`; URL assinada e object key nunca em log nem `repr` (`ServingEnvelope`,
   `SignedServingGrant`)
-- `POST /api/v1/activate/confirm` — RFC 8628; `get_activation_gate` por perfil (OIDC +
-  `MembershipAuthorizer` em aws, cookie local do tenant), 10/min, log `activation_confirmed`;
+- `POST /api/v1/activate/confirm` — RFC 8628; `get_activation_gate` (OIDC +
+  `MembershipAuthorizer`), 10/min, log `activation_confirmed`;
   device codes e access tokens vivem em memória do processo
 - /oauth/device_authorization, /oauth/token — device flow, na raiz (o `dumpagent register` fixa
   esses paths)
 - /provision/cert, /provision/cert/rotate — cert enrollment + rotation (`agent_runtime.py`: registro
-  de certificados e refresh SQLite/DynamoDB; sem CA → 503 `cert_authority_unavailable`)
+  de certificados e refresh DynamoDB; sem CA → 503 `cert_authority_unavailable`)
 
 - `/api/v1/billing/{accounts,accounts/{id}/transfer,checkout,portal,status}` + `POST
-  /api/v1/billing/webhooks/stripe` — montados sempre. `PROFILE=local|aws` com `disabled`:
+  /api/v1/billing/webhooks/stripe` — montados sempre. `disabled`:
   404 `billing_disabled` (status responde `disabled`; webhook 404 sem ler o body). `stripe`
   (só aws): `billing_deps.install_billing` sobrescreve as dependências dos routers (principal
   OIDC + `MembershipAuthorizer`); segredos só no `StripeClient`/verificador.
@@ -53,7 +53,7 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
   usuário sem link (capacidade semeada zerada) → checkout → `POST /accounts/{id}/tenants`
   como dono. Com `X-Tenant-Id`, exige `gestor` e vincula o tenant.
 - `POST /api/v1/public/leads` — captação pública do formulário de contato (sem auth).
-  Persiste via `PublicLeadStore` (SQLite local, DynamoDB `PUBLIC_LEADS` aws), `202`,
+  Persiste via `PublicLeadStore` (DynamoDB `PUBLIC_LEADS`), `202`,
   `422` payload inválido, `429` + `Retry-After` acima de `LEADS_RATE_LIMIT` (slowapi, chave =
   `client_ip()` em `ratelimit.py`: só confia em `X-Forwarded-For` quando o peer do socket
   está em `TRUSTED_PROXY_CIDRS`; caso contrário usa sempre o IP do socket — ver Gotchas),
@@ -64,7 +64,7 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
   `AWS_PRODUCTION_POLICY=true` vale a política exata (origem `https://cnesdata.com.br`,
   GET/POST, `Authorization`/`Content-Type`/`X-Tenant-Id`, sem credentials, `max_age=600`,
   ignora `CORS_ALLOWED_ORIGINS`); flag inválida sob `PROFILE=aws` falha no boot. Fora disso,
-  a lista acima com credentials (cookie HttpOnly do perfil local).
+  a lista acima com credentials.
 
 ## Objectives
 
@@ -87,13 +87,13 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 ## Requirements
 
 **Runtime deps (apps/central_api/pyproject.toml):** `fastapi`, `uvicorn`,
-`cnes_domain`, `cnes_infra` (adapters local/aws, `auth`, `billing`, `telemetry`).
+`cnes_domain`, `cnes_infra` (adapters aws, `auth`, `billing`, `telemetry`).
 
 **Env vars:**
 
 | Var | Obrigatória | Descrição |
 |---|---|---|
-| `PROFILE` | sim | `local` ou `aws`; outro valor falha no boot com `profile_required` |
+| `PROFILE` | sim | `aws`; outro valor falha no boot com `profile_required` |
 | `/run/config/config.json` | não (host gate) | Objeto JSON de strings aplicado ao env antes do `.env` (`cnes_infra.config.carregar_config_json`); recusa conflito com o env e chaves de credencial/endpoint (inclusive `AWS_CONFIG_FILE`/`AWS_SHARED_CREDENTIALS_FILE`) |
 | `AWS_CONFIG_FILE` | sim (target `production`) | `/etc/cnesdata/aws-config` da imagem (0444): `[default]` só com `credential_process = /usr/bin/timeout 5 /usr/local/bin/cnesdata-aws-credentials /run/credentials/aws-credentials.json`. O leitor (`docker/aws_credentials.py`, stdlib, `-IS`) valida o JSON v1 que o host publica (Roles Anywhere no host) e falha fechado com `credentials_json=<código> path=`; o botocore renova na janela advisory sem restart. O compose do host não tem `environment` (bind de diretório `:ro` em `/run/credentials`) |
 | `AWS_SHARED_CREDENTIALS_FILE`, `AWS_EC2_METADATA_DISABLED` | sim (target `production`) | `/dev/null` e `true`, da imagem. O `production-entrypoint` exige os cinco settings (com `PROFILE=aws` e `AWS_PRODUCTION_POLICY=true`), sai com 2 e `key=value` para chave estática, perfil, web identity, provider de container, `AWS_CREDENTIAL_FILE` ou `BOTO_CONFIG`, e roda o leitor como preflight (stdout descartado) antes do `exec` do uvicorn |
@@ -102,39 +102,29 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | opcional | Tracing (se OTel SDK instalado) |
 | `BILLING_MODE` | não | `disabled` (default) \| `stripe` (só `PROFILE=aws`); demais `BILLING_*`/`STRIPE_*`: `.env.example` |
 | `ADMIN_TOKEN` | opcional | `X-Admin-Token` das rotas admin (`deps.require_admin_token`); vazio = 503 `admin_disabled` |
-| `RAW_LOCAL_TOKEN` | sim (profile local raw) | Token próprio do agente para `/api/v1/edge/*` |
 | `RAW_BACKEND`, `RAW_AWS_*` | proibidas | Sob `PROFILE=aws` falham no boot (`raw_backend=forbidden`) |
 | `AUTH_CA_CERT_PATH`, `AUTH_CA_KEY_PATH` | não | PEM da CA raiz; ausentes → provisionamento 503 |
 | `AUTH_DEVICE_VERIFICATION_URI` | sim (no boot) | Public URL of dashboard /activate page |
 | `AUTH_DEVICE_CODE_TTL` | não | seconds; device_code TTL (default 600) |
 | `AUTH_ACCESS_TOKEN_TTL` | não | seconds; access_token TTL (default 300) |
 | `AUTH_CERT_TTL_DAYS` | não | leaf cert validity (default 90) |
-| `TRUST_X_FORWARDED_PROTO` | não | `true` atrás de proxy TLS-terminating confiável; default `false` |
 | `TRUSTED_PROXY_CIDRS` | não | CIDRs separados por vírgula confiáveis para `X-Forwarded-For` no rate limiter; default vazio = nunca confia em XFF |
-
-**Local run:**
-```bash
-PROFILE=local TENANT_ID=354130 DATA_DIR=./data \
-  uv run uvicorn central_api.app:create_app --factory --reload
-```
 
 ## Module Map
 
 | Arquivo | Responsabilidade |
 |---|---|
 | `src/central_api/app.py` | `create_app()` factory — FastAPI + lifespan + middleware + routers |
-| `src/central_api/deps.py` | `lifespan` (perfis local/aws), overrides de edge, serving e ativação |
+| `src/central_api/deps.py` | `lifespan` (perfil aws), overrides de edge, serving e ativação |
 | `src/central_api/agent_runtime.py`, `activation.py` | Stores de agente/leads por perfil; gate de ativação |
 | `src/central_api/middleware.py` | `AuthMiddleware` (OIDC + gate de tenant) |
 | `src/central_api/routes/health.py` | `/api/v1/system/health` — sem banco |
 | `src/central_api/routes/dashboard.py` | `/api/v1/dashboard/auth/me`, `/memberships` |
-| `src/central_api/routes/serving.py` | `/api/v1/dashboard/serving/{dataset}/{doc}` — leitura pointer-only (stream local ou envelope 200 aws) |
+| `src/central_api/routes/serving.py` | `/api/v1/dashboard/serving/{dataset}/{doc}` — leitura pointer-only (envelope 200 com URL assinada) |
 | `src/central_api/routes/oauth.py` | device flow na raiz + `activation_router` em `/api/v1` |
 | `src/central_api/routes/provision.py` | cert enrollment |
 | `src/central_api/routes/provision_rotate.py` | cert rotation |
 | `src/central_api/routes/billing*.py`, `stripe_webhook.py` | Billing Owner API + webhook Stripe (BIL-020/021); composição em `billing_deps.install_billing` |
-| `src/central_api/bootstrap.py` | `python -m central_api.bootstrap` — primeiro usuário do profile local |
-| `src/central_api/local_backup.py` | `python -m central_api.local_backup {create,restore}` — backup/restore do profile local |
 
 ## Gotchas
 

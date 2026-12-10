@@ -137,8 +137,8 @@ def _project(path: str) -> dict[str, Any]:
     return load_toml((_ROOT / path).read_text(encoding="utf-8"))["project"]
 
 
-_RUNTIME_STAGE_HEADERS = ["python:3.13-slim AS production", "python:3.13-slim"]
-_RUNTIME_FROM_LINES = ["FROM python:3.13-slim AS production\n", "FROM python:3.13-slim\n"]
+_RUNTIME_STAGE_HEADERS = ["python:3.13-slim AS production"]
+_RUNTIME_FROM_LINES = ["FROM python:3.13-slim AS production\n"]
 _RUNTIME_BUILDER_COPIES = (
     (
         "copy",
@@ -246,7 +246,6 @@ def test_contrato_resync_define_estado_duravel_e_replay_rejeitado():
     assert plan.count("query_raw_manifest_by_id") >= 2
     assert "git add apps/central_api/src/central_api/services \\" in plan
     assert "packages/cnes_infra/src/cnes_infra/control_plane" in plan
-    assert "packages/cnes_infra/src/cnes_infra/control_plane/sqlite_adapter.py" in plan
     assert "packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_adapter.py" in plan
 
 
@@ -279,7 +278,7 @@ def test_imagem_runtime_importa_dbc_sem_cargo():
     _assert_toolchain_isolated(dockerfile)
 
 
-@pytest.mark.parametrize("header", _RUNTIME_FROM_LINES, ids=["production", "final"])
+@pytest.mark.parametrize("header", _RUNTIME_FROM_LINES, ids=["production"])
 @pytest.mark.parametrize(
     "instruction",
     [
@@ -299,7 +298,7 @@ def test_imagem_runtime_rejeita_copy_amplo_e_toolchain_em_cada_estagio(
     _assert_toolchain_isolation_fails(dockerfile.replace(header, f"{header}{instruction}\n", 1))
 
 
-@pytest.mark.parametrize("header", _RUNTIME_FROM_LINES, ids=["production", "final"])
+@pytest.mark.parametrize("header", _RUNTIME_FROM_LINES, ids=["production"])
 def test_imagem_runtime_rejeita_base_com_toolchain_em_cada_estagio(header: str):
     dockerfile = (_ROOT / "apps" / "central_api" / "Dockerfile").read_text(encoding="utf-8")
 

@@ -14,10 +14,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestClaimUsaTokenLocalERetornaAgenteDoServidor(t *testing.T) {
+func TestClaimRetornaAgenteDoServidor(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "raw-secret", r.Header.Get("X-Raw-Token"))
-		require.Equal(t, "machine-1", r.Header.Get("X-Raw-Agent-Id"))
+		require.Empty(t, r.Header.Get("X-Raw-Token"))
+		require.Empty(t, r.Header.Get("X-Raw-Agent-Id"))
 		_, _ = w.Write([]byte(`{"job_id":"job-1","agent_id":"registered-agent",` +
 			`"source_type":"SIHD","file_subtype":"SIHD_INTERNACAO",` +
 			`"competencia":"2026-09","requested_snapshot_mode":"FULL",` +
@@ -25,7 +25,7 @@ func TestClaimUsaTokenLocalERetornaAgenteDoServidor(t *testing.T) {
 			`"raw_upload_path":"/api/v1/edge/jobs/job-1/raw-object"}`))
 	}))
 	defer srv.Close()
-	client := New(srv.URL, srv.Client(), "raw-secret", "machine-1")
+	client := New(srv.URL, srv.Client())
 
 	claim, err := client.Next(context.Background())
 
@@ -51,7 +51,7 @@ func TestClaimDistingueFilaVaziaErroHTTPERespostaInvalida(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			}))
 			defer srv.Close()
-			claim, err := New(srv.URL, srv.Client(), "", "").Next(context.Background())
+			claim, err := New(srv.URL, srv.Client()).Next(context.Background())
 			require.Nil(t, claim)
 			if tc.want == "" {
 				require.NoError(t, err)
@@ -74,7 +74,7 @@ func TestHeartbeatEnviaFenceERetornaNovaLease(t *testing.T) {
 			"job_id": "job-1", "fencing_token": 7, "lease_until": until})
 	}))
 	defer srv.Close()
-	client := New(srv.URL, srv.Client(), "", "")
+	client := New(srv.URL, srv.Client())
 
 	got, err := client.Heartbeat(context.Background(), "job-1", 7)
 	require.NoError(t, err)
@@ -103,7 +103,7 @@ func TestHeartbeatClassificaPerdaDeLease(t *testing.T) {
 				_ = json.NewEncoder(w).Encode(map[string]string{"detail": tc.detail})
 			}))
 			defer srv.Close()
-			_, err := New(srv.URL, srv.Client(), "", "").Heartbeat(context.Background(), "job-1", 7)
+			_, err := New(srv.URL, srv.Client()).Heartbeat(context.Background(), "job-1", 7)
 			require.ErrorContains(t, err, fmt.Sprintf("raw_heartbeat_status=%d", tc.status))
 			var lost interface{ LeaseLost() bool }
 			require.True(t, errors.As(err, &lost))
@@ -125,7 +125,7 @@ func TestManifestRecebeHashEInstrucaoDeRessincronizacao(t *testing.T) {
 			`"reason":"fallback","detail":"lease_lost"}`))
 	}))
 	defer srv.Close()
-	client := New(srv.URL, srv.Client(), "", "")
+	client := New(srv.URL, srv.Client())
 
 	response, err := client.SendRawManifest(context.Background(), queue.Envelope{
 		JobID: "job-1", FencingToken: 7, ManifestJSON: []byte(`{"files":[]}`),
@@ -139,7 +139,7 @@ func TestManifestRecebeHashEInstrucaoDeRessincronizacao(t *testing.T) {
 }
 
 func TestUploadURLRejeitaDestinoForaDaAPI(t *testing.T) {
-	client := New("https://api.example", nil, "", "")
+	client := New("https://api.example", nil)
 	for _, path := range []string{"https://attacker.example/x", "/external/object", "%"} {
 		_, err := client.UploadURL(path)
 		require.ErrorContains(t, err, "raw_upload_path=invalid")
@@ -153,7 +153,7 @@ func TestHeartbeatPropagaErroDeTransporteERespostaInvalida(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("not-json"))
 	}))
-	client := New(srv.URL, srv.Client(), "", "")
+	client := New(srv.URL, srv.Client())
 	_, err := client.Heartbeat(context.Background(), "job-1", 7)
 	require.Error(t, err)
 	srv.Close()

@@ -1,9 +1,8 @@
-"""Matriz de billing da composição da central_api: perfil x modo."""
+"""Matriz de billing da composição aws da central_api por modo."""
 from __future__ import annotations
 
 from pathlib import Path
-from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 from unittest.mock import Mock
 
 import pytest
@@ -12,17 +11,11 @@ from central_api.composition import build_runtime, noop_execution_started
 from central_api.services.run_authorization import RunAuthorizationService
 from cnes_domain.billing import (
     BillingConcurrencyPolicy,
-    BillingExecutionStarted,
-    RunExecutionPermit,
 )
 from cnes_domain.profiles import BillingMode
 from cnes_infra.aws import AwsRuntimeSettings
 from cnes_infra.billing import BillingConfigurationError
-from cnes_infra.billing.wiring import ChainedExecutionStarted
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-
-if TYPE_CHECKING:
-    from cnes_domain.control_plane.entities import Run, RunDispatch
 
 STATE_MACHINE_ARN = "arn:aws:states:us-east-1:000000000000:stateMachine:cnesdata-test"
 STATE_MACHINE_FIXTURE = (
@@ -66,56 +59,6 @@ def session() -> Mock:
     fake = Mock(name="session")
     fake.client.side_effect = lambda service, **_: clients[service]
     return fake
-
-
-def _local_values(tmp_path: Path) -> dict[str, str]:
-    return {"PROFILE": "local", "TENANT_ID": "354130", "DATA_DIR": str(tmp_path)}
-
-
-def _run_and_dispatch() -> tuple[SimpleNamespace, SimpleNamespace]:
-    run = SimpleNamespace(tenant_id="354130", run_id="run-01")
-    dispatch = SimpleNamespace(
-        tenant_id="354130", run_id="run-01", wave_id="1" * 16, dispatch_id="2" * 16,
-        generation=1,
-    )
-    return run, dispatch
-
-
-def test_local_disabled_usa_callbacks_de_billing_encadeados_ao_noop(tmp_path: Path) -> None:
-    runtime = build_runtime("local", _local_values(tmp_path), Mock())
-
-    callbacks = runtime.run_planning._execution.callbacks
-    assert isinstance(callbacks.policy, BillingConcurrencyPolicy)
-    assert isinstance(callbacks.started, ChainedExecutionStarted)
-    assert isinstance(callbacks.started.billing, BillingExecutionStarted)
-    assert callbacks.started.downstream is noop_execution_started
-
-
-def test_local_disabled_emite_permit_com_contexto_de_binding(tmp_path: Path) -> None:
-    runtime = build_runtime("local", _local_values(tmp_path), Mock())
-    run, dispatch = _run_and_dispatch()
-
-    permit = runtime.run_planning._execution.callbacks.policy(
-        cast("Run", run), cast("RunDispatch", dispatch), 3
-    )
-
-    assert permit.max_concurrency == 3
-    assert isinstance(permit.binding_context, RunExecutionPermit)
-
-
-def test_local_disabled_compoe_autorizacao_de_run(tmp_path: Path) -> None:
-    runtime = build_runtime("local", _local_values(tmp_path), Mock())
-
-    assert isinstance(runtime.run_authorization, RunAuthorizationService)
-
-
-def test_local_stripe_e_rejeitado_no_startup(tmp_path: Path) -> None:
-    values = _local_values(tmp_path) | {"BILLING_MODE": "stripe"}
-
-    with pytest.raises(BillingConfigurationError) as error:
-        build_runtime("local", values, Mock())
-
-    assert error.value.code == "local_billing_disabled"
 
 
 @pytest.mark.parametrize(

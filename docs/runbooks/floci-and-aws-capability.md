@@ -403,8 +403,7 @@ compara o payload com o plano).
   chamada `sts get-caller-identity` e antes de criar ou ler qualquer recurso.
 - **Ambiente e custos do ensaio:** testado com aws-cli 2.35.20. A primeira task da conta cria o
   service-linked role `AWSServiceRoleForECS`, que não é removido pelo cleanup e permanece depois
-  do inventário vazio. O profile `local` do compose cria volumes anônimos por causa do `VOLUME`;
-  `docker compose down -v` os remove.
+  do inventário vazio.
 - **Operações com saída vazia:** `logs create-log-group` e `logs put-retention-policy` respondem
   vazio com sucesso (conferido offline com `aws <serviço> <operação> help`); `delete-*` já contava
   como sucesso vazio, inclusive `ec2 delete-security-group`.

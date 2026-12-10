@@ -1,4 +1,4 @@
-"""Stack de API com gates de billing sobre control plane SQLite/DynamoDB reais."""
+"""Stack de API com gates de billing sobre control plane DynamoDB (moto)."""
 
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
@@ -48,8 +48,6 @@ from cnes_infra.billing.wiring import BillingGateResources
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import encode_model
 from cnes_infra.control_plane.dynamodb_keys import pointer_key, version_key
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
-from cnes_infra.object_store.filesystem import FilesystemObjectStore
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
     TABLE_NAME,
@@ -67,6 +65,7 @@ from packages.cnes_infra.tests.billing.quota_support import (
 )
 from packages.cnes_infra.tests.billing.revocation_support import get_raw
 from packages.cnes_infra.tests.contracts.clock import MutableClock
+from scripts.memory_object_store import InMemoryObjectStore
 from tests.integration.billing._enforcement_stack import RawView
 from tests.integration.billing._execution_stack import Case
 
@@ -150,7 +149,7 @@ class ApiStack:
     faulty: FaultyClient | None
     gates: ApiBillingGates
     executor: Mock
-    store: FilesystemObjectStore
+    store: InMemoryObjectStore
     signer: Any
 
 
@@ -167,11 +166,7 @@ def user_headers(subject: str, tenant: str | None = None) -> dict[str, str]:
     return headers
 
 
-def _build_plane(case: Case, clock: MutableClock, tmp_path: Path) -> tuple[Any, Any, Any]:
-    if not case.dynamo:
-        plane = SQLiteControlPlane(tmp_path / "cp.db", clock.now)
-        plane.initialize()
-        return plane, None, None
+def _build_plane(case: Case, clock: MutableClock) -> tuple[Any, Any, Any]:
     client = boto3.client("dynamodb", region_name="us-east-1")
     create_table(client)
     faulty = FaultyClient(client)
@@ -198,17 +193,14 @@ def open_api_stack(
 ) -> Iterator[ApiStack]:
     clock = MutableClock(NOW)
     with ExitStack() as exits:
-        if case.dynamo:
-            exits.enter_context(mock_aws())
-        plane, client, faulty = _build_plane(case, clock, tmp_path)
+        exits.enter_context(mock_aws())
+        plane, client, faulty = _build_plane(case, clock)
         if case.stripe:
             _seed_stripe(client, clock, snapshot or default_snapshot())
-        resources = BillingGateResources(
-            clock.now, 4, client, TABLE_NAME if case.dynamo else None,
-        )
+        resources = BillingGateResources(clock.now, 4, client, TABLE_NAME)
         gates = api_billing_gates(case.settings, resources)
-        signer = boto3.client("s3", region_name="us-east-1") if case.dynamo else None
-        store = FilesystemObjectStore(tmp_path / "objects")
+        signer = boto3.client("s3", region_name="us-east-1")
+        store = InMemoryObjectStore()
         yield ApiStack(case, plane, clock, client, faulty, gates, Mock(), store, signer)
 
 
@@ -261,10 +253,8 @@ def _billing_overrides(stack: ApiStack) -> dict[Callable[..., Any], Callable[...
     }
 
 
-def _serving_delivery(stack: ApiStack, redirect: bool) -> serving.ServingDelivery:
+def _serving_delivery(stack: ApiStack) -> serving.ServingDelivery:
     access = entitled_serving_access(stack.plane, stack.store, stack.gates)
-    if not redirect:
-        return serving.get_serving_delivery(access, stack.store)
     signed = S3SignedServingAccess(
         access, stack.store, stack.signer, SignedServingSettings("bucket", 300),
     )
@@ -280,7 +270,7 @@ def with_enforcement(stack: ApiStack, enforcement: BillingEnforcementMode) -> Ap
 
 
 def build_client(
-    stack: ApiStack, redirect: bool = False, enforcement: BillingEnforcementMode | None = None,
+    stack: ApiStack, enforcement: BillingEnforcementMode | None = None,
 ) -> TestClient:
     if enforcement is not None:
         stack = with_enforcement(stack, enforcement)
@@ -295,7 +285,7 @@ def build_client(
     }
     if stack.case.stripe:
         overrides |= _billing_overrides(stack)
-        delivery = _serving_delivery(stack, redirect)
+        delivery = _serving_delivery(stack)
         overrides[serving.get_serving_delivery] = lambda: delivery
     app.dependency_overrides.update(overrides)
     return TestClient(app, follow_redirects=False)
@@ -331,7 +321,7 @@ def read_snapshot(stack: ApiStack) -> EntitlementSnapshot:
     return cast("EntitlementSnapshot", projection.get_snapshot(ACCOUNT, ReadConsistency.STRONG))
 
 
-def _put_object(store: FilesystemObjectStore, key: str, body: bytes) -> None:
+def _put_object(store: InMemoryObjectStore, key: str, body: bytes) -> None:
     store.put(key, BytesIO(body), sha256(body).hexdigest())
 
 

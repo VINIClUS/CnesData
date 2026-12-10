@@ -6,7 +6,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
@@ -33,14 +33,16 @@ from cnes_domain.ports.processing import (
     ExecutionStatus,
     StartRunExecution,
 )
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
 from data_processor.orchestration.coordinator import allow_execution, noop_execution_started
+from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane, seed_raw_manifest
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from contextlib import AbstractContextManager as ContextManager
     from typing import BinaryIO
 
     from cnes_domain.control_plane.commands import BindRunDispatch
+    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
 _TENANT = "354130"
 _RUN_ID = "run-a"
@@ -115,10 +117,9 @@ def clock() -> _MutableClock:
 
 
 @pytest.fixture
-def adapter(tmp_path, clock: _MutableClock) -> SQLiteControlPlane:
-    control_plane = SQLiteControlPlane(tmp_path / "cp.db", clock.now)
-    control_plane.initialize()
-    return control_plane
+def adapter(clock: _MutableClock) -> Iterator[DynamoDBControlPlane]:
+    with open_dynamodb_plane(clock.now) as control_plane:
+        yield control_plane
 
 
 @pytest.fixture
@@ -143,7 +144,7 @@ def _run(*, state: RunState = RunState.PLANNED, run_id: str = _RUN_ID) -> Run:
 
 
 def _seed_raw_manifest(
-    adapter: SQLiteControlPlane, store: _FakeObjectStore, *,
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, *,
     source_type: str, snapshot_id: str, sequence: int = 1,
 ) -> None:
     key = f"raw/{_TENANT}/{source_type}/{_COMPETENCIA}/{snapshot_id}/manifest.json"
@@ -166,17 +167,16 @@ def _seed_raw_manifest(
         base_snapshot_id=None, sequence=sequence, previous_manifest_sha256=None,
         manifest_sha256=hashlib.sha256(payload).hexdigest(), created_at=_NOW,
     )
-    with adapter.write_transaction() as connection:
-        adapter.put_manifest_record(connection, record)
+    seed_raw_manifest(adapter, record)
 
 
-def _seed_full_chain(adapter: SQLiteControlPlane, store: _FakeObjectStore) -> None:
+def _seed_full_chain(adapter: DynamoDBControlPlane, store: _FakeObjectStore) -> None:
     _seed_raw_manifest(adapter, store, source_type="CNES_LOCAL", snapshot_id="local-1")
     _seed_raw_manifest(adapter, store, source_type="CNES_NACIONAL", snapshot_id="nacional-1")
 
 
 def _dependencies(
-    adapter: SQLiteControlPlane, executor: _FakeExecutor, store: _FakeObjectStore,
+    adapter: DynamoDBControlPlane, executor: _FakeExecutor, store: _FakeObjectStore,
 ) -> RunPlanningDependencies:
     return RunPlanningDependencies(
         control_plane=adapter, object_store=store, executor=executor,
@@ -276,16 +276,11 @@ def test_persistencia_imutavel_das_units_antes_do_executor_start(adapter, execut
     assert order == ["put_run_units", "start"]
 
 
-def _stored_dispatch(adapter: SQLiteControlPlane) -> RunDispatch:
-    with adapter.read_connection() as connection:
-        row = connection.execute(
-            "SELECT data FROM run_dispatches WHERE tenant_id = ? AND run_id = ?",
-            (_TENANT, _RUN_ID),
-        ).fetchone()
-    return RunDispatch.model_validate_json(row[0])
+def _stored_dispatch(adapter: DynamoDBControlPlane) -> RunDispatch:
+    return cast("RunDispatch", adapter.get_run_dispatch(_TENANT, _RUN_ID))
 
 
-def _fail_first_bind(adapter: SQLiteControlPlane) -> None:
+def _fail_first_bind(adapter: DynamoDBControlPlane) -> None:
     original = adapter.bind_run_dispatch
     calls: list[BindRunDispatch] = []
 

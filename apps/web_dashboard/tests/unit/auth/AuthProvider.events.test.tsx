@@ -78,7 +78,6 @@ beforeEach(() => {
   sdk.token = "A1";
   sdk.expired = false;
   sdk.signout.mockClear();
-  env.VITE_AUTH_MODE = "oidc";
   env.VITE_RUNTIME_POLICY = "generic";
   env.VITE_OIDC_AUTHORITY = "https://issuer.example.test";
   env.VITE_OIDC_CLIENT_ID = "dashboard";

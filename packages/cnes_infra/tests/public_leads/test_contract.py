@@ -1,6 +1,5 @@
-"""Contrato compartilhado dos stores de leads públicos."""
+"""Contrato do store de leads públicos."""
 
-import sqlite3
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
@@ -15,13 +14,11 @@ from moto import mock_aws
 
 from cnes_domain import public_leads as domain
 from cnes_infra.public_leads import dynamodb as dynamodb_module
-from cnes_infra.public_leads import sqlite as sqlite_module
 
 PublicLead = domain.PublicLead
 PublicLeadInput = domain.PublicLeadInput
 PublicLeadConflict = domain.PublicLeadConflict
 PublicLeadUnavailable = domain.PublicLeadUnavailable
-SQLitePublicLeadStore = sqlite_module.SQLitePublicLeadStore
 DynamoDBPublicLeadStore = dynamodb_module.DynamoDBPublicLeadStore
 
 _TABLE_NAME = "public-leads-contract"
@@ -73,11 +70,8 @@ def _create_table(client: Any) -> None:
     )
 
 
-@pytest.fixture(params=("sqlite", "dynamodb"))
-def store(
-    request: pytest.FixtureRequest,
-    tmp_path: Any,
-) -> Iterator[tuple[Any, list[str]]]:
+@pytest.fixture
+def store() -> Iterator[tuple[Any, list[str]]]:
     calls: list[str] = []
     ids = iter(_UUIDS)
 
@@ -89,11 +83,6 @@ def store(
         calls.append("uuid")
         return next(ids)
 
-    if request.param == "sqlite":
-        adapter = SQLitePublicLeadStore(tmp_path / "leads.sqlite3", clock, uuid_factory)
-        adapter.initialize()
-        yield adapter, calls
-        return
     with mock_aws():
         client = boto3.client("dynamodb", region_name="us-east-1")
         _create_table(client)
@@ -181,12 +170,6 @@ def test_preserva_vazios_opcionais_e_booleano_real(store: Any) -> None:
 def guarded_store(store: Any, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Any, list[str]]:
     adapter, calls = store
     events: list[str] = []
-    connect = sqlite3.connect
-
-    def recorded_connect(*args: Any, **kwargs: Any) -> sqlite3.Connection:
-        events.append("connect")
-        return connect(*args, **kwargs)
-
     class ClientRecorder:
         def __init__(self, wrapped: Any) -> None:
             self.wrapped = wrapped
@@ -200,10 +183,7 @@ def guarded_store(store: Any, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Any
 
             return recorded_call
 
-    if isinstance(adapter, SQLitePublicLeadStore):
-        monkeypatch.setattr(sqlite3, "connect", recorded_connect)
-    else:
-        monkeypatch.setattr(adapter, "client", ClientRecorder(adapter.client))
+    monkeypatch.setattr(adapter, "client", ClientRecorder(adapter.client))
     calls.clear()
     return adapter, calls, events
 

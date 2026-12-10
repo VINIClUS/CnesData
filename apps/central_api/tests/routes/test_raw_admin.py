@@ -5,12 +5,16 @@ from fastapi.testclient import TestClient
 
 from central_api.routes import raw_admin
 from cnes_infra import config
-from cnes_infra.control_plane.sqlite_adapter import SQLiteControlPlane
+from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
 
-def test_enqueue_admin_exige_token_e_chave_e_reproduz(tmp_path, monkeypatch) -> None:
-    control = SQLiteControlPlane(tmp_path / "raw.db", lambda: datetime.now(UTC))
-    control.initialize()
+def test_enqueue_admin_exige_token_e_chave_e_reproduz(monkeypatch) -> None:
+    with open_dynamodb_plane(lambda: datetime.now(UTC)) as control:
+        _assert_enqueue_admin(control, monkeypatch)
+
+
+def _assert_enqueue_admin(control: DynamoDBControlPlane, monkeypatch) -> None:
     monkeypatch.setattr(config, "ADMIN_TOKEN", "secret")
     app = FastAPI()
     app.include_router(raw_admin.router)

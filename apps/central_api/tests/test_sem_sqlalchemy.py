@@ -12,7 +12,7 @@ print(",".join(legacy))
 
 
 def test_import_da_api_e_do_auth_nao_puxa_postgres() -> None:
-    env = {"PATH": "/usr/bin:/bin", "PROFILE": "local"}
+    env = {"PATH": "/usr/bin:/bin", "PROFILE": "aws"}
     result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", _PROBE], capture_output=True, text=True, check=True, env=env,
     )
