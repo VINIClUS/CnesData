@@ -80,6 +80,26 @@ existentes e contra a Task 12 do plano de entrega e operações de 2026-08-31, e
    - Uma resposta da API do GitHub sem os cabeçalhos `x-ratelimit-*` derruba o `stage_wait` com
      `github=rate_limit value=na` (S44, run 48352272958, job do produtor de audit). É transitório:
      recupere o estado e repita o ciclo.
+   - Um passo 22 que falha depois do `host-gate` deixa o lease do host igual ao cancelado:
+     `RELEASED`, com dono o run que falhou. No S47 (run 48685692027) a recuperação parou no
+     `RELEASED`. Todo reload seguinte recusou com `producer success`, a credencial do host venceu e
+     a API respondeu 503 no `/health/ready` até o `HostLease.recover_stale` revisado (S48). Depois
+     de qualquer passo 22 que passou do `host-gate`, sem sucesso, rode o `recover_stale`. O estado
+     `RELEASED` sozinho não prova que o lease está livre.
+   - Não restaure uma versão antiga do lease de coordenação por cima do delete marker da
+     recuperação. A destruição dos órfãos muda o estado do OpenTofu, então o checkpoint do lease
+     restaurado não bate com o objeto de estado vivo. O passo 22 recusa com `real predecessor
+     checkpoint` (S48, run 48697446099). A Phase A também não roda de novo no mesmo source: o plano
+     sai sem mudança e o grafo do WRITE 1 recusa com `source proof capacity`. Saída: release nova
+     e ciclo completo. O `canary_id` deriva do `source_sha` (`promote_ecr.py`), então qualquer
+     commit novo, até só de documentação, gera o plano de Phase A.
+   - A janela do estágio unit precisa de uns 200 s livres. A state machine roda duas tasks Fargate
+     em sequência (cerca de 130 s no total), e a espera termina 38 s + 30 s antes do deadline. Com
+     unit de 120 s, o S47 recusou com `unit mode accepted` enquanto a execução ainda estava
+     `RUNNING`. A governança passou a unit para 300 s e as phase-c para 310 s cada (soma 1830).
+   - Ferramenta local que fixa o rótulo do ciclo no caminho de saída (por exemplo `w3-s47`)
+     grava por cima da evidência do ciclo anterior quando é reaproveitada. Troque o rótulo de
+     todas as ferramentas antes de rodar o ciclo novo e procure rótulos velhos nos caminhos.
 4. Phase C, recovery e depois audit, com reabertura (#474): [recovery-drill.md](recovery-drill.md).
 5. Smoke de produção (#476) e, se preciso, rollback (#475): [rollback.md](rollback.md).
 
