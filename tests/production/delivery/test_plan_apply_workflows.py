@@ -216,7 +216,7 @@ def test_validacao_publica_precede_reusable_e_id_token(mode):
         "expected_source_sha",
         "purpose",
     }
-    assert gate["uses"].endswith("@0c857b999bd49ac3a64e5745b44f12e1dfdf5384")
+    assert gate["uses"].endswith("@a595746006e3330c005f77ec92eb3f416c00efb1")
     assert gate["secrets"] == {
         "CNESDATA_DELIVERY_GOVERNANCE": "${{ secrets.CNESDATA_DELIVERY_GOVERNANCE }}"
     }
