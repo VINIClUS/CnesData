@@ -28,7 +28,7 @@ WORKFLOW = ROOT / ".github/workflows/promote-production.yml"
 WORKFLOWS = ROOT / ".github/workflows"
 CATALOG = ROOT / ".github/delivery/lifecycle-steps.json"
 CATALOG_SHA256 = "31df671b9c79af9ef67e3923332589be2a208a26ed5a572106947b490808936c"
-GENERATOR_PIN = "a595746006e3330c005f77ec92eb3f416c00efb1"
+GENERATOR_PIN = "84673fca6adbdd19b3468e7e8eba1965b47fd348"
 VECTOR = json.loads(Path(__file__).with_name("infra_gate_call_vector.json").read_bytes())
 APPLICATION = json.loads(Path(__file__).with_name("application_gate_call_vector.json").read_bytes())
 SECRET = "CNESDATA_DELIVERY_GOVERNANCE"  # noqa: S105 -- nome do secret, não valor.
@@ -92,7 +92,7 @@ def test_job_names_do_catalogo_conferem_com_o_yaml() -> None:
         assert caller in jobs, name
         assert reusable_job == step["producer_job"] == "execute", name
         assert jobs[caller]["uses"] == (
-            f"VINIClUS/infra-ansible/{_reusable_path(step['role'])}@{PRODUCER}"), name
+            f"VINIClUS/cnesdata-delivery/{_reusable_path(step['role'])}@{PRODUCER}"), name
     gate_users = {name for name, job in jobs.items()
                   if "reusable-cnesdata-infra-" in str(job.get("uses", ""))}
     assert gate_users == {_caller(step) for step in _gates().values()}

@@ -13,7 +13,7 @@ from tests.production.delivery import _ia_stage_wait_consumer as ia
 
 
 def test_pin_do_espelho_e_o_merge_do_p35_com_o_sha256_do_stage_wait() -> None:
-    assert ia.IA_PIN == "fcdb61d68af9d6c42db20300c5b15fdf150dfa3a"
+    assert ia.IA_PIN == "4324c1ec0e331322ee9914d6a388db8d68c20c5c"
     assert ia.IA_MIRRORED_SOURCES == {
         "tools/cnesdata_delivery/stage_wait.py": (
             "5ad39b179f8929f95d56b9265111af20c10aa6e116e0cf9039d52a959641f454"

@@ -13,9 +13,9 @@ NOW = datetime(2026, 11, 9, 0, 45, tzinfo=UTC)
 APPLICATION_NOW = datetime(2026, 11, 7, 20, 52, tzinfo=UTC)
 SOURCE = "a" * 40
 PR_HEAD = "b" * 40
-PRODUCER = "a595746006e3330c005f77ec92eb3f416c00efb1"
-PRODUCER_CLOSURE_SHA256 = "2ada08e72e19f2180c53e5129b667c7c15e22c7a9d41080d5e81cec3d6b16b3d"
-CONTRACT_REPOSITORY = "VINIClUS/infra-ansible"
+PRODUCER = "84673fca6adbdd19b3468e7e8eba1965b47fd348"
+PRODUCER_CLOSURE_SHA256 = "457d0173c99e79527c9e1866d5bca477207c28be81a077472f8601741d4679f9"
+CONTRACT_REPOSITORY = "VINIClUS/cnesdata-delivery"
 CONTRACT_PATH = "docs/cnesdata-delivery-application-lifecycle.md"
 CONTRACT_SHA256 = "249ac56dc979a62893e822746ad5a7908769cc8433f0128c2a808141cd7eb1ac"
 BASELINES = ["backend", "cost", "drift", "policy", "shared-outputs", "toolchain"]
@@ -25,7 +25,7 @@ def canonical(value):
     return (json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n").encode()
 
 
-def reference(number, repository="VINIClUS/infra-ansible", path="baseline.yml"):
+def reference(number, repository="VINIClUS/cnesdata-delivery", path="baseline.yml"):
     sha = SOURCE if repository == "VINIClUS/CnesData" else PRODUCER
     return {
         "repository": repository,
@@ -106,7 +106,7 @@ def request(mode="plan", purpose="acm-certificate"):
         "source_sha": SOURCE,
         "producer_pins": [
             {
-                "repository": "VINIClUS/infra-ansible",
+                "repository": "VINIClUS/cnesdata-delivery",
                 "source_sha": PRODUCER,
                 "content_sha256": "c" * 64,
             }
