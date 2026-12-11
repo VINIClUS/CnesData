@@ -100,6 +100,12 @@ existentes e contra a Task 12 do plano de entrega e operações de 2026-08-31, e
    - Ferramenta local que fixa o rótulo do ciclo no caminho de saída (por exemplo `w3-s47`)
      grava por cima da evidência do ciclo anterior quando é reaproveitada. Troque o rótulo de
      todas as ferramentas antes de rodar o ciclo novo e procure rótulos velhos nos caminhos.
+   - O `host-gate / execute` pode falhar no passo 3 com `Repeated preflight rejected` quando as
+     leituras GET da API do GitHub esgotam as tentativas (backoff de 2, 4 e 8 s). O gate mascara a
+     causa e imprime só `rejected or recovery_required`. No S50 (run 48773646403) o preflight do
+     mesmo run passou 4 s antes, o passo levou 30 s em vez de 10 s e o runner não chegou ao host.
+     Nesse caso o lease do host continua com dono `systemd` e o `recover_stale` não se aplica.
+     Recupere nuvem, lease de coordenação e fence como de costume e rode um ciclo novo.
 4. Phase C, recovery e depois audit, com reabertura (#474): [recovery-drill.md](recovery-drill.md).
 5. Smoke de produção (#476) e, se preciso, rollback (#475): [rollback.md](rollback.md).
 
