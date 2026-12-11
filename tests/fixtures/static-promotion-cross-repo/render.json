@@ -15,7 +15,7 @@
    "run_attempt": 1,
    "generation": 7,
    "product_source_sha": "1111111111111111111111111111111111111111",
-   "shared_source_sha": "84673fca6adbdd19b3468e7e8eba1965b47fd348",
+   "shared_source_sha": "6e3733bd15b94b6e921bd03e618139dc8e4dd874",
    "static_plan_sha256": null
   },
   "inventory_sha256": null,
@@ -40,7 +40,7 @@
    "run_attempt": 1,
    "generation": 7,
    "product_source_sha": "1111111111111111111111111111111111111111",
-   "shared_source_sha": "84673fca6adbdd19b3468e7e8eba1965b47fd348",
+   "shared_source_sha": "6e3733bd15b94b6e921bd03e618139dc8e4dd874",
    "static_plan_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
   },
   "candidate_keys": [
@@ -134,9 +134,9 @@
  },
  "provenance": {
   "producer_repository": "VINIClUS/cnesdata-delivery",
-  "producer_sha": "84673fca6adbdd19b3468e7e8eba1965b47fd348",
+  "producer_sha": "6e3733bd15b94b6e921bd03e618139dc8e4dd874",
   "composition": "tools/cnesdata_delivery/application_gate.py _static_promotion_args projects the application fragment to enabled_until and evidence; plan_inputs.static_bootstrap_input builds the observer-bootstrap static_promotion; the operational case carries the same projection over the synthetic plan fields",
-  "command": "git -C cnesdata-delivery worktree add --detach <dir> 84673fca6adbdd19b3468e7e8eba1965b47fd348 && python3 -I render_static_promotion.py <dir> render.json 84673fca6adbdd19b3468e7e8eba1965b47fd348 out.json",
+  "command": "git -C cnesdata-delivery worktree add --detach <dir> 6e3733bd15b94b6e921bd03e618139dc8e4dd874 && python3 -I render_static_promotion.py <dir> render.json 6e3733bd15b94b6e921bd03e618139dc8e4dd874 out.json",
   "script": [
    "import json, sys",
    "sys.path.insert(0, sys.argv[1])",
