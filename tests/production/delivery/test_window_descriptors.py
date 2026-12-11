@@ -284,7 +284,7 @@ def test_cli_de_ativacao_escreve_o_descritor(tmp_path: Path) -> None:
     assert written == wd.activation_descriptor(_activation_spec()).raw
 
 
-IA_SIGNING_PIN = "84673fca6adbdd19b3468e7e8eba1965b47fd348"
+IA_SIGNING_PIN = "6e3733bd15b94b6e921bd03e618139dc8e4dd874"
 DECODE_SCRIPT = (
     "import json,sys;from tools.cnesdata_delivery import signing_gate as g;"
     "raw=sys.stdin.buffer.read();"

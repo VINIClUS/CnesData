@@ -65,7 +65,7 @@ com bytes/pins idênticos, auditoria e CI de main; não é autorização para ex
 O Deploy develop deixou de existir com o stack dev da VPS (2026-12-06).
 
 Os callers e a constante de produtor usam o pin integrado
-`84673fca6adbdd19b3468e7e8eba1965b47fd348` (infra-ansible#55, passo 4a), que declara o
+`6e3733bd15b94b6e921bd03e618139dc8e4dd874` (infra-ansible#55, passo 4a), que declara o
 segredo de governança. Os callers o passam por nome, nunca com `secrets: inherit`. Proposta/HEAD
 não integrado não substitui release. Toda atualização de produtor exige pins coerentes
 nos dois callers e no helper, conferência de contratos, CI e nova auditoria do HEAD.

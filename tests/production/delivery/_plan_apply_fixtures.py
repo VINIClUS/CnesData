@@ -13,7 +13,7 @@ NOW = datetime(2026, 11, 9, 0, 45, tzinfo=UTC)
 APPLICATION_NOW = datetime(2026, 11, 7, 20, 52, tzinfo=UTC)
 SOURCE = "a" * 40
 PR_HEAD = "b" * 40
-PRODUCER = "84673fca6adbdd19b3468e7e8eba1965b47fd348"
+PRODUCER = "6e3733bd15b94b6e921bd03e618139dc8e4dd874"
 PRODUCER_CLOSURE_SHA256 = "457d0173c99e79527c9e1866d5bca477207c28be81a077472f8601741d4679f9"
 CONTRACT_REPOSITORY = "VINIClUS/cnesdata-delivery"
 CONTRACT_PATH = "docs/cnesdata-delivery-application-lifecycle.md"
