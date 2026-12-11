@@ -126,8 +126,8 @@ def test_admissao_publica_autentica_transporte_sem_credencial_aws(mode, purpose)
 @pytest.mark.parametrize("case", ["attempt", "boundary", "digest", "expired", "source"])
 def test_artefato_errado_ou_ambiguo_e_recusado_antes_do_reusable(case):
     value, api = request()
-    run = api.responses["VINIClUS/infra-ansible", "actions/runs/1/attempts/1"]
-    metadata = api.responses["VINIClUS/infra-ansible", "actions/artifacts/1001"]
+    run = api.responses["VINIClUS/cnesdata-delivery", "actions/runs/1/attempts/1"]
+    metadata = api.responses["VINIClUS/cnesdata-delivery", "actions/artifacts/1001"]
     if case == "attempt":
         run["run_attempt"] = 2
     elif case == "boundary":
@@ -216,7 +216,7 @@ def test_validacao_publica_precede_reusable_e_id_token(mode):
         "expected_source_sha",
         "purpose",
     }
-    assert gate["uses"].endswith("@a595746006e3330c005f77ec92eb3f416c00efb1")
+    assert gate["uses"].endswith("@84673fca6adbdd19b3468e7e8eba1965b47fd348")
     assert gate["secrets"] == {
         "CNESDATA_DELIVERY_GOVERNANCE": "${{ secrets.CNESDATA_DELIVERY_GOVERNANCE }}"
     }
@@ -395,8 +395,8 @@ def test_produtor_antigo_e_recusado_mesmo_com_descriptor_recalculado():
 
 def test_cronologia_do_transporte_novo_sucede_release_real_do_produtor():
     _, api = request()
-    run = api.responses["VINIClUS/infra-ansible", "actions/runs/1/attempts/1"]
-    artifact = api.responses["VINIClUS/infra-ansible", "actions/artifacts/1001"]
+    run = api.responses["VINIClUS/cnesdata-delivery", "actions/runs/1/attempts/1"]
+    artifact = api.responses["VINIClUS/cnesdata-delivery", "actions/artifacts/1001"]
     assert (
         timestamp("2026-11-08T23:47:55Z")
         < timestamp(run["run_started_at"])

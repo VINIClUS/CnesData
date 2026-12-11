@@ -109,7 +109,7 @@ def test_admit_recusa_contexto_fora_do_exato(tmp_path: Path, change: dict[str, s
 
 def test_application_chama_o_reusable_no_pin_da_constante_unica() -> None:
     application = _jobs()["application"]
-    assert application["uses"] == f"VINIClUS/infra-ansible/{REUSABLE['path']}@{PRODUCER}"
+    assert application["uses"] == f"VINIClUS/cnesdata-delivery/{REUSABLE['path']}@{PRODUCER}"
     assert _needs(application) == {"admit", "descriptor"}
     assert "strategy" not in application
     assert "inherit" not in _text()

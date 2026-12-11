@@ -15,7 +15,7 @@
    "run_attempt": 1,
    "generation": 7,
    "product_source_sha": "1111111111111111111111111111111111111111",
-   "shared_source_sha": "a595746006e3330c005f77ec92eb3f416c00efb1",
+   "shared_source_sha": "84673fca6adbdd19b3468e7e8eba1965b47fd348",
    "static_plan_sha256": null
   },
   "inventory_sha256": null,
@@ -40,7 +40,7 @@
    "run_attempt": 1,
    "generation": 7,
    "product_source_sha": "1111111111111111111111111111111111111111",
-   "shared_source_sha": "a595746006e3330c005f77ec92eb3f416c00efb1",
+   "shared_source_sha": "84673fca6adbdd19b3468e7e8eba1965b47fd348",
    "static_plan_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
   },
   "candidate_keys": [
@@ -119,7 +119,7 @@
   },
   "policy_sha256": "fab8f192233733cbaa93b39491fdce01a01161803c8f821264d9080f2b32fe9b",
   "producer": {
-   "repository": "VINIClUS/infra-ansible",
+   "repository": "VINIClUS/cnesdata-delivery",
    "source_closure_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
    "workflow_path": ".github/workflows/reusable-cnesdata-application-gate.yml",
    "workflow_sha": "6cb0bb2f46007c3679d64f62106ee02bf8758c5d"
@@ -133,10 +133,10 @@
   "distribution_arn": "arn:aws:cloudfront::111122223333:distribution/ESTATIC498"
  },
  "provenance": {
-  "producer_repository": "VINIClUS/infra-ansible",
-  "producer_sha": "a595746006e3330c005f77ec92eb3f416c00efb1",
+  "producer_repository": "VINIClUS/cnesdata-delivery",
+  "producer_sha": "84673fca6adbdd19b3468e7e8eba1965b47fd348",
   "composition": "tools/cnesdata_delivery/application_gate.py _static_promotion_args projects the application fragment to enabled_until and evidence; plan_inputs.static_bootstrap_input builds the observer-bootstrap static_promotion; the operational case carries the same projection over the synthetic plan fields",
-  "command": "git -C infra-ansible worktree add --detach <dir> a595746006e3330c005f77ec92eb3f416c00efb1 && python3 -I render_static_promotion.py <dir> render.json a595746006e3330c005f77ec92eb3f416c00efb1 out.json",
+  "command": "git -C cnesdata-delivery worktree add --detach <dir> 84673fca6adbdd19b3468e7e8eba1965b47fd348 && python3 -I render_static_promotion.py <dir> render.json 84673fca6adbdd19b3468e7e8eba1965b47fd348 out.json",
   "script": [
    "import json, sys",
    "sys.path.insert(0, sys.argv[1])",

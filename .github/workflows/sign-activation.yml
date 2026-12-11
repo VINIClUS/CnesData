@@ -66,7 +66,7 @@ jobs:
       checks: read
       contents: read
       id-token: write
-    uses: VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-signing-gate.yml@a595746006e3330c005f77ec92eb3f416c00efb1
+    uses: VINIClUS/cnesdata-delivery/.github/workflows/reusable-cnesdata-signing-gate.yml@84673fca6adbdd19b3468e7e8eba1965b47fd348
     with:
       request_descriptor: ${{ needs.admit.outputs.request_descriptor }}
       request_descriptor_sha256: ${{ needs.admit.outputs.request_descriptor_sha256 }}
