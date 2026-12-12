@@ -93,9 +93,9 @@ jobs:
       actions: read
       checks: read
       id-token: write
-    uses: "VINIClUS/infra-ansible/.github/workflows/\
+    uses: "VINIClUS/cnesdata-delivery/.github/workflows/\
       reusable-cnesdata-infra-deploy-gate.yml@\
-      a595746006e3330c005f77ec92eb3f416c00efb1"
+      6e3733bd15b94b6e921bd03e618139dc8e4dd874"
     with:
       request_descriptor: ${{ needs.admit.outputs.request_descriptor }}
       request_descriptor_sha256: ${{ needs.admit.outputs.request_descriptor_sha256 }}

@@ -24,7 +24,7 @@ REUSABLE = {
     "jobs": {"execute": {"permissions": {"contents": "read", "id-token": "write"}}},
 }
 CALLER = {
-    "uses": "VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-x.yml@" + "a" * 40,
+    "uses": "VINIClUS/cnesdata-delivery/.github/workflows/reusable-cnesdata-x.yml@" + "a" * 40,
     "permissions": {"contents": "read", "id-token": "write"},
     "with": {"purpose": "p"}, "secrets": {"GOVERNANCE": "${{ secrets.G }}"},
 }

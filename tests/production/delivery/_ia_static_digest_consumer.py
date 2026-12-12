@@ -13,7 +13,7 @@ from typing import Any
 # STATIC_UPLOAD_FLOOR, STATIC_ROOT_BLOCK_SECONDS, STATIC_ENTRYPOINTS, s3_put_body, s3_body_value,
 # _static_put, _static_get; tools/cnesdata_delivery/static_inputs.py: tar_member;
 # tools/cnesdata_delivery/contract.py: require, closed, digest, integer.
-IA_PIN = "c675aa47d28a7fac9158f2958cdd959e5b568875"
+IA_PIN = "47987427c7556d03940ed6905f2be338bcb12b1e"
 IA_MIRRORED_SOURCES = {
     "tools/cnesdata_delivery/contract.py": (
         "1f881e85cd21ab45ea5be22d12e81d3515c7ea7849b5c90aa6c54cb1e8b13d3b"
