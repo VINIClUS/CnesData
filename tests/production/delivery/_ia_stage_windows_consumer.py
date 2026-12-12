@@ -8,13 +8,13 @@ from datetime import UTC, datetime
 from typing import Any
 
 # infra-ansible 758e4b5b (X10 mergeado) tools/cnesdata_delivery/{lifecycle_contract,host_gate}.py.
-IA_PIN = "a595746006e3330c005f77ec92eb3f416c00efb1"
+IA_PIN = "6e3733bd15b94b6e921bd03e618139dc8e4dd874"
 IA_MIRRORED_SOURCES = {
     "tools/cnesdata_delivery/lifecycle_contract.py": (
-        "1d64734abe0656648489f2b277d60fd67ef71bca0d001817e77a935dae20a9af"
+        "17ca4c57046d48445e9d177c270c2a27efc0ec06aa55044af903465c8df1b70a"
     ),
     "tools/cnesdata_delivery/host_gate.py": (
-        "58c67bbff52df249e1d79a3b93742bb2c63e9cdea627767e06fb6b359cfdda58"
+        "30b264a04ee96abf801b56e0970eeb3673ede818cc570e75750315aff3540bd4"
     ),
 }
 ADAPTER_ABI_VERSION = 3

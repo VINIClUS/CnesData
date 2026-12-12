@@ -24,7 +24,7 @@ from scripts.promotion._plan_contract import closed, validate_reference
 
 type Node = dict[str, Any]
 REPOSITORY = "VINIClUS/CnesData"
-PRODUCER_SHA = "a595746006e3330c005f77ec92eb3f416c00efb1"
+PRODUCER_SHA = "6e3733bd15b94b6e921bd03e618139dc8e4dd874"
 PRODUCER_READY = True
 CONTRACT = {
     "contract_repository": REPOSITORY,
@@ -197,7 +197,7 @@ def _descriptor(request: Node) -> Node:
         identities.append((pin["repository"], pin["source_sha"]))
     require(
         identities == sorted(set(identities))
-        and ("VINIClUS/infra-ansible", PRODUCER_SHA) in identities,
+        and ("VINIClUS/cnesdata-delivery", PRODUCER_SHA) in identities,
         "descriptor=producer_pin",
     )
     baselines = descriptor["baseline_artifacts"]

@@ -9,7 +9,7 @@ import yaml
 if TYPE_CHECKING:
     from pathlib import Path
 
-USES_PREFIX = "VINIClUS/infra-ansible/.github/workflows/reusable-cnesdata-"
+USES_PREFIX = "VINIClUS/cnesdata-delivery/.github/workflows/reusable-cnesdata-"
 LEVELS = {"none": 0, "read": 1, "write": 2}
 
 
@@ -21,7 +21,7 @@ def caller_jobs(workflows: Path) -> list[tuple[str, str, dict[str, Any], str, st
         for name, job in jobs.items():
             uses = str(job.get("uses", ""))
             if uses.startswith(USES_PREFIX):
-                target, ref = uses.removeprefix("VINIClUS/infra-ansible/").split("@")
+                target, ref = uses.removeprefix("VINIClUS/cnesdata-delivery/").split("@")
                 found.append((path.name, name, job, target, ref))
     return found
 

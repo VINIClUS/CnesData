@@ -45,7 +45,7 @@ def test_workflow_so_tem_workflow_dispatch_e_actions_fixadas() -> None:
 def test_host_gate_fixado_e_closed_ready_e_a_sonda_do_keeper() -> None:
     jobs = _workflow()["jobs"]
     gate = jobs["host-gate"]
-    assert gate["uses"] == ("VINIClUS/infra-ansible/.github/workflows/"
+    assert gate["uses"] == ("VINIClUS/cnesdata-delivery/.github/workflows/"
                             f"reusable-cnesdata-host-deploy-gate.yml@{HOST_GATE_SHA}")
     assert set(gate["with"]) == {"plan_evidence_id", "plan_evidence_digest", "plan_run_id",
                                  "artifact_id", "artifact_digest"}
