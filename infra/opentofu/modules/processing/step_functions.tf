@@ -9,7 +9,7 @@ resource "aws_ecs_cluster" "processor" {
 
 locals {
   release_routing = var.unit_routing == "release"
-  unit_family_arn = format(
+  unit_family = format(
     "arn:aws:ecs:us-east-2:%s:task-definition/%s-processor-unit",
     split(":", var.state_machine_arn)[4], var.name_prefix,
   )
@@ -41,8 +41,9 @@ locals {
     var.image_digest != null || length(var.processor_retained_unit_task_definition_arns) > 0
   )
   # Release routing grants the whole unit family: old revisions survive (skip_destroy), so
-  # executions started before the machine update drain without an exact retained list.
-  run_task_resources = local.release_routing ? ["${local.unit_family_arn}:*"] : sort(setunion(
+  # executions started before the machine update drain without an exact retained list. The
+  # condition stays inline because scripts/promotion/_iam_source.py resolves this local alone.
+  run_task_resources = var.unit_routing == "release" ? ["${local.unit_family}:*"] : sort(setunion(
     [for key, definition in aws_ecs_task_definition.processor : definition.arn if key == "unit"],
     var.processor_retained_unit_task_definition_arns,
   ))
