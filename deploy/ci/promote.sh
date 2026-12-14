@@ -88,16 +88,32 @@ cmd_resolve() {
   cat "${OUT}/release/release.json"
 }
 
+TFVARS_COPY=""
+
+remove_tfvars_copy() {
+  [ -z "$TFVARS_COPY" ] || rm -f -- "$TFVARS_COPY"
+}
+
+# The credential file is bound as file<random>.tmp; tofu reads a var-file as JSON only by suffix.
+tfvars_copy() {
+  require_env PROD_TFVARS WORKSPACE_TMP
+  [ -f "$PROD_TFVARS" ] || fail "prod_tfvars=missing"
+  TFVARS_COPY="${WORKSPACE_TMP}/prod.tfvars.json"
+  trap remove_tfvars_copy EXIT
+  rm -f -- "$TFVARS_COPY"
+  (umask 077 && cp -- "$PROD_TFVARS" "$TFVARS_COPY")
+}
+
 cmd_plan() {
   local digest
-  require_env PROD_TFVARS
-  [ -f "$PROD_TFVARS" ] || fail "prod_tfvars=missing"
+  tfvars_copy
   aws_env
   tofu_init
   digest="$(cut -d @ -f 2 "${OUT}/processor.ref")"
   [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "image_digest=invalid"
-  tofu -chdir="$TOFU_DIR" plan -input=false -lock-timeout=5m -var-file="$PROD_TFVARS" \
+  tofu -chdir="$TOFU_DIR" plan -input=false -lock-timeout=5m -var-file="$TFVARS_COPY" \
     -var "image_digest=${digest}" -out="${PWD}/${OUT}/tfplan"
+  remove_tfvars_copy
   tofu -chdir="$TOFU_DIR" show -json "${PWD}/${OUT}/tfplan" > "${OUT}/plan.json"
   py -m deploy.plan_guard "${OUT}/plan.json" | tee "${OUT}/plan-summary.txt"
 }

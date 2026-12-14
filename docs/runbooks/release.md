@@ -47,9 +47,11 @@ Disparada por polling no `main` depois do merge do release PR, ou à mão com pa
 1. **Plan** (agente, só leitura AWS e a credencial `prod-tfvars`, o tfvars real e privado):
    - `promote.sh resolve`: lê `release:tree-<tree do HEAD>` do GHCR sem credencial. Se não
      existir, falha: o `main` nunca constrói.
-   - `promote.sh plan`: `tofu plan -var-file="$PROD_TFVARS" -var image_digest=<digest do
-     data_processor>` em `infra/opentofu/env/prod`, `tofu show -json` e
-     `deploy/plan_guard.py`. A guarda recusa `delete`, `replace` fora de
+   - `promote.sh plan`: copia a credencial (gravada como `file<aleatório>.tmp`) com
+     `umask 077` para `$WORKSPACE_TMP/prod.tfvars.json`, porque o tofu só lê var-file JSON
+     pelo sufixo. Roda `tofu plan -var-file=<cópia> -var image_digest=<digest do
+     data_processor>` em `infra/opentofu/env/prod`, apaga a cópia (também em falha, por
+     `trap`), e segue com `tofu show -json` e `deploy/plan_guard.py`. A guarda recusa `delete`, `replace` fora de
      `aws_ecs_task_definition` e `create` de `aws_iam_*` sem `ALLOW_IAM_CHANGES=true`.
 2. **Approve**: `input` com a tree, o digest e a lista endereço/ação do plano. Submitters
    `vinicius` e `claude-operator`, timeout de 12 h. Nenhum executor fica preso na espera.
