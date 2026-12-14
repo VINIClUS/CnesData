@@ -7,6 +7,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
+import pytest
+
 from tests.production.infra._aws_mock_defaults import (
     BUCKET_REGIONAL_DOMAIN_NAME,
     MOCK_AWS_PROVIDERS,
@@ -16,6 +18,7 @@ from tests.production.infra._root_native_identities import (
     preserve_root_mock_defaults,
     root_identity_seeds,
 )
+from tests.production.infra.conftest import TofuArtifacts, TofuContext
 
 type Node = dict[str, Any]
 
@@ -53,6 +56,30 @@ LIVE_OVERRIDES: dict[str, Node] = {
 
 
 LIVE_CONTRACT = {"account_id": ACCOUNT, "name_prefix": PREFIX, "region": "us-east-2"}
+
+
+ROLE_OVERRIDES: dict[str, str] = {
+    "module.runtime_iam.aws_iam_role.canary_task[0]": "canary-task",
+    "module.runtime_iam.aws_iam_role.canary_execution[0]": "canary-execution",
+    "module.runtime_iam.aws_iam_role.canary_seeder[0]": "canary-seeder",
+    "module.runtime_iam.aws_iam_role.canary_verifier[0]": "canary-verifier",
+    "module.runtime_iam.aws_iam_role.promotion_fence_operator[0]": "promotion-fence-operator",
+    "module.athena.aws_iam_role.cutoff": "athena-cutoff",
+    'module.schedulers.aws_iam_role.scheduler["recovery"]': "scheduler-recovery",
+    'module.schedulers.aws_iam_role.scheduler["audit"]': "scheduler-audit",
+}
+LIVE_OVERRIDES |= {
+    address: {"arn": f"arn:aws:iam::{ACCOUNT}:role/{PREFIX}-{name}", "id": f"{PREFIX}-{name}"}
+    for address, name in ROLE_OVERRIDES.items()
+} | {
+    "module.processor_registry.aws_ecr_repository.this": {
+        "arn": f"arn:aws:ecr:us-east-2:{ACCOUNT}:repository/{PREFIX}-processor",
+        "repository_url": f"{ACCOUNT}.dkr.ecr.us-east-2.amazonaws.com/{PREFIX}-processor",
+    },
+    "aws_cloudwatch_log_group.processor": {
+        "arn": f"arn:aws:logs:us-east-2:{ACCOUNT}:log-group:/ecs/{PREFIX}-processor",
+    },
+}
 
 
 class NativePlan(NamedTuple):
@@ -131,3 +158,19 @@ def run_production_suite(
         shutil.rmtree(directory)
     parsed = _events(result.stdout)
     return parsed._replace(result=result)
+
+
+PRODUCTION_RUN = "producao_com_digest_vivo"
+
+
+@pytest.fixture(name="identities", scope="session")
+def fixture_identities(tofu_artifacts: TofuArtifacts) -> str:
+    return live_identities(tofu_artifacts["configuration"], tofu_artifacts["schema"])
+
+
+@pytest.fixture(name="production_plan", scope="session")
+def fixture_production_plan(tofu_context: TofuContext, identities: str) -> NativePlan:
+    suite = production_suite({PRODUCTION_RUN: {}}, identities)
+    return run_production_suite(
+        tofu_context, "live", suite, (f"-var-file={TFVARS}", f"-var=image_digest={LIVE_DIGEST}")
+    )

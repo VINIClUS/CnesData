@@ -4,16 +4,16 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from tests.production.infra._prod_inputs_native import (
     LIVE_CONFIG,
     LIVE_DIGEST,
     PROD_ROOT,
+    PRODUCTION_RUN,
     TFVARS,
     UNIT_FAMILY,
     NativePlan,
-    live_identities,
+    fixture_identities,  # noqa: F401
+    fixture_production_plan,  # noqa: F401
     production_suite,
     run_production_suite,
 )
@@ -32,7 +32,6 @@ LIVE_NULL = {
     "static_promotion", "mode_canary", "ecr_promotion", "demo_seed",
     "scheduler_recovery_task_definition_arn", "scheduler_audit_task_definition_arn",
 }
-PRODUCTION_RUN = "producao_com_digest_vivo"
 
 
 def _tfvars() -> Node:
@@ -58,19 +57,6 @@ def _resources(plan: Node) -> list[Node]:
 
 def _addresses(plan: Node, prefix: str) -> set[str]:
     return {item["address"] for item in _resources(plan) if item["address"].startswith(prefix)}
-
-
-@pytest.fixture(name="identities", scope="module")
-def fixture_identities(tofu_artifacts: TofuArtifacts) -> str:
-    return live_identities(tofu_artifacts["configuration"], tofu_artifacts["schema"])
-
-
-@pytest.fixture(scope="module")
-def production_plan(tofu_context: TofuContext, identities: str) -> NativePlan:
-    suite = production_suite({PRODUCTION_RUN: {}}, identities)
-    return run_production_suite(
-        tofu_context, "live", suite, (f"-var-file={TFVARS}", f"-var=image_digest={LIVE_DIGEST}")
-    )
 
 
 def test_tfvars_de_exemplo_nao_e_carregado_automaticamente() -> None:
