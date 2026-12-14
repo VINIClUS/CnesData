@@ -9,10 +9,9 @@
   "demo_seed": null,
   "ecr_promotion": null,
   "mode_canary": null,
-  "processor_active_unit_task_definition_arn": "arn:aws:ecs:us-east-2:111122223333:task-definition/cnesdata-prod-processor-unit:3",
-  "processor_retained_unit_task_definition_arns": [
-    "arn:aws:ecs:us-east-2:111122223333:task-definition/cnesdata-prod-processor-unit:3"
-  ],
+  "processor_active_unit_task_definition_arn": null,
+  "processor_retained_unit_task_definition_arns": [],
+  "processor_unit_routing": "release",
   "scheduler_audit_task_definition_arn": null,
   "scheduler_recovery_task_definition_arn": null,
   "shared_outputs": {

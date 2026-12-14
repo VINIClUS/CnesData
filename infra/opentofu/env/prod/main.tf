@@ -104,7 +104,10 @@ module "runtime_iam" {
     audit_bucket_arn = module.data_buckets.audit_bucket_arn
     api_role_arn     = var.shared_outputs.roles_anywhere.api_role_arn
   }
-  api_step_functions_enabled = var.processor_active_unit_task_definition_arn != null
+  api_step_functions_enabled = (
+    var.processor_unit_routing == "release" ? var.image_digest != null :
+    var.processor_active_unit_task_definition_arn != null
+  )
   state_machine_arn = format(
     "arn:aws:states:us-east-2:%s:stateMachine:%s",
     var.shared_outputs.account_id,
@@ -124,6 +127,7 @@ module "processing" {
 
   processor_active_unit_task_definition_arn    = var.processor_active_unit_task_definition_arn
   processor_retained_unit_task_definition_arns = var.processor_retained_unit_task_definition_arns
+  unit_routing                                 = var.processor_unit_routing
 
   image_digest              = var.image_digest
   name_prefix               = local.name_prefix

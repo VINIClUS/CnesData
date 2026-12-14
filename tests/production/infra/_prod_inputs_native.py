@@ -161,6 +161,12 @@ def run_production_suite(
 
 
 PRODUCTION_RUN = "producao_com_digest_vivo"
+PINNED_RUN = "producao_fixa_na_unit_viva"
+PINNED_VARIABLES: Node = {
+    "processor_unit_routing": "pinned",
+    "processor_active_unit_task_definition_arn": f"{UNIT_FAMILY}:3",
+    "processor_retained_unit_task_definition_arns": [f"{UNIT_FAMILY}:3"],
+}
 
 
 @pytest.fixture(name="identities", scope="session")
@@ -170,7 +176,7 @@ def fixture_identities(tofu_artifacts: TofuArtifacts) -> str:
 
 @pytest.fixture(name="production_plan", scope="session")
 def fixture_production_plan(tofu_context: TofuContext, identities: str) -> NativePlan:
-    suite = production_suite({PRODUCTION_RUN: {}}, identities)
+    suite = production_suite({PRODUCTION_RUN: {}, PINNED_RUN: PINNED_VARIABLES}, identities)
     return run_production_suite(
         tofu_context, "live", suite, (f"-var-file={TFVARS}", f"-var=image_digest={LIVE_DIGEST}")
     )

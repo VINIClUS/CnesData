@@ -1,10 +1,14 @@
 locals {
-  state_bucket     = "arn:aws:s3:::${var.state.bucket_name}"
-  state_object     = "${local.state_bucket}/cnesdata/prod/opentofu.tfstate"
-  machine_arn      = "arn:aws:states:${local.region}:${local.account}:stateMachine:${local.prefix}"
-  repository_arn   = "arn:aws:ecr:${local.region}:${local.account}:repository/${local.prefix}-processor"
-  static_bucket    = "arn:aws:s3:::${var.static_web.bucket_name}"
-  distribution_arn = "arn:aws:cloudfront::${local.account}:distribution/${var.static_web.distribution_id}"
+  state_bucket = "arn:aws:s3:::${var.state.bucket_name}"
+  state_object = "${local.state_bucket}/cnesdata/prod/opentofu.tfstate"
+  machine_arn  = "arn:aws:states:${local.region}:${local.account}:stateMachine:${local.prefix}"
+  repository_arn = format(
+    "arn:aws:ecr:%s:%s:repository/%s-processor", local.region, local.account, local.prefix,
+  )
+  static_bucket = "arn:aws:s3:::${var.static_web.bucket_name}"
+  distribution_arn = format(
+    "arn:aws:cloudfront::%s:distribution/%s", local.account, var.static_web.distribution_id,
+  )
 
   # Refresh reads of every env/prod resource type; the old delivery plan role proved this set
   # with a live IAM simulation, plus states:ValidateStateMachineDefinition (plan of a changed SFN).

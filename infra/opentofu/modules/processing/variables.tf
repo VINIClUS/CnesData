@@ -316,3 +316,15 @@ variable "canary_verifier_role_id" {
     error_message = "canary_verifier_role_id=expected_own_role_name"
   }
 }
+
+variable "unit_routing" {
+  description = "pinned: explicit active revision; release: the unit registered by this module."
+  type        = string
+  default     = "pinned"
+  nullable    = false
+
+  validation {
+    condition     = contains(["pinned", "release"], var.unit_routing)
+    error_message = "unit_routing=expected_pinned_or_release"
+  }
+}

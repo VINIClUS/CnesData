@@ -4,9 +4,12 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tests.production.infra._prod_inputs_native import (
     LIVE_CONFIG,
     LIVE_DIGEST,
+    PINNED_RUN,
     PROD_ROOT,
     PRODUCTION_RUN,
     TFVARS,
@@ -25,9 +28,15 @@ PLACEHOLDER_ACCOUNT = "111122223333"
 ARN_ACCOUNT = re.compile(r"arn:aws:[a-z0-9-]+:[a-z0-9-]*:(\d{12}):")
 LIVE_VALUED = {
     "shared_outputs", "canary_release_id", "canary_storage_enabled",
-    "canary_trusted_principal_arn", "processor_active_unit_task_definition_arn",
-    "processor_retained_unit_task_definition_arns",
+    "canary_trusted_principal_arn",
 }
+RELEASE_ROUTING = {
+    "processor_unit_routing": "release",
+    "processor_active_unit_task_definition_arn": None,
+    "processor_retained_unit_task_definition_arns": [],
+}
+MACHINE = "module.processing.aws_sfn_state_machine.processor[0]"
+STEP_POLICY = "module.processing.aws_iam_role_policy.step_functions_ecs[0]"
 LIVE_NULL = {
     "static_promotion", "mode_canary", "ecr_promotion", "demo_seed",
     "scheduler_recovery_task_definition_arn", "scheduler_audit_task_definition_arn",
@@ -53,6 +62,10 @@ def _resources(plan: Node) -> list[Node]:
         return found
 
     return walk(plan["planned_values"]["root_module"])
+
+
+def _values(plan: Node, address: str) -> Node:
+    return next(item["values"] for item in _resources(plan) if item["address"] == address)
 
 
 def _addresses(plan: Node, prefix: str) -> set[str]:
@@ -89,9 +102,16 @@ def test_exemplo_cobre_todas_as_variaveis_da_raiz_menos_o_digest() -> None:
 
 def test_exemplo_mantem_valor_onde_o_estado_vivo_tem_valor() -> None:
     values = _tfvars()
+    fixed = {name: value for name, value in values.items() if name not in RELEASE_ROUTING}
 
-    assert {name for name, value in values.items() if value is not None} == LIVE_VALUED
-    assert {name for name, value in values.items() if value is None} == LIVE_NULL
+    assert {name for name, value in fixed.items() if value is not None} == LIVE_VALUED
+    assert {name for name, value in fixed.items() if value is None} == LIVE_NULL
+
+
+def test_exemplo_roteia_a_unit_para_a_revisao_da_release() -> None:
+    values = _tfvars()
+
+    assert {name: values[name] for name in RELEASE_ROUTING} == RELEASE_ROUTING
 
 
 def test_exemplo_e_fixture_so_usam_a_conta_placeholder() -> None:
@@ -116,29 +136,90 @@ def test_exemplo_passa_as_validacoes_das_variaveis_no_plano_com_o_digest_vivo(
     errors = [item for item in production_plan.diagnostics if '"severity":"error"' in item]
 
     assert errors == [], errors
-    assert production_plan.statuses == {PRODUCTION_RUN: "pass"}
+    assert production_plan.statuses == {PRODUCTION_RUN: "pass", PINNED_RUN: "pass"}
 
 
 def test_plano_de_producao_mantem_o_conjunto_vivo_de_recursos(
     production_plan: NativePlan,
 ) -> None:
     plan = production_plan.plans[PRODUCTION_RUN]
-    machine = next(
-        item for item in _resources(plan)
-        if item["address"] == "module.processing.aws_sfn_state_machine.processor[0]"
-    )
 
     assert _addresses(plan, "module.processing.aws_ecs_task_definition.") == {
         f'module.processing.aws_ecs_task_definition.processor["{mode}"]'
         for mode in ("unit", "recovery", "audit")
     }
-    assert f"{UNIT_FAMILY}:3" in machine["values"]["definition"]
+    assert _addresses(plan, MACHINE) == {MACHINE}
     assert _addresses(plan, "module.processing.aws_s3_bucket.canary") != set()
     assert _addresses(plan, "module.schedulers.aws_scheduler_schedule") == set()
     assert {
         item["address"] for item in _resources(plan)
         if re.match(r"module\.runtime_iam\.\w+\.(static|mode|ecr|demo)_", item["address"])
     } == set()
+
+
+def test_state_machine_roda_a_unit_registrada_no_mesmo_apply(
+    production_plan: NativePlan,
+) -> None:
+    plan = production_plan.plans[PRODUCTION_RUN]
+    definition = _values(plan, MACHINE)["definition"]
+
+    assert re.findall(r"task-definition/[\w-]+:\d+", definition) == [
+        "task-definition/cnesdata-prod-processor-unit:55",
+    ]
+
+
+def test_step_functions_roda_qualquer_revisao_da_familia_da_unit(
+    production_plan: NativePlan,
+) -> None:
+    plan = production_plan.plans[PRODUCTION_RUN]
+    statements = json.loads(_values(plan, STEP_POLICY)["policy"])["Statement"]
+
+    assert [item["Resource"] for item in statements if item["Action"] == "ecs:RunTask"] == [
+        [f"{UNIT_FAMILY}:*"],
+    ]
+
+
+def test_variante_fixa_do_gate_a_mantem_a_sfn_e_a_policy_na_unit_viva(
+    production_plan: NativePlan,
+) -> None:
+    plan = production_plan.plans[PINNED_RUN]
+    definition = _values(plan, MACHINE)["definition"]
+    statements = json.loads(_values(plan, STEP_POLICY)["policy"])["Statement"]
+
+    assert re.findall(r"task-definition/[\w-]+:\d+", definition) == [
+        "task-definition/cnesdata-prod-processor-unit:3",
+    ]
+    assert [item["Resource"] for item in statements if item["Action"] == "ecs:RunTask"] == [
+        [f"{UNIT_FAMILY}:3", f"{UNIT_FAMILY}:55"],
+    ]
+
+
+@pytest.mark.parametrize(("label", "variables", "code"), [
+    ("roteamento_desconhecido", {"processor_unit_routing": "latest"},
+     "processor_unit_routing=expected_pinned_or_release"),
+    ("release_com_unit_fixa", {
+        "processor_active_unit_task_definition_arn": f"{UNIT_FAMILY}:3",
+        "processor_retained_unit_task_definition_arns": [f"{UNIT_FAMILY}:3"],
+    }, "release_routing=expected_no_pinned_revisions"),
+])
+def test_roteamento_invalido_e_recusado(
+    tofu_context: TofuContext, identities: str, label: str, variables: Node, code: str
+) -> None:
+    suite = production_suite({label: variables}, identities)
+    refused = run_production_suite(
+        tofu_context, label, suite, (f"-var-file={TFVARS}", f"-var=image_digest={LIVE_DIGEST}")
+    )
+
+    assert refused.result.returncode != 0
+    assert any(code in item for item in refused.diagnostics)
+
+
+def test_release_sem_digest_e_recusada(tofu_context: TofuContext, identities: str) -> None:
+    suite = production_suite({"release_sem_digest": {}}, identities)
+    refused = run_production_suite(tofu_context, "sem-digest", suite, (f"-var-file={TFVARS}",))
+
+    assert refused.result.returncode != 0
+    assert any("release_routing=requires_image_digest" in item for item in refused.diagnostics)
 
 
 def test_api_runtime_config_tem_as_chaves_do_config_vivo(production_plan: NativePlan) -> None:
