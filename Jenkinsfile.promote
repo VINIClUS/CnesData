@@ -37,7 +37,10 @@ pipeline {
         }
         withEnv(["ALLOW_IAM_CHANGES=${params.ALLOW_IAM_CHANGES}"]) {
           script {
-            withCredentials(awsRolesAnywhere()) { promote('plan') }
+            withCredentials(awsRolesAnywhere() + [file(credentialsId: 'prod-tfvars',
+                variable: 'PROD_TFVARS')]) {
+              promote('plan')
+            }
           }
         }
         stash name: 'promotion', includes: 'out/**'

@@ -44,10 +44,10 @@ docker buildx build --target dist -f apps/web_dashboard/Dockerfile -o type=local
 
 Disparada por polling no `main` depois do merge do release PR, ou à mão com parâmetros.
 
-1. **Plan** (agente, só leitura AWS):
+1. **Plan** (agente, só leitura AWS e a credencial `prod-tfvars`, o tfvars real e privado):
    - `promote.sh resolve`: lê `release:tree-<tree do HEAD>` do GHCR sem credencial. Se não
      existir, falha: o `main` nunca constrói.
-   - `promote.sh plan`: `tofu plan -var-file=prod.tfvars.json -var image_digest=<digest do
+   - `promote.sh plan`: `tofu plan -var-file="$PROD_TFVARS" -var image_digest=<digest do
      data_processor>` em `infra/opentofu/env/prod`, `tofu show -json` e
      `deploy/plan_guard.py`. A guarda recusa `delete`, `replace` fora de
      `aws_ecs_task_definition` e `create` de `aws_iam_*` sem `ALLOW_IAM_CHANGES=true`.
@@ -96,7 +96,8 @@ Rollback só da API, sem passar pelo Jenkins: `ssh deploy-cnesdata@host rollback
 
 - Pacotes GHCR `release` e `dashboard-dist` legíveis sem credencial (o `resolve` roda antes do
   `input`, sem `ghcr-push`).
-- `infra/opentofu/env/prod/prod.tfvars.json` e as saídas `api_runtime_config` e
+- Credencial secret file `prod-tfvars` na pasta `cnesdata-prod` (o repo só tem
+  `prod.tfvars.example.json`, com placeholders) e as saídas `api_runtime_config` e
   `dashboard_bucket_name`.
 - Agente com as ferramentas e wrappers do contrato (`buildctl`, `crane`, `oras`, `trivy`,
   `cosign`, `tofu`, `aws`, `aws-ra-env`, `sign-oci`, `uv`).

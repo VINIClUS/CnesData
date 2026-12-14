@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GHCR = "ghcr.io/viniclus/cnesdata"
 TREE = "a" * 40
 DIGEST = "sha256:" + "1" * 64
-ECR = "123.dkr.ecr.us-east-2.amazonaws.com/cnesdata-prod-processor"
+ECR = "123456789012.dkr.ecr.us-east-2.amazonaws.com/cnesdata-prod-processor"
 
 FAKE = r"""#!/usr/bin/env bash
 printf '%s %s\n' "$(basename "$0")" "$*" >> "$CALLS"
@@ -180,9 +180,11 @@ def _promote_env(tmp_path: Path, mode: str) -> dict[str, str]:
     out.mkdir()
     (out / "tree").write_text(TREE + "\n")
     (out / "processor.ref").write_text(f"{GHCR}/data_processor@{DIGEST}\n")
+    tfvars = tmp_path / "prod.tfvars.json"
+    tfvars.write_text('{"aws_account_id": "123456789012"}')
     return _tools(tmp_path, mode) | {
         "AWS_RA_CERT_FILE": "c", "AWS_RA_KEY_FILE": "k", "CNESDATA_AWS_REGION": "us-east-2",
-        "CNESDATA_TOFU_BACKEND_BUCKET": "state-bucket",
+        "CNESDATA_TOFU_BACKEND_BUCKET": "state-bucket", "PROD_TFVARS": str(tfvars),
     }
 
 
@@ -207,14 +209,22 @@ def _plan(actions: list[str]) -> str:
     return json.dumps({"format_version": "1.2", "resource_changes": [change]})
 
 
-def test_plan_usa_var_file_e_so_o_digest_do_processor(tmp_path: Path) -> None:
+def test_plan_usa_o_var_file_da_credencial_e_so_o_digest_do_processor(tmp_path: Path) -> None:
     env = _promote_env(tmp_path, "absent")
     (tmp_path / "plan.json").write_text(_plan(["update"]))
     result = _run("promote.sh", env, "plan")
     assert result.returncode == 0, result.stderr
     plan = next(call for call in _calls(tmp_path, "tofu") if " plan " in call)
-    assert f"-var-file=prod.tfvars.json -var image_digest={DIGEST} -out=" in plan
+    assert f"-var-file={env['PROD_TFVARS']} -var image_digest={DIGEST} -out=" in plan
     assert "plan_change action=update address=aws_s3_bucket.x" in result.stdout
+
+
+def test_plan_sem_o_var_file_falha_fechado(tmp_path: Path) -> None:
+    env = _promote_env(tmp_path, "absent") | {"PROD_TFVARS": str(tmp_path / "ausente.json")}
+    result = _run("promote.sh", env, "plan")
+    assert result.returncode != 0
+    assert "prod_tfvars=missing" in result.stderr
+    assert not (tmp_path / "calls").exists() or not _calls(tmp_path, "tofu")
 
 
 def test_plan_recusado_pela_guarda_falha_o_passo(tmp_path: Path) -> None:

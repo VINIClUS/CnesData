@@ -46,6 +46,7 @@ def test_promote_usa_so_credenciais_da_pasta_prod() -> None:
     assert _credentials(PROMOTE) == {
         "aws-ra-certificate", "aws-ra-private-key", "ghcr-push", "cosign-key",
         "cosign-password", "deploy-ssh", "deploy-known-hosts", "github-cnesdata-contents",
+        "prod-tfvars",
     }
 
 
@@ -54,6 +55,8 @@ def test_promote_so_libera_credencial_fora_da_leitura_aws_depois_do_input() -> N
     approval = text.index("input message:")
     for credential in ("ghcr-push", "cosign-key", "deploy-ssh", "github-cnesdata-contents"):
         assert text.index(f"'{credential}'") > approval, credential
+    assert text.count("'prod-tfvars'") == 1
+    assert text.index("'prod-tfvars'") < text.index("promote('plan')") < approval
     assert "submitter: 'vinicius,claude-operator'" in text
 
 

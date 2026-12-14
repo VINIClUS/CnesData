@@ -90,11 +90,13 @@ cmd_resolve() {
 
 cmd_plan() {
   local digest
+  require_env PROD_TFVARS
+  [ -f "$PROD_TFVARS" ] || fail "prod_tfvars=missing"
   aws_env
   tofu_init
   digest="$(cut -d @ -f 2 "${OUT}/processor.ref")"
   [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "image_digest=invalid"
-  tofu -chdir="$TOFU_DIR" plan -input=false -lock-timeout=5m -var-file=prod.tfvars.json \
+  tofu -chdir="$TOFU_DIR" plan -input=false -lock-timeout=5m -var-file="$PROD_TFVARS" \
     -var "image_digest=${digest}" -out="${PWD}/${OUT}/tfplan"
   tofu -chdir="$TOFU_DIR" show -json "${PWD}/${OUT}/tfplan" > "${OUT}/plan.json"
   py -m deploy.plan_guard "${OUT}/plan.json" | tee "${OUT}/plan-summary.txt"

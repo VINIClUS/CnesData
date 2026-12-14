@@ -14,7 +14,8 @@ from tests.deploy._static_fakes import dist_tar, release_files
 if TYPE_CHECKING:
     from pathlib import Path
 
-IMAGE = f"123.dkr.ecr.us-east-2.amazonaws.com/cnesdata-prod-processor@sha256:{'2' * 64}"
+ECR = "123456789012.dkr.ecr.us-east-2.amazonaws.com/cnesdata-prod-processor"
+IMAGE = f"{ECR}@sha256:{'2' * 64}"
 ARNS = {"cnes": "arn:task/cnes:3", "recovery": "arn:task/recovery:3"}
 
 
