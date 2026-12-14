@@ -1,9 +1,11 @@
 // Job cnesdata-prod/promote (main): plan, approval, apply, dashboard, signed bundle, deploy.
 // Steps live in deploy/ci/promote.sh; runbook: docs/runbooks/release.md.
-def awsRolesAnywhere = [
-  file(credentialsId: 'aws-ra-certificate', variable: 'AWS_RA_CERT_FILE'),
-  file(credentialsId: 'aws-ra-private-key', variable: 'AWS_RA_KEY_FILE'),
-]
+def awsRolesAnywhere() {
+  return [
+    file(credentialsId: 'aws-ra-certificate', variable: 'AWS_RA_CERT_FILE'),
+    file(credentialsId: 'aws-ra-private-key', variable: 'AWS_RA_KEY_FILE'),
+  ]
+}
 
 def promote(String step) {
   sh "deploy/ci/promote.sh ${step}"
@@ -34,8 +36,8 @@ pipeline {
           script { promote('resolve') }
         }
         withEnv(["ALLOW_IAM_CHANGES=${params.ALLOW_IAM_CHANGES}"]) {
-          withCredentials(awsRolesAnywhere) {
-            script { promote('plan') }
+          script {
+            withCredentials(awsRolesAnywhere()) { promote('plan') }
           }
         }
         stash name: 'promotion', includes: 'out/**'
@@ -70,16 +72,16 @@ ${env.PLAN_SUMMARY}""", ok: 'Promover', submitter: 'vinicius,claude-operator'
         milestone(ordinal: 1)
         sh "git checkout --detach ${env.PROMOTE_COMMIT}"
         unstash 'promotion'
-        withCredentials(awsRolesAnywhere) {
-          script {
+        script {
+          withCredentials(awsRolesAnywhere()) {
             promote('ecr')
             promote('apply')
             promote('dashboard')
           }
-        }
-        withCredentials(awsRolesAnywhere + [usernamePassword(credentialsId: 'ghcr-push',
-            usernameVariable: 'GHCR_USER', passwordVariable: 'GHCR_TOKEN')]) {
-          script { promote('bundle') }
+          withCredentials(awsRolesAnywhere() + [usernamePassword(credentialsId: 'ghcr-push',
+              usernameVariable: 'GHCR_USER', passwordVariable: 'GHCR_TOKEN')]) {
+            promote('bundle')
+          }
         }
         withCredentials([file(credentialsId: 'cosign-key', variable: 'COSIGN_KEY_FILE'),
             string(credentialsId: 'cosign-password', variable: 'COSIGN_PASSWORD')]) {
@@ -90,19 +92,19 @@ ${env.PLAN_SUMMARY}""", ok: 'Promover', submitter: 'vinicius,claude-operator'
               variable: 'DEPLOY_KNOWN_HOSTS')]) {
             script {
               if (sh(returnStatus: true, script: 'deploy/ci/promote.sh deploy') != 0) {
-                withCredentials(awsRolesAnywhere) { promote('rollback-dashboard') }
+                withCredentials(awsRolesAnywhere()) { promote('rollback-dashboard') }
                 error('deploy=failed api=kept_previous_color')
               }
               if (sh(returnStatus: true, script: 'deploy/ci/promote.sh smoke-api') != 0) {
                 promote('rollback-api')
-                withCredentials(awsRolesAnywhere) { promote('rollback-dashboard') }
+                withCredentials(awsRolesAnywhere()) { promote('rollback-dashboard') }
                 error('smoke=api_failed api=rolled_back')
               }
             }
           }
         }
-        withCredentials(awsRolesAnywhere) {
-          script { promote('smoke-release') }
+        script {
+          withCredentials(awsRolesAnywhere()) { promote('smoke-release') }
         }
         withCredentials([string(credentialsId: 'github-cnesdata-contents',
             variable: 'GITHUB_TOKEN')]) {
