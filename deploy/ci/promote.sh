@@ -1,0 +1,219 @@
+#!/usr/bin/env bash
+# Steps of the promote job (Jenkinsfile.promote). Never enable xtrace: aws-ra-env exports
+# temporary credentials into this shell.
+set -euo pipefail
+
+OUT="${OUT:-out}"
+TOFU_DIR="${TOFU_DIR:-infra/opentofu/env/prod}"
+API_BASE="${API_BASE:-https://api.cnesdata.com.br}"
+DEPLOY_USER="deploy-cnesdata"
+
+fail() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+require_env() {
+  local name
+  for name in "$@"; do
+    [ -n "${!name:-}" ] || fail "env_missing name=${name}"
+  done
+}
+
+py() {
+  if [ -n "${DEPLOY_PYTHON:-}" ]; then
+    "$DEPLOY_PYTHON" "$@"
+  else
+    uv run --locked --no-dev --package cnes-infra python "$@"
+  fi
+}
+
+registry_state() {
+  local ref="$1" output status
+  set +e
+  output="$(crane digest "$ref" 2>&1)"
+  status=$?
+  set -e
+  if [ "$status" -eq 0 ]; then
+    echo present
+  elif grep -qE 'MANIFEST_UNKNOWN|NAME_UNKNOWN|status code 404' <<<"$output"; then
+    echo absent
+  else
+    printf 'registry_error ref=%s status=%s\n%s\n' "$ref" "$status" "$output" >&2
+    return 1
+  fi
+}
+
+tree() { cat "${OUT}/tree"; }
+
+field() {
+  py -m deploy.release field --record "${OUT}/release/release.json" --tree "$(tree)" --name "$1"
+}
+
+aws_env() {
+  require_env AWS_RA_CERT_FILE AWS_RA_KEY_FILE CNESDATA_AWS_REGION
+  eval "$(aws-ra-env)"
+  export AWS_REGION="$CNESDATA_AWS_REGION" AWS_DEFAULT_REGION="$CNESDATA_AWS_REGION"
+}
+
+tofu_init() {
+  require_env CNESDATA_TOFU_BACKEND_BUCKET CNESDATA_AWS_REGION
+  tofu -chdir="$TOFU_DIR" init -input=false -lockfile=readonly \
+    -backend-config="bucket=${CNESDATA_TOFU_BACKEND_BUCKET}" \
+    -backend-config="region=${CNESDATA_AWS_REGION}" >/dev/null
+}
+
+output_raw() { tofu -chdir="$TOFU_DIR" output -raw "$1"; }
+
+ssh_deploy() {
+  require_env CNESDATA_DEPLOY_SSH_HOST CNESDATA_DEPLOY_SSH_PORT DEPLOY_KNOWN_HOSTS SSH_AUTH_SOCK
+  ssh -p "$CNESDATA_DEPLOY_SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+    -o "UserKnownHostsFile=${DEPLOY_KNOWN_HOSTS}" "${DEPLOY_USER}@${CNESDATA_DEPLOY_SSH_HOST}" "$@"
+}
+
+cmd_resolve() {
+  local tree
+  require_env CNESDATA_GHCR
+  if [[ "${RELEASE_TREE:-}" == prod/* ]]; then
+    git fetch --no-tags origin "+refs/tags/${RELEASE_TREE}:refs/tags/${RELEASE_TREE}"
+  fi
+  tree="$(py -m deploy.release resolve-tree --value "${RELEASE_TREE:-}")"
+  rm -rf "$OUT"
+  mkdir -p "${OUT}/release"
+  printf '%s\n' "$tree" > "${OUT}/tree"
+  git rev-parse HEAD > "${OUT}/commit"
+  oras pull "${CNESDATA_GHCR}/release:tree-${tree}" -o "${OUT}/release"
+  field images.data_processor > "${OUT}/processor.ref"
+  printf 'release=resolved tree=%s commit=%s\n' "$tree" "$(cat "${OUT}/commit")"
+  cat "${OUT}/release/release.json"
+}
+
+cmd_plan() {
+  local digest
+  aws_env
+  tofu_init
+  digest="$(cut -d @ -f 2 "${OUT}/processor.ref")"
+  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "image_digest=invalid"
+  tofu -chdir="$TOFU_DIR" plan -input=false -lock-timeout=5m -var-file=prod.tfvars.json \
+    -var "image_digest=${digest}" -out="${PWD}/${OUT}/tfplan"
+  tofu -chdir="$TOFU_DIR" show -json "${PWD}/${OUT}/tfplan" > "${OUT}/plan.json"
+  py -m deploy.plan_guard "${OUT}/plan.json" | tee "${OUT}/plan-summary.txt"
+}
+
+cmd_ecr() {
+  local source digest repository target state
+  aws_env
+  tofu_init
+  source="$(cat "${OUT}/processor.ref")"
+  digest="${source#*@}"
+  repository="$(output_raw processor_repository_uri)"
+  target="${repository}:tree-$(tree)"
+  aws ecr get-login-password | crane auth login "${repository%%/*}" -u AWS --password-stdin
+  state="$(registry_state "$target")"
+  if [ "$state" = absent ]; then
+    crane copy "$source" "$target"
+  fi
+  [ "$(crane digest "$target")" = "$digest" ] || fail "ecr=digest_mismatch target=${target}"
+  printf '%s@%s\n' "$repository" "$digest" > "${OUT}/ecr.ref"
+  printf 'ecr=ready ref=%s state=%s\n' "$(cat "${OUT}/ecr.ref")" "$state"
+}
+
+cmd_apply() {
+  aws_env
+  tofu_init
+  tofu -chdir="$TOFU_DIR" apply -input=false -lock-timeout=5m "${PWD}/${OUT}/tfplan"
+}
+
+cmd_dashboard() {
+  aws_env
+  tofu_init
+  rm -rf "${OUT}/dist-artifact"
+  oras pull "$(field images.dashboard_dist)" -o "${OUT}/dist-artifact"
+  py -m deploy.dashboard.publish --dist-tar "${OUT}/dist-artifact/dist.tar" \
+    --bucket "$(output_raw dashboard_bucket_name)" \
+    --distribution-id "$(output_raw cloudfront_distribution_id)" \
+    --previous "${OUT}/dashboard-previous.json"
+}
+
+cmd_bundle() {
+  local identifier digest
+  require_env CNESDATA_GHCR
+  aws_env
+  tofu_init
+  tofu -chdir="$TOFU_DIR" output -json api_runtime_config > "${OUT}/config-output.json"
+  identifier="$(py -m deploy.release promotion-id --tree "$(tree)")"
+  rm -rf "${OUT}/bundle"
+  py -m deploy.bundle --record "${OUT}/release/release.json" --tree "$(tree)" \
+    --promotion-id "$identifier" --compose deploy/api/compose.yaml \
+    --config-output "${OUT}/config-output.json" --out "${OUT}/bundle"
+  require_env GHCR_USER GHCR_TOKEN DOCKER_CONFIG
+  mkdir -p "$DOCKER_CONFIG"
+  printf '%s' "$GHCR_TOKEN" | crane auth login ghcr.io -u "$GHCR_USER" --password-stdin
+  (
+    cd "${OUT}/bundle"
+    oras push "${CNESDATA_GHCR}/promotion:${identifier}" \
+      --artifact-type application/vnd.cnesdata.promotion.v1 \
+      --export-manifest ../bundle.manifest.json \
+      release.json:application/vnd.cnesdata.release.v1+json \
+      compose.yaml:application/yaml config.json:application/json
+  )
+  digest="sha256:$(sha256sum "${OUT}/bundle.manifest.json" | cut -d ' ' -f 1)"
+  printf '%s/promotion@%s\n' "$CNESDATA_GHCR" "$digest" > "${OUT}/bundle.ref"
+  printf 'bundle=pushed promotion_id=%s ref=%s\n' "$identifier" "$(cat "${OUT}/bundle.ref")"
+}
+
+cmd_sign() {
+  require_env COSIGN_KEY_FILE COSIGN_PASSWORD
+  sign-oci "$(cat "${OUT}/bundle.ref")"
+}
+
+cmd_deploy() { ssh_deploy deploy "$(cat "${OUT}/bundle.ref")"; }
+
+cmd_rollback_api() { ssh_deploy rollback; }
+
+cmd_rollback_dashboard() {
+  if [ ! -f "${OUT}/dashboard-previous.json" ]; then
+    echo "dashboard_rollback=skipped reason=not_published"
+    return 0
+  fi
+  aws_env
+  tofu_init
+  py -m deploy.dashboard.rollback --previous "${OUT}/dashboard-previous.json" \
+    --bucket "$(output_raw dashboard_bucket_name)" \
+    --distribution-id "$(output_raw cloudfront_distribution_id)"
+}
+
+cmd_smoke_api() { py -m deploy.smoke api --base "$API_BASE"; }
+
+cmd_smoke_release() {
+  aws_env
+  tofu_init
+  tofu -chdir="$TOFU_DIR" output -json processor_task_definition_arns > "${OUT}/task-arns.json"
+  py -m deploy.smoke release --task-arns "${OUT}/task-arns.json" --image "$(cat "${OUT}/ecr.ref")" \
+    --domain "$(output_raw cloudfront_domain_name)" --dist-tar "${OUT}/dist-artifact/dist.tar"
+}
+
+# A rollback by RELEASE_TREE tags the commit that produced the deployed tree, so that
+# RELEASE_TREE=prod/<tag> resolves to the same digests later.
+cmd_tag() {
+  local target tag header
+  require_env GITHUB_TOKEN
+  if [ "$(git rev-parse 'HEAD^{tree}')" = "$(tree)" ]; then
+    target="$(git rev-parse HEAD)"
+  else
+    target="$(field commit)"
+    git fetch --no-tags origin "$target"
+  fi
+  tag="$(git ls-remote --tags origin 'refs/tags/prod/*' | py -m deploy.release next-tag)"
+  git tag "$tag" "$target"
+  header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+  GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+    GIT_CONFIG_VALUE_0="$header" git push origin "refs/tags/${tag}"
+  printf 'prod_tag=pushed tag=%s commit=%s\n' "$tag" "$target"
+}
+
+case "${1:-}" in
+  resolve | plan | ecr | apply | dashboard | bundle | sign | deploy | tag) "cmd_$1" ;;
+  rollback-api | rollback-dashboard | smoke-api | smoke-release) "cmd_${1//-/_}" ;;
+  *) fail "usage: promote.sh <step>" ;;
+esac

@@ -1,0 +1,121 @@
+// Job cnesdata-prod/promote (main): plan, approval, apply, dashboard, signed bundle, deploy.
+// Steps live in deploy/ci/promote.sh; runbook: docs/runbooks/release.md.
+def awsRolesAnywhere = [
+  file(credentialsId: 'aws-ra-certificate', variable: 'AWS_RA_CERT_FILE'),
+  file(credentialsId: 'aws-ra-private-key', variable: 'AWS_RA_KEY_FILE'),
+]
+
+def promote(String step) {
+  sh "deploy/ci/promote.sh ${step}"
+}
+
+pipeline {
+  agent none
+  options {
+    disableConcurrentBuilds()
+    buildDiscarder(logRotator(numToKeepStr: '50'))
+    timestamps()
+  }
+  parameters {
+    string(name: 'RELEASE_TREE', defaultValue: '',
+      description: 'Vazio: tree do HEAD do main. Rollback: tag prod/AAAA-MM-DD.N ou tree de 40 hex.')
+    booleanParam(name: 'ALLOW_IAM_CHANGES', defaultValue: false,
+      description: 'Libera create de aws_iam_* na guarda do plano. Delete e replace seguem recusados.')
+  }
+  environment {
+    OUT = 'out'
+  }
+  stages {
+    stage('Plan') {
+      agent { label 'linux-build' }
+      options { timeout(time: 30, unit: 'MINUTES') }
+      steps {
+        withEnv(["RELEASE_TREE=${params.RELEASE_TREE}"]) {
+          script { promote('resolve') }
+        }
+        withEnv(["ALLOW_IAM_CHANGES=${params.ALLOW_IAM_CHANGES}"]) {
+          withCredentials(awsRolesAnywhere) {
+            script { promote('plan') }
+          }
+        }
+        stash name: 'promotion', includes: 'out/**'
+        script {
+          env.PROMOTE_COMMIT = readFile('out/commit').trim()
+          env.PROMOTE_TREE = readFile('out/tree').trim()
+          env.PLAN_SUMMARY = readFile('out/plan-summary.txt')
+          env.PROCESSOR_REF = readFile('out/processor.ref').trim()
+        }
+      }
+    }
+    stage('Approve') {
+      options { timeout(time: 12, unit: 'HOURS') }
+      steps {
+        input message: """Promover a tree ${env.PROMOTE_TREE} (main ${env.PROMOTE_COMMIT})?
+data_processor: ${env.PROCESSOR_REF}
+ALLOW_IAM_CHANGES=${params.ALLOW_IAM_CHANGES}
+
+${env.PLAN_SUMMARY}""", ok: 'Promover', submitter: 'vinicius,claude-operator'
+      }
+    }
+    stage('Promote') {
+      agent { label 'linux-build' }
+      options {
+        lock(resource: 'cnesdata-production')
+        timeout(time: 90, unit: 'MINUTES')
+      }
+      environment {
+        DOCKER_CONFIG = "${WORKSPACE}@tmp/docker-config"
+      }
+      steps {
+        milestone(ordinal: 1)
+        sh "git checkout --detach ${env.PROMOTE_COMMIT}"
+        unstash 'promotion'
+        withCredentials(awsRolesAnywhere) {
+          script {
+            promote('ecr')
+            promote('apply')
+            promote('dashboard')
+          }
+        }
+        withCredentials(awsRolesAnywhere + [usernamePassword(credentialsId: 'ghcr-push',
+            usernameVariable: 'GHCR_USER', passwordVariable: 'GHCR_TOKEN')]) {
+          script { promote('bundle') }
+        }
+        withCredentials([file(credentialsId: 'cosign-key', variable: 'COSIGN_KEY_FILE'),
+            string(credentialsId: 'cosign-password', variable: 'COSIGN_PASSWORD')]) {
+          script { promote('sign') }
+        }
+        sshagent(credentials: ['deploy-ssh']) {
+          withCredentials([file(credentialsId: 'deploy-known-hosts',
+              variable: 'DEPLOY_KNOWN_HOSTS')]) {
+            script {
+              if (sh(returnStatus: true, script: 'deploy/ci/promote.sh deploy') != 0) {
+                withCredentials(awsRolesAnywhere) { promote('rollback-dashboard') }
+                error('deploy=failed api=kept_previous_color')
+              }
+              if (sh(returnStatus: true, script: 'deploy/ci/promote.sh smoke-api') != 0) {
+                promote('rollback-api')
+                withCredentials(awsRolesAnywhere) { promote('rollback-dashboard') }
+                error('smoke=api_failed api=rolled_back')
+              }
+            }
+          }
+        }
+        withCredentials(awsRolesAnywhere) {
+          script { promote('smoke-release') }
+        }
+        withCredentials([string(credentialsId: 'github-cnesdata-contents',
+            variable: 'GITHUB_TOKEN')]) {
+          script { promote('tag') }
+        }
+      }
+      post {
+        always {
+          archiveArtifacts artifacts: 'out/plan-summary.txt, out/release/*, out/bundle/*, out/*.ref',
+            allowEmptyArchive: true
+          sh 'rm -rf "$DOCKER_CONFIG"'
+        }
+      }
+    }
+  }
+}

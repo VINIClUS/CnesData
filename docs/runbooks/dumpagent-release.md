@@ -4,9 +4,41 @@
 
 O release do dumpagent Go tem GitHub Releases como registro canônico de versões (tag,
 notas, checksums) e R2 como camada primária de distribuição, com o mesmo binário também
-publicado como asset do Release (fallback). Workflow:
-`.github/workflows/dump-agent-go-release.yml`, grafo
-`resolve → preflight → gate → build → github-release → publish-r2 → promote`.
+publicado como asset do Release (fallback).
+
+**Fluxo novo (Jenkins):** job `cnesdata-edge/dumpagent`, `Jenkinsfile.dumpagent` sempre do
+`main`, passos em `deploy/ci/dumpagent.sh` e módulos `deploy/dumpagent/`. Ver a seção
+"Cortando um release pelo Jenkins" abaixo.
+
+**Legado até o R1:** `.github/workflows/dump-agent-go-release.yml`, grafo
+`resolve → preflight → gate → build → github-release → publish-r2 → promote`. Continua no
+repositório até o primeiro release real pelo Jenkins; não dispare os dois para a mesma tag.
+
+## Cortando um release pelo Jenkins
+
+Parâmetros: `TAG` (`dumpagent-go-v<semver>`) e `DRY_RUN`. O watcher de tags dispara o job
+com `DRY_RUN=false` para cada tag `dumpagent-go-v*` nova; uma execução manual começa em
+`DRY_RUN=true`.
+
+| Estágio | O que faz |
+|---|---|
+| Resolve | Valida a tag e o canal; o commit da tag precisa ser ancestral de `origin/main`. Cria um worktree da tag em `out/src` e faz `git lfs pull` (fixtures DBF dos testes Go). |
+| Preflight R2 | `head-object` de `release.json` e do zip no prefixo de destino precisa dar 404. Qualquer outro erro bloqueia. |
+| Gate Go | No worktree da tag, `GOTOOLCHAIN=go1.26.2`: tidy, drift do OpenAPI, `golangci-lint` v2.14.0, `go vet`, `go test -race` com cobertura ≥ 65% no conjunto filtrado. A integração Firebird no Windows continua no `dump-agent-go.yml` de PR. |
+| Build | `GOOS=windows GOARCH=amd64 -trimpath`, zip só com o exe, sha256 e `release.json` validado contra `docs/contracts/dumpagent-update-manifest.schema.json`. |
+| GitHub draft | Release em draft (`--prerelease` no canal `rc`, notas geradas) com os 3 assets. Release já publicado é recusado. |
+| R2 objects | Zip, sha256 e `release.json` imutáveis (`max-age=31536000, immutable`). |
+| R2 channel | `dumpagent/<canal>/latest.json` com `--metadata-directive REPLACE` e `max-age=60`; não rebaixa um canal que já tem versão mais nova. |
+| GitHub undraft | Por último, o Release sai de draft. |
+
+Com `DRY_RUN=true` só rodam Resolve, Preflight, Gate, Build e R2 objects, em
+`dumpagent/_dryrun/<build>/<versão>/`. O manifesto aponta para esse prefixo.
+
+Entre "R2 channel" e "GitHub undraft" o `fallback_url` do manifesto aponta para um asset de
+Release ainda em draft (não público). O `url` primário no R2 já está servindo.
+
+Diferenças em relação ao workflow legado: o dry-run passa pelo gate e usa o número do build
+do Jenkins no prefixo; o Release é criado pela API REST (o agente não tem `gh`).
 
 O manifesto de update (`release.json` / `latest.json`) é o contrato consumido por um
 futuro cliente de update check / self-update (fora de escopo deste PR — ver "Fora de
@@ -37,7 +69,7 @@ agente deve seguir o runbook manual (`dumpagent-install-windows.md`). Bump delib
 revisado em PR, junto com a mudança que quebra compatibilidade — nunca calculado
 automaticamente pelo workflow.
 
-## Cortando um release
+## Cortando um release pelo workflow legado
 
 ### 1. Dry-run primeiro (sempre)
 

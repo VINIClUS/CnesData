@@ -1,0 +1,93 @@
+"""Jenkinsfiles finos: credenciais por pasta, aprovação, lock e ordem de publicação."""
+
+from __future__ import annotations
+
+import re
+import stat
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+BUILD = ROOT / "Jenkinsfile"
+PROMOTE = ROOT / "Jenkinsfile.promote"
+DUMPAGENT = ROOT / "Jenkinsfile.dumpagent"
+SCRIPTS = sorted((ROOT / "deploy/ci").glob("*.sh"))
+_CREDENTIAL = re.compile(r"credentials(?:Id)?: \[?'([a-z0-9-]+)'")
+FORBIDDEN = re.compile(
+    r"infra-ansible|cnesdata-delivery|cnesdata_delivery|personal.platform|host_gate|host gate",
+    re.IGNORECASE,
+)
+NEW_FILES = (
+    BUILD, PROMOTE, DUMPAGENT, *SCRIPTS,
+    *(ROOT / "deploy").glob("*.py"), *(ROOT / "deploy/dashboard").glob("*.py"),
+    *(ROOT / "deploy/dumpagent").glob("*.py"), ROOT / "deploy/api/compose.yaml",
+    ROOT / "deploy/release.schema.json", ROOT / "docs/runbooks/release.md",
+)
+
+
+def _text(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def _credentials(path: Path) -> set[str]:
+    return set(_CREDENTIAL.findall(_text(path)))
+
+
+def test_build_so_enxerga_o_push_do_ghcr() -> None:
+    assert _credentials(BUILD) == {"ghcr-push"}
+    text = _text(BUILD)
+    assert "label 'linux-build'" in text
+    assert "disableConcurrentBuilds()" in text
+    assert "input " not in text
+
+
+def test_promote_usa_so_credenciais_da_pasta_prod() -> None:
+    assert _credentials(PROMOTE) == {
+        "aws-ra-certificate", "aws-ra-private-key", "ghcr-push", "cosign-key",
+        "cosign-password", "deploy-ssh", "deploy-known-hosts", "github-cnesdata-contents",
+    }
+
+
+def test_promote_so_libera_credencial_fora_da_leitura_aws_depois_do_input() -> None:
+    text = _text(PROMOTE)
+    approval = text.index("input message:")
+    for credential in ("ghcr-push", "cosign-key", "deploy-ssh", "github-cnesdata-contents"):
+        assert text.index(f"'{credential}'") > approval, credential
+    assert "submitter: 'vinicius,claude-operator'" in text
+
+
+def test_promote_trava_o_recurso_de_producao_com_milestone_e_executor_livre_no_input() -> None:
+    text = _text(PROMOTE)
+    assert "agent none" in text
+    assert "lock(resource: 'cnesdata-production')" in text
+    assert "milestone(" in text
+    assert "string(name: 'RELEASE_TREE', defaultValue: ''" in text
+    assert "booleanParam(name: 'ALLOW_IAM_CHANGES', defaultValue: false" in text
+    approve = text[text.index("stage('Approve')"):text.index("stage('Promote')")]
+    assert "agent" not in approve
+    assert "timeout(" in approve
+
+
+def test_dumpagent_publica_draft_r2_canal_e_undraft_nesta_ordem() -> None:
+    text = _text(DUMPAGENT)
+    assert _credentials(DUMPAGENT) == {"github-cnesdata-contents", "releases-r2"}
+    stages = re.findall(r"stage\('([^']+)'\)", text)
+    assert stages == ["Resolve", "Preflight R2", "Gate Go", "Build", "GitHub draft",
+                      "R2 objects", "R2 channel", "GitHub undraft"]
+    assert "string(name: 'TAG'" in text
+    assert "booleanParam(name: 'DRY_RUN'" in text
+
+
+@pytest.mark.parametrize("path", SCRIPTS, ids=lambda path: path.name)
+def test_scripts_sao_executaveis_estritos_e_sem_xtrace(path: Path) -> None:
+    text = _text(path)
+    assert path.stat().st_mode & stat.S_IXUSR
+    assert "set -euo pipefail" in text
+    assert "set -x" not in text
+    assert "xtrace" not in text.replace("Never enable xtrace", "")
+
+
+@pytest.mark.parametrize("path", NEW_FILES, ids=lambda path: str(path.relative_to(ROOT)))
+def test_arquivos_novos_nao_conhecem_a_infra(path: Path) -> None:
+    assert FORBIDDEN.search(_text(path)) is None
