@@ -1,0 +1,59 @@
+{
+  "//": [
+    "Exemplo do tfvars privado de prod, com a conta placeholder 111122223333. Origem: docs/runbooks/opentofu-prod-inputs.md.",
+    "shared_outputs.github.host_deploy_role_arn é um ARN neutro não usado por recurso nem saída; o campo sai no R4."
+  ],
+  "canary_release_id": "26b4e04dd0211253c3cc2728f4582d43",
+  "canary_storage_enabled": true,
+  "canary_trusted_principal_arn": "arn:aws:iam::111122223333:role/cnesdata-prod-application",
+  "demo_seed": null,
+  "ecr_promotion": null,
+  "mode_canary": null,
+  "processor_active_unit_task_definition_arn": "arn:aws:ecs:us-east-2:111122223333:task-definition/cnesdata-prod-processor-unit:3",
+  "processor_retained_unit_task_definition_arns": [
+    "arn:aws:ecs:us-east-2:111122223333:task-definition/cnesdata-prod-processor-unit:3"
+  ],
+  "scheduler_audit_task_definition_arn": null,
+  "scheduler_recovery_task_definition_arn": null,
+  "shared_outputs": {
+    "account_baseline": {
+      "s3_public_access_block": {
+        "block_public_acls": true,
+        "block_public_policy": true,
+        "ignore_public_acls": true,
+        "restrict_public_buckets": true
+      }
+    },
+    "account_id": "111122223333",
+    "budget_freeze": {
+      "action_arn": "arn:aws:budgets::111122223333:budget/cnesdata-monthly-cap/action/cffb845d-6aed-4c1a-87b7-dd4c1347561b",
+      "budget_arn": "arn:aws:budgets::111122223333:budget/cnesdata-monthly-cap",
+      "policy_arn": "arn:aws:iam::111122223333:policy/cnesdata-budget-freeze"
+    },
+    "github": {
+      "host_deploy_role_arn": "arn:aws:iam::111122223333:role/cnesdata-prod-unused",
+      "infrastructure_deploy_role_arn": "arn:aws:iam::111122223333:role/cnesdata-prod-deploy",
+      "infrastructure_plan_role_arn": "arn:aws:iam::111122223333:role/cnesdata-prod-plan"
+    },
+    "kms_key_arn": "arn:aws:kms:us-east-2:111122223333:key/b5833b86-b75c-4000-9705-5f9edcf21b46",
+    "roles_anywhere": {
+      "api_role_arn": "arn:aws:iam::111122223333:role/cnesdata-prod-api",
+      "crl": {
+        "crl_id": "7cd4cc62-cc19-4079-9442-29b91ea5255f",
+        "enabled": true,
+        "next_update": "2027-02-12T23:44:23Z",
+        "sha256": "bd9892969e5ca9d03d09e0fdc19ed2441ae5051bfa70e6ca3335dd89b29b7a3f"
+      },
+      "profile_arn": "arn:aws:rolesanywhere:us-east-2:111122223333:profile/5bc01f8d-7d24-4dd2-99fd-de813ea2a8ab",
+      "trust_anchor_arn": "arn:aws:rolesanywhere:us-east-2:111122223333:trust-anchor/aec41c5e-bd10-40c0-a4f3-7c118d017f7c"
+    },
+    "schema_version": 2,
+    "storage": {
+      "evidence_bucket_arn": "arn:aws:s3:::cnesdata-prod-evidence-111122223333-us-east-2",
+      "evidence_bucket_name": "cnesdata-prod-evidence-111122223333-us-east-2",
+      "state_bucket_arn": "arn:aws:s3:::personal-infra-live-state-111122223333-us-east-2",
+      "state_bucket_name": "personal-infra-live-state-111122223333-us-east-2"
+    }
+  },
+  "static_promotion": null
+}
