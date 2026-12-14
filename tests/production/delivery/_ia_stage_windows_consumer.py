@@ -8,13 +8,13 @@ from datetime import UTC, datetime
 from typing import Any
 
 # infra-ansible 758e4b5b (X10 mergeado) tools/cnesdata_delivery/{lifecycle_contract,host_gate}.py.
-IA_PIN = "c68d306a710a81faf18854902751ebe9a5db059c"
+IA_PIN = "51baa41d042d8f4bb48ad4c8d03de09acba3eb2f"
 IA_MIRRORED_SOURCES = {
     "tools/cnesdata_delivery/lifecycle_contract.py": (
-        "648325489a58edd78be65049e3be0abc8196baf63bd13cee6e35b2ba0810b14c"
+        "60fb3031626638068f1bb5f75b041314dad6268e36fb25b483c706360b643f86"
     ),
     "tools/cnesdata_delivery/host_gate.py": (
-        "30b264a04ee96abf801b56e0970eeb3673ede818cc570e75750315aff3540bd4"
+        "666b7967a358ff913b656a54a65c55ee55595d09e3237cfaff88f0bc982b506d"
     ),
 }
 ADAPTER_ABI_VERSION = 3
@@ -25,8 +25,8 @@ ADAPTER_STAGE_FIELDS = (
 STAGES = {"phase-b": (360, 720), "api": (180, 360), "static": (180, 360), "unit": (120, 360),
           "phase-c-recovery": (240, 660), "phase-c-audit": (240, 660), "final": (60, 180)}
 FINAL_RESERVE = 420
-STAGE_SUM_CEILING = 1830
-PROMOTION_CONTEXT_SECONDS = 1200
+STAGE_SUM_CEILING = 2250
+PROMOTION_CONTEXT_SECONDS = 1530
 CLOSE_DRAIN_FIELDS = (
     "version kind common fence close_confirmed_at drain_observed_at frozen_membership_sha256 "
     "members proofs permit input_expirations fixed_deadline decision windows"

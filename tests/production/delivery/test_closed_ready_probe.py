@@ -212,10 +212,10 @@ def test_application_ja_concluido_ao_ser_visto_entrega_o_tempo_para_reler_o_arte
     assert probe.wait_for_application_start(api, _target(), timed) == 60
 
 
-def test_relogio_de_2550_segundos_corre_desde_o_started_at_e_o_valor_nao_muda() -> None:
-    assert probe.TIMEOUT_SECONDS == 2550
+def test_relogio_de_2970_segundos_corre_desde_o_started_at_e_o_valor_nao_muda() -> None:
+    assert probe.TIMEOUT_SECONDS == 2970
     api = TimedApi(states=[_state(_job())], appears_at=10**6)
-    clock, timed = _timed_clock(STARTED_EPOCH + 2500)
+    clock, timed = _timed_clock(STARTED_EPOCH + 2920)
     with pytest.raises(ValueError, match=r"^closed_ready_probe=deadline$"):
         probe.wait_for_published(api, _target(), timed)
     assert clock.now <= 50 + probe.POLL_SECONDS
