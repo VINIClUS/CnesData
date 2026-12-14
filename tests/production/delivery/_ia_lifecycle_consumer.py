@@ -12,7 +12,7 @@ from typing import Any
 
 # infra-ansible 758e4b5b (X10 mergeado):
 # tools/cnesdata_delivery/{contract,lifecycle_contract,lifecycle_runtime}.py.
-IA_PIN = "032062194899bf232aed9ba6914aa57cb3976546"
+IA_PIN = "8f415978771b0203e3a76625b9613bf64b7cae18"
 IA_MIRRORED_SOURCES = {
     "tools/cnesdata_delivery/contract.py": (
         "b36818c9094f5d38215c5566d11b4d42c41f4ab640ad9734c800d6b460413d5b"
@@ -21,7 +21,7 @@ IA_MIRRORED_SOURCES = {
         "a3968e033d2d0f63d0084eefe581b8598a2bf75c37440dd8ca44e35070459df7"
     ),
     "tools/cnesdata_delivery/lifecycle_runtime.py": (
-        "60671977b028048dc3c327d15d6443cc34aa1d4c1201a9fc95da1a334a346ad9"
+        "bad04d86762b4f4b2245cf09e866c301e37f6ec2a251d22c4384bf091a1d4047"
     ),
 }
 REPOSITORY = "VINIClUS/CnesData"

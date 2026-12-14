@@ -344,7 +344,7 @@ def test_espelho_do_close_drain_recusa_janela_so_com_prazo_fixo_diferente() -> N
 
 
 def test_pin_do_espelho_e_o_merge_do_p40_com_os_dois_sha256() -> None:
-    assert ia.IA_PIN == "032062194899bf232aed9ba6914aa57cb3976546"
+    assert ia.IA_PIN == "8f415978771b0203e3a76625b9613bf64b7cae18"
     assert ia.IA_MIRRORED_SOURCES == {
         "tools/cnesdata_delivery/lifecycle_contract.py":
             "a3968e033d2d0f63d0084eefe581b8598a2bf75c37440dd8ca44e35070459df7",
