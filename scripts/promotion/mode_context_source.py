@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 ROOT: Final = Path(__file__).resolve().parents[2]
 FIXTURE_MANIFEST: Final = "tests/production/fixtures/mode_canary/fixture-manifest.json"
 STAGE: Final = "application-prepare"
-PROMOTION_CONTEXT_SECONDS: Final = 1200
+PROMOTION_CONTEXT_SECONDS: Final = 1530
 # The keeper job holding the lease runs on a GitHub-hosted runner, so it cannot outlive 6 hours.
 MODE_ENABLED_SECONDS: Final = 21600
 CONTEXT_FIELDS: Final = frozenset({

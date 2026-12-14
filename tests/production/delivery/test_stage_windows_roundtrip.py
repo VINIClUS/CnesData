@@ -109,8 +109,8 @@ def _request_with(governed: Any = INITIAL, **changes: Any) -> dict[str, Any]:
     pytest.param(_request_with(None), "^request=stage$", id="sem-janelas"),
     pytest.param(_request_with(windows(api=179)),
                  "^windows=stage stage=api value=179 min=180 max=360$", id="api-abaixo-do-min"),
-    pytest.param(_request_with(windows(phase_b=720, api=271)),
-                 "^windows=sum sum=1831 ceiling=1830$", id="soma-acima-do-teto"),
+    pytest.param(_request_with(windows(phase_b=720, api=360, static=360, unit=271)),
+                 "^windows=sum sum=2251 ceiling=2250$", id="soma-acima-do-teto"),
     pytest.param(_request_with(INITIAL | {"fixed_deadline_seconds": 2069}),
                  "^windows=fixed value=2069 expected=2070$", id="prazo-fixo-incoerente"),
 ])

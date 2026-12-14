@@ -54,7 +54,7 @@ existentes e contra a Task 12 do plano de entrega e operações de 2026-08-31, e
      (timeout da operação mais a margem de publicação). Antes dela, o job de deploy espera os
      payloads dos produtores (cerca de 155 s no S34 e no S35) e roda o plano. Com a phase-b de
      360 s, o S35 (run 48038723014) foi recusado no limite exato; a governança passou a phase-b
-     para 420 s (unit 120, final 60, soma 1830).
+     para 420 s (unit 120, final 60, soma 1830; o teto passou a 2250 em 2026-12-14).
    - No host, cada comando do `host_gate.py --host` tem teto fixo de 20 s. No S37 (run
      48116872716), o `docker compose pull api` da imagem nova passou do teto: o pull ficou com
      resultado desconhecido, a operação foi para `RECOVERY_REQUIRED` e o lease do host ficou
@@ -96,7 +96,7 @@ existentes e contra a Task 12 do plano de entrega e operações de 2026-08-31, e
    - A janela do estágio unit precisa de uns 200 s livres. A state machine roda duas tasks Fargate
      em sequência (cerca de 130 s no total), e a espera termina 38 s + 30 s antes do deadline. Com
      unit de 120 s, o S47 recusou com `unit mode accepted` enquanto a execução ainda estava
-     `RUNNING`. A governança passou a unit para 300 s e as phase-c para 310 s cada (soma 1830).
+     `RUNNING`. A governança passou a unit para 300 s e as phase-c para 310 s cada (soma 1830). Em 2026-12-14 o teto da soma passou a 2250 s e o contexto de promoção a 1530 s: a phase-c precisa de uns 530 s (cadeia de deploy de uns 200 s, keeper de uns 80 s, duas partidas a frio e as duas units), e o S57 recusou com `context_expired` numa janela de 332 s.
    - Ferramenta local que fixa o rótulo do ciclo no caminho de saída (por exemplo `w3-s47`)
      grava por cima da evidência do ciclo anterior quando é reaproveitada. Troque o rótulo de
      todas as ferramentas antes de rodar o ciclo novo e procure rótulos velhos nos caminhos.

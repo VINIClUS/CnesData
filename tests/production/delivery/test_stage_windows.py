@@ -119,10 +119,11 @@ def test_cada_janela_e_aceita_so_dentro_do_min_e_do_max(stage: str, value: int,
 
 
 def test_soma_no_teto_e_aceita_e_um_segundo_acima_e_recusada() -> None:
-    ceiling = windows(phase_b=720, api=270)
-    assert sum(ceiling["stages"].values()) == 1830
+    ceiling = windows(phase_b=720, api=360, static=360, unit=270)
+    assert sum(ceiling["stages"].values()) == 2250
     assert sw.governed_windows(ceiling) == ia.governed_windows(ceiling)
-    assert _both_refuse(windows(phase_b=720, api=271)) == "windows=sum sum=1831 ceiling=1830"
+    assert _both_refuse(
+        windows(phase_b=720, api=360, static=360, unit=271)) == "windows=sum sum=2251 ceiling=2250"
 
 
 @pytest.mark.parametrize("delta", [-1, 1])
@@ -288,32 +289,32 @@ def _ia_refusal(value: Any) -> str:
     return str(refused.value)
 
 
-def test_espelho_recusa_soma_apos_static_acima_de_1200_com_mensagem_chave_valor(
+def test_espelho_recusa_soma_apos_static_acima_de_1530_com_mensagem_chave_valor(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    governed = windows(unit=120, phase_c_recovery=660, phase_c_audit=361)
-    assert ia.later_seconds(governed, "static") == 1201
+    governed = windows(unit=151, phase_c_recovery=660, phase_c_audit=660)
+    assert ia.later_seconds(governed, "static") == 1531
     monkeypatch.setattr(ia, "STAGE_SUM_CEILING", 10_000)
-    assert _ia_refusal(governed) == "stage_windows post_static=1201 context=1200"
-    at_cap = windows(unit=120, phase_c_recovery=660, phase_c_audit=360)
-    assert ia.later_seconds(at_cap, "static") == 1200
+    assert _ia_refusal(governed) == "stage_windows post_static=1531 context=1530"
+    at_cap = windows(unit=150, phase_c_recovery=660, phase_c_audit=660)
+    assert ia.later_seconds(at_cap, "static") == 1530
     assert ia.governed_windows(at_cap)
 
 
-def test_teto_de_1200_apos_o_static_fica_ocioso_sob_o_teto_de_soma_de_1830() -> None:
-    governed = windows(unit=120, phase_c_recovery=660, phase_c_audit=361)
-    assert _ia_refusal(governed) == "stage windows sum=1921 ceiling=1830"
-    assert _both_refuse(governed) == "windows=sum sum=1921 ceiling=1830"
-    largest = windows(phase_b=360, api=180, static=180, unit=360, phase_c_recovery=450,
-                      phase_c_audit=450, final=180)
-    assert ia.later_seconds(largest, "static") == 1440 > ia.PROMOTION_CONTEXT_SECONDS
+def test_teto_de_1530_apos_o_static_fica_ocioso_sob_o_teto_de_soma_de_2250() -> None:
+    governed = windows(unit=151, phase_c_recovery=660, phase_c_audit=660)
+    assert _ia_refusal(governed) == "stage windows sum=2251 ceiling=2250"
+    assert _both_refuse(governed) == "windows=sum sum=2251 ceiling=2250"
+    largest = windows(phase_b=360, api=180, static=180, unit=360, phase_c_recovery=660,
+                      phase_c_audit=660, final=180)
+    assert ia.later_seconds(largest, "static") == 1860 > ia.PROMOTION_CONTEXT_SECONDS
     assert sum(largest["stages"].values()) > ia.STAGE_SUM_CEILING
 
 
 def test_post_static_maximo_alcancavel_sob_o_teto_de_soma_e_aceito_pelos_dois_lados() -> None:
-    reachable = windows(unit=360, phase_c_recovery=360, phase_c_audit=330, final=60)
-    assert sum(reachable["stages"].values()) == 1830
-    assert ia.later_seconds(reachable, "static") == 1110 <= ia.PROMOTION_CONTEXT_SECONDS
+    reachable = windows(unit=360, phase_c_recovery=660, phase_c_audit=450, final=60)
+    assert sum(reachable["stages"].values()) == 2250
+    assert ia.later_seconds(reachable, "static") == 1530 <= ia.PROMOTION_CONTEXT_SECONDS
     assert sw.governed_windows(reachable) == ia.governed_windows(reachable)
 
 
@@ -344,12 +345,12 @@ def test_espelho_do_close_drain_recusa_janela_so_com_prazo_fixo_diferente() -> N
 
 
 def test_pin_do_espelho_e_o_merge_do_p40_com_os_dois_sha256() -> None:
-    assert ia.IA_PIN == "c68d306a710a81faf18854902751ebe9a5db059c"
+    assert ia.IA_PIN == "51baa41d042d8f4bb48ad4c8d03de09acba3eb2f"
     assert ia.IA_MIRRORED_SOURCES == {
         "tools/cnesdata_delivery/lifecycle_contract.py":
-            "648325489a58edd78be65049e3be0abc8196baf63bd13cee6e35b2ba0810b14c",
+            "60fb3031626638068f1bb5f75b041314dad6268e36fb25b483c706360b643f86",
         "tools/cnesdata_delivery/host_gate.py":
-            "30b264a04ee96abf801b56e0970eeb3673ede818cc570e75750315aff3540bd4",
+            "666b7967a358ff913b656a54a65c55ee55595d09e3237cfaff88f0bc982b506d",
     }
 
 
