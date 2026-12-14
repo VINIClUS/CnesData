@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -59,12 +60,20 @@ case "$name" in
       *"show -json"*) cat "$FAKE_DIR/plan.json" ;;
       *" plan "*)
         for arg in "$@"; do
-          case "$arg" in -var-file=*)
-            cp "${arg#-var-file=}" "$FAKE_DIR/seen-tfvars"
-            stat -c %a "${arg#-var-file=}" > "$FAKE_DIR/seen-mode" ;;
+          case "$arg" in
+            -var-file=*)
+              cp "${arg#-var-file=}" "$FAKE_DIR/seen-tfvars"
+              stat -c %a "${arg#-var-file=}" > "$FAKE_DIR/seen-mode" ;;
+            -out=*) printf 'binary-plan' > "${arg#-out=}" ;;
           esac
         done
+        echo "PLANO_COMPLETO aws_account_id=123456789012"
         [ -z "${TOFU_PLAN_FAIL:-}" ] || exit 1 ;;
+      *" apply "*)
+        printf 'aws_ecs_task_definition.x: Modifying...\n'
+        printf 'Apply complete! Resources: 0 added, 1 changed, 0 destroyed.\n\n'
+        printf 'Outputs:\n\napi_runtime_config = "SAIDA_SENSIVEL"\n'
+        [ -z "${TOFU_APPLY_FAIL:-}" ] || exit 1 ;;
     esac ;;
 esac
 """
@@ -233,6 +242,33 @@ def test_plan_passa_copia_json_do_tfvars_e_so_o_digest_do_processor(tmp_path: Pa
     assert (tmp_path / "seen-mode").read_text().strip() == "600"
     assert not Path(copy).exists()
     assert "plan_change action=update address=aws_s3_bucket.x" in result.stdout
+
+
+def test_plan_grava_tfplan_e_plan_json_privados_e_so_imprime_o_resumo(tmp_path: Path) -> None:
+    env = _promote_env(tmp_path, "absent")
+    (tmp_path / "plan.json").write_text(_plan(["update"]))
+    result = _run("promote.sh", env, "plan")
+    assert result.returncode == 0, result.stderr
+    for name in ("tfplan", "plan.json", "plan-summary.txt"):
+        assert stat.S_IMODE((tmp_path / "out" / name).stat().st_mode) == 0o600, name
+    assert "PLANO_COMPLETO" not in result.stdout + result.stderr
+    assert "plan_guard=accepted" in result.stdout
+
+
+def test_apply_imprime_so_o_resultado_sem_as_saidas(tmp_path: Path) -> None:
+    env = _promote_env(tmp_path, "absent")
+    (tmp_path / "out/tfplan").write_text("binary-plan")
+    result = _run("promote.sh", env, "apply")
+    assert result.returncode == 0, result.stderr
+    assert "Apply complete! Resources: 0 added, 1 changed, 0 destroyed." in result.stdout
+    assert "SAIDA_SENSIVEL" not in result.stdout + result.stderr
+
+
+def test_apply_que_falha_falha_o_passo(tmp_path: Path) -> None:
+    env = _promote_env(tmp_path, "absent") | {"TOFU_APPLY_FAIL": "1"}
+    (tmp_path / "out/tfplan").write_text("binary-plan")
+    result = _run("promote.sh", env, "apply")
+    assert result.returncode != 0
 
 
 def test_plan_que_falha_apaga_a_copia_do_tfvars(tmp_path: Path) -> None:

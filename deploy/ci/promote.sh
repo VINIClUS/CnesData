@@ -2,6 +2,8 @@
 # Steps of the promote job (Jenkinsfile.promote). Never enable xtrace: aws-ra-env exports
 # temporary credentials into this shell.
 set -euo pipefail
+# The saved plan, its JSON and the tofu outputs carry account ids and network ids.
+umask 077
 
 OUT="${OUT:-out}"
 TOFU_DIR="${TOFU_DIR:-infra/opentofu/env/prod}"
@@ -65,6 +67,8 @@ tofu_init() {
 
 output_raw() { tofu -chdir="$TOFU_DIR" output -raw "$1"; }
 
+plan_file() { realpath -m "${OUT}/tfplan"; }
+
 ssh_deploy() {
   require_env CNESDATA_DEPLOY_SSH_HOST CNESDATA_DEPLOY_SSH_PORT DEPLOY_KNOWN_HOSTS SSH_AUTH_SOCK
   ssh -p "$CNESDATA_DEPLOY_SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
@@ -111,10 +115,10 @@ cmd_plan() {
   tofu_init
   digest="$(cut -d @ -f 2 "${OUT}/processor.ref")"
   [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "image_digest=invalid"
-  tofu -chdir="$TOFU_DIR" plan -input=false -lock-timeout=5m -var-file="$TFVARS_COPY" \
-    -var "image_digest=${digest}" -out="${PWD}/${OUT}/tfplan"
+  tofu -chdir="$TOFU_DIR" plan -input=false -no-color -lock-timeout=5m \
+    -var-file="$TFVARS_COPY" -var "image_digest=${digest}" -out="$(plan_file)" >/dev/null
   remove_tfvars_copy
-  tofu -chdir="$TOFU_DIR" show -json "${PWD}/${OUT}/tfplan" > "${OUT}/plan.json"
+  tofu -chdir="$TOFU_DIR" show -json "$(plan_file)" > "${OUT}/plan.json"
   py -m deploy.plan_guard "${OUT}/plan.json" | tee "${OUT}/plan-summary.txt"
 }
 
@@ -139,7 +143,8 @@ cmd_ecr() {
 cmd_apply() {
   aws_env
   tofu_init
-  tofu -chdir="$TOFU_DIR" apply -input=false -lock-timeout=5m "${PWD}/${OUT}/tfplan"
+  tofu -chdir="$TOFU_DIR" apply -input=false -no-color -lock-timeout=5m "$(plan_file)" \
+    | { grep -E '^Apply complete!' || true; }
 }
 
 cmd_dashboard() {

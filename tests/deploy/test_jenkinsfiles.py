@@ -72,6 +72,47 @@ def test_promote_trava_o_recurso_de_producao_com_milestone_e_executor_livre_no_i
     assert "timeout(" in approve
 
 
+def _promote_steps() -> str:
+    text = _text(PROMOTE)
+    return text[text.index("stage('Promote')"):]
+
+
+def test_promote_restaura_o_dashboard_em_qualquer_falha_do_apply_em_diante() -> None:
+    steps = _promote_steps()
+    assert "returnStatus" not in steps
+    assert steps.count("try {") == 1
+    assert steps.count("} catch (err) {") == 1
+    assert steps.count("promote('rollback-dashboard')") == 1
+    order = ["promote('ecr')", "try {", "promote('apply')", "promote('dashboard')",
+             "promote('bundle')", "promote('sign')", "promote('deploy')", "promote('smoke-api')",
+             "promote('smoke-release')", "} catch (err) {", "promote('rollback-dashboard')",
+             "throw err", "promote('tag')"]
+    positions = [steps.index(step) for step in order]
+    assert positions == sorted(positions)
+
+
+def test_promote_tenta_os_dois_rollbacks_e_termina_com_falha() -> None:
+    steps = _promote_steps()
+    handler = steps[steps.index("} catch (err) {"):steps.index("throw err")]
+    assert handler.count("catchError(buildResult: 'FAILURE', stageResult: 'FAILURE')") == 2
+    api = handler.index("promote('rollback-api')")
+    dashboard = handler.index("promote('rollback-dashboard')")
+    assert handler.index("if (deployed)") < api < dashboard
+    assert handler.rindex("catchError(", 0, dashboard) > api
+    assert "'deploy-ssh'" in handler[:api]
+    deploy = steps.index("promote('deploy')")
+    assert deploy < steps.index("deployed = true") < steps.index("promote('smoke-api')")
+
+
+def test_promote_nao_guarda_nem_arquiva_o_plano_completo() -> None:
+    text = _text(PROMOTE)
+    assert "stash name: 'promotion', includes: 'out/**', excludes: 'out/plan.json'" in text
+    archive = re.findall(r"archiveArtifacts artifacts: '([^']+)',\s+excludes: '([^']+)'", text)
+    assert archive == [("out/plan-summary.txt, out/release/*, out/bundle/*, out/*.ref",
+                        "out/bundle/config.json")]
+    assert "tfplan" not in text
+
+
 def test_dumpagent_publica_draft_r2_undraft_e_canal_por_ultimo() -> None:
     text = _text(DUMPAGENT)
     assert _credentials(DUMPAGENT) == {"github-cnesdata-contents", "releases-r2"}

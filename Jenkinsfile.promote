@@ -43,7 +43,7 @@ pipeline {
             }
           }
         }
-        stash name: 'promotion', includes: 'out/**'
+        stash name: 'promotion', includes: 'out/**', excludes: 'out/plan.json'
         script {
           env.PROMOTE_COMMIT = readFile('out/commit').trim()
           env.PROMOTE_TREE = readFile('out/tree').trim()
@@ -76,38 +76,47 @@ ${env.PLAN_SUMMARY}""", ok: 'Promover', submitter: 'vinicius,claude-operator'
         sh "git checkout --detach ${env.PROMOTE_COMMIT}"
         unstash 'promotion'
         script {
-          withCredentials(awsRolesAnywhere()) {
-            promote('ecr')
-            promote('apply')
-            promote('dashboard')
-          }
-          withCredentials(awsRolesAnywhere() + [usernamePassword(credentialsId: 'ghcr-push',
-              usernameVariable: 'GHCR_USER', passwordVariable: 'GHCR_TOKEN')]) {
-            promote('bundle')
-          }
-        }
-        withCredentials([file(credentialsId: 'cosign-key', variable: 'COSIGN_KEY_FILE'),
-            string(credentialsId: 'cosign-password', variable: 'COSIGN_PASSWORD')]) {
-          script { promote('sign') }
-        }
-        sshagent(credentials: ['deploy-ssh']) {
-          withCredentials([file(credentialsId: 'deploy-known-hosts',
-              variable: 'DEPLOY_KNOWN_HOSTS')]) {
-            script {
-              if (sh(returnStatus: true, script: 'deploy/ci/promote.sh deploy') != 0) {
-                withCredentials(awsRolesAnywhere()) { promote('rollback-dashboard') }
-                error('deploy=failed api=kept_previous_color')
-              }
-              if (sh(returnStatus: true, script: 'deploy/ci/promote.sh smoke-api') != 0) {
-                promote('rollback-api')
-                withCredentials(awsRolesAnywhere()) { promote('rollback-dashboard') }
-                error('smoke=api_failed api=rolled_back')
+          withCredentials(awsRolesAnywhere()) { promote('ecr') }
+          boolean deployed = false
+          try {
+            withCredentials(awsRolesAnywhere()) {
+              promote('apply')
+              promote('dashboard')
+            }
+            withCredentials(awsRolesAnywhere() + [usernamePassword(credentialsId: 'ghcr-push',
+                usernameVariable: 'GHCR_USER', passwordVariable: 'GHCR_TOKEN')]) {
+              promote('bundle')
+            }
+            withCredentials([file(credentialsId: 'cosign-key', variable: 'COSIGN_KEY_FILE'),
+                string(credentialsId: 'cosign-password', variable: 'COSIGN_PASSWORD')]) {
+              promote('sign')
+            }
+            sshagent(credentials: ['deploy-ssh']) {
+              withCredentials([file(credentialsId: 'deploy-known-hosts',
+                  variable: 'DEPLOY_KNOWN_HOSTS')]) {
+                promote('deploy')
+                deployed = true
+                promote('smoke-api')
               }
             }
+            withCredentials(awsRolesAnywhere()) { promote('smoke-release') }
+          } catch (err) {
+            echo "promotion=failed api_rollback=${deployed} dashboard_rollback=attempted"
+            if (deployed) {
+              catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                sshagent(credentials: ['deploy-ssh']) {
+                  withCredentials([file(credentialsId: 'deploy-known-hosts',
+                      variable: 'DEPLOY_KNOWN_HOSTS')]) {
+                    promote('rollback-api')
+                  }
+                }
+              }
+            }
+            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+              withCredentials(awsRolesAnywhere()) { promote('rollback-dashboard') }
+            }
+            throw err
           }
-        }
-        script {
-          withCredentials(awsRolesAnywhere()) { promote('smoke-release') }
         }
         withCredentials([string(credentialsId: 'github-cnesdata-contents',
             variable: 'GITHUB_TOKEN')]) {
@@ -117,7 +126,7 @@ ${env.PLAN_SUMMARY}""", ok: 'Promover', submitter: 'vinicius,claude-operator'
       post {
         always {
           archiveArtifacts artifacts: 'out/plan-summary.txt, out/release/*, out/bundle/*, out/*.ref',
-            allowEmptyArchive: true
+            excludes: 'out/bundle/config.json', allowEmptyArchive: true
           sh 'rm -rf "$DOCKER_CONFIG"'
         }
       }

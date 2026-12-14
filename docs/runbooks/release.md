@@ -47,6 +47,9 @@ Disparada por polling no `main` depois do merge do release PR, ou à mão com pa
 1. **Plan** (agente, só leitura AWS e a credencial `prod-tfvars`, o tfvars real e privado):
    - `promote.sh resolve`: lê `release:tree-<tree do HEAD>` do GHCR sem credencial. Se não
      existir, falha: o `main` nunca constrói.
+   - `promote.sh` roda com `umask 077`: plano salvo, `plan.json` e saídas do tofu ficam só
+     para o usuário do agente. O plano completo não é impresso nem arquivado; o console mostra
+     só o resumo da guarda, e o `plan.json` não entra no stash.
    - `promote.sh plan`: copia a credencial (gravada como `file<aleatório>.tmp`) com
      `umask 077` para `$WORKSPACE_TMP/prod.tfvars.json`, porque o tofu só lê var-file JSON
      pelo sufixo. Roda `tofu plan -var-file=<cópia> -var image_digest=<digest do
@@ -58,7 +61,8 @@ Disparada por polling no `main` depois do merge do release PR, ou à mão com pa
 3. **Promote** (`lock('cnesdata-production')` e `milestone`, mesmo commit do plan):
    1. `ecr`: `crane copy` do processor para o ECR com a tag `tree-<tree>` (o repositório tem
       tags imutáveis e expira imagens sem tag). Readback do digest.
-   2. `apply`: `tofu apply` do plano salvo. Se o state mudou desde o plan, o tofu recusa.
+   2. `apply`: `tofu apply` do plano salvo, imprimindo só a linha `Apply complete!` (as
+      saídas não vão para o console). Se o state mudou desde o plan, o tofu recusa.
    3. `dashboard`: `deploy/dashboard/publish.py`: assets com `IfNoneMatch`, readback,
       `theme-init.js` e `index.html` por último, invalidação só desses dois. Antes de
       escrever, grava os entrypoints vigentes em `out/dashboard-previous.json`.
@@ -66,13 +70,20 @@ Disparada por polling no `main` depois do merge do release PR, ou à mão com pa
       e `config.json` de `tofu output -json api_runtime_config` (canônico, validado por
       `carregar_config_json`). Push em `promotion:<promotion_id>`.
    5. `sign`: `sign-oci <bundle@digest>`.
-   6. `deploy`: `ssh deploy-cnesdata@host deploy <bundle@digest>`. Falha aqui deixa a cor
-      anterior no ar (o host reverte) e restaura os entrypoints do dashboard.
-   7. `smoke-api`: `/health/ready` e `/api/v1/system/health`. Falha faz `rollback` no host e
-      restaura o dashboard.
+   6. `deploy`: `ssh deploy-cnesdata@host deploy <bundle@digest>`. Se falhar, o host mantém a
+      cor anterior.
+   7. `smoke-api`: `/health/ready` e `/api/v1/system/health`.
    8. `smoke-release`: imagem das task definitions igual a `<ECR>@<digest>` e `index.html` do
       CloudFront com o sha do dist.
    9. `tag`: `prod/<AAAA-MM-DD>.<n>` no commit cuja tree foi implantada.
+
+   Do `apply` ao `smoke-release`, um único `catch` trata qualquer falha:
+   - se o `deploy` já tinha terminado, roda `ssh ... rollback` no host;
+   - sempre restaura os entrypoints do dashboard a partir de `out/dashboard-previous.json`
+     (`dashboard_rollback=skipped` quando a publicação nem começou);
+   - cada rollback roda em `catchError`: a falha de um não impede o outro, e o build termina
+     com falha. Uma falha só no `tag` não desfaz o release: crie a tag `prod/*` à mão no
+     commit implantado.
 
 ## Rollback
 
