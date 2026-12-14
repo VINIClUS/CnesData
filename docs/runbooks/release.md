@@ -98,6 +98,8 @@ Rollback só da API, sem passar pelo Jenkins: `ssh deploy-cnesdata@host rollback
 
 - Pacotes GHCR `release` e `dashboard-dist` legíveis sem credencial (o `resolve` roda antes do
   `input`, sem `ghcr-push`).
+- Pacote GHCR `promotion` privado: o `config.json` tem ARNs e ids de rede. O deploy no host lê
+  com um token de leitura.
 - Credencial secret file `prod-tfvars` na pasta `cnesdata-prod` (o repo só tem
   `prod.tfvars.example.json`, com placeholders) e as saídas `api_runtime_config` e
   `dashboard_bucket_name`.

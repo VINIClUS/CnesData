@@ -1,4 +1,4 @@
-"""GitHub Release do dumpagent pela API REST: draft com assets e undraft no fim."""
+"""GitHub Release do dumpagent pela API REST: draft com assets e undraft antes do canal."""
 
 from __future__ import annotations
 

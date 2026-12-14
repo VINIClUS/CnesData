@@ -1,5 +1,5 @@
 // Job cnesdata-edge/dumpagent (script from main): release of the dumpagent tag TAG.
-// Publication order: GitHub draft, R2 objects, R2 channel manifest, undraft.
+// Publication order: GitHub draft, R2 objects, undraft, R2 channel manifest (last write).
 // Steps live in deploy/ci/dumpagent.sh; runbook: docs/runbooks/dumpagent-release.md.
 pipeline {
   agent { label 'linux-build' }
@@ -59,20 +59,20 @@ pipeline {
         }
       }
     }
+    stage('GitHub undraft') {
+      when { expression { !params.DRY_RUN } }
+      steps {
+        withCredentials([string(credentialsId: 'github-cnesdata-contents', variable: 'GITHUB_TOKEN')]) {
+          sh 'deploy/ci/dumpagent.sh github-undraft'
+        }
+      }
+    }
     stage('R2 channel') {
       when { expression { !params.DRY_RUN } }
       steps {
         withCredentials([usernamePassword(credentialsId: 'releases-r2',
             usernameVariable: 'R2_ACCESS_KEY_ID', passwordVariable: 'R2_SECRET_ACCESS_KEY')]) {
           sh 'deploy/ci/dumpagent.sh r2-channel'
-        }
-      }
-    }
-    stage('GitHub undraft') {
-      when { expression { !params.DRY_RUN } }
-      steps {
-        withCredentials([string(credentialsId: 'github-cnesdata-contents', variable: 'GITHUB_TOKEN')]) {
-          sh 'deploy/ci/dumpagent.sh github-undraft'
         }
       }
     }

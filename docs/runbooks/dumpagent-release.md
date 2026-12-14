@@ -28,14 +28,15 @@ com `DRY_RUN=false` para cada tag `dumpagent-go-v*` nova; uma execução manual 
 | Build | `GOOS=windows GOARCH=amd64 -trimpath`, zip só com o exe, sha256 e `release.json` validado contra `docs/contracts/dumpagent-update-manifest.schema.json`. |
 | GitHub draft | Release em draft (`--prerelease` no canal `rc`, notas geradas) com os 3 assets. Release já publicado é recusado. |
 | R2 objects | Zip, sha256 e `release.json` imutáveis (`max-age=31536000, immutable`). |
-| R2 channel | `dumpagent/<canal>/latest.json` com `--metadata-directive REPLACE` e `max-age=60`; não rebaixa um canal que já tem versão mais nova. |
-| GitHub undraft | Por último, o Release sai de draft. |
+| GitHub undraft | O Release sai de draft; o `fallback_url` passa a ser público. |
+| R2 channel | Última escrita: `dumpagent/<canal>/latest.json` com `--metadata-directive REPLACE` e `max-age=60`; não rebaixa um canal que já tem versão mais nova. |
 
 Com `DRY_RUN=true` só rodam Resolve, Preflight, Gate, Build e R2 objects, em
 `dumpagent/_dryrun/<build>/<versão>/`. O manifesto aponta para esse prefixo.
 
-Entre "R2 channel" e "GitHub undraft" o `fallback_url` do manifesto aponta para um asset de
-Release ainda em draft (não público). O `url` primário no R2 já está servindo.
+A ordem é a mesma do workflow legado: o canal é a última escrita e só aponta para URLs já
+públicas (o `url` no R2 e o `fallback_url` do Release publicado). Se o undraft falhar, o canal
+não é escrito; rode o job de novo depois de corrigir.
 
 Diferenças em relação ao workflow legado: o dry-run passa pelo gate e usa o número do build
 do Jenkins no prefixo; o Release é criado pela API REST (o agente não tem `gh`).

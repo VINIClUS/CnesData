@@ -72,12 +72,15 @@ def test_promote_trava_o_recurso_de_producao_com_milestone_e_executor_livre_no_i
     assert "timeout(" in approve
 
 
-def test_dumpagent_publica_draft_r2_canal_e_undraft_nesta_ordem() -> None:
+def test_dumpagent_publica_draft_r2_undraft_e_canal_por_ultimo() -> None:
     text = _text(DUMPAGENT)
     assert _credentials(DUMPAGENT) == {"github-cnesdata-contents", "releases-r2"}
     stages = re.findall(r"stage\('([^']+)'\)", text)
     assert stages == ["Resolve", "Preflight R2", "Gate Go", "Build", "GitHub draft",
-                      "R2 objects", "R2 channel", "GitHub undraft"]
+                      "R2 objects", "GitHub undraft", "R2 channel"]
+    channel = text[text.index("stage('R2 channel')"):text.index("post {")]
+    assert "dumpagent.sh r2-channel" in channel
+    assert "!params.DRY_RUN" in channel
     assert "string(name: 'TAG'" in text
     assert "booleanParam(name: 'DRY_RUN'" in text
 
