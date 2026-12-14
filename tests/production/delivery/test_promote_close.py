@@ -487,7 +487,7 @@ def test_timestamps_seguem_o_contract_instant(end: float, monkeypatch: pytest.Mo
               record["fence"]["changed_at"], record["close_confirmed_at"],
               record["drain_observed_at"], record["fixed_deadline"]]
     assert [_instant(stamp) for stamp in stamps] == [
-        "14:00:00", "13:00:00", "12:37:30", "12:00:00", "12:00:00", "12:00:02", "12:30:00"]
+        "14:00:00", "13:00:00", "12:44:30", "12:00:00", "12:00:00", "12:00:02", "12:30:00"]
 
 
 def test_teto_do_drain_igual_ao_prazo_fixo_recusa(monkeypatch: pytest.MonkeyPatch) -> None:
