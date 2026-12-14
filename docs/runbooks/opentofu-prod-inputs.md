@@ -1,0 +1,208 @@
+# Entradas do OpenTofu de prod e gates da promoção
+
+A promoção de prod (Jenkins, issue #691) roda o `env/prod` com um tfvars real e uma única
+entrada por release. O tfvars real é privado e fica fora deste repositório, que é público. O
+Jenkins recebe esse arquivo como a credencial secret file `prod-tfvars`, na pasta `cnesdata-prod`.
+
+```bash
+tofu -chdir=infra/opentofu/env/prod plan -input=false -lock-timeout=120s \
+  -var-file="$PROD_TFVARS" -var image_digest=sha256:<64hex> -out=<plano>
+```
+
+No repositório ficam só os exemplos `env/prod/prod.tfvars.example.json` e
+`env/deployer/deployer.tfvars.example.json`.
+
+- Têm as mesmas chaves e valores do real, mas a conta é o placeholder `111122223333`, inclusive
+  em nomes de bucket.
+- Os testes nativos garantem que o exemplo cobre todas as variáveis da raiz, menos `image_digest`.
+- Os testes também planejam o exemplo com mocks. O plan avalia as validações das variáveis; o
+  `tofu validate -var-file` ignora os valores e não as avalia.
+
+Nenhum tfvars é carregado automaticamente. Sem `-var-file`, o plan falha porque
+`shared_outputs` é obrigatório; ele nunca cai em nulls.
+
+## Origem dos valores de `prod.tfvars.json`
+
+Base de todos os valores: as variáveis do último apply real do `env/prod`.
+
+- Foi o apply local de recuperação da S58, em 2026-12-14T14:43Z.
+- O plan de reconferência às 14:44Z deu 0 mudanças.
+- O código de infra desse apply é idêntico ao de `develop` 4e97880b, ao do `main` da S58
+  (afaa2689) e ao da S57 (e6e8a638).
+- As entradas de fase são as da phase A da S58, aplicadas pelo run 49295102201.
+
+| Variável | Valor | Origem |
+|---|---|---|
+| `shared_outputs` | catálogo schema 2 da conta de prod | variáveis do apply de 14:43Z; ver a exceção abaixo |
+| `shared_outputs.github.host_deploy_role_arn` | `role/cnesdata-prod-unused` | ARN neutro: o campo só passa pela validação de forma e não chega a recurso nem saída. Sai no R4 |
+| `canary_release_id` | `26b4e04dd0211253c3cc2728f4582d43` | phase A da S58; os nomes das roles e do bucket do canary dependem dele |
+| `canary_storage_enabled` | `true` | phase A da S58 |
+| `canary_trusted_principal_arn` | `role/cnesdata-prod-application` | phase A da S58 |
+| `processor_unit_routing` | `release` | decisão do #691: a SFN roda a unit registrada no mesmo apply |
+| `processor_active_unit_task_definition_arn` | `null` | o vivo é `processor-unit:3`, usado só na variante fixa |
+| `processor_retained_unit_task_definition_arns` | `[]` | o vivo é `[processor-unit:3]`; com `release`, a policy autoriza a família |
+| `static_promotion`, `mode_canary`, `ecr_promotion`, `demo_seed` | `null` | `null` no apply vivo; os blocos não existem em prod |
+| `scheduler_recovery_task_definition_arn`, `scheduler_audit_task_definition_arn` | `null` | `null` no apply vivo; nenhum schedule existe |
+| `image_digest` | por release | o vivo é `sha256:561d43af…` (task definitions `:55`), não fica no arquivo |
+
+A variante fixa (`prod-pinned.tfvars.json`, também privada) reproduz o apply vivo exatamente. Ela
+difere do `prod.tfvars.json` em três chaves:
+
+- não tem `processor_unit_routing`, que fica no default `pinned`;
+- `processor_active_unit_task_definition_arn` é `processor-unit:3`;
+- `processor_retained_unit_task_definition_arns` é `[processor-unit:3]`.
+
+Ela existe só para o Gate A.
+
+## Saídas consumidas pela promoção
+
+- `api_runtime_config`: mapa string→string do `config.json` da API.
+  - Deriva de `module.processing.runtime_environment` sem `BILLING_MODE`, `TMPDIR` e
+    `PYTHONDONTWRITEBYTECODE`, mais OIDC (`module.cognito`), `AUTH_MODE` e
+    `AWS_SERVING_URL_TTL_SECONDS`.
+  - O JSON compacto com chaves ordenadas (`json.dumps(sort_keys=True, separators=(",", ":"))`,
+    sem newline final) reproduz o config vivo da S57, sha256 `fc4444a3…`.
+  - O fixture `tests/production/infra/_api_runtime_config_live.json` é esse config com a conta
+    placeholder.
+- `dashboard_bucket_name`, `cloudfront_distribution_id`, `processor_repository_uri`.
+
+## Root `env/deployer`
+
+O root tem state próprio no mesmo bucket do state de prod, com a chave
+`cnesdata/deployer/opentofu.tfstate` e `use_lockfile`. Ele cria:
+
+- a role `cnesdata-prod-promotion`;
+- o profile Roles Anywhere `cnesdata-prod-promotion`;
+- a policy `cnesdata-prod-workload-boundary`;
+- quatro policies gerenciadas `cnesdata-prod-promotion-{state,plan,apply,guard}`.
+
+Entradas do `deployer.tfvars.json` privado:
+
+| Variável | Origem |
+|---|---|
+| `trust_anchor_arn` | `shared_outputs.roles_anywhere.trust_anchor_arn`; o trust anchor não é gerenciado aqui |
+| `state.bucket_name` | `shared_outputs.storage.state_bucket_name` |
+| `state.kms_key_arn` | `shared_outputs.kms_key_arn` |
+| `static_web.bucket_name` | `cnesdata-prod-static-web`, do state do `env/prod` |
+| `static_web.distribution_id` | `EG3EOX2DYWYBX`, do state do `env/prod` |
+
+A trust policy aceita só `rolesanywhere.amazonaws.com` no trust anchor acima, com
+`aws:PrincipalTag/x509Subject/CN = cnesdata-jenkins` e `aws:SourceAccount` da conta. O cert do
+Jenkins precisa sair da mesma CA do trust anchor, com esse CN.
+
+Permissões:
+
+- **state:**
+  - leitura e escrita do state e do `.tflock` do `env/prod`;
+  - `ListBucket` só nos prefixos `cnesdata/prod/opentofu.tfstate*` e `env:/*`;
+  - KMS do state via S3;
+  - nada no state do próprio deployer.
+- **crane copy:** push no repositório ECR `cnesdata-prod-processor`.
+- **dashboard:**
+  - `GetObject`, `GetObjectVersion` e `PutObject` no bucket estático, sem delete;
+  - `CreateInvalidation` e `GetInvalidation` na distribuição.
+- **plan:**
+  - leituras de refresh de todos os tipos do `env/prod`, incluindo
+    `states:ValidateStateMachineDefinition`;
+  - leituras de bucket `cnesdata-prod-*`;
+  - leituras de role `cnesdata-prod-*`.
+- **apply de release:**
+  - `ecs:RegisterTaskDefinition` e `ecs:TagResource` só na criação;
+  - `PassRole` das roles de task para `ecs-tasks`;
+  - `states:UpdateStateMachine` só em `stateMachine:cnesdata-prod`, com `PassRole` da role
+    step-functions para `states`;
+  - `PutRolePolicy` só nas roles `cnesdata-prod-step-functions` e
+    `cnesdata-prod-canary-verifier`.
+- **roles novas:**
+  - `CreateRole`, `PutRolePolicy`, `DeleteRolePolicy` e `PutRolePermissionsBoundary` em
+    `cnesdata-prod-*` só com `iam:PermissionsBoundary` igual ao boundary;
+  - `TagRole` e `UntagRole` em `cnesdata-prod-*`.
+- **deny:**
+  - qualquer IAM na própria role, nas próprias policies e no boundary;
+  - `UpdateAssumeRolePolicy`, `AttachRolePolicy`, `DeleteRolePermissionsBoundary` e escrita de
+    policy gerenciada;
+  - escrita de Roles Anywhere;
+  - `sts:AssumeRole*`.
+
+O boundary limita qualquer role que o `env/prod` criar a recursos `cnesdata-prod-*`. Ele cobre
+todas as inline policies atuais do `env/prod`; um teste nativo confere isso. As 13 roles atuais
+ainda não têm boundary. Anexá-lo a elas é uma mudança separada, depois do cutover.
+
+Mudanças do `env/prod` fora de uma release precisam de apply com credencial de dono, porque a role
+recebe `AccessDenied`. Exemplos: Cognito, CloudFront, buckets, a inline policy da `cnesdata-prod-api`
+ou a trust de uma role.
+
+Apply (dono, com credencial de owner e aprovação de escopo):
+
+```bash
+export TF_DATA_DIR=<diretório privado vazio>
+tofu -chdir=infra/opentofu/env/deployer init -input=false -lockfile=readonly \
+  -backend-config="bucket=${CNESDATA_TOFU_BACKEND_BUCKET}" -backend-config=region=us-east-2
+tofu -chdir=infra/opentofu/env/deployer plan -input=false \
+  -var-file=<privado>/deployer.tfvars.json -out="${TF_DATA_DIR}/deployer.tfplan"
+tofu -chdir=infra/opentofu/env/deployer apply "${TF_DATA_DIR}/deployer.tfplan"
+tofu -chdir=infra/opentofu/env/deployer output
+```
+
+`role_arn`, `profile_arn` e `trust_anchor_arn` vão para `CNESDATA_RA_ROLE_ARN`,
+`CNESDATA_RA_PROFILE_ARN` e `CNESDATA_RA_TRUST_ANCHOR_ARN`. A role entra na lista
+`freeze_role_arns` do Budget.
+
+## Gates com credencial real
+
+O `scripts/opentofu/prod_gates.sh <gate> <tfvars> [digest]` usa a credencial AWS do ambiente, de
+preferência a da role do Jenkins via `aws-ra-env`. Ele:
+
+- recusa chamada incompleta antes do tofu;
+- faz init com `-lockfile=readonly`;
+- lê o digest vivo do state;
+- planeja com o tfvars dado;
+- imprime `resource_changes[].change.actions` de cada mudança.
+
+Variáveis: `GATES_WORKDIR` (diretório privado vazio), `CNESDATA_TOFU_BACKEND_BUCKET`,
+`CNESDATA_LIVE_CONFIG` (só no Gate A, o `config.json` vivo privado) e opcionalmente
+`CNESDATA_AWS_REGION` e `CNESDATA_TOFU_BACKEND_KMS_KEY_ID`. Os dois gates rodam no head do PR.
+
+Gate A, com a variante fixa:
+
+```bash
+GATES_WORKDIR=<privado>/gate-a CNESDATA_LIVE_CONFIG=<privado>/s57-config.json \
+CNESDATA_TOFU_BACKEND_BUCKET=<bucket do state> \
+  scripts/opentofu/prod_gates.sh gate-a <privado>/prod-pinned.tfvars.json
+```
+
+Esperado:
+
+- `live_digest=sha256:561d43af…`;
+- `summary add=0 change=0 destroy=0`;
+- `output actions=create` só para `api_runtime_config` e `dashboard_bucket_name`;
+- `gate=a result=pass`;
+- `config result=pass`.
+
+Gate B, com o tfvars de release e outro digest (por exemplo o processor da S57,
+`sha256:18f1ecef58dc171ac6dc9d212d948c39fae4385a04780524e3a34a1166c2bf96`):
+
+```bash
+GATES_WORKDIR=<privado>/gate-b CNESDATA_TOFU_BACKEND_BUCKET=<bucket do state> \
+  scripts/opentofu/prod_gates.sh gate-b <privado>/prod.tfvars.json sha256:<digest diferente do vivo>
+```
+
+Mudanças aceitas no Gate B, e só elas:
+
+- `delete,create` das 3 `aws_ecs_task_definition`, mudando só `container_definitions` e com a
+  imagem no digest pedido;
+- `update` da `aws_sfn_state_machine.processor[0]`, só em `definition`;
+- `update` da `canary_verifier_run_task[0]`, só em `policy`, porque ela referencia a revisão de
+  audit;
+- `update` opcional da `step_functions_ecs[0]`, só em `policy`.
+  - Aparece só na primeira release, quando a policy passa da lista exata para
+    `processor-unit:*`.
+
+Qualquer outra mudança falha com `problem …`.
+
+Depois do primeiro apply, a mesma comparação roda sobre o state:
+
+```bash
+tofu -chdir=infra/opentofu/env/prod output -json api_runtime_config > <privado>/config.json
+python3 -I scripts/opentofu/prod_gates.py config <privado>/config.json <privado>/s57-config.json
+```
