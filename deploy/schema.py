@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 _ANNOTATIONS = ("$schema", "$id", "title", "description", "$defs")
 _SUBSCHEMA_MAPS = ("properties", "patternProperties", "$defs")
-_SUBSCHEMAS = ("propertyNames",)
+_SUBSCHEMAS = ("propertyNames", "additionalProperties")
 _MEMBER_KEYWORDS = ("properties", "patternProperties", "additionalProperties")
 _DATE_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)")
 _TYPES: dict[str, Callable[[Any], bool]] = {
@@ -46,7 +46,7 @@ def check_schema(schema: Mapping[str, Any]) -> None:
         if keyword in _SUBSCHEMA_MAPS:
             for item in value.values():
                 check_schema(item)
-        elif keyword in _SUBSCHEMAS or (keyword == "additionalProperties" and value is not False):
+        elif keyword in _SUBSCHEMAS and isinstance(value, dict):
             check_schema(value)
     _check_values(schema)
 
