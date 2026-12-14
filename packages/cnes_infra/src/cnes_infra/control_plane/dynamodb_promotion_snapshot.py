@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.environment_gate import UnitPermit
     from cnes_infra.control_plane.dynamodb_codec import Action, Item
 
-CLOSE_RECEIPT_SECONDS: Final = 2250
+CLOSE_RECEIPT_SECONDS: Final = 2670
 
 
 def canonical_snapshot(value: Any) -> bytes:

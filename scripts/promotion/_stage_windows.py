@@ -12,7 +12,7 @@ STAGES: Final[dict[str, tuple[int, int]]] = {
     "phase-c-recovery": (240, 660), "phase-c-audit": (240, 660), "final": (60, 180),
 }
 FINAL_RESERVE: Final = 420
-STAGE_SUM_CEILING: Final = 1830
+STAGE_SUM_CEILING: Final = 2250
 CLOSE_DRAIN_VERSION: Final = 2
 _FIELDS: Final = frozenset({"stages", "fixed_deadline_seconds"})
 

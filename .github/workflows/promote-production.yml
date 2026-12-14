@@ -528,7 +528,7 @@ jobs:
   static-inventory:
     needs: [admit, preamble]
     runs-on: ubuntu-latest
-    timeout-minutes: 178
+    timeout-minutes: 185
     permissions:
       contents: read
       actions: read
@@ -569,7 +569,7 @@ jobs:
   closed-ready:
     needs: preamble
     runs-on: ubuntu-latest
-    timeout-minutes: 178
+    timeout-minutes: 185
     permissions:
       contents: read
       actions: read
