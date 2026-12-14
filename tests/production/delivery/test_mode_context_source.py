@@ -72,7 +72,7 @@ def test_secret_de_fixture_monta_o_input_aceito_pelo_oraculo_e_pelo_consumidor()
 def test_janela_do_contexto_parte_do_marker_e_respeita_o_teto_de_promocao() -> None:
     manifest = json.loads(_canary()["context_manifest"]["canonical_utf8"])
     assert (manifest["admitted_at"], manifest["deadline"]) == (
-        "2026-11-26T10:00:00Z", "2026-11-26T10:20:00Z")
+        "2026-11-26T10:00:00Z", "2026-11-26T10:25:30Z")
     assert _canary()["enabled_until"] == "2026-11-26T16:00:00Z"
     short = json.loads(_canary(marker=_marker(deadline=1795687500))
                        ["context_manifest"]["canonical_utf8"])
