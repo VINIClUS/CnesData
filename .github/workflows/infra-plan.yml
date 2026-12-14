@@ -86,7 +86,7 @@ jobs:
       id-token: write
     uses: "VINIClUS/cnesdata-delivery/.github/workflows/\
       reusable-cnesdata-infra-plan-gate.yml@\
-      c68d306a710a81faf18854902751ebe9a5db059c"
+      51baa41d042d8f4bb48ad4c8d03de09acba3eb2f"
     with:
       request_descriptor: ${{ needs.admit.outputs.request_descriptor }}
       request_descriptor_sha256: ${{ needs.admit.outputs.request_descriptor_sha256 }}
