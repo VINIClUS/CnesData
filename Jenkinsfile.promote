@@ -9,8 +9,18 @@ def awsRolesAnywhere() {
   ]
 }
 
+// Tool caches live beside the job workspace unless the agent defines them; the Go modcache is
+// read-only, hence the chmod before the HOME is recreated.
 def homeScript(String script) {
-  return 'export HOME="${WORKSPACE_TMP:?}/home"\nrm -rf "$HOME"\nmkdir -p "$HOME"\n' + script
+  return '''export HOME="${WORKSPACE_TMP:?}/home"
+: "${GOMODCACHE:=${WORKSPACE_TMP%/*}/go-mod}" "${GOCACHE:=${WORKSPACE_TMP%/*}/go-build}"
+: "${GOLANGCI_LINT_CACHE:=${WORKSPACE_TMP%/*}/golangci-lint}"
+: "${UV_CACHE_DIR:=${WORKSPACE_TMP%/*}/uv}" "${TRIVY_CACHE_DIR:=${WORKSPACE_TMP%/*}/trivy}"
+export GOMODCACHE GOCACHE GOLANGCI_LINT_CACHE UV_CACHE_DIR TRIVY_CACHE_DIR
+chmod -R u+w "$HOME" 2>/dev/null || true
+rm -rf "$HOME"
+mkdir -p "$HOME"
+''' + script
 }
 
 def runSh(String script) {
@@ -42,17 +52,20 @@ pipeline {
   stages {
     stage('Plan') {
       agent { label 'linux-prod' }
-      options { timeout(time: 30, unit: 'MINUTES') }
       steps {
         withEnv(["RELEASE_TREE=${params.RELEASE_TREE}"]) {
-          script { promote('resolve') }
+          timeout(time: 10, unit: 'MINUTES') {
+            script { promote('resolve') }
+          }
         }
         withEnv(["ALLOW_IAM_CHANGES=${params.ALLOW_IAM_CHANGES}"]) {
           script {
             lock('vps-ci-slot') {
-              withCredentials(awsRolesAnywhere() + [file(credentialsId: 'prod-tfvars',
-                  variable: 'PROD_TFVARS')]) {
-                promote('plan')
+              timeout(time: 30, unit: 'MINUTES') {
+                withCredentials(awsRolesAnywhere() + [file(credentialsId: 'prod-tfvars',
+                    variable: 'PROD_TFVARS')]) {
+                  promote('plan')
+                }
               }
             }
           }
@@ -80,7 +93,6 @@ ${env.PLAN_SUMMARY}""", ok: 'Promover', submitter: 'vinicius,claude-operator'
       agent { label 'linux-prod' }
       options {
         lock(resource: 'cnesdata-production')
-        timeout(time: 90, unit: 'MINUTES')
       }
       environment {
         DOCKER_CONFIG = "${WORKSPACE}@tmp/docker-config"
@@ -90,31 +102,35 @@ ${env.PLAN_SUMMARY}""", ok: 'Promover', submitter: 'vinicius,claude-operator'
         script { runSh("git checkout --detach ${env.PROMOTE_COMMIT}") }
         unstash 'promotion'
         script {
-          withCredentials(awsRolesAnywhere()) { promote('ecr') }
+          timeout(time: 20, unit: 'MINUTES') {
+            withCredentials(awsRolesAnywhere()) { promote('ecr') }
+          }
           lock('vps-ci-slot') {
             boolean deployed = false
             try {
-              withCredentials(awsRolesAnywhere()) {
-                promote('apply')
-                promote('dashboard')
-              }
-              withCredentials(awsRolesAnywhere() + [usernamePassword(credentialsId: 'ghcr-push',
-                  usernameVariable: 'GHCR_USER', passwordVariable: 'GHCR_TOKEN')]) {
-                promote('bundle')
-              }
-              withCredentials([file(credentialsId: 'cosign-key', variable: 'COSIGN_KEY_FILE'),
-                  string(credentialsId: 'cosign-password', variable: 'COSIGN_PASSWORD')]) {
-                promote('sign')
-              }
-              sshagent(credentials: ['deploy-ssh']) {
-                withCredentials([file(credentialsId: 'deploy-known-hosts',
-                    variable: 'DEPLOY_KNOWN_HOSTS')]) {
-                  promote('deploy')
-                  deployed = true
-                  promote('smoke-api')
+              timeout(time: 60, unit: 'MINUTES') {
+                withCredentials(awsRolesAnywhere()) {
+                  promote('apply')
+                  promote('dashboard')
                 }
+                withCredentials(awsRolesAnywhere() + [usernamePassword(credentialsId: 'ghcr-push',
+                    usernameVariable: 'GHCR_USER', passwordVariable: 'GHCR_TOKEN')]) {
+                  promote('bundle')
+                }
+                withCredentials([file(credentialsId: 'cosign-key', variable: 'COSIGN_KEY_FILE'),
+                    string(credentialsId: 'cosign-password', variable: 'COSIGN_PASSWORD')]) {
+                  promote('sign')
+                }
+                sshagent(credentials: ['deploy-ssh']) {
+                  withCredentials([file(credentialsId: 'deploy-known-hosts',
+                      variable: 'DEPLOY_KNOWN_HOSTS')]) {
+                    promote('deploy')
+                    deployed = true
+                    promote('smoke-api')
+                  }
+                }
+                withCredentials(awsRolesAnywhere()) { promote('smoke-release') }
               }
-              withCredentials(awsRolesAnywhere()) { promote('smoke-release') }
             } catch (err) {
               echo "promotion=failed api_rollback=${deployed} dashboard_rollback=attempted"
               if (deployed) {
@@ -122,13 +138,15 @@ ${env.PLAN_SUMMARY}""", ok: 'Promover', submitter: 'vinicius,claude-operator'
                   sshagent(credentials: ['deploy-ssh']) {
                     withCredentials([file(credentialsId: 'deploy-known-hosts',
                         variable: 'DEPLOY_KNOWN_HOSTS')]) {
-                      promote('rollback-api')
+                      timeout(time: 15, unit: 'MINUTES') { promote('rollback-api') }
                     }
                   }
                 }
               }
               catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                withCredentials(awsRolesAnywhere()) { promote('rollback-dashboard') }
+                withCredentials(awsRolesAnywhere()) {
+                  timeout(time: 15, unit: 'MINUTES') { promote('rollback-dashboard') }
+                }
               }
               throw err
             }
@@ -136,7 +154,9 @@ ${env.PLAN_SUMMARY}""", ok: 'Promover', submitter: 'vinicius,claude-operator'
         }
         withCredentials([string(credentialsId: 'github-cnesdata-contents',
             variable: 'GITHUB_TOKEN')]) {
-          script { promote('tag') }
+          timeout(time: 10, unit: 'MINUTES') {
+            script { promote('tag') }
+          }
         }
       }
       post {

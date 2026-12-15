@@ -12,8 +12,21 @@ fluxo a partir do cutover (Fase 4 do #691).
 
 Isolamento entre os agentes:
 - Só o `linux-build` monta o socket do buildkitd.
-- Todo step `sh` passa por `runSh`, que exporta `HOME="$WORKSPACE_TMP/home"` e recria esse
-  diretório vazio. Nada de `git config`, cache ou credencial sobrevive entre steps.
+- Todo step `sh` passa por `runSh`. Antes do comando, ele:
+  - aborta se `WORKSPACE_TMP` não estiver definido;
+  - exporta `HOME="$WORKSPACE_TMP/home"`;
+  - dá `chmod -R u+w` no HOME, porque o modcache do Go é read-only, e o recria vazio;
+  - define `GOMODCACHE`, `GOCACHE`, `GOLANGCI_LINT_CACHE`, `UV_CACHE_DIR` e
+    `TRIVY_CACHE_DIR` em `${WORKSPACE_TMP%/*}/<ferramenta>`, fora do HOME, quando o agente não
+    os definiu.
+- Portanto, nada do HOME (`git config` global, `~/.ssh`, `~/.aws`, `~/.docker`) passa de um
+  step para outro.
+- Passam de um step para outro, por desenho:
+  - o workspace (`out/`, `.venv`, `.git`);
+  - os caches acima;
+  - o `DOCKER_CONFIG` em `${WORKSPACE}@tmp/docker-config`, com os tokens do GHCR e do ECR, até
+    o `post` do job ou do stage apagá-lo.
+- As credenciais do `withCredentials` valem só dentro do bloco.
 - Os stages pesados seguram o lock global `vps-ci-slot`, um job pesado por vez no host:
   - build: imagens, dist e Trivy;
   - dumpagent: gate Go e cross-compile;
@@ -100,9 +113,15 @@ Disparada por polling no `main` depois do merge do release PR, ou à mão com pa
    - cada rollback roda em `catchError`: a falha de um não impede o outro, e o build termina
      com falha. Uma falha só no `tag` não desfaz o release: crie a tag `prod/*` à mão no
      commit implantado.
-   - O `timeout` de 90 min do stage também envolve o `catch`. Se ele estourar (por exemplo no
-     `smoke-release`), o Jenkins dá cerca de 60 s aos rollbacks antes de matá-los. Confira o
-     console: se não houver `dashboard_rollback=` nem o fim do `ssh ... rollback`, rode à mão
+   - Os timeouts são por passo e nunca contam a espera pelo executor do `linux-prod`, pelo
+     `cnesdata-production` ou pelo `vps-ci-slot`:
+     - Plan: 10 min no `resolve` e 30 min no `plan`, dentro do slot;
+     - Promote: 20 min no `ecr`, 60 min do `apply` ao `smoke-release`, dentro do slot, e 10 min
+       na `tag`;
+     - cada rollback tem 15 min próprios.
+   - Quando os 60 min estouram, o `catch` roda fora desse timeout, então os rollbacks não são
+     cortados por ele. Se um rollback estourar os 15 min dele, o console não mostra
+     `dashboard_rollback=` ou o fim do `ssh ... rollback`. Nesse caso, rode à mão
      `ssh deploy-cnesdata@host rollback` e restaure o dashboard com
      `deploy/ci/promote.sh rollback-dashboard` no workspace do build, com as credenciais AWS.
 
