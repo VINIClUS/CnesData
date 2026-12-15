@@ -12,8 +12,13 @@ tofu -chdir=infra/opentofu/env/prod plan -input=false -lock-timeout=120s \
 No repositório ficam só os exemplos `env/prod/prod.tfvars.example.json` e
 `env/deployer/deployer.tfvars.example.json`.
 
-- Têm as mesmas chaves e valores do real, mas a conta é o placeholder `111122223333`, inclusive
-  em nomes de bucket.
+- Têm as mesmas chaves e a mesma estrutura do real.
+- Todo identificador real vira placeholder de forma válida: a conta `111122223333` (inclusive em
+  nomes de bucket), UUIDs `00000000-0000-4000-8000-…`, o hash e a data da CRL, o
+  `canary_release_id` e o ID da distribuição.
+- `test_prod_inputs_privacy.py` falha se um identificador dos tfvars privados aparecer em arquivo
+  público. O teste lê `CNESDATA_PRIVATE_TFVARS`, o caminho do `prod.tfvars.json` privado, e os
+  irmãos `deployer.tfvars.json` e `prod-pinned.tfvars.json`. Sem a variável, ele é pulado.
 - Os testes nativos garantem que o exemplo cobre todas as variáveis da raiz, menos `image_digest`.
 - Os testes também planejam o exemplo com mocks. O plan avalia as validações das variáveis; o
   `tofu validate -var-file` ignora os valores e não as avalia.
@@ -35,7 +40,7 @@ Base de todos os valores: as variáveis do último apply real do `env/prod`.
 |---|---|---|
 | `shared_outputs` | catálogo schema 2 da conta de prod | variáveis do apply de 14:43Z; ver a exceção abaixo |
 | `shared_outputs.github.host_deploy_role_arn` | `role/cnesdata-prod-unused` | ARN neutro: o campo só passa pela validação de forma e não chega a recurso nem saída. Sai no R4 |
-| `canary_release_id` | `26b4e04dd0211253c3cc2728f4582d43` | phase A da S58; os nomes das roles e do bucket do canary dependem dele |
+| `canary_release_id` | hex de 32 dígitos da release viva | phase A da S58; os nomes das roles e do bucket do canary dependem dele |
 | `canary_storage_enabled` | `true` | phase A da S58 |
 | `canary_trusted_principal_arn` | `role/cnesdata-prod-application` | phase A da S58 |
 | `processor_unit_routing` | `release` | decisão do #691: a SFN roda a unit registrada no mesmo apply |
@@ -62,8 +67,8 @@ Ela existe só para o Gate A.
     `AWS_SERVING_URL_TTL_SECONDS`.
   - O JSON compacto com chaves ordenadas (`json.dumps(sort_keys=True, separators=(",", ":"))`,
     sem newline final) reproduz o config vivo da S57, sha256 `fc4444a3…`.
-  - O fixture `tests/production/infra/_api_runtime_config_live.json` é esse config com a conta
-    placeholder.
+  - O fixture `tests/production/infra/_api_runtime_config_live.json` é esse config com conta,
+    subnet, security group e user pool trocados por placeholders.
 - `dashboard_bucket_name`, `cloudfront_distribution_id`, `processor_repository_uri`.
 
 ## Root `env/deployer`
@@ -84,7 +89,7 @@ Entradas do `deployer.tfvars.json` privado:
 | `state.bucket_name` | `shared_outputs.storage.state_bucket_name` |
 | `state.kms_key_arn` | `shared_outputs.kms_key_arn` |
 | `static_web.bucket_name` | `cnesdata-prod-static-web`, do state do `env/prod` |
-| `static_web.distribution_id` | `EG3EOX2DYWYBX`, do state do `env/prod` |
+| `static_web.distribution_id` | ID da distribuição, do state do `env/prod` |
 
 A trust policy aceita só `rolesanywhere.amazonaws.com` no trust anchor acima, com
 `aws:PrincipalTag/x509Subject/CN = cnesdata-jenkins` e `aws:SourceAccount` da conta. O cert do

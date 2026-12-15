@@ -28,13 +28,13 @@ ROLE_NAME = "cnesdata-prod-promotion"
 ROLE_ARN = f"{IAM}:role/{ROLE_NAME}"
 BOUNDARY_ARN = f"{IAM}:policy/cnesdata-prod-workload-boundary"
 TRUST_ANCHOR = (
-    f"arn:aws:rolesanywhere:us-east-2:{ACCOUNT}:trust-anchor/aec41c5e-bd10-40c0-a4f3-7c118d017f7c"
+    f"arn:aws:rolesanywhere:us-east-2:{ACCOUNT}:trust-anchor/00000000-0000-4000-8000-000000000005"
 )
 STATE_BUCKET = f"arn:aws:s3:::personal-infra-live-state-{ACCOUNT}-us-east-2"
 STATE_OBJECT = f"{STATE_BUCKET}/cnesdata/prod/opentofu.tfstate"
 REPOSITORY = f"arn:aws:ecr:us-east-2:{ACCOUNT}:repository/cnesdata-prod-processor"
 STATIC = "arn:aws:s3:::cnesdata-prod-static-web"
-DISTRIBUTION = f"arn:aws:cloudfront::{ACCOUNT}:distribution/EG3EOX2DYWYBX"
+DISTRIBUTION = f"arn:aws:cloudfront::{ACCOUNT}:distribution/EEXAMPLE000000"
 MACHINE = f"arn:aws:states:us-east-2:{ACCOUNT}:stateMachine:cnesdata-prod"
 ROLE = f"{IAM}:role/cnesdata-prod-{{}}"
 BOUNDED = {"iam:PermissionsBoundary": BOUNDARY_ARN}

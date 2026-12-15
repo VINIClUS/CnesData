@@ -28,11 +28,11 @@ LIVE_CONFIG = Path(__file__).with_name("_api_runtime_config_live.json")
 LIVE_DIGEST = "sha256:561d43af7126de20a5276338add4656e70c441598cb3a0b1a87f440bd15b9c4c"
 ACCOUNT = "111122223333"
 PREFIX = "cnesdata-prod"
-POOL_ID = "us-east-2_TSRxPVUrA"
+POOL_ID = "us-east-2_Example00"
 UNIT_FAMILY = f"arn:aws:ecs:us-east-2:{ACCOUNT}:task-definition/{PREFIX}-processor-unit"
 LIVE_OVERRIDES: dict[str, Node] = {
-    'module.network.aws_subnet.public["use2-az1"]': {"id": "subnet-029e7aa00a9957ee8"},
-    "module.network.aws_security_group.tasks": {"id": "sg-0508ef2a7aea48691"},
+    'module.network.aws_subnet.public["use2-az1"]': {"id": "subnet-0123456789abcdef0"},
+    "module.network.aws_security_group.tasks": {"id": "sg-0123456789abcdef0"},
     "module.cognito.aws_cognito_user_pool.this": {
         "id": POOL_ID, "endpoint": f"cognito-idp.us-east-2.amazonaws.com/{POOL_ID}",
     },

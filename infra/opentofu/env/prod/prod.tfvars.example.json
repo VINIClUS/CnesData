@@ -3,7 +3,7 @@
     "Exemplo do tfvars privado de prod, com a conta placeholder 111122223333. Origem: docs/runbooks/opentofu-prod-inputs.md.",
     "shared_outputs.github.host_deploy_role_arn é um ARN neutro não usado por recurso nem saída; o campo sai no R4."
   ],
-  "canary_release_id": "26b4e04dd0211253c3cc2728f4582d43",
+  "canary_release_id": "0123456789abcdef0123456789abcdef",
   "canary_storage_enabled": true,
   "canary_trusted_principal_arn": "arn:aws:iam::111122223333:role/cnesdata-prod-application",
   "demo_seed": null,
@@ -25,7 +25,7 @@
     },
     "account_id": "111122223333",
     "budget_freeze": {
-      "action_arn": "arn:aws:budgets::111122223333:budget/cnesdata-monthly-cap/action/cffb845d-6aed-4c1a-87b7-dd4c1347561b",
+      "action_arn": "arn:aws:budgets::111122223333:budget/cnesdata-monthly-cap/action/00000000-0000-4000-8000-000000000001",
       "budget_arn": "arn:aws:budgets::111122223333:budget/cnesdata-monthly-cap",
       "policy_arn": "arn:aws:iam::111122223333:policy/cnesdata-budget-freeze"
     },
@@ -34,17 +34,17 @@
       "infrastructure_deploy_role_arn": "arn:aws:iam::111122223333:role/cnesdata-prod-deploy",
       "infrastructure_plan_role_arn": "arn:aws:iam::111122223333:role/cnesdata-prod-plan"
     },
-    "kms_key_arn": "arn:aws:kms:us-east-2:111122223333:key/b5833b86-b75c-4000-9705-5f9edcf21b46",
+    "kms_key_arn": "arn:aws:kms:us-east-2:111122223333:key/00000000-0000-4000-8000-000000000002",
     "roles_anywhere": {
       "api_role_arn": "arn:aws:iam::111122223333:role/cnesdata-prod-api",
       "crl": {
-        "crl_id": "7cd4cc62-cc19-4079-9442-29b91ea5255f",
+        "crl_id": "00000000-0000-4000-8000-000000000003",
         "enabled": true,
-        "next_update": "2027-02-12T23:44:23Z",
-        "sha256": "bd9892969e5ca9d03d09e0fdc19ed2441ae5051bfa70e6ca3335dd89b29b7a3f"
+        "next_update": "2027-01-01T00:00:00Z",
+        "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
       },
-      "profile_arn": "arn:aws:rolesanywhere:us-east-2:111122223333:profile/5bc01f8d-7d24-4dd2-99fd-de813ea2a8ab",
-      "trust_anchor_arn": "arn:aws:rolesanywhere:us-east-2:111122223333:trust-anchor/aec41c5e-bd10-40c0-a4f3-7c118d017f7c"
+      "profile_arn": "arn:aws:rolesanywhere:us-east-2:111122223333:profile/00000000-0000-4000-8000-000000000004",
+      "trust_anchor_arn": "arn:aws:rolesanywhere:us-east-2:111122223333:trust-anchor/00000000-0000-4000-8000-000000000005"
     },
     "schema_version": 2,
     "storage": {
