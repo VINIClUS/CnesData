@@ -128,8 +128,8 @@ locals {
   ]
   # Every IAM write verb; iam:PassRole and the Get/List reads stay outside these prefixes.
   iam_write_verbs = [
-    for verb in ["Add", "Attach", "Change", "Create", "Deactivate", "Delete", "Detach", "Enable",
-    "Put", "Remove", "Reset", "Resync", "Set", "Tag", "Untag", "Update", "Upload"] :
+    for verb in ["Add", "Attach", "Change", "Create", "Deactivate", "Delete", "Detach", "Disable",
+    "Enable", "Put", "Remove", "Reset", "Resync", "Set", "Tag", "Untag", "Update", "Upload"] :
     "iam:${verb}*"
   ]
   role_reads = [

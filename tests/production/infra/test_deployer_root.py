@@ -333,6 +333,8 @@ def test_policies_cabem_no_limite_de_policy_gerenciada(deployer_plan: Node) -> N
     ("iam:AttachRolePolicy", ROLE.format("x")), ("iam:UpdateAssumeRolePolicy", ROLE.format("x")),
     ("iam:TagRole", ROLE.format("x")), ("iam:CreatePolicyVersion", f"{IAM}:policy/x"),
     ("iam:CreateUser", f"{IAM}:user/x"), ("iam:AddRoleToInstanceProfile", f"{IAM}:x"),
+    ("iam:DisableOrganizationsRootSessions", "*"),
+    ("iam:DisableOutboundWebIdentityFederation", "*"),
     ("rolesanywhere:UpdateProfile", "*"), ("sts:AssumeRole", ROLE.format("api")),
 ])
 def test_guard_nega_escrita_iam_mesmo_diante_de_allow_amplo(
