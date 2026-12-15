@@ -38,6 +38,25 @@ DISTRIBUTION = f"arn:aws:cloudfront::{ACCOUNT}:distribution/EEXAMPLE000000"
 MACHINE = f"arn:aws:states:us-east-2:{ACCOUNT}:stateMachine:cnesdata-prod"
 ROLE = f"{IAM}:role/cnesdata-prod-{{}}"
 BOUNDED = {"iam:PermissionsBoundary": BOUNDARY_ARN}
+EVERYTHING = {"Effect": "Allow", "Action": "*", "Resource": "*"}
+POOL = f"arn:aws:cognito-idp:us-east-2:{ACCOUNT}:userpool/us-east-2_Example00"
+CERTIFICATE = f"arn:aws:acm:us-east-1:{ACCOUNT}:certificate/00000000-0000-4000-8000-000000000006"
+ORIGIN_ACCESS = f"arn:aws:cloudfront::{ACCOUNT}:origin-access-control/EEXAMPLEOAC000"
+LAMBDA = f"arn:aws:lambda:us-east-2:{ACCOUNT}:function:{{}}"
+LOG_GROUP = f"arn:aws:logs:us-east-2:{ACCOUNT}:log-group:{{}}"
+EVIDENCE = f"arn:aws:s3:::cnesdata-prod-evidence-{ACCOUNT}-us-east-2"
+GLOBAL_READS = {
+    "acm:ListCertificates", "cloudwatch:DescribeAlarms", "cloudwatch:DescribeAlarmHistory",
+    "cloudwatch:ListTagsForResource", "logs:DescribeLogGroups", "ecs:DescribeTaskDefinition",
+    "cognito-idp:DescribeUserPoolDomain", "states:ValidateStateMachineDefinition",
+    "ec2:DescribeVpcs", "ec2:DescribeVpcAttribute", "ec2:DescribeSubnets",
+    "ec2:DescribeSecurityGroups", "ec2:DescribeSecurityGroupRules",
+    "ec2:DescribeInternetGateways", "ec2:DescribeRouteTables", "ec2:DescribeVpcEndpoints",
+    "ec2:DescribePrefixLists", "ec2:DescribeNetworkAcls",
+}
+UNSCOPED_ALLOWED = GLOBAL_READS | {
+    "ecr:GetAuthorizationToken", "ecs:RegisterTaskDefinition", "ecs:TagResource",
+}
 FREEZE_ROLE_RULE = re.compile(
     f"^arn:aws:iam::{ACCOUNT}:role/(cnesdata/([a-z0-9_-]+/)*)?cnesdata-"
     "((production|prod|staging|stage|development|dev|test|qa)-)*"
@@ -68,6 +87,30 @@ ALLOWED = [
     ("states:ValidateStateMachineDefinition", "*", {}),
     ("ecs:DescribeTaskDefinition", "*", {}),
     ("s3:GetBucketPolicy", "arn:aws:s3:::cnesdata-prod-data", {}),
+    ("s3:ListTagsForResource", "arn:aws:s3:::cnesdata-prod-data", {}),
+    ("lambda:GetFunction", LAMBDA.format("cnesdata-prod-athena-cutoff"), {}),
+    ("lambda:GetPolicy", LAMBDA.format("cnesdata-prod-athena-cutoff"), {}),
+    ("cognito-idp:DescribeUserPool", POOL, {}),
+    ("cognito-idp:DescribeUserPoolClient", POOL, {}),
+    ("cognito-idp:DescribeUserPoolDomain", "*", {}),
+    ("acm:DescribeCertificate", CERTIFICATE, {}),
+    ("cloudfront:GetOriginAccessControl", ORIGIN_ACCESS, {}),
+    ("cloudfront:GetDistributionConfig", DISTRIBUTION, {}),
+    ("cloudfront:GetFunction",
+     f"arn:aws:cloudfront::{ACCOUNT}:function/cnesdata-prod-static-web", {}),
+    ("wafv2:GetWebACL",
+     f"arn:aws:wafv2:us-east-1:{ACCOUNT}:global/webacl/cnesdata-prod-static-web/x-1", {}),
+    ("dynamodb:DescribeTable",
+     f"arn:aws:dynamodb:us-east-2:{ACCOUNT}:table/cnesdata-prod-canary", {}),
+    ("logs:DescribeMetricFilters", LOG_GROUP.format("/ecs/cnesdata-prod-processor"), {}),
+    ("sns:GetSubscriptionAttributes",
+     f"arn:aws:sns:us-east-2:{ACCOUNT}:cnesdata-prod-athena-cutoff:x-1", {}),
+    ("ecs:DescribeClusters",
+     f"arn:aws:ecs:us-east-2:{ACCOUNT}:cluster/cnesdata-prod-processor", {}),
+    ("events:DescribeRule", f"arn:aws:events:us-east-2:{ACCOUNT}:rule/cnesdata-prod-unit-x", {}),
+    ("athena:GetWorkGroup", f"arn:aws:athena:us-east-2:{ACCOUNT}:workgroup/cnesdata-prod-op", {}),
+    ("states:DescribeStateMachine", MACHINE, {}),
+    ("ec2:DescribeVpcs", "*", {}),
     ("iam:GetRolePolicy", ROLE.format("step-functions"), {}),
     ("ecs:RegisterTaskDefinition", "*", {}),
     ("ecs:TagResource", "*", {"ecs:CreateAction": "RegisterTaskDefinition"}),
@@ -78,11 +121,6 @@ ALLOWED = [
     ("states:UpdateStateMachine", MACHINE, {}),
     ("iam:PassRole", ROLE.format("step-functions"),
      {"iam:PassedToService": "states.amazonaws.com"}),
-    ("iam:PutRolePolicy", ROLE.format("step-functions"), {}),
-    ("iam:PutRolePolicy", ROLE.format("canary-verifier"), {}),
-    ("iam:CreateRole", ROLE.format("new-worker"), BOUNDED),
-    ("iam:PutRolePolicy", ROLE.format("new-worker"), BOUNDED),
-    ("iam:TagRole", ROLE.format("new-worker"), {}),
 ]
 DENIED = [
     ("s3:GetObject", f"{STATE_BUCKET}/cnesdata/deployer/opentofu.tfstate", {}),
@@ -101,6 +139,13 @@ DENIED = [
      {"iam:PassedToService": "lambda.amazonaws.com"}),
     ("iam:PassRole", ROLE.format("api"), {"iam:PassedToService": "ecs-tasks.amazonaws.com"}),
     ("iam:CreateRole", ROLE.format("new-worker"), {}),
+    ("iam:CreateRole", ROLE.format("new-worker"), BOUNDED),
+    ("iam:PutRolePolicy", ROLE.format("step-functions"), {}),
+    ("iam:PutRolePolicy", ROLE.format("canary-verifier"), {}),
+    ("iam:DeleteRolePolicy", ROLE.format("step-functions"), {}),
+    ("iam:PutRolePermissionsBoundary", ROLE.format("api"), BOUNDED),
+    ("iam:PutRolePolicy", ROLE.format("new-worker"), BOUNDED),
+    ("iam:TagRole", ROLE.format("new-worker"), {}),
     ("iam:CreateRole", ROLE.format("new-worker"), {"iam:PermissionsBoundary": f"{IAM}:policy/x"}),
     ("iam:PutRolePolicy", ROLE.format("processor-unit"), {}),
     ("iam:PutRolePolicy", ROLE.format("api"), {}),
@@ -116,6 +161,23 @@ DENIED = [
     ("rolesanywhere:CreateTrustAnchor", "*", {}),
     ("sts:AssumeRole", ROLE.format("api"), {}),
     ("kms:Decrypt", "*", {}),
+    ("lambda:GetFunction", LAMBDA.format("limnopulse-worker"), {}),
+    ("lambda:GetFunction", f"arn:aws:lambda:us-east-1:{ACCOUNT}:function:cnesdata-prod-x", {}),
+    ("cognito-idp:DescribeUserPoolClient",
+     f"arn:aws:cognito-idp:us-east-2:{ACCOUNT}:userpool/us-east-2_Other0000", {}),
+    ("cognito-idp:DescribeUserPool",
+     f"arn:aws:cognito-idp:us-east-2:{ACCOUNT}:userpool/us-east-2_Other0000", {}),
+    ("acm:DescribeCertificate",
+     f"arn:aws:acm:us-east-1:{ACCOUNT}:certificate/99999999-9999-4999-8999-999999999999", {}),
+    ("cloudfront:GetOriginAccessControl",
+     f"arn:aws:cloudfront::{ACCOUNT}:origin-access-control/EOTHER0000000", {}),
+    ("dynamodb:DescribeTable", f"arn:aws:dynamodb:us-east-2:{ACCOUNT}:table/limnopulse", {}),
+    ("dynamodb:DescribeTable", "arn:aws:dynamodb:us-east-2:999999999999:table/cnesdata-prod-x", {}),
+    ("s3:GetBucketPolicy", EVIDENCE, {}),
+    ("s3:ListBucket", EVIDENCE, {}),
+    ("logs:DescribeMetricFilters", LOG_GROUP.format("/ecs/limnopulse"), {}),
+    ("iam:GetRolePolicy", f"{IAM}:role/limnopulse-worker", {}),
+    ("sns:GetTopicAttributes", f"arn:aws:sns:us-east-2:{ACCOUNT}:limnopulse", {}),
 ]
 
 
@@ -139,6 +201,10 @@ def _statements(plan: Node, kind: str = "aws_iam_policy") -> dict[str, list[Node
         item["values"]["name"]: json.loads(item["values"]["policy"])["Statement"]
         for item in _resources(plan) if item["type"] == kind
     }
+
+
+def _listed(value: str | list[str]) -> list[str]:
+    return value if isinstance(value, list) else [value]
 
 
 def _promotion_statements(plan: Node) -> list[Node]:
@@ -256,45 +322,51 @@ def test_policies_cabem_no_limite_de_policy_gerenciada(deployer_plan: Node) -> N
         for item in _resources(deployer_plan) if item["type"] == "aws_iam_policy"
     }
 
-    assert len(sizes) == 5
+    assert len(sizes) == 4
     assert {name: size for name, size in sizes.items() if size > 6144} == {}
 
 
-def test_boundary_cobre_as_policies_inline_do_env_prod(
-    deployer_plan: Node, production_plan: NativePlan
-) -> None:
-    boundary = _statements(deployer_plan)["cnesdata-prod-workload-boundary"]
-    plan = production_plan.plans[PRODUCTION_RUN]
-
-    grants = [
-        (action, resource)
-        for item in _tree(plan["planned_values"]["root_module"])
-        if item["type"] == "aws_iam_role_policy"
-        for statement in json.loads(item["values"]["policy"])["Statement"]
-        if statement["Effect"] == "Allow"
-        for action in (statement["Action"] if isinstance(statement["Action"], list)
-                       else [statement["Action"]])
-        for resource in (statement["Resource"] if isinstance(statement["Resource"], list)
-                         else [statement["Resource"]])
-    ]
-
-    assert len(grants) > 50
-    assert [grant for grant in grants if not allowed(boundary, *grant)] == []
-
-
 @pytest.mark.parametrize(("action", "resource"), [
-    ("iam:CreateRole", ROLE.format("x")), ("iam:PutRolePolicy", ROLE.format("x")),
-    ("iam:AttachRolePolicy", ROLE.format("x")), ("sts:AssumeRole", ROLE.format("api")),
-    ("kms:Decrypt", "*"), ("s3:GetObject", f"{STATE_OBJECT}"),
-    ("dynamodb:Scan", f"arn:aws:dynamodb:us-east-2:{ACCOUNT}:table/limnopulse"),
-    ("ecs:RunTask", f"arn:aws:ecs:us-east-2:{ACCOUNT}:task-definition/other:1"),
+    ("iam:CreateRole", ROLE.format("x")), ("iam:PutRolePolicy", ROLE.format("step-functions")),
+    ("iam:DeleteRolePolicy", ROLE.format("canary-verifier")),
+    ("iam:PutRolePermissionsBoundary", ROLE.format("api")),
+    ("iam:AttachRolePolicy", ROLE.format("x")), ("iam:UpdateAssumeRolePolicy", ROLE.format("x")),
+    ("iam:TagRole", ROLE.format("x")), ("iam:CreatePolicyVersion", f"{IAM}:policy/x"),
+    ("iam:CreateUser", f"{IAM}:user/x"), ("iam:AddRoleToInstanceProfile", f"{IAM}:x"),
+    ("rolesanywhere:UpdateProfile", "*"), ("sts:AssumeRole", ROLE.format("api")),
 ])
-def test_boundary_nao_concede_iam_sts_nem_recurso_fora_do_produto(
+def test_guard_nega_escrita_iam_mesmo_diante_de_allow_amplo(
     deployer_plan: Node, action: str, resource: str
 ) -> None:
-    boundary = _statements(deployer_plan)["cnesdata-prod-workload-boundary"]
+    guard = _statements(deployer_plan)[f"{ROLE_NAME}-guard"]
 
-    assert not allowed(boundary, action, resource)
+    assert not allowed([*guard, EVERYTHING], action, resource)
+
+
+def test_guard_nao_bloqueia_pass_role_nem_leitura_iam(deployer_plan: Node) -> None:
+    guard = _statements(deployer_plan)[f"{ROLE_NAME}-guard"]
+
+    assert allowed([*guard, EVERYTHING], "iam:PassRole", ROLE.format("processor-unit"))
+    assert allowed([*guard, EVERYTHING], "iam:GetRolePolicy", ROLE.format("step-functions"))
+
+
+def test_deployer_nao_cria_boundary_nem_policy_alem_das_da_role(deployer_plan: Node) -> None:
+    names = set(_statements(deployer_plan))
+
+    assert all(name.startswith(f"{ROLE_NAME}-") for name in names), names
+
+
+def test_allow_em_recurso_curinga_so_tem_leitura_global_e_escrita_sem_escopo(
+    deployer_plan: Node,
+) -> None:
+    unscoped = {
+        action
+        for statement in _promotion_statements(deployer_plan)
+        if statement["Effect"] == "Allow" and "*" in _listed(statement["Resource"])
+        for action in _listed(statement["Action"])
+    }
+
+    assert unscoped - UNSCOPED_ALLOWED == set()
 
 
 def test_exemplo_do_deployer_cobre_todas_as_variaveis_da_raiz() -> None:

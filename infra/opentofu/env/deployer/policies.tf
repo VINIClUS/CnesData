@@ -10,48 +10,127 @@ locals {
     "arn:aws:cloudfront::%s:distribution/%s", local.account, var.static_web.distribution_id,
   )
 
-  # Refresh reads of every env/prod resource type; the old delivery plan role proved this set
-  # with a live IAM simulation, plus states:ValidateStateMachineDefinition (plan of a changed SFN).
-  plan_reads = [
-    "acm:DescribeCertificate", "acm:ListCertificates", "acm:ListTagsForCertificate",
-    "athena:GetWorkGroup", "athena:ListTagsForResource",
-    "cloudfront:DescribeFunction", "cloudfront:GetCachePolicy", "cloudfront:GetDistribution",
-    "cloudfront:GetDistributionConfig", "cloudfront:GetFunction",
-    "cloudfront:GetOriginAccessControl", "cloudfront:GetResponseHeadersPolicy",
-    "cloudfront:ListTagsForResource",
-    "cloudwatch:DescribeAlarmHistory", "cloudwatch:DescribeAlarms",
-    "cloudwatch:ListTagsForResource",
-    "cognito-idp:DescribeManagedLoginBranding", "cognito-idp:DescribeManagedLoginBrandingByClient",
-    "cognito-idp:DescribeResourceServer", "cognito-idp:DescribeUserPool",
-    "cognito-idp:DescribeUserPoolClient", "cognito-idp:DescribeUserPoolDomain",
-    "cognito-idp:GetUserPoolMfaConfig", "cognito-idp:ListTagsForResource",
-    "cognito-idp:ListUserPoolClients",
-    "dynamodb:DescribeContinuousBackups", "dynamodb:DescribeTable", "dynamodb:DescribeTimeToLive",
-    "dynamodb:ListTagsOfResource",
+  # Reads with no useful resource scope, exactly the global list the delivery plan role proved
+  # with a live IAM simulation (docs/runbooks/opentofu-prod-inputs.md has the reasons).
+  global_reads = [
+    "acm:ListCertificates", "cloudwatch:DescribeAlarmHistory", "cloudwatch:DescribeAlarms",
+    "cloudwatch:ListTagsForResource", "cognito-idp:DescribeUserPoolDomain",
     "ec2:DescribeInternetGateways", "ec2:DescribeNetworkAcls", "ec2:DescribePrefixLists",
     "ec2:DescribeRouteTables", "ec2:DescribeSecurityGroupRules", "ec2:DescribeSecurityGroups",
     "ec2:DescribeSubnets", "ec2:DescribeVpcAttribute", "ec2:DescribeVpcEndpoints",
-    "ec2:DescribeVpcs",
-    "ecr:DescribeRepositories", "ecr:GetLifecyclePolicy", "ecr:ListTagsForResource",
-    "ecs:DescribeClusters", "ecs:DescribeTaskDefinition", "ecs:ListTagsForResource",
-    "events:DescribeRule", "events:ListTagsForResource",
-    "lambda:GetFunction", "lambda:GetFunctionCodeSigningConfig", "lambda:GetPolicy",
-    "lambda:ListVersionsByFunction",
-    "logs:DescribeLogGroups", "logs:DescribeMetricFilters", "logs:ListTagsForResource",
-    "scheduler:GetSchedule", "scheduler:GetScheduleGroup", "scheduler:ListTagsForResource",
-    "sns:GetSubscriptionAttributes", "sns:GetTopicAttributes", "sns:ListSubscriptionsByTopic",
-    "sns:ListTagsForResource",
-    "states:DescribeStateMachine", "states:ListStateMachineVersions",
-    "states:ListTagsForResource", "states:ValidateStateMachineDefinition",
-    "wafv2:GetWebACL", "wafv2:ListTagsForResource",
+    "ec2:DescribeVpcs", "ecs:DescribeTaskDefinition", "logs:DescribeLogGroups",
+    "states:ValidateStateMachineDefinition",
   ]
+  arn = {
+    regional = "${local.region}:${local.account}"
+    cdn      = "arn:aws:cloudfront::${local.account}"
+  }
+  # Refresh reads of every other env/prod resource type, scoped to the product by ARN.
+  scoped_reads = {
+    ProductBuckets = {
+      actions   = local.bucket_reads
+      resources = ["arn:aws:s3:::${local.prefix}-*"]
+    }
+    ProductCertificate = {
+      actions   = ["acm:DescribeCertificate", "acm:ListTagsForCertificate"]
+      resources = [var.static_web.certificate_arn]
+    }
+    ProductCdn = {
+      actions = [
+        "cloudfront:DescribeFunction", "cloudfront:GetDistribution",
+        "cloudfront:GetDistributionConfig", "cloudfront:GetFunction",
+        "cloudfront:GetOriginAccessControl", "cloudfront:ListTagsForResource",
+      ]
+      resources = [
+        local.distribution_arn, "${local.arn.cdn}:function/${local.prefix}-*",
+        "${local.arn.cdn}:origin-access-control/${var.static_web.origin_access_control_id}",
+      ]
+    }
+    ProductUserPool = {
+      actions = [
+        "cognito-idp:DescribeManagedLoginBranding",
+        "cognito-idp:DescribeManagedLoginBrandingByClient", "cognito-idp:DescribeResourceServer",
+        "cognito-idp:DescribeUserPool", "cognito-idp:DescribeUserPoolClient",
+        "cognito-idp:GetUserPoolMfaConfig", "cognito-idp:ListTagsForResource",
+        "cognito-idp:ListUserPoolClients",
+      ]
+      resources = [var.cognito_user_pool_arn]
+    }
+    ProductTables = {
+      actions = [
+        "dynamodb:DescribeContinuousBackups", "dynamodb:DescribeTable",
+        "dynamodb:DescribeTimeToLive", "dynamodb:ListTagsOfResource",
+      ]
+      resources = ["arn:aws:dynamodb:${local.arn.regional}:table/${local.prefix}-*"]
+    }
+    ProductContainers = {
+      actions = [
+        "ecr:DescribeRepositories", "ecr:GetLifecyclePolicy", "ecr:ListTagsForResource",
+        "ecs:DescribeClusters", "ecs:ListTagsForResource",
+      ]
+      resources = [
+        "arn:aws:ecr:${local.arn.regional}:repository/${local.prefix}-*",
+        "arn:aws:ecs:${local.arn.regional}:cluster/${local.prefix}-*",
+        "arn:aws:ecs:${local.arn.regional}:task-definition/${local.prefix}-*",
+      ]
+    }
+    ProductEvents = {
+      actions = [
+        "events:DescribeRule", "events:ListTagsForResource", "scheduler:GetSchedule",
+        "scheduler:GetScheduleGroup", "scheduler:ListTagsForResource",
+      ]
+      resources = [
+        "arn:aws:events:${local.arn.regional}:rule/${local.prefix}-*",
+        "arn:aws:scheduler:${local.arn.regional}:schedule/${local.prefix}-*/*",
+        "arn:aws:scheduler:${local.arn.regional}:schedule-group/${local.prefix}-*",
+      ]
+    }
+    ProductRoles = {
+      actions   = local.role_reads
+      resources = [local.product_roles]
+    }
+    ProductFunctionsAndLogs = {
+      actions = [
+        "lambda:GetFunction", "lambda:GetFunctionCodeSigningConfig", "lambda:GetPolicy",
+        "lambda:ListVersionsByFunction", "logs:DescribeMetricFilters",
+        "logs:ListTagsForResource",
+      ]
+      resources = [
+        "arn:aws:lambda:${local.arn.regional}:function:${local.prefix}-*",
+        "arn:aws:logs:${local.arn.regional}:log-group:/ecs/${local.prefix}-*",
+      ]
+    }
+    ProductMessaging = {
+      actions = [
+        "athena:GetWorkGroup", "athena:ListTagsForResource", "sns:GetSubscriptionAttributes",
+        "sns:GetTopicAttributes", "sns:ListSubscriptionsByTopic", "sns:ListTagsForResource",
+        "states:DescribeStateMachine", "states:ListStateMachineVersions",
+        "states:ListTagsForResource",
+      ]
+      resources = [
+        "arn:aws:athena:${local.arn.regional}:workgroup/${local.prefix}-*",
+        "arn:aws:sns:${local.arn.regional}:${local.prefix}-*", local.machine_arn,
+        "${local.machine_arn}:*",
+      ]
+    }
+    ProductWebAcl = {
+      actions   = ["wafv2:GetWebACL", "wafv2:ListTagsForResource"]
+      resources = ["arn:aws:wafv2:us-east-1:${local.account}:global/webacl/${local.prefix}-*/*"]
+    }
+  }
   bucket_reads = [
     "s3:GetAccelerateConfiguration", "s3:GetBucketAcl", "s3:GetBucketCORS",
     "s3:GetBucketLocation", "s3:GetBucketLogging", "s3:GetBucketObjectLockConfiguration",
     "s3:GetBucketOwnershipControls", "s3:GetBucketPolicy", "s3:GetBucketPublicAccessBlock",
     "s3:GetBucketRequestPayment", "s3:GetBucketTagging", "s3:GetBucketVersioning",
     "s3:GetBucketWebsite", "s3:GetEncryptionConfiguration", "s3:GetLifecycleConfiguration",
-    "s3:GetReplicationConfiguration", "s3:ListBucket",
+    "s3:GetReplicationConfiguration", "s3:ListBucket", "s3:ListTagsForResource",
+  ]
+  # Every IAM write verb; iam:PassRole and the Get/List reads stay outside these prefixes.
+  iam_write_verbs = [
+    for verb in ["Add", "Attach", "Change", "Create", "Deactivate", "Delete", "Detach", "Enable",
+    "Put", "Remove", "Reset", "Resync", "Set", "Tag", "Untag", "Update", "Upload"] :
+    "iam:${verb}*"
   ]
   role_reads = [
     "iam:GetRole", "iam:GetRolePolicy", "iam:ListAttachedRolePolicies",
@@ -121,21 +200,12 @@ locals {
         Resource = local.distribution_arn
       },
     ]
-    plan = [
-      { Sid = "PlanReads", Effect = "Allow", Action = local.plan_reads, Resource = "*" },
-      {
-        Sid      = "PlanBucketReads"
-        Effect   = "Allow"
-        Action   = local.bucket_reads
-        Resource = "arn:aws:s3:::${local.prefix}-*"
-      },
-      {
-        Sid      = "PlanRoleReads"
-        Effect   = "Allow"
-        Action   = local.role_reads
-        Resource = local.product_roles
-      },
-    ]
+    plan = concat(
+      [{ Sid = "PlanGlobalReads", Effect = "Allow", Action = local.global_reads, Resource = "*" }],
+      [for sid, read in local.scoped_reads : {
+        Sid = sid, Effect = "Allow", Action = read.actions, Resource = read.resources
+      }],
+    )
     apply = [
       {
         Sid      = "RegisterTaskDefinitions"
@@ -171,44 +241,26 @@ locals {
         Resource  = local.roles["step-functions"]
         Condition = { StringEquals = { "iam:PassedToService" = "states.amazonaws.com" } }
       },
-      {
-        Sid      = "ReleaseInlinePolicies"
-        Effect   = "Allow"
-        Action   = "iam:PutRolePolicy"
-        Resource = [local.roles["step-functions"], local.roles["canary-verifier"]]
-      },
-      {
-        Sid    = "BoundedRoles"
-        Effect = "Allow"
-        Action = [
-          "iam:CreateRole", "iam:DeleteRolePolicy", "iam:PutRolePermissionsBoundary",
-          "iam:PutRolePolicy",
-        ]
-        Resource  = local.product_roles
-        Condition = { StringEquals = { "iam:PermissionsBoundary" = local.boundary_arn } }
-      },
-      {
-        Sid      = "ProductRoleTags"
-        Effect   = "Allow"
-        Action   = ["iam:TagRole", "iam:UntagRole"]
-        Resource = local.product_roles
-      },
     ]
     guard = [
       {
         Sid      = "DenyOwnIdentity"
         Effect   = "Deny"
         Action   = "iam:*"
-        Resource = [local.role_arn, local.own_policies, local.boundary_arn]
+        Resource = [local.role_arn, local.own_policies]
       },
       {
-        Sid    = "DenyBoundaryEscape"
+        Sid    = "DenyEvidenceBucket"
         Effect = "Deny"
-        Action = [
-          "iam:AttachRolePolicy", "iam:CreatePolicy", "iam:CreatePolicyVersion",
-          "iam:DeletePolicy", "iam:DeletePolicyVersion", "iam:DeleteRolePermissionsBoundary",
-          "iam:SetDefaultPolicyVersion", "iam:UpdateAssumeRolePolicy",
+        Action = "s3:*"
+        Resource = [
+          "arn:aws:s3:::${local.prefix}-evidence-*", "arn:aws:s3:::${local.prefix}-evidence-*/*",
         ]
+      },
+      {
+        Sid      = "DenyIamWrites"
+        Effect   = "Deny"
+        Action   = local.iam_write_verbs
         Resource = "*"
       },
       {
@@ -230,87 +282,4 @@ locals {
       },
     ]
   }
-
-  boundary_statements = [
-    {
-      Sid      = "ProductTables"
-      Effect   = "Allow"
-      Action   = "dynamodb:*"
-      Resource = "arn:aws:dynamodb:${local.region}:${local.account}:table/${local.prefix}-*"
-    },
-    {
-      Sid      = "ProductBuckets"
-      Effect   = "Allow"
-      Action   = "s3:*"
-      Resource = "arn:aws:s3:::${local.prefix}-*"
-    },
-    {
-      Sid    = "ProductWorkflows"
-      Effect = "Allow"
-      Action = "states:*"
-      Resource = [
-        "arn:aws:states:${local.region}:${local.account}:stateMachine:${local.prefix}*",
-        "arn:aws:states:${local.region}:${local.account}:execution:${local.prefix}*",
-      ]
-    },
-    {
-      Sid      = "ProductTasks"
-      Effect   = "Allow"
-      Action   = "ecs:RunTask"
-      Resource = "arn:aws:ecs:${local.region}:${local.account}:task-definition/${local.prefix}-*"
-    },
-    {
-      Sid    = "UnscopedRuntimeCalls"
-      Effect = "Allow"
-      Action = [
-        "ecr:GetAuthorizationToken", "ecs:DescribeTasks", "ecs:StopTask",
-        "logs:CreateLogDelivery", "logs:CreateLogStream", "logs:DeleteLogDelivery",
-        "logs:DescribeLogGroups", "logs:DescribeResourcePolicies", "logs:GetLogDelivery",
-        "logs:ListLogDeliveries", "logs:PutLogEvents", "logs:PutResourcePolicy",
-        "logs:UpdateLogDelivery",
-      ]
-      Resource = "*"
-    },
-    {
-      Sid    = "ProductImages"
-      Effect = "Allow"
-      Action = [
-        "ecr:BatchCheckLayerAvailability", "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer",
-      ]
-      Resource = "arn:aws:ecr:${local.region}:${local.account}:repository/${local.prefix}-*"
-    },
-    {
-      Sid    = "ProductLogGroups"
-      Effect = "Allow"
-      Action = "logs:CreateLogGroup"
-      Resource = [
-        "arn:aws:logs:${local.region}:${local.account}:log-group:/ecs/${local.prefix}-*",
-        "arn:aws:logs:${local.region}:${local.account}:log-group:/aws/lambda/${local.prefix}-*",
-      ]
-    },
-    {
-      Sid      = "EcsTaskEvents"
-      Effect   = "Allow"
-      Action   = ["events:DescribeRule", "events:PutRule", "events:PutTargets"]
-      Resource = "arn:aws:events:${local.region}:${local.account}:rule/StepFunctions*"
-    },
-    {
-      Sid      = "ProductRolePass"
-      Effect   = "Allow"
-      Action   = "iam:PassRole"
-      Resource = local.product_roles
-    },
-    {
-      Sid      = "ProductWorkgroups"
-      Effect   = "Allow"
-      Action   = "athena:*"
-      Resource = "arn:aws:athena:${local.region}:${local.account}:workgroup/${local.prefix}-*"
-    },
-    {
-      Sid      = "ProductTopics"
-      Effect   = "Allow"
-      Action   = "sns:Publish"
-      Resource = "arn:aws:sns:${local.region}:${local.account}:${local.prefix}-*"
-    },
-  ]
 }

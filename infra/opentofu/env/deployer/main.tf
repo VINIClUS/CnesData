@@ -7,11 +7,10 @@ locals {
   iam           = "arn:aws:iam::${local.account}"
   role_arn      = "${local.iam}:role/${local.name}"
   product_roles = "${local.iam}:role/${local.prefix}-*"
-  boundary_arn  = "${local.iam}:policy/${local.prefix}-workload-boundary"
   own_policies  = "${local.iam}:policy/${local.name}-*"
   roles = {
     for key in ["processor-unit", "processor-recovery", "processor-audit", "processor-execution",
-    "step-functions", "canary-verifier"] : key => "${local.iam}:role/${local.prefix}-${key}"
+    "step-functions"] : key => "${local.iam}:role/${local.prefix}-${key}"
   }
 }
 
@@ -42,12 +41,6 @@ resource "aws_rolesanywhere_profile" "promotion" {
   role_arns                = [aws_iam_role.promotion.arn]
   duration_seconds         = 3600
   accept_role_session_name = false
-}
-
-resource "aws_iam_policy" "workload_boundary" {
-  name        = "${local.prefix}-workload-boundary"
-  description = "Permissions boundary of every role env/prod creates."
-  policy      = jsonencode({ Version = "2012-10-17", Statement = local.boundary_statements })
 }
 
 resource "aws_iam_policy" "promotion" {

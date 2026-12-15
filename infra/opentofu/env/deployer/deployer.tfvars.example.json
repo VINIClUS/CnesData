@@ -6,7 +6,10 @@
   },
   "static_web": {
     "bucket_name": "cnesdata-prod-static-web",
-    "distribution_id": "EEXAMPLE000000"
+    "distribution_id": "EEXAMPLE000000",
+    "origin_access_control_id": "EEXAMPLEOAC000",
+    "certificate_arn": "arn:aws:acm:us-east-1:111122223333:certificate/00000000-0000-4000-8000-000000000006"
   },
-  "trust_anchor_arn": "arn:aws:rolesanywhere:us-east-2:111122223333:trust-anchor/00000000-0000-4000-8000-000000000005"
+  "trust_anchor_arn": "arn:aws:rolesanywhere:us-east-2:111122223333:trust-anchor/00000000-0000-4000-8000-000000000005",
+  "cognito_user_pool_arn": "arn:aws:cognito-idp:us-east-2:111122223333:userpool/us-east-2_Example00"
 }
