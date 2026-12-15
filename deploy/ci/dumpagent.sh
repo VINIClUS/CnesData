@@ -49,9 +49,12 @@ r2_env() {
 }
 
 cmd_resolve() {
+  local tag_version tag_channel
   require_env TAG
+  tag_version="$(version)"
+  tag_channel="$(version channel)"
   printf 'dumpagent=resolve tag=%s version=%s channel=%s dry_run=%s\n' \
-    "$TAG" "$(version)" "$(version channel)" "${DRY_RUN:-true}"
+    "$TAG" "$tag_version" "$tag_channel" "${DRY_RUN:-true}"
   git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main" \
     "+refs/tags/${TAG}:refs/tags/${TAG}"
   git merge-base --is-ancestor "refs/tags/${TAG}^{commit}" refs/remotes/origin/main \

@@ -422,6 +422,17 @@ def test_plan_recusado_pela_guarda_falha_o_passo(tmp_path: Path) -> None:
     assert "plan_guard=refused address=aws_s3_bucket.x reason=delete" in result.stdout
 
 
+def test_resolve_do_dumpagent_valida_a_tag_antes_do_git(tmp_path: Path) -> None:
+    env = _tools(tmp_path) | {"TAG": "prod/2026-12-15.1"}
+    git = tmp_path / "bin/git"
+    git.write_text(FAKE)
+    git.chmod(0o755)
+    result = _run("dumpagent.sh", env, "resolve")
+    assert result.returncode != 0
+    assert "version_invalid" in result.stderr
+    assert not (tmp_path / "calls").exists() or not _calls(tmp_path, "git")
+
+
 def test_canal_do_dumpagent_nao_roda_em_dry_run(tmp_path: Path) -> None:
     env = _tools(tmp_path) | {"TAG": "dumpagent-go-v0.1.3", "DRY_RUN": "true"}
     result = _run("dumpagent.sh", env, "r2-channel")

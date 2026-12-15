@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
 import stat
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -26,8 +29,52 @@ NEW_FILES = (
 )
 
 
+SLOT = "lock('vps-ci-slot') {"
+PRODUCTION = "lock(resource: 'cnesdata-production')"
+_SH_CALL = re.compile(r"(?<![\w.])sh[ (]")
+CACHES = ("GOMODCACHE", "GOCACHE", "GOLANGCI_LINT_CACHE", "UV_CACHE_DIR", "TRIVY_CACHE_DIR")
+_HOME_SCRIPT = re.compile(r"return '''(.*?)''' \+ script", re.DOTALL)
+
+
 def _text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
+
+
+def _block(text: str, start: int) -> str:
+    opening = text.index("{", start)
+    depth = 0
+    for index in range(opening, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[index], 0)
+        if depth == 0:
+            return text[opening:index + 1]
+    raise AssertionError(f"block=unclosed start={start}")
+
+
+def _slots(text: str) -> list[str]:
+    return [_block(text, match.start()) for match in re.finditer(re.escape(SLOT), text)]
+
+
+def _spans(text: str, marker: str) -> list[tuple[int, int]]:
+    spans = []
+    for match in re.finditer(re.escape(marker), text):
+        start = text.index("{", match.start())
+        spans.append((start, start + len(_block(text, match.start()))))
+    return spans
+
+
+def _home_script(path: Path) -> str:
+    found = _HOME_SCRIPT.search(_text(path))
+    assert found is not None
+    return found.group(1)
+
+
+def _run_home(path: Path, env: dict[str, str], tail: str) -> subprocess.CompletedProcess[str]:
+    shell = shutil.which("sh")
+    assert shell is not None
+    return subprocess.run(  # noqa: S603 -- Runs the Jenkinsfile prefix under sh -xe.
+        [shell, "-xe", "-c", _home_script(path) + tail], env=env,
+        capture_output=True, text=True, timeout=30, check=False,
+    )
 
 
 def _credentials(path: Path) -> set[str]:
@@ -107,7 +154,7 @@ def test_promote_tenta_os_dois_rollbacks_e_termina_com_falha() -> None:
 def test_promote_nao_guarda_nem_arquiva_o_plano_completo() -> None:
     text = _text(PROMOTE)
     assert "stash name: 'promotion', includes: 'out/**', excludes: 'out/plan.json'" in text
-    archive = re.findall(r"archiveArtifacts artifacts: '([^']+)',\s+excludes: '([^']+)'", text)
+    archive = re.findall(r"archiveArtifacts\(\s+artifacts: '([^']+)',\s+excludes: '([^']+)'", text)
     assert archive == [("out/plan-summary.txt, out/release/*, out/bundle/*, out/*.ref",
                         "out/bundle/config.json")]
     assert "tfplan" not in text
@@ -119,6 +166,139 @@ def test_input_mostra_os_digests_do_release_e_das_tres_imagens() -> None:
     message = text[text.index("input message:"):text.index("ok: 'Promover'")]
     assert "${env.RELEASE_SUMMARY}" in message
     assert "PROCESSOR_REF" not in text
+
+
+def test_build_roda_no_agente_de_build_e_promote_e_dumpagent_no_de_prod() -> None:
+    assert re.findall(r"label '([a-z-]+)'", _text(BUILD)) == ["linux-build"]
+    assert re.findall(r"label '([a-z-]+)'", _text(PROMOTE)) == ["linux-prod", "linux-prod"]
+    assert re.findall(r"label '([a-z-]+)'", _text(DUMPAGENT)) == ["linux-prod"]
+
+
+@pytest.mark.parametrize(
+    ("path", "heavy", "light"),
+    [
+        (BUILD, ["build.sh image central_api", "build.sh image data_processor",
+                 "build.sh dist", "build.sh scan"],
+         ["build.sh login", "build.sh state", "build.sh release"]),
+        (DUMPAGENT, ["dumpagent.sh gate", "dumpagent.sh build"],
+         ["dumpagent.sh resolve", "dumpagent.sh preflight", "dumpagent.sh github",
+          "dumpagent.sh r2", "dumpagent.sh cleanup"]),
+    ],
+    ids=["build", "dumpagent"],
+)
+def test_stages_pesados_rodam_no_slot_e_os_leves_fora(
+    path: Path, heavy: list[str], light: list[str]
+) -> None:
+    text = _text(path)
+    slots = "".join(_slots(text))
+    for step in heavy:
+        assert text.count(step) == slots.count(step) > 0, step
+    for step in light:
+        assert step in text
+        assert step not in slots, step
+    assert "cnesdata-production" not in text
+
+
+def test_promote_usa_um_slot_no_plan_e_outro_do_apply_ao_smoke() -> None:
+    text = _text(PROMOTE)
+    plan, promotion = _slots(text)
+    assert "promote('plan')" in plan
+    assert "promote('resolve')" not in plan
+    for step in ("apply", "dashboard", "bundle", "sign", "deploy", "smoke-api",
+                 "smoke-release", "rollback-api", "rollback-dashboard"):
+        assert f"promote('{step}')" in promotion, step
+    for step in ("resolve", "ecr", "tag"):
+        assert f"promote('{step}')" not in promotion, step
+
+
+def test_input_do_promote_fica_fora_do_slot() -> None:
+    text = _text(PROMOTE)
+    approve = text[text.index("stage('Approve')"):text.index("stage('Promote')")]
+    assert "lock(" not in approve
+    assert all("input " not in slot for slot in _slots(text))
+
+
+def test_promote_trava_producao_por_fora_e_o_slot_por_dentro() -> None:
+    text = _text(PROMOTE)
+    promote = text[text.index("stage('Promote')"):]
+    production = promote.index(PRODUCTION)
+    slot = promote.index(SLOT)
+    assert production < slot
+    assert slot < promote.index("promote('apply')")
+    assert promote.count(PRODUCTION) == text.count(PRODUCTION) == 1
+    assert all("cnesdata-production" not in body for body in _slots(text))
+    plan = text[text.index("stage('Plan')"):text.index("stage('Approve')")]
+    assert "cnesdata-production" not in plan
+
+
+@pytest.mark.parametrize("path", [BUILD, PROMOTE, DUMPAGENT], ids=lambda path: path.name)
+def test_todo_step_sh_passa_pelo_prefixo_do_home(path: Path) -> None:
+    text = _text(path)
+    pipeline = text.index("pipeline {")
+    calls = [match.start() for match in _SH_CALL.finditer(text)]
+    assert calls
+    assert all(call < pipeline for call in calls)
+    for call in calls:
+        assert "homeScript(script)" in text[call:text.index("\n", call)]
+    assert _home_script(path) == _home_script(BUILD)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignora diretório read-only")
+@pytest.mark.parametrize("path", [BUILD, PROMOTE, DUMPAGENT], ids=lambda path: path.name)
+def test_home_com_modcache_read_only_e_recriado_vazio(path: Path, tmp_path: Path) -> None:
+    workspace_tmp = tmp_path / "job@tmp"
+    module = workspace_tmp / "home/go/pkg/mod/golang.org/x/sync@v0.10.0"
+    module.mkdir(parents=True)
+    (module / "README.md").write_text("x")
+    module.chmod(0o555)
+    env = {"PATH": os.environ["PATH"], "WORKSPACE_TMP": str(workspace_tmp)}
+    result = _run_home(path, env, 'ls -A "$HOME"\n')
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+
+
+def test_home_sem_workspace_tmp_falha_antes_de_apagar(tmp_path: Path) -> None:
+    result = _run_home(BUILD, {"PATH": os.environ["PATH"], "HOME": str(tmp_path)}, "true\n")
+    assert result.returncode != 0
+    assert "rm -rf" not in result.stderr
+    assert tmp_path.exists()
+
+
+@pytest.mark.parametrize("path", [BUILD, PROMOTE, DUMPAGENT], ids=lambda path: path.name)
+def test_caches_ficam_fora_do_home_e_o_agente_pode_defini_los(path: Path, tmp_path: Path) -> None:
+    workspace_tmp = tmp_path / "job@tmp"
+    base = {"PATH": os.environ["PATH"], "WORKSPACE_TMP": str(workspace_tmp)}
+    names = {"GOMODCACHE": "go-mod", "GOCACHE": "go-build",
+             "GOLANGCI_LINT_CACHE": "golangci-lint", "UV_CACHE_DIR": "uv",
+             "TRIVY_CACHE_DIR": "trivy"}
+    for env, expected in (
+        (base, {name: f"{tmp_path}/{leaf}" for name, leaf in names.items()}),
+        (base | {"GOMODCACHE": "/agente/go-mod"},
+         {name: f"{tmp_path}/{leaf}" for name, leaf in names.items()}
+         | {"GOMODCACHE": "/agente/go-mod"}),
+    ):
+        result = _run_home(path, env, "env\n")
+        assert result.returncode == 0, result.stderr
+        exported = dict(line.split("=", 1) for line in result.stdout.splitlines())
+        assert {name: exported.get(name) for name in CACHES} == expected
+        assert not any(value.startswith(exported["HOME"]) for value in expected.values())
+
+
+def test_timeouts_do_promote_nao_contam_espera_de_executor_nem_de_slot() -> None:
+    text = _text(PROMOTE)
+    for stage in ("Plan", "Promote"):
+        body = _block(text, text.index(f"stage('{stage}')"))
+        assert "timeout(" not in body[:body.index("steps {")], stage
+        timeouts = _spans(body, "timeout(")
+        for call in re.finditer(r"promote\('[a-z-]+'\)", body):
+            assert any(start < call.start() < end for start, end in timeouts), call.group()
+    plan, promotion = _slots(text)
+    assert plan.index("timeout(") < plan.index("promote('plan')")
+    work = _block(promotion, promotion.index("timeout("))
+    assert "promote('apply')" in work
+    assert "promote('smoke-release')" in work
+    assert "rollback" not in work
+    assert promotion.index("timeout(") > promotion.index("try {")
 
 
 def test_dumpagent_publica_draft_r2_undraft_e_canal_por_ultimo() -> None:

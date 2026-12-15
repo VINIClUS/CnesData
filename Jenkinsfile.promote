@@ -1,5 +1,7 @@
 // Job cnesdata-prod/promote (main): plan, approval, apply, dashboard, signed bundle, deploy.
 // Steps live in deploy/ci/promote.sh; runbook: docs/runbooks/release.md.
+// Heavy stages hold the global vps-ci-slot lock; every shell step starts with an empty HOME.
+// Lock order: cnesdata-production outside, vps-ci-slot inside; the input holds neither.
 def awsRolesAnywhere() {
   return [
     file(credentialsId: 'aws-ra-certificate', variable: 'AWS_RA_CERT_FILE'),
@@ -7,8 +9,26 @@ def awsRolesAnywhere() {
   ]
 }
 
+// Tool caches live beside the job workspace unless the agent defines them; the Go modcache is
+// read-only, hence the chmod before the HOME is recreated.
+def homeScript(String script) {
+  return '''export HOME="${WORKSPACE_TMP:?}/home"
+: "${GOMODCACHE:=${WORKSPACE_TMP%/*}/go-mod}" "${GOCACHE:=${WORKSPACE_TMP%/*}/go-build}"
+: "${GOLANGCI_LINT_CACHE:=${WORKSPACE_TMP%/*}/golangci-lint}"
+: "${UV_CACHE_DIR:=${WORKSPACE_TMP%/*}/uv}" "${TRIVY_CACHE_DIR:=${WORKSPACE_TMP%/*}/trivy}"
+export GOMODCACHE GOCACHE GOLANGCI_LINT_CACHE UV_CACHE_DIR TRIVY_CACHE_DIR
+chmod -R u+w "$HOME" 2>/dev/null || true
+rm -rf "$HOME"
+mkdir -p "$HOME"
+''' + script
+}
+
+def runSh(String script) {
+  sh(script: homeScript(script))
+}
+
 def promote(String step) {
-  sh "deploy/ci/promote.sh ${step}"
+  runSh("deploy/ci/promote.sh ${step}")
 }
 
 pipeline {
@@ -20,26 +40,33 @@ pipeline {
   }
   parameters {
     string(name: 'RELEASE_TREE', defaultValue: '',
-      description: 'Vazio: tree do HEAD do main. Rollback: tag prod/AAAA-MM-DD.N ou tree de 40 hex.')
+      description: 'Vazio: tree do HEAD do main. '
+        + 'Rollback: tag prod/AAAA-MM-DD.N ou tree de 40 hex.')
     booleanParam(name: 'ALLOW_IAM_CHANGES', defaultValue: false,
-      description: 'Libera create de aws_iam_* na guarda do plano. Delete e replace seguem recusados.')
+      description: 'Libera create de aws_iam_* na guarda do plano. '
+        + 'Delete e replace seguem recusados.')
   }
   environment {
     OUT = 'out'
   }
   stages {
     stage('Plan') {
-      agent { label 'linux-build' }
-      options { timeout(time: 30, unit: 'MINUTES') }
+      agent { label 'linux-prod' }
       steps {
         withEnv(["RELEASE_TREE=${params.RELEASE_TREE}"]) {
-          script { promote('resolve') }
+          timeout(time: 10, unit: 'MINUTES') {
+            script { promote('resolve') }
+          }
         }
         withEnv(["ALLOW_IAM_CHANGES=${params.ALLOW_IAM_CHANGES}"]) {
           script {
-            withCredentials(awsRolesAnywhere() + [file(credentialsId: 'prod-tfvars',
-                variable: 'PROD_TFVARS')]) {
-              promote('plan')
+            lock('vps-ci-slot') {
+              timeout(time: 30, unit: 'MINUTES') {
+                withCredentials(awsRolesAnywhere() + [file(credentialsId: 'prod-tfvars',
+                    variable: 'PROD_TFVARS')]) {
+                  promote('plan')
+                }
+              }
             }
           }
         }
@@ -63,71 +90,81 @@ ${env.PLAN_SUMMARY}""", ok: 'Promover', submitter: 'vinicius,claude-operator'
       }
     }
     stage('Promote') {
-      agent { label 'linux-build' }
+      agent { label 'linux-prod' }
       options {
         lock(resource: 'cnesdata-production')
-        timeout(time: 90, unit: 'MINUTES')
       }
       environment {
         DOCKER_CONFIG = "${WORKSPACE}@tmp/docker-config"
       }
       steps {
         milestone(ordinal: 1)
-        sh "git checkout --detach ${env.PROMOTE_COMMIT}"
+        script { runSh("git checkout --detach ${env.PROMOTE_COMMIT}") }
         unstash 'promotion'
         script {
-          withCredentials(awsRolesAnywhere()) { promote('ecr') }
-          boolean deployed = false
-          try {
-            withCredentials(awsRolesAnywhere()) {
-              promote('apply')
-              promote('dashboard')
-            }
-            withCredentials(awsRolesAnywhere() + [usernamePassword(credentialsId: 'ghcr-push',
-                usernameVariable: 'GHCR_USER', passwordVariable: 'GHCR_TOKEN')]) {
-              promote('bundle')
-            }
-            withCredentials([file(credentialsId: 'cosign-key', variable: 'COSIGN_KEY_FILE'),
-                string(credentialsId: 'cosign-password', variable: 'COSIGN_PASSWORD')]) {
-              promote('sign')
-            }
-            sshagent(credentials: ['deploy-ssh']) {
-              withCredentials([file(credentialsId: 'deploy-known-hosts',
-                  variable: 'DEPLOY_KNOWN_HOSTS')]) {
-                promote('deploy')
-                deployed = true
-                promote('smoke-api')
-              }
-            }
-            withCredentials(awsRolesAnywhere()) { promote('smoke-release') }
-          } catch (err) {
-            echo "promotion=failed api_rollback=${deployed} dashboard_rollback=attempted"
-            if (deployed) {
-              catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+          timeout(time: 20, unit: 'MINUTES') {
+            withCredentials(awsRolesAnywhere()) { promote('ecr') }
+          }
+          lock('vps-ci-slot') {
+            boolean deployed = false
+            try {
+              timeout(time: 60, unit: 'MINUTES') {
+                withCredentials(awsRolesAnywhere()) {
+                  promote('apply')
+                  promote('dashboard')
+                }
+                withCredentials(awsRolesAnywhere() + [usernamePassword(credentialsId: 'ghcr-push',
+                    usernameVariable: 'GHCR_USER', passwordVariable: 'GHCR_TOKEN')]) {
+                  promote('bundle')
+                }
+                withCredentials([file(credentialsId: 'cosign-key', variable: 'COSIGN_KEY_FILE'),
+                    string(credentialsId: 'cosign-password', variable: 'COSIGN_PASSWORD')]) {
+                  promote('sign')
+                }
                 sshagent(credentials: ['deploy-ssh']) {
                   withCredentials([file(credentialsId: 'deploy-known-hosts',
                       variable: 'DEPLOY_KNOWN_HOSTS')]) {
-                    promote('rollback-api')
+                    promote('deploy')
+                    deployed = true
+                    promote('smoke-api')
+                  }
+                }
+                withCredentials(awsRolesAnywhere()) { promote('smoke-release') }
+              }
+            } catch (err) {
+              echo "promotion=failed api_rollback=${deployed} dashboard_rollback=attempted"
+              if (deployed) {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                  sshagent(credentials: ['deploy-ssh']) {
+                    withCredentials([file(credentialsId: 'deploy-known-hosts',
+                        variable: 'DEPLOY_KNOWN_HOSTS')]) {
+                      timeout(time: 15, unit: 'MINUTES') { promote('rollback-api') }
+                    }
                   }
                 }
               }
+              catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                withCredentials(awsRolesAnywhere()) {
+                  timeout(time: 15, unit: 'MINUTES') { promote('rollback-dashboard') }
+                }
+              }
+              throw err
             }
-            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-              withCredentials(awsRolesAnywhere()) { promote('rollback-dashboard') }
-            }
-            throw err
           }
         }
         withCredentials([string(credentialsId: 'github-cnesdata-contents',
             variable: 'GITHUB_TOKEN')]) {
-          script { promote('tag') }
+          timeout(time: 10, unit: 'MINUTES') {
+            script { promote('tag') }
+          }
         }
       }
       post {
         always {
-          archiveArtifacts artifacts: 'out/plan-summary.txt, out/release/*, out/bundle/*, out/*.ref',
-            excludes: 'out/bundle/config.json', allowEmptyArchive: true
-          sh 'rm -rf "$DOCKER_CONFIG"'
+          archiveArtifacts(
+            artifacts: 'out/plan-summary.txt, out/release/*, out/bundle/*, out/*.ref',
+            excludes: 'out/bundle/config.json', allowEmptyArchive: true)
+          script { runSh('rm -rf "$DOCKER_CONFIG"') }
         }
       }
     }
