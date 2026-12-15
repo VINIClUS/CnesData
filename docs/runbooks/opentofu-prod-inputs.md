@@ -104,6 +104,11 @@ conjunto offline:
 - Depois do apply do dono, esse snapshot passa a descrever um estado antigo. Quem mudar o
   `env/prod` regenera o snapshot a partir do código então aplicado, ou remove o teste.
 
+O checkout do apply do dono, dos gates e da promoção é feito com `umask 022` (arquivos 0644), como
+no CI. O zip da lambda `module.athena.aws_lambda_function.cutoff` grava o modo dos arquivos. Num
+checkout 0664, o `source_code_hash` muda e o plan traz um update dessa lambda. O snapshot ignora
+esse atributo.
+
 Ordem: apply do `env/deployer` (root), apply IAM do dono (root, `prod-pinned`), Gate A, Gate B.
 
 ## Saídas consumidas pela promoção

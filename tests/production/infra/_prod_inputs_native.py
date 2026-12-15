@@ -107,12 +107,15 @@ def resource_digests(plan: Node) -> dict[str, str]:
     """Args: Plano JSON do tofu.
     Returns: sha256 dos valores planejados de cada recurso, por endereço.
     """
-    return {
-        item["address"]: hashlib.sha256(
-            json.dumps(item["values"], sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest()
-        for item in planned_resources(plan)
-    }
+    return {item["address"]: _values_digest(item["values"]) for item in planned_resources(plan)}
+
+
+def _values_digest(values: Node) -> str:
+    # The archive_file zip records file modes, so source_code_hash follows the checkout umask.
+    stable = {key: value for key, value in values.items() if key != "source_code_hash"}
+    return hashlib.sha256(
+        json.dumps(stable, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
 
 
 def _override_blocks(overrides: Mapping[str, Node]) -> str:
