@@ -28,6 +28,7 @@ fi
 repo="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 root="${repo}/infra/opentofu/env/prod"
 gates="${repo}/scripts/opentofu/prod_gates.py"
+python3 -I "${repo}/scripts/opentofu/check_prod_inputs_privacy.py" "${tfvars}"
 work="${GATES_WORKDIR:?GATES_WORKDIR=<diretório privado vazio>}"
 bucket="${CNESDATA_TOFU_BACKEND_BUCKET:?CNESDATA_TOFU_BACKEND_BUCKET=<bucket do state>}"
 region="${CNESDATA_AWS_REGION:-us-east-2}"

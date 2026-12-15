@@ -16,9 +16,13 @@ No repositório ficam só os exemplos `env/prod/prod.tfvars.example.json` e
 - Todo identificador real vira placeholder de forma válida: a conta `111122223333` (inclusive em
   nomes de bucket), UUIDs `00000000-0000-4000-8000-…`, o hash e a data da CRL, o
   `canary_release_id` e o ID da distribuição.
-- `test_prod_inputs_privacy.py` falha se um identificador dos tfvars privados aparecer em arquivo
-  público. O teste lê `CNESDATA_PRIVATE_TFVARS`, o caminho do `prod.tfvars.json` privado, e os
-  irmãos `deployer.tfvars.json` e `prod-pinned.tfvars.json`. Sem a variável, ele é pulado.
+- `scripts/opentofu/check_prod_inputs_privacy.py <prod.tfvars.json privado>` falha se um
+  identificador dos tfvars privados aparecer em arquivo público.
+  - Lê também os irmãos `deployer.tfvars.json` e `prod-pinned.tfvars.json`, quando existem.
+  - O `prod_gates.sh` roda essa checagem antes do tofu, com o tfvars passado ao gate.
+  - Para rodar à mão antes de commitar um exemplo:
+    `python3 -I scripts/opentofu/check_prod_inputs_privacy.py <privado>/prod.tfvars.json`.
+  - Fica fora da suíte nativa, que não aceita skip.
 - Os testes nativos garantem que o exemplo cobre todas as variáveis da raiz, menos `image_digest`.
 - Os testes também planejam o exemplo com mocks. O plan avalia as validações das variáveis; o
   `tofu validate -var-file` ignora os valores e não as avalia.
@@ -134,8 +138,8 @@ todas as inline policies atuais do `env/prod`; um teste nativo confere isso. As 
 ainda não têm boundary. Anexá-lo a elas é uma mudança separada, depois do cutover.
 
 Mudanças do `env/prod` fora de uma release precisam de apply com credencial de dono, porque a role
-recebe `AccessDenied`. Exemplos: Cognito, CloudFront, buckets, a inline policy da `cnesdata-prod-api`
-ou a trust de uma role.
+recebe `AccessDenied`. Exemplos: Cognito, CloudFront, buckets, a inline policy da
+`cnesdata-prod-api` ou a trust de uma role.
 
 Apply (dono, com credencial de owner e aprovação de escopo):
 
@@ -159,6 +163,7 @@ O `scripts/opentofu/prod_gates.sh <gate> <tfvars> [digest]` usa a credencial AWS
 preferência a da role do Jenkins via `aws-ra-env`. Ele:
 
 - recusa chamada incompleta antes do tofu;
+- roda `check_prod_inputs_privacy.py` no tfvars dado e para se houver vazamento;
 - faz init com `-lockfile=readonly`;
 - lê o digest vivo do state;
 - planeja com o tfvars dado;

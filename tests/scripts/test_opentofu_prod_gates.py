@@ -246,6 +246,8 @@ def test_cli_config_compara_com_o_fixture(
 
 
 WRAPPER = Path(__file__).resolve().parents[2] / "scripts/opentofu/prod_gates.sh"
+PRIVATE_KEY = "arn:aws:kms:us-east-2:424242424242:key/42424242-4242-4242-8242-424242424242"
+PUBLIC_KEY = "arn:aws:kms:us-east-2:111122223333:key/00000000-0000-4000-8000-000000000002"
 STUB = """#!/usr/bin/env bash
 echo "$*" >> "${STUB_DIR}/argv"
 case "$2" in
@@ -264,7 +266,7 @@ def _wrapper(
     (stub / "tofu").chmod(0o755)
     (tmp_path / "state.json").write_text(json.dumps(_state(dict.fromkeys(MODES, LIVE))))
     (tmp_path / "plan.json").write_text(json.dumps(plan))
-    (tmp_path / "prod.tfvars.json").write_text("{}")
+    (tmp_path / "prod.tfvars.json").write_text(json.dumps({"kms": PRIVATE_KEY}))
     fixture = tmp_path / "config.json"
     fixture.write_text(json.dumps(CONFIG))
     environment = {
@@ -338,3 +340,14 @@ def test_wrapper_gate_b_avalia_o_plano_no_digest_pedido(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
     assert f"plan_digest={NEXT}" in result.stdout.splitlines()
     assert "gate=b result=pass problems=0" in result.stdout.splitlines()
+
+
+def test_wrapper_recusa_tfvars_que_vaza_identificador_antes_do_tofu(tmp_path: Path) -> None:
+    leaking = tmp_path / "leak" / "prod.tfvars.json"
+    leaking.parent.mkdir()
+    leaking.write_text(json.dumps({"kms": PUBLIC_KEY}))
+    result = _wrapper(tmp_path, _plan([]), "gate-b", str(leaking), NEXT)
+
+    assert result.returncode == 1
+    assert result.stdout.splitlines()[-1].startswith("privacy result=fail leaks=")
+    assert not (tmp_path / "argv").exists()
