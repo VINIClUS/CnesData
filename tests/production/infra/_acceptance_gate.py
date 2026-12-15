@@ -60,7 +60,7 @@ GATE: dict[str, dict[str, tuple[str, ...]]] = {
         "test_step_functions_iam_asl.py": (
             "test_definition_production_tem_map_inline_e_retry_exato",),
         "test_processor_revision_contract.py": (
-            "test_run_task_sem_digest_espelha_retained_exato_e_ignora_ordem",)},
+            "test_run_task_sem_digest_so_autoriza_a_familia_unit_quando_ha_retained",)},
     "PROD-INFRA-009": {
         "test_schedulers.py": (
             "test_schedules_a_cada_30_min_sem_retry",

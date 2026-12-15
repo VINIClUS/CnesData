@@ -44,14 +44,6 @@ def _policy_witness(resource: Node, witness: Node, expressions: Node, scope: Nod
             "graph=producer_name",
         )
     address, change = resource["address"], resource["change"]
-    task = "module.processing.aws_ecs_task_definition.processor"
-    required = {
-        "module.processing.aws_iam_role_policy.step_functions_ecs[0]": task + '["unit"]',
-        "module.processing.aws_iam_role_policy.canary_verifier_run_task[0]": task + '["audit"]',
-    }
-    require(
-        address not in required or required[address] in witness["producers"], "graph=task_producer"
-    )
     before = change.get("before")
     previous = object_hash(decode_json(before["policy"].encode())) if before else None
     require(previous == witness["before_policy_sha256"], "graph=before_grants")

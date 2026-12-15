@@ -249,15 +249,15 @@ def _retained_plans(tofu: Tofu, root: Path, shared: Node) -> Plans:
     return plans
 
 
-def test_run_task_sem_digest_espelha_retained_exato_e_ignora_ordem(
+def test_run_task_sem_digest_so_autoriza_a_familia_unit_quando_ha_retained(
     tofu_context: Tofu, prod_root: Path, valid_shared_outputs: Node
 ) -> None:
     plans = _retained_plans(tofu_context, prod_root, valid_shared_outputs)
     expected = {
         "bootstrap_vazio": set(),
-        "phase_a_unica": {OLD_REVISION},
-        "tres_ordem_a": {OLD_REVISION, REVISION, THIRD_REVISION},
-        "tres_ordem_b": {OLD_REVISION, REVISION, THIRD_REVISION},
+        "phase_a_unica": {_unit_family(plans["phase_a_unica"])},
+        "tres_ordem_a": {_unit_family(plans["tres_ordem_a"])},
+        "tres_ordem_b": {_unit_family(plans["tres_ordem_b"])},
     }
     for name in expected:
         assert plans[name]["variables"]["image_digest"]["value"] is None, f"digest_null={name}"
@@ -270,19 +270,25 @@ def _task_arn(plan: Node, mode: str) -> str:
     return resource_at(plan, address)["change"]["after"]["arn"]
 
 
-def test_run_task_so_tem_unit_candidata_do_digest_com_retained_vazio(
+def _unit_family(plan: Node) -> str:
+    cluster = resource_at(plan, "module.processing.aws_ecs_cluster.processor")["change"]["after"]
+    prefix = cluster["arn"].removesuffix(":cluster/cnesdata-prod-processor")
+    return f"{prefix}:task-definition/{FAMILY}:*"
+
+
+def test_run_task_com_digest_e_retained_vazio_so_autoriza_a_familia_unit(
     processing_native: NativePlans,
 ) -> None:
     for run in (A_RUN, B_RUN):
         plan = processing_native.plans[run]
         assert plan["variables"][RETAINED]["value"] == []
-        document = assert_ecs_policy(plan, {_task_arn(plan, "unit")})
+        document = assert_ecs_policy(plan, {_unit_family(plan)})
         for mode in ("recovery", "audit"):
-            assert _task_arn(plan, mode) not in document, f"run_task_mode_leak={mode}"
+            assert f"processor-{mode}" not in document, f"run_task_mode_leak={mode}"
 
 
 @pytest.mark.usefixtures("processing_native")
-def test_run_task_une_candidata_e_retained_sem_duplicar(
+def test_run_task_com_digest_ignora_o_retained(
     tofu_context: Tofu, prod_root: Path
 ) -> None:
     evidence = Path(tofu_context[1]["TF_DATA_DIR"])
@@ -299,8 +305,8 @@ def test_run_task_une_candidata_e_retained_sem_duplicar(
     plans = _processing_runs(tofu_context, prod_root, specification)
     for plan in plans.values():
         assert _task_arn(plan, "unit") == arn, "candidate_producer_mismatch"
-    assert_ecs_policy(plans["uniao_nova"], {arn, OLD_REVISION, REVISION})
-    assert_ecs_policy(plans["uniao_dedup"], {arn, OLD_REVISION})
+    documents = {key: assert_ecs_policy(item, {_unit_family(item)}) for key, item in plans.items()}
+    assert documents["uniao_nova"] == documents["uniao_dedup"], "run_task_follows_retained"
 
 
 INVALID_VALUES = (

@@ -391,7 +391,7 @@ def test_outputs_cloudfront_e_runtime_sao_utilizaveis(static_web_composition: Co
     outputs = composition.plan["planned_values"].get("outputs", {})
     declared = _configured(composition)["outputs"]
     expected = OUTPUTS | {"mode_canary_capabilities"}
-    assert len(expected) == 37
+    assert len(expected) == 39
     assert set(declared) == expected, f"root_output_inventory actual={set(declared)}"
     required_outputs = expected - {"api_loopback_contract"}
     assert required_outputs <= set(outputs), "evaluated_root_outputs_required"

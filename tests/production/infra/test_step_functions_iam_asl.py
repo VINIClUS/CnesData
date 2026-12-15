@@ -399,7 +399,7 @@ def _changed_addresses(plan: Node) -> set[str]:
     }
 
 
-def test_run_task_acompanha_candidata_e_retained_na_sequencia_stateful(
+def test_run_task_autoriza_a_familia_unit_sem_mudar_na_sequencia_stateful(
     processing_stateful_context: tuple[NativePlans, Tofu, Path],
 ) -> None:
     _assert_stateful_interfaces(processing_stateful_context)
@@ -415,20 +415,17 @@ def test_run_task_acompanha_candidata_e_retained_na_sequencia_stateful(
     assert task["Parameters"]["TaskDefinition"] == unit_a, "phase_a_routing_changed"
     _assert_plan_ecs_action(plans, "phase_b_create_plan", "no-op")
     _assert_plan_ecs_action(plans, "phase_b_route_plan", "no-op")
-    expected = {
-        "phase_a_register_a": {unit_a},
-        "phase_b_create_apply": {unit_a},
-        "phase_a_register_b": {unit_a, unit_b},
-    }
-    for run, run_task in expected.items():
-        assert _applied_ecs_grants(states[run]) == ecs_policy_grants(run_task), f"run={run}"
-    assert_ecs_policy(plans["phase_b_create_plan"], {unit_a})
-    assert_ecs_policy(plan_b, {unit_a, unit_b})
-    _assert_plan_ecs_action(plans, "phase_a_plan_b", "update")
+    family = {unit_a.rsplit(":", 1)[0] + ":*"}
+    assert family == {unit_b.rsplit(":", 1)[0] + ":*"}
+    for run in ("phase_a_register_a", "phase_b_create_apply", "phase_a_register_b"):
+        assert _applied_ecs_grants(states[run]) == ecs_policy_grants(family), f"run={run}"
+    assert_ecs_policy(plans["phase_b_create_plan"], family)
+    assert_ecs_policy(plan_b, family)
+    _assert_plan_ecs_action(plans, "phase_a_plan_b", "no-op")
     tasks = {
         f'module.processing.aws_ecs_task_definition.processor["{mode}"]'
         for mode in ("unit", "recovery", "audit")
     }
     changed = _changed_addresses(plan_b)
-    assert changed == tasks | {ECS_POLICY_ADDRESS}, f"phase_a_delta={sorted(changed)!r}"
-    assert_ecs_policy(plans["phase_b_route_plan"], {unit_a, unit_b})
+    assert changed == tasks, f"phase_a_delta={sorted(changed)!r}"
+    assert_ecs_policy(plans["phase_b_route_plan"], family)
