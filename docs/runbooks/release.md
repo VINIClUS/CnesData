@@ -1,0 +1,127 @@
+# Release: build por tree e promoção para produção (Jenkins)
+
+Fluxo novo de entrega. Até o R1, os workflows `verify-production.yml` e
+`promote-production.yml` continuam no repositório como legado; o CD de prod passa a ser este
+fluxo a partir do cutover (Fase 4 do #691).
+
+| Job | Branch | Arquivo | Credenciais |
+|---|---|---|---|
+| `cnesdata-build/build` | `develop` | `Jenkinsfile` | `ghcr-push` |
+| `cnesdata-prod/promote` | `main` | `Jenkinsfile.promote` | AWS (Roles Anywhere), `ghcr-push`, cosign, SSH de deploy, token da tag |
+
+Os Jenkinsfiles só ordenam passos. A lógica fica em `deploy/ci/build.sh`,
+`deploy/ci/promote.sh` e nos módulos Python de `deploy/`, todos testados em `tests/deploy/`.
+
+## Build (`develop`)
+
+Disparado por polling a cada push no `develop`. Uma release por git tree
+(`git rev-parse HEAD^{tree}`):
+
+1. `build.sh state`: se `ghcr.io/viniclus/cnesdata/release:tree-<tree>` já existe, o build
+   termina sem fazer nada. Só um 404 claro do registry conta como ausente; qualquer outro erro
+   falha o build.
+2. `central_api` (target `production`) e `data_processor` com `buildctl`, `attest:sbom` e
+   `attest:provenance=mode=max`, `OS_PATCH_LEVEL=<data>-jenkins-<build>`. Push por digest; a
+   tag `tree-<tree>` é só transporte.
+3. Dashboard: `buildctl --opt target=dist` em `apps/web_dashboard/Dockerfile`. O stage `dist`
+   copia do `dist-test`, que roda `tests/deploy/test_dashboard_dist.py -k test_dist_` sobre o
+   build de produção. Sem teste verde não há dist. O `dist.tar` vira o artefato OCI
+   `dashboard-dist:tree-<tree>`.
+4. `trivy image` por digest com `.trivyignore`, CRITICAL/HIGH, `--ignore-unfixed`.
+5. Por último, `release:tree-<tree>` com `release.json` (schema `deploy/release.schema.json`,
+   sem `promotion_id`) e o `compose.yaml` renderizado. Esse push é o ponto de commit do
+   build-once. Falha antes dele deixa a tree sem release, e o próximo push refaz o build.
+
+Reconstruir a mesma tree exige apagar `release:tree-<tree>` no GHCR. Prefira um commit novo.
+
+Reproduzir o dist localmente:
+
+```bash
+docker buildx build --target dist -f apps/web_dashboard/Dockerfile -o type=local,dest=/tmp/dist .
+```
+
+## Promoção (`main`)
+
+Disparada por polling no `main` depois do merge do release PR, ou à mão com parâmetros.
+
+1. **Plan** (agente, só leitura AWS e a credencial `prod-tfvars`, o tfvars real e privado):
+   - `promote.sh resolve`: resolve uma única vez a tag mutável `release:tree-<tree do HEAD>`
+     do GHCR para o digest do artefato (`out/release.ref`), sem credencial, e baixa por esse
+     digest. Daí em diante só o `release.json` baixado é usado. Se a tag não existir, falha: o
+     `main` nunca constrói.
+   - `promote.sh` roda com `umask 077`: plano salvo, `plan.json` e saídas do tofu ficam só
+     para o usuário do agente. Se o `aws-ra-env` falhar, o passo para antes do tofu. Ao sair,
+     todo passo apaga o config temporário do `aws-ra-env` e a cópia do tfvars. O plano completo não é impresso nem arquivado; o console mostra
+     só o resumo da guarda, e o `plan.json` não entra no stash.
+   - `promote.sh plan`: copia a credencial (gravada como `file<aleatório>.tmp`) com
+     `umask 077` para `$WORKSPACE_TMP/prod.tfvars.json`, porque o tofu só lê var-file JSON
+     pelo sufixo. Roda `tofu plan -var-file=<cópia> -var image_digest=<digest do
+     data_processor>` em `infra/opentofu/env/prod`, apaga a cópia (também em falha, por
+     `trap`), e segue com `tofu show -json` e `deploy/plan_guard.py`. A guarda recusa `delete`, `replace` fora de
+     `aws_ecs_task_definition` e `create` de `aws_iam_*` sem `ALLOW_IAM_CHANGES=true`.
+2. **Approve**: `input` com a tree, o digest do release, os digests de `central_api`,
+   `data_processor` e `dashboard_dist`, e a lista endereço/ação do plano. Submitters
+   `vinicius` e `claude-operator`, timeout de 12 h. Nenhum executor fica preso na espera.
+3. **Promote** (`lock('cnesdata-production')` e `milestone`, mesmo commit do plan):
+   1. `ecr`: `crane copy` do processor para o ECR com a tag `tree-<tree>` (o repositório tem
+      tags imutáveis e expira imagens sem tag). Readback do digest.
+   2. `apply`: `tofu apply` do plano salvo, imprimindo só a linha `Apply complete!` (as
+      saídas não vão para o console). Se o state mudou desde o plan, o tofu recusa.
+   3. `dashboard`: `deploy/dashboard/publish.py`: assets com `IfNoneMatch`, readback,
+      `theme-init.js` e `index.html` por último, invalidação só desses dois. Antes de
+      escrever, grava os entrypoints vigentes em `out/dashboard-previous.json`.
+   4. `bundle`: `release.json` com `promotion_id`, `compose.yaml` de `deploy/api/compose.yaml`
+      e `config.json` de `tofu output -json api_runtime_config` (canônico, validado por
+      `carregar_config_json`). Push em `promotion:<promotion_id>`.
+   5. `sign`: `sign-oci <bundle@digest>`.
+   6. `deploy`: `ssh deploy-cnesdata@host deploy <bundle@digest>`. Se falhar, o host mantém a
+      cor anterior.
+   7. `smoke-api`: `/health/ready` e `/api/v1/system/health`.
+   8. `smoke-release`: imagem das task definitions igual a `<ECR>@<digest>` e `index.html` do
+      CloudFront com o sha do dist.
+   9. `tag`: `prod/<AAAA-MM-DD>.<n>` no commit cuja tree foi implantada.
+
+   Do `apply` ao `smoke-release`, um único `catch` trata qualquer falha:
+   - se o `deploy` já tinha terminado, roda `ssh ... rollback` no host;
+   - sempre restaura os entrypoints do dashboard a partir de `out/dashboard-previous.json`
+     (`dashboard_rollback=skipped` quando a publicação nem começou);
+   - cada rollback roda em `catchError`: a falha de um não impede o outro, e o build termina
+     com falha. Uma falha só no `tag` não desfaz o release: crie a tag `prod/*` à mão no
+     commit implantado.
+   - O `timeout` de 90 min do stage também envolve o `catch`. Se ele estourar (por exemplo no
+     `smoke-release`), o Jenkins dá cerca de 60 s aos rollbacks antes de matá-los. Confira o
+     console: se não houver `dashboard_rollback=` nem o fim do `ssh ... rollback`, rode à mão
+     `ssh deploy-cnesdata@host rollback` e restaure o dashboard com
+     `deploy/ci/promote.sh rollback-dashboard` no workspace do build, com as credenciais AWS.
+
+## Rollback
+
+Rode `promote` com `RELEASE_TREE=prod/<AAAA-MM-DD>.<n>` (ou a tree de 40 hex). O job usa o
+código atual do `main` e os digests da release antiga, com o mesmo plano, guarda e
+aprovação. O dashboard volta pela republicação do dist antigo: os assets já existem e só os
+entrypoints são reescritos. A tag nova aponta para o commit que produziu a tree antiga.
+
+Rollback só da API, sem passar pelo Jenkins: `ssh deploy-cnesdata@host rollback`.
+
+## Falhas comuns
+
+| Sintoma | Ação |
+|---|---|
+| `registry_error` no `state` | Credencial ou rede do GHCR. Não é "ausente": corrija e rode de novo. |
+| `release=already_present` | Outra execução publicou a tree. Nada a fazer. |
+| `plan_guard=refused` | Leia o endereço e o motivo. Nunca contorne mudando a guarda no mesmo PR da mudança. |
+| `ecr=digest_mismatch` | A tag `tree-<tree>` no ECR aponta para outro digest. Investigue antes de seguir. |
+| `static_release=REJECTED_OVERWRITE` | Asset imutável com conteúdo diferente no bucket. Não sobrescreva. |
+| `dashboard_rollback=residual` | Primeira publicação: não há entrypoint anterior para restaurar. |
+
+## Pré-requisitos fora deste repositório
+
+- Pacotes GHCR `release` e `dashboard-dist` legíveis sem credencial (o `resolve` roda antes do
+  `input`, sem `ghcr-push`).
+- Pacote GHCR `promotion` privado: o `config.json` tem ARNs e ids de rede. O deploy no host lê
+  com um token de leitura.
+- Credencial secret file `prod-tfvars` na pasta `cnesdata-prod` (o repo só tem
+  `prod.tfvars.example.json`, com placeholders) e as saídas `api_runtime_config` e
+  `dashboard_bucket_name`.
+- Agente com as ferramentas e wrappers do contrato (`buildctl`, `crane`, `oras`, `trivy`,
+  `cosign`, `tofu`, `aws`, `aws-ra-env`, `sign-oci`, `uv`).

@@ -1,0 +1,85 @@
+// Job cnesdata-edge/dumpagent (script from main): release of the dumpagent tag TAG.
+// Publication order: GitHub draft, R2 objects, undraft, R2 channel manifest (last write).
+// Steps live in deploy/ci/dumpagent.sh; runbook: docs/runbooks/dumpagent-release.md.
+pipeline {
+  agent { label 'linux-build' }
+  options {
+    disableConcurrentBuilds()
+    buildDiscarder(logRotator(numToKeepStr: '30'))
+    timestamps()
+    timeout(time: 90, unit: 'MINUTES')
+  }
+  parameters {
+    string(name: 'TAG', defaultValue: '', description: 'dumpagent-go-v<semver>')
+    booleanParam(name: 'DRY_RUN', defaultValue: true,
+      description: 'Publica só em dumpagent/_dryrun/<build>/, sem GitHub Release nem canal.')
+  }
+  environment {
+    OUT = 'out'
+  }
+  stages {
+    stage('Resolve') {
+      steps {
+        sh 'deploy/ci/dumpagent.sh resolve'
+      }
+    }
+    stage('Preflight R2') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'releases-r2',
+            usernameVariable: 'R2_ACCESS_KEY_ID', passwordVariable: 'R2_SECRET_ACCESS_KEY')]) {
+          sh 'deploy/ci/dumpagent.sh preflight'
+        }
+      }
+    }
+    stage('Gate Go') {
+      steps {
+        sh 'deploy/ci/dumpagent.sh gate'
+      }
+    }
+    stage('Build') {
+      steps {
+        sh 'deploy/ci/dumpagent.sh build'
+        archiveArtifacts artifacts: 'out/dist/*.zip, out/dist/*.sha256, out/dist/release.json',
+          fingerprint: true
+      }
+    }
+    stage('GitHub draft') {
+      when { expression { !params.DRY_RUN } }
+      steps {
+        withCredentials([string(credentialsId: 'github-cnesdata-contents', variable: 'GITHUB_TOKEN')]) {
+          sh 'deploy/ci/dumpagent.sh github-draft'
+        }
+      }
+    }
+    stage('R2 objects') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'releases-r2',
+            usernameVariable: 'R2_ACCESS_KEY_ID', passwordVariable: 'R2_SECRET_ACCESS_KEY')]) {
+          sh 'deploy/ci/dumpagent.sh r2-upload'
+        }
+      }
+    }
+    stage('GitHub undraft') {
+      when { expression { !params.DRY_RUN } }
+      steps {
+        withCredentials([string(credentialsId: 'github-cnesdata-contents', variable: 'GITHUB_TOKEN')]) {
+          sh 'deploy/ci/dumpagent.sh github-undraft'
+        }
+      }
+    }
+    stage('R2 channel') {
+      when { expression { !params.DRY_RUN } }
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'releases-r2',
+            usernameVariable: 'R2_ACCESS_KEY_ID', passwordVariable: 'R2_SECRET_ACCESS_KEY')]) {
+          sh 'deploy/ci/dumpagent.sh r2-channel'
+        }
+      }
+    }
+  }
+  post {
+    always {
+      sh 'deploy/ci/dumpagent.sh cleanup'
+    }
+  }
+}
