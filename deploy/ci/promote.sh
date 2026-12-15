@@ -73,8 +73,24 @@ aws_env() {
   export AWS_REGION="$CNESDATA_AWS_REGION" AWS_DEFAULT_REGION="$CNESDATA_AWS_REGION"
 }
 
+# archive_file zips cutoff_handler.py with its mode on disk, so source_code_hash follows the
+# checkout umask; the live state was built from the git modes (0644 and 0755).
+normalize_tofu_modes() {
+  local entry mode path
+  git ls-files -s -z --error-unmatch -- infra/opentofu | while IFS= read -r -d '' entry; do
+    mode="${entry%% *}"
+    path="${entry#*$'\t'}"
+    case "$mode" in
+      100644) chmod 0644 -- "$path" || exit 1 ;;
+      100755) chmod 0755 -- "$path" || exit 1 ;;
+      *) fail "tofu_mode=unsupported mode=${mode} path=${path}" ;;
+    esac
+  done || fail "tofu_modes=failed"
+}
+
 tofu_init() {
   require_env CNESDATA_TOFU_BACKEND_BUCKET CNESDATA_AWS_REGION
+  normalize_tofu_modes
   tofu -chdir="$TOFU_DIR" init -input=false -lockfile=readonly \
     -backend-config="bucket=${CNESDATA_TOFU_BACKEND_BUCKET}" \
     -backend-config="region=${CNESDATA_AWS_REGION}" >/dev/null

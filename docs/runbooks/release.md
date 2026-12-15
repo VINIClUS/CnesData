@@ -78,6 +78,9 @@ Disparada por polling no `main` depois do merge do release PR, ou à mão com pa
      para o usuário do agente. Se o `aws-ra-env` falhar, o passo para antes do tofu. Ao sair,
      todo passo apaga o config temporário do `aws-ra-env` e a cópia do tfvars. O plano completo não é impresso nem arquivado; o console mostra
      só o resumo da guarda, e o `plan.json` não entra no stash.
+   - A `umask` não muda o modo dos arquivos já em disco: antes de todo comando tofu, o
+     `promote.sh` volta os arquivos rastreados sob `infra/opentofu` ao modo do git (`0644`, ou
+     `0755` se executável), porque o zip da lambda cutoff grava o modo no `source_code_hash`.
    - `promote.sh plan`: copia a credencial (gravada como `file<aleatório>.tmp`) com
      `umask 077` para `$WORKSPACE_TMP/prod.tfvars.json`, porque o tofu só lê var-file JSON
      pelo sufixo. Roda `tofu plan -var-file=<cópia> -var image_digest=<digest do
