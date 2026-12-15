@@ -18,6 +18,10 @@ REQUIRED = {TASK.format(mode): REPLACE for mode in MODES} | {
 }
 UPDATE_ATTRIBUTES = {MACHINE: "definition"}
 QUIET = (["no-op"], ["read"])
+# The state keeps "" and {} where the config is null; the provider shows it only on replace.
+PROVIDER_EMPTY: dict[str, tuple[object, ...]] = {
+    "ipc_mode": ("", None), "pid_mode": ("", None), "tags": ({}, None),
+}
 
 
 class GateError(Exception):
@@ -101,9 +105,16 @@ def _changed(change: Node, count_unknown: bool) -> list[str]:
     )
 
 
+def _provider_empty(key: str, change: Node) -> bool:
+    empty = PROVIDER_EMPTY.get(key)
+    sides = ((change["before"] or {}).get(key), (change["after"] or {}).get(key))
+    return empty is not None and all(side in empty for side in sides)
+
+
 def _task_problems(address: str, change: Node, digest: str) -> list[str]:
     problems = []
-    changed = _changed(change, count_unknown=False)
+    changed = [key for key in _changed(change, count_unknown=False)
+               if not _provider_empty(key, change)]
     if not set(changed) <= {"container_definitions"}:
         problems.append(f"attributes address={address} changed={','.join(changed)}")
     definitions = (change["after"] or {}).get("container_definitions")

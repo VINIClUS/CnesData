@@ -49,6 +49,47 @@ def _replace(mode: str, digest: str = NEXT) -> Node:
     return _change(TASK.format(mode), ["delete", "create"], before, after, {"arn": True})
 
 
+def _provider_task(mode: str, digest: str) -> Node:
+    role = "arn:aws:iam::111122223333:role/cnesdata-prod-processor"
+    volumes = [{
+        "docker_volume_configuration": [], "efs_volume_configuration": [],
+        "fsx_windows_file_server_volume_configuration": [], "host_path": "", "name": name,
+        "s3files_volume_configuration": [],
+    } for name in ("data", "logs", "tmp")]
+    return {
+        "container_definitions": _definitions(digest), "cpu": "256", "ephemeral_storage": [],
+        "execution_role_arn": f"{role}-execution", "family": f"cnesdata-prod-processor-{mode}",
+        "memory": "512", "network_mode": "awsvpc", "placement_constraints": [],
+        "proxy_configuration": [], "region": "us-east-2", "requires_compatibilities": ["FARGATE"],
+        "runtime_platform": [{"cpu_architecture": "X86_64", "operating_system_family": "LINUX"}],
+        "skip_destroy": True, "tags_all": {"Environment": "prod", "Project": "cnesdata"},
+        "task_role_arn": f"{role}-{mode}", "track_latest": False, "volume": volumes,
+    }
+
+
+def _provider_replace(mode: str, digest: str = NEXT) -> Node:
+    """Forma do replace nos plans reais do env/prod: o state guarda "" e {}, a config é null."""
+    arn = f"arn:aws:ecs:us-east-2:111122223333:task-definition/cnesdata-prod-processor-{mode}"
+    before = _provider_task(mode, LIVE) | {
+        "arn": f"{arn}:53", "arn_without_revision": arn, "enable_fault_injection": False,
+        "id": f"cnesdata-prod-processor-{mode}", "ipc_mode": "", "pid_mode": "", "revision": 53,
+        "tags": {},
+    }
+    for volume in before["volume"]:
+        volume["configure_at_launch"] = False
+    after = _provider_task(mode, digest) | {"ipc_mode": None, "pid_mode": None, "tags": None}
+    unknown = dict.fromkeys(("arn", "arn_without_revision", "enable_fault_injection", "id",
+                             "revision"), True) | {
+        "ephemeral_storage": [], "placement_constraints": [], "proxy_configuration": [],
+        "requires_compatibilities": [False], "runtime_platform": [{}], "tags_all": {},
+        "volume": [{"configure_at_launch": True, "docker_volume_configuration": [],
+                    "efs_volume_configuration": [],
+                    "fsx_windows_file_server_volume_configuration": [],
+                    "s3files_volume_configuration": []}] * 3,
+    }
+    return _change(TASK.format(mode), ["delete", "create"], before, after, unknown)
+
+
 def _update(address: str, key: str, extra: Node | None = None) -> Node:
     before = {key: "old", "name": "same"}
     after = {"name": "same"} | (extra or {})
@@ -136,6 +177,25 @@ def test_gate_b_exige_update_da_state_machine() -> None:
 
     assert prod_gates.gate_b(_plan(changes), NEXT) == [
         f"missing address={MACHINE} actions=update",
+    ]
+
+
+def test_gate_b_aceita_o_replace_na_forma_real_do_provider() -> None:
+    changes = [*[_provider_replace(mode) for mode in MODES], _update(MACHINE, "definition")]
+
+    assert prod_gates.gate_b(_plan(changes), NEXT) == []
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("ipc_mode", "host"), ("pid_mode", "task"), ("tags", {"Owner": "x"}), ("cpu", None),
+])
+def test_gate_b_so_iguala_vazio_a_null_nos_atributos_normalizados(key: str, value: object) -> None:
+    changes = [*[_provider_replace(mode) for mode in MODES], _update(MACHINE, "definition")]
+    changes[0]["change"]["after"][key] = value
+    changed = ",".join(sorted(["container_definitions", key]))
+
+    assert prod_gates.gate_b(_plan(changes), NEXT) == [
+        f"attributes address={TASK.format('unit')} changed={changed}",
     ]
 
 
@@ -260,7 +320,11 @@ def test_cli_config_compara_com_o_fixture(
 
 
 WRAPPER = Path(__file__).resolve().parents[2] / "scripts/opentofu/prod_gates.sh"
-PRIVATE_KEY = "arn:aws:kms:us-east-2:424242424242:key/42424242-4242-4242-8242-424242424242"
+# Built from fragments so the fake private value never appears in a tracked file.
+PRIVATE_KEY = "arn:aws:kms:us-east-2:{}:key/{}".format(
+    "".join(("8642", "0975", "3186")),
+    "-".join(("86420975", "3186", "4420", "9753", "186420975318")),
+)
 PUBLIC_KEY = "arn:aws:kms:us-east-2:111122223333:key/00000000-0000-4000-8000-000000000002"
 STUB = """#!/usr/bin/env bash
 echo "$*" >> "${STUB_DIR}/argv"
