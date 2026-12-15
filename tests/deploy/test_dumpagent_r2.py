@@ -4,15 +4,13 @@ from __future__ import annotations
 
 import json
 import subprocess
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 
 from deploy.dumpagent.r2 import R2Error, main, preflight, promote_channel, upload
 
-if TYPE_CHECKING:
-    from pathlib import Path
-
+RUNBOOK = Path(__file__).resolve().parents[2] / "docs/runbooks/dumpagent-release.md"
 BUCKET = "cnesdata-releases"
 NOT_FOUND = "An error occurred (404) when calling the HeadObject operation: Not Found"
 
@@ -58,6 +56,20 @@ def test_preflight_recusa_versao_com_zip_ja_publicado() -> None:
     aws = FakeAws({"dumpagent/v0.1.3/windows-amd64/dumpagent-v0.1.3-windows-amd64.zip": b"z"})
     with pytest.raises(R2Error, match="version_already_published"):
         preflight(aws, BUCKET, "dumpagent/v0.1.3", "v0.1.3")
+
+
+def test_versao_ja_publicada_manda_publicar_versao_nova() -> None:
+    aws = FakeAws({"dumpagent/v0.1.3/release.json": b"{}"})
+    with pytest.raises(R2Error, match=r"version_already_published .* action=publish_new_version"):
+        preflight(aws, BUCKET, "dumpagent/v0.1.3", "v0.1.3")
+
+
+def test_runbook_do_jenkins_publica_versao_nova_em_vez_de_re_rodar_depois_do_r2() -> None:
+    text = RUNBOOK.read_text(encoding="utf-8")
+    section = text[text.index("## Cortando um release pelo Jenkins"):
+                   text.index("## Convenção de tag e canal")]
+    assert "action=publish_new_version" in section
+    assert "rode o job de novo depois de corrigir" not in section
 
 
 def test_preflight_falha_fechado_em_erro_que_nao_e_404() -> None:

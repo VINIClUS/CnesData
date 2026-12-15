@@ -45,10 +45,13 @@ docker buildx build --target dist -f apps/web_dashboard/Dockerfile -o type=local
 Disparada por polling no `main` depois do merge do release PR, ou à mão com parâmetros.
 
 1. **Plan** (agente, só leitura AWS e a credencial `prod-tfvars`, o tfvars real e privado):
-   - `promote.sh resolve`: lê `release:tree-<tree do HEAD>` do GHCR sem credencial. Se não
-     existir, falha: o `main` nunca constrói.
+   - `promote.sh resolve`: resolve uma única vez a tag mutável `release:tree-<tree do HEAD>`
+     do GHCR para o digest do artefato (`out/release.ref`), sem credencial, e baixa por esse
+     digest. Daí em diante só o `release.json` baixado é usado. Se a tag não existir, falha: o
+     `main` nunca constrói.
    - `promote.sh` roda com `umask 077`: plano salvo, `plan.json` e saídas do tofu ficam só
-     para o usuário do agente. O plano completo não é impresso nem arquivado; o console mostra
+     para o usuário do agente. Se o `aws-ra-env` falhar, o passo para antes do tofu. Ao sair,
+     todo passo apaga o config temporário do `aws-ra-env` e a cópia do tfvars. O plano completo não é impresso nem arquivado; o console mostra
      só o resumo da guarda, e o `plan.json` não entra no stash.
    - `promote.sh plan`: copia a credencial (gravada como `file<aleatório>.tmp`) com
      `umask 077` para `$WORKSPACE_TMP/prod.tfvars.json`, porque o tofu só lê var-file JSON
@@ -56,7 +59,8 @@ Disparada por polling no `main` depois do merge do release PR, ou à mão com pa
      data_processor>` em `infra/opentofu/env/prod`, apaga a cópia (também em falha, por
      `trap`), e segue com `tofu show -json` e `deploy/plan_guard.py`. A guarda recusa `delete`, `replace` fora de
      `aws_ecs_task_definition` e `create` de `aws_iam_*` sem `ALLOW_IAM_CHANGES=true`.
-2. **Approve**: `input` com a tree, o digest e a lista endereço/ação do plano. Submitters
+2. **Approve**: `input` com a tree, o digest do release, os digests de `central_api`,
+   `data_processor` e `dashboard_dist`, e a lista endereço/ação do plano. Submitters
    `vinicius` e `claude-operator`, timeout de 12 h. Nenhum executor fica preso na espera.
 3. **Promote** (`lock('cnesdata-production')` e `milestone`, mesmo commit do plan):
    1. `ecr`: `crane copy` do processor para o ECR com a tag `tree-<tree>` (o repositório tem
@@ -84,6 +88,11 @@ Disparada por polling no `main` depois do merge do release PR, ou à mão com pa
    - cada rollback roda em `catchError`: a falha de um não impede o outro, e o build termina
      com falha. Uma falha só no `tag` não desfaz o release: crie a tag `prod/*` à mão no
      commit implantado.
+   - O `timeout` de 90 min do stage também envolve o `catch`. Se ele estourar (por exemplo no
+     `smoke-release`), o Jenkins dá cerca de 60 s aos rollbacks antes de matá-los. Confira o
+     console: se não houver `dashboard_rollback=` nem o fim do `ssh ... rollback`, rode à mão
+     `ssh deploy-cnesdata@host rollback` e restaure o dashboard com
+     `deploy/ci/promote.sh rollback-dashboard` no workspace do build, com as credenciais AWS.
 
 ## Rollback
 

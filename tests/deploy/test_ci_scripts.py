@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GHCR = "ghcr.io/viniclus/cnesdata"
 TREE = "a" * 40
 DIGEST = "sha256:" + "1" * 64
+RELEASE_DIGEST = "sha256:" + "2" * 64
 ECR = "123456789012.dkr.ecr.us-east-2.amazonaws.com/cnesdata-prod-processor"
 TFVARS = '{"aws_account_id": "123456789012"}'
 
@@ -48,11 +49,22 @@ case "$name" in
       shift
     done ;;
   oras)
+    if [ "$1" = pull ] && [ -f "$FAKE_DIR/release.json" ]; then
+      cp "$FAKE_DIR/release.json" "$4/"
+    fi
     while [ "$#" -gt 0 ]; do
       [ "$1" = --export-manifest ] && printf '{"manifest":1}' > "$2"
       shift
     done ;;
-  aws-ra-env) echo "export AWS_ACCESS_KEY_ID=fake" ;;
+  aws-ra-env)
+    if [ -n "${AWS_RA_FAIL:-}" ]; then
+      echo "event=aws_ra_env_failed reason=missing_cert_file" >&2
+      exit 2
+    fi
+    config="$(mktemp "${WORKSPACE_TMP:-$FAKE_DIR}/aws-ra-config.XXXXXX")"
+    echo "$config" >> "$FAKE_DIR/ra-configs"
+    printf 'export AWS_CONFIG_FILE=%q\n' "$config"
+    echo "export AWS_ACCESS_KEY_ID=fake" ;;
   aws) echo "password" ;;
   tofu)
     case "$*" in
@@ -102,13 +114,23 @@ def _tools(tmp_path: Path, mode: str = "absent") -> dict[str, str]:
     }
 
 
-def _run(script: str, env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
+def _run(
+    script: str, env: dict[str, str], *args: str, cwd: Path = ROOT
+) -> subprocess.CompletedProcess[str]:
     bash = shutil.which("bash")
     assert bash is not None
     return subprocess.run(  # noqa: S603 -- Executes the checked-in job script.
-        [bash, str(ROOT / "deploy/ci" / script), *args], cwd=ROOT, env=env,
+        [bash, str(ROOT / "deploy/ci" / script), *args], cwd=cwd, env=env,
         capture_output=True, text=True, timeout=60, check=False,
     )
+
+
+def _git(cwd: Path, env: dict[str, str], *args: str) -> str:
+    git = shutil.which("git")
+    assert git is not None
+    return subprocess.run(  # noqa: S603 -- Fixture repository in tmp_path.
+        [git, *args], cwd=cwd, env=env, capture_output=True, text=True, check=True,
+    ).stdout.strip()
 
 
 def _calls(tmp_path: Path, tool: str) -> list[str]:
@@ -209,6 +231,99 @@ def _promote_env(tmp_path: Path, mode: str) -> dict[str, str]:
     }
 
 
+def _release_record() -> dict[str, object]:
+    return {
+        "schema_version": 1, "tree": TREE, "commit": "b" * 40,
+        "images": {
+            "central_api": f"{GHCR}/central_api@sha256:{'3' * 64}",
+            "data_processor": f"{GHCR}/data_processor@{DIGEST}",
+            "dashboard_dist": f"{GHCR}/dashboard-dist@sha256:{'4' * 64}",
+        },
+    }
+
+
+def test_resolve_fixa_o_release_por_digest_e_resume_os_quatro_digests(tmp_path: Path) -> None:
+    env = _tools(tmp_path, "present") | {"CRANE_DIGEST": RELEASE_DIGEST, "RELEASE_TREE": TREE}
+    (tmp_path / "release.json").write_text(json.dumps(_release_record()))
+    result = _run("promote.sh", env, "resolve")
+    assert result.returncode == 0, result.stderr
+    out = tmp_path / "out"
+    assert _calls(tmp_path, "crane") == [f"digest {GHCR}/release:tree-{TREE}"]
+    assert _calls(tmp_path, "oras") == [f"pull {GHCR}/release@{RELEASE_DIGEST} -o {out}/release"]
+    assert (out / "release.ref").read_text() == f"{GHCR}/release@{RELEASE_DIGEST}\n"
+    images = _release_record()["images"]
+    assert isinstance(images, dict)
+    assert (out / "release-summary.txt").read_text().splitlines() == [
+        f"release: {GHCR}/release@{RELEASE_DIGEST}",
+        *(f"{name}: {images[name]}" for name in ("central_api", "data_processor",
+                                                  "dashboard_dist")),
+    ]
+    assert (out / "processor.ref").read_text().strip() == f"{GHCR}/data_processor@{DIGEST}"
+
+
+def test_resolve_sem_digest_do_release_falha_fechado(tmp_path: Path) -> None:
+    env = _tools(tmp_path, "absent") | {"RELEASE_TREE": TREE}
+    (tmp_path / "release.json").write_text(json.dumps(_release_record()))
+    result = _run("promote.sh", env, "resolve")
+    assert result.returncode != 0
+    assert f"release=unresolved ref={GHCR}/release:tree-{TREE}" in result.stderr
+    assert not (tmp_path / "calls").exists() or not _calls(tmp_path, "oras")
+
+
+def test_falha_do_aws_ra_env_interrompe_o_passo_antes_do_tofu(tmp_path: Path) -> None:
+    env = _promote_env(tmp_path, "present") | {"AWS_RA_FAIL": "1"}
+    result = _run("promote.sh", env, "ecr")
+    assert result.returncode != 0
+    assert "aws_ra_env=failed status=2" in result.stderr
+    assert not _calls(tmp_path, "tofu")
+
+
+@pytest.mark.parametrize("ecr_digest", [DIGEST, "sha256:" + "9" * 64], ids=["sucesso", "falha"])
+def test_config_do_aws_ra_env_e_apagado_ao_fim_do_passo(tmp_path: Path, ecr_digest: str) -> None:
+    env = _promote_env(tmp_path, "present") | {"CRANE_DIGEST": ecr_digest}
+    result = _run("promote.sh", env, "ecr")
+    assert (result.returncode == 0) == (ecr_digest == DIGEST), result.stderr
+    created = (tmp_path / "ra-configs").read_text().split()
+    assert created
+    assert not [path for path in created if Path(path).exists()]
+
+
+def _tag_repo(tmp_path: Path, hook_status: int) -> tuple[Path, dict[str, str]]:
+    env = _tools(tmp_path) | {"GITHUB_TOKEN": "t", "PYTHONPATH": str(ROOT),
+                              "GIT_CONFIG_NOSYSTEM": "1"}
+    remote, work = tmp_path / "remote.git", tmp_path / "work"
+    _git(tmp_path, env, "init", "-q", "--bare", str(remote))
+    hook = remote / "hooks/pre-receive"
+    hook.write_text(f"#!/bin/sh\nexit {hook_status}\n")
+    hook.chmod(0o755)
+    _git(tmp_path, env, "init", "-q", "-b", "main", str(work))
+    (work / "f").write_text("x")
+    _git(work, env, "add", "f")
+    _git(work, env, "-c", "user.name=t", "-c", "user.email=t@example.test",
+         "commit", "-q", "-m", "x")
+    _git(work, env, "remote", "add", "origin", str(remote))
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out/tree").write_text(_git(work, env, "rev-parse", "HEAD^{tree}") + "\n")
+    return work, env
+
+
+def test_tag_publicada_fica_no_remoto(tmp_path: Path) -> None:
+    work, env = _tag_repo(tmp_path, 0)
+    result = _run("promote.sh", env, "tag", cwd=work)
+    assert result.returncode == 0, result.stderr
+    remote = _git(tmp_path, env, "--git-dir", str(tmp_path / "remote.git"), "tag", "-l")
+    assert remote.startswith("prod/")
+    assert remote == _git(work, env, "tag", "-l", "prod/*")
+
+
+def test_tag_recusada_no_push_e_apagada_localmente(tmp_path: Path) -> None:
+    work, env = _tag_repo(tmp_path, 1)
+    result = _run("promote.sh", env, "tag", cwd=work)
+    assert result.returncode != 0
+    assert "prod_tag=push_failed tag=prod/" in result.stderr
+    assert _git(work, env, "tag", "-l", "prod/*") == ""
+
+
 def test_ecr_copia_o_processor_com_tag_da_tree_e_confere_o_digest(tmp_path: Path) -> None:
     result = _run("promote.sh", _promote_env(tmp_path, "absent"), "ecr")
     assert result.returncode == 0, result.stderr
@@ -280,6 +395,7 @@ def test_plan_que_falha_apaga_a_copia_do_tfvars(tmp_path: Path) -> None:
     assert f"-var-file={copy} " in plan
     assert (tmp_path / "seen-tfvars").read_text() == TFVARS
     assert not copy.exists()
+    assert not [p for p in (tmp_path / "ra-configs").read_text().split() if Path(p).exists()]
 
 
 def test_plan_sem_workspace_tmp_falha_fechado(tmp_path: Path) -> None:

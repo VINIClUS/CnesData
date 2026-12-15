@@ -36,7 +36,18 @@ Com `DRY_RUN=true` só rodam Resolve, Preflight, Gate, Build e R2 objects, em
 
 A ordem é a mesma do workflow legado: o canal é a última escrita e só aponta para URLs já
 públicas (o `url` no R2 e o `fallback_url` do Release publicado). Se o undraft falhar, o canal
-não é escrito; rode o job de novo depois de corrigir.
+não é escrito.
+
+Recuperação depois de uma falha:
+- Antes de "R2 objects" (Resolve, Preflight, Gate, Build, GitHub draft): rode o job de novo com a
+  mesma `TAG`. O draft é reaproveitado e os assets são substituídos.
+- Em "R2 objects" ou depois: a versão está queimada. Os objetos no R2 são imutáveis e um novo
+  build da mesma `TAG` para no Preflight com
+  `version_already_published ... action=publish_new_version`.
+  - Corrija a causa e publique uma versão nova (patch ou `-rc.N` seguinte) com uma tag nova.
+  - O canal só passa a apontar para a versão nova.
+  - O Release da versão queimada fica em draft ou publicado sem canal. Apague-o à mão se não
+    servir como registro.
 
 Diferenças em relação ao workflow legado: o dry-run passa pelo gate e usa o número do build
 do Jenkins no prefixo; o Release é criado pela API REST (o agente não tem `gh`).

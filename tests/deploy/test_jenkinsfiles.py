@@ -113,6 +113,14 @@ def test_promote_nao_guarda_nem_arquiva_o_plano_completo() -> None:
     assert "tfplan" not in text
 
 
+def test_input_mostra_os_digests_do_release_e_das_tres_imagens() -> None:
+    text = _text(PROMOTE)
+    assert "env.RELEASE_SUMMARY = readFile('out/release-summary.txt')" in text
+    message = text[text.index("input message:"):text.index("ok: 'Promover'")]
+    assert "${env.RELEASE_SUMMARY}" in message
+    assert "PROCESSOR_REF" not in text
+
+
 def test_dumpagent_publica_draft_r2_undraft_e_canal_por_ultimo() -> None:
     text = _text(DUMPAGENT)
     assert _credentials(DUMPAGENT) == {"github-cnesdata-contents", "releases-r2"}

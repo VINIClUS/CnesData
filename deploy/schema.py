@@ -103,7 +103,7 @@ def _enum(expected: list[Any], value: Any, context: tuple[Any, str]) -> None:
 
 
 def _pattern(expected: str, value: Any, context: tuple[Any, str]) -> None:
-    if isinstance(value, str) and re.search(expected, value) is None:
+    if isinstance(value, str) and re.fullmatch(expected, value) is None:
         raise _fail(context[1], "pattern")
 
 
@@ -150,7 +150,7 @@ def _member_schema(schema: Mapping[str, Any], name: str, path: str) -> Mapping[s
     if name in schema.get("properties", {}):
         return schema["properties"][name]
     for pattern, item in schema.get("patternProperties", {}).items():
-        if re.search(pattern, name) is not None:
+        if re.fullmatch(pattern, name) is not None:
             return item
     extra = schema.get("additionalProperties", True)
     if extra is False:

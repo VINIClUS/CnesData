@@ -37,7 +37,10 @@ def preflight(run: Run, bucket: str, prefix: str, version: str) -> None:
     for key in (f"{prefix}/release.json", f"{prefix}/{PLATFORM}/{zip_name(version)}"):
         result = run(["aws", "s3api", "head-object", "--bucket", bucket, "--key", key])
         if result.returncode == 0:
-            raise R2Error(f"version_already_published value={version} key={key}")
+            raise R2Error(
+                f"version_already_published value={version} key={key} "
+                "action=publish_new_version"
+            )
         if _NOT_FOUND.search(result.stderr) is None:
             raise R2Error(f"preflight_head_object_error key={key} status={result.returncode}")
 

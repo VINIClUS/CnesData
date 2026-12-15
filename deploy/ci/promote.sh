@@ -22,6 +22,15 @@ require_env() {
   done
 }
 
+TFVARS_COPY=""
+AWS_RA_CONFIG=""
+
+cleanup() {
+  [ -z "$TFVARS_COPY" ] || rm -f -- "$TFVARS_COPY"
+  [ -z "$AWS_RA_CONFIG" ] || rm -f -- "$AWS_RA_CONFIG"
+}
+trap cleanup EXIT
+
 py() {
   if [ -n "${DEPLOY_PYTHON:-}" ]; then
     "$DEPLOY_PYTHON" "$@"
@@ -52,9 +61,15 @@ field() {
   py -m deploy.release field --record "${OUT}/release/release.json" --tree "$(tree)" --name "$1"
 }
 
+# aws-ra-env prints export lines and leaves its credential_process config file behind.
 aws_env() {
+  local exports
   require_env AWS_RA_CERT_FILE AWS_RA_KEY_FILE CNESDATA_AWS_REGION
-  eval "$(aws-ra-env)"
+  exports="$(aws-ra-env)" || fail "aws_ra_env=failed status=$?"
+  eval "$exports"
+  if [[ "${AWS_CONFIG_FILE:-}" == */aws-ra-config.* ]]; then
+    AWS_RA_CONFIG="$AWS_CONFIG_FILE"
+  fi
   export AWS_REGION="$CNESDATA_AWS_REGION" AWS_DEFAULT_REGION="$CNESDATA_AWS_REGION"
 }
 
@@ -75,8 +90,18 @@ ssh_deploy() {
     -o "UserKnownHostsFile=${DEPLOY_KNOWN_HOSTS}" "${DEPLOY_USER}@${CNESDATA_DEPLOY_SSH_HOST}" "$@"
 }
 
+release_summary() {
+  local name ref
+  printf 'release: %s\n' "$(cat "${OUT}/release.ref")"
+  for name in central_api data_processor dashboard_dist; do
+    ref="$(field "images.${name}")"
+    printf '%s: %s\n' "$name" "$ref"
+  done
+}
+
+# release:tree-<tree> is a mutable tag: it is read once here and every later step uses the digest.
 cmd_resolve() {
-  local tree
+  local tree tag digest
   require_env CNESDATA_GHCR
   if [[ "${RELEASE_TREE:-}" == prod/* ]]; then
     git fetch --no-tags origin "+refs/tags/${RELEASE_TREE}:refs/tags/${RELEASE_TREE}"
@@ -86,13 +111,16 @@ cmd_resolve() {
   mkdir -p "${OUT}/release"
   printf '%s\n' "$tree" > "${OUT}/tree"
   git rev-parse HEAD > "${OUT}/commit"
-  oras pull "${CNESDATA_GHCR}/release:tree-${tree}" -o "${OUT}/release"
+  tag="${CNESDATA_GHCR}/release:tree-${tree}"
+  digest="$(crane digest "$tag")" || fail "release=unresolved ref=${tag}"
+  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "release=invalid_digest ref=${tag}"
+  printf '%s/release@%s\n' "$CNESDATA_GHCR" "$digest" > "${OUT}/release.ref"
+  oras pull "$(cat "${OUT}/release.ref")" -o "${OUT}/release"
   field images.data_processor > "${OUT}/processor.ref"
+  release_summary > "${OUT}/release-summary.txt"
   printf 'release=resolved tree=%s commit=%s\n' "$tree" "$(cat "${OUT}/commit")"
-  cat "${OUT}/release/release.json"
+  cat "${OUT}/release-summary.txt"
 }
-
-TFVARS_COPY=""
 
 remove_tfvars_copy() {
   [ -z "$TFVARS_COPY" ] || rm -f -- "$TFVARS_COPY"
@@ -103,7 +131,6 @@ tfvars_copy() {
   require_env PROD_TFVARS WORKSPACE_TMP
   [ -f "$PROD_TFVARS" ] || fail "prod_tfvars=missing"
   TFVARS_COPY="${WORKSPACE_TMP}/prod.tfvars.json"
-  trap remove_tfvars_copy EXIT
   rm -f -- "$TFVARS_COPY"
   (umask 077 && cp -- "$PROD_TFVARS" "$TFVARS_COPY")
 }
@@ -230,8 +257,11 @@ cmd_tag() {
   tag="$(git ls-remote --tags origin 'refs/tags/prod/*' | py -m deploy.release next-tag)"
   git tag "$tag" "$target"
   header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
-  GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
-    GIT_CONFIG_VALUE_0="$header" git push origin "refs/tags/${tag}"
+  if ! GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+    GIT_CONFIG_VALUE_0="$header" git push origin "refs/tags/${tag}"; then
+    git tag -d "$tag" >/dev/null
+    fail "prod_tag=push_failed tag=${tag}"
+  fi
   printf 'prod_tag=pushed tag=%s commit=%s\n' "$tag" "$target"
 }
 

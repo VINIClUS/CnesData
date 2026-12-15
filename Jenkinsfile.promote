@@ -48,7 +48,7 @@ pipeline {
           env.PROMOTE_COMMIT = readFile('out/commit').trim()
           env.PROMOTE_TREE = readFile('out/tree').trim()
           env.PLAN_SUMMARY = readFile('out/plan-summary.txt')
-          env.PROCESSOR_REF = readFile('out/processor.ref').trim()
+          env.RELEASE_SUMMARY = readFile('out/release-summary.txt')
         }
       }
     }
@@ -56,7 +56,7 @@ pipeline {
       options { timeout(time: 12, unit: 'HOURS') }
       steps {
         input message: """Promover a tree ${env.PROMOTE_TREE} (main ${env.PROMOTE_COMMIT})?
-data_processor: ${env.PROCESSOR_REF}
+${env.RELEASE_SUMMARY}
 ALLOW_IAM_CHANGES=${params.ALLOW_IAM_CHANGES}
 
 ${env.PLAN_SUMMARY}""", ok: 'Promover', submitter: 'vinicius,claude-operator'

@@ -33,8 +33,8 @@ OBJECT: dict[str, Any] = {
         "refs": {
             "type": "object",
             "minProperties": 1,
-            "propertyNames": {"pattern": "^x-"},
-            "patternProperties": {"^x-": {"type": "string"}},
+            "propertyNames": {"pattern": "^x-[a-z]+$"},
+            "patternProperties": {"^x-[a-z]+$": {"type": "string"}},
             "additionalProperties": False,
         }
     },
@@ -75,6 +75,19 @@ def test_aceita_documento_dentro_do_subconjunto() -> None:
 def test_recusa_documento_fora_do_schema_com_caminho(document: Any, path: str) -> None:
     with pytest.raises(ValidationError, match=f"path={path.replace('$', '[$]')} "):
         validate(OBJECT, document)
+
+
+def test_pattern_casa_a_string_inteira_sem_newline_final() -> None:
+    with pytest.raises(ValidationError, match=r"path=[$][.]name reason=pattern"):
+        validate(OBJECT, {"name": "abc\n", "count": 2})
+
+
+def test_pattern_properties_casa_o_nome_inteiro_sem_newline_final() -> None:
+    schema = {"type": "object", "additionalProperties": False,
+              "patternProperties": {"^x-[a-z]+$": {"type": "integer"}}}
+    validate(schema, {"x-a": 1})
+    with pytest.raises(ValidationError, match="reason=additionalProperties"):
+        validate(schema, {"x-a\n": 1})
 
 
 def test_recusa_palavra_chave_fora_do_subconjunto() -> None:
