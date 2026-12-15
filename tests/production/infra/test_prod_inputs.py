@@ -18,6 +18,7 @@ from tests.production.infra._prod_inputs_native import (
     fixture_identities,  # noqa: F401
     fixture_production_plan,  # noqa: F401
     production_suite,
+    resource_digests,
     run_production_suite,
 )
 from tests.production.infra.conftest import TofuArtifacts, TofuContext
@@ -39,6 +40,8 @@ MACHINE = "module.processing.aws_sfn_state_machine.processor[0]"
 STEP_POLICY = "module.processing.aws_iam_role_policy.step_functions_ecs[0]"
 VERIFIER = "module.processing.aws_iam_role_policy.canary_verifier_run_task[0]"
 PINNED_REVISION = re.compile(r"task-definition/[\w-]+:\d+")
+AUDIT_FAMILY = UNIT_FAMILY.removesuffix("-unit") + "-audit"
+PINNED_LIVE_DIGESTS = PROD_ROOT.parents[3] / "tests/production/infra/_pinned_live_plan_digests.json"
 LIVE_NULL = {
     "static_promotion", "mode_canary", "ecr_promotion", "demo_seed",
     "scheduler_recovery_task_definition_arn", "scheduler_audit_task_definition_arn",
@@ -181,10 +184,11 @@ def test_step_functions_roda_qualquer_revisao_da_familia_da_unit(
     ]
 
 
-def test_policies_iam_da_release_nao_fixam_revisao_de_task_definition(
-    production_plan: NativePlan,
+@pytest.mark.parametrize("run", [PRODUCTION_RUN, PINNED_RUN])
+def test_policies_iam_nao_fixam_revisao_de_task_definition_em_nenhum_modo(
+    production_plan: NativePlan, run: str
 ) -> None:
-    plan = production_plan.plans[PRODUCTION_RUN]
+    plan = production_plan.plans[run]
     pinned = {
         item["address"]: PINNED_REVISION.findall(item["values"]["policy"])
         for item in _resources(plan) if item["type"] == "aws_iam_role_policy"
@@ -194,33 +198,45 @@ def test_policies_iam_da_release_nao_fixam_revisao_de_task_definition(
     assert {address: found for address, found in pinned.items() if found} == {}
 
 
-def test_release_no_digest_vivo_difere_da_fixa_so_na_sfn_e_nas_duas_policies(
-    production_plan: NativePlan,
-) -> None:
+def test_release_no_digest_vivo_difere_da_fixa_so_na_sfn(production_plan: NativePlan) -> None:
     release, pinned = (
         {item["address"]: item["values"] for item in _resources(production_plan.plans[run])}
         for run in (PRODUCTION_RUN, PINNED_RUN)
     )
 
     assert set(release) == set(pinned)
-    assert {address for address in release if release[address] != pinned[address]} == {
-        MACHINE, STEP_POLICY, VERIFIER,
+    assert {address for address in release if release[address] != pinned[address]} == {MACHINE}
+
+
+def test_apply_do_dono_no_fixo_so_troca_as_duas_policies_de_run_task(
+    production_plan: NativePlan,
+) -> None:
+    live = json.loads(PINNED_LIVE_DIGESTS.read_text(encoding="utf-8"))
+    head = resource_digests(production_plan.plans[PINNED_RUN])
+
+    assert set(head) == set(live)
+    assert {address for address in head if head[address] != live[address]} == {
+        STEP_POLICY, VERIFIER,
     }
 
 
-def test_variante_fixa_reproduz_a_sfn_e_a_policy_vivas_antes_do_apply_do_dono(
+def test_variante_fixa_mantem_a_sfn_na_unit_viva_e_autoriza_as_familias(
     production_plan: NativePlan,
 ) -> None:
     plan = production_plan.plans[PINNED_RUN]
     definition = _values(plan, MACHINE)["definition"]
-    statements = json.loads(_values(plan, STEP_POLICY)["policy"])["Statement"]
+    run_task = {
+        address: [
+            item["Resource"] for item in json.loads(_values(plan, address)["policy"])["Statement"]
+            if item["Action"] == "ecs:RunTask"
+        ]
+        for address in (STEP_POLICY, VERIFIER)
+    }
 
     assert re.findall(r"task-definition/[\w-]+:\d+", definition) == [
         "task-definition/cnesdata-prod-processor-unit:3",
     ]
-    assert [item["Resource"] for item in statements if item["Action"] == "ecs:RunTask"] == [
-        [f"{UNIT_FAMILY}:3", f"{UNIT_FAMILY}:55"],
-    ]
+    assert run_task == {STEP_POLICY: [[f"{UNIT_FAMILY}:*"]], VERIFIER: [f"{AUDIT_FAMILY}:*"]}
 
 
 @pytest.mark.parametrize(("label", "variables", "code"), [

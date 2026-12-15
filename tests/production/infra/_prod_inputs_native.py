@@ -1,5 +1,6 @@
 """Plan nativo da raiz de prod com o tfvars de exemplo (conta placeholder) e o digest vivo."""
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -87,6 +88,31 @@ class NativePlan(NamedTuple):
     statuses: dict[str, str]
     plans: dict[str, Node]
     diagnostics: list[str]
+
+
+def planned_resources(plan: Node) -> list[Node]:
+    """Args: Plano JSON do tofu.
+    Returns: Recursos planejados da raiz e de todos os módulos filhos.
+    """
+    def walk(module: Node) -> list[Node]:
+        found = list(module.get("resources", []))
+        for child in module.get("child_modules", []):
+            found += walk(child)
+        return found
+
+    return walk(plan["planned_values"]["root_module"])
+
+
+def resource_digests(plan: Node) -> dict[str, str]:
+    """Args: Plano JSON do tofu.
+    Returns: sha256 dos valores planejados de cada recurso, por endereço.
+    """
+    return {
+        item["address"]: hashlib.sha256(
+            json.dumps(item["values"], sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        for item in planned_resources(plan)
+    }
 
 
 def _override_blocks(overrides: Mapping[str, Node]) -> str:

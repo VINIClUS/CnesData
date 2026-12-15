@@ -49,49 +49,62 @@ Base de todos os valores: as variáveis do último apply real do `env/prod`.
 | `canary_trusted_principal_arn` | `role/cnesdata-prod-application` | phase A da S58 |
 | `processor_unit_routing` | `release` | decisão do #691: a SFN roda a unit registrada no mesmo apply |
 | `processor_active_unit_task_definition_arn` | `null` | o vivo é `processor-unit:3`, usado só na variante fixa |
-| `processor_retained_unit_task_definition_arns` | `[]` | o vivo é `[processor-unit:3]`; com `release`, a policy autoriza a família |
+| `processor_retained_unit_task_definition_arns` | `[]` | o vivo é `[processor-unit:3]`; nos dois roteamentos, a policy autoriza a família |
 | `static_promotion`, `mode_canary`, `ecr_promotion`, `demo_seed` | `null` | `null` no apply vivo; os blocos não existem em prod |
 | `scheduler_recovery_task_definition_arn`, `scheduler_audit_task_definition_arn` | `null` | `null` no apply vivo; nenhum schedule existe |
 | `image_digest` | por release | o vivo é `sha256:561d43af…` (task definitions `:55`), não fica no arquivo |
 
-A variante fixa (`prod-pinned.tfvars.json`, também privada) reproduz o apply vivo da S58, de
-antes do apply do dono descrito abaixo. Ela difere do `prod.tfvars.json` em três chaves:
+A variante fixa (`prod-pinned.tfvars.json`, também privada) reproduz o roteamento vivo da S58 e
+difere do `prod.tfvars.json` em três chaves:
 
 - não tem `processor_unit_routing`, que fica no default `pinned`;
 - `processor_active_unit_task_definition_arn` é `processor-unit:3`;
 - `processor_retained_unit_task_definition_arns` é `[processor-unit:3]`.
 
-Ela não é entrada de nenhum gate. Serve só de referência do estado anterior: o teste nativo
-`test_release_no_digest_vivo_difere_da_fixa_so_na_sfn_e_nas_duas_policies` compara as duas.
+Ela é a entrada do apply IAM do dono e do Gate A. A troca de roteamento para `release` fica para o
+primeiro promote pelo Jenkins, com input e smoke.
 
-## Apply único do dono, antes do Gate A
+## Apply IAM do dono, antes do Gate A
 
 A role do Jenkins não escreve IAM nenhum, e uma release não muda nenhum `aws_iam_*`. Para isso, as
-duas policies que citam revisões de task definition autorizam a família inteira no roteamento
-`release`:
+duas policies que citavam revisões de task definition autorizam a família inteira, nos dois
+roteamentos:
 
 - `step_functions_ecs`: `ecs:RunTask` em `task-definition/cnesdata-prod-processor-unit:*`;
 - `canary_verifier_run_task`: `ecs:RunTask` em `task-definition/cnesdata-prod-processor-audit:*`.
 
-A troca da lista exata para a família é feita uma vez, pelo dono, com credencial de owner:
+Isso substitui a união exata de revisões (`candidate unit ∪ retained`) de
+`docs/superpowers/specs/2026-10-31-step-functions-iam-amendment.md` e
+`docs/superpowers/specs/2026-11-01-step-functions-iam-closure.md` (decisão do #691). A phase A do
+GitHub Actions (`scripts/promotion`) passa a exigir as mesmas famílias.
+
+A troca da lista exata para a família é feita uma vez, pelo dono, com credencial de owner e o
+`prod-pinned.tfvars.json`:
 
 ```bash
 tofu -chdir=infra/opentofu/env/prod plan -input=false -lock-timeout=120s \
-  -var-file=<privado>/prod.tfvars.json -var image_digest=<digest vivo> -out=<privado>/dono.tfplan
+  -var-file=<privado>/prod-pinned.tfvars.json -var image_digest=<digest vivo> \
+  -out=<privado>/dono.tfplan
 ```
 
-O plan desse apply tem exatamente três `update`, e nenhuma task definition muda:
+O plan desse apply tem exatamente dois `update`, ambos em `policy`:
 
-- `module.processing.aws_sfn_state_machine.processor[0]`, em `definition`: a unit ativa passa de
-  `processor-unit:3` para a revisão viva `:55`, a imagem `sha256:561d43af…` da S58;
-- `module.processing.aws_iam_role_policy.step_functions_ecs[0]`, em `policy`;
-- `module.processing.aws_iam_role_policy.canary_verifier_run_task[0]`, em `policy`.
+- `module.processing.aws_iam_role_policy.step_functions_ecs[0]`;
+- `module.processing.aws_iam_role_policy.canary_verifier_run_task[0]`.
 
-Esse conjunto é conferido offline pelo teste nativo citado acima. O primeiro item muda o roteamento
-de prod: depois do apply, a SFN roda a imagem da S58 na unit. Se o apply do dono precisar ser só
-IAM, a alternativa é uma variável separada para as concessões de família.
+A SFN continua em `processor-unit:3`, e nenhuma task definition muda.
 
-Ordem: apply do `env/deployer`, apply do dono acima, Gate A, Gate B.
+O teste nativo `test_apply_do_dono_no_fixo_so_troca_as_duas_policies_de_run_task` prova esse
+conjunto offline:
+
+- Ele compara o plan fixo do código atual com o snapshot
+  `tests/production/infra/_pinned_live_plan_digests.json`.
+- Esse arquivo guarda o sha256 dos valores planejados de cada recurso, gerados com os mesmos mocks a
+  partir do código vivo (`develop` 4e97880b, o código do apply da S58).
+- Depois do apply do dono, esse snapshot passa a descrever um estado antigo. Quem mudar o
+  `env/prod` regenera o snapshot a partir do código então aplicado, ou remove o teste.
+
+Ordem: apply do `env/deployer` (root), apply IAM do dono (root, `prod-pinned`), Gate A, Gate B.
 
 ## Saídas consumidas pela promoção
 
@@ -214,14 +227,14 @@ preferência a da role do Jenkins via `aws-ra-env`. Ele:
 Variáveis: `GATES_WORKDIR` (diretório privado vazio), `CNESDATA_TOFU_BACKEND_BUCKET`,
 `CNESDATA_LIVE_CONFIG` (só no Gate A, o `config.json` vivo privado) e opcionalmente
 `CNESDATA_AWS_REGION` e `CNESDATA_TOFU_BACKEND_KMS_KEY_ID`. Os dois gates rodam no head do PR,
-depois do apply do dono.
+depois do apply IAM do dono.
 
-Gate A, com o tfvars de release no digest vivo:
+Gate A, com a variante fixa no digest vivo:
 
 ```bash
 GATES_WORKDIR=<privado>/gate-a CNESDATA_LIVE_CONFIG=<privado>/s57-config.json \
 CNESDATA_TOFU_BACKEND_BUCKET=<bucket do state> \
-  scripts/opentofu/prod_gates.sh gate-a <privado>/prod.tfvars.json
+  scripts/opentofu/prod_gates.sh gate-a <privado>/prod-pinned.tfvars.json
 ```
 
 Esperado:

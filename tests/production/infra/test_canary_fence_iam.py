@@ -483,13 +483,13 @@ def test_politica_do_bucket_canary_concede_a_sonda_so_ao_papel_da_api(
     assert allows == expected
 
 
-def test_run_task_so_na_revisao_exata_de_audit_no_cluster(processing_events: list[Node]) -> None:
+def test_run_task_so_na_familia_de_audit_no_cluster(processing_events: list[Node]) -> None:
     plan = _plan(processing_events, "ativo")
     address = f"{SUBJECT}.aws_iam_role_policy.canary_verifier_run_task[0]"
     role = {"change": {"after": {"name": ROLE_NAMES["canary_verifier"]}}}
     spec = {"address": address, "name": f"{PREFIX}-canary-verifier-run-task", "allowed": [address]}
     condition = {"ArnEquals": {"ecs:cluster": CLUSTER}}
-    expected = literal_grants(("ecs:RunTask",), (AUDIT_TASK,), condition)
+    expected = literal_grants(("ecs:RunTask",), (AUDIT_TASK.rsplit(":", 1)[0] + ":*",), condition)
     pattern = CLUSTER.replace(":cluster/", ":task/") + "/*"
     expected |= literal_grants(("ecs:DescribeTasks",), (pattern,), condition)
     assert_policy_grants(plan, role, spec, expected)

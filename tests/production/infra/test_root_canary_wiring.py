@@ -95,7 +95,7 @@ def test_raiz_liga_grant_run_task_do_verifier(canary_plan):
         {
             "Effect": "Allow",
             "Action": "ecs:RunTask",
-            "Resource": REVISION % ("audit", 17),
+            "Resource": REVISION.replace("%d", "*") % "audit",
             "Condition": {"ArnEquals": {"ecs:cluster": CLUSTER_ARN}},
         },
         {
