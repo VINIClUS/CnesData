@@ -54,14 +54,44 @@ Base de todos os valores: as variáveis do último apply real do `env/prod`.
 | `scheduler_recovery_task_definition_arn`, `scheduler_audit_task_definition_arn` | `null` | `null` no apply vivo; nenhum schedule existe |
 | `image_digest` | por release | o vivo é `sha256:561d43af…` (task definitions `:55`), não fica no arquivo |
 
-A variante fixa (`prod-pinned.tfvars.json`, também privada) reproduz o apply vivo exatamente. Ela
-difere do `prod.tfvars.json` em três chaves:
+A variante fixa (`prod-pinned.tfvars.json`, também privada) reproduz o apply vivo da S58, de
+antes do apply do dono descrito abaixo. Ela difere do `prod.tfvars.json` em três chaves:
 
 - não tem `processor_unit_routing`, que fica no default `pinned`;
 - `processor_active_unit_task_definition_arn` é `processor-unit:3`;
 - `processor_retained_unit_task_definition_arns` é `[processor-unit:3]`.
 
-Ela existe só para o Gate A.
+Ela não é entrada de nenhum gate. Serve só de referência do estado anterior: o teste nativo
+`test_release_no_digest_vivo_difere_da_fixa_so_na_sfn_e_nas_duas_policies` compara as duas.
+
+## Apply único do dono, antes do Gate A
+
+A role do Jenkins não escreve IAM nenhum, e uma release não muda nenhum `aws_iam_*`. Para isso, as
+duas policies que citam revisões de task definition autorizam a família inteira no roteamento
+`release`:
+
+- `step_functions_ecs`: `ecs:RunTask` em `task-definition/cnesdata-prod-processor-unit:*`;
+- `canary_verifier_run_task`: `ecs:RunTask` em `task-definition/cnesdata-prod-processor-audit:*`.
+
+A troca da lista exata para a família é feita uma vez, pelo dono, com credencial de owner:
+
+```bash
+tofu -chdir=infra/opentofu/env/prod plan -input=false -lock-timeout=120s \
+  -var-file=<privado>/prod.tfvars.json -var image_digest=<digest vivo> -out=<privado>/dono.tfplan
+```
+
+O plan desse apply tem exatamente três `update`, e nenhuma task definition muda:
+
+- `module.processing.aws_sfn_state_machine.processor[0]`, em `definition`: a unit ativa passa de
+  `processor-unit:3` para a revisão viva `:55`, a imagem `sha256:561d43af…` da S58;
+- `module.processing.aws_iam_role_policy.step_functions_ecs[0]`, em `policy`;
+- `module.processing.aws_iam_role_policy.canary_verifier_run_task[0]`, em `policy`.
+
+Esse conjunto é conferido offline pelo teste nativo citado acima. O primeiro item muda o roteamento
+de prod: depois do apply, a SFN roda a imagem da S58 na unit. Se o apply do dono precisar ser só
+IAM, a alternativa é uma variável separada para as concessões de família.
+
+Ordem: apply do `env/deployer`, apply do dono acima, Gate A, Gate B.
 
 ## Saídas consumidas pela promoção
 
@@ -82,8 +112,9 @@ O root tem state próprio no mesmo bucket do state de prod, com a chave
 
 - a role `cnesdata-prod-promotion`;
 - o profile Roles Anywhere `cnesdata-prod-promotion`;
-- a policy `cnesdata-prod-workload-boundary`;
 - quatro policies gerenciadas `cnesdata-prod-promotion-{state,plan,apply,guard}`.
+
+Não há permissions boundary nem criação de role: nenhum fluxo da promoção cria ou altera IAM.
 
 Entradas do `deployer.tfvars.json` privado:
 
@@ -94,6 +125,11 @@ Entradas do `deployer.tfvars.json` privado:
 | `state.kms_key_arn` | `shared_outputs.kms_key_arn` |
 | `static_web.bucket_name` | `cnesdata-prod-static-web`, do state do `env/prod` |
 | `static_web.distribution_id` | ID da distribuição, do state do `env/prod` |
+| `static_web.origin_access_control_id` | ID do OAC, do state do `env/prod` |
+| `static_web.certificate_arn` | certificado ACM em us-east-1, do state do `env/prod` |
+| `cognito_user_pool_arn` | user pool do CnesData, do state do `env/prod` |
+
+Os três últimos existem porque esses recursos têm nome por ID, e um prefixo não os escopa.
 
 A trust policy aceita só `rolesanywhere.amazonaws.com` no trust anchor acima, com
 `aws:PrincipalTag/x509Subject/CN = cnesdata-jenkins` e `aws:SourceAccount` da conta. O cert do
@@ -110,36 +146,39 @@ Permissões:
 - **dashboard:**
   - `GetObject`, `GetObjectVersion` e `PutObject` no bucket estático, sem delete;
   - `CreateInvalidation` e `GetInvalidation` na distribuição.
-- **plan:**
-  - leituras de refresh de todos os tipos do `env/prod`, incluindo
-    `states:ValidateStateMachineDefinition`;
-  - leituras de bucket `cnesdata-prod-*`;
-  - leituras de role `cnesdata-prod-*`.
+- **plan, por ARN:** as leituras de refresh de cada tipo do `env/prod` ficam em statements por
+  serviço, com ARN de conta e região:
+  - `cnesdata-prod-*` para buckets (com `s3:ListTagsForResource`), tabelas, ECR, cluster e task
+    definitions, regras, schedules, roles, Lambda, log groups `/ecs/cnesdata-prod-*`, workgroups,
+    tópicos SNS, funções CloudFront e o web ACL (us-east-1);
+  - ARN exato para a state machine, a distribuição, o OAC, o certificado e o user pool.
+- **plan, sem escopo de recurso (`PlanGlobalReads`):** só a lista global que a role de plan da
+  esteira provou com simulação de IAM ao vivo:
+  - `ec2:Describe*` de VPC, subnets, SGs, regras, IGW, rotas, endpoints, prefix lists e ACLs:
+    essas leituras não aceitam ARN de recurso;
+  - `acm:ListCertificates`, `logs:DescribeLogGroups`, `cloudwatch:DescribeAlarms` e
+    `cloudwatch:DescribeAlarmHistory`: listagens da conta;
+  - `ecs:DescribeTaskDefinition` e `cognito-idp:DescribeUserPoolDomain`: não aceitam ARN de
+    recurso (o domínio é consultado pelo nome, não pelo pool);
+  - `cloudwatch:ListTagsForResource`: global como na esteira, que só o provou assim; escopar por
+    ARN de alarme fica para quando o Gate A com a role do Jenkins puder confirmar;
+  - `states:ValidateStateMachineDefinition`: valida a definição no plan, sem recurso.
 - **apply de release:**
-  - `ecs:RegisterTaskDefinition` e `ecs:TagResource` só na criação;
+  - `ecs:RegisterTaskDefinition` em `*`, como na esteira: o IAM avalia `*` nessa ação;
+  - `ecs:TagResource` só com `ecs:CreateAction = RegisterTaskDefinition`;
   - `PassRole` das roles de task para `ecs-tasks`;
   - `states:UpdateStateMachine` só em `stateMachine:cnesdata-prod`, com `PassRole` da role
-    step-functions para `states`;
-  - `PutRolePolicy` só nas roles `cnesdata-prod-step-functions` e
-    `cnesdata-prod-canary-verifier`.
-- **roles novas:**
-  - `CreateRole`, `PutRolePolicy`, `DeleteRolePolicy` e `PutRolePermissionsBoundary` em
-    `cnesdata-prod-*` só com `iam:PermissionsBoundary` igual ao boundary;
-  - `TagRole` e `UntagRole` em `cnesdata-prod-*`.
+    step-functions para `states`.
 - **deny:**
-  - qualquer IAM na própria role, nas próprias policies e no boundary;
-  - `UpdateAssumeRolePolicy`, `AttachRolePolicy`, `DeleteRolePermissionsBoundary` e escrita de
-    policy gerenciada;
+  - qualquer IAM na própria role e nas próprias policies;
+  - todo verbo de escrita de IAM (`Create*`, `Put*`, `Delete*`, `Attach*`, `Update*`, `Tag*` e o
+    resto), em qualquer recurso; `iam:PassRole` e as leituras ficam de fora;
+  - qualquer ação S3 no bucket de evidência `cnesdata-prod-evidence-*` do personal-infra;
   - escrita de Roles Anywhere;
   - `sts:AssumeRole*`.
 
-O boundary limita qualquer role que o `env/prod` criar a recursos `cnesdata-prod-*`. Ele cobre
-todas as inline policies atuais do `env/prod`; um teste nativo confere isso. As 13 roles atuais
-ainda não têm boundary. Anexá-lo a elas é uma mudança separada, depois do cutover.
-
 Mudanças do `env/prod` fora de uma release precisam de apply com credencial de dono, porque a role
-recebe `AccessDenied`. Exemplos: Cognito, CloudFront, buckets, a inline policy da
-`cnesdata-prod-api` ou a trust de uma role.
+recebe `AccessDenied`. Exemplos: qualquer mudança de IAM, Cognito, CloudFront ou buckets.
 
 Apply (dono, com credencial de owner e aprovação de escopo):
 
@@ -167,18 +206,22 @@ preferência a da role do Jenkins via `aws-ra-env`. Ele:
 - faz init com `-lockfile=readonly`;
 - lê o digest vivo do state;
 - planeja com o tfvars dado;
-- imprime `resource_changes[].change.actions` de cada mudança.
+- imprime só o resumo: `resource_changes[].change.actions` por endereço, a contagem e o
+  resultado; na comparação do config, só o nome das chaves divergentes, nunca o valor;
+- grava a saída do tofu em `${GATES_WORKDIR}/<gate>.<passo>.log`, sem imprimir, porque o plan
+  traz conta, subnets, SG e pool; se um passo falha, imprime só `error tofu=<passo> log=<arquivo>`.
 
 Variáveis: `GATES_WORKDIR` (diretório privado vazio), `CNESDATA_TOFU_BACKEND_BUCKET`,
 `CNESDATA_LIVE_CONFIG` (só no Gate A, o `config.json` vivo privado) e opcionalmente
-`CNESDATA_AWS_REGION` e `CNESDATA_TOFU_BACKEND_KMS_KEY_ID`. Os dois gates rodam no head do PR.
+`CNESDATA_AWS_REGION` e `CNESDATA_TOFU_BACKEND_KMS_KEY_ID`. Os dois gates rodam no head do PR,
+depois do apply do dono.
 
-Gate A, com a variante fixa:
+Gate A, com o tfvars de release no digest vivo:
 
 ```bash
 GATES_WORKDIR=<privado>/gate-a CNESDATA_LIVE_CONFIG=<privado>/s57-config.json \
 CNESDATA_TOFU_BACKEND_BUCKET=<bucket do state> \
-  scripts/opentofu/prod_gates.sh gate-a <privado>/prod-pinned.tfvars.json
+  scripts/opentofu/prod_gates.sh gate-a <privado>/prod.tfvars.json
 ```
 
 Esperado:
@@ -201,14 +244,9 @@ Mudanças aceitas no Gate B, e só elas:
 
 - `delete,create` das 3 `aws_ecs_task_definition`, mudando só `container_definitions` e com a
   imagem no digest pedido;
-- `update` da `aws_sfn_state_machine.processor[0]`, só em `definition`;
-- `update` da `canary_verifier_run_task[0]`, só em `policy`, porque ela referencia a revisão de
-  audit;
-- `update` opcional da `step_functions_ecs[0]`, só em `policy`.
-  - Aparece só na primeira release, quando a policy passa da lista exata para
-    `processor-unit:*`.
+- `update` da `aws_sfn_state_machine.processor[0]`, só em `definition`.
 
-Qualquer outra mudança falha com `problem …`.
+Qualquer `aws_iam_*`, ou qualquer outra mudança, falha com `problem …`.
 
 Depois do primeiro apply, a mesma comparação roda sobre o state:
 
