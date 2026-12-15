@@ -402,7 +402,7 @@ def assert_native_processing_policy(plan, contract, runtime):
     assert_session_intersection(contract, runtime, policy["change"]["after"])
     assert iam.policy_grants(policy["change"]["after"]["policy"]) == iam.literal_grants(
         ("ecs:RunTask",),
-        (contract["revisions"]["audit"],),
+        (contract["revisions"]["audit"].rsplit(":", 1)[0] + ":*",),
         {"ArnEquals": {"ecs:cluster": contract["cluster"]}},
     ) | iam.literal_grants(
         ("ecs:DescribeTasks",),

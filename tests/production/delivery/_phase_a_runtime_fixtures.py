@@ -70,6 +70,10 @@ def _runtime_resources(promotion, outputs):
     return resources, roles
 
 
+def _family(revision):
+    return revision.rsplit(":", 1)[0] + ":*"
+
+
 def _runtime_grants(outputs):
     resources = {}
     resources["module.processing.aws_iam_role_policy.step_functions_ecs[0]"] = {
@@ -87,7 +91,7 @@ def _runtime_grants(outputs):
                     {
                         "Effect": "Allow",
                         "Action": "ecs:RunTask",
-                        "Resource": [outputs["processor_task_definition_arns"]["unit"]],
+                        "Resource": [_family(outputs["processor_task_definition_arns"]["unit"])],
                     },
                 ],
             }
@@ -103,7 +107,7 @@ def _runtime_grants(outputs):
                     {
                         "Effect": "Allow",
                         "Action": "ecs:RunTask",
-                        "Resource": outputs["processor_task_definition_arns"]["audit"],
+                        "Resource": _family(outputs["processor_task_definition_arns"]["audit"]),
                         "Condition": {"ArnEquals": {"ecs:cluster": CLUSTER}},
                     },
                     {
