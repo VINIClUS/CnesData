@@ -12,14 +12,11 @@ type Node = dict[str, Any]
 TASK = 'module.processing.aws_ecs_task_definition.processor["{}"]'
 MODES = ("unit", "recovery", "audit")
 MACHINE = "module.processing.aws_sfn_state_machine.processor[0]"
-VERIFIER = "module.processing.aws_iam_role_policy.canary_verifier_run_task[0]"
-STEP_POLICY = "module.processing.aws_iam_role_policy.step_functions_ecs[0]"
 REPLACE = "delete,create"
 REQUIRED = {TASK.format(mode): REPLACE for mode in MODES} | {
-    MACHINE: "update", VERIFIER: "update",
+    MACHINE: "update",
 }
-OPTIONAL = {STEP_POLICY: "update"}
-UPDATE_ATTRIBUTES = {MACHINE: "definition", VERIFIER: "policy", STEP_POLICY: "policy"}
+UPDATE_ATTRIBUTES = {MACHINE: "definition"}
 QUIET = (["no-op"], ["read"])
 
 
@@ -118,7 +115,7 @@ def _task_problems(address: str, change: Node, digest: str) -> list[str]:
 def _change_problems(item: Node, digest: str) -> list[str]:
     address, change = item["address"], item["change"]
     actions = ",".join(sorted(change["actions"], reverse=True))
-    expected = {**REQUIRED, **OPTIONAL}.get(address)
+    expected = REQUIRED.get(address)
     if actions != expected:
         return [f"unexpected address={address} actions={','.join(change['actions'])}"]
     if address in UPDATE_ATTRIBUTES:
@@ -131,7 +128,7 @@ def _change_problems(item: Node, digest: str) -> list[str]:
 
 def gate_b(plan: Node, digest: str) -> list[str]:
     """Args: Plano num digest diferente do vivo e o digest pedido.
-    Returns: Problemas fora de: replace das 3 task definitions, update da SFN e das policies.
+    Returns: Problemas fora de: replace das 3 task definitions e update da SFN; IAM nenhum.
     """
     active = [item for item in plan.get("resource_changes", [])
               if item["change"]["actions"] not in QUIET]
@@ -157,14 +154,19 @@ def runtime_config(document: Node) -> dict[str, str]:
 
 def compare_config(document: Node, expected: dict[str, str]) -> list[str]:
     """Args: Documento do tofu e o config.json vivo.
-    Returns: Uma linha por chave ausente, sobrando ou com valor diferente.
+    Returns: Uma linha por chave divergente, só com o nome e o tipo, nunca o valor.
     """
     actual = runtime_config(document)
     return [
-        f"config key={key} actual={actual.get(key, '<absent>')} "
-        f"expected={expected.get(key, '<absent>')}"
+        f"config key={key} mismatch={_mismatch(key, actual, expected)}"
         for key in sorted(set(actual) | set(expected)) if actual.get(key) != expected.get(key)
     ]
+
+
+def _mismatch(key: str, actual: dict[str, str], expected: dict[str, str]) -> str:
+    if key not in expected:
+        return "unexpected"
+    return "missing" if key not in actual else "value"
 
 
 def canonical_sha256(config: dict[str, str]) -> str:

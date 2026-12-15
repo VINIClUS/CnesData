@@ -37,6 +37,8 @@ RELEASE_ROUTING = {
 }
 MACHINE = "module.processing.aws_sfn_state_machine.processor[0]"
 STEP_POLICY = "module.processing.aws_iam_role_policy.step_functions_ecs[0]"
+VERIFIER = "module.processing.aws_iam_role_policy.canary_verifier_run_task[0]"
+PINNED_REVISION = re.compile(r"task-definition/[\w-]+:\d+")
 LIVE_NULL = {
     "static_promotion", "mode_canary", "ecr_promotion", "demo_seed",
     "scheduler_recovery_task_definition_arn", "scheduler_audit_task_definition_arn",
@@ -179,7 +181,34 @@ def test_step_functions_roda_qualquer_revisao_da_familia_da_unit(
     ]
 
 
-def test_variante_fixa_do_gate_a_mantem_a_sfn_e_a_policy_na_unit_viva(
+def test_policies_iam_da_release_nao_fixam_revisao_de_task_definition(
+    production_plan: NativePlan,
+) -> None:
+    plan = production_plan.plans[PRODUCTION_RUN]
+    pinned = {
+        item["address"]: PINNED_REVISION.findall(item["values"]["policy"])
+        for item in _resources(plan) if item["type"] == "aws_iam_role_policy"
+    }
+
+    assert len(pinned) > 10
+    assert {address: found for address, found in pinned.items() if found} == {}
+
+
+def test_release_no_digest_vivo_difere_da_fixa_so_na_sfn_e_nas_duas_policies(
+    production_plan: NativePlan,
+) -> None:
+    release, pinned = (
+        {item["address"]: item["values"] for item in _resources(production_plan.plans[run])}
+        for run in (PRODUCTION_RUN, PINNED_RUN)
+    )
+
+    assert set(release) == set(pinned)
+    assert {address for address in release if release[address] != pinned[address]} == {
+        MACHINE, STEP_POLICY, VERIFIER,
+    }
+
+
+def test_variante_fixa_reproduz_a_sfn_e_a_policy_vivas_antes_do_apply_do_dono(
     production_plan: NativePlan,
 ) -> None:
     plan = production_plan.plans[PINNED_RUN]

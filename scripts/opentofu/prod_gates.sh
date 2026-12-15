@@ -39,9 +39,18 @@ backend=(-backend-config="bucket=${bucket}" -backend-config="region=${region}")
 if [ -n "${CNESDATA_TOFU_BACKEND_KMS_KEY_ID:-}" ]; then
   backend+=(-backend-config="kms_key_id=${CNESDATA_TOFU_BACKEND_KMS_KEY_ID}")
 fi
-tofu -chdir="${root}" init -input=false -lockfile=readonly -reconfigure "${backend[@]}"
+# tofu output stays in private logs: the plan and its outputs carry account identifiers.
+quiet() {
+  local step="$1" log="${work}/${mode}.$1.log"
+  shift
+  if ! tofu -chdir="${root}" "$@" >"${log}" 2>&1; then
+    echo "error tofu=${step} log=${log}" >&2
+    exit 1
+  fi
+}
+quiet init init -input=false -lockfile=readonly -reconfigure "${backend[@]}"
 
-tofu -chdir="${root}" show -json >"${work}/state.json"
+tofu -chdir="${root}" show -json >"${work}/state.json" 2>"${work}/${mode}.show-state.log"
 live="$(python3 -I "${gates}" live-digest "${work}/state.json")"
 echo "live_digest=${live}"
 
@@ -54,9 +63,9 @@ fi
 echo "plan_digest=${digest}"
 
 plan="${work}/${mode}.tfplan"
-tofu -chdir="${root}" plan -input=false -lock-timeout=120s \
+quiet plan plan -input=false -lock-timeout=120s \
   -var-file="${tfvars}" -var "image_digest=${digest}" -out="${plan}"
-tofu -chdir="${root}" show -json "${plan}" >"${work}/${mode}.json"
+tofu -chdir="${root}" show -json "${plan}" >"${work}/${mode}.json" 2>"${work}/${mode}.show-plan.log"
 
 status=0
 if [ "${mode}" = gate-a ]; then

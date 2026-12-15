@@ -67,7 +67,7 @@ def _plan(changes: list[Node], config: Node | None = None) -> Node:
 def _release_plan() -> list[Node]:
     return [
         *[_replace(mode) for mode in MODES],
-        _update(MACHINE, "definition"), _update(VERIFIER, "policy"), _noop("aws_s3_bucket.x"),
+        _update(MACHINE, "definition"), _noop(VERIFIER), _noop("aws_s3_bucket.x"),
     ]
 
 
@@ -106,10 +106,21 @@ def test_gate_b_aceita_release_que_so_troca_digest_e_rotas() -> None:
     assert prod_gates.gate_b(_plan(_release_plan()), NEXT) == []
 
 
-def test_gate_b_aceita_update_da_policy_step_functions_na_primeira_vez() -> None:
-    plan = _plan([*_release_plan(), _update(STEP_POLICY, "policy")])
+@pytest.mark.parametrize("address", [
+    VERIFIER, STEP_POLICY, 'module.runtime_iam.aws_iam_role_policy.canary_task[0]',
+])
+def test_gate_b_recusa_qualquer_mudanca_de_iam_na_release(address: str) -> None:
+    plan = _plan([*_release_plan(), _update(address, "policy")])
 
-    assert prod_gates.gate_b(plan, NEXT) == []
+    assert prod_gates.gate_b(plan, NEXT) == [f"unexpected address={address} actions=update"]
+
+
+def test_gate_b_recusa_criacao_de_role() -> None:
+    created = _change('module.runtime_iam.aws_iam_role.x[0]', ["create"], {}, {"name": "x"}, {})
+
+    assert prod_gates.gate_b(_plan([*_release_plan(), created]), NEXT) == [
+        "unexpected address=module.runtime_iam.aws_iam_role.x[0] actions=create",
+    ]
 
 
 def test_gate_b_exige_replace_das_tres_task_definitions() -> None:
@@ -182,14 +193,17 @@ def test_config_aceita_saida_crua_do_tofu_output() -> None:
     assert prod_gates.compare_config(CONFIG, CONFIG) == []
 
 
-def test_config_lista_chaves_e_valores_divergentes() -> None:
+def test_config_lista_so_as_chaves_divergentes_sem_valores() -> None:
     actual = {"AWS_REGION": "us-east-1", "EXTRA": "x"}
 
-    assert prod_gates.compare_config(actual, CONFIG) == [
-        "config key=AWS_REGION actual=us-east-1 expected=us-east-2",
-        "config key=EXTRA actual=x expected=<absent>",
-        "config key=PROFILE actual=<absent> expected=aws",
+    problems = prod_gates.compare_config(actual, CONFIG)
+
+    assert problems == [
+        "config key=AWS_REGION mismatch=value",
+        "config key=EXTRA mismatch=unexpected",
+        "config key=PROFILE mismatch=missing",
     ]
+    assert not any(value in "".join(problems) for value in ("us-east-1", "us-east-2", "=x", "aws "))
 
 
 def test_config_sem_a_saida_no_plano_e_recusada() -> None:
@@ -252,7 +266,11 @@ STUB = """#!/usr/bin/env bash
 echo "$*" >> "${STUB_DIR}/argv"
 case "$2" in
   show) [ "$#" -eq 3 ] && cat "${STUB_DIR}/state.json" || cat "${STUB_DIR}/plan.json" ;;
-  plan) for arg in "$@"; do case "${arg}" in -out=*) : > "${arg#-out=}" ;; esac; done ;;
+  init) echo "SENTINEL-INIT-OUT"; echo "SENTINEL-INIT-ERR" >&2 ;;
+  plan)
+    echo "SENTINEL-PLAN-OUT subnet-0123456789abcdef0"; echo "SENTINEL-PLAN-ERR" >&2
+    [ ! -f "${STUB_DIR}/fail-plan" ] || exit 1
+    for arg in "$@"; do case "${arg}" in -out=*) : > "${arg#-out=}" ;; esac; done ;;
 esac
 """
 
@@ -351,3 +369,21 @@ def test_wrapper_recusa_tfvars_que_vaza_identificador_antes_do_tofu(tmp_path: Pa
     assert result.returncode == 1
     assert result.stdout.splitlines()[-1].startswith("privacy result=fail leaks=")
     assert not (tmp_path / "argv").exists()
+
+
+def test_wrapper_nao_imprime_saida_do_tofu(tmp_path: Path) -> None:
+    tfvars = str(tmp_path / "prod.tfvars.json")
+    result = _wrapper(tmp_path, _plan(_release_plan()), "gate-b", tfvars, NEXT)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "SENTINEL" not in result.stdout + result.stderr
+    assert "gate=b result=pass problems=0" in result.stdout.splitlines()
+
+
+def test_wrapper_com_plan_falho_aponta_o_log_sem_imprimir_a_saida(tmp_path: Path) -> None:
+    (tmp_path / "fail-plan").touch()
+    result = _wrapper(tmp_path, _plan([]), "gate-b", str(tmp_path / "prod.tfvars.json"), NEXT)
+
+    assert result.returncode == 1
+    assert "SENTINEL" not in result.stdout + result.stderr
+    assert f"error tofu=plan log={tmp_path / 'work'}/gate-b.plan.log" in result.stderr.splitlines()
