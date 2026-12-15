@@ -246,7 +246,8 @@ Esperado:
 
 - `live_digest=sha256:561d43af…`;
 - `summary add=0 change=0 destroy=0`;
-- `output actions=create` só para `api_runtime_config` e `dashboard_bucket_name`;
+- nenhuma linha `output actions=`: o apply do dono já grava `api_runtime_config` e
+  `dashboard_bucket_name` no state;
 - `gate=a result=pass`;
 - `config result=pass`.
 
