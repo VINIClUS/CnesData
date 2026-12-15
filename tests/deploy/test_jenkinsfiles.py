@@ -26,8 +26,28 @@ NEW_FILES = (
 )
 
 
+SLOT = "lock('vps-ci-slot') {"
+PRODUCTION = "lock(resource: 'cnesdata-production')"
+_SH_CALL = re.compile(r"(?<![\w.])sh[ (]")
+EPHEMERAL_HOME = 'export HOME="${WORKSPACE_TMP:?}/home"\\nrm -rf "$HOME"\\nmkdir -p "$HOME"\\n'
+
+
 def _text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
+
+
+def _block(text: str, start: int) -> str:
+    opening = text.index("{", start)
+    depth = 0
+    for index in range(opening, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[index], 0)
+        if depth == 0:
+            return text[opening:index + 1]
+    raise AssertionError(f"block=unclosed start={start}")
+
+
+def _slots(text: str) -> list[str]:
+    return [_block(text, match.start()) for match in re.finditer(re.escape(SLOT), text)]
 
 
 def _credentials(path: Path) -> set[str]:
@@ -107,7 +127,7 @@ def test_promote_tenta_os_dois_rollbacks_e_termina_com_falha() -> None:
 def test_promote_nao_guarda_nem_arquiva_o_plano_completo() -> None:
     text = _text(PROMOTE)
     assert "stash name: 'promotion', includes: 'out/**', excludes: 'out/plan.json'" in text
-    archive = re.findall(r"archiveArtifacts artifacts: '([^']+)',\s+excludes: '([^']+)'", text)
+    archive = re.findall(r"archiveArtifacts\(\s+artifacts: '([^']+)',\s+excludes: '([^']+)'", text)
     assert archive == [("out/plan-summary.txt, out/release/*, out/bundle/*, out/*.ref",
                         "out/bundle/config.json")]
     assert "tfplan" not in text
@@ -119,6 +139,81 @@ def test_input_mostra_os_digests_do_release_e_das_tres_imagens() -> None:
     message = text[text.index("input message:"):text.index("ok: 'Promover'")]
     assert "${env.RELEASE_SUMMARY}" in message
     assert "PROCESSOR_REF" not in text
+
+
+def test_build_roda_no_agente_de_build_e_promote_e_dumpagent_no_de_prod() -> None:
+    assert re.findall(r"label '([a-z-]+)'", _text(BUILD)) == ["linux-build"]
+    assert re.findall(r"label '([a-z-]+)'", _text(PROMOTE)) == ["linux-prod", "linux-prod"]
+    assert re.findall(r"label '([a-z-]+)'", _text(DUMPAGENT)) == ["linux-prod"]
+
+
+@pytest.mark.parametrize(
+    ("path", "heavy", "light"),
+    [
+        (BUILD, ["build.sh image central_api", "build.sh image data_processor",
+                 "build.sh dist", "build.sh scan"],
+         ["build.sh login", "build.sh state", "build.sh release"]),
+        (DUMPAGENT, ["dumpagent.sh gate", "dumpagent.sh build"],
+         ["dumpagent.sh resolve", "dumpagent.sh preflight", "dumpagent.sh github",
+          "dumpagent.sh r2", "dumpagent.sh cleanup"]),
+    ],
+    ids=["build", "dumpagent"],
+)
+def test_stages_pesados_rodam_no_slot_e_os_leves_fora(
+    path: Path, heavy: list[str], light: list[str]
+) -> None:
+    text = _text(path)
+    slots = "".join(_slots(text))
+    for step in heavy:
+        assert text.count(step) == slots.count(step) > 0, step
+    for step in light:
+        assert step in text
+        assert step not in slots, step
+    assert "cnesdata-production" not in text
+
+
+def test_promote_usa_um_slot_no_plan_e_outro_do_apply_ao_smoke() -> None:
+    text = _text(PROMOTE)
+    plan, promotion = _slots(text)
+    assert "promote('plan')" in plan
+    assert "promote('resolve')" not in plan
+    for step in ("apply", "dashboard", "bundle", "sign", "deploy", "smoke-api",
+                 "smoke-release", "rollback-api", "rollback-dashboard"):
+        assert f"promote('{step}')" in promotion, step
+    for step in ("resolve", "ecr", "tag"):
+        assert f"promote('{step}')" not in promotion, step
+
+
+def test_input_do_promote_fica_fora_do_slot() -> None:
+    text = _text(PROMOTE)
+    approve = text[text.index("stage('Approve')"):text.index("stage('Promote')")]
+    assert "lock(" not in approve
+    assert all("input " not in slot for slot in _slots(text))
+
+
+def test_promote_trava_producao_por_fora_e_o_slot_por_dentro() -> None:
+    text = _text(PROMOTE)
+    promote = text[text.index("stage('Promote')"):]
+    production = promote.index(PRODUCTION)
+    slot = promote.index(SLOT)
+    assert production < slot
+    assert slot < promote.index("promote('apply')")
+    assert promote.count(PRODUCTION) == text.count(PRODUCTION) == 1
+    assert all("cnesdata-production" not in body for body in _slots(text))
+    plan = text[text.index("stage('Plan')"):text.index("stage('Approve')")]
+    assert "cnesdata-production" not in plan
+
+
+@pytest.mark.parametrize("path", [BUILD, PROMOTE, DUMPAGENT], ids=lambda path: path.name)
+def test_todo_step_sh_roda_com_home_efemero_vazio(path: Path) -> None:
+    text = _text(path)
+    pipeline = text.index("pipeline {")
+    calls = [match.start() for match in _SH_CALL.finditer(text)]
+    assert calls
+    assert all(call < pipeline for call in calls)
+    assert f"return '{EPHEMERAL_HOME}' + script" in text
+    for call in calls:
+        assert "homeScript(script)" in text[call:text.index("\n", call)]
 
 
 def test_dumpagent_publica_draft_r2_undraft_e_canal_por_ultimo() -> None:

@@ -1,8 +1,17 @@
 // Job cnesdata-edge/dumpagent (script from main): release of the dumpagent tag TAG.
 // Publication order: GitHub draft, R2 objects, undraft, R2 channel manifest (last write).
 // Steps live in deploy/ci/dumpagent.sh; runbook: docs/runbooks/dumpagent-release.md.
+// Heavy stages hold the global vps-ci-slot lock; every shell step starts with an empty HOME.
+def homeScript(String script) {
+  return 'export HOME="${WORKSPACE_TMP:?}/home"\nrm -rf "$HOME"\nmkdir -p "$HOME"\n' + script
+}
+
+def runSh(String script) {
+  sh(script: homeScript(script))
+}
+
 pipeline {
-  agent { label 'linux-build' }
+  agent { label 'linux-prod' }
   options {
     disableConcurrentBuilds()
     buildDiscarder(logRotator(numToKeepStr: '30'))
@@ -20,25 +29,29 @@ pipeline {
   stages {
     stage('Resolve') {
       steps {
-        sh 'deploy/ci/dumpagent.sh resolve'
+        script { runSh('deploy/ci/dumpagent.sh resolve') }
       }
     }
     stage('Preflight R2') {
       steps {
         withCredentials([usernamePassword(credentialsId: 'releases-r2',
             usernameVariable: 'R2_ACCESS_KEY_ID', passwordVariable: 'R2_SECRET_ACCESS_KEY')]) {
-          sh 'deploy/ci/dumpagent.sh preflight'
+          script { runSh('deploy/ci/dumpagent.sh preflight') }
         }
       }
     }
     stage('Gate Go') {
       steps {
-        sh 'deploy/ci/dumpagent.sh gate'
+        lock('vps-ci-slot') {
+          script { runSh('deploy/ci/dumpagent.sh gate') }
+        }
       }
     }
     stage('Build') {
       steps {
-        sh 'deploy/ci/dumpagent.sh build'
+        lock('vps-ci-slot') {
+          script { runSh('deploy/ci/dumpagent.sh build') }
+        }
         archiveArtifacts artifacts: 'out/dist/*.zip, out/dist/*.sha256, out/dist/release.json',
           fingerprint: true
       }
@@ -46,8 +59,9 @@ pipeline {
     stage('GitHub draft') {
       when { expression { !params.DRY_RUN } }
       steps {
-        withCredentials([string(credentialsId: 'github-cnesdata-contents', variable: 'GITHUB_TOKEN')]) {
-          sh 'deploy/ci/dumpagent.sh github-draft'
+        withCredentials([string(credentialsId: 'github-cnesdata-contents',
+            variable: 'GITHUB_TOKEN')]) {
+          script { runSh('deploy/ci/dumpagent.sh github-draft') }
         }
       }
     }
@@ -55,15 +69,16 @@ pipeline {
       steps {
         withCredentials([usernamePassword(credentialsId: 'releases-r2',
             usernameVariable: 'R2_ACCESS_KEY_ID', passwordVariable: 'R2_SECRET_ACCESS_KEY')]) {
-          sh 'deploy/ci/dumpagent.sh r2-upload'
+          script { runSh('deploy/ci/dumpagent.sh r2-upload') }
         }
       }
     }
     stage('GitHub undraft') {
       when { expression { !params.DRY_RUN } }
       steps {
-        withCredentials([string(credentialsId: 'github-cnesdata-contents', variable: 'GITHUB_TOKEN')]) {
-          sh 'deploy/ci/dumpagent.sh github-undraft'
+        withCredentials([string(credentialsId: 'github-cnesdata-contents',
+            variable: 'GITHUB_TOKEN')]) {
+          script { runSh('deploy/ci/dumpagent.sh github-undraft') }
         }
       }
     }
@@ -72,14 +87,14 @@ pipeline {
       steps {
         withCredentials([usernamePassword(credentialsId: 'releases-r2',
             usernameVariable: 'R2_ACCESS_KEY_ID', passwordVariable: 'R2_SECRET_ACCESS_KEY')]) {
-          sh 'deploy/ci/dumpagent.sh r2-channel'
+          script { runSh('deploy/ci/dumpagent.sh r2-channel') }
         }
       }
     }
   }
   post {
     always {
-      sh 'deploy/ci/dumpagent.sh cleanup'
+      script { runSh('deploy/ci/dumpagent.sh cleanup') }
     }
   }
 }

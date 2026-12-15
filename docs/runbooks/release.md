@@ -4,10 +4,22 @@ Fluxo novo de entrega. Até o R1, os workflows `verify-production.yml` e
 `promote-production.yml` continuam no repositório como legado; o CD de prod passa a ser este
 fluxo a partir do cutover (Fase 4 do #691).
 
-| Job | Branch | Arquivo | Credenciais |
-|---|---|---|---|
-| `cnesdata-build/build` | `develop` | `Jenkinsfile` | `ghcr-push` |
-| `cnesdata-prod/promote` | `main` | `Jenkinsfile.promote` | AWS (Roles Anywhere), `ghcr-push`, cosign, SSH de deploy, token da tag |
+| Job | Branch | Arquivo | Agente | Credenciais |
+|---|---|---|---|---|
+| `cnesdata-build/build` | `develop` | `Jenkinsfile` | `linux-build` | `ghcr-push` |
+| `cnesdata-prod/promote` | `main` | `Jenkinsfile.promote` | `linux-prod` | AWS (Roles Anywhere), `ghcr-push`, cosign, SSH de deploy, token da tag |
+| `cnesdata-edge/dumpagent` | `main` | `Jenkinsfile.dumpagent` | `linux-prod` | R2, token do GitHub Release |
+
+Isolamento entre os agentes:
+- Só o `linux-build` monta o socket do buildkitd.
+- Todo step `sh` passa por `runSh`, que exporta `HOME="$WORKSPACE_TMP/home"` e recria esse
+  diretório vazio. Nada de `git config`, cache ou credencial sobrevive entre steps.
+- Os stages pesados seguram o lock global `vps-ci-slot`, um job pesado por vez no host:
+  - build: imagens, dist e Trivy;
+  - dumpagent: gate Go e cross-compile;
+  - promote: o `plan` num lock, e do `apply` ao `smoke-release` (com os rollbacks) em outro.
+- O `input` do promote não segura nenhum lock.
+- No promote, `cnesdata-production` é sempre o lock de fora e `vps-ci-slot` o de dentro.
 
 Os Jenkinsfiles só ordenam passos. A lógica fica em `deploy/ci/build.sh`,
 `deploy/ci/promote.sh` e nos módulos Python de `deploy/`, todos testados em `tests/deploy/`.
