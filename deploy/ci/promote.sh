@@ -77,7 +77,7 @@ aws_env() {
 # checkout umask; the live state was built from the git modes (0644 and 0755).
 normalize_tofu_modes() {
   local entry mode path
-  git ls-files -s -z -- infra/opentofu | while IFS= read -r -d '' entry; do
+  git ls-files -s -z --error-unmatch -- infra/opentofu | while IFS= read -r -d '' entry; do
     mode="${entry%% *}"
     path="${entry#*$'\t'}"
     case "$mode" in

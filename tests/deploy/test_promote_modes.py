@@ -68,6 +68,29 @@ def test_promote_fora_de_um_repo_git_falha_fechado_antes_do_tofu(tmp_path: Path)
     assert _mode(work / "infra/opentofu/main.tf") == 0o600
 
 
+def test_promote_com_chmod_que_falha_no_meio_da_lista_falha_fechado(tmp_path: Path) -> None:
+    work, env = _tofu_repo(tmp_path, {
+        f"infra/opentofu/{name}.tf": 0o600 for name in ("a", "b", "c")
+    })
+    _git(work, env, "add", ".")
+    (work / "infra/opentofu/b.tf").unlink()
+    result = _run("promote.sh", env, "apply", cwd=work)
+    assert result.returncode != 0
+    assert "tofu_modes=failed" in result.stderr
+    assert not _calls(tmp_path, "tofu")
+
+
+def test_promote_fora_da_raiz_do_repo_sem_arquivo_casado_falha_fechado(tmp_path: Path) -> None:
+    work, env = _tofu_repo(tmp_path, {
+        "infra/opentofu/main.tf": 0o600, "deploy/fora.sh": 0o600,
+    })
+    _git(work, env, "add", ".")
+    result = _run("promote.sh", env, "apply", cwd=work / "deploy")
+    assert result.returncode != 0
+    assert "tofu_modes=failed" in result.stderr
+    assert not _calls(tmp_path, "tofu")
+
+
 def test_promote_recusa_symlink_rastreado_no_infra_opentofu(tmp_path: Path) -> None:
     work, env = _tofu_repo(tmp_path, {"fora.txt": 0o600})
     (work / "infra/opentofu").mkdir(parents=True)
