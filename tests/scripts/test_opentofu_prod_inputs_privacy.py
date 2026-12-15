@@ -83,3 +83,21 @@ def test_chamada_invalida_e_recusada(
 
 def test_arquivos_publicos_verificados_existem() -> None:
     assert all((privacy.REPO_ROOT / name).is_file() for name in privacy.PUBLIC_FILES)
+    assert {
+        "tests/production/infra/_pinned_live_plan_digests.json",
+        "tests/scripts/test_opentofu_prod_gates.py",
+    } <= set(privacy.PUBLIC_FILES)
+
+
+def test_identificador_privado_no_snapshot_do_apply_do_dono_falha(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    snapshot = privacy.REPO_ROOT / "tests/production/infra/_pinned_live_plan_digests.json"
+    digest = next(iter(json.loads(snapshot.read_text(encoding="utf-8")).values()))
+    private = _write(tmp_path / "prod.tfvars.json", {"kms": FAKE_KEY, "digest": digest})
+
+    assert privacy.main([str(private)]) == 1
+    assert any(
+        line.startswith("leak path=tests/production/infra/_pinned_live_plan_digests.json ")
+        for line in capsys.readouterr().out.splitlines()
+    )

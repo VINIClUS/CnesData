@@ -14,9 +14,11 @@ PUBLIC_FILES = (
     "infra/opentofu/env/prod/prod.tfvars.example.json",
     "infra/opentofu/env/deployer/deployer.tfvars.example.json",
     "tests/production/infra/_api_runtime_config_live.json",
+    "tests/production/infra/_pinned_live_plan_digests.json",
     "tests/production/infra/_prod_inputs_native.py",
     "tests/production/infra/test_deployer_root.py",
     "tests/production/infra/test_prod_inputs.py",
+    "tests/scripts/test_opentofu_prod_gates.py",
     "docs/runbooks/opentofu-prod-inputs.md",
 )
 REGION = re.compile(r"[a-z]{2}(-[a-z]+)+-\d")
