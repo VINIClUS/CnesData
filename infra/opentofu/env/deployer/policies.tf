@@ -184,13 +184,15 @@ locals {
       {
         Sid      = "DashboardList"
         Effect   = "Allow"
-        Action   = ["s3:ListBucket", "s3:ListBucketVersions"]
+        Action   = ["s3:ListBucket", "s3:ListBucketMultipartUploads", "s3:ListBucketVersions"]
         Resource = local.static_bucket
       },
       {
-        Sid      = "DashboardObjects"
-        Effect   = "Allow"
-        Action   = ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject"]
+        Sid    = "DashboardObjects"
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject", "s3:GetObjectVersion", "s3:ListMultipartUploadParts", "s3:PutObject",
+        ]
         Resource = "${local.static_bucket}/*"
       },
       {
