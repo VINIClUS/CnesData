@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -48,10 +49,29 @@ def test_dist_build_usa_so_os_vite_de_producao_e_sem_minificar() -> None:
     assert body == [
         "ENV VITE_RUNTIME_POLICY=production "
         "VITE_API_BASE_URL=https://api.cnesdata.com.br/api/v1",
-        "RUN bun run codegen && bun run build --minify false",
+        "RUN bun run codegen && BUN_JSC_forceRAMSize=402653184 MIMALLOC_PURGE_DELAY=0 "
+        "bunx --no-install vite build --minify false",
     ]
     _, source = _stage("source")
     assert not [line for line in source if "VITE_" in line]
+
+
+def test_dist_build_nao_roda_tsc_nem_o_script_build() -> None:
+    """tsc -b com o bun como node passa de 1 GiB, o teto do buildkitd do Jenkins."""
+    _, body = _stage("dist-build")
+    runs = [line for line in body if line.startswith("RUN ")]
+    assert runs
+    for line in runs:
+        assert "tsc" not in line
+        assert "bun run build" not in line
+        assert "typecheck" not in line
+
+
+def test_typecheck_segue_no_stage_builder_da_imagem() -> None:
+    _, body = _stage("builder")
+    assert "RUN bun run codegen && bun run build && bun run bundle:check" in body
+    package = json.loads((DOCKERFILE.parent / "package.json").read_text(encoding="utf-8"))
+    assert package["scripts"]["build"].startswith("tsc -b && ")
 
 
 def test_stage_de_teste_roda_os_test_dist_sobre_o_dist_exportado() -> None:
