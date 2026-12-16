@@ -47,9 +47,8 @@ DEPLOY_KNOWN_HOSTS=<known_hosts do deploy> deploy/ci/promote.sh rollback-api
 ```
 
 O passo lê `CNESDATA_DEPLOY_SSH_HOST` e `CNESDATA_DEPLOY_SSH_PORT` do agente e roda
-`ssh deploy-cnesdata@<host> rollback`. A conta só aceita os verbos do forced command
-(`deploy <bundle@digest>`, `rollback` e o `status`, só leitura), nunca um shell. O host volta
-a API para a cor anterior.
+`ssh deploy-cnesdata@<host> rollback`. O CnesData usa só dois verbos do forced command:
+`deploy <bundle@digest>` e `rollback`. O host volta a API para a cor anterior.
 
 Depois disso, o processor, a state machine e o dashboard seguem na release nova, e a última
 tag `prod/*` não descreve mais a API. Realinhe com o caminho 1 para a última tag boa, ou com

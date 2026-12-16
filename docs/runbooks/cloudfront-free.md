@@ -52,9 +52,10 @@ plan não tem diff. Trocar conta, ID da distribuição e ARN da WAF por `<conta>
 
 ## Ferramenta #476 e elegibilidade real
 
-Código não significa Ready nem Produção. `scripts/promotion/reconcile_cloudfront_free.py`
-consome exatamente `free_subscription_binding_input:{distribution_arn,web_acl_arn}` do
-receipt bootstrap #468. Esse binding é **input**, não prova de assinatura ativa.
+Registro histórico: a ferramenta de reconciliação da #476 era do pipeline de entrega
+anterior e sai do repositório na Fase 5 do #691. Ela consumia
+`free_subscription_binding_input:{distribution_arn,web_acl_arn}` do receipt bootstrap #468.
+Esse binding é **input**, não prova de assinatura ativa.
 
 O cliente Pricing Plan Manager roda em `us-east-1`; modelo botocore `2025-08-05`.
 A API usa `list_subscriptions` (`subscriptionSummaries`/`nextToken`),
