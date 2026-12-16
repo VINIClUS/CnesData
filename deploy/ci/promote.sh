@@ -55,6 +55,14 @@ registry_state() {
   fi
 }
 
+# The GHCR packages are private and HOME is recreated per step, so every step that reads or
+# writes them logs in itself; crane, oras and cosign read the same $DOCKER_CONFIG/config.json.
+ghcr_login() {
+  require_env GHCR_USER GHCR_TOKEN DOCKER_CONFIG
+  mkdir -p "$DOCKER_CONFIG"
+  printf '%s' "$GHCR_TOKEN" | crane auth login ghcr.io -u "$GHCR_USER" --password-stdin
+}
+
 tree() { cat "${OUT}/tree"; }
 
 field() {
@@ -119,6 +127,7 @@ release_summary() {
 cmd_resolve() {
   local tree tag digest
   require_env CNESDATA_GHCR
+  ghcr_login
   if [[ "${RELEASE_TREE:-}" == prod/* ]]; then
     git fetch --no-tags origin "+refs/tags/${RELEASE_TREE}:refs/tags/${RELEASE_TREE}"
   fi
@@ -167,6 +176,7 @@ cmd_plan() {
 
 cmd_ecr() {
   local source digest repository target state
+  ghcr_login
   aws_env
   tofu_init
   source="$(cat "${OUT}/processor.ref")"
@@ -191,6 +201,7 @@ cmd_apply() {
 }
 
 cmd_dashboard() {
+  ghcr_login
   aws_env
   tofu_init
   rm -rf "${OUT}/dist-artifact"
@@ -204,6 +215,7 @@ cmd_dashboard() {
 cmd_bundle() {
   local identifier digest
   require_env CNESDATA_GHCR
+  ghcr_login
   aws_env
   tofu_init
   tofu -chdir="$TOFU_DIR" output -json api_runtime_config > "${OUT}/config-output.json"
@@ -212,9 +224,6 @@ cmd_bundle() {
   py -m deploy.bundle --record "${OUT}/release/release.json" --tree "$(tree)" \
     --promotion-id "$identifier" --compose deploy/api/compose.yaml \
     --config-output "${OUT}/config-output.json" --out "${OUT}/bundle"
-  require_env GHCR_USER GHCR_TOKEN DOCKER_CONFIG
-  mkdir -p "$DOCKER_CONFIG"
-  printf '%s' "$GHCR_TOKEN" | crane auth login ghcr.io -u "$GHCR_USER" --password-stdin
   (
     cd "${OUT}/bundle"
     oras push "${CNESDATA_GHCR}/promotion:${identifier}" \
@@ -230,6 +239,7 @@ cmd_bundle() {
 
 cmd_sign() {
   require_env COSIGN_KEY_FILE COSIGN_PASSWORD
+  ghcr_login
   sign-oci "$(cat "${OUT}/bundle.ref")"
 }
 
