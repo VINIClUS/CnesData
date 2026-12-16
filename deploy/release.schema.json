@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnesdata.com.br/contracts/release/v1",
+  "title": "CnesDataRelease",
+  "description": "release.json of the promotion bundle. The per-tree build record is the same document without promotion_id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "tree", "commit", "images", "promotion_id"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "tree": {"description": "git HEAD^{tree} of the built commit.", "$ref": "#/$defs/sha1"},
+    "commit": {"description": "git commit that produced the tree.", "$ref": "#/$defs/sha1"},
+    "images": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["central_api", "data_processor", "dashboard_dist"],
+      "properties": {
+        "central_api": {"$ref": "#/$defs/reference"},
+        "data_processor": {"$ref": "#/$defs/reference"},
+        "dashboard_dist": {"$ref": "#/$defs/reference"}
+      }
+    },
+    "promotion_id": {
+      "description": "Unique per promotion run; used as a directory name on the deploy host.",
+      "type": "string",
+      "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$"
+    }
+  },
+  "$defs": {
+    "sha1": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "reference": {
+      "description": "Registry reference pinned by digest: <registry>/<repository>@sha256:<64hex>.",
+      "type": "string",
+      "pattern": "^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+)+@sha256:[0-9a-f]{64}$"
+    }
+  }
+}

@@ -36,13 +36,14 @@ strict = ["packages/*/src", "apps/*/src"]
 pythonVersion = "3.13"
 venvPath = "."
 venv = ".venv"
-include = ["packages", "apps", "tests", "scripts"]
+include = ["packages", "apps", "tests", "scripts", "deploy"]
 exclude = [
     "**/node_modules",
     "**/__pycache__",
     "**/.venv",
     "apps/dump_agent_go",
     "apps/web_dashboard",
+    "deploy/aws",
 ]
 extraPaths = [
     "packages/cnes_contracts/src",

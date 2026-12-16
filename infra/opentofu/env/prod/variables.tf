@@ -411,3 +411,28 @@ variable "scheduler_audit_task_definition_arn" {
   default     = null
   nullable    = true
 }
+
+variable "processor_unit_routing" {
+  description = "pinned: the machine runs the explicit active revision; release: this apply's unit."
+  type        = string
+  default     = "pinned"
+  nullable    = false
+
+  validation {
+    condition     = contains(["pinned", "release"], var.processor_unit_routing)
+    error_message = "processor_unit_routing=expected_pinned_or_release"
+  }
+
+  validation {
+    condition = var.processor_unit_routing == "pinned" || (
+      var.processor_active_unit_task_definition_arn == null &&
+      length(var.processor_retained_unit_task_definition_arns) == 0
+    )
+    error_message = "release_routing=expected_no_pinned_revisions"
+  }
+
+  validation {
+    condition     = var.processor_unit_routing == "pinned" || var.image_digest != null
+    error_message = "release_routing=requires_image_digest"
+  }
+}

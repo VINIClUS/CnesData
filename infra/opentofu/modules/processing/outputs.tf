@@ -47,3 +47,8 @@ output "canary_retention_days" {
   description = "Canary Object Lock retention days for AWS_AUDIT_RETENTION_DAYS, or null."
   value       = var.canary_storage_enabled ? local.canary_retention_days : null
 }
+
+output "runtime_environment" {
+  description = "Union of the processor mode environments; the API config.json derives from it."
+  value       = merge(values(local.environments)...)
+}

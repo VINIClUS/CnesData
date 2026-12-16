@@ -47,6 +47,7 @@ ROOT_OUTPUTS = frozenset({
     "freeze_target_role_arns", "freeze_excluded_role_arns", "athena_cutoff_contract",
     "activation_blocking_preconditions", "cognito_issuer", "cognito_client_id", "cognito_domain",
     "cognito_authorize_url", "cognito_token_url", "cognito_logout_url",
+    "api_runtime_config", "dashboard_bucket_name",
 })
 ATHENA_MODULE_TYPES = frozenset({
     "aws_athena_workgroup", "aws_cloudwatch_metric_alarm", "aws_iam_role", "aws_iam_role_policy",

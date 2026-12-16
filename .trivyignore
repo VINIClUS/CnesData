@@ -5,4 +5,5 @@
 
 DS-0002  # apps/web_dashboard/Dockerfile nginx runs as root; non-root nginx needs port >1024 rearchitecture, tracked as follow-up, review 2026-12-17
 
-CVE-2026-97054 exp:2026-12-19  # GO-2026-6859 net/http server MaxBytesReader race in Go 1.27.3 stdlib of /opt/aws/aws_signing_helper v1.8.6 (apps/central_api/Dockerfile:17-28); unreachable: helper runs only as credential_process (deploy/aws/config:2), never serve; upstream has no release built with Go >=1.27.4; review 2026-12-03, remove when helper is bumped
+CVE-2026-97044 exp:2026-12-19  # x/net v0.62.0 IDNA label-length CPU in /opt/aws/aws_signing_helper v1.8.7 (apps/central_api/Dockerfile:17-28); unreachable: helper runs only as credential_process (deploy/aws/config:2) and dials only the Roles Anywhere endpoint of the pinned trust anchor, never an untrusted hostname; v1.8.7 is the latest release (Go 1.27.5, still x/net v0.62.0); review 2026-12-16, remove when the helper ships x/net >=v0.64.0
+CVE-2026-97047 exp:2026-12-19  # x/net v0.62.0 ReverseProxy/server trailer dedup in /opt/aws/aws_signing_helper v1.8.7 (apps/central_api/Dockerfile:17-28); unreachable: helper runs only as credential_process (deploy/aws/config:2), never serve nor proxy; v1.8.7 is the latest release (Go 1.27.5, still x/net v0.62.0); review 2026-12-16, remove when the helper ships x/net >=v0.64.0

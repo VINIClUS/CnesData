@@ -7,9 +7,11 @@ locals {
   canary_task_arn_pattern = "${trimsuffix(aws_ecs_cluster.processor.arn, local.canary_cluster_suffix)}:task/${var.name_prefix}-processor/*"
   canary_probe_key        = "cnesdata/host-gate/missing-probe"
   canary_index_names      = [for position in range(1, 7) : "gsi${position}"]
-  canary_audit_task_definition_arn = one([
-    for mode, definition in aws_ecs_task_definition.processor : definition.arn if mode == "audit"
-  ])
+  # Both routings grant the audit family, as run_task_resources does for the unit: a release
+  # registers a new revision without rewriting this IAM policy.
+  canary_arn_prefix   = trimsuffix(aws_ecs_cluster.processor.arn, local.canary_cluster_suffix)
+  canary_audit_family = "${local.canary_arn_prefix}:task-definition/${local.canary_audit_name}:*"
+  canary_audit_name   = "${var.name_prefix}-processor-audit"
 }
 
 # Schema copy of modules/control-plane (parity pinned by tests); a nested module call would escape
@@ -215,7 +217,7 @@ resource "aws_iam_role_policy" "canary_verifier_run_task" {
     Statement = [{
       Effect    = "Allow"
       Action    = "ecs:RunTask"
-      Resource  = local.canary_audit_task_definition_arn
+      Resource  = local.canary_audit_family
       Condition = { ArnEquals = { "ecs:cluster" = aws_ecs_cluster.processor.arn } }
       }, {
       Effect    = "Allow"

@@ -161,8 +161,7 @@ def _sfn_delta(before: Node | None, after: Node, context: Node) -> None:
         and runs[0]["Effect"] == "Allow",
         "delta=sfn_run_task",
     )
-    resources = sorted(set(context["retained_before"]) | {context["candidate_unit_arn"]})
-    require(runs[0]["Resource"] == resources, "delta=sfn_resources")
+    require(runs[0]["Resource"] == [_family(context["candidate_unit_arn"])], "delta=sfn_resources")
     if before is not None:
         previous = json.loads(before["policy"])
         old_other = [item for item in previous["Statement"] if item.get("Action") != "ecs:RunTask"]
@@ -178,6 +177,10 @@ def _sfn_delta(before: Node | None, after: Node, context: Node) -> None:
         )
 
 
+def _family(revision: str) -> str:
+    return revision.rsplit(":", 1)[0] + ":*"
+
+
 def _verifier_delta(after: Node, context: Node) -> None:
     require(after["role"] == context["canary_verifier_role_id"], "delta=verifier_role")
     policy = json.loads(after["policy"])
@@ -189,7 +192,7 @@ def _verifier_delta(after: Node, context: Node) -> None:
                 {
                     "Effect": "Allow",
                     "Action": "ecs:RunTask",
-                    "Resource": context["candidate_audit_arn"],
+                    "Resource": _family(context["candidate_audit_arn"]),
                     "Condition": {"ArnEquals": {"ecs:cluster": context["cluster_arn"]}},
                 },
                 {

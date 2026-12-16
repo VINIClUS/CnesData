@@ -364,7 +364,7 @@ def _expected_symbolic_policy(kind):
             "Null": {"dynamodb:LeadingKeys": "false"},
         }
     else:
-        resource = f"arn:aws:ecs:{REGION}:{ACCOUNT}:task-definition/cnesdata-prod-processor-audit:2"
+        resource = f"arn:aws:ecs:{REGION}:{ACCOUNT}:task-definition/cnesdata-prod-processor-audit:*"
         condition = {"ArnEquals": {"ecs:cluster": cluster}}
     statements = [
         {
