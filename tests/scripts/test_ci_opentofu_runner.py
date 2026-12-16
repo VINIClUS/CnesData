@@ -43,6 +43,8 @@ _TRIGGER_PATHS = [
     "release/verify_activation.py",
     "release/build_candidate.py",
     "release/plan-apply-evidence.schema.json",
+    "deploy/dashboard/**",
+    "deploy/smoke.py",
     ".github/workflows/infra-plan.yml",
     ".github/workflows/infra-apply.yml",
     "tests/production/delivery/test_plan_apply_workflows.py",
