@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from tests.production.infra._boto3_calls import boto3_calls
 from tests.production.infra._iam_policy_eval import allowed
 from tests.production.infra._prod_inputs_native import (
     ACCOUNT,
@@ -179,6 +180,37 @@ DENIED = [
     ("iam:GetRolePolicy", f"{IAM}:role/limnopulse-worker", {}),
     ("sns:GetTopicAttributes", f"arn:aws:sns:us-east-2:{ACCOUNT}:limnopulse", {}),
 ]
+PROMOTE_MODULES = [*sorted((REPO_ROOT / "deploy/dashboard").glob("*.py")),
+                   REPO_ROOT / "deploy/smoke.py"]
+PROMOTE_CALLS = boto3_calls(REPO_ROOT, PROMOTE_MODULES)
+CALL_RESOURCES = {
+    "bucket": (("bucket", STATIC),),
+    "object": (("index.html", f"{STATIC}/index.html"), ("asset", f"{STATIC}/assets/app.js")),
+    "distribution": (("distribution", DISTRIBUTION),),
+    "task_definition": (("task_definition",
+                         f"arn:aws:ecs:us-east-2:{ACCOUNT}:task-definition/cnesdata-prod-unit:1"),),
+}
+CALL_ACTIONS = {
+    "s3.list_object_versions": (("s3:ListBucketVersions", "bucket"),),
+    "s3.list_multipart_uploads": (("s3:ListBucketMultipartUploads", "bucket"),),
+    "s3.list_parts": (("s3:ListMultipartUploadParts", "object"),),
+    "s3.head_object@version": (("s3:GetObject", "object"), ("s3:GetObjectVersion", "object")),
+    # Without s3:ListBucket a HeadObject of an absent key is 403, never the 404 rollback expects.
+    "s3.head_object": (("s3:GetObject", "object"), ("s3:ListBucket", "bucket")),
+    "s3.get_object": (("s3:GetObject", "object"),),
+    "s3.put_object": (("s3:PutObject", "object"),),
+    # Rollback copies a pinned VersionId passed inside CopySource.
+    "s3.copy_object": (("s3:GetObject", "object"), ("s3:GetObjectVersion", "object"),
+                       ("s3:PutObject", "object")),
+    "cloudfront.create_invalidation": (("cloudfront:CreateInvalidation", "distribution"),),
+    "ecs.describe_task_definition": (("ecs:DescribeTaskDefinition", "task_definition"),),
+}
+CALL_CASES = [
+    pytest.param(action, resource, id=f"{call.path}:{call.line}:{action}:{label}")
+    for call in PROMOTE_CALLS
+    for action, kind in CALL_ACTIONS.get(call.key, ())
+    for label, resource in CALL_RESOURCES[kind]
+]
 
 
 def _tree(module: Node) -> list[Node]:
@@ -307,6 +339,17 @@ def test_role_permite_o_necessario_para_promover(
     deployer_plan: Node, action: str, resource: str, context: dict[str, str]
 ) -> None:
     assert allowed(_promotion_statements(deployer_plan), action, resource, context)
+
+
+def test_inventario_boto3_do_promote_tem_acao_iam_mapeada() -> None:
+    assert {call.key for call in PROMOTE_CALLS} == set(CALL_ACTIONS)
+
+
+@pytest.mark.parametrize(("action", "resource"), CALL_CASES)
+def test_role_permite_cada_chamada_boto3_do_promote(
+    deployer_plan: Node, action: str, resource: str
+) -> None:
+    assert allowed(_promotion_statements(deployer_plan), action, resource)
 
 
 @pytest.mark.parametrize(("action", "resource", "context"), DENIED)
