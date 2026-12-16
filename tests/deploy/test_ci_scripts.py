@@ -169,12 +169,25 @@ def test_imagem_com_sbom_provenance_patch_level_e_push_por_tree(tmp_path: Path) 
 def test_dist_exportado_vira_tar_e_artefato_oci_por_digest(tmp_path: Path) -> None:
     result = _run("build.sh", _tools(tmp_path), "dist")
     assert result.returncode == 0, result.stderr
-    assert "--opt target=dist" in _calls(tmp_path, "buildctl")[0]
+    assert "target=dist" in _calls(tmp_path, "buildctl")[-1].split()
     with tarfile.open(tmp_path / "out/dist.tar") as archive:
         assert "./index.html" in archive.getnames()
     expected = hashlib.sha256(b'{"manifest":1}').hexdigest()
     ref = (tmp_path / "out/dashboard_dist.ref").read_text().strip()
     assert ref == f"{GHCR}/dashboard-dist@sha256:{expected}"
+
+
+def test_dist_build_vai_so_para_o_cache_antes_do_pull_do_dist_test(tmp_path: Path) -> None:
+    """O buildkitd de 1 GiB não comporta o vite junto com o pull da imagem do dist-test."""
+    result = _run("build.sh", _tools(tmp_path), "dist")
+    assert result.returncode == 0, result.stderr
+    calls = [call.split() for call in _calls(tmp_path, "buildctl")]
+    assert len(calls) == 2
+    cache, dist = calls
+    assert "target=dist-build" in cache
+    assert "--output" not in cache
+    assert "target=dist" in dist
+    assert dist[dist.index("--output") + 1] == f"type=local,dest={tmp_path}/out/dist"
 
 
 def test_scan_exige_digest_e_aplica_a_politica(tmp_path: Path) -> None:

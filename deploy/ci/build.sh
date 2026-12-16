@@ -83,6 +83,9 @@ cmd_dist() {
   require_env CNESDATA_GHCR TREE
   rm -rf "${OUT}/dist"
   mkdir -p "${OUT}/dist"
+  # The 1 GiB buildkitd can't hold vite and the dist-test playwright pull at once, and
+  # max-parallelism doesn't serialize pulls: build dist-build into the cache first, unexported.
+  buildctl_dockerfile apps/web_dashboard --opt target=dist-build
   buildctl_dockerfile apps/web_dashboard --opt target=dist --output "type=local,dest=${OUT}/dist"
   tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 \
     -cf "${OUT}/dist.tar" -C "${OUT}/dist" .
