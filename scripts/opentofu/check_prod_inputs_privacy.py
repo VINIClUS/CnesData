@@ -14,7 +14,7 @@ PUBLIC_FILES = (
     "infra/opentofu/env/prod/prod.tfvars.example.json",
     "infra/opentofu/env/deployer/deployer.tfvars.example.json",
     "tests/production/infra/_api_runtime_config_live.json",
-    "tests/production/infra/_pinned_live_plan_digests.json",
+    "tests/production/infra/_live_plan_digests.json",
     "tests/production/infra/_deployer_native.py",
     "tests/production/infra/_prod_inputs_native.py",
     "tests/production/infra/test_deployer_api_identity.py",

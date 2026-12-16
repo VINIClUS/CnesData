@@ -303,20 +303,6 @@ variable "api_probe_role_arn" {
   default     = null
 }
 
-variable "canary_verifier_role_id" {
-  description = "Canary verifier role name receiving the audit RunTask grant, or null."
-  type        = string
-  default     = null
-  nullable    = true
-
-  validation {
-    condition = var.canary_verifier_role_id == null ? true : (
-      var.canary_verifier_role_id == "${var.name_prefix}-canary-verifier"
-    )
-    error_message = "canary_verifier_role_id=expected_own_role_name"
-  }
-}
-
 variable "unit_routing" {
   description = "pinned: explicit active revision; release: the unit registered by this module."
   type        = string

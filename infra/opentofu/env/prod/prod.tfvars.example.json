@@ -1,14 +1,8 @@
 {
   "//": [
-    "Exemplo do tfvars privado de prod, com a conta placeholder 111122223333. Origem: docs/runbooks/opentofu-prod-inputs.md.",
-    "shared_outputs.github.host_deploy_role_arn é um ARN neutro não usado por recurso nem saída; o campo sai no R4."
+    "Exemplo do tfvars privado de prod, com a conta placeholder 111122223333. Origem: docs/runbooks/opentofu-prod-inputs.md."
   ],
-  "canary_release_id": "0123456789abcdef0123456789abcdef",
-  "canary_storage_enabled": true,
-  "canary_trusted_principal_arn": "arn:aws:iam::111122223333:role/cnesdata-prod-application",
   "demo_seed": null,
-  "ecr_promotion": null,
-  "mode_canary": null,
   "processor_active_unit_task_definition_arn": null,
   "processor_retained_unit_task_definition_arns": [],
   "processor_unit_routing": "release",
@@ -30,7 +24,6 @@
       "policy_arn": "arn:aws:iam::111122223333:policy/cnesdata-budget-freeze"
     },
     "github": {
-      "host_deploy_role_arn": "arn:aws:iam::111122223333:role/cnesdata-prod-unused",
       "infrastructure_deploy_role_arn": "arn:aws:iam::111122223333:role/cnesdata-prod-deploy",
       "infrastructure_plan_role_arn": "arn:aws:iam::111122223333:role/cnesdata-prod-plan"
     },
@@ -53,6 +46,5 @@
       "state_bucket_arn": "arn:aws:s3:::personal-infra-live-state-111122223333-us-east-2",
       "state_bucket_name": "personal-infra-live-state-111122223333-us-east-2"
     }
-  },
-  "static_promotion": null
+  }
 }

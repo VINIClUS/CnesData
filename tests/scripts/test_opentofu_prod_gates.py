@@ -17,7 +17,7 @@ NEXT = "sha256:" + "b" * 64
 MODES = ("unit", "recovery", "audit")
 TASK = 'module.processing.aws_ecs_task_definition.processor["{}"]'
 MACHINE = "module.processing.aws_sfn_state_machine.processor[0]"
-VERIFIER = "module.processing.aws_iam_role_policy.canary_verifier_run_task[0]"
+RUNTIME_POLICY = 'module.runtime_iam.aws_iam_role_policy.runtime["audit"]'
 STEP_POLICY = "module.processing.aws_iam_role_policy.step_functions_ecs[0]"
 CONFIG = {"AWS_REGION": "us-east-2", "PROFILE": "aws"}
 
@@ -108,7 +108,7 @@ def _plan(changes: list[Node], config: Node | None = None) -> Node:
 def _release_plan() -> list[Node]:
     return [
         *[_replace(mode) for mode in MODES],
-        _update(MACHINE, "definition"), _noop(VERIFIER), _noop("aws_s3_bucket.x"),
+        _update(MACHINE, "definition"), _noop(RUNTIME_POLICY), _noop("aws_s3_bucket.x"),
     ]
 
 
@@ -148,7 +148,7 @@ def test_gate_b_aceita_release_que_so_troca_digest_e_rotas() -> None:
 
 
 @pytest.mark.parametrize("address", [
-    VERIFIER, STEP_POLICY, 'module.runtime_iam.aws_iam_role_policy.canary_task[0]',
+    RUNTIME_POLICY, STEP_POLICY, "module.runtime_iam.aws_iam_role_policy.api[0]",
 ])
 def test_gate_b_recusa_qualquer_mudanca_de_iam_na_release(address: str) -> None:
     plan = _plan([*_release_plan(), _update(address, "policy")])
