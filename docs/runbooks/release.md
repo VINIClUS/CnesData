@@ -48,7 +48,9 @@ Disparado por polling a cada push no `develop`. Uma release por git tree
 2. `central_api` (target `production`) e `data_processor` com `buildctl`, `attest:sbom` e
    `attest:provenance=mode=max`, `OS_PATCH_LEVEL=<data>-jenkins-<build>`. Push por digest; a
    tag `tree-<tree>` é só transporte.
-3. Dashboard: `buildctl --opt target=dist` em `apps/web_dashboard/Dockerfile`. O stage `dist`
+3. Dashboard: `buildctl --opt target=dist-build` só para o cache, depois `buildctl --opt
+   target=dist` em `apps/web_dashboard/Dockerfile`, para o vite não rodar junto com o pull da
+   imagem playwright no buildkitd de 1 GiB. O stage `dist`
    copia do `dist-test`, que roda `tests/deploy/test_dashboard_dist.py -k test_dist_` sobre o
    build de produção. Sem teste verde não há dist. O `dist.tar` vira o artefato OCI
    `dashboard-dist:tree-<tree>`.
