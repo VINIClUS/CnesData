@@ -199,9 +199,8 @@ CALL_ACTIONS = {
     "s3.head_object": (("s3:GetObject", "object"), ("s3:ListBucket", "bucket")),
     "s3.get_object": (("s3:GetObject", "object"),),
     "s3.put_object": (("s3:PutObject", "object"),),
-    # Rollback copies a pinned VersionId passed inside CopySource.
-    "s3.copy_object": (("s3:GetObject", "object"), ("s3:GetObjectVersion", "object"),
-                       ("s3:PutObject", "object")),
+    "s3.copy_object@version": (("s3:GetObject", "object"), ("s3:GetObjectVersion", "object"),
+                               ("s3:PutObject", "object")),
     "cloudfront.create_invalidation": (("cloudfront:CreateInvalidation", "distribution"),),
     "ecs.describe_task_definition": (("ecs:DescribeTaskDefinition", "task_definition"),),
 }
