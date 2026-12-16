@@ -41,7 +41,10 @@ RUN bun run codegen && bun run build && bun run bundle:check
 FROM source AS dist-build
 ENV VITE_RUNTIME_POLICY=production \
     VITE_API_BASE_URL=https://api.cnesdata.com.br/api/v1
-RUN bun run codegen && bun run build --minify false
+# Jenkins buildkitd is capped at 1 GiB: tsc -b under bun peaks ~1.2 GiB, so the typecheck stays
+# in the PR workflow and the builder stage; the JSC/mimalloc knobs cut vite's peak ~130 MiB.
+RUN bun run codegen && BUN_JSC_forceRAMSize=402653184 MIMALLOC_PURGE_DELAY=0 \
+    bunx --no-install vite build --minify false
 
 FROM mcr.microsoft.com/playwright:v1.59.1-noble@sha256:b0ab6f3cb99aa7803adbc14d9027ec1785fc6e433b97e134e0f8fe61683b6b53 AS dist-test
 COPY --from=ghcr.io/astral-sh/uv:0.9.26@sha256:9a23023be68b2ed09750ae636228e903a54a05ea56ed03a934d00fe9fbeded4b /uv /usr/local/bin/uv
