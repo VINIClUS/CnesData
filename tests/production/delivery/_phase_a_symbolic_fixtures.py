@@ -35,7 +35,7 @@ def _symbolic_configuration(kind, role, policy):
         ["local.canary.table_arn", "local.canary"]
         if kind == "seeder"
         else [
-            "local.canary_audit_task_definition_arn",
+            "local.canary_audit_family",
             "local.canary_task_arn_pattern",
             "aws_ecs_cluster.processor.arn",
             "aws_ecs_cluster.processor",
@@ -168,7 +168,7 @@ def symbolic_phase_a(kind="seeder"):
     witness = {
         "address": policy,
         "references": sorted(refs),
-        "producers": sorted([role, identity]),
+        "producers": sorted([role, identity] if kind == "seeder" else [role]),
         "before_policy_sha256": None,
     }
     plan, approved = _symbolic_envelopes(configuration, fields, inputs, witness)

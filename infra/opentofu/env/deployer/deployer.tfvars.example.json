@@ -1,0 +1,15 @@
+{
+  "//": "Exemplo do tfvars privado do deployer, com a conta placeholder 111122223333. Origem: docs/runbooks/opentofu-prod-inputs.md.",
+  "state": {
+    "bucket_name": "personal-infra-live-state-111122223333-us-east-2",
+    "kms_key_arn": "arn:aws:kms:us-east-2:111122223333:key/00000000-0000-4000-8000-000000000002"
+  },
+  "static_web": {
+    "bucket_name": "cnesdata-prod-static-web",
+    "distribution_id": "EEXAMPLE000000",
+    "origin_access_control_id": "EEXAMPLEOAC000",
+    "certificate_arn": "arn:aws:acm:us-east-1:111122223333:certificate/00000000-0000-4000-8000-000000000006"
+  },
+  "trust_anchor_arn": "arn:aws:rolesanywhere:us-east-2:111122223333:trust-anchor/00000000-0000-4000-8000-000000000005",
+  "cognito_user_pool_arn": "arn:aws:cognito-idp:us-east-2:111122223333:userpool/us-east-2_Example00"
+}

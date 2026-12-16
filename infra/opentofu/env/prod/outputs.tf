@@ -192,3 +192,29 @@ output "cognito_logout_url" {
   description = "Absolute logout endpoint of the hosted UI."
   value       = module.cognito.logout_url
 }
+
+locals {
+  container_only_environment = ["BILLING_MODE", "TMPDIR", "PYTHONDONTWRITEBYTECODE"]
+}
+
+output "api_runtime_config" {
+  description = "Non-secret API config.json: processor runtime settings plus OIDC."
+  value = merge(
+    {
+      for name, value in module.processing.runtime_environment : name => value
+      if !contains(local.container_only_environment, name)
+    },
+    {
+      AUTH_MODE                   = "oidc"
+      AWS_SERVING_URL_TTL_SECONDS = "300"
+      OIDC_AUDIENCE               = module.cognito.audience
+      OIDC_DOMAIN                 = module.cognito.domain
+      OIDC_ISSUER                 = module.cognito.issuer
+    },
+  )
+}
+
+output "dashboard_bucket_name" {
+  description = "Static web bucket that receives the dashboard dist."
+  value       = module.static_web.bucket_name
+}

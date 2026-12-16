@@ -65,7 +65,7 @@ Prefixo comum dos arquivos: `tests/production/infra/`.
 - `test_run_task_so_nas_revisoes_exatas`: os três `test_run_task_*` de
   `test_processor_revision_contract.py` e
   `test_step_functions_iam_asl.py`, teste
-  `test_run_task_acompanha_candidata_e_retained_na_sequencia_stateful`.
+  `test_run_task_autoriza_a_familia_unit_sem_mudar_na_sequencia_stateful` (família desde o #691).
 - `test_pass_role_exato_com_passed_to_service`:
   `test_step_functions_iam.py`, teste
   `test_role_step_functions_tem_trust_e_grants_common_exatos_no_bootstrap`.
