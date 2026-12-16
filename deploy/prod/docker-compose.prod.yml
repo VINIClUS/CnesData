@@ -3,7 +3,7 @@
 # deploy/dev/. Only `caddy` is exposed on 80/443; it also proxies
 # dev.cnesdata.com.br via the shared cnesdata_edge network.
 #
-# Images are pulled from GHCR (built by .github/workflows/deploy-main.yml),
+# Images are pulled from GHCR (built by the retired deploy-main workflow),
 # never built on the VPS. IMAGE_TAG is written by deploy.sh before each run.
 
 name: cnesdata

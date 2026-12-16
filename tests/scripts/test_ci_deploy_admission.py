@@ -38,90 +38,11 @@ EXPECTED_PROVENANCE = {
 
 
 @dataclass(frozen=True)
-class WorkflowSnapshot:
-    name: str
-    gate_if: str
-    build_if: str
-    deploy_if: str
-    deploy_needs: tuple[str, ...]
-    build_needs: tuple[str, ...]
-    concurrency_group: str
-
-
-@dataclass(frozen=True)
-class AdmissionCase:
-    event: str
-    tag: str
-    gate: str
-    build: str
-    cancelled: bool
-    expected: bool
-
-
-@dataclass(frozen=True)
-class GateCase:
-    workflow: str
-    event: str
-    tag: str
-    expected: bool
-
-
-@dataclass(frozen=True)
 class GroupCase:
     workflow: str
     caller: str
     ref: str
 
-
-ADMISSION_CASES = (
-    AdmissionCase("push", "", "success", "success", False, True),
-    AdmissionCase("push", "", "failure", "success", False, False),
-    AdmissionCase("push", "", "cancelled", "success", False, False),
-    AdmissionCase("push", "", "skipped", "success", False, False),
-    AdmissionCase("push", "", "failure", "skipped", False, False),
-    AdmissionCase("push", "", "success", "failure", False, False),
-    AdmissionCase("push", "", "success", "cancelled", False, False),
-    AdmissionCase("push", "", "success", "skipped", False, False),
-    AdmissionCase("push", "", "success", "success", True, False),
-    AdmissionCase("workflow_dispatch", "", "success", "success", False, True),
-    AdmissionCase("workflow_dispatch", "", "skipped", "skipped", False, False),
-    AdmissionCase("workflow_dispatch", "", "failure", "skipped", False, False),
-    AdmissionCase("workflow_dispatch", "", "cancelled", "success", False, False),
-    AdmissionCase("workflow_dispatch", "", "success", "failure", False, False),
-    AdmissionCase("workflow_dispatch", "", "success", "success", True, False),
-    AdmissionCase(
-        "workflow_dispatch", "redeploy-abc1234", "skipped", "skipped", False, True
-    ),
-    AdmissionCase(
-        "workflow_dispatch", "redeploy-abc1234", "failure", "skipped", False, False
-    ),
-    AdmissionCase(
-        "workflow_dispatch", "redeploy-abc1234", "cancelled", "skipped", False, False
-    ),
-    AdmissionCase(
-        "workflow_dispatch", "redeploy-abc1234", "skipped", "success", False, False
-    ),
-    AdmissionCase(
-        "workflow_dispatch", "redeploy-abc1234", "success", "skipped", False, False
-    ),
-    AdmissionCase(
-        "workflow_dispatch", "redeploy-abc1234", "success", "success", False, False
-    ),
-    AdmissionCase(
-        "workflow_dispatch", "redeploy-abc1234", "skipped", "skipped", True, False
-    ),
-)
-
-GATE_CASES = (
-    GateCase("deploy-main.yml", "workflow_dispatch", "", True),
-    GateCase("deploy-main.yml", "workflow_dispatch", "main-abc1234", False),
-)
-
-WORKFLOW_ADMISSION_CASES = tuple(
-    ("deploy-main.yml", case)
-    for case in ADMISSION_CASES
-    if case.event == "workflow_dispatch"
-)
 
 GROUP_CASES = (
     GroupCase("ci.yml", "CI", "refs/heads/develop"),
@@ -129,25 +50,9 @@ GROUP_CASES = (
     GroupCase("ci.yml", "Deploy develop", "refs/heads/develop"),
     GroupCase("ci.yml", "Deploy main", "refs/heads/main"),
     GroupCase("ci.yml", "CI", "refs/heads/main"),
-    GroupCase("deploy-main.yml", "Deploy main", "refs/heads/main"),
     # workflow_call caller differs only by case; Actions compares groups case-insensitively.
     GroupCase("ci.yml", "deploy DEVELOP", "refs/heads/develop"),
 )
-
-def _as_needs(value: Any, path: str) -> tuple[str, ...]:
-    if isinstance(value, list):
-        return tuple(str(item) for item in value)
-    if isinstance(value, str):
-        return (value,)
-    raise AssertionError(f"{path} must be a string or list")
-
-
-def _condition(jobs: dict[str, Any], job: str, path: str) -> str:
-    value = jobs.get(job, {}).get("if")
-    if not isinstance(value, str):
-        raise AssertionError(f"{path} must be a string")
-    return value
-
 
 def _load_yaml(path: Path) -> dict[str, Any]:
     document = yaml.load(
@@ -158,45 +63,11 @@ def _load_yaml(path: Path) -> dict[str, Any]:
     return document
 
 
-def load_workflow(path: Path) -> WorkflowSnapshot:
-    document = _load_yaml(path)
-    jobs = document.get("jobs")
-    if not isinstance(jobs, dict):
-        raise AssertionError(f"{path}: jobs must be a mapping")
-    deploy = jobs.get("deploy")
-    build = jobs.get("build")
-    if not isinstance(deploy, dict) or not isinstance(build, dict):
-        raise AssertionError(f"{path}: deploy/build jobs are required")
-    concurrency = document.get("concurrency")
-    if not isinstance(concurrency, dict) or not isinstance(concurrency.get("group"), str):
-        raise AssertionError(f"{path}: concurrency.group is required")
-    return WorkflowSnapshot(
-        name=path.name,
-        gate_if=_condition(jobs, "gate", f"{path}:jobs.gate.if"),
-        build_if=_condition(jobs, "build", f"{path}:jobs.build.if"),
-        deploy_if=_condition(jobs, "deploy", f"{path}:jobs.deploy.if"),
-        deploy_needs=_as_needs(deploy.get("needs"), f"{path}:jobs.deploy.needs"),
-        build_needs=_as_needs(build.get("needs"), f"{path}:jobs.build.needs"),
-        concurrency_group=concurrency["group"],
-    )
-
-
 def load_concurrency_group(path: Path) -> str:
     concurrency = _load_yaml(path).get("concurrency")
     if not isinstance(concurrency, dict) or not isinstance(concurrency.get("group"), str):
         raise AssertionError(f"{path}: concurrency.group is required")
     return concurrency["group"]
-
-
-def _context(case: AdmissionCase) -> dict[str, object]:
-    return {
-        "github": {"event_name": case.event},
-        "inputs": {"tag": case.tag},
-        "needs": {
-            "gate": {"result": case.gate},
-            "build": {"result": case.build},
-        },
-    }
 
 
 def _group_context(case: GroupCase) -> dict[str, object]:
@@ -392,59 +263,12 @@ def test_oraculo_rejeita_license_com_whitespace_extra(tmp_path: Path) -> None:
     assert not _license_bytes_match(FIXTURE_PATH, altered)
 
 
-def test_carrega_condicoes_reais_e_prova_needs_separado() -> None:
-    snapshots = {
-        name: load_workflow(WORKFLOW_ROOT / name)
-        for name in ("deploy-main.yml",)
-    }
-    for snapshot in snapshots.values():
-        assert "gate" in snapshot.build_needs
-        assert {"gate", "build"}.issubset(snapshot.deploy_needs)
-
-
-@pytest.mark.parametrize("case", GATE_CASES)
-def test_gate_e_build_carregam_if_real(
-    case: GateCase, oracle_package: tuple[Path, Path, str]
-) -> None:
-    snapshot = load_workflow(WORKFLOW_ROOT / case.workflow)
-    context = {"github": {"event_name": case.event}, "inputs": {"tag": case.tag}}
-    requests = [
-        {"mode": "expression", "source": snapshot.gate_if, "context": context, "cancelled": False},
-        {"mode": "expression", "source": snapshot.build_if, "context": context, "cancelled": False},
-    ]
-    assert run_oracle(oracle_package, requests) == [case.expected, case.expected]
-
-
-@pytest.mark.parametrize(("workflow", "case"), WORKFLOW_ADMISSION_CASES)
-def test_admissao_avalia_if_real(
-    workflow: str, case: AdmissionCase, oracle_package: tuple[Path, Path, str]
-) -> None:
-    snapshot = load_workflow(WORKFLOW_ROOT / workflow)
-    result = run_oracle(
-        oracle_package,
-        [
-            {
-                "mode": "expression",
-                "source": snapshot.deploy_if,
-                "context": _context(case),
-                "cancelled": case.cancelled,
-            }
-        ],
-    )[0]
-    assert result is case.expected
-
-
 def test_concurrency_compara_grupos_resolvidos_casefold(
     oracle_package: tuple[Path, Path, str],
 ) -> None:
     groups = []
     for case in GROUP_CASES:
-        source = WORKFLOW_ROOT / case.workflow
-        group_source = (
-            load_concurrency_group(source)
-            if case.workflow == "ci.yml"
-            else load_workflow(source).concurrency_group
-        )
+        group_source = load_concurrency_group(WORKFLOW_ROOT / case.workflow)
         group = run_oracle(
             oracle_package,
             [
@@ -461,7 +285,5 @@ def test_concurrency_compara_grupos_resolvidos_casefold(
     assert groups[0][1].casefold() != groups[2][1].casefold()
     assert groups[2][1].casefold() != groups[3][1].casefold()
     assert groups[0][1].casefold() != groups[4][1].casefold()
-    assert groups[2][1].casefold() != groups[5][1].casefold()
-    assert groups[3][1].casefold() != groups[5][1].casefold()
-    assert groups[2][1] != groups[6][1]
-    assert groups[2][1].casefold() == groups[6][1].casefold()
+    assert groups[2][1] != groups[5][1]
+    assert groups[2][1].casefold() == groups[5][1].casefold()

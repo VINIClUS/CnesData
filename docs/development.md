@@ -225,5 +225,3 @@ Actionlint local/CI (Linux amd64): **1.7.7**, archive
 `023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757`.
 Download from `https://github.com/rhysd/actionlint/releases/download/v1.7.7/`,
 verify with `sha256sum -c` before extraction and add the binary to `PATH`.
-The inline installer in `.github/workflows/verify-production.yml` is the CI equivalent.
-`CI=true` fails delivery tool checks when actionlint is absent.

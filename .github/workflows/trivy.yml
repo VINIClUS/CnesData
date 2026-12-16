@@ -72,6 +72,26 @@ jobs:
           sarif_file: 'trivy-config.sarif'
           category: 'trivy-config'
 
+  secret-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Trivy fs scan (secrets)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'secret'
+          version: 'v0.74.0'
+          format: 'table'
+          exit-code: '1'
+          skip-dirs: '.git,.worktrees,.venv,node_modules,.superpowers'
+
   image:
     runs-on: ubuntu-latest
     strategy:

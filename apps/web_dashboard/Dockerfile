@@ -36,8 +36,8 @@ ENV VITE_OIDC_DOMAIN=$VITE_OIDC_DOMAIN
 RUN bun run codegen && bun run build && bun run bundle:check
 
 # ---------- Production static release (buildctl --opt target=dist) ----------
-# Same VITE_* as the verify-production dashboard job; unminified because the dist
-# oracle in tests/deploy/test_dashboard_dist.py inspects the compiled API client.
+# Production VITE_* values; unminified because the dist oracle in
+# tests/deploy/test_dashboard_dist.py inspects the compiled API client.
 FROM source AS dist-build
 ENV VITE_RUNTIME_POLICY=production \
     VITE_API_BASE_URL=https://api.cnesdata.com.br/api/v1
