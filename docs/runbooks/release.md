@@ -1,8 +1,10 @@
 # Release: build por tree e promoção para produção (Jenkins)
 
-Fluxo novo de entrega. Até o R1, os workflows `verify-production.yml` e
-`promote-production.yml` continuam no repositório como legado; o CD de prod passa a ser este
-fluxo a partir do cutover (Fase 4 do #691).
+CD de produção do CnesData. A primeira promoção por este fluxo foi em 2026-12-16
+(`prod/2026-12-16.1`); o ensaio de rollback (N+1, N, N+1) rodou no mesmo dia. Rollback em
+[rollback.md](rollback.md). Arquitetura em `docs/architecture.md#deploy-target`.
+
+Ordem de uma entrega: build no `develop`, release por tree para o `main`, promote no `main`.
 
 | Job | Branch | Arquivo | Agente | Credenciais |
 |---|---|---|---|---|
@@ -67,9 +69,32 @@ Reproduzir o dist localmente:
 docker buildx build --target dist -f apps/web_dashboard/Dockerfile -o type=local,dest=/tmp/dist .
 ```
 
+## Release por tree para o `main`
+
+O `main` recebe exatamente a tree que o build publicou. O commit do release tem a tree do
+`develop` e o `main` como pai, então o squash não muda a tree:
+
+```bash
+git fetch origin
+TREE="$(git rev-parse 'origin/develop^{tree}')"
+C="$(git commit-tree "$TREE" -p origin/main -m "release: develop <sha curto> para main")"
+git push origin "$C:refs/heads/release/<AAAA-MM-DD>"
+gh pr create --base main --head release/<AAAA-MM-DD> --title "release: develop <sha curto> para main"
+gh pr merge <pr> --squash --match-head-commit "$C"
+```
+
+Antes do merge:
+- `release:tree-<TREE>` existe no GHCR (build verde do `develop` nessa tree);
+- `origin/main` ainda é o pai de `C`, e não há outro PR aberto contra o `main`;
+- os checks obrigatórios estão verdes em `C`.
+
+O corpo do PR cita a tree, o commit do `develop` e o build do Jenkins que publicou o
+artefato. Use `Refs`, nunca palavra de fechamento: o merge no `main` não fecha issue.
+
 ## Promoção (`main`)
 
-Disparada por polling no `main` depois do merge do release PR, ou à mão com parâmetros.
+Disparada por polling no `main` depois do merge do release PR, ou à mão com parâmetros. Se um
+build falhar antes do checkout, o polling para de ver o SCM: dispare o próximo à mão.
 
 1. **Plan** (agente, só leitura AWS, a credencial `prod-tfvars`, o tfvars real e privado, e
    `ghcr-push` só no `resolve`):
@@ -130,15 +155,14 @@ Disparada por polling no `main` depois do merge do release PR, ou à mão com pa
      `dashboard_rollback=` ou o fim do `ssh ... rollback`. Nesse caso, rode à mão
      `ssh deploy-cnesdata@host rollback` e restaure o dashboard com
      `deploy/ci/promote.sh rollback-dashboard` no workspace do build, com as credenciais AWS.
+   - O `catch` não desfaz o `apply`: depois de uma falha a partir dele, o processor e a state
+     machine podem ficar na release nova com a API na anterior. Ver
+     [rollback.md](rollback.md#falha-no-meio-da-promoção).
 
 ## Rollback
 
-Rode `promote` com `RELEASE_TREE=prod/<AAAA-MM-DD>.<n>` (ou a tree de 40 hex). O job usa o
-código atual do `main` e os digests da release antiga, com o mesmo plano, guarda e
-aprovação. O dashboard volta pela republicação do dist antigo: os assets já existem e só os
-entrypoints são reescritos. A tag nova aponta para o commit que produziu a tree antiga.
-
-Rollback só da API, sem passar pelo Jenkins: `ssh deploy-cnesdata@host rollback`.
+Ver [rollback.md](rollback.md): promote com `RELEASE_TREE`, rollback só da API e do dashboard,
+e o que cada caminho não volta.
 
 ## Falhas comuns
 

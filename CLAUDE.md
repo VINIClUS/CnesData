@@ -29,9 +29,10 @@ Monorepo uv workspace. 3 shared packages + 6 apps (one tombstone).
 - **Data flow:** `[Edge: FB/SIHD/BPA/SIA] → dump_agent_go → raw Parquet →
   central_api (raw jobs) → data_processor (normalize → reconcile → materialize)
   → serving documents → dashboard`. External audit — out of scope.
-- **Deploy target:** não é Kubernetes. AWS (alvo, EPIC #94), API na VPS via
-  Compose; dev da VPS aposentado em 2026-12-06, prod da VPS na imagem legada até
-  o delivery #473 — ver `docs/architecture.md#deploy-target`. Edge agents on-prem.
+- **Deploy target:** não é Kubernetes. AWS (EPIC #94) e API na VPS em Compose
+  blue/green. CD no Jenkins: build por tree no `develop`, release por tree no `main`,
+  promote com aprovação; rollback = promote com `RELEASE_TREE` — ver
+  `docs/architecture.md#deploy-target`. Edge agents on-prem.
   No local full-stack bring-up (`docs/development.md`).
 </project_architecture>
 
@@ -185,9 +186,8 @@ FIREBIRD_DLL, etc): ver `apps/<app>/CLAUDE.md`.
   Violações aplicam label `needs-*-review` (informativo — nenhuma regra de
   ruleset bloqueia merge por causa dele; ver `docs/architecture.md`).
 - Per-app coverage/test gates (ex.: Go coverage 65%): ver `apps/<app>/CLAUDE.md`.
-- Self-hosted runners (`deploy-prod`, homelab Proxmox) only run jobs
-  triggered by `push`/`workflow_dispatch` on `develop`/`main`. Never add a
-  `self-hosted` `runs-on:` to a job reachable from `pull_request` — untrusted
-  PR code must stay on GitHub-hosted runners with no SSH/deploy credential.
+- Nenhum runner self-hosted: todo job do GitHub Actions roda em runner
+  hospedado, sem credencial de SSH ou de deploy; nunca use `runs-on: self-hosted`.
+  Build, promote e release do edge agent ficam no Jenkins.
 
 > Para comandos RTK (Rust Token Killer), ver `~/.claude/CLAUDE.md` global.

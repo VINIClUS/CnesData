@@ -1,3 +1,8 @@
+# LEGACY, not synced with the VPS. The live host diverges from this file (it has the
+# `cnesdata` network, the `caddy.d` bind and `oom_score_adj`), and the API is no longer
+# deployed from here: the Jenkins promote ships deploy/api/compose.yaml in a signed bundle
+# (docs/runbooks/release.md). Never apply this file to the host. It leaves in Fase 6 of #691.
+#
 # Production stack for the `main` branch, on the Hostinger VPS
 # (103.199.184.166), sharing the host with the `develop` staging stack in
 # deploy/dev/. Only `caddy` is exposed on 80/443; it also proxies

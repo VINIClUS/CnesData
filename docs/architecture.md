@@ -24,7 +24,7 @@ O runtime tem exatamente um perfil (`cnes_domain.profiles`); o perfil `local`
 Não há banco relacional, migrations, storage legado de objetos, BigQuery nem
 Keycloak no código, no CI ou no compose desde o MIG-014 (#280). O `apps/cnes_db_migrator` é lápide: a
 imagem no-op existe só porque o contexto obrigatório `image (cnes_db_migrator)`
-está no ruleset, em `release/**` e na governança do delivery.
+está no ruleset.
 
 ## Data flow
 
@@ -149,18 +149,44 @@ dependência sync roda no threadpool e o `ContextVar` não chega ao endpoint.
 
 Não é Kubernetes.
 
-- **AWS (alvo, EPIC #94):** S3 + CloudFront (frontend), Step Functions
-  Standard + ECS Fargate (processamento), DynamoDB (control plane), S3 (raw e
-  serving) e Cognito (OIDC). A API roda na VPS (Docker Compose,
-  `deploy/compose.production.yaml`) com credencial Roles Anywhere publicada
-  pelo host. A promoção é o plano delivery (`tools/cnesdata_delivery`); a
-  evidência do runtime fica em `docs/production-readiness.md`.
+- **AWS (EPIC #94):** S3 + CloudFront (frontend), Step Functions Standard +
+  ECS Fargate (processamento), DynamoDB (control plane), S3 (raw e serving) e
+  Cognito (OIDC). Infra em `infra/opentofu/env/prod`, com uma única entrada
+  por release (`image_digest` do `data_processor`).
+- **API:** roda na VPS em Docker Compose, em blue/green, com credencial Roles
+  Anywhere. O compose vem de `deploy/api/compose.yaml`, dentro do bundle
+  assinado da promoção.
 - **Stack dev da VPS:** aposentado em 2026-12-06. Os hostnames `dev.*`,
   `api.dev.*` e `storage.dev.*` respondem 410.
-- **Prod da VPS:** ainda roda a imagem legada congelada `main-bd6b730e` até o
-  delivery #473 trocar a API. O passo final está no checklist do #280. Não
-  despachar `deploy-main.yml` depois que o cutover chegar ao `main` (ver
-  `docs/runbooks/deploy-main.md`).
+
+O CD é Jenkins. Os passos ficam em `deploy/ci/*.sh` e nos módulos Python de
+`deploy/`; os Jenkinsfiles só ordenam. Desde 2026-12-16 a produção é promovida
+por este fluxo (primeira tag `prod/2026-12-16.1`).
+
+1. **Build (`develop`, `Jenkinsfile`):** uma release por git tree. Imagens de
+   `central_api` e `data_processor`, dist do dashboard testado e Trivy por
+   digest; por último, o artefato `release:tree-<tree>` no GHCR, com o
+   `release.json` dos três digests. Esse push é o ponto de commit do
+   build-once; tree já publicada não é reconstruída.
+2. **Release para o `main`:** PR com um commit que tem a tree do `develop` e
+   o `main` como pai. O `main` nunca constrói: a promoção resolve
+   `release:tree-<tree do HEAD>`.
+3. **Promote (`main`, `Jenkinsfile.promote`):** `tofu plan` com
+   `image_digest` e guarda do plano, `input` de aprovação, cópia do processor
+   para o ECR, `tofu apply` do plano salvo, publicação do dashboard no S3 e
+   invalidação do CloudFront, bundle `promotion:<id>` (release, compose e
+   config da API) assinado com cosign e `deploy` por SSH num forced command do
+   host, que troca a cor da API (blue/green). Depois, smoke da API e do
+   release e tag `prod/AAAA-MM-DD.N` no commit implantado. Falha depois do
+   `apply` volta a API e o dashboard; o `apply` não é desfeito.
+4. **Rollback:** o mesmo promote com `RELEASE_TREE=prod/AAAA-MM-DD.N` (ou a
+   tree de 40 hex): digests da release antiga com o código atual do `main`.
+
+Runbooks: `docs/runbooks/release.md` e `docs/runbooks/rollback.md`.
+
+`deploy/prod/` é o compose legado da VPS (Postgres, Keycloak e a API antiga).
+Não é sincronizado com o host e sai na Fase 6 do #691, com o passo final do
+#280. Não despachar `deploy-main.yml` (ver `docs/runbooks/deploy-main.md`).
 
 Edge (on-prem): `dump_agent_go` como Windows Service (municípios) ou systemd
 (servidores Linux).
@@ -168,8 +194,8 @@ Edge (on-prem): `dump_agent_go` como Windows Service (municípios) ou systemd
 Distribuição do binário do edge agent é independente do perfil de runtime: GitHub
 Releases é o registro canônico de versões (tag `dumpagent-go-v*`, notas, checksums) e
 Cloudflare R2 (`releases.cnesdata.com.br`, leitura pública) é a camada primária
-de download, com o GitHub Release como fallback. Workflow
-`.github/workflows/dump-agent-go-release.yml`; contrato do manifesto de update em
+de download, com o GitHub Release como fallback. Job Jenkins
+`cnesdata-edge/dumpagent` (`Jenkinsfile.dumpagent`); contrato do manifesto de update em
 `docs/contracts/dumpagent-update-manifest.schema.json`; corte de release, canais
 (`stable`/`rc`) e rollback em `docs/runbooks/dumpagent-release.md`. O cliente de update
 check / self-update no agente ainda não existe — hoje a instalação/atualização é manual
@@ -207,7 +233,8 @@ Não há profile de stack completa. Os profiles de teste AWS (`aws-test`,
 - Páginas de produto lidas do serving (`/api/v1/dashboard/serving/*`).
 - Dark mode 3-state; orçamento de bundle por chunk gated em CI.
 
-Build estático servido atrás do Caddy na VPS ou por S3 + CloudFront no alvo AWS.
+Build estático publicado no S3 atrás do CloudFront pelo promote
+(`docs/runbooks/release.md`).
 
 ## Governance — Quality Gates
 
@@ -293,23 +320,21 @@ mecanismo para suprimir achados fora desses dois arquivos versionados.
 
 ### Trivy image scans — OS patch cache busting
 
-`trivy.yml`, `deploy-main.yml` and `verify-production.yml` build the app
-images with `cache-from/cache-to: type=gha,scope=<app>`. Because Docker keys a
-`RUN` layer on its command string, the `apt-get upgrade`/`apk upgrade` layer in
-each runtime `Dockerfile` would cache-hit forever and freeze at whatever OS
-packages were available on first build. All three workflows pass a
-`OS_PATCH_LEVEL` build-arg (`date -u +%Y-%m-%d`) into that layer's `RUN`, which
-busts just that layer once per day — the expensive builder stages (`uv build`,
-`bun run build`) stay cached. Same-day builds across workflows produce
-byte-identical runtime layers, so the image Trivy scans matches what gets
-pushed to GHCR.
+`trivy.yml` builds the app images with
+`cache-from/cache-to: type=gha,scope=<app>`. Because Docker keys a `RUN` layer
+on its command string, the `apt-get upgrade`/`apk upgrade` layer in each
+runtime `Dockerfile` would cache-hit forever and freeze at whatever OS packages
+were available on first build. The workflow passes an `OS_PATCH_LEVEL`
+build-arg (`date -u +%Y-%m-%d`) into that layer's `RUN`, which busts just that
+layer once per day — the expensive builder stages (`uv build`,
+`bun run build`) stay cached. The Jenkins build passes
+`OS_PATCH_LEVEL=<date>-jenkins-<build>` and scans the pushed image by digest
+itself (`deploy/ci/build.sh scan`), so the scanned image is the released one.
 
 ### Self-hosted runners
 
-`deploy-main.yml` runs its `deploy` job on the self-hosted runner
-`runner-cnes-prod` (homelab Proxmox, labels `cnesdata` + `deploy-prod`), which
-holds the SSH key to the Hostinger VPS. It triggers only on
-`workflow_dispatch` for `main` — never `pull_request` — so untrusted PR code
-never reaches a self-hosted runner or the deploy credential. The dev runner
-left with the dev stack (2026-12-06). All other jobs (CI, quality gates,
-Sonar, Trivy) stay on GitHub-hosted `ubuntu-latest`/`windows-latest`.
+None. The self-hosted runners were retired on 2026-12-14; every GitHub
+Actions job (CI, quality gates, Sonar, Trivy) runs on GitHub-hosted
+`ubuntu-latest`/`windows-latest`. Image build, production promotion and the
+edge agent release run in Jenkins, outside GitHub Actions, only from
+`develop` and `main`.
