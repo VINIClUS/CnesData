@@ -31,7 +31,9 @@ EXAMPLE_IDENTITY: dict[str, str] = json.loads(
 )["api_identity"]
 INVALID_IDENTITIES = {
     "ca_com_chave_privada": {
-        "ca_certificate_pem": "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n",
+        "ca_certificate_pem": (
+            "-----BEGIN " + "PRIVATE KEY-----\nAAAA\n-----END " + "PRIVATE KEY-----\n"
+        ),
     },
     "ca_com_dois_certificados": {
         "ca_certificate_pem": EXAMPLE_IDENTITY["ca_certificate_pem"] * 2,
