@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.deploy._ci_fakes import GHCR_STEPS
+
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "Jenkinsfile"
 PROMOTE = ROOT / "Jenkinsfile.promote"
@@ -34,6 +36,8 @@ PRODUCTION = "lock(resource: 'cnesdata-production')"
 _SH_CALL = re.compile(r"(?<![\w.])sh[ (]")
 CACHES = ("GOMODCACHE", "GOCACHE", "GOLANGCI_LINT_CACHE", "UV_CACHE_DIR", "TRIVY_CACHE_DIR")
 _HOME_SCRIPT = re.compile(r"return '''(.*?)''' \+ script", re.DOTALL)
+DOCKER_CONFIG = 'DOCKER_CONFIG = "${WORKSPACE}@tmp/docker-config"'
+CLEANUP = "script { runSh('rm -rf \"$DOCKER_CONFIG\"') }"
 
 
 def _text(path: Path) -> str:
@@ -97,14 +101,65 @@ def test_promote_usa_so_credenciais_da_pasta_prod() -> None:
     }
 
 
-def test_promote_so_libera_credencial_fora_da_leitura_aws_depois_do_input() -> None:
+def _bindings(text: str, position: int) -> str:
+    headers = []
+    for match in re.finditer(re.escape("withCredentials("), text):
+        opening = text.index("{", match.start())
+        if opening < position < opening + len(_block(text, match.start())):
+            headers.append(text[match.start():opening])
+    return "".join(headers)
+
+
+def _stage(text: str, position: int) -> str:
+    for match in re.finditer(r"stage\('[A-Za-z]+'\)", text):
+        start = text.index("{", match.start())
+        body = _block(text, match.start())
+        if start < position < start + len(body):
+            return body
+    raise AssertionError(f"stage=missing position={position}")
+
+
+def test_antes_do_input_so_o_resolve_le_o_ghcr_e_o_plan_le_aws_e_tfvars() -> None:
     text = _text(PROMOTE)
     approval = text.index("input message:")
-    for credential in ("ghcr-push", "cosign-key", "deploy-ssh", "github-cnesdata-contents"):
+    for credential in ("cosign-key", "deploy-ssh", "github-cnesdata-contents"):
         assert text.index(f"'{credential}'") > approval, credential
+    assert text[text.index("pipeline {"):approval].count("ghcrPush()") == 1
+    assert "ghcrPush()" in _bindings(text, text.index("promote('resolve')"))
+    assert "ghcrPush()" not in _bindings(text, text.index("promote('plan')"))
     assert text.count("'prod-tfvars'") == 1
     assert text.index("'prod-tfvars'") < text.index("promote('plan')") < approval
     assert "submitter: 'vinicius,claude-operator'" in text
+
+
+def test_ghcr_push_entrega_usuario_e_token_do_login_do_promote() -> None:
+    text = _text(PROMOTE)
+    helper = _block(text, text.index("def ghcrPush()"))
+    assert text.count("'ghcr-push'") == 1
+    for fragment in ("usernamePassword(credentialsId: 'ghcr-push'",
+                     "usernameVariable: 'GHCR_USER'", "passwordVariable: 'GHCR_TOKEN'"):
+        assert fragment in helper, fragment
+
+
+def test_passos_que_logam_no_ghcr_no_script_sao_os_ligados_ao_ghcr_push() -> None:
+    script = _text(ROOT / "deploy/ci/promote.sh")
+    bodies = re.findall(r"^cmd_([a-z_]+)\(\) \{$(.*?)^\}$", script, re.MULTILINE | re.DOTALL)
+    logged = {name.replace("_", "-") for name, body in bodies if "ghcr_login" in body}
+    assert logged == set(GHCR_STEPS)
+
+
+@pytest.mark.parametrize("step", GHCR_STEPS)
+def test_passo_do_ghcr_liga_ghcr_push_e_docker_config_apagado_no_post(step: str) -> None:
+    text = _text(PROMOTE)
+    call = f"promote('{step}')"
+    assert text.count(call) == 1
+    position = text.index(call)
+    assert "ghcrPush()" in _bindings(text, position)
+    stage = _stage(text, position)
+    environment = _block(stage, stage.index("environment {"))
+    assert DOCKER_CONFIG in environment
+    always = _block(stage, stage.index("always {", stage.index("post {")))
+    assert CLEANUP in always
 
 
 def test_promote_trava_o_recurso_de_producao_com_milestone_e_executor_livre_no_input() -> None:

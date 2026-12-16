@@ -9,6 +9,13 @@ def awsRolesAnywhere() {
   ]
 }
 
+// The GHCR packages are private: every step that reads or writes them logs in with this
+// credential into the stage DOCKER_CONFIG.
+def ghcrPush() {
+  return [usernamePassword(credentialsId: 'ghcr-push', usernameVariable: 'GHCR_USER',
+      passwordVariable: 'GHCR_TOKEN')]
+}
+
 // Tool caches live beside the job workspace unless the agent defines them; the Go modcache is
 // read-only, hence the chmod before the HOME is recreated.
 def homeScript(String script) {
@@ -52,10 +59,15 @@ pipeline {
   stages {
     stage('Plan') {
       agent { label 'linux-prod' }
+      environment {
+        DOCKER_CONFIG = "${WORKSPACE}@tmp/docker-config"
+      }
       steps {
         withEnv(["RELEASE_TREE=${params.RELEASE_TREE}"]) {
           timeout(time: 10, unit: 'MINUTES') {
-            script { promote('resolve') }
+            script {
+              withCredentials(ghcrPush()) { promote('resolve') }
+            }
           }
         }
         withEnv(["ALLOW_IAM_CHANGES=${params.ALLOW_IAM_CHANGES}"]) {
@@ -76,6 +88,11 @@ pipeline {
           env.PROMOTE_TREE = readFile('out/tree').trim()
           env.PLAN_SUMMARY = readFile('out/plan-summary.txt')
           env.RELEASE_SUMMARY = readFile('out/release-summary.txt')
+        }
+      }
+      post {
+        always {
+          script { runSh('rm -rf "$DOCKER_CONFIG"') }
         }
       }
     }
@@ -103,21 +120,19 @@ ${env.PLAN_SUMMARY}""", ok: 'Promover', submitter: 'vinicius,claude-operator'
         unstash 'promotion'
         script {
           timeout(time: 20, unit: 'MINUTES') {
-            withCredentials(awsRolesAnywhere()) { promote('ecr') }
+            withCredentials(awsRolesAnywhere() + ghcrPush()) { promote('ecr') }
           }
           lock('vps-ci-slot') {
             boolean deployed = false
             try {
               timeout(time: 60, unit: 'MINUTES') {
-                withCredentials(awsRolesAnywhere()) {
-                  promote('apply')
+                withCredentials(awsRolesAnywhere()) { promote('apply') }
+                withCredentials(awsRolesAnywhere() + ghcrPush()) {
                   promote('dashboard')
-                }
-                withCredentials(awsRolesAnywhere() + [usernamePassword(credentialsId: 'ghcr-push',
-                    usernameVariable: 'GHCR_USER', passwordVariable: 'GHCR_TOKEN')]) {
                   promote('bundle')
                 }
-                withCredentials([file(credentialsId: 'cosign-key', variable: 'COSIGN_KEY_FILE'),
+                withCredentials(ghcrPush() + [
+                    file(credentialsId: 'cosign-key', variable: 'COSIGN_KEY_FILE'),
                     string(credentialsId: 'cosign-password', variable: 'COSIGN_PASSWORD')]) {
                   promote('sign')
                 }
