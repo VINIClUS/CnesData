@@ -71,11 +71,12 @@ docker buildx build --target dist -f apps/web_dashboard/Dockerfile -o type=local
 
 Disparada por polling no `main` depois do merge do release PR, ou à mão com parâmetros.
 
-1. **Plan** (agente, só leitura AWS e a credencial `prod-tfvars`, o tfvars real e privado):
-   - `promote.sh resolve`: resolve uma única vez a tag mutável `release:tree-<tree do HEAD>`
-     do GHCR para o digest do artefato (`out/release.ref`), sem credencial, e baixa por esse
-     digest. Daí em diante só o `release.json` baixado é usado. Se a tag não existir, falha: o
-     `main` nunca constrói.
+1. **Plan** (agente, só leitura AWS, a credencial `prod-tfvars`, o tfvars real e privado, e
+   `ghcr-push` só no `resolve`):
+   - `promote.sh resolve`: faz login no GHCR, resolve uma única vez a tag mutável
+     `release:tree-<tree do HEAD>` para o digest do artefato (`out/release.ref`) e baixa por
+     esse digest. Daí em diante só o `release.json` baixado é usado. Se a tag não existir,
+     falha: o `main` nunca constrói.
    - `promote.sh` roda com `umask 077`: plano salvo, `plan.json` e saídas do tofu ficam só
      para o usuário do agente. Se o `aws-ra-env` falhar, o passo para antes do tofu. Ao sair,
      todo passo apaga o config temporário do `aws-ra-env` e a cópia do tfvars. O plano completo não é impresso nem arquivado; o console mostra
@@ -152,10 +153,14 @@ Rollback só da API, sem passar pelo Jenkins: `ssh deploy-cnesdata@host rollback
 
 ## Pré-requisitos fora deste repositório
 
-- Pacotes GHCR `release` e `dashboard-dist` legíveis sem credencial (o `resolve` roda antes do
-  `input`, sem `ghcr-push`).
-- Pacote GHCR `promotion` privado: o `config.json` tem ARNs e ids de rede. O deploy no host lê
-  com um token de leitura.
+- Pacotes GHCR privados. Os passos `resolve`, `ecr`, `dashboard`, `bundle` e `sign` fazem
+  login com `ghcr-push` (`crane auth login`, token por stdin) no `DOCKER_CONFIG` do stage,
+  fora do HOME. Nenhum passo depende do login de outro. O `post` de cada stage apaga esse
+  `DOCKER_CONFIG`. O `resolve` roda antes do `input`, então o Plan também recebe `ghcr-push`,
+  que tem escrita: uma credencial só de leitura do GHCR na pasta `cnesdata-prod` restauraria
+  "nada além de leitura antes do `input`".
+- Pacote GHCR `promotion`: o `config.json` tem ARNs e ids de rede. O deploy no host lê com um
+  token de leitura.
 - Credencial secret file `prod-tfvars` na pasta `cnesdata-prod` (o repo só tem
   `prod.tfvars.example.json`, com placeholders) e as saídas `api_runtime_config` e
   `dashboard_bucket_name`.
