@@ -80,19 +80,11 @@ def audit_s3(bucket: str) -> list[dict[str, Any]]:
 
 
 def api_s3(bucket: str) -> list[dict[str, Any]]:
-    prefixes = ["reconciliation/*", "serving/*"]
+    prefixes = ("raw/*", "reconciliation/*", "serving/*")
     return [
-        {
-            "Effect": "Allow",
-            "Action": "s3:GetObject",
-            "Resource": [f"{bucket}/reconciliation/*", f"{bucket}/serving/*"],
-        },
-        {
-            "Effect": "Allow",
-            "Action": "s3:ListBucket",
-            "Resource": bucket,
-            "Condition": {"StringLike": {"s3:prefix": prefixes}},
-        },
+        {"Effect": "Allow", "Action": "s3:GetObject", "Resource": _objects(bucket, prefixes)},
+        {"Effect": "Allow", "Action": "s3:PutObject", "Resource": f"{bucket}/raw/*"},
+        _listing(bucket, prefixes),
     ]
 
 

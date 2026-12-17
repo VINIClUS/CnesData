@@ -206,8 +206,9 @@ uv run python -m tests.integration.aws_capability.lifecycle run \
   Data5, `assume_recovery_seconds`, `recovery_get_ready_seconds`, `recovery_get_missing_<prefixo>`
   para cada prefixo Publish4, `recovery_get_missing_raw` (contraste: `raw/` fora do `ListBucket`
   do recovery, esperado `403`), `assume_api_seconds`, `api_get_ready_seconds`, `api_get_missing`
-  (`serving/`), `api_get_missing_reconciliation`, `api_get_raw`, `api_list_ready_seconds`,
-  `api_list_raw`,
+  (`serving/`), `api_get_missing_reconciliation`, `api_get_missing_raw` (`raw/` entra no
+  `ListBucket` da API, esperado `404`), `api_get_tmp` e `api_list_tmp` (contraste: `tmp/`, fora
+  da policy da API), `api_list_ready_seconds`,
   `api_put_object_ungranted`, `blocked_before`, `policy_put_attempts`, `blocked_after`,
   `blocked_flip_seconds`, `serving_after_flip`. Se o `PutObject` com lock for negado, as três
   chaves de retenção valem `skipped`. Cleanup: versões retidas saem com bypass; depois a bucket

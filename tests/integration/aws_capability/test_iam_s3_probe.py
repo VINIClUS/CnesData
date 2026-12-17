@@ -38,8 +38,9 @@ CODES = {
     "recovery_get_missing_raw": "403",
     "api_get_missing": "404",
     "api_get_missing_reconciliation": "404",
-    "api_get_raw": "403",
-    "api_list_raw": DENIED,
+    "api_get_missing_raw": "404",
+    "api_get_tmp": "403",
+    "api_list_tmp": DENIED,
     "api_put_object_ungranted": DENIED,
     "blocked_before": "ok",
     "policy_put_attempts": 1,
@@ -108,8 +109,10 @@ STEPS = [
     ("role-api", "head-object", "reconciliation/x"),
     ("role-api", "head-object", "reconciliation/missing"),
     ("role-api", "head-object", "raw/x"),
+    ("role-api", "head-object", "raw/missing"),
+    ("role-api", "head-object", "tmp/x"),
     ("role-api", "list-objects-v2", "serving/"),
-    ("role-api", "list-objects-v2", "raw/"),
+    ("role-api", "list-objects-v2", "tmp/"),
     ("role-api", "head-object", "serving/x"),
     ("role-api", "put-object", "serving/y"),
     ("role-api", "head-object", "serving/blocked/x"),
@@ -254,7 +257,7 @@ def test_prefixos_de_get_saem_do_espelho_em_ordem() -> None:
         "tmp/", "normalized/", "reconciliation/", "serving/",
     )
     assert policies.get_prefixes(policies.api_s3(BUCKET_ARN), BUCKET_ARN) == (
-        "reconciliation/", "serving/",
+        "raw/", "reconciliation/", "serving/",
     )
     assert policies.get_prefixes(policies.audit_s3(BUCKET_ARN), BUCKET_ARN) == ("audit/",)
     assert policies.get_prefixes(policies.unit_s3(BUCKET_ARN), BUCKET_ARN + "2") == ()

@@ -88,18 +88,20 @@ def test_audit_s3_tem_lock_config_no_bucket_e_quatro_acoes_so_em_audit() -> None
     }
 
 
-def test_api_s3_le_reconciliation_e_serving_e_lista_so_com_esses_prefixos() -> None:
-    read, listing = policies.api_s3(BUCKET)
+def test_api_s3_le_raw_reconciliation_e_serving_e_so_escreve_raw() -> None:
+    read, write, listing = policies.api_s3(BUCKET)
+    prefixes = ["raw/*", "reconciliation/*", "serving/*"]
     assert read == {
         "Effect": "Allow",
         "Action": "s3:GetObject",
-        "Resource": [f"{BUCKET}/reconciliation/*", f"{BUCKET}/serving/*"],
+        "Resource": [f"{BUCKET}/{prefix}" for prefix in prefixes],
     }
+    assert write == {"Effect": "Allow", "Action": "s3:PutObject", "Resource": f"{BUCKET}/raw/*"}
     assert listing == {
         "Effect": "Allow",
         "Action": "s3:ListBucket",
         "Resource": BUCKET,
-        "Condition": {"StringLike": {"s3:prefix": ["reconciliation/*", "serving/*"]}},
+        "Condition": {"StringLike": {"s3:prefix": prefixes}},
     }
 
 
