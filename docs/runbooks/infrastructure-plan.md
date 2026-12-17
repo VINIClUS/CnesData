@@ -55,140 +55,11 @@ deleções e o caminho antigo de uma renomeação também contem) e pula os dema
 nada de infra mudou. Assim o job pode ser check obrigatório sem ficar "Expected". O
 ruleset de `develop` é decisão separada.
 
-## Antes de qualquer apply (pré-apply)
+## Apply
 
-A entrega usa `infra-plan.yml` e `infra-apply.yml`, ambos somente `workflow_dispatch`
-em `main`. Nenhum merge aplica infraestrutura. O source informado deve ser o SHA
-exato da execução, contido em main, com os dez checks obrigatórios verdes no próprio
-SHA. O registro dos dois YAMLs na default main é um PR mínimo posterior ao Código verde,
-com bytes/pins idênticos, auditoria e CI de main; não é autorização para executar em main.
-O Deploy develop deixou de existir com o stack dev da VPS (2026-12-06).
-
-Os callers e a constante de produtor usam o pin integrado
-`51baa41d042d8f4bb48ad4c8d03de09acba3eb2f` (infra-ansible#55, passo 4a), que declara o
-segredo de governança. Os callers o passam por nome, nunca com `secrets: inherit`. Proposta/HEAD
-não integrado não substitui release. Toda atualização de produtor exige pins coerentes
-nos dois callers e no helper, conferência de contratos, CI e nova auditoria do HEAD.
-A liberação do pin não concede Ready/Produção: registro em main, allowlists, identidades,
-transporte privado e demais fatos operacionais continuam obrigatórios.
-
-### Entradas e admissão
-
-- Plan: `expected_source_sha`, `purpose`, `request_descriptor`,
-  `request_descriptor_sha256`. Phase A exige também `phase_inputs_run_id`,
-  `phase_inputs_artifact_id`, `phase_inputs_artifact_digest` autenticados da #469.
-- Apply: os mesmos campos mais `plan_run_id`, `artifact_id`, `artifact_digest` do índice
-  planned. Em Phase A, o transporte dos inputs deve coincidir com a referência original
-  do proof planned; não pode substituir os inputs no apply.
-- Purpose fechado: `acm-certificate`, `bootstrap`, `phase-a`. Não existem inputs de
-  role, backend, target, URL, tfvars arbitrário, lock ou destroy.
-
-O descriptor canônico contém repository/source, pins imutáveis, seis referências de
-baseline (backend, cost, drift, policy, shared-outputs, toolchain) e payload específico.
-Seu SHA-256 cobre os bytes UTF-8 canônicos, inclusive um único LF final. Referências
-trazem repository, workflow path/SHA, run/attempt e artifact ID/digest separados.
-Metadados reais e bytes externos são autenticados; Artifact REST não possui run_attempt.
-Created_at deve ficar estritamente dentro do intervalo do attempt autenticado: bordas
-inteiras ambíguas falham fechadas. Não escolher latest, confiar em nome ou em hash declarado.
-
-O job admit não acessa AWS. O reusable fixado repete a admissão pública completa contra
-allowlists/provas originais governadas antes de OIDC e compara os bytes privados depois
-da credencial temporária, antes de qualquer mutação. São oito inputs e quatro outputs
-`evidence_*`, sem secrets:inherit. Roles plan/deploy distintas vêm do fragmento de dois
-ARNs github do shared_outputs v2; o fragmento não é um objeto v2 completo. Governance e
-transporte privado pertencem aos produtores; os 43 fatos ausentes não viram exemplos ready.
-
-### Plan, checkpoint e apply exatos
-
-O único schema proprietário é `release/plan-apply-evidence.schema.json`. A3 planned e
-applied são instâncias imutáveis distintas do mesmo modelo; applied repete o plan e
-seu binding. Identidade externa do artifact e digest ZIP ficam fora do envelope. O
-aggregate cobre a lista de arquivos de conteúdo, sem envelope/selfhash. Binário, JSON,
-inputs gerados, fontes, dependências, lock/providers, backend, policy/cost/drift e validade
-ficam vinculados. O índice GitHub é só transporte sanitizado; binário, state, ARNs e
-reports integrais permanecem privados no canal governado, nunca em artifact público.
-
-Antes do apply, o produtor exige scheduler recovery/audit resolvidos do binário iguais
-às revisões recovery/audit de processor_task_definition_arns do state anterior. Não usar
-o candidate pós-apply para antecipar rotas. Mapa parcial/unknown ou divergência falha;
-ausência/{} só no estágio inicial comprovado com inputs null. Retry concluído apenas lê
-e verifica, sem novo apply. O diagnóstico público registra resultado/commitments, sem ARN.
-
-Capturar VersionId real, ETag comprometido, lineage, serial e hash do state sob lease;
-comparar o checkpoint planned autenticado ao estado atual antes do exact apply e guardar
-checkpoint pós-operação. Mesmos bytes não provam mesma versão. State realmente ausente
-é distinto de metadata ausente em objeto existente. Restore por versão é operação manual
-auditada do owner/backend, não privilégio novo do produto nem recuperação de dados de
-aplicação. Dados dos protótipos são descartáveis; state compartilhado, proveniência,
-identidade/isolamento e recuperação de infraestrutura continuam protegidos.
-
-Lease S3 CAS e .tflock nativo são controles distintos; ambos permanecem ativos. Validade
-máxima do plan: 3600s e menor expiração dos insumos. Admitir execução só com margem de
-1980s; até 1800s para execução, 15s para término comprovado e 45s compartilhados para
-finalização/readback, antes de expirar menos 120s. Falha/ambiguidade exige recovery revisado;
-não replan, takeover por TTL, -lock=false, destroy ou restauração automática. O apply
-executa exclusivamente o binário auditado e verifica state/drift/publicação ao final.
-
-### Ordem inicial e fases posteriores
-
-1. Par plan/apply acm-certificate: seleção interna fixa aws_acm_certificate.static_web
-   apenas na geração do plan; apply nunca recebe target. Publicar o CNAME observado do
-   apex pelo handoff privado/redigido. PENDING_VALIDATION não significa ISSUED.
-2. #476 Produção 1 publica DNS pelo owner EXT4 e confirma ISSUED do MESMO certificado.
-3. Par plan/apply bootstrap normal do restante da raiz: image/active/release/principal
-   nulos, retained vazio, canary storage false e sem state machine/Schedulers. Exigir
-   distribuição Deployed, vínculo WAF/certificado e invariantes observados. Não emitir
-   novo bootstrap para resetar release estabelecida. Sem DNS ou waiter no grafo do produto.
-4. #476 Produção 2 comprova assinatura CloudFront Free ACTIVE da distribuição/WAF exatas
-   antes do corte. Só então remover o bloqueio de ativação em seu PR governado.
-5. Phase A transporta a allowlist #469, sem publicar ECR/registrar ECS por fora do plan;
-   #472 Código/freeze e demais gates continuam exigidos antes da operação real.
-
-Custos brutos: produto <=USD8, agregado <USD15 (15 congela), Actions pagos USD0.
-PRE só inicial e monotônico, com activation/DNS/workloads blocked comprovados e projeção
-unbound CF/WAF/KMS/evidence/requests/versões. Phase A, pós-P2 e cutover exigem ACTIVE real,
-sem créditos, Free Tier da conta, evidência de outro app ou fallback pago. Manifest e
-report financeiro são separados e não incluem seus próprios hashes.
-
-Inputs/artefatos/credenciais e recuperação devem estar prontos antes do fence. Cada plan
-B/C é gerado contra o checkpoint REAL precedente e auditado antes de seu exact apply;
-nenhum C stale/serial pré-calculado/replan no apply. Propósitos B/C exigem amendment
-próprio, não reutilizam phase-a. A janela permanece close confirmado → reopen verificado
-<=1800s; GC/rollback estático/CSP ficam fora dela. IAM D1-A é readback/evaluation, não
-propagação ou execução real; canaries/saúde/isolamento e aceites de Produção permanecem.
-
-Antes de qualquer operação são necessários EXT1/5/6 reais, catálogo/allowlists, backend/
-versões/locks/restore, canal EXT2, OIDC/roles efetivas e demais handoffs. LimnoPulse é
-aceito primeiro e recebe smoke antes/depois de mudança compartilhada. Código ou fixtures
-não concedem Ready/Produção. certificate_domain_validated segue false até a validação;
-ligá-lo depois aplica HSTS e pertence à #476. IAM demo #481 exige amendment próprio,
-sem ampliar canary_seeder ou os inventários fechados 0 ACM/9 bootstrap/7 Phase A.
-
-### Publicador estático (#473)
-
-O publicador é `scripts/promotion/publish_dashboard.py`, adapter S3 do contrato
-`static_release.py`. O rollback é `scripts/promotion/rollback_api_static.py`. Os dois rodam pelas
-roles `observer`, `normal` e `recovery` de `static-promotion.tf`; não há fallback de credencial.
-
-- `static-baseline` (`cnesdata.static-baseline/v1`): `current` e `prior` são `null` ou
-  `{release_id, objects[{key, version_id}]}`, com todos os objetos de cada release lidos do
-  manifest dela, nunca do `index.html`. `current` pode apontar para versão que não é a mais recente.
-- Ordem: assets com `IfNoneMatch: *` e readback, depois `theme-init.js` e `index.html`, depois
-  invalidação só de `/index.html` e `/theme-init.js`. Prazo vencido para antes da raiz; multipart
-  incompleto fica para a regra de abort de 1 dia.
-- Rollback: cópia por `x-amz-copy-source` das versões de `index.html` e `theme-init.js` do
-  `current`, dentro de min(D_rec, choice_at+300) da decisão original de recovery.
-- A regra `static-web-gc` está `Enabled`, filtrada pela tag `static-web-gc=eligible`. `retire` do
-  contrato não depende dela.
-- `retire` e `retire_latest` são reportados na inventory e não são executados pela promoção: o
-  plano estático leva `retire_versions` vazio até existir operação de retirada no lifecycle.
-
-Saída manual com bucket cheio e sem `current`: a recusa `REJECTED_CAPACITY` não devolve o que
-retirar, porque sem referência atual nada prova que um objeto saiu de uso. O dono revisa o
-inventário (`ListObjectVersions` e uploads multipart pela role `observer`), escolhe as versões a
-apagar e registra a escolha num PR de manutenção `static-maintenance` revisado. Esse PR fixa os
-pares `retire_versions` (chave e version_id) no IAM `normal` e executa só eles. Depois disso uma
-nova inventariação precisa voltar `PLANNED`. Não se apaga nada fora desse inventário revisado.
+Este gate não aplica. O único caminho de apply em produção é o promote do Jenkins: plano
+salvo com `image_digest`, guarda do plano, aprovação humana e `tofu apply` do mesmo plano
+(ver [release.md](release.md)). Nenhum merge aplica infraestrutura.
 
 ## Capability checks em AWS real
 
@@ -196,8 +67,6 @@ Cada check exige aprovação explícita do dono, retenção mínima, evidência 
 inventário final vazio. Formato comum de evidência: status, códigos de erro, contagens e
 booleanos; conta, ARNs, IDs, domínios e tokens trocados por `<conta>`, `<arn>`, `<id>`. Nunca
 registrar access key, secret, session token, senha, JWT, URL assinada nem o conteúdo de state.
-Cada check abaixo é um item da matriz de produção do gate final em
-[production-promotion.md](production-promotion.md).
 
 ### Executados pela #398 (não reexecutar)
 
@@ -226,24 +95,15 @@ Procedimento e matriz de divergências em `docs/runbooks/floci-and-aws-capabilit
 
 #### IAM de serviço do Step Functions
 
-- Este item é capability check posterior, não o gate pré-assinatura da Phase A. O contrato
-  [Phase A](../superpowers/specs/2026-11-07-phase-a-contract-amendment.md) exige antes da
-  EXT-2 duas leituras concordantes de policy/trust/PassRole e avaliação tipada por principal,
-  registradas como `proof_kind="iam-readback-and-evaluation"`. Isso não é simulação de
-  propagação nem prova runtime.
-- Aprovação: dono, depois do primeiro apply da role `step-functions` e somente quando o
-  controller abrir o handoff real. A execução é real, com o principal/contexto governado,
-  e não pode ser usada para antecipar assinatura, alterar trust/rota ou criar máquina.
-  Este check posterior é acompanhado pelas issues operacionais #473 (dispatcher/host),
-  #474 (capability IAM/runtime) e #476 (aceite de Produção).
+- Aprovação: dono, depois do apply da role `step-functions`. A execução é real e não pode ser
+  usada para alterar trust ou rota nem para criar máquina.
 - Retenção mínima: uma execução real da state machine de teste; apagar a execução ao fim.
 - Procedimento: `aws stepfunctions start-execution` com entrada mínima válida, conferindo
-  `ecs:RunTask` somente na revisão ativa e `iam:PassRole` recusando outra role. Usar o
-  principal, state machine e revisão governados pelo handoff; não inventar trust, máquina,
-  rota ou principal alternativo.
+  `ecs:RunTask` só na família do processor e `iam:PassRole` recusando outra role. Usar o
+  principal e a state machine de produção; não inventar trust, máquina, rota ou principal
+  alternativo.
 - Evidência: status da execução e códigos de erro das negações, sem ARNs, segredos ou state.
 - Limpeza: `aws stepfunctions stop-execution` se houver execução aberta; sem recurso novo.
-  Canaries e gates reais das Phases B/C permanecem obrigatórios antes do aceite de Produção.
 
 #### Digest exato no ECR
 

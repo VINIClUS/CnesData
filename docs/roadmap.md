@@ -35,8 +35,8 @@ está integrado; infraestrutura parcial em código não significa promoção AWS
 | Evidências MIG-012/013 (#278/#279, concluídas) | Aceitas | [^bmig] |
 | Identidade e descoberta AWS (#398/#381/#410) | Alta | [^bidentidade] |
 | Outbox e workers isolados (#374/#375) | Alta | [^bworkers] |
-| Promoção AWS (#365 fechada; Tasks 3, 4, 8, 10 e 11 do delivery) | Alta | [^binfra] |
-| Cutover final (#280/#281) | Código concluído; prod pendente da #473 | [^bcutover] |
+| Promoção AWS pelo Jenkins (#691) | Em produção desde 2026-12-16; Fases 5 e 6 abertas | [^binfra] |
+| Cutover final (#280/#281) | Código e API de prod concluídos; legado da VPS na Fase 6 do #691 | [^bcutover] |
 | PEN IANA dos certificados (#60, concluída) | Implementado | [^bpen] |
 | Rules service externo | Média | Repo separado; consome os documentos de serving |
 | HR PIS->CPF cross-walking | Média | Reativar/reescrever fluxo em monorepo |
@@ -59,26 +59,25 @@ está integrado; infraestrutura parcial em código não significa promoção AWS
 
 [^bworkers]: Cursor/CAS antes de separar unit/recovery/audit; gate de runtime #377
 
-[^binfra]: #365 fechada em 2026-11-05 com código e gates em `develop`, sem `apply`. O que depende de
-    produção passou às Tasks 3, 4, 8, 10 e 11 do plano delivery, com gate fechado (closure amendment de
-    2026-11-05). Custos até USD 8/produto e freeze
-    na previsão agregada USD 15
+[^binfra]: Build por tree no `develop`, release por tree no `main` e promote com aprovação no
+    Jenkins (`docs/runbooks/release.md`); primeira promoção e ensaio de rollback em 2026-12-16.
+    Custos até USD 8/produto e freeze na previsão agregada USD 15
 
 [^bcutover]: MIG-014 removeu o PostgreSQL e suas migrations, o storage legado de objetos, BigQuery e
     Keycloak do código, do CI, do compose local e do stack dev da VPS (aposentado em 2026-12-06; `dev.*`, `api.dev.*` e
-    `storage.dev.*` respondem 410). A prod da VPS segue na imagem legada `main-bd6b730e` até o
-    delivery #473 trocar a API; o passo final está no checklist do #280. O cutover está no
-    `develop`; chega ao `main` num release posterior ao S30 (#625)
+    `storage.dev.*` respondem 410). O cutover está no `main`, e a API de prod é promovida pelo
+    Jenkins desde 2026-12-16. Os contêineres legados da VPS e o passo final do #280 saem na Fase 6
+    do #691
 
 [^bpen]: PEN 67386 nos OIDs dos certificados de agente, contrato em
     `docs/contracts/agent-certificate-oids.md`. Certificados 99999 deixam de valer no deploy;
     cada agente se registra de novo pelo procedimento do contrato. A emissão em produção segue
-    presa à promoção AWS e ao plano delivery
+    presa à promoção AWS
 
 [^bbilling]: Manter `BILLING_MODE=disabled` neste rollout; ativação comercial exige seus próprios
     pré-requisitos
 
-[^baws]: Runtime/gate integrados; promoção de produção pertence ao plano delivery; ver
+[^baws]: Runtime/gate integrados; promoção de produção pelo Jenkins; ver
     [readiness](production-readiness.md).
 
 [^brebase]: Base `develop`; reaproveitar branches antigas somente quando ligadas a issues/PRs

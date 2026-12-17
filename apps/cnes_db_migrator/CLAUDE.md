@@ -17,9 +17,8 @@ Postgres legado. O app continua só como lápide: o contexto obrigatório
 - Não reintroduza dependência de runtime aqui: `tests/test_run.py` trava o
   manifest vazio, a ausência de `COPY packages/` no Dockerfile e o import sem
   `cnes_infra` nem a pilha de banco legada.
-- `deploy-main.yml` ainda constrói esta imagem e `deploy/prod/deploy.sh` roda
-  `migrator`: numa promoção, a lápide sai 0 sem tocar o schema (já em head) até
-  o delivery (#473) trocar a API da VPS.
+- O compose legado `deploy/prod/` (sai na Fase 6 do #691) ainda declara o
+  `migrator`; a promoção do Jenkins não constrói nem roda esta imagem.
 - Não remova o app nem a perna da matriz do Trivy sem antes tirar o contexto
-  `image (cnes_db_migrator)` do ruleset `required-checks-long-lived`, de
-  `release/**` e do delivery na mesma janela; senão todo PR fica preso no check.
+  `image (cnes_db_migrator)` do ruleset `required-checks-long-lived` na mesma
+  janela; senão todo PR fica preso no check.

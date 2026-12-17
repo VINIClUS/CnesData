@@ -21,9 +21,9 @@ recusa `RAW_BACKEND`/`RAW_AWS_*` no boot (`raw_backend=forbidden`).
 ## VPS
 
 O stack dev da VPS foi aposentado em 2026-12-06 (`dev.*`, `api.dev.*` e
-`storage.dev.*` respondem 410). A prod da VPS segue na imagem legada congelada até o
-delivery #473 trocar a API; não despachar `deploy-main.yml` depois que o cutover chegar
-ao `main` (ver `deploy-main.md`). Tabelas e objetos raw de `prod` ficam preservados
+`storage.dev.*` respondem 410). A API de prod é promovida pelo Jenkins
+([release.md](release.md)); não despachar `deploy-main.yml` (ver `deploy-main.md`). Tabelas e
+objetos raw de `prod` ficam preservados
 para replay. Para o agente, rollback é restaurar o canal anterior no manifesto de
 release (`dumpagent-release.md`).
 

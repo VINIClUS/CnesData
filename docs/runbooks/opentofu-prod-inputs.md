@@ -75,8 +75,7 @@ roteamentos:
 
 Isso substitui a união exata de revisões (`candidate unit ∪ retained`) de
 `docs/superpowers/specs/2026-10-31-step-functions-iam-amendment.md` e
-`docs/superpowers/specs/2026-11-01-step-functions-iam-closure.md` (decisão do #691). A phase A do
-GitHub Actions (`scripts/promotion`) passa a exigir as mesmas famílias.
+`docs/superpowers/specs/2026-11-01-step-functions-iam-closure.md` (decisão do #691).
 
 A troca da lista exata para a família é feita uma vez, pelo dono, com credencial de owner e o
 `prod-pinned.tfvars.json`:
@@ -307,8 +306,10 @@ GATES_WORKDIR=<privado>/gate-b CNESDATA_TOFU_BACKEND_BUCKET=<bucket do state> \
 Mudanças aceitas no Gate B, e só elas:
 
 - `delete,create` das 3 `aws_ecs_task_definition`, mudando só `container_definitions` e com a
-  imagem no digest pedido;
-- `update` da `aws_sfn_state_machine.processor[0]`, só em `definition`.
+  imagem no digest pedido. No replace, o plan também mostra `ipc_mode` e `pid_mode` de `""` para
+  null e `tags` entre `{}` e null: é o vazio do provider, e o gate aceita só isso, só nessas 3;
+- `update` da `aws_sfn_state_machine.processor[0]`, só em `definition` (mudança em `tags` ali
+  recusa).
 
 Qualquer `aws_iam_*`, ou qualquer outra mudança, falha com `problem …`.
 

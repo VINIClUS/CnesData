@@ -2,8 +2,7 @@
 
 Procedimento de incidente de credencial do API/VPS e o drill que o prova. Complementa o
 capability check de aceite e revogação em
-[roles-anywhere-evidence.md](roles-anywhere-evidence.md), sem repetir o procedimento dele, e
-cobre o item SMK-04 de [production-promotion.md](production-promotion.md).
+[roles-anywhere-evidence.md](roles-anywhere-evidence.md), sem repetir o procedimento dele.
 
 Este runbook não faz deploy nem muda recurso. Trust anchor, profile e role da API são do root
 `env/deployer` ([opentofu-prod-inputs.md](opentofu-prod-inputs.md#identidade-da-api)), e o
@@ -38,10 +37,8 @@ Com credenciais emitidas antes do incidente (no drill, um leaf de teste como o
 - Step Functions: describe da máquina de produção negado.
 
 Os três precisam voltar `AccessDenied` antes de declarar fail-closed. O repositório não tem
-essas três sondas: o smoke de produção (`scripts/promotion/smoke_production.py`) só confere a
-CRL e a recusa do leaf revogado ao abrir sessão, não sessões já emitidas. A forma exata das
-três leituras entra no plan do drill aprovado pelo dono. A identidade usada é conferida só
-por leitura:
+essas três sondas; a forma exata das três leituras entra no plan do drill aprovado pelo dono.
+A identidade usada é conferida só por leitura:
 
 ```bash
 aws sts get-caller-identity --query Arn --output text
@@ -57,7 +54,7 @@ uma estimativa. Remover o Deny antes disso reabre as sessões anteriores.
 
 1. O dono de segurança emite um leaf novo na CA externa. A chave fica fora do container,
    legível só pelo UID fixo, e nunca entra em repositório, state ou log.
-2. O host gate do infra-ansible instala o leaf novo.
+2. O operador do host da API instala o leaf novo, fora deste repositório.
 3. A CRL nova chega ao CnesData como mudança de variável em
    `shared_outputs.roles_anywhere.crl` (`enabled`, `next_update`, `sha256`), sem diff de
    recurso, validada pelo gate de [infrastructure-plan.md](infrastructure-plan.md), e em
@@ -73,6 +70,4 @@ Formato de [roles-anywhere-evidence.md](roles-anywhere-evidence.md), mais:
 - duração efetiva do Deny e a propagação medida;
 - sessão nova aceita (sim/não) e leaf revogado negado (sim/não).
 
-O registro segue o schema de [production-promotion.md](production-promotion.md#schema-de-evidência)
-com o item `SMK-04`. Nunca registrar certificado, chave, token de sessão, CRL, conta, ARN, CN ou
-serial.
+Nunca registrar certificado, chave, token de sessão, CRL, conta, ARN, CN ou serial.
