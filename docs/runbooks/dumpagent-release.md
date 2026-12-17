@@ -6,19 +6,19 @@ O release do dumpagent Go tem GitHub Releases como registro canônico de versõe
 notas, checksums) e R2 como camada primária de distribuição, com o mesmo binário também
 publicado como asset do Release (fallback).
 
-**Fluxo novo (Jenkins):** job `cnesdata-edge/dumpagent`, `Jenkinsfile.dumpagent` sempre do
-`main`, passos em `deploy/ci/dumpagent.sh` e módulos `deploy/dumpagent/`. Ver a seção
-"Cortando um release pelo Jenkins" abaixo.
-
-**Legado até o R1:** `.github/workflows/dump-agent-go-release.yml`, grafo
-`resolve → preflight → gate → build → github-release → publish-r2 → promote`. Continua no
-repositório até o primeiro release real pelo Jenkins; não dispare os dois para a mesma tag.
+O release é feito pelo job Jenkins `cnesdata-edge/dumpagent`: `Jenkinsfile.dumpagent` sempre
+do `main`, passos em `deploy/ci/dumpagent.sh` e módulos `deploy/dumpagent/`.
 
 ## Cortando um release pelo Jenkins
 
 Parâmetros: `TAG` (`dumpagent-go-v<semver>`) e `DRY_RUN`. O watcher de tags dispara o job
 com `DRY_RUN=false` para cada tag `dumpagent-go-v*` nova; uma execução manual começa em
 `DRY_RUN=true`.
+
+```bash
+git tag dumpagent-go-v0.1.0
+git push origin dumpagent-go-v0.1.0
+```
 
 | Estágio | O que faz |
 |---|---|
@@ -47,9 +47,8 @@ usa o compilador.
 Com `DRY_RUN=true` só rodam Resolve, Preflight, Gate, Build e R2 objects, em
 `dumpagent/_dryrun/<build>/<versão>/`. O manifesto aponta para esse prefixo.
 
-A ordem é a mesma do workflow legado: o canal é a última escrita e só aponta para URLs já
-públicas (o `url` no R2 e o `fallback_url` do Release publicado). Se o undraft falhar, o canal
-não é escrito.
+O canal é a última escrita e só aponta para URLs já públicas (o `url` no R2 e o
+`fallback_url` do Release publicado). Se o undraft falhar, o canal não é escrito.
 
 Recuperação depois de uma falha:
 - Antes de "R2 objects" (Resolve, Preflight, Gate, Build, GitHub draft): rode o job de novo com a
@@ -62,8 +61,7 @@ Recuperação depois de uma falha:
   - O Release da versão queimada fica em draft ou publicado sem canal. Apague-o à mão se não
     servir como registro.
 
-Diferenças em relação ao workflow legado: o dry-run passa pelo gate e usa o número do build
-do Jenkins no prefixo; o Release é criado pela API REST (o agente não tem `gh`).
+O Release é criado pela API REST do GitHub (o agente não tem `gh`).
 
 O manifesto de update (`release.json` / `latest.json`) é o contrato consumido por um
 futuro cliente de update check / self-update (fora de escopo deste PR — ver "Fora de
@@ -78,7 +76,7 @@ Tag: `dumpagent-go-v<versão>`. A versão publicada é a tag menos o prefixo
 |---|---|---|
 | `v<major>.<minor>.<patch>` | `stable` | promove `dumpagent/stable/latest.json` |
 | `v<major>.<minor>.<patch>-(rc\|beta\|alpha).<n>` | `rc` | `--prerelease`; promove `dumpagent/rc/latest.json` |
-| qualquer outro formato | — | workflow falha em `resolve` com `version_invalid` |
+| qualquer outro formato | — | o job falha no Resolve com `version_invalid` |
 
 Um release `stable` **não** move o manifesto `rc` (e vice-versa). Uma máquina no canal
 `rc` não rola para `stable` automaticamente — é o que "canal" significa. Limpeza de um
@@ -92,39 +90,9 @@ release. Representa a versão mínima de agente que pode aplicar este update
 automaticamente — abaixo dela, presume-se mudança de config/protocolo incompatível e o
 agente deve seguir o runbook manual (`dumpagent-install-windows.md`). Bump deliberado,
 revisado em PR, junto com a mudança que quebra compatibilidade — nunca calculado
-automaticamente pelo workflow.
+automaticamente pelo job.
 
-## Cortando um release pelo workflow legado
-
-### 1. Dry-run primeiro (sempre)
-
-Actions → `dump-agent-go-release` → Run workflow → `version`: `v0.0.1-rc.1` (ou a próxima
-versão real em formato rc). Não cria tag, não cria Release, não publica em
-`dumpagent/<canal>/latest.json` — escreve em `dumpagent/_dryrun/<run_id>/` no R2.
-
-Verifica: credenciais R2, comportamento de checksum do AWS CLI contra o endpoint R2,
-geração e validação do manifesto contra o schema — com raio de impacto zero.
-
-```bash
-BASE=https://releases.cnesdata.com.br
-Z=dumpagent-v0.0.1-rc.1-windows-amd64.zip
-curl -sI "$BASE/dumpagent/_dryrun/<run_id>/v0.0.1-rc.1/windows-amd64/$Z"
-```
-
-### 2. Tag real
-
-```bash
-git tag dumpagent-go-v0.1.0
-git push origin dumpagent-go-v0.1.0
-```
-
-Isso dispara `preflight` (bloqueia se a versão já existe no R2), `gate` (reusa os gates
-de PR do dump-agent-go: lint, vet, race tests, cobertura ≥65%, drift do OpenAPI client,
-integração Firebird no Windows — ~15-20min), `build`, `github-release` (Release criado
-como **draft**), `publish-r2`, e por fim `promote` (undraft do Release + escreve o
-manifesto do canal — **último passo do pipeline**: nada é descobrível antes disso).
-
-### 3. Verificação pós-release
+## Verificação pós-release
 
 ```bash
 BASE=https://releases.cnesdata.com.br
@@ -143,27 +111,19 @@ gh release view dumpagent-go-v0.1.0 --json isDraft,isPrerelease,assets,body
   # esperado: isDraft=false, assets com 3 itens (.zip, .sha256, release.json)
 ```
 
-### Primeiro release: notas geradas
+## Primeiro release: notas geradas
 
-`gh release create --generate-notes` calcula as notas contra o Release anterior. Como
-não existe nenhum Release anterior ao primeiro corte, as notas geradas abrangem todo o
-histórico do repositório — editar manualmente via
+O draft é criado com `generate_release_notes` da API REST, que calcula as notas contra o
+Release anterior. Como não existe nenhum Release anterior ao primeiro corte, as notas geradas
+abrangem todo o histórico do repositório — editar manualmente via
 `gh release edit dumpagent-go-v0.1.0 --notes-file notas.md` antes de divulgar.
 Releases seguintes não têm esse problema.
 
-## Idempotência / re-execução
+## Re-execução
 
-| Passo | Comportamento em re-run |
-|---|---|
-| `preflight` | Falha com `version_already_published` se a versão já existe no R2 |
-| `gh release create` | Guardado por `gh release view` — não duplica |
-| `gh release upload` | `--clobber` — substitui os assets |
-| Objetos versionados no R2 | Guardados por `preflight`; forçar sobrescrita exige apagar o prefixo à mão |
-| `gh release edit --draft=false` | Idempotente |
-| Cópia do manifesto de canal | Idempotente (mesma origem) |
-
-Publicar uma versão nova sob a mesma tag **não é suportado** — o `preflight` existe
-justamente para impedir isso, já que municípios podem já ter baixado o binário anterior.
+Ver "Recuperação depois de uma falha" acima. Publicar uma versão nova sob a mesma tag
+**não é suportado** — o Preflight existe justamente para impedir isso, já que municípios
+podem já ter baixado o binário anterior.
 
 ## Rollback — kill switch operacional
 
