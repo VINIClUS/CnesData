@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.deploy._ci_fakes import (
+    ACCOUNT,
     DIGEST,
     ECR,
     FAKE,
@@ -218,6 +219,26 @@ def test_ecr_com_tag_da_tree_em_outro_digest_e_recusado(tmp_path: Path) -> None:
     assert result.returncode != 0
     assert "ecr=digest_mismatch" in result.stderr
     assert not any(call.startswith("copy ") for call in tool_calls(tmp_path, "crane"))
+
+
+@pytest.mark.parametrize(
+    ("mode", "extra", "ok"),
+    [("absent", {}, True), ("present", {}, True),
+     ("present", {"CRANE_DIGEST": "sha256:" + "9" * 64}, False), ("denied", {}, False),
+     ("absent", {"CRANE_LOST": "1"}, False)],
+    ids=["copia", "presente", "digest_divergente", "negado", "digest_apos_copia_falha"],
+)
+def test_ecr_nao_imprime_o_account_id_no_console(
+    tmp_path: Path, mode: str, extra: dict[str, str], ok: bool
+) -> None:
+    result = run_script("promote.sh", promote_env(tmp_path, mode) | extra, "ecr")
+    assert (result.returncode == 0) == ok, result.stderr
+    console = result.stdout + result.stderr
+    assert ACCOUNT not in console
+    assert "cnesdata-prod-processor" in console
+    if ok:
+        assert f"ecr=ready ref=cnesdata-prod-processor@{DIGEST} state={mode}" in result.stdout
+        assert (tmp_path / "out/ecr.ref").read_text().strip() == f"{ECR}@{DIGEST}"
 
 
 def _plan(actions: list[str]) -> str:

@@ -103,7 +103,7 @@ Ordem: apply do `env/deployer` (root), apply IAM do dono (root, `prod-pinned`), 
 ## Remoção do IAM do delivery antigo (R4)
 
 Em 2026-12-16 o CD de prod passou para o Jenkins. As roles do canary e do fence de promoção do
-delivery antigo (GitHub Actions + host_gate) ficaram sem consumidor. Nenhum destes as assume ou as
+delivery antigo (GitHub Actions) ficaram sem consumidor. Nenhum destes as assume ou as
 lê: `Jenkinsfile.promote`, `deploy/ci/promote.sh`, `env/deployer`, a API e o processor em runtime.
 
 O R4 tira do código:
@@ -286,8 +286,7 @@ Jenkins precisa sair da mesma CA do trust anchor, com esse CN.
 
 ### Identidade da API
 
-A configuração é a do `roles-anywhere.tf` do delivery (`VINIClUS/cnesdata-delivery@71ab5c90`,
-igual a `infra-ansible@5f25ab6`):
+A configuração reproduz a que o delivery antigo criou no seu `roles-anywhere.tf`:
 
 - trust anchor habilitado, com fonte `CERTIFICATE_BUNDLE` e o PEM público da CA;
 - role com `max_session_duration = 3600` e sem descrição. A trust aceita só

@@ -1,0 +1,108 @@
+"""Toolchain Go do release do dumpagent travado no CI de PR, no go.mod e nos sha256 oficiais."""
+
+from __future__ import annotations
+
+import re
+from typing import TYPE_CHECKING, Any, cast
+
+import pytest
+import yaml
+
+from tests.deploy._ci_fakes import FAKE, ROOT, fake_tools, run_script, tool_calls
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+SCRIPT = ROOT / "deploy/ci/dumpagent.sh"
+WORKFLOW = ROOT / ".github/workflows/dump-agent-go.yml"
+GO_MOD = ROOT / "apps/dump_agent_go/go.mod"
+
+# Conferidos em https://go.dev/dl/?mode=json&include=all e no
+# golangci-lint-<versão>-checksums.txt do release; bump de versão exige a linha nova aqui.
+OFFICIAL_SHA256 = {
+    "go1.26.12.linux-amd64.tar.gz":
+        "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f",
+    "golangci-lint-2.14.0-linux-amd64.tar.gz":
+        "ab90aeb7b066f92a33415b638a50fe5344bbb75a0d32ad30cc248d88f81032ab",
+}
+
+CURL_FAKE = r"""#!/usr/bin/env bash
+printf 'curl %s\n' "$*" >> "$CALLS"
+while [ "$#" -gt 0 ]; do
+  [ "$1" = -o ] && printf 'tarball adulterado' > "$2"
+  shift
+done
+"""
+
+
+def _pin(name: str) -> str:
+    match = re.search(rf'^{name}="([^"]+)"$', SCRIPT.read_text(), re.MULTILINE)
+    assert match, f"pin_missing name={name}"
+    return match.group(1)
+
+
+def _lint_test_steps() -> list[dict[str, Any]]:
+    workflow = cast("dict[str, Any]", yaml.safe_load(WORKFLOW.read_text(encoding="utf-8")))
+    return cast("list[dict[str, Any]]", workflow["jobs"]["lint-test-linux"]["steps"])
+
+
+def _version(text: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in text.split("."))
+
+
+def test_go_do_release_e_da_serie_do_ci_de_pr() -> None:
+    series = [step["with"]["go-version"] for step in _lint_test_steps()
+              if str(step.get("uses", "")).startswith("actions/setup-go@")]
+    assert len(series) == 1
+    assert _pin("GO_VERSION").startswith(f"{series[0]}.")
+
+
+def test_go_do_release_atende_go_e_toolchain_do_go_mod() -> None:
+    text = GO_MOD.read_text()
+    go_line = re.search(r"^go (\S+)$", text, re.MULTILINE)
+    assert go_line
+    assert _version(_pin("GO_VERSION")) >= _version(go_line.group(1))
+    toolchain = re.search(r"^toolchain go(\S+)$", text, re.MULTILINE)
+    assert toolchain is None or toolchain.group(1) == _pin("GO_VERSION")
+
+
+def test_golangci_lint_do_release_e_o_do_ci_de_pr() -> None:
+    runs = "\n".join(str(step.get("run", "")) for step in _lint_test_steps())
+    installed = re.findall(r"golangci-lint/v2/cmd/golangci-lint@v(\S+)", runs)
+    assert installed == [_pin("GOLANGCI_LINT_VERSION")]
+
+
+def test_sha256_fixados_sao_os_oficiais_das_versoes() -> None:
+    go_tarball = f"go{_pin('GO_VERSION')}.linux-amd64.tar.gz"
+    lint_tarball = f"golangci-lint-{_pin('GOLANGCI_LINT_VERSION')}-linux-amd64.tar.gz"
+    assert _pin("GO_SHA256") == OFFICIAL_SHA256[go_tarball]
+    assert _pin("GOLANGCI_LINT_SHA256") == OFFICIAL_SHA256[lint_tarball]
+
+
+def test_agente_nao_sobrescreve_o_toolchain_fixado() -> None:
+    text = SCRIPT.read_text()
+    assert "GOTOOLCHAIN=local" in text
+    assert "${GOTOOLCHAIN:-" not in text
+
+
+@pytest.mark.parametrize(
+    ("step", "extra"),
+    [("gate", {}), ("build", {"TAG": "dumpagent-go-v0.1.3",
+                              "CNESDATA_RELEASES_PUBLIC_BASE_URL": "https://r.example"})],
+)
+def test_tarball_com_sha256_errado_para_antes_do_go(
+    tmp_path: Path, step: str, extra: dict[str, str]
+) -> None:
+    env = fake_tools(tmp_path) | extra | {"GOTOOLCHAIN": "go1.20"}
+    for name, body in (("curl", CURL_FAKE), ("go", FAKE), ("golangci-lint", FAKE)):
+        tool = tmp_path / "bin" / name
+        tool.write_text(body)
+        tool.chmod(0o755)
+    result = run_script("dumpagent.sh", env, step)
+    assert result.returncode != 0
+    assert f"sha256_mismatch file=go{_pin('GO_VERSION')}.linux-amd64.tar.gz" in result.stderr
+    assert tool_calls(tmp_path, "curl")[-1].endswith(
+        f"https://go.dev/dl/go{_pin('GO_VERSION')}.linux-amd64.tar.gz")
+    assert not tool_calls(tmp_path, "go")
+    assert not tool_calls(tmp_path, "golangci-lint")
+    assert not list((tmp_path / "out/toolchain").glob("*.tar.gz*"))

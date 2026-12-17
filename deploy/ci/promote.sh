@@ -39,6 +39,17 @@ py() {
   fi
 }
 
+# ECR hosts and ARNs carry the AWS account id, which must stay out of the job console.
+redact_account() {
+  sed -E -e 's/[0-9]{12}(\.dkr\.ecr\.)/<aws_account>\1/g' \
+    -e 's/(arn:aws[a-z-]*:[a-z0-9-]*:[a-z0-9-]*:)[0-9]{12}:/\1<aws_account>:/g'
+}
+
+# crane logs and errors name the registry host: its stderr goes through redact_account.
+crane_ecr() {
+  { crane "$@" 2>&1 1>&3 3>&- | redact_account >&2; } 3>&1
+}
+
 registry_state() {
   local ref="$1" output status
   set +e
@@ -50,7 +61,8 @@ registry_state() {
   elif grep -qE 'MANIFEST_UNKNOWN|NAME_UNKNOWN|status code 404' <<<"$output"; then
     echo absent
   else
-    printf 'registry_error ref=%s status=%s\n%s\n' "$ref" "$status" "$output" >&2
+    printf 'registry_error ref=%s status=%s\n%s\n' "$ref" "$status" "$output" \
+      | redact_account >&2
     return 1
   fi
 }
@@ -186,11 +198,12 @@ cmd_ecr() {
   aws ecr get-login-password | crane auth login "${repository%%/*}" -u AWS --password-stdin
   state="$(registry_state "$target")"
   if [ "$state" = absent ]; then
-    crane copy "$source" "$target"
+    crane_ecr copy "$source" "$target"
   fi
-  [ "$(crane digest "$target")" = "$digest" ] || fail "ecr=digest_mismatch target=${target}"
+  [ "$(crane_ecr digest "$target")" = "$digest" ] \
+    || fail "ecr=digest_mismatch target=${target#*/}"
   printf '%s@%s\n' "$repository" "$digest" > "${OUT}/ecr.ref"
-  printf 'ecr=ready ref=%s state=%s\n' "$(cat "${OUT}/ecr.ref")" "$state"
+  printf 'ecr=ready ref=%s@%s state=%s\n' "${repository#*/}" "$digest" "$state"
 }
 
 cmd_apply() {
@@ -206,6 +219,10 @@ cmd_dashboard() {
   tofu_init
   rm -rf "${OUT}/dist-artifact"
   oras pull "$(field images.dashboard_dist)" -o "${OUT}/dist-artifact"
+  # The dist inlines the Cognito values at build time: a recreated pool or client must stop here.
+  py -m deploy.dashboard.oidc --dist-tar "${OUT}/dist-artifact/dist.tar" \
+    --issuer "$(output_raw cognito_issuer)" --client-id "$(output_raw cognito_client_id)" \
+    --domain "$(output_raw cognito_domain)"
   py -m deploy.dashboard.publish --dist-tar "${OUT}/dist-artifact/dist.tar" \
     --bucket "$(output_raw dashboard_bucket_name)" \
     --distribution-id "$(output_raw cloudfront_distribution_id)" \

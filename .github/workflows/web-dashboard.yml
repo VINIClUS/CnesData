@@ -9,6 +9,8 @@ on:
       # Sources the Dockerfile dist-test stage copies; the dist job runs the dist oracle there.
       - 'deploy/**'
       - 'tests/deploy/**'
+      - 'infra/opentofu/modules/cognito/main.tf'
+      - 'infra/opentofu/env/prod/main.tf'
       - 'packages/cnes_domain/**'
       - 'packages/*/pyproject.toml'
       - 'apps/*/pyproject.toml'

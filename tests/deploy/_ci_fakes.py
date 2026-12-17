@@ -8,13 +8,22 @@ import subprocess
 import sys
 from pathlib import Path
 
+from tests.deploy._static_fakes import (
+    COGNITO_CLIENT_ID,
+    COGNITO_DOMAIN,
+    COGNITO_ISSUER,
+    dist_tar,
+    oidc_files,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 GHCR = "ghcr.io/viniclus/cnesdata"
 TREE = "a" * 40
 DIGEST = "sha256:" + "1" * 64
 RELEASE_DIGEST = "sha256:" + "2" * 64
-ECR = "123456789012.dkr.ecr.us-east-2.amazonaws.com/cnesdata-prod-processor"
-TFVARS = '{"aws_account_id": "123456789012"}'
+ACCOUNT = "123456789012"
+ECR = f"{ACCOUNT}.dkr.ecr.us-east-2.amazonaws.com/cnesdata-prod-processor"
+TFVARS = f'{{"aws_account_id": "{ACCOUNT}"}}'
 GHCR_TOKEN = "ghcr-token-only-on-stdin"  # noqa: S105 -- Fake token for the fake crane.
 GHCR_STEPS = ("resolve", "ecr", "dashboard", "bundle", "sign")
 
@@ -35,13 +44,24 @@ case "$name" in
           mkdir -p "$DOCKER_CONFIG"
           printf '%s %s\n' "$3" "$secret" >> "$DOCKER_CONFIG/config.json"
         fi ;;
-      copy) touch "$FAKE_DIR/copied" ;;
+      copy)
+        printf 'Copying from %s to %s\n' "$2" "$3" >&2
+        printf '%s: digest: %s size: 1024\n' "$3" "$DIGEST" >&2
+        touch "$FAKE_DIR/copied" ;;
       digest)
+        host="${2%%/*}"
+        denial="requested access to the resource is denied"
+        [[ "$host" != *.dkr.ecr.* ]] || denial="User: arn:aws:sts::${host%%.*}:assumed-role/ci/s \
+is not authorized to perform: ecr:BatchGetImage on resource: \
+arn:aws:ecr:us-east-2:${host%%.*}:repository/${2#*/}"
+        if [ -f "$FAKE_DIR/copied" ] && [ -n "${CRANE_LOST:-}" ]; then
+          echo "GET https://${host}/v2/: UNAUTHORIZED: authentication required" >&2; exit 1
+        fi
         if [ -f "$FAKE_DIR/copied" ]; then echo "$DIGEST"; exit 0; fi
         case "$CRANE_MODE" in
           present) echo "${CRANE_DIGEST:-$DIGEST}" ;;
           absent) echo "MANIFEST_UNKNOWN: manifest unknown" >&2; exit 1 ;;
-          *) echo "DENIED: requested access to the resource is denied" >&2; exit 1 ;;
+          *) echo "GET https://${host}/v2/: DENIED: ${denial}" >&2; exit 1 ;;
         esac ;;
     esac ;;
   buildctl)
@@ -57,6 +77,9 @@ case "$name" in
   oras)
     if [ "$1" = pull ] && [ -f "$FAKE_DIR/release.json" ]; then
       cp "$FAKE_DIR/release.json" "$4/"
+    fi
+    if [ "$1" = pull ] && [[ "$2" == */dashboard-dist@* ]] && [ -f "$FAKE_DIR/dist.tar" ]; then
+      mkdir -p "$4" && cp "$FAKE_DIR/dist.tar" "$4/"
     fi
     while [ "$#" -gt 0 ]; do
       [ "$1" = --export-manifest ] && printf '{"manifest":1}' > "$2"
@@ -75,6 +98,9 @@ case "$name" in
   tofu)
     case "$*" in
       *"output -raw processor_repository_uri"*) printf '%s' "$ECR" ;;
+      *"output -raw cognito_issuer"*) printf '%s' "$COGNITO_ISSUER" ;;
+      *"output -raw cognito_client_id"*) printf '%s' "$COGNITO_CLIENT_ID" ;;
+      *"output -raw cognito_domain"*) printf '%s' "$COGNITO_DOMAIN" ;;
       *"show -json"*) cat "$FAKE_DIR/plan.json" ;;
       *" plan "*)
         for arg in "$@"; do
@@ -162,10 +188,12 @@ def promote_env(tmp_path: Path, mode: str) -> dict[str, str]:
     secret_dir.mkdir(parents=True)
     tfvars = secret_dir / "file4821.tmp"
     tfvars.write_text(TFVARS)
+    (tmp_path / "dist.tar").write_bytes(dist_tar(oidc_files()))
     return fake_tools(tmp_path, mode) | {
         "AWS_RA_CERT_FILE": "c", "AWS_RA_KEY_FILE": "k", "CNESDATA_AWS_REGION": "us-east-2",
         "CNESDATA_TOFU_BACKEND_BUCKET": "state-bucket", "PROD_TFVARS": str(tfvars),
-        "WORKSPACE_TMP": str(tmp_path / "ws@tmp"),
+        "WORKSPACE_TMP": str(tmp_path / "ws@tmp"), "COGNITO_ISSUER": COGNITO_ISSUER,
+        "COGNITO_CLIENT_ID": COGNITO_CLIENT_ID, "COGNITO_DOMAIN": COGNITO_DOMAIN,
     }
 
 

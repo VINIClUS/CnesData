@@ -6,11 +6,45 @@ set -euo pipefail
 OUT="${OUT:-out}"
 SRC="${OUT}/src"
 REPOSITORY="VINIClUS/CnesData"
-export GOTOOLCHAIN="${GOTOOLCHAIN:-go1.26.2}"
+# Same series as the PR CI (dump-agent-go.yml); sha256 from go.dev/dl and the release checksums.
+GO_VERSION="1.26.12"
+GO_SHA256="625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f"
+GOLANGCI_LINT_VERSION="2.14.0"
+GOLANGCI_LINT_SHA256="ab90aeb7b066f92a33415b638a50fe5344bbb75a0d32ad30cc248d88f81032ab"
+LINT_RELEASES="https://github.com/golangci/golangci-lint/releases/download"
 
 fail() {
   printf '%s\n' "$*" >&2
   exit 1
+}
+
+fetch_pinned() {
+  local url="$1" sha="$2" file="$3"
+  if [ ! -f "$file" ]; then
+    curl -fsSL --retry 3 -o "${file}.part" "$url"
+    mv "${file}.part" "$file"
+  fi
+  printf '%s  %s\n' "$sha" "$file" | sha256sum --check --status - \
+    || { rm -f "$file"; fail "sha256_mismatch file=${file##*/}"; }
+}
+
+use_toolchain() {
+  local dir go_tgz lint_tgz
+  [ "$(uname -m)" = x86_64 ] || fail "toolchain_arch_unsupported arch=$(uname -m)"
+  mkdir -p "${OUT}/toolchain"
+  dir="$(cd "${OUT}/toolchain" && pwd)"
+  go_tgz="${dir}/go${GO_VERSION}.linux-amd64.tar.gz"
+  lint_tgz="${dir}/golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64.tar.gz"
+  fetch_pinned "https://go.dev/dl/${go_tgz##*/}" "$GO_SHA256" "$go_tgz"
+  fetch_pinned "${LINT_RELEASES}/v${GOLANGCI_LINT_VERSION}/${lint_tgz##*/}" \
+    "$GOLANGCI_LINT_SHA256" "$lint_tgz"
+  rm -rf "${dir}/go" "${dir}/golangci-lint"
+  mkdir -p "${dir}/go" "${dir}/golangci-lint"
+  tar -xzf "$go_tgz" -C "${dir}/go" --strip-components=1
+  tar -xzf "$lint_tgz" -C "${dir}/golangci-lint" --strip-components=1
+  export PATH="${dir}/go/bin:${dir}/golangci-lint:${PATH}" GOTOOLCHAIN=local
+  go version
+  golangci-lint version
 }
 
 require_env() {
@@ -77,6 +111,7 @@ cmd_preflight() {
 
 cmd_gate() {
   local total
+  use_toolchain
   cd "${SRC}/apps/dump_agent_go"
   export GOMAXPROCS="${GOMAXPROCS:-1}" GOMEMLIMIT="${GOMEMLIMIT:-600MiB}"
   go mod tidy
@@ -98,6 +133,7 @@ cmd_build() {
   local release zip dist
   local -a dry
   require_env TAG CNESDATA_RELEASES_PUBLIC_BASE_URL
+  use_toolchain
   release="$(version)"
   zip="$(version zip)"
   dist="${PWD}/${OUT}/dist"

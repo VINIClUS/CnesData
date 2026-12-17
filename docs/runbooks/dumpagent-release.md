@@ -24,12 +24,20 @@ com `DRY_RUN=false` para cada tag `dumpagent-go-v*` nova; uma execução manual 
 |---|---|
 | Resolve | Valida a tag e o canal; o commit da tag precisa ser ancestral de `origin/main`. Cria um worktree da tag em `out/src` e faz `git lfs pull` (fixtures DBF dos testes Go). |
 | Preflight R2 | `head-object` de `release.json` e do zip no prefixo de destino precisa dar 404. Qualquer outro erro bloqueia. |
-| Gate Go | No worktree da tag, `GOTOOLCHAIN=go1.26.2`: tidy, drift do OpenAPI, `golangci-lint` v2.14.0, `go vet`, `go test -race` com cobertura ≥ 65% no conjunto filtrado. A integração Firebird no Windows continua no `dump-agent-go.yml` de PR. |
-| Build | `GOOS=windows GOARCH=amd64 -trimpath`, zip só com o exe, sha256 e `release.json` validado contra `docs/contracts/dumpagent-update-manifest.schema.json`. |
+| Gate Go | No worktree da tag, com o toolchain fixado (abaixo): tidy, drift do OpenAPI, `golangci-lint`, `go vet`, `go test -race` com cobertura ≥ 65% no conjunto filtrado. A integração Firebird no Windows continua no `dump-agent-go.yml` de PR. |
+| Build | Mesmo toolchain fixado. `GOOS=windows GOARCH=amd64 -trimpath`, zip só com o exe, sha256 e `release.json` validado contra `docs/contracts/dumpagent-update-manifest.schema.json`. |
 | GitHub draft | Release em draft (`--prerelease` no canal `rc`, notas geradas) com os 3 assets. Release já publicado é recusado. |
 | R2 objects | Zip, sha256 e `release.json` imutáveis (`max-age=31536000, immutable`). |
 | GitHub undraft | O Release sai de draft; o `fallback_url` passa a ser público. |
 | R2 channel | Última escrita: `dumpagent/<canal>/latest.json` com `--metadata-directive REPLACE` e `max-age=60`; não rebaixa um canal que já tem versão mais nova. |
+
+Toolchain do Gate e do Build: Go `1.26.12` e `golangci-lint` `2.14.0` (linux-amd64), baixados
+com `curl` de `go.dev/dl` e do release do golangci-lint para `out/toolchain/` e conferidos por
+sha256 fixado em `deploy/ci/dumpagent.sh`, com `GOTOOLCHAIN=local`; o Go no `PATH` do agente
+não é usado. O agente precisa de `curl`, `tar` e `sha256sum` em x86_64. A série do Go acompanha
+o `go-version` do job `lint-test-linux` do `dump-agent-go.yml` e a versão do lint, o
+`go install` desse job; `tests/deploy/test_dumpagent_toolchain.py` trava as duas e os sha256
+oficiais.
 
 Com `DRY_RUN=true` só rodam Resolve, Preflight, Gate, Build e R2 objects, em
 `dumpagent/_dryrun/<build>/<versão>/`. O manifesto aponta para esse prefixo.

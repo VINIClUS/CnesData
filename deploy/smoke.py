@@ -80,8 +80,18 @@ def check_task_images(
         containers = describe(arn)["taskDefinition"]["containerDefinitions"]
         images = {container["image"] for container in containers}
         if images != {image}:
-            raise SmokeError(f"smoke=task_image mode={mode} images={sorted(images)}")
-        sys.stdout.write(f"smoke=ok task_definition={arn}\n")
+            shown = sorted(_without_registry(item) for item in images)
+            raise SmokeError(f"smoke=task_image mode={mode} images={shown}")
+        sys.stdout.write(f"smoke=ok task_definition={_family_revision(arn)}\n")
+
+
+# Task definition ARNs and ECR hosts carry the AWS account id, kept out of the job console.
+def _family_revision(arn: str) -> str:
+    return arn.rsplit("/", 1)[-1]
+
+
+def _without_registry(image: str) -> str:
+    return image.split("/", 1)[-1]
 
 
 def _wait(probe: Callable[[], bool], budget: tuple[int, float], sleep: Sleep, error: str) -> None:
