@@ -22,7 +22,6 @@ Cognito); o perfil `local` (SQLite + filesystem) foi aposentado.
 | `apps/central_api/` | FastAPI | Jobs raw do edge, dashboard/serving, device flow e provisionamento |
 | `apps/data_processor/` | Worker | Normaliza, reconcilia e materializa documentos de serving |
 | `apps/billing_worker/` | CLI agendado | Ciclos de billing Stripe |
-| `apps/cnes_db_migrator/` | Lapide | Imagem no-op mantida pelo check obrigatorio `image (cnes_db_migrator)` |
 | `apps/web_dashboard/` | SPA | Dashboard Bun, React, OIDC, ativacao de agentes e serving |
 
 Fluxo operacional:

@@ -22,7 +22,7 @@ BPA-Mag, SIA. Roadmap: Esus PEC, HR PIS→CPF cross-walking.
 </project_context>
 
 <project_architecture>
-Monorepo uv workspace. 3 shared packages + 6 apps (one tombstone).
+Monorepo uv workspace. 3 shared packages + 5 apps.
 
 - **Runtime:** only `PROFILE=aws` (DynamoDB/S3/Step Functions/Cognito); no other
   runtime, no relational database. Dev = tests with moto + emulators (`aws-test`, `floci`).
@@ -32,7 +32,7 @@ Monorepo uv workspace. 3 shared packages + 6 apps (one tombstone).
 - **Deploy target:** não é Kubernetes. AWS (EPIC #94) e API na VPS em Compose
   blue/green. CD no Jenkins: build por tree no `develop`, release por tree no `main`,
   promote com aprovação; rollback = promote com `RELEASE_TREE` — ver
-  `docs/architecture.md#deploy-target`. Edge agents on-prem.
+  `docs/architecture.md#deploy-target`. Stack legada da VPS removida. Edge agents on-prem.
   No local full-stack bring-up (`docs/development.md`).
 </project_architecture>
 
@@ -155,7 +155,6 @@ Go agent tests + `central_api` local run: ver `apps/dump_agent_go/CLAUDE.md` e
 | `apps/data_processor/` | worker | Raw → normalize/reconcile/materialize → serving (CNES/SIHD/BPA/SIA) |
 | `apps/dump_agent_go/` | edge agent | Go edge extractor (CNES FB + SIHD + BPA GDB + SIA DBF) |
 | `apps/billing_worker/` | CLI agendado | Ciclos de billing Stripe (inbox, reconcile, revoke) |
-| `apps/cnes_db_migrator/` | lápide | Imagem no-op do check obrigatório `image (cnes_db_migrator)` |
 | `apps/web_dashboard/` | SPA (Bun/React) | Dashboard, OIDC, ativação de agentes |
 | `docs/` | documentation | Dictionaries, architecture, roadmap, perf |
 | `tests/perf/` | perf suite | micro (demais tiers só com harness) |

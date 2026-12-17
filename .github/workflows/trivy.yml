@@ -110,7 +110,6 @@ jobs:
         app:
           - central_api
           - data_processor
-          - cnes_db_migrator
           - web_dashboard
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
