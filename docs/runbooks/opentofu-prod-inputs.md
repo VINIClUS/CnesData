@@ -196,7 +196,10 @@ continua com `umask 022` por causa do zip da lambda cutoff (seção anterior). C
    - `init_exit` e `plan_exit` têm de ser 0.
    - A guarda sai com 1 e lista exatamente os 11 endereços acima, cada um com
      `plan_change action=delete` e `plan_guard=refused … reason=delete`.
-   - Qualquer outra linha `plan_change` invalida o plano.
+   - A única outra linha aceita é a do #280, se o commit já o tiver:
+     `plan_change action=update address=module.runtime_iam.aws_iam_role_policy.api[0]`, sem
+     recusa. O mesmo apply do dono leva a policy da API. Qualquer outra linha `plan_change`
+     invalida o plano.
    - O plano também muda saídas, e isso é esperado: `freeze_excluded_role_arns` perde as 5 roles
      do canary e do fence, e `static_promotion_iam_contract` e `mode_canary_capabilities` deixam
      de existir. Isso fica no `r4.plan.log` e não vai para a tela.
@@ -209,6 +212,7 @@ continua com `umask 022` por causa do zip da lambda cutoff (seção anterior). C
    ```
 
    Esperado: `apply_exit=0` e `Apply complete! Resources: 0 added, 0 changed, 11 destroyed.`
+   Com o #280: `0 added, 1 changed, 11 destroyed.`
 5. Plan de reconferência com o mesmo tfvars e o mesmo digest:
 
    ```bash
@@ -243,7 +247,10 @@ Rollback depois do passo 2:
     `/run/app-secrets/agent-ca.{crt,key}`, diretório read-only que o host monta no container;
     `AUTH_DEVICE_VERIFICATION_URI` é o `/activate` do dashboard no apex;
     `TRUSTED_PROXY_CIDRS` é a subnet da rede Docker `cnesdata`, onde ficam só o Caddy e as cores
-    da API (o IP do Caddy muda a cada recreate, por isso a subnet e não um /32). Sem os dois PEM
+    da API (o IP do Caddy muda a cada recreate, por isso a subnet e não um /32). Nenhuma config
+    versionada fixa essa subnet: ela veio do `docker network inspect cnesdata` do host, e o
+    `caddy_ip` do inventário só precisa estar dentro dela. Rede recriada com outra subnet faz o
+    `agent_auth` ignorar `X-SSL-Client-Cert`, e todo agente recebe 401. Sem os dois PEM
     legíveis pelo uid 10001, o lifespan da API falha no boot: o host monta antes do promote.
   - O JSON compacto com chaves ordenadas (`json.dumps(sort_keys=True, separators=(",", ":"))`,
     sem newline final) reproduzia o config vivo da S57 (sha256 `fc4444a3…`) até as chaves de
