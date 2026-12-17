@@ -89,6 +89,7 @@ module "runtime_iam" {
     table_arn = module.control_plane.table_arn
     index_arns = {
       gsi1 = module.control_plane.index_arns["gsi1"]
+      gsi3 = module.control_plane.index_arns["gsi3"]
       gsi4 = module.control_plane.index_arns["gsi4"]
       gsi6 = module.control_plane.index_arns["gsi6"]
     }

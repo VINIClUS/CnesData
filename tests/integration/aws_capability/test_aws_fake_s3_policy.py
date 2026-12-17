@@ -68,13 +68,15 @@ def test_head_object_respeita_o_prefixo_do_recurso(lab: ProbeLab) -> None:
     assert head(lab, "role-audit", "raw/x") == "403"
     assert head(lab, "role-api", "serving/x") == "ok"
     assert head(lab, "role-api", "reconciliation/x") == "ok"
-    assert head(lab, "role-api", "raw/x") == "403"
+    assert head(lab, "role-api", "raw/x") == "ok"
+    assert head(lab, "role-api", "tmp/x") == "403"
     assert head(lab, "role-api", "audit/a") == "403"
 
 
 def test_ausente_e_404_so_com_list_bucket_no_prefixo_e_403_sem_ele(lab: ProbeLab) -> None:
     assert head(lab, "role-api", "serving/missing") == "404"
-    assert head(lab, "role-api", "raw/missing") == "403"
+    assert head(lab, "role-api", "raw/missing") == "404"
+    assert head(lab, "role-api", "tmp/missing") == "403"
     assert head(lab, "role-audit", "audit/missing") == "403"
     assert head(lab, "operator", "audit/missing") == "404"
 
@@ -93,7 +95,7 @@ def test_sem_a_chave_do_fake_o_ausente_continua_404(tmp_path: Path) -> None:
 def test_list_objects_exige_prefixo_permitido(lab: ProbeLab) -> None:
     ok = call(lab, "role-api", "list-objects-v2", {"Prefix": "serving/", "MaxKeys": 1})
     assert dict(ok.data)["KeyCount"] == 1
-    assert code(call(lab, "role-api", "list-objects-v2", {"Prefix": "raw/"})) == "AccessDenied"
+    assert code(call(lab, "role-api", "list-objects-v2", {"Prefix": "tmp/"})) == "AccessDenied"
     assert code(call(lab, "role-api", "list-objects-v2", {})) == "AccessDenied"
     assert code(call(lab, "role-audit", "list-objects-v2", {"Prefix": "audit/"})) == "AccessDenied"
     assert call(lab, "operator", "list-objects-v2", {"Prefix": "raw/"}).ok

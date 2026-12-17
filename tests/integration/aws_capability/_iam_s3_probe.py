@@ -153,11 +153,13 @@ class _Matrix:
         observed["api_get_missing"] = actor.head("serving/missing").code
         must(actor.head("reconciliation/x"), "api_reconciliation_control")
         observed["api_get_missing_reconciliation"] = actor.head("reconciliation/missing").code
-        observed["api_get_raw"] = actor.head(RAW).code
+        must(actor.head(RAW), "api_raw_control")
+        observed["api_get_missing_raw"] = actor.head("raw/missing").code
+        observed["api_get_tmp"] = actor.head("tmp/x").code
         observed["api_list_ready_seconds"] = self.control(
             lambda: actor.list("serving/"), "api_list"
         )
-        observed["api_list_raw"] = actor.list("raw/").code
+        observed["api_list_tmp"] = actor.list("tmp/").code
         must(actor.head(SERVING), "api_live_control")
         observed["api_put_object_ungranted"] = actor.put("serving/y", None).code
         policy = BucketPolicyAB(self.ports, self.spec, self.context, self.bucket)

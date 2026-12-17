@@ -133,8 +133,9 @@ retenção dos objetos. Cada objeto fica travado 1 dia a partir da escrita, e o 
 - `module.runtime_iam.aws_iam_role_policy.canary_verifier[0]`;
 - `module.runtime_iam.aws_iam_role_policy.promotion_fence_operator[0]`.
 
-Nenhum outro endereço muda. O teste nativo
-`test_plano_contra_o_vivo_so_destroi_o_iam_do_delivery_antigo` prova isso offline:
+Fora isso, só a policy inline da API (`module.runtime_iam.aws_iam_role_policy.api[0]`, #280)
+muda, em update in-place de `policy`, até o apply IAM do dono. O teste nativo
+`test_plano_contra_o_vivo_so_destroi_o_iam_antigo_e_atualiza_a_policy_da_api` prova isso offline:
 
 - compara o plan de produção do código atual com o snapshot
   `tests/production/infra/_live_plan_digests.json`;
@@ -195,7 +196,10 @@ continua com `umask 022` por causa do zip da lambda cutoff (seção anterior). C
    - `init_exit` e `plan_exit` têm de ser 0.
    - A guarda sai com 1 e lista exatamente os 11 endereços acima, cada um com
      `plan_change action=delete` e `plan_guard=refused … reason=delete`.
-   - Qualquer outra linha `plan_change` invalida o plano.
+   - A única outra linha aceita é a do #280, se o commit já o tiver:
+     `plan_change action=update address=module.runtime_iam.aws_iam_role_policy.api[0]`, sem
+     recusa. O mesmo apply do dono leva a policy da API. Qualquer outra linha `plan_change`
+     invalida o plano.
    - O plano também muda saídas, e isso é esperado: `freeze_excluded_role_arns` perde as 5 roles
      do canary e do fence, e `static_promotion_iam_contract` e `mode_canary_capabilities` deixam
      de existir. Isso fica no `r4.plan.log` e não vai para a tela.
@@ -208,6 +212,7 @@ continua com `umask 022` por causa do zip da lambda cutoff (seção anterior). C
    ```
 
    Esperado: `apply_exit=0` e `Apply complete! Resources: 0 added, 0 changed, 11 destroyed.`
+   Com o #280: `0 added, 1 changed, 11 destroyed.`
 5. Plan de reconferência com o mesmo tfvars e o mesmo digest:
 
    ```bash
@@ -238,8 +243,18 @@ Rollback depois do passo 2:
   - Deriva de `module.processing.runtime_environment` sem `BILLING_MODE`, `TMPDIR` e
     `PYTHONDONTWRITEBYTECODE`, mais OIDC (`module.cognito`), `AUTH_MODE` e
     `AWS_SERVING_URL_TTL_SECONDS`.
+  - Registro de agentes (#280): `AUTH_CA_CERT_PATH`/`AUTH_CA_KEY_PATH` apontam para
+    `/run/app-secrets/agent-ca.{crt,key}`, diretório read-only que o host monta no container;
+    `AUTH_DEVICE_VERIFICATION_URI` é o `/activate` do dashboard no apex;
+    `TRUSTED_PROXY_CIDRS` é a subnet da rede Docker `cnesdata`, onde ficam só o Caddy e as cores
+    da API (o IP do Caddy muda a cada recreate, por isso a subnet e não um /32). Nenhuma config
+    versionada fixa essa subnet: ela veio do `docker network inspect cnesdata` do host, e o
+    `caddy_ip` do inventário só precisa estar dentro dela. Rede recriada com outra subnet faz o
+    `agent_auth` ignorar `X-SSL-Client-Cert`, e todo agente recebe 401. Sem os dois PEM
+    legíveis pelo uid 10001, o lifespan da API falha no boot: o host monta antes do promote.
   - O JSON compacto com chaves ordenadas (`json.dumps(sort_keys=True, separators=(",", ":"))`,
-    sem newline final) reproduz o config vivo da S57, sha256 `fc4444a3…`.
+    sem newline final) reproduzia o config vivo da S57 (sha256 `fc4444a3…`) até as chaves de
+    registro de agentes.
   - O fixture `tests/production/infra/_api_runtime_config_live.json` é esse config com conta,
     subnet, security group e user pool trocados por placeholders.
 - `dashboard_bucket_name`, `cloudfront_distribution_id`, `processor_repository_uri`.
@@ -303,7 +318,11 @@ Policies da role da API, cada uma com um dono só:
 
 - a inline `cnesdata-prod-api-runtime` é do `env/prod`
   (`module.runtime_iam.aws_iam_role_policy.api`); este root não declara policy nem attachment
-  nessa role;
+  nessa role. Cada statement dela serve uma chamada de rota listada em
+  `tests/production/infra/_api_route_calls.json` (gerado pelo trace em moto de
+  `apps/central_api/tests/routes/test_iam_route_trace.py`; `UPDATE_API_ROUTE_CALLS=1` regrava).
+  Como a role da promoção nega escrita IAM (`DenyIamWrites`), mudar essa policy pede o apply IAM
+  do dono antes do próximo promote, com o plan de um único `update` em `policy` desse endereço;
 - a policy do freeze do Budget (personal-infra-live) é anexada pela própria ação do Budget quando
   ela dispara, fora do tofu.
 
