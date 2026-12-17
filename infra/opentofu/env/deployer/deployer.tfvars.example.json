@@ -1,5 +1,11 @@
 {
-  "//": "Exemplo do tfvars privado do deployer, com a conta placeholder 111122223333. Origem: docs/runbooks/opentofu-prod-inputs.md.",
+  "//": "Exemplo do tfvars privado do deployer, com a conta placeholder 111122223333 e CA, IDs e data da CRL fictícios. Origem: docs/runbooks/opentofu-prod-inputs.md.",
+  "api_identity": {
+    "trust_anchor_id": "00000000-0000-4000-8000-000000000005",
+    "profile_id": "00000000-0000-4000-8000-000000000004",
+    "ca_certificate_pem": "-----BEGIN CERTIFICATE-----\nRVhBTVBMRQ==\n-----END CERTIFICATE-----\n",
+    "crl_next_update": "2027-01-01T00:00:00Z"
+  },
   "state": {
     "bucket_name": "personal-infra-live-state-111122223333-us-east-2",
     "kms_key_arn": "arn:aws:kms:us-east-2:111122223333:key/00000000-0000-4000-8000-000000000002"
@@ -10,6 +16,5 @@
     "origin_access_control_id": "EEXAMPLEOAC000",
     "certificate_arn": "arn:aws:acm:us-east-1:111122223333:certificate/00000000-0000-4000-8000-000000000006"
   },
-  "trust_anchor_arn": "arn:aws:rolesanywhere:us-east-2:111122223333:trust-anchor/00000000-0000-4000-8000-000000000005",
   "cognito_user_pool_arn": "arn:aws:cognito-idp:us-east-2:111122223333:userpool/us-east-2_Example00"
 }

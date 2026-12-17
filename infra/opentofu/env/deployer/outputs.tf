@@ -9,6 +9,6 @@ output "profile_arn" {
 }
 
 output "trust_anchor_arn" {
-  description = "Existing trust anchor, unmanaged here: CNESDATA_RA_TRUST_ANCHOR_ARN."
-  value       = var.trust_anchor_arn
+  description = "Trust anchor adopted from delivery: CNESDATA_RA_TRUST_ANCHOR_ARN."
+  value       = aws_rolesanywhere_trust_anchor.ca.arn
 }

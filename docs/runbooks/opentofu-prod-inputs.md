@@ -131,15 +131,25 @@ O root tem state próprio no mesmo bucket do state de prod, com a chave
 - o profile Roles Anywhere `cnesdata-prod-promotion`;
 - quatro policies gerenciadas `cnesdata-prod-promotion-{state,plan,apply,guard}`.
 
+E adota do state do delivery (#691), pelos blocos `import` de `imports.tf`, a identidade da API:
+
+- o trust anchor `cnesdata-prod-ra-ca`, da CA que emite os certs da API e do Jenkins;
+- a role `cnesdata-prod-api`, usada pela API via `credential_process` e pelo timer
+  `app-credentials-refresh`;
+- o profile Roles Anywhere `cnesdata-prod-api`.
+
 Não há permissions boundary nem criação de role: nenhum fluxo da promoção cria ou altera IAM.
 
 Entradas do `deployer.tfvars.json` privado:
 
 | Variável | Origem |
 |---|---|
-| `trust_anchor_arn` | `shared_outputs.roles_anywhere.trust_anchor_arn`; o trust anchor não é gerenciado aqui |
+| `api_identity.trust_anchor_id` | último segmento de `shared_outputs.roles_anywhere.trust_anchor_arn`; ID do import |
+| `api_identity.profile_id` | último segmento de `shared_outputs.roles_anywhere.profile_arn`; ID do import |
+| `api_identity.ca_certificate_pem` | `ca_certificate_pem` do tfvars do delivery, byte a byte, com o newline final; PEM público |
+| `api_identity.crl_next_update` | `shared_outputs.roles_anywhere.crl.next_update` |
 | `state.bucket_name` | `shared_outputs.storage.state_bucket_name` |
-| `state.kms_key_arn` | `shared_outputs.kms_key_arn` |
+| `state.kms_key_arn` | `shared_outputs.kms_key_arn`; dá a conta dos ARNs montados no root |
 | `static_web.bucket_name` | `cnesdata-prod-static-web`, do state do `env/prod` |
 | `static_web.distribution_id` | ID da distribuição, do state do `env/prod` |
 | `static_web.origin_access_control_id` | ID do OAC, do state do `env/prod` |
@@ -148,9 +158,39 @@ Entradas do `deployer.tfvars.json` privado:
 
 Os três últimos existem porque esses recursos têm nome por ID, e um prefixo não os escopa.
 
-A trust policy aceita só `rolesanywhere.amazonaws.com` no trust anchor acima, com
+A trust policy aceita só `rolesanywhere.amazonaws.com` no trust anchor adotado, com
 `aws:PrincipalTag/x509Subject/CN = cnesdata-jenkins` e `aws:SourceAccount` da conta. O cert do
 Jenkins precisa sair da mesma CA do trust anchor, com esse CN.
+
+### Identidade da API
+
+A configuração é a do `roles-anywhere.tf` do delivery (`VINIClUS/cnesdata-delivery@71ab5c90`,
+igual a `infra-ansible@5f25ab6`):
+
+- trust anchor habilitado, com fonte `CERTIFICATE_BUNDLE` e o PEM público da CA;
+- role com `max_session_duration = 3600` e sem descrição. A trust aceita só
+  `rolesanywhere.amazonaws.com` no trust anchor adotado, com `aws:SourceAccount` da conta, CN
+  `cnesdata-prod-api`, SAN URI `spiffe://cnesdata/prod/api` e `aws:CurrentTime` antes de
+  `api_identity.crl_next_update`;
+- profile habilitado, só com essa role, `duration_seconds = 3600` e
+  `accept_role_session_name = false`.
+
+Os três usam o provider `aws.identity`, sem `default_tags`: o delivery os criou sem tags, e as
+tags padrão fariam do import um update. Os três têm `prevent_destroy`.
+
+Policies da role da API, cada uma com um dono só:
+
+- a inline `cnesdata-prod-api-runtime` é do `env/prod`
+  (`module.runtime_iam.aws_iam_role_policy.api`); este root não declara policy nem attachment
+  nessa role;
+- a policy do freeze do Budget (personal-infra-live) é anexada pela própria ação do Budget quando
+  ela dispara, fora do tofu.
+
+Renovação da CRL: a trust da role da API vence no `next_update` da CRL. A cada CRL nova, o dono
+troca `api_identity.crl_next_update` pelo `next_update` novo e aplica este root antes do
+`next_update` anterior. O plan tem um único `update`, em `aws_iam_role.api`, só no
+`assume_role_policy`. Sem esse apply, a API perde a role quando a data passa. Antes da adoção,
+o apply do delivery fazia isso pelo `crl_handoff`.
 
 Permissões:
 
@@ -209,9 +249,14 @@ tofu -chdir=infra/opentofu/env/deployer apply "${TF_DATA_DIR}/deployer.tfplan"
 tofu -chdir=infra/opentofu/env/deployer output
 ```
 
+O primeiro apply depois da adoção só importa: `3 to import, 0 to add, 0 to change, 0 to
+destroy`. Qualquer outra linha, inclusive update de tags, de `source` ou de trust, é divergência
+entre o tfvars privado e o tfvars do delivery: parar e corrigir o tfvars. Depois desse apply, os
+três endereços saem do state do delivery (`tofu state rm`) antes de qualquer destroy dele.
+
 `role_arn`, `profile_arn` e `trust_anchor_arn` vão para `CNESDATA_RA_ROLE_ARN`,
-`CNESDATA_RA_PROFILE_ARN` e `CNESDATA_RA_TRUST_ANCHOR_ARN`. A role entra na lista
-`freeze_role_arns` do Budget.
+`CNESDATA_RA_PROFILE_ARN` e `CNESDATA_RA_TRUST_ANCHOR_ARN`; o `trust_anchor_arn` sai do anchor
+adotado. A role entra na lista `freeze_role_arns` do Budget.
 
 ## Gates com credencial real
 
