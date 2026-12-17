@@ -51,6 +51,7 @@ _TRIGGER_PATHS = [
     "apps/data_processor/src/**",
     "apps/web_dashboard/src/auth/oidcSettings.ts",
     "apps/web_dashboard/src/lib/env.ts",
+    "apps/web_dashboard/Dockerfile",
     "packages/cnes_contracts/src/**",
     "packages/cnes_domain/src/**",
     "packages/cnes_infra/src/**",
