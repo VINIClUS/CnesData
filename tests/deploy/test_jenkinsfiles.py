@@ -209,8 +209,16 @@ def test_promote_nao_guarda_nem_arquiva_o_plano_completo() -> None:
     assert "stash name: 'promotion', includes: 'out/**', excludes: 'out/plan.json'" in text
     archive = re.findall(r"archiveArtifacts\(\s+artifacts: '([^']+)',\s+excludes: '([^']+)'", text)
     assert archive == [("out/plan-summary.txt, out/release/*, out/bundle/*, out/*.ref",
-                        "out/bundle/config.json")]
+                        "out/bundle/config.json, out/ecr.ref")]
     assert "tfplan" not in text
+
+
+def test_promote_nao_arquiva_o_ecr_ref_com_o_host_do_ecr() -> None:
+    text = _text(PROMOTE)
+    archive = re.search(r"archiveArtifacts\(\s+artifacts: '([^']+)',\s+excludes: '([^']+)'", text)
+    assert archive is not None
+    assert "out/*.ref" in archive.group(1).split(", ")
+    assert "out/ecr.ref" in archive.group(2).split(", ")
 
 
 def test_input_mostra_os_digests_do_release_e_das_tres_imagens() -> None:

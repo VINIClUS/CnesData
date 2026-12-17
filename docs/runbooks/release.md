@@ -108,6 +108,10 @@ build falhar antes do checkout, o polling para de ver o SCM: dispare o próximo 
      para o usuário do agente. Se o `aws-ra-env` falhar, o passo para antes do tofu. Ao sair,
      todo passo apaga o config temporário do `aws-ra-env` e a cópia do tfvars. O plano completo não é impresso nem arquivado; o console mostra
      só o resumo da guarda, e o `plan.json` não entra no stash.
+   - Toda saída de um passo do `promote.sh` (crane, tofu, aws, traceback do boto3) chega ao
+     console por um `sed -u` que troca o account id por `<aws_account>` no host do ECR, nos
+     ARNs e no `registry with id` do ECR; o exit code do passo não muda. O `out/ecr.ref`
+     (host do ECR) não é arquivado.
    - A `umask` não muda o modo dos arquivos já em disco: antes de todo comando tofu, o
      `promote.sh` volta os arquivos rastreados sob `infra/opentofu` ao modo do git (`0644`, ou
      `0755` se executável), porque o zip da lambda cutoff grava o modo no `source_code_hash`.

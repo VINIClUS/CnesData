@@ -222,21 +222,28 @@ def test_ecr_com_tag_da_tree_em_outro_digest_e_recusado(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("mode", "extra", "ok"),
-    [("absent", {}, True), ("present", {}, True),
-     ("present", {"CRANE_DIGEST": "sha256:" + "9" * 64}, False), ("denied", {}, False),
-     ("absent", {"CRANE_LOST": "1"}, False)],
-    ids=["copia", "presente", "digest_divergente", "negado", "digest_apos_copia_falha"],
+    ("mode", "extra", "status", "error"),
+    [("absent", {}, 0, "Copying from"), ("present", {}, 0, "ecr=ready"),
+     ("present", {"CRANE_DIGEST": "sha256:" + "9" * 64}, 1, "ecr=digest_mismatch"),
+     ("denied", {}, 1,
+      "DENIED: User: arn:aws:sts::<aws_account>:assumed-role/ci/s is not authorized"),
+     ("absent", {"CRANE_LOST": "1"}, 1, "UNAUTHORIZED: authentication required"),
+     ("name_unknown", {}, 7,
+      "NAME_UNKNOWN: The repository with name 'cnesdata-prod-processor' does not exist "
+      "in the registry with id '<aws_account>'")],
+    ids=["copia", "presente", "digest_divergente", "negado", "digest_apos_copia_falha",
+         "repositorio_inexistente"],
 )
 def test_ecr_nao_imprime_o_account_id_no_console(
-    tmp_path: Path, mode: str, extra: dict[str, str], ok: bool
+    tmp_path: Path, mode: str, extra: dict[str, str], status: int, error: str
 ) -> None:
     result = run_script("promote.sh", promote_env(tmp_path, mode) | extra, "ecr")
-    assert (result.returncode == 0) == ok, result.stderr
+    assert result.returncode == status, result.stderr
     console = result.stdout + result.stderr
     assert ACCOUNT not in console
     assert "cnesdata-prod-processor" in console
-    if ok:
+    assert error in console
+    if status == 0:
         assert f"ecr=ready ref=cnesdata-prod-processor@{DIGEST} state={mode}" in result.stdout
         assert (tmp_path / "out/ecr.ref").read_text().strip() == f"{ECR}@{DIGEST}"
 
