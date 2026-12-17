@@ -13,11 +13,13 @@ on:
   push:
     branches: [develop]
 
-# All source and administrative Sonar requests share one non-cancelling lock.
-# This prevents an alignment write from racing an analysis already in flight.
+# Each PR has its own lock and cancels only a superseded head of the same PR,
+# so a run never displaces another PR's run and the newest head keeps its own.
+# Develop pushes and every dispatch share one non-cancelling trunk lock, so an
+# alignment write never races a develop analysis already in flight.
 concurrency:
-  group: sonar-${{ github.repository }}
-  cancel-in-progress: false
+  group: sonar-${{ github.event.pull_request.number || 'trunk' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

@@ -17,6 +17,7 @@ SCAN_COMMAND = (
     "--skip-dirs node_modules --skip-dirs .superpowers"
 )
 STAGE = re.compile(r"^FROM\s+(?P<base>\S+)(?:\s+AS\s+(?P<name>\S+))?$", re.IGNORECASE)
+PINNED_USES = re.compile(r"\s+(?:- )?uses: [\w./-]+@[0-9a-f]{40} # v\d+(?:\.\d+)*")
 
 
 def _workflow(name: str) -> dict[Any, Any]:
@@ -92,6 +93,14 @@ def test_secret_scan_instala_trivy_verificado_e_fixa_actions_por_sha() -> None:
     assert install["env"]["TRIVY_VERSION"] == "0.74.0"
     assert "sha256sum -c -" in install["run"]
     assert SCAN_COMMAND in commands
+
+
+def test_trivy_fixa_toda_action_por_commit_com_a_tag_em_comentario() -> None:
+    text = (WORKFLOWS / "trivy.yml").read_text(encoding="utf-8")
+    uses = [line for line in text.splitlines() if "uses:" in line]
+
+    assert uses
+    assert [line.strip() for line in uses if not PINNED_USES.fullmatch(line)] == []
 
 
 def test_varredura_do_dockerfile_enxerga_as_fontes_do_dist_test() -> None:

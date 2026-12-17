@@ -287,3 +287,41 @@ def test_concurrency_compara_grupos_resolvidos_casefold(
     assert groups[0][1].casefold() != groups[4][1].casefold()
     assert groups[2][1] != groups[5][1]
     assert groups[2][1].casefold() == groups[5][1].casefold()
+
+
+@dataclass(frozen=True)
+class SonarRun:
+    event_name: str
+    ref: str
+    pull_request: int | None = None
+
+    def context(self) -> dict[str, object]:
+        event = {} if self.pull_request is None else {"pull_request": {"number": self.pull_request}}
+        return {"github": {"event_name": self.event_name, "ref": self.ref, "event": event}}
+
+
+SONAR_RUNS = (
+    SonarRun("pull_request", "refs/pull/7/merge", 7),
+    SonarRun("pull_request", "refs/pull/8/merge", 8),
+    SonarRun("push", "refs/heads/develop"),
+    SonarRun("workflow_dispatch", "refs/heads/develop"),
+    SonarRun("workflow_dispatch", "refs/heads/main"),
+)
+
+
+def test_sonar_isola_cada_pr_e_so_cancela_head_superado_do_mesmo_pr(
+    oracle_package: tuple[Path, Path, str],
+) -> None:
+    concurrency = _load_yaml(WORKFLOW_ROOT / "sonar.yml")["concurrency"]
+    requests: list[dict[str, object]] = [
+        {"mode": mode, "source": concurrency[key], "context": run.context(), "cancelled": False}
+        for key, mode in (("group", "template"), ("cancel-in-progress", "expression"))
+        for run in SONAR_RUNS
+    ]
+
+    values = run_oracle(oracle_package, requests)
+
+    assert values[: len(SONAR_RUNS)] == [
+        "sonar-7", "sonar-8", "sonar-trunk", "sonar-trunk", "sonar-trunk",
+    ]
+    assert values[len(SONAR_RUNS) :] == [True, True, False, False, False]
