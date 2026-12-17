@@ -7,7 +7,6 @@ from fnmatch import fnmatchcase
 
 import pytest
 
-from scripts.promotion.prepare_mode_canary import validate_mode_canary_prepare
 from tests.production.infra._athena_root_plan import after_of
 from tests.production.infra._mode_canary_native import (
     ALIASES,
@@ -419,19 +418,6 @@ def test_controle_inventario_recusa_runtask_em_policy_normal():
         _verificar_inventario(antes, depois)
 
 
-def test_controle_codec_a3_preserva_utf8_sem_confundir_manifesto_admissivel():
-    from scripts.promotion._canonical import canonical_bytes, parse_document
-
-    original = b'{"texto":"sa\xc3\xbade"}\n'
-    assert canonical_bytes(parse_document(original)) == original
-    assert (
-        _sha(original.decode())
-        == "1015e7586c45b51d047310d0381ff921305ebb50324a396471aedd82288b798c"
-    )
-    with pytest.raises(ValueError):
-        parse_document(b'{"texto":"a","texto":"b"}\n')
-
-
 @pytest.mark.parametrize(
     ("contexto", "alias", "esperada"),
     [
@@ -483,16 +469,3 @@ def _pedidos_observacao(recursos):
         _pedido("cloudwatch:DescribeAlarms", arn) for arn in recursos["alarm_arns"].values()
     ]
     return pedidos
-
-
-def test_oracle_de_prepare_aceita_planos_nativos_do_ciclo(ciclo_modo, preparacao):
-    planos, antigo, novo = ciclo_modo["plans"], ciclo_modo["input"], ciclo_modo["new_input"]
-    assert validate_mode_canary_prepare(planos["criar"], antigo, "initial")["addresses"]
-    assert validate_mode_canary_prepare(planos["replay"], antigo, "established")["addresses"]
-    assert validate_mode_canary_prepare(planos["novo_owner"], novo, "established")["addresses"]
-    for caso in ("promocao", "readiness"):
-        plano, entrada = deepcopy(preparacao["plans"][caso]), preparacao["cases"][caso]
-        plano["resource_changes"] = [
-            r for r in plano["resource_changes"] if r["address"] in _enderecos_modo()]
-        prova = validate_mode_canary_prepare(plano, entrada["mode_canary"], "initial")
-        assert prova["context_kind"] == entrada["mode_canary"]["context_kind"]

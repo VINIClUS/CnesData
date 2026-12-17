@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from scripts.promotion.mode_scope import mode_scope
 from tests.production.infra._athena_root_plan import (
     CANARY_ID,
     CANARY_PRINCIPAL,
@@ -31,6 +30,8 @@ from tests.production.infra._root_native_identities import merge_identity_record
 ALIASES = ("mode_seed", "mode_dispatch", "mode_audit_launch", "mode_observe")
 PREFIXO = "module.runtime_iam"
 CONTA = "123456789012"
+# Saída congelada do seed do mode_scope aposentado: tenant do CANARY_ID, owner "4" * 64.
+ESCOPO = Path(__file__).with_name("_mode_canary_scope.json")
 OPERACOES = {
     "promotion": {
         "unit-seed": ("us", "mode_seed", "unit"),
@@ -66,7 +67,9 @@ def _nome(alias):
 
 
 def _escopo():
-    return mode_scope("prod-canary-" + CANARY_ID, "4" * 64)
+    escopo = json.loads(ESCOPO.read_text(encoding="utf-8"))
+    assert escopo["tenant_id"] == "prod-canary-" + CANARY_ID
+    return escopo
 
 
 def _recursos(plano):

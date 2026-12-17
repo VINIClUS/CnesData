@@ -58,7 +58,7 @@ jobs:
           -m "not integration and not postgres and not bigquery and not e2e
           and not stress and not soak and not spike and not windows_only
           and not s3_integration and not dynamodb_local and not floci"
-          tests/production --ignore=tests/production/infra --ignore=tests/production/delivery
+          tests/production --ignore=tests/production/infra
           apps/central_api/tests/auth/test_aws_oidc.py
           apps/central_api/tests/test_production_cors.py
           apps/central_api/tests/routes/test_oauth_routes.py
