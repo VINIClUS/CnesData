@@ -15,7 +15,6 @@ members = [
     "billing-worker",
     "central-api",
     "cnes-contracts",
-    "cnes-db-migrator",
     "cnes-domain",
     "cnes-infra",
     "cnesdata-workspace",
@@ -275,11 +274,6 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "pydantic", specifier = ">=2.6" }]
-
-[[package]]
-name = "cnes-db-migrator"
-version = "0.1.0"
-source = { editable = "apps/cnes_db_migrator" }
 
 [[package]]
 name = "cnes-domain"

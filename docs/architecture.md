@@ -22,9 +22,7 @@ O runtime tem exatamente um perfil (`cnes_domain.profiles`); o perfil `local`
 | `PROFILE=aws` | DynamoDB | S3 | Step Functions + ECS Fargate | Cognito (OIDC) |
 
 Não há banco relacional, migrations, storage legado de objetos, BigQuery nem
-Keycloak no código, no CI ou no compose desde o MIG-014 (#280). O `apps/cnes_db_migrator` é lápide: a
-imagem no-op existe só porque o contexto obrigatório `image (cnes_db_migrator)`
-está no ruleset.
+Keycloak no código, no CI ou no compose desde o MIG-014 (#280).
 
 ## Data flow
 
@@ -184,9 +182,9 @@ por este fluxo (primeira tag `prod/2026-12-16.1`).
 
 Runbooks: `docs/runbooks/release.md` e `docs/runbooks/rollback.md`.
 
-`deploy/prod/` é o compose legado da VPS (Postgres, Keycloak e a API antiga).
-Não é sincronizado com o host e sai na Fase 6 do #691, com o passo final do
-#280. Não despachar `deploy-main.yml` (ver `docs/runbooks/deploy-main.md`).
+A stack legada da VPS (compose próprio, Caddyfile versionado e deploy pelo
+GitHub Actions) saiu do repositório na Fase 6 do #691, passo final do #280. O
+Jenkins é o único caminho de deploy de produção.
 
 Edge (on-prem): `dump_agent_go` como Windows Service (municípios) ou systemd
 (servidores Linux).
@@ -255,8 +253,8 @@ Branch protection rules (`main` + `develop`, verified via
 `gh api repos/.../rules/branches/<branch>`):
 - Required status checks (ruleset `required-checks-long-lived`, both
   branches): `image (central_api)`, `image (data_processor)`,
-  `image (cnes_db_migrator)`, `image (web_dashboard)` (the four Trivy
-  image-scan matrix legs from `trivy.yml`), plus `sonar`, `dependencies`
+  `image (web_dashboard)` (the three Trivy image-scan matrix legs from
+  `trivy.yml`), plus `sonar`, `dependencies`
   (Trivy), `config` (Trivy) and `lint-test-coverage`. Not strict (branches
   don't need to be up to date before merge). A flaky leg blocks all PRs into
   either branch; the repo owner's `RepositoryRole` bypass actor can override.
