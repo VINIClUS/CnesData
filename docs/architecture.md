@@ -177,7 +177,7 @@ por este fluxo (primeira tag `prod/2026-12-16.1`).
    invalidação do CloudFront, bundle `promotion:<id>` (release, compose e
    config da API) assinado com cosign e `deploy` por SSH num forced command do
    host, que troca a cor da API (blue/green). Depois, smoke da API e do
-   release e tag `prod/AAAA-MM-DD.N` no commit implantado. Falha depois do
+   release e tag `prod/AAAA-MM-DD.N` no commit que produziu a tree implantada. Falha depois do
    `apply` volta a API e o dashboard; o `apply` não é desfeito.
 4. **Rollback:** o mesmo promote com `RELEASE_TREE=prod/AAAA-MM-DD.N` (ou a
    tree de 40 hex): digests da release antiga com o código atual do `main`.

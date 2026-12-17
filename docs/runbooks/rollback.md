@@ -28,7 +28,8 @@ release boa, ou com a tree de 40 hex. Vazio é a tree do HEAD do `main`.
   de `deploy/` e o `api_runtime_config` do state.
 - Se a release ruim mudou HCL, compose ou config, este caminho não desfaz a mudança. Reverta
   no `develop` e faça uma entrega nova (build, release por tree, promote).
-- O `ecr` acha a tag `tree-<tree>` já presente no ECR e só confere o digest.
+- O `ecr` copia a imagem só se a tag `tree-<tree>` ainda não existe no ECR; se existe (tree já
+  promovida pelo Jenkins), só confere o digest.
 - O dashboard volta pela republicação do dist antigo: os assets já existem com o mesmo
   conteúdo e só os entrypoints são reescritos.
 - A tag nova `prod/<hoje>.<n>` aponta para o commit que produziu a tree antiga. Assim, um
@@ -56,8 +57,8 @@ uma correção para frente.
 
 ## 3. Só o dashboard
 
-No workspace do build do promote que publicou o dist, com as credenciais AWS do job
-(Roles Anywhere) e `out/dashboard-previous.json` daquele build:
+No workspace do job de promote, com as credenciais AWS do job (Roles Anywhere) e o
+`out/dashboard-previous.json` gravado pelo build que publicou o dist:
 
 ```bash
 deploy/ci/promote.sh rollback-dashboard
@@ -67,6 +68,13 @@ O passo copia as versões anteriores de `index.html` e `theme-init.js` (gravadas
 publicação) por cima das atuais e confere o checksum. `dashboard_rollback=skipped` indica que
 a publicação nem começou; `dashboard_rollback=residual` indica que não havia par anterior
 completo (primeira publicação).
+
+Limites deste caminho:
+- O `out/dashboard-previous.json` não é arquivado, e o `resolve` do próximo promote apaga o
+  `out/` do workspace. Depois de qualquer promote seguinte, este caminho não existe mais; use o
+  caminho 1.
+- O rollback manual do dashboard dura só até o próximo promote, que publica de novo os
+  entrypoints do dist da release que ele promove.
 
 ## Falha no meio da promoção
 
@@ -83,11 +91,14 @@ o promote de novo, ou rode o caminho 1 com a última tag `prod/*` para alinhar t
 Cada rollback automático tem 15 min. Se o console não mostrar `dashboard_rollback=` ou o fim
 do `rollback` da API, rode os caminhos 2 e 3 à mão.
 
-Uma falha só na `tag` não desfaz nada: a release está no ar. Crie a tag à mão no commit
-implantado, com o próximo número do dia:
+Uma falha só na `tag` não desfaz nada: a release está no ar. Crie a tag à mão, com o próximo
+número do dia, no `commit` do `release.json` arquivado pelo build (`out/release/release.json`),
+nunca no HEAD do `main`. Num rollback por `RELEASE_TREE` o HEAD tem a tree ruim, e uma tag nele
+faria o caminho 1 reimplantar a release ruim depois. É o mesmo alvo do passo `tag`:
 
 ```bash
 git ls-remote --tags origin 'refs/tags/prod/*' \
   | uv run --locked --no-dev --package cnes-infra python -m deploy.release next-tag
-git tag <tag> <commit implantado> && git push origin "refs/tags/<tag>"
+COMMIT="$(jq -r .commit release.json)"
+git tag <tag> "$COMMIT" && git push origin "refs/tags/<tag>"
 ```
