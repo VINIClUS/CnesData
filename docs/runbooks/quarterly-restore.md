@@ -21,8 +21,8 @@ Restore ou export destrutivo do PITR exige uma execução aprovada à parte, for
 - Aprovação do dono, registrada no tracker #93.
 - Digest GHCR do API da release em produção: `images.central_api` do `release.json` da última
   tag `prod/*` (artefato `release:tree-<tree>`, ver [release.md](release.md)).
-- Pointer `active` e versão do tenant demo, conforme [demo-seed.md](demo-seed.md). Só o tenant
-  demo é usado: nenhum dado de tenant real sai de produção.
+- Pointer `active` e versão do tenant demo. Só o tenant demo é usado: nenhum dado de tenant real
+  sai de produção.
 
 ## 1. Conferir os backups
 
