@@ -137,7 +137,7 @@ output "athena_cutoff_topic_arn" {
 }
 
 output "operator_alarm_topic_arn" {
-  description = "Operator SNS topic ARN; humans subscribe through the infra-ansible handoff."
+  description = "Operator SNS topic ARN; humans subscribe out of band."
   value       = module.observability.operator_topic_arn
 }
 
