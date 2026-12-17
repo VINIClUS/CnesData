@@ -5,7 +5,6 @@ source =
     data_processor
     central_api
     billing_worker
-    cnes_db_migrator
 omit =
     **/__pycache__/**
     **/tests/**
