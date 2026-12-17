@@ -1,13 +1,22 @@
 import json
 import re
-import shutil
-import subprocess
-from pathlib import Path
-from typing import Any
 
 import pytest
 
 from tests.production.infra._boto3_calls import boto3_calls
+from tests.production.infra._deployer_native import (
+    DEPLOYER_ROOT,
+    IAM,
+    REPO_ROOT,
+    ROLE_ARN,
+    ROLE_NAME,
+    TFVARS,
+    TRUST_ANCHOR,
+    Node,
+    fixture_deployer_copy,  # noqa: F401
+    fixture_deployer_events,  # noqa: F401
+    fixture_deployer_plan,  # noqa: F401
+)
 from tests.production.infra._iam_policy_eval import allowed
 from tests.production.infra._prod_inputs_native import (
     ACCOUNT,
@@ -16,21 +25,8 @@ from tests.production.infra._prod_inputs_native import (
     fixture_identities,  # noqa: F401
     fixture_production_plan,  # noqa: F401
 )
-from tests.production.infra.conftest import TofuContext
 
-type Node = dict[str, Any]
-
-REPO_ROOT = Path(__file__).resolve().parents[3]
-DEPLOYER_ROOT = REPO_ROOT / "infra/opentofu/env/deployer"
-TFVARS = "deployer.tfvars.example.json"
-RUN = "deployer"
-IAM = f"arn:aws:iam::{ACCOUNT}"
-ROLE_NAME = "cnesdata-prod-promotion"
-ROLE_ARN = f"{IAM}:role/{ROLE_NAME}"
 BOUNDARY_ARN = f"{IAM}:policy/cnesdata-prod-workload-boundary"
-TRUST_ANCHOR = (
-    f"arn:aws:rolesanywhere:us-east-2:{ACCOUNT}:trust-anchor/00000000-0000-4000-8000-000000000005"
-)
 STATE_BUCKET = f"arn:aws:s3:::personal-infra-live-state-{ACCOUNT}-us-east-2"
 STATE_OBJECT = f"{STATE_BUCKET}/cnesdata/prod/opentofu.tfstate"
 REPOSITORY = f"arn:aws:ecr:us-east-2:{ACCOUNT}:repository/cnesdata-prod-processor"
@@ -66,13 +62,6 @@ FREEZE_ROLE_RULE = re.compile(
     "(-(production|prod|staging|stage|development|dev|test|qa))*$"
 )
 FREEZE_EXCLUDED = re.compile("(^|[-/:])(audit|backup|health|readback)([-/:]|$)")
-MOCK = (
-    'mock_provider "aws" {\n  mock_resource "aws_iam_policy" {\n'
-    f'    defaults = {{ arn = "{IAM}:policy/mocked" }}\n  }}\n}}\n'
-    "override_resource {\n  target = aws_iam_role.promotion\n"
-    f'  values = {{ arn = "{ROLE_ARN}" }}\n}}\n'
-    f'run "{RUN}" {{\n  command = plan\n}}\n'
-)
 ALLOWED = [
     ("s3:GetObject", STATE_OBJECT, {}),
     ("s3:PutObject", STATE_OBJECT, {}),
@@ -245,33 +234,6 @@ def _promotion_statements(plan: Node) -> list[Node]:
     ]
 
 
-@pytest.fixture(scope="module")
-def deployer_plan(tofu_context: TofuContext, tmp_path_factory: pytest.TempPathFactory) -> Node:
-    executable, environment = tofu_context
-    local = environment | {"TF_DATA_DIR": str(tmp_path_factory.mktemp("deployer-data"))}
-    directory = DEPLOYER_ROOT / ".terraform" / "deployer-tests"
-    shutil.rmtree(directory, ignore_errors=True)
-    directory.mkdir(parents=True)
-
-    def tofu(*arguments: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(  # noqa: S603
-            [executable, f"-chdir={DEPLOYER_ROOT}", *arguments],
-            check=False, capture_output=True, env=local, text=True,
-        )
-
-    try:
-        (directory / "suite.tftest.hcl").write_text(MOCK, encoding="utf-8")
-        init = tofu("init", "-backend=false", "-input=false", "-lockfile=readonly")
-        assert init.returncode == 0, init.stderr
-        result = tofu("test", "-no-color", "-json", "-verbose",
-                      "-test-directory=.terraform/deployer-tests", f"-var-file={TFVARS}")
-    finally:
-        shutil.rmtree(directory)
-    assert result.returncode == 0, result.stdout[-4000:] + result.stderr
-    events = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
-    return next(event["test_plan"] for event in events if event.get("type") == "test_plan")
-
-
 def test_nome_da_role_passa_na_regra_de_nomes_do_freeze() -> None:
     assert FREEZE_ROLE_RULE.fullmatch(ROLE_ARN)
     assert not FREEZE_EXCLUDED.search(ROLE_ARN)
@@ -289,9 +251,17 @@ def test_nome_da_role_nao_colide_com_role_do_env_prod(production_plan: NativePla
     assert ROLE_NAME not in names
 
 
-def test_trust_aceita_so_o_cn_do_jenkins_no_trust_anchor_existente(deployer_plan: Node) -> None:
+def test_trust_aceita_so_o_cn_do_jenkins_no_trust_anchor_adotado(deployer_plan: Node) -> None:
     role = _resource(deployer_plan, "aws_iam_role.promotion")
     (statement,) = json.loads(role["assume_role_policy"])["Statement"]
+    configured = next(
+        item for item in deployer_plan["configuration"]["root_module"]["resources"]
+        if item["address"] == "aws_iam_role.promotion"
+    )
+
+    assert "aws_rolesanywhere_trust_anchor.ca.arn" in (
+        configured["expressions"]["assume_role_policy"]["references"]
+    )
 
     assert role["name"] == ROLE_NAME
     assert role["max_session_duration"] == 3600
@@ -313,12 +283,15 @@ def test_profile_dedicado_aponta_so_para_a_role(deployer_plan: Node) -> None:
     assert profile["duration_seconds"] == 3600
 
 
-def test_root_nao_gerencia_trust_anchor(deployer_plan: Node) -> None:
-    kinds = {item["type"] for item in _resources(deployer_plan)}
+def test_root_gerencia_a_promocao_e_a_identidade_adotada_da_api(deployer_plan: Node) -> None:
+    addresses = {
+        item["address"] for item in _resources(deployer_plan)
+        if item["type"] not in {"aws_iam_policy", "aws_iam_role_policy_attachment"}
+    }
 
-    assert kinds == {
-        "aws_iam_role", "aws_rolesanywhere_profile", "aws_iam_policy",
-        "aws_iam_role_policy_attachment",
+    assert addresses == {
+        "aws_iam_role.promotion", "aws_rolesanywhere_profile.promotion",
+        "aws_rolesanywhere_trust_anchor.ca", "aws_iam_role.api", "aws_rolesanywhere_profile.api",
     }
 
 

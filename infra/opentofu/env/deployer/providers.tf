@@ -14,3 +14,9 @@ provider "aws" {
     tags = local.common_tags
   }
 }
+
+# Delivery created the API identity untagged; default tags would turn its import into an update.
+provider "aws" {
+  alias  = "identity"
+  region = "us-east-2"
+}
