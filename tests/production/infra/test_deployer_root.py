@@ -131,7 +131,7 @@ DENIED = [
     ("iam:CreateRole", ROLE.format("new-worker"), {}),
     ("iam:CreateRole", ROLE.format("new-worker"), BOUNDED),
     ("iam:PutRolePolicy", ROLE.format("step-functions"), {}),
-    ("iam:PutRolePolicy", ROLE.format("canary-verifier"), {}),
+    ("iam:PutRolePolicy", ROLE.format("processor-audit"), {}),
     ("iam:DeleteRolePolicy", ROLE.format("step-functions"), {}),
     ("iam:PutRolePermissionsBoundary", ROLE.format("api"), BOUNDED),
     ("iam:PutRolePolicy", ROLE.format("new-worker"), BOUNDED),
@@ -247,7 +247,7 @@ def test_nome_da_role_nao_colide_com_role_do_env_prod(production_plan: NativePla
         if item["type"] == "aws_iam_role"
     }
 
-    assert "cnesdata-prod-promotion-fence-operator" in names
+    assert "cnesdata-prod-step-functions" in names
     assert ROLE_NAME not in names
 
 
@@ -343,7 +343,7 @@ def test_policies_cabem_no_limite_de_policy_gerenciada(deployer_plan: Node) -> N
 
 @pytest.mark.parametrize(("action", "resource"), [
     ("iam:CreateRole", ROLE.format("x")), ("iam:PutRolePolicy", ROLE.format("step-functions")),
-    ("iam:DeleteRolePolicy", ROLE.format("canary-verifier")),
+    ("iam:DeleteRolePolicy", ROLE.format("processor-audit")),
     ("iam:PutRolePermissionsBoundary", ROLE.format("api")),
     ("iam:AttachRolePolicy", ROLE.format("x")), ("iam:UpdateAssumeRolePolicy", ROLE.format("x")),
     ("iam:TagRole", ROLE.format("x")), ("iam:CreatePolicyVersion", f"{IAM}:policy/x"),

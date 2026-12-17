@@ -1,17 +1,10 @@
 locals {
-  canary_count            = var.canary_storage_enabled ? 1 : 0
-  canary_name             = "${var.name_prefix}-canary"
-  canary_retention_days   = 1
-  canary_expiration_days  = 2
-  canary_cluster_suffix   = ":cluster/${var.name_prefix}-processor"
-  canary_task_arn_pattern = "${trimsuffix(aws_ecs_cluster.processor.arn, local.canary_cluster_suffix)}:task/${var.name_prefix}-processor/*"
-  canary_probe_key        = "cnesdata/host-gate/missing-probe"
-  canary_index_names      = [for position in range(1, 7) : "gsi${position}"]
-  # Both routings grant the audit family, as run_task_resources does for the unit: a release
-  # registers a new revision without rewriting this IAM policy.
-  canary_arn_prefix   = trimsuffix(aws_ecs_cluster.processor.arn, local.canary_cluster_suffix)
-  canary_audit_family = "${local.canary_arn_prefix}:task-definition/${local.canary_audit_name}:*"
-  canary_audit_name   = "${var.name_prefix}-processor-audit"
+  canary_count           = var.canary_storage_enabled ? 1 : 0
+  canary_name            = "${var.name_prefix}-canary"
+  canary_retention_days  = 1
+  canary_expiration_days = 2
+  canary_probe_key       = "cnesdata/host-gate/missing-probe"
+  canary_index_names     = [for position in range(1, 7) : "gsi${position}"]
 }
 
 # Schema copy of modules/control-plane (parity pinned by tests); a nested module call would escape
@@ -205,32 +198,4 @@ resource "aws_s3_bucket_policy" "canary" {
   })
 
   depends_on = [aws_s3_bucket_public_access_block.canary]
-}
-
-resource "aws_iam_role_policy" "canary_verifier_run_task" {
-  count = var.canary_verifier_role_id == null ? 0 : 1
-
-  name = "${var.name_prefix}-canary-verifier-run-task"
-  role = var.canary_verifier_role_id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Action    = "ecs:RunTask"
-      Resource  = local.canary_audit_family
-      Condition = { ArnEquals = { "ecs:cluster" = aws_ecs_cluster.processor.arn } }
-      }, {
-      Effect    = "Allow"
-      Action    = "ecs:DescribeTasks"
-      Resource  = local.canary_task_arn_pattern
-      Condition = { ArnEquals = { "ecs:cluster" = aws_ecs_cluster.processor.arn } }
-    }]
-  })
-
-  lifecycle {
-    precondition {
-      condition     = var.image_digest != null
-      error_message = "canary_run_task=requires_image_digest"
-    }
-  }
 }

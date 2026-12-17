@@ -14,8 +14,8 @@ No repositório ficam só os exemplos `env/prod/prod.tfvars.example.json` e
 
 - Têm as mesmas chaves e a mesma estrutura do real.
 - Todo identificador real vira placeholder de forma válida: a conta `111122223333` (inclusive em
-  nomes de bucket), UUIDs `00000000-0000-4000-8000-…`, o hash e a data da CRL, o
-  `canary_release_id` e o ID da distribuição.
+  nomes de bucket), UUIDs `00000000-0000-4000-8000-…`, o hash e a data da CRL e o ID da
+  distribuição.
 - `scripts/opentofu/check_prod_inputs_privacy.py <prod.tfvars.json privado>` falha se um
   identificador dos tfvars privados aparecer em arquivo público.
   - Lê também os irmãos `deployer.tfvars.json` e `prod-pinned.tfvars.json`, quando existem.
@@ -42,15 +42,11 @@ Base de todos os valores: as variáveis do último apply real do `env/prod`.
 
 | Variável | Valor | Origem |
 |---|---|---|
-| `shared_outputs` | catálogo schema 2 da conta de prod | variáveis do apply de 14:43Z; ver a exceção abaixo |
-| `shared_outputs.github.host_deploy_role_arn` | `role/cnesdata-prod-unused` | ARN neutro: o campo só passa pela validação de forma e não chega a recurso nem saída. Sai no R4 |
-| `canary_release_id` | hex de 32 dígitos da release viva | phase A da S58; os nomes das roles e do bucket do canary dependem dele |
-| `canary_storage_enabled` | `true` | phase A da S58 |
-| `canary_trusted_principal_arn` | `role/cnesdata-prod-application` | phase A da S58 |
+| `shared_outputs` | catálogo schema 2 da conta de prod | variáveis do apply de 14:43Z, sem `github.host_deploy_role_arn` (saiu no R4) |
 | `processor_unit_routing` | `release` | decisão do #691: a SFN roda a unit registrada no mesmo apply |
 | `processor_active_unit_task_definition_arn` | `null` | o vivo é `processor-unit:3`, usado só na variante fixa |
 | `processor_retained_unit_task_definition_arns` | `[]` | o vivo é `[processor-unit:3]`; nos dois roteamentos, a policy autoriza a família |
-| `static_promotion`, `mode_canary`, `ecr_promotion`, `demo_seed` | `null` | `null` no apply vivo; os blocos não existem em prod |
+| `demo_seed` | `null` | `null` no apply vivo; o bloco não existe em prod |
 | `scheduler_recovery_task_definition_arn`, `scheduler_audit_task_definition_arn` | `null` | `null` no apply vivo; nenhum schedule existe |
 | `image_digest` | por release | o vivo é `sha256:561d43af…` (task definitions `:55`), não fica no arquivo |
 
@@ -67,11 +63,12 @@ primeiro promote pelo Jenkins, com input e smoke.
 ## Apply IAM do dono, antes do Gate A
 
 A role do Jenkins não escreve IAM nenhum, e uma release não muda nenhum `aws_iam_*`. Para isso, as
-duas policies que citavam revisões de task definition autorizam a família inteira, nos dois
-roteamentos:
+duas policies que citavam revisões de task definition passaram a autorizar a família inteira, nos
+dois roteamentos:
 
 - `step_functions_ecs`: `ecs:RunTask` em `task-definition/cnesdata-prod-processor-unit:*`;
 - `canary_verifier_run_task`: `ecs:RunTask` em `task-definition/cnesdata-prod-processor-audit:*`.
+  Essa policy saiu no R4 (ver abaixo); hoje só a `step_functions_ecs` cita task definition.
 
 Isso substitui a união exata de revisões (`candidate unit ∪ retained`) de
 `docs/superpowers/specs/2026-10-31-step-functions-iam-amendment.md` e
@@ -93,15 +90,8 @@ O plan desse apply tem exatamente dois `update`, ambos em `policy`:
 
 A SFN continua em `processor-unit:3`, e nenhuma task definition muda.
 
-O teste nativo `test_apply_do_dono_no_fixo_so_troca_as_duas_policies_de_run_task` prova esse
-conjunto offline:
-
-- Ele compara o plan fixo do código atual com o snapshot
-  `tests/production/infra/_pinned_live_plan_digests.json`.
-- Esse arquivo guarda o sha256 dos valores planejados de cada recurso, gerados com os mesmos mocks a
-  partir do código vivo (`develop` 4e97880b, o código do apply da S58).
-- Depois do apply do dono, esse snapshot passa a descrever um estado antigo. Quem mudar o
-  `env/prod` regenera o snapshot a partir do código então aplicado, ou remove o teste.
+Esse apply já foi feito. O snapshot offline do estado vivo e o teste que o compara com o código
+estão na seção do R4, abaixo.
 
 O checkout do apply do dono, dos gates e da promoção é feito com `umask 022` (arquivos 0644), como
 no CI. O zip da lambda `module.athena.aws_lambda_function.cutoff` grava o modo dos arquivos. Num
@@ -109,6 +99,138 @@ checkout 0664, o `source_code_hash` muda e o plan traz um update dessa lambda. O
 esse atributo.
 
 Ordem: apply do `env/deployer` (root), apply IAM do dono (root, `prod-pinned`), Gate A, Gate B.
+
+## Remoção do IAM do delivery antigo (R4)
+
+Em 2026-12-16 o CD de prod passou para o Jenkins. As roles do canary e do fence de promoção do
+delivery antigo (GitHub Actions + host_gate) ficaram sem consumidor. Nenhum destes as assume ou as
+lê: `Jenkinsfile.promote`, `deploy/ci/promote.sh`, `env/deployer`, a API e o processor em runtime.
+
+O R4 tira do código:
+
+- as roles do canary e do fence;
+- as variáveis `canary_release_id`, `canary_trusted_principal_arn`, `canary_storage_enabled`,
+  `static_promotion`, `mode_canary` e `ecr_promotion`;
+- o campo `shared_outputs.github.host_deploy_role_arn`.
+
+O armazenamento do canary (`cnesdata-prod-canary`: a tabela DynamoDB e o bucket com object lock
+COMPLIANCE) fica por enquanto. O `env/prod` passa `canary_storage_enabled = true` fixo. A remoção
+dele é um passo à parte: tira `prevent_destroy` e `deletion_protection_enabled` e espera a
+retenção dos objetos. Cada objeto fica travado 1 dia a partir da escrita, e o lifecycle de
+`audit/` expira versões atuais e antigas em 2 dias. A última escrita possível é do delivery antigo.
+
+`resource_changes` esperados no plan contra o vivo, todos `delete` e só IAM (11):
+
+- `module.processing.aws_iam_role_policy.canary_verifier_run_task[0]`;
+- `module.runtime_iam.aws_iam_role.canary_task[0]`;
+- `module.runtime_iam.aws_iam_role.canary_execution[0]`;
+- `module.runtime_iam.aws_iam_role.canary_seeder[0]`;
+- `module.runtime_iam.aws_iam_role.canary_verifier[0]`;
+- `module.runtime_iam.aws_iam_role.promotion_fence_operator[0]`;
+- `module.runtime_iam.aws_iam_role_policy.canary_task[0]`;
+- `module.runtime_iam.aws_iam_role_policy.canary_execution[0]`;
+- `module.runtime_iam.aws_iam_role_policy.canary_seeder[0]`;
+- `module.runtime_iam.aws_iam_role_policy.canary_verifier[0]`;
+- `module.runtime_iam.aws_iam_role_policy.promotion_fence_operator[0]`.
+
+Nenhum outro endereço muda. O teste nativo
+`test_plano_contra_o_vivo_so_destroi_o_iam_do_delivery_antigo` prova isso offline:
+
+- compara o plan de produção do código atual com o snapshot
+  `tests/production/infra/_live_plan_digests.json`;
+- esse arquivo guarda o sha256 dos valores planejados de cada recurso, gerados com os mesmos mocks
+  a partir do código aplicado em prod (`develop` d1a740b6, roteamento `release`);
+- depois do apply do R4, quem mudar o `env/prod` regenera o snapshot a partir do código então
+  aplicado.
+
+A guarda do plano (`deploy/plan_guard.py`) recusa todo `delete`. A role do Jenkins nega todo verbo
+de escrita de IAM (`DenyIamWrites` do `env/deployer`). Liberar delete na guarda não bastaria. O
+apply é único, manual e com credencial de dono.
+
+O plan, o apply e os `show -json` trazem ARNs com a conta: valores destruídos, o diff de
+`freeze_excluded_role_arns` e as saídas impressas no fim do apply. Por isso tudo o que o tofu
+escreve vai para arquivos em `<privado>`, como em `scripts/opentofu/prod_gates.sh` e
+`deploy/ci/promote.sh`. Na tela ficam só o digest do `live-digest`, as linhas do `plan_guard`, a
+linha `Apply complete!` e os códigos de saída. Se um passo falhar, o log fica em `<privado>` para o
+dono ler fora do transcript de qualquer agente.
+
+`<privado>` é o diretório dos tfvars privados, fora do repositório e com modo 0700. O checkout
+continua com `umask 022` por causa do zip da lambda cutoff (seção anterior). Com esse umask, o
+`r4.tfplan` e o `r4.json` sairiam 0644. Por isso os comandos abaixo rodam com `umask 077`, e o
+0700 do diretório protege qualquer arquivo que escape do umask.
+
+1. Merge do R4 no `main`. Até o passo 5, todo promote do Jenkins para no `plan_guard`, com
+   `reason=delete`.
+2. Tirar as chaves `canary_release_id`, `canary_storage_enabled`, `canary_trusted_principal_arn`,
+   `static_promotion`, `mode_canary` e `ecr_promotion`, e o campo
+   `shared_outputs.github.host_deploy_role_arn`, de três lugares:
+   - do `prod.tfvars.json` privado;
+   - do `prod-pinned.tfvars.json` privado;
+   - da credencial secret file `prod-tfvars` do Jenkins, na pasta `cnesdata-prod`.
+
+   Uma chave que sobra gera só o warning `Value for undeclared variable`, e o tofu descarta o
+   atributo a mais do objeto.
+3. No commit do `main`, num checkout feito com `umask 022`, planejar com o digest vivo e passar o
+   plano na guarda:
+
+   ```bash
+   umask 077
+   priv=<privado>
+   install -d -m 0700 "$priv"
+   root=infra/opentofu/env/prod
+   export TF_DATA_DIR="$priv/tofu-data"
+   tofu -chdir="$root" init -input=false -lockfile=readonly -reconfigure \
+     -backend-config="bucket=${CNESDATA_TOFU_BACKEND_BUCKET}" -backend-config=region=us-east-2 \
+     > "$priv/r4.init.log" 2>&1; echo "init_exit=$?"
+   tofu -chdir="$root" show -json > "$priv/state.json" 2> "$priv/r4.show-state.log"
+   live="$(python3 -I scripts/opentofu/prod_gates.py live-digest "$priv/state.json")"
+   echo "live_digest=${live}"
+   tofu -chdir="$root" plan -input=false -no-color -lock-timeout=120s \
+     -var-file="$priv/prod.tfvars.json" -var "image_digest=${live}" -out="$priv/r4.tfplan" \
+     > "$priv/r4.plan.log" 2>&1; echo "plan_exit=$?"
+   tofu -chdir="$root" show -json "$priv/r4.tfplan" > "$priv/r4.json" 2> "$priv/r4.show-plan.log"
+   python3 -I deploy/plan_guard.py "$priv/r4.json"
+   ```
+
+   - `init_exit` e `plan_exit` têm de ser 0.
+   - A guarda sai com 1 e lista exatamente os 11 endereços acima, cada um com
+     `plan_change action=delete` e `plan_guard=refused … reason=delete`.
+   - Qualquer outra linha `plan_change` invalida o plano.
+   - O plano também muda saídas, e isso é esperado: `freeze_excluded_role_arns` perde as 5 roles
+     do canary e do fence, e `static_promotion_iam_contract` e `mode_canary_capabilities` deixam
+     de existir. Isso fica no `r4.plan.log` e não vai para a tela.
+4. Aplicar o plano salvo, no mesmo shell:
+
+   ```bash
+   tofu -chdir="$root" apply -input=false -no-color -lock-timeout=120s "$priv/r4.tfplan" \
+     > "$priv/r4.apply.log" 2>&1; echo "apply_exit=$?"
+   grep -E '^Apply complete!' "$priv/r4.apply.log"
+   ```
+
+   Esperado: `apply_exit=0` e `Apply complete! Resources: 0 added, 0 changed, 11 destroyed.`
+5. Plan de reconferência com o mesmo tfvars e o mesmo digest:
+
+   ```bash
+   tofu -chdir="$root" plan -input=false -no-color -lock-timeout=120s \
+     -var-file="$priv/prod.tfvars.json" -var "image_digest=${live}" -out="$priv/r4-check.tfplan" \
+     > "$priv/r4-check.plan.log" 2>&1; echo "plan_exit=$?"
+   tofu -chdir="$root" show -json "$priv/r4-check.tfplan" > "$priv/r4-check.json" \
+     2> "$priv/r4-check.show-plan.log"
+   python3 -I deploy/plan_guard.py "$priv/r4-check.json"
+   ```
+
+   Esperado: `plan_exit=0` e só `plan_guard=accepted no-op=113`. Depois disso, o Jenkins volta a
+   promover.
+
+Rollback depois do passo 2:
+
+- Um promote com `RELEASE_TREE` de uma release anterior ao R4 continua funcionando. Ele troca só
+  as imagens e o dist; o HCL vem do HEAD do `main`, que já tem o R4 ([rollback.md](rollback.md)).
+- Reverter o R4 no `main` não funciona. Com o tfvars já limpo, o plan falha, porque o tipo antigo
+  de `shared_outputs` exige `github.host_deploy_role_arn`.
+- Se a credencial `prod-tfvars` ainda tiver as chaves antigas, o plan do código revertido recria o
+  IAM do canary. A guarda recusa esse create, e o `DenyIamWrites` também. Voltar o IAM do canary
+  pediria um apply de dono.
 
 ## Saídas consumidas pela promoção
 

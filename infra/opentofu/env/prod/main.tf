@@ -80,15 +80,7 @@ resource "aws_cloudwatch_log_group" "processor" {
 module "runtime_iam" {
   source = "../../modules/runtime-iam"
 
-  demo_seed        = var.demo_seed
-  ecr_promotion    = var.ecr_promotion
-  mode_canary      = var.mode_canary
-  static_promotion = var.static_promotion
-  static_web = {
-    bucket_arn       = module.static_web.bucket_arn
-    distribution_arn = module.static_web.distribution_arn
-  }
-  tags           = local.common_tags
+  demo_seed      = var.demo_seed
   name_prefix    = local.name_prefix
   account_id     = var.shared_outputs.account_id
   repository_arn = module.processor_registry.repository_arn
@@ -113,13 +105,6 @@ module "runtime_iam" {
     var.shared_outputs.account_id,
     local.name_prefix,
   )
-  canary_release = var.canary_release_id == null ? null : {
-    release_id            = var.canary_release_id
-    trusted_principal_arn = var.canary_trusted_principal_arn
-    table_arn             = module.processing.canary_table_arn
-    index_arn             = module.processing.canary_gsi6_arn
-    bucket_arn            = module.processing.canary_bucket_arn
-  }
 }
 
 module "processing" {
@@ -136,9 +121,7 @@ module "processing" {
   step_functions_role_arn   = module.runtime_iam.step_functions_role_arn
   step_functions_role_id    = module.runtime_iam.step_functions_role_id
   enable_step_functions_iam = true
-  canary_storage_enabled    = var.canary_storage_enabled
   api_probe_role_arn        = var.shared_outputs.roles_anywhere.api_role_arn
-  canary_verifier_role_id   = module.runtime_iam.canary_verifier_role_id
   execution_role_arn        = module.runtime_iam.execution_role_arn
   log_group_name            = aws_cloudwatch_log_group.processor.name
   control_plane_table       = module.control_plane.table_name
@@ -152,6 +135,8 @@ module "processing" {
     var.shared_outputs.account_id,
     local.name_prefix,
   )
+  # Legacy canary storage stays until its own teardown; no release reads or writes it.
+  canary_storage_enabled = true
 }
 
 module "schedulers" {
@@ -195,8 +180,6 @@ module "observability" {
 }
 
 locals {
-
-
   role_arn_prefix = "arn:aws:iam::${var.shared_outputs.account_id}:role/"
 
   activation_blocking_preconditions = []
@@ -206,12 +189,6 @@ locals {
     [for name in concat(
       [module.runtime_iam.task_role_names["recovery"], module.runtime_iam.step_functions_role_id],
       module.schedulers.freeze_target_role_names,
-      try(var.static_promotion.mode == "operational", false) ?
-      ["${local.name_prefix}-static-normal"] : [],
-      var.ecr_promotion == null ? [] : ["${local.name_prefix}-ecr-promotion"],
-      var.mode_canary == null ? [] : [
-        "${local.name_prefix}-mode-seed", "${local.name_prefix}-mode-dispatch",
-      ],
     ) : "${local.role_arn_prefix}${name}"],
   ))
 
@@ -223,20 +200,5 @@ locals {
       module.athena.cutoff_role_name,
     ],
     module.schedulers.freeze_excluded_role_names,
-    var.static_promotion == null ? [] : concat(
-      ["${local.name_prefix}-static-observer"],
-      try(var.static_promotion.mode == "operational", false) ?
-      ["${local.name_prefix}-static-recovery"] : [],
-    ),
-    var.mode_canary == null ? [] : [
-      "${local.name_prefix}-mode-audit-launch", "${local.name_prefix}-mode-observe",
-    ],
-    var.canary_release_id == null ? [] : [
-      "${local.name_prefix}-canary-task",
-      "${local.name_prefix}-canary-execution",
-      "${local.name_prefix}-canary-seeder",
-      "${local.name_prefix}-canary-verifier",
-      "${local.name_prefix}-promotion-fence-operator",
-    ],
   ) : "${local.role_arn_prefix}${name}"])
 }
