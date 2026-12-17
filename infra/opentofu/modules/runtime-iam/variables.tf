@@ -82,7 +82,7 @@ variable "runtime_grants" {
   description = "Producer identities for optional runtime application grants."
   type = object({
     table_arn        = string
-    index_arns       = object({ gsi1 = string, gsi4 = string, gsi6 = string })
+    index_arns       = object({ gsi1 = string, gsi3 = string, gsi4 = string, gsi6 = string })
     data_bucket_arn  = string
     audit_bucket_arn = string
     api_role_arn     = string
@@ -116,13 +116,13 @@ variable "runtime_grants" {
 
   validation {
     condition = var.runtime_grants == null ? true : try(alltrue([
-      for name in ["gsi1", "gsi4", "gsi6"] :
+      for name in ["gsi1", "gsi3", "gsi4", "gsi6"] :
       var.runtime_grants.index_arns[name] == format(
         "arn:aws:dynamodb:us-east-2:%s:table/%s-control-plane/index/%s",
         var.account_id, var.name_prefix, name,
       )
     ]), false)
-    error_message = "runtime_grants_indexes=expected_exact_gsi1_gsi4_gsi6"
+    error_message = "runtime_grants_indexes=expected_exact_gsi1_gsi3_gsi4_gsi6"
   }
 
   validation {

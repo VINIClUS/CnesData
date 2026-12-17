@@ -182,13 +182,22 @@ locals {
       Action   = "dynamodb:Query"
       Resource = var.runtime_grants.index_arns.gsi1
       Condition = {
-        "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["USER#*"] }
+        "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["USER#*", "JOB_CLAIM#*"] }
         Null                      = { "dynamodb:LeadingKeys" = "false" }
       }
     },
     {
       Effect   = "Allow"
-      Action   = "dynamodb:GetItem"
+      Action   = "dynamodb:Query"
+      Resource = var.runtime_grants.index_arns.gsi3
+      Condition = {
+        "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["RUN_DEP#*"] }
+        Null                      = { "dynamodb:LeadingKeys" = "false" }
+      }
+    },
+    {
+      Effect   = "Allow"
+      Action   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:ConditionCheckItem"]
       Resource = var.runtime_grants.table_arn
       Condition = {
         "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["TENANT#*"] }
@@ -196,19 +205,54 @@ locals {
       }
     },
     {
+      Effect   = "Allow"
+      Action   = "dynamodb:Query"
+      Resource = var.runtime_grants.table_arn
+      Condition = {
+        "ForAllValues:StringLike" = {
+          "dynamodb:LeadingKeys" = ["TENANT#*#AGENT#*", "TENANT#*#RAW#*"]
+        }
+        Null = { "dynamodb:LeadingKeys" = "false" }
+      }
+    },
+    {
+      Effect   = "Allow"
+      Action   = ["dynamodb:UpdateItem", "dynamodb:DeleteItem"]
+      Resource = var.runtime_grants.table_arn
+      Condition = {
+        "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["TENANT#*#RAW#*"] }
+        Null                      = { "dynamodb:LeadingKeys" = "false" }
+      }
+    },
+    {
+      Effect   = "Allow"
+      Action   = "dynamodb:PutItem"
+      Resource = var.runtime_grants.table_arn
+      Condition = {
+        "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["PUBLIC_LEADS"] }
+        Null                        = { "dynamodb:LeadingKeys" = "false" }
+      }
+    },
+    {
       Effect = "Allow"
       Action = "s3:GetObject"
       Resource = [
+        "${var.runtime_grants.data_bucket_arn}/raw/*",
         "${var.runtime_grants.data_bucket_arn}/reconciliation/*",
         "${var.runtime_grants.data_bucket_arn}/serving/*",
       ]
     },
     {
       Effect   = "Allow"
+      Action   = "s3:PutObject"
+      Resource = "${var.runtime_grants.data_bucket_arn}/raw/*"
+    },
+    {
+      Effect   = "Allow"
       Action   = "s3:ListBucket"
       Resource = var.runtime_grants.data_bucket_arn
       Condition = {
-        StringLike = { "s3:prefix" = ["reconciliation/*", "serving/*"] }
+        StringLike = { "s3:prefix" = ["raw/*", "reconciliation/*", "serving/*"] }
       }
     },
   ]
