@@ -5,10 +5,11 @@ capability check de aceite e revogação em
 [roles-anywhere-evidence.md](roles-anywhere-evidence.md), sem repetir o procedimento dele, e
 cobre o item SMK-04 de [production-promotion.md](production-promotion.md).
 
-Este runbook não faz deploy nem muda recurso. Trust anchor, profile, CRL e a role da API são
-`shared_outputs` de produtor externo (`infra/opentofu/env/prod/variables.tf`). Cada mudança
-abaixo é feita no repositório dono, por plan exato auditado e aprovado pelo dono. A CA externa e
-offline é operada pelo dono de segurança, e AWS Private CA é proibida.
+Este runbook não faz deploy nem muda recurso. Trust anchor, profile e role da API são do root
+`env/deployer` ([opentofu-prod-inputs.md](opentofu-prod-inputs.md#identidade-da-api)), e o
+`env/prod` os recebe em `shared_outputs`. A CRL é do dono de segurança, fora do tofu. Cada
+mudança abaixo é feita por plan exato auditado e aprovado pelo dono. A CA externa e offline é
+operada pelo dono de segurança, e AWS Private CA é proibida.
 
 ## Valores de produção
 
@@ -21,7 +22,7 @@ Fonte: `docs/superpowers/specs/2026-08-29-cnesdata-production-operations-design.
 
 ## 1. Desligar
 
-1. Profile e trust anchor desabilitados, no repositório dono.
+1. Profile e trust anchor desabilitados, no `env/deployer`.
 2. CRL do trust anchor atualizada com o leaf comprometido, pelo dono de segurança.
 3. Sessões anteriores revogadas na role da API: `AWSRevokeOlderSessions` ou um Deny explícito
    com `aws:TokenIssueTime` anterior ao instante do incidente.
@@ -57,10 +58,11 @@ uma estimativa. Remover o Deny antes disso reabre as sessões anteriores.
 1. O dono de segurança emite um leaf novo na CA externa. A chave fica fora do container,
    legível só pelo UID fixo, e nunca entra em repositório, state ou log.
 2. O host gate do infra-ansible instala o leaf novo.
-3. A CRL nova chega ao CnesData só como mudança de variável em
+3. A CRL nova chega ao CnesData como mudança de variável em
    `shared_outputs.roles_anywhere.crl` (`enabled`, `next_update`, `sha256`), sem diff de
-   recurso, validada pelo gate de [infrastructure-plan.md](infrastructure-plan.md).
-4. Profile e trust anchor religados, no repositório dono.
+   recurso, validada pelo gate de [infrastructure-plan.md](infrastructure-plan.md), e em
+   `api_identity.crl_next_update` do `env/deployer`, cujo apply só muda a trust da role da API.
+4. Profile e trust anchor religados, no `env/deployer`.
 5. Uma sessão nova com o leaf novo assume a role; o leaf revogado continua negado.
 
 ## Evidência
