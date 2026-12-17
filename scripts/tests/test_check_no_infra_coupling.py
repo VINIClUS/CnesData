@@ -3,14 +3,14 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
+import yaml
 
 from scripts.check_no_infra_coupling import Finding, main, scan
 
-if TYPE_CHECKING:
-    from pathlib import Path
+CI_WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml"
 
 
 def _write(root: Path, rel: str, text: str) -> str:
@@ -25,10 +25,14 @@ def _matches(root: Path, rel: str, text: str) -> list[str]:
     return [finding.match for finding in scan(root, [rel])]
 
 
-def _git_repo(root: Path) -> None:
+def _git(root: Path, *args: str) -> None:
     git = shutil.which("git")
     assert git is not None
-    subprocess.run([git, "init", "-q", str(root)], check=True)
+    subprocess.run([git, "-C", str(root), *args], check=True)
+
+
+def _git_repo(root: Path) -> None:
+    _git(root, "init", "-q")
 
 
 @pytest.mark.parametrize("term", [
@@ -89,11 +93,11 @@ def test_ignora_path_ausente_no_disco(tmp_path: Path) -> None:
     assert scan(tmp_path, ["docs/removido.md"]) == []
 
 
-def test_main_sai_1_com_uma_linha_key_value_por_ocorrencia(
+def test_main_sai_1_para_arquivo_rastreado_e_novo_com_uma_linha_por_ocorrencia(
     tmp_path: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
     _git_repo(tmp_path)
-    _write(tmp_path, "docs/a.md", "x\nver cnesdata-delivery\n")
+    _git(tmp_path, "add", _write(tmp_path, "docs/a.md", "x\nver cnesdata-delivery\n"))
     _write(tmp_path, "infra/b.tf", "# INFRA_ANSIBLE_REPO\n")
 
     assert main(["--root", str(tmp_path)]) == 1
@@ -135,3 +139,13 @@ def test_main_encontra_path_com_acento(
 def test_main_recusa_root_inexistente(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         main(["--root", str(tmp_path / "ausente")])
+
+
+def test_ci_roda_o_check_em_todo_pr_e_push_sem_filtro_de_paths() -> None:
+    workflow = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))
+    triggers = workflow[True]
+    steps = workflow["jobs"]["lint-test-coverage"]["steps"]
+
+    for event in ("pull_request", "push"):
+        assert {"paths", "paths-ignore"}.isdisjoint(triggers[event]), event
+    assert any("scripts/check_no_infra_coupling.py" in step.get("run", "") for step in steps)

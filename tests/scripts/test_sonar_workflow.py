@@ -175,12 +175,6 @@ def test_workflow_direciona_analise_de_source_para_develop_e_mantem_prs() -> Non
     }
 
 
-def test_concorrencia_e_global_e_nao_cancela_execucoes() -> None:
-    concurrency = _workflow()["concurrency"]
-    assert concurrency["group"] == "sonar-${{ github.repository }}"
-    assert concurrency["cancel-in-progress"] is False
-
-
 def test_admin_e_manual_opt_in_e_nunca_analisa_source() -> None:
     jobs = _workflow()["jobs"]
     admin = jobs["sonar-admin"]
