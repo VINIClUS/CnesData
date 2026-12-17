@@ -165,6 +165,9 @@ apply é único, manual e com credencial de dono:
 
    A saída tem de listar exatamente os 11 endereços acima, cada um com `plan_change action=delete`
    e `plan_guard=refused … reason=delete`. Qualquer outra linha `plan_change` invalida o plano.
+   O plano também muda saídas, o que é esperado: `freeze_excluded_role_arns` perde as 5 roles do
+   canary e do fence, e `static_promotion_iam_contract` e `mode_canary_capabilities` deixam de
+   existir.
 4. `tofu -chdir=infra/opentofu/env/prod apply <privado>/r4.tfplan`.
 5. Plan de reconferência com o mesmo tfvars: 0 mudanças. Depois disso, o Jenkins volta a promover.
 
