@@ -186,6 +186,6 @@ O aceite em si sai de `scripts/promotion/accept_routing.py`, que o emite depois 
 - a leitura forte das três rotas com o state limpo.
 
 O status termina em `routes-open-operational-pending` enquanto a prova operacional do
-`mode-readiness-drill` não existir. Veja `docs/runbooks/mode-canary.md`.
+`mode-readiness-drill` não existir.
 
 A remoção do runtime legado continua no MIG-014 (#280).

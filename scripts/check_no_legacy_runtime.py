@@ -75,13 +75,8 @@ EXCEPTIONS: tuple[PathException, ...] = (
         "docs/runbooks/legacy-retirement-attestation.md", None, "MIG-013 attestation evidence",
     ),
     PathException("deploy/prod/**", None, _PROD_LEGACY),
-    PathException(".github/workflows/deploy-main.yml", None, _PROD_LEGACY),
     PathException("docs/runbooks/deploy-main.md", None, _PROD_LEGACY),
-    PathException("release/**", None, "delivery release contract, frozen"),
     PathException("tests/production/**", None, "delivery production gate, frozen"),
-    PathException(
-        ".github/workflows/verify-production.yml", _PLACEHOLDER, "frozen DB_URL placeholder",
-    ),
     PathException(
         ".github/workflows/production-runtime.yml", _PLACEHOLDER, "frozen DB_URL placeholder",
     ),

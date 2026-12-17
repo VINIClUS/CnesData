@@ -27,10 +27,7 @@ type Node = dict[str, Any]
 
 PLACEHOLDER_ACCOUNT = "111122223333"
 ARN_ACCOUNT = re.compile(r"arn:aws:[a-z0-9-]+:[a-z0-9-]*:(\d{12}):")
-LIVE_VALUED = {
-    "shared_outputs", "canary_release_id", "canary_storage_enabled",
-    "canary_trusted_principal_arn",
-}
+LIVE_VALUED = {"shared_outputs"}
 RELEASE_ROUTING = {
     "processor_unit_routing": "release",
     "processor_active_unit_task_definition_arn": None,
@@ -38,13 +35,17 @@ RELEASE_ROUTING = {
 }
 MACHINE = "module.processing.aws_sfn_state_machine.processor[0]"
 STEP_POLICY = "module.processing.aws_iam_role_policy.step_functions_ecs[0]"
-VERIFIER = "module.processing.aws_iam_role_policy.canary_verifier_run_task[0]"
 PINNED_REVISION = re.compile(r"task-definition/[\w-]+:\d+")
-AUDIT_FAMILY = UNIT_FAMILY.removesuffix("-unit") + "-audit"
-PINNED_LIVE_DIGESTS = PROD_ROOT.parents[3] / "tests/production/infra/_pinned_live_plan_digests.json"
+LIVE_DIGESTS = PROD_ROOT.parents[3] / "tests/production/infra/_live_plan_digests.json"
 LIVE_NULL = {
-    "static_promotion", "mode_canary", "ecr_promotion", "demo_seed",
-    "scheduler_recovery_task_definition_arn", "scheduler_audit_task_definition_arn",
+    "demo_seed", "scheduler_recovery_task_definition_arn", "scheduler_audit_task_definition_arn",
+}
+LEGACY_DELIVERY_DESTROYS = {
+    "module.processing.aws_iam_role_policy.canary_verifier_run_task[0]",
+    *(f"module.runtime_iam.{kind}.{name}[0]"
+      for kind in ("aws_iam_role", "aws_iam_role_policy")
+      for name in ("canary_task", "canary_execution", "canary_seeder", "canary_verifier",
+                   "promotion_fence_operator")),
 }
 
 
@@ -158,7 +159,9 @@ def test_plano_de_producao_mantem_o_conjunto_vivo_de_recursos(
     assert _addresses(plan, "module.schedulers.aws_scheduler_schedule") == set()
     assert {
         item["address"] for item in _resources(plan)
-        if re.match(r"module\.runtime_iam\.\w+\.(static|mode|ecr|demo)_", item["address"])
+        if re.match(r"module\.runtime_iam\.\w+\.(static|mode|ecr|demo|canary|promotion)_",
+                    item["address"])
+        or (item["type"].startswith("aws_iam_") and "canary" in item["address"])
     } == set()
 
 
@@ -194,7 +197,7 @@ def test_policies_iam_nao_fixam_revisao_de_task_definition_em_nenhum_modo(
         for item in _resources(plan) if item["type"] == "aws_iam_role_policy"
     }
 
-    assert len(pinned) > 10
+    assert len(pinned) >= 10
     assert {address: found for address, found in pinned.items() if found} == {}
 
 
@@ -208,35 +211,38 @@ def test_release_no_digest_vivo_difere_da_fixa_so_na_sfn(production_plan: Native
     assert {address for address in release if release[address] != pinned[address]} == {MACHINE}
 
 
-def test_apply_do_dono_no_fixo_so_troca_as_duas_policies_de_run_task(
+def test_plano_contra_o_vivo_so_destroi_o_iam_do_delivery_antigo(
     production_plan: NativePlan,
 ) -> None:
-    live = json.loads(PINNED_LIVE_DIGESTS.read_text(encoding="utf-8"))
-    head = resource_digests(production_plan.plans[PINNED_RUN])
+    live = json.loads(LIVE_DIGESTS.read_text(encoding="utf-8"))
+    head = resource_digests(production_plan.plans[PRODUCTION_RUN])
 
-    assert set(head) == set(live)
-    assert {address for address in head if head[address] != live[address]} == {
-        STEP_POLICY, VERIFIER,
-    }
+    assert set(live) - set(head) == LEGACY_DELIVERY_DESTROYS
+    assert set(head) - set(live) == set()
+    assert {address for address in head if head[address] != live[address]} == set()
 
 
-def test_variante_fixa_mantem_a_sfn_na_unit_viva_e_autoriza_as_familias(
+def test_destroys_do_delivery_antigo_sao_so_roles_e_policies_inline() -> None:
+    kinds = {address.split(".")[-2] for address in LEGACY_DELIVERY_DESTROYS}
+
+    assert kinds == {"aws_iam_role", "aws_iam_role_policy"}
+    assert len(LEGACY_DELIVERY_DESTROYS) == 11
+
+
+def test_variante_fixa_mantem_a_sfn_na_unit_viva_e_autoriza_a_familia_da_unit(
     production_plan: NativePlan,
 ) -> None:
     plan = production_plan.plans[PINNED_RUN]
     definition = _values(plan, MACHINE)["definition"]
-    run_task = {
-        address: [
-            item["Resource"] for item in json.loads(_values(plan, address)["policy"])["Statement"]
-            if item["Action"] == "ecs:RunTask"
-        ]
-        for address in (STEP_POLICY, VERIFIER)
-    }
+    run_task = [
+        item["Resource"] for item in json.loads(_values(plan, STEP_POLICY)["policy"])["Statement"]
+        if item["Action"] == "ecs:RunTask"
+    ]
 
     assert re.findall(r"task-definition/[\w-]+:\d+", definition) == [
         "task-definition/cnesdata-prod-processor-unit:3",
     ]
-    assert run_task == {STEP_POLICY: [[f"{UNIT_FAMILY}:*"]], VERIFIER: [f"{AUDIT_FAMILY}:*"]}
+    assert run_task == [[f"{UNIT_FAMILY}:*"]]
 
 
 @pytest.mark.parametrize(("label", "variables", "code"), [
@@ -315,7 +321,8 @@ def test_plano_sem_o_tfvars_de_producao_e_recusado(
 def test_exemplo_com_valor_invalido_e_recusado_no_plano(
     tofu_context: TofuContext, identities: str, tmp_path: Path
 ) -> None:
-    broken = {**_tfvars(), "canary_release_id": "nao-hexadecimal"}
+    values = _tfvars()
+    broken = {**values, "shared_outputs": {**values["shared_outputs"], "schema_version": 1}}
     tfvars = tmp_path / "broken.tfvars.json"
     tfvars.write_text(json.dumps(broken), encoding="utf-8")
     suite = production_suite({"exemplo_invalido": {}}, identities)
@@ -324,4 +331,4 @@ def test_exemplo_com_valor_invalido_e_recusado_no_plano(
     )
 
     assert refused.result.returncode != 0
-    assert any("canary_release_id" in item for item in refused.diagnostics)
+    assert any("shared_outputs.schema_version" in item for item in refused.diagnostics)

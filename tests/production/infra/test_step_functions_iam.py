@@ -459,22 +459,14 @@ def test_raiz_nao_passa_saida_de_processing_para_runtime_iam(
         runtime = calls["runtime_iam"]
         assert not runtime.get("depends_on")
         assert not calls["processing"].get("depends_on")
-        expressions = dict(runtime["expressions"])
-        canary = expressions.pop("canary_release")
-        names = {"canary_table_arn", "canary_gsi6_arn", "canary_bucket_arn"}
-        expected = {f"module.processing.{name}" for name in names} | {"module.processing"}
-        actual = {ref for ref in canary["references"] if ref.startswith("module.processing")}
-        assert actual == expected, f"canary_processing_edges={sorted(actual)!r}"
-        other = runtime | {"expressions": expressions}
-        assert not any(ref.startswith("module.processing") for ref in _call_references(other))
-        ids = {"step_functions_role_id", "step_functions_role_arn", "canary_verifier_role_id"}
+        assert not any(ref.startswith("module.processing") for ref in _call_references(runtime))
+        ids = {"step_functions_role_id", "step_functions_role_arn"}
         seen = _call_references(calls["processing"])
         assert {f"module.runtime_iam.{name}" for name in ids} <= seen
 
     calls = processing_native.configuration["root_module"]["module_calls"]
     assert_edges(calls)
     for module, field, reference in (
-        ("runtime_iam", "canary_release", "module.processing.processor_task_definition_arns"),
         ("runtime_iam", "other", "module.processing.canary_table_arn"),
         ("runtime_iam", "depends_on", "module.processing"),
         ("processing", "depends_on", "module.runtime_iam"),

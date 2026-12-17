@@ -11,7 +11,6 @@ ARN_PATHS = (
     ("roles_anywhere", "profile_arn"),
     ("roles_anywhere", "trust_anchor_arn"),
     ("github", "infrastructure_plan_role_arn"),
-    ("github", "host_deploy_role_arn"),
     ("github", "infrastructure_deploy_role_arn"),
     ("budget_freeze", "budget_arn"),
     ("budget_freeze", "action_arn"),

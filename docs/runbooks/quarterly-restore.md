@@ -10,7 +10,8 @@ Fonte: `docs/superpowers/specs/2026-08-29-cnesdata-production-operations-design.
 
 - Control plane: PITR de 35 dias (`infra/opentofu/modules/control-plane/main.tf`).
 - Buckets de dados e de audit: versionamento ligado (`infra/opentofu/modules/data-buckets/main.tf`).
-- Entrypoints estáticos: rollback versionado, conforme [rollback.md](rollback.md).
+- Entrypoints estáticos: versões anteriores restauráveis, conforme
+  [rollback.md](rollback.md#3-só-o-dashboard).
 - Sem réplica entre regiões na fase 1.
 
 Restore ou export destrutivo do PITR exige uma execução aprovada à parte, fora deste exercício.
@@ -18,9 +19,10 @@ Restore ou export destrutivo do PITR exige uma execução aprovada à parte, for
 ## Pré-condições
 
 - Aprovação do dono, registrada no tracker #93.
-- Digest GHCR do API da última release aceita, lido da evidência de promoção.
-- Pointer `active` e versão do tenant demo, conforme [demo-seed.md](demo-seed.md). Só o tenant
-  demo é usado: nenhum dado de tenant real sai de produção.
+- Digest GHCR do API da release em produção: `images.central_api` do `release.json` da última
+  tag `prod/*` (artefato `release:tree-<tree>`, ver [release.md](release.md)).
+- Pointer `active` e versão do tenant demo. Só o tenant demo é usado: nenhum dado de tenant real
+  sai de produção.
 
 ## 1. Conferir os backups
 
@@ -47,8 +49,7 @@ próprio (por exemplo `cnesdata-restore`) para não tocar em outras stacks.
 
 ## 4. Provar
 
-- O API reconstruído responde `200` com o envelope de serving para o pointer reconstruído, como
-  no item SMK-10 de [production-promotion.md](production-promotion.md).
+- O API reconstruído responde `200` com o envelope de serving para o pointer reconstruído.
 - O hash do objeto servido é igual ao hash da versão lida em produção.
 - O digest do API em execução é igual ao da release.
 
@@ -62,8 +63,7 @@ docker compose -p cnesdata-restore --profile aws-test down -v
 
 ## Evidência
 
-O exercício não é item das matrizes. O artefato redigido segue o formato de
-[production-promotion.md](production-promotion.md#como-ler-as-matrizes) e guarda:
+O artefato redigido guarda:
 
 - status do PITR e do versionamento;
 - igualdade do digest do API, da versão do pointer e do hash do objeto;

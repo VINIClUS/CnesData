@@ -33,13 +33,16 @@ resource "aws_sfn_state_machine" "processor" {
 }
 
 locals {
+  ecs_arn_prefix = trimsuffix(
+    aws_ecs_cluster.processor.arn, ":cluster/${var.name_prefix}-processor",
+  )
   run_task_enabled = (
     var.image_digest != null || length(var.processor_retained_unit_task_definition_arns) > 0
   )
   # Both routings grant the whole unit family: old revisions survive (skip_destroy), so executions
   # started before a machine update drain, and a release never rewrites this IAM policy.
   run_task_resources = [
-    "${local.canary_arn_prefix}:task-definition/${var.name_prefix}-processor-unit:*",
+    "${local.ecs_arn_prefix}:task-definition/${var.name_prefix}-processor-unit:*",
   ]
 }
 

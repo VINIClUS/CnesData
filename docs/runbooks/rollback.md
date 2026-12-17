@@ -1,92 +1,104 @@
-# Rollback, drain e poda do processor (#475)
+# Rollback de produção (Jenkins)
 
-Rollback da release AWS atual (N+1) para a anterior (N), drain do trabalho antigo e poda das
-revisões e digests que saíram da retenção. Os scripts ficam em `scripts/promotion/`:
-`rollback.py`, `drain.py` e `prune_revisions.py`. Nenhum deles muda dados do DynamoDB ou do
-S3 para trás, nem edita state ou o control plane à mão.
+Três caminhos, do mais completo ao mais rápido. O fluxo de entrega e os passos do promote
+estão em [release.md](release.md).
 
-## Pré-condições
+| Caminho | Volta | Não volta |
+|---|---|---|
+| Promote com `RELEASE_TREE` | Imagens da API e do processor, dist do dashboard | HCL, compose, scripts e config do `main` atual; dados |
+| Só a API (`rollback-api`) | API para a cor anterior | Processor, state machine, dashboard; dados |
+| Só o dashboard (`rollback-dashboard`) | `index.html` e `theme-init.js` anteriores | API, processor; dados |
 
-- Activation anterior autenticada pelo caminho histórico: `prepare_phase_b(reference, ...)`
-  chama `verify_activation(historical=True)` com o `ext2_post_upload_receipt_v1` da activation
-  **anterior**. Receipt, artefato ou log original ausente ou expirado falha fechado. Não há
-  nova assinatura nem refresh por idade.
-- Activation atual e a evidência da Phase B dela.
-- Fence `CLOSED` por `close_and_drain`, com o documento de close-drain em mãos.
+Nenhum caminho mexe em dados: o que o processor novo gravou no DynamoDB e no S3 (raw e
+serving) continua lá.
 
-## 1. API e estático, sem esperar o processor
+## 1. Promote com `RELEASE_TREE`
 
-1. O host gate do infra-ansible executa `rollback-previous`: upstream do Nginx e digest GHCR
-   anteriores. O CnesData não edita o host.
-2. Com o handoff `recovery_required` do host, `restore_api_static` restaura `index.html` e
-   `theme-init.js` da versão anterior dentro de `min(recovery_deadline, choice_at + 300 s)`.
-   Outro status do host recusa sem tocar no bucket.
-3. `rollback_release` grava o registro do restore antes de iniciar a convergência do
-   processor. A convergência segue em paralelo, com o fence fechado.
+Rode o job `cnesdata-prod/promote` com `RELEASE_TREE=prod/<AAAA-MM-DD>.<n>`, a tag da
+release boa, ou com a tree de 40 hex. Vazio é a tree do HEAD do `main`.
 
-## 2. Rotas do processor
+- O `resolve` busca a tag `prod/*`, resolve a tree e então `release:tree-<tree>` no GHCR,
+  uma vez, para o digest. Sem esse artefato no GHCR não há rollback por este caminho: não
+  apague artefatos `release:tree-*` de releases que já foram para produção.
+- Plano, guarda, `input`, `apply`, dashboard, bundle assinado, `deploy`, smokes e tag são os
+  mesmos de uma promoção normal. A aprovação mostra a tree e os digests antigos.
+- Vêm da release antiga só os três digests do `release.json` (`central_api`,
+  `data_processor`, `dashboard_dist`). Vêm do HEAD do `main`: o HCL de
+  `infra/opentofu/env/prod`, `deploy/api/compose.yaml`, `deploy/ci/promote.sh`, os módulos
+  de `deploy/` e o `api_runtime_config` do state.
+- Se a release ruim mudou HCL, compose ou config, este caminho não desfaz a mudança. Reverta
+  no `develop` e faça uma entrega nova (build, release por tree, promote).
+- O `ecr` copia a imagem só se a tag `tree-<tree>` ainda não existe no ECR; se existe (tree já
+  promovida pelo Jenkins), só confere o digest.
+- O dashboard volta pela republicação do dist antigo: os assets já existem com o mesmo
+  conteúdo e só os entrypoints são reescritos.
+- A tag nova `prod/<hoje>.<n>` aponta para o commit que produziu a tree antiga. Assim, um
+  `RELEASE_TREE` com essa tag resolve depois os mesmos digests.
 
-1. `rollback_context(prior, current, phase_b)` liga a activation anterior à atual:
-   - a unit anterior é o `active_before` da Phase A atual e está no conjunto retido;
-   - recovery e audit anteriores são as rotas registradas na Phase B atual;
-   - a evidência da Phase B é da activation atual.
-2. `tfvars` dá as quatro variáveis do plan: unit e Schedulers anteriores e o conjunto retido
-   atual, que mantém a unit atual para as execuções em voo. `image_digest` não muda.
-3. `tofu plan` e auditoria independente com `phase=rollback`, `plan_sha256`, `checkpoint` e
-   `source_sha`.
-4. `execute_reviewed_rollback` revisa a cópia 0400 do plan. Um só plan troca a máquina, os dois
-   Schedulers e os dois grants `ecs:RunTask`. Plan parcial, nova revisão ECS, mudança no grant
-   da state machine ou rota diferente da anterior recusam o plan inteiro.
-5. O documento de close-drain precisa ser da activation atual (`activation_sha256`); outro
-   recusa antes de ler o plan. Logo antes e depois do apply, o fence precisa estar fechado na
-   mesma promoção, sem permit.
-   Depois do apply: state limpo, checkpoint que avançou e as três rotas anteriores lidas forte.
-6. Apply com falha exige plan novo e nova auditoria.
+Ensaio: em 2026-12-16 a produção foi de N+1 para N (`RELEASE_TREE=prod/2026-12-16.1`) e de
+volta para N+1, os três promotes com sucesso.
 
-A reabertura do fence depois do rollback não é feita por estes scripts. Ela exige decisão do
-dono, com as rotas anteriores lidas forte e o state limpo.
+## 2. Só a API
 
-## 3. Drain
+Para voltar a API em minutos, sem plano nem aprovação. Rode no agente que tem a credencial
+de deploy, com a chave `deploy-ssh` no `ssh-agent`:
 
-- Uma execução Standard mantém a definição com que começou. `drain_old_work` lista as
-  execuções RUNNING iniciadas antes da troca de rota e as tasks ECS RUNNING de revisões
-  antigas do processor.
-- Drenado exige duas leituras limpas seguidas. Uma nova leitura só começa antes do prazo, então
-  a segunda cai no máximo um intervalo de poll (5 s) depois dele. Prazo vencido devolve as
-  revisões em voo, e revisões, digests e grants antigos ficam.
-- Cancelamento só com `CancelApproval`: aprovador, motivo e cada execução como ARN exato,
-  tenant e run. Nunca curinga. O cancelamento usa `StepFunctionsExecutor.cancel` e entra na
-  evidência.
+```bash
+DEPLOY_KNOWN_HOSTS=<known_hosts do deploy> deploy/ci/promote.sh rollback-api
+```
 
-## 4. Poda
+O passo lê `CNESDATA_DEPLOY_SSH_HOST` e `CNESDATA_DEPLOY_SSH_PORT` do agente e roda
+`ssh deploy-cnesdata@<host> rollback`. O CnesData usa só dois verbos do forced command:
+`deploy <bundle@digest>` e `rollback`. O host volta a API para a cor anterior.
 
-- Só depois do drain. Sem drain, `execute_prune` não lê nem apaga nada.
-- As referências vêm de `PruneReferences.from_drain(result, prior)`: atual, retidas, em voo e
-  drenado saem do `DrainResult` e do alvo dele. A anterior tem uma revisão por família, fora da
-  atual, com a unit no conjunto retido; vazia só quando o conjunto retido é só a unit atual.
-- O inventário lê o ECR e as três famílias de task definition até o fim da paginação. Página sem
-  fim, revisão fora do contrato ou referência sem digest tagueado tornam o inventário
-  incompleto, e nada é podado.
-- `processor_retention` decide: até 5 digests por até 30 dias, nunca o atual, o anterior, os
-  em voo ou os retidos. Um digest só sai quando todas as revisões que o usam são mais antigas
-  que a atual e a anterior e não estão protegidas.
-- Ordem: leitura, decisão, segunda leitura igual, deregister das revisões, `BatchDeleteImage`
-  por digest e leitura final. Mudança entre leituras, falha de delete, leitura final incompleta
-  ou recurso que volta na leitura final param a poda.
-- `retained_after` propõe o conjunto retido reduzido às unit atual, anterior e em voo. Os
-  grants antigos só saem por um novo plan revisado com esse conjunto.
+Depois disso, o processor, a state machine e o dashboard seguem na release nova, e a última
+tag `prod/*` não descreve mais a API. Realinhe com o caminho 1 para a última tag boa, ou com
+uma correção para frente.
 
-## ECR
+## 3. Só o dashboard
 
-- `promote_ecr` grava o manifest com a tag imutável `release_id` e confere digest e tag no
-  readback. A mesma tag no mesmo digest é idempotente; em outro digest, recusa.
-- Não há regra de lifecycle por tag. A regra untagged de 7 dias continua para push
-  intermediário.
-- O adaptador real do registry precisa aceitar a tag em `put_manifest`, devolver `tags` em
-  `describe_image` e devolver `None` em `describe_image(tag)` quando a tag não existe.
+No workspace do job de promote, com as credenciais AWS do job (Roles Anywhere) e o
+`out/dashboard-previous.json` gravado pelo build que publicou o dist:
 
-## Estágio Produção
+```bash
+deploy/ci/promote.sh rollback-dashboard
+```
 
-O ensaio de rollback roda numa segunda promoção (N+1 para N): digest anterior do API e task
-definition unit, com evidência redigida. O entrypoint do frontend cita o rollback estático real
-da #473.
+O passo copia as versões anteriores de `index.html` e `theme-init.js` (gravadas antes da
+publicação) por cima das atuais e confere o checksum. `dashboard_rollback=skipped` indica que
+a publicação nem começou; `dashboard_rollback=residual` indica que não havia par anterior
+completo (primeira publicação).
+
+Limites deste caminho:
+- O `out/dashboard-previous.json` não é arquivado, e o `resolve` do próximo promote apaga o
+  `out/` do workspace. Depois de qualquer promote seguinte, este caminho não existe mais; use o
+  caminho 1.
+- O rollback manual do dashboard dura só até o próximo promote, que publica de novo os
+  entrypoints do dist da release que ele promove.
+
+## Falha no meio da promoção
+
+Do `apply` ao `smoke-release`, o promote trata qualquer falha sozinho:
+
+- se o `deploy` já tinha terminado, roda o caminho 2;
+- sempre roda o caminho 3;
+- um rollback que falha não impede o outro, e o build termina com falha.
+
+O `apply` não é desfeito. Depois de uma falha a partir dele, as task definitions do processor
+e a state machine ficam na release nova, com a API e o dashboard na anterior. Corrija e rode
+o promote de novo, ou rode o caminho 1 com a última tag `prod/*` para alinhar tudo.
+
+Cada rollback automático tem 15 min. Se o console não mostrar `dashboard_rollback=` ou o fim
+do `rollback` da API, rode os caminhos 2 e 3 à mão.
+
+Uma falha só na `tag` não desfaz nada: a release está no ar. Crie a tag à mão, com o próximo
+número do dia, no `commit` do `release.json` arquivado pelo build (`out/release/release.json`),
+nunca no HEAD do `main`. Num rollback por `RELEASE_TREE` o HEAD tem a tree ruim, e uma tag nele
+faria o caminho 1 reimplantar a release ruim depois. É o mesmo alvo do passo `tag`:
+
+```bash
+git ls-remote --tags origin 'refs/tags/prod/*' \
+  | uv run --locked --no-dev --package cnes-infra python -m deploy.release next-tag
+COMMIT="$(jq -r .commit release.json)"
+git tag <tag> "$COMMIT" && git push origin "refs/tags/<tag>"
+```

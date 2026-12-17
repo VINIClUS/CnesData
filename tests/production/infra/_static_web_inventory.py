@@ -14,7 +14,7 @@ OUTPUTS = {
     "processor_cluster_arn", "processor_state_machine_arn", "processor_step_functions_role_id",
     "processor_step_functions_role_arn", "scheduler_schedule_arns", "scheduler_role_arns",
     "scheduler_freeze_target_role_names", "scheduler_task_hour_budget", "scheduler_alarm_names",
-    "demo_seed_iam_contract", "static_promotion_iam_contract",
+    "demo_seed_iam_contract",
 } | ROOT_OUTPUTS
 STATIC_TYPES = {
     "aws_s3_bucket", "aws_s3_bucket_public_access_block", "aws_s3_bucket_ownership_controls",
@@ -52,7 +52,11 @@ MODULE_TYPES = {
     },
     "processing": {
         "aws_ecs_task_definition", "aws_ecs_cluster", "aws_sfn_state_machine",
-        "aws_iam_role_policy",
+        "aws_iam_role_policy", "aws_dynamodb_table", "aws_s3_bucket",
+        "aws_s3_bucket_public_access_block", "aws_s3_bucket_ownership_controls",
+        "aws_s3_bucket_versioning", "aws_s3_bucket_server_side_encryption_configuration",
+        "aws_s3_bucket_object_lock_configuration", "aws_s3_bucket_lifecycle_configuration",
+        "aws_s3_bucket_policy",
     },
     "athena": ATHENA_MODULE_TYPES,
     "observability": OBSERVABILITY_MODULE_TYPES,

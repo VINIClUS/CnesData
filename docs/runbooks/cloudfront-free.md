@@ -52,9 +52,10 @@ plan não tem diff. Trocar conta, ID da distribuição e ARN da WAF por `<conta>
 
 ## Ferramenta #476 e elegibilidade real
 
-Código não significa Ready nem Produção. `scripts/promotion/reconcile_cloudfront_free.py`
-consome exatamente `free_subscription_binding_input:{distribution_arn,web_acl_arn}` do
-receipt bootstrap #468. Esse binding é **input**, não prova de assinatura ativa.
+Registro histórico: a ferramenta de reconciliação da #476 era do pipeline de entrega
+anterior e sai do repositório na Fase 5 do #691. Ela consumia
+`free_subscription_binding_input:{distribution_arn,web_acl_arn}` do receipt bootstrap #468.
+Esse binding é **input**, não prova de assinatura ativa.
 
 O cliente Pricing Plan Manager roda em `us-east-1`; modelo botocore `2025-08-05`.
 A API usa `list_subscriptions` (`subscriptionSummaries`/`nextToken`),
@@ -170,7 +171,7 @@ da EPIC #465, por delegação do dono. Antes dela, conferir:
    `certificate_domain_validated=true` depois da validação real. HSTS tem efeito
    persistente no navegador. Nenhuma dessas mudanças está no escopo Código #476.
 5. Seguir #469 Produção (após #472 Código), #473 P1 → #474 → #473 P2 → #475 → #476 P3.
-   O smoke e seed de [demo-seed.md](demo-seed.md) mais D5 fecham a evidência posterior;
+   O smoke e seed do tenant demo mais D5 fecham a evidência posterior;
    não removem gates de Phase B/C, rollback, LimnoPulse antes/depois ou EXT-1/5/6.
 
 ## D5 — execução real sob #476 P3

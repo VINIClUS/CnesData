@@ -60,11 +60,6 @@ LIVE_CONTRACT = {"account_id": ACCOUNT, "name_prefix": PREFIX, "region": "us-eas
 
 
 ROLE_OVERRIDES: dict[str, str] = {
-    "module.runtime_iam.aws_iam_role.canary_task[0]": "canary-task",
-    "module.runtime_iam.aws_iam_role.canary_execution[0]": "canary-execution",
-    "module.runtime_iam.aws_iam_role.canary_seeder[0]": "canary-seeder",
-    "module.runtime_iam.aws_iam_role.canary_verifier[0]": "canary-verifier",
-    "module.runtime_iam.aws_iam_role.promotion_fence_operator[0]": "promotion-fence-operator",
     "module.athena.aws_iam_role.cutoff": "athena-cutoff",
     'module.schedulers.aws_iam_role.scheduler["recovery"]': "scheduler-recovery",
     'module.schedulers.aws_iam_role.scheduler["audit"]': "scheduler-audit",

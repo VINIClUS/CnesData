@@ -84,8 +84,7 @@
       "additionalProperties": false,
       "required": [
         "infrastructure_plan_role_arn",
-        "infrastructure_deploy_role_arn",
-        "host_deploy_role_arn"
+        "infrastructure_deploy_role_arn"
       ],
       "properties": {
         "infrastructure_plan_role_arn": {
@@ -93,10 +92,6 @@
           "pattern": "^arn:(aws|aws-us-gov|aws-cn):[a-z0-9-]+:[a-z0-9-]*:([0-9]{12})?:.+$"
         },
         "infrastructure_deploy_role_arn": {
-          "type": "string",
-          "pattern": "^arn:(aws|aws-us-gov|aws-cn):[a-z0-9-]+:[a-z0-9-]*:([0-9]{12})?:.+$"
-        },
-        "host_deploy_role_arn": {
           "type": "string",
           "pattern": "^arn:(aws|aws-us-gov|aws-cn):[a-z0-9-]+:[a-z0-9-]*:([0-9]{12})?:.+$"
         }
