@@ -25,8 +25,6 @@ Current repository scope:
 - Data processor worker (`apps/data_processor`): normalize, reconcile and
   materialize per source
 - Billing worker (`apps/billing_worker`)
-- `apps/cnes_db_migrator`: tombstone no-op image kept only for the required
-  `image (cnes_db_migrator)` check
 
 Out of scope for this repo: the rules/audit service that consumes the published
 serving documents.
@@ -144,8 +142,8 @@ Known boundaries:
   BigQuery and Keycloak; access requests, `/dashboard/tenants`, agent
   status/runs, the SQL audit log and QueryCounter/N+1 were retired without a
   target equivalent.
-- The VPS dev stack was retired on 2026-12-06. VPS production still runs the
-  frozen legacy image until delivery #473 swaps the API.
+- The VPS dev stack was retired on 2026-12-06. Production is promoted by
+  Jenkins since 2026-12-16; the legacy VPS stack left the repo in #691 Phase 6.
 - Rules/audit output is intentionally external to this repository.
 
 ## New Session Guide

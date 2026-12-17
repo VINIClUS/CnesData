@@ -176,9 +176,10 @@ ${env.PLAN_SUMMARY}""", ok: 'Promover', submitter: 'vinicius,claude-operator'
       }
       post {
         always {
+          // out/ecr.ref names the ECR host, which carries the AWS account id.
           archiveArtifacts(
             artifacts: 'out/plan-summary.txt, out/release/*, out/bundle/*, out/*.ref',
-            excludes: 'out/bundle/config.json', allowEmptyArchive: true)
+            excludes: 'out/bundle/config.json, out/ecr.ref', allowEmptyArchive: true)
           script { runSh('rm -rf "$DOCKER_CONFIG"') }
         }
       }

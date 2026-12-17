@@ -113,7 +113,6 @@ def test_ignora_arquivo_fora_do_escopo(tmp_path: Path, rel: str) -> None:
 @pytest.mark.parametrize("rel", [
     "docs/superpowers/specs/x.md",
     "docs/runbooks/legacy-retirement-attestation.md",
-    "deploy/prod/docker-compose.prod.yml",
     "scripts/check_no_legacy_runtime.py",
 ])
 def test_excecao_por_path_libera_qualquer_token(tmp_path: Path, rel: str) -> None:
@@ -188,8 +187,19 @@ def test_escopo_sem_docs_mantem_codigo_e_config(tmp_path: Path) -> None:
     assert scan(tmp_path, [rel], scope="no-docs") == [Finding(rel, 1, "DB_URL")]
 
 
-def test_excecao_do_runbook_da_prod_legada(tmp_path: Path) -> None:
-    assert _tokens(tmp_path, "docs/runbooks/deploy-main.md", "MinIO DB_URL\n") == []
+@pytest.mark.parametrize("rel", [
+    "deploy/prod/docker-compose.prod.yml",
+    "deploy/prod/deploy.sh",
+    "docs/runbooks/deploy-main.md",
+])
+def test_paths_da_prod_legada_removida_nao_tem_mais_excecao(tmp_path: Path, rel: str) -> None:
+    assert _tokens(tmp_path, rel, "MinIO DB_URL\n") == ["minio", "DB_URL"]
+
+
+def test_runbook_aposentado_nao_libera_mais_o_bucket_de_landing(tmp_path: Path) -> None:
+    rel = "docs/runbooks/vps-processor-retirement.md"
+
+    assert _tokens(tmp_path, rel, "bucket cnesdata-landing\n") == ["cnesdata-landing"]
 
 
 def test_main_no_escopo_sem_docs_ignora_readme(

@@ -6,7 +6,7 @@ requires-python = ">=3.13"
 dependencies = []
 
 [tool.uv.workspace]
-members = ["packages/*", "apps/central_api", "apps/billing_worker", "apps/data_processor", "apps/cnes_db_migrator"]
+members = ["packages/*", "apps/central_api", "apps/billing_worker", "apps/data_processor"]
 
 [tool.uv]
 override-dependencies = ["protobuf==6.33.6"]
@@ -52,7 +52,6 @@ extraPaths = [
     "apps/central_api/src",
     "apps/billing_worker/src",
     "apps/data_processor/src",
-    "apps/cnes_db_migrator/src",
 ]
 reportMissingModuleSource = "none"
 

@@ -109,8 +109,14 @@ cmd_preflight() {
     "${dry[@]}"
 }
 
+require_c_compiler() {
+  local cc="${CC:-gcc}"
+  command -v "$cc" >/dev/null || fail "dumpagent_gate=missing_c_compiler cc=${cc}"
+}
+
 cmd_gate() {
   local total
+  require_c_compiler
   use_toolchain
   cd "${SRC}/apps/dump_agent_go"
   export GOMAXPROCS="${GOMAXPROCS:-1}" GOMEMLIMIT="${GOMEMLIMIT:-600MiB}"
@@ -120,7 +126,7 @@ cmd_gate() {
   git diff --exit-code internal/apiclient/generated.go
   golangci-lint run --timeout=10m
   go vet ./...
-  go test -race -count=1 -coverprofile=coverage.out ./...
+  CGO_ENABLED=1 go test -race -count=1 -coverprofile=coverage.out ./...
   grep -v -E "internal/apiclient/generated\.go|cmd/|internal/service/|_windows\.go:" \
     coverage.out > coverage.filtered.out
   total="$(go tool cover -func=coverage.filtered.out | tail -1 | awk '{print $3}' | tr -d '%')"
@@ -140,8 +146,8 @@ cmd_build() {
   mkdir -p "$dist"
   (
     cd "${SRC}/apps/dump_agent_go"
-    GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -X main.Version=${release}" \
-      -o "${dist}/dumpagent.exe" ./cmd/dumpagent
+    CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath \
+      -ldflags="-s -w -X main.Version=${release}" -o "${dist}/dumpagent.exe" ./cmd/dumpagent
   )
   (
     cd "$dist"

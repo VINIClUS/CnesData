@@ -29,7 +29,6 @@ cleanup() {
   [ -z "$TFVARS_COPY" ] || rm -f -- "$TFVARS_COPY"
   [ -z "$AWS_RA_CONFIG" ] || rm -f -- "$AWS_RA_CONFIG"
 }
-trap cleanup EXIT
 
 py() {
   if [ -n "${DEPLOY_PYTHON:-}" ]; then
@@ -39,15 +38,12 @@ py() {
   fi
 }
 
-# ECR hosts and ARNs carry the AWS account id, which must stay out of the job console.
+# ECR hosts, ECR errors and ARNs carry the AWS account id, which must stay out of the job
+# console. Unbuffered, so a step killed by its timeout keeps the lines already printed.
 redact_account() {
-  sed -E -e 's/[0-9]{12}(\.dkr\.ecr\.)/<aws_account>\1/g' \
+  sed -u -E -e 's/[0-9]{12}(\.dkr\.ecr\.)/<aws_account>\1/g' \
+    -e "s/(registry with id ')[0-9]{12}'/\\1<aws_account>'/g" \
     -e 's/(arn:aws[a-z-]*:[a-z0-9-]*:[a-z0-9-]*:)[0-9]{12}:/\1<aws_account>:/g'
-}
-
-# crane logs and errors name the registry host: its stderr goes through redact_account.
-crane_ecr() {
-  { crane "$@" 2>&1 1>&3 3>&- | redact_account >&2; } 3>&1
 }
 
 registry_state() {
@@ -61,8 +57,7 @@ registry_state() {
   elif grep -qE 'MANIFEST_UNKNOWN|NAME_UNKNOWN|status code 404' <<<"$output"; then
     echo absent
   else
-    printf 'registry_error ref=%s status=%s\n%s\n' "$ref" "$status" "$output" \
-      | redact_account >&2
+    printf 'registry_error ref=%s status=%s\n%s\n' "$ref" "$status" "$output" >&2
     return 1
   fi
 }
@@ -198,9 +193,9 @@ cmd_ecr() {
   aws ecr get-login-password | crane auth login "${repository%%/*}" -u AWS --password-stdin
   state="$(registry_state "$target")"
   if [ "$state" = absent ]; then
-    crane_ecr copy "$source" "$target"
+    crane copy "$source" "$target"
   fi
-  [ "$(crane_ecr digest "$target")" = "$digest" ] \
+  [ "$(crane digest "$target")" = "$digest" ] \
     || fail "ecr=digest_mismatch target=${target#*/}"
   printf '%s@%s\n' "$repository" "$digest" > "${OUT}/ecr.ref"
   printf 'ecr=ready ref=%s@%s state=%s\n' "${repository#*/}" "$digest" "$state"
@@ -308,8 +303,15 @@ cmd_tag() {
   printf 'prod_tag=pushed tag=%s commit=%s\n' "$tag" "$target"
 }
 
-case "${1:-}" in
-  resolve | plan | ecr | apply | dashboard | bundle | sign | deploy | tag) "cmd_$1" ;;
-  rollback-api | rollback-dashboard | smoke-api | smoke-release) "cmd_${1//-/_}" ;;
-  *) fail "usage: promote.sh <step>" ;;
-esac
+main() {
+  trap cleanup EXIT
+  case "${1:-}" in
+    resolve | plan | ecr | apply | dashboard | bundle | sign | deploy | tag) "cmd_$1" ;;
+    rollback-api | rollback-dashboard | smoke-api | smoke-release) "cmd_${1//-/_}" ;;
+    *) fail "usage: promote.sh <step>" ;;
+  esac
+}
+
+# Every line a step prints (crane, tofu, aws, boto3 tracebacks) reaches the job console through
+# redact_account, stdout and stderr kept apart; pipefail keeps the status of the step.
+{ main "$@" 2>&1 1>&3 3>&- | redact_account >&2 3>&-; } 3>&1 | redact_account

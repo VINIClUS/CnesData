@@ -68,14 +68,11 @@ class PathException:
 
 _RAW_RUNTIME = "RAW_AWS_* belongs to the VPS raw runtime (#294)"
 _PLACEHOLDER = ("DB_URL", "psycopg", "postgresql-url")
-_PROD_LEGACY = "VPS prod stays on the frozen legacy image until the last #280 step (#473)"
 EXCEPTIONS: tuple[PathException, ...] = (
     PathException("docs/superpowers/**", None, "approved specs and plans"),
     PathException(
         "docs/runbooks/legacy-retirement-attestation.md", None, "MIG-013 attestation evidence",
     ),
-    PathException("deploy/prod/**", None, _PROD_LEGACY),
-    PathException("docs/runbooks/deploy-main.md", None, _PROD_LEGACY),
     PathException("tests/production/**", None, "delivery production gate, frozen"),
     PathException(
         ".github/workflows/production-runtime.yml", _PLACEHOLDER, "frozen DB_URL placeholder",
@@ -94,11 +91,6 @@ EXCEPTIONS: tuple[PathException, ...] = (
     PathException("docs/runbooks/raw-edge-jobs.md", ("RAW_AWS_",), _RAW_RUNTIME),
     PathException("docs/runbooks/aws-runtime-validation.md", ("RAW_AWS_",), _RAW_RUNTIME),
     PathException(".env.example", ("RAW_AWS_",), _RAW_RUNTIME),
-    PathException(
-        "docs/runbooks/vps-processor-retirement.md",
-        ("cnesdata-landing",),
-        "prod T0 lists the legacy landing bucket before the #473 retirement",
-    ),
 )
 
 

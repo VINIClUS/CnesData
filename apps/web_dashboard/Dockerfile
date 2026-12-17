@@ -67,7 +67,6 @@ COPY packages/cnes_infra/pyproject.toml packages/cnes_infra/
 COPY apps/central_api/pyproject.toml apps/central_api/
 COPY apps/billing_worker/pyproject.toml apps/billing_worker/
 COPY apps/data_processor/pyproject.toml apps/data_processor/
-COPY apps/cnes_db_migrator/pyproject.toml apps/cnes_db_migrator/
 RUN uv sync --locked --no-install-workspace --package cnesdata-workspace \
         --package cnes-domain --managed-python --python 3.13
 COPY packages/cnes_domain/ packages/cnes_domain/
