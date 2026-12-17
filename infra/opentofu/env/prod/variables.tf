@@ -1,52 +1,3 @@
-variable "static_promotion" {
-  description = "Closed static preparation input, disabled by default."
-  type        = any
-  default     = null
-  nullable    = true
-}
-
-variable "mode_canary" {
-  description = "Closed source-bound mode capability input, or null to disable it."
-  type        = any
-  default     = null
-  nullable    = true
-
-  validation {
-    condition = var.mode_canary == null ? true : try(
-      var.mode_canary.resources.table_arn == module.control_plane.table_arn &&
-      var.mode_canary.resources.index_arn == module.control_plane.index_arns["gsi5"] &&
-      var.mode_canary.resources.data_bucket_arn == module.data_buckets.data_bucket_arn &&
-      var.mode_canary.resources.audit_bucket_arn == module.data_buckets.audit_bucket_arn &&
-      var.mode_canary.resources.cluster_arn == module.processing.cluster_arn &&
-      var.mode_canary.resources.revisions == module.processing.task_definition_arns &&
-      jsonencode(var.mode_canary.resources.network) == jsonencode({
-        public_subnet_ids = sort(module.network.public_subnet_ids)
-        security_group_id = module.network.security_group_id
-      }) &&
-      var.mode_canary.resources.schedule_arns == {
-        for mode in ["recovery", "audit"] : mode => format(
-          "arn:aws:scheduler:us-east-2:%s:schedule/%s-%s/%s-%s",
-          var.shared_outputs.account_id, local.name_prefix, mode, local.name_prefix, mode,
-        )
-      } &&
-      var.mode_canary.resources.alarm_arns == {
-        for key in ["recovery_repeated_failure", "audit_repeated_failure", "audit_outbox_backlog"] :
-        key => format("arn:aws:cloudwatch:us-east-2:%s:alarm:%s-scheduler-%s",
-          var.shared_outputs.account_id, local.name_prefix, replace(key, "_", "-")
-        )
-      }, false
-    )
-    error_message = "mode_canary=invalid_contract"
-  }
-}
-
-variable "ecr_promotion" {
-  description = "Closed GitHub OIDC trust contract of the ECR promotion role, or null to create none."
-  type        = any
-  default     = null
-  nullable    = true
-}
-
 variable "demo_seed" {
   description = "Exact tenant and governed principal for optional demo seed IAM."
   type = object({
@@ -77,7 +28,6 @@ variable "shared_outputs" {
     github = object({
       infrastructure_plan_role_arn   = string
       infrastructure_deploy_role_arn = string
-      host_deploy_role_arn           = string
     })
     budget_freeze = object({
       budget_arn = string
@@ -120,7 +70,6 @@ variable "shared_outputs" {
         var.shared_outputs.roles_anywhere.trust_anchor_arn,
         var.shared_outputs.github.infrastructure_plan_role_arn,
         var.shared_outputs.github.infrastructure_deploy_role_arn,
-        var.shared_outputs.github.host_deploy_role_arn,
         var.shared_outputs.budget_freeze.budget_arn,
         var.shared_outputs.budget_freeze.action_arn,
         var.shared_outputs.budget_freeze.policy_arn,
@@ -182,59 +131,6 @@ variable "image_digest" {
   type        = string
   default     = null
   nullable    = true
-}
-
-variable "canary_release_id" {
-  description = "Derived 32-hex canary identity bound to the full candidate release."
-  type        = string
-  default     = null
-  nullable    = true
-
-  validation {
-    condition = var.canary_release_id == null ? true : can(regex(
-      "^[0-9a-f]{32}$", var.canary_release_id,
-    ))
-    error_message = "canary_release_id=expected_derived_32_hex"
-  }
-
-  validation {
-    condition = (
-      (var.canary_release_id == null) == (var.canary_trusted_principal_arn == null) &&
-      var.canary_storage_enabled == (var.canary_release_id != null)
-    )
-    error_message = "canary_inputs=expected_joint_activation_or_null_bootstrap"
-  }
-}
-
-variable "canary_trusted_principal_arn" {
-  description = "Governed same-account canary principal, or null before Phase A."
-  type        = string
-  default     = null
-  nullable    = true
-
-  validation {
-    condition = var.canary_trusted_principal_arn == null ? true : try(
-      can(regex(
-        "^arn:aws:iam::[0-9]{12}:role/([^/*?]+/)*[A-Za-z0-9_+=,.@-]{1,64}$",
-        var.canary_trusted_principal_arn,
-      )) &&
-      split(":", var.canary_trusted_principal_arn)[4] == var.shared_outputs.account_id,
-      false,
-    )
-    error_message = "canary_principal=expected_own_iam_role"
-  }
-}
-
-variable "canary_storage_enabled" {
-  description = "Explicit protected canary storage activation; disabled during bootstrap."
-  type        = bool
-  default     = false
-  nullable    = false
-
-  validation {
-    condition     = !var.canary_storage_enabled || var.image_digest != null
-    error_message = "canary_storage=requires_image_digest"
-  }
 }
 
 locals {

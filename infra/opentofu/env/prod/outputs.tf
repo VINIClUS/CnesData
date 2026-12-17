@@ -1,15 +1,3 @@
-output "static_promotion_iam_contract" {
-  description = "Private static IAM references and commitments, or null when disabled."
-  sensitive   = true
-  value       = module.runtime_iam.static_promotion_iam_contract
-}
-
-output "mode_canary_capabilities" {
-  description = "Private commitments of the exact owner-bound mode capabilities, or null."
-  sensitive   = true
-  value       = module.runtime_iam.mode_canary_capabilities
-}
-
 output "demo_seed_iam_contract" {
   description = "Unmodified dedicated demo seed IAM contract, or null."
   value       = module.runtime_iam.demo_seed_iam_contract

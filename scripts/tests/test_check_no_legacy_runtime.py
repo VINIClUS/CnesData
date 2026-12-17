@@ -114,8 +114,6 @@ def test_ignora_arquivo_fora_do_escopo(tmp_path: Path, rel: str) -> None:
     "docs/superpowers/specs/x.md",
     "docs/runbooks/legacy-retirement-attestation.md",
     "deploy/prod/docker-compose.prod.yml",
-    ".github/workflows/deploy-main.yml",
-    "release/x.json",
     "scripts/check_no_legacy_runtime.py",
 ])
 def test_excecao_por_path_libera_qualquer_token(tmp_path: Path, rel: str) -> None:
@@ -125,7 +123,7 @@ def test_excecao_por_path_libera_qualquer_token(tmp_path: Path, rel: str) -> Non
 def test_excecao_do_workflow_de_producao_libera_so_o_placeholder(tmp_path: Path) -> None:
     text = "DB_URL: postgresql+psycopg://x\nMINIO_ROOT_USER: y\n"
 
-    assert _tokens(tmp_path, ".github/workflows/verify-production.yml", text) == ["minio"]
+    assert _tokens(tmp_path, ".github/workflows/production-runtime.yml", text) == ["minio"]
 
 
 def test_raw_aws_permitido_so_no_runtime_raw(tmp_path: Path) -> None:

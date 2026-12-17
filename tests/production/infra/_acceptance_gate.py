@@ -69,11 +69,11 @@ GATE: dict[str, dict[str, tuple[str, ...]]] = {
         "test_observability_alarms.py": (
             "test_alarme_de_horas_de_task_e_proxy_semanal_de_unit_tasks",
             "test_regras_de_evento_da_task_unit_filtram_o_cluster_e_a_familia")},
-    "PROD-INFRA-010": {"test_canary_fence_iam.py": (
-        "test_cada_role_recebe_a_matriz_exata_da_release", "test_operador_muta_so_o_fence",
-        "test_verifier_nega_outro_release_id", "test_confianca_exata_das_roles",
-        "test_roles_novas_sem_curinga_scan_delete_list_ou_bypass",
-        "test_padrao_desligado_nao_cria_recursos_de_canary")},
+    "PROD-INFRA-010": {"test_canary_storage.py": (
+        "test_tabela_de_canary_tem_o_schema_do_inventario",
+        "test_bucket_de_canary_tem_object_lock_compliance_tls_e_bloqueio_publico",
+        "test_canary_ativo_so_cria_armazenamento_sem_iam",
+        "test_armazenamento_desligado_por_padrao_nao_cria_recurso")},
     "PROD-INFRA-011": {
         "test_athena_cutoff_iam.py": (
             "test_matriz_negativa_da_role_de_cutoff",

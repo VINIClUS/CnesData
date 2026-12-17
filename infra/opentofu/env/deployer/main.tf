@@ -1,5 +1,5 @@
 locals {
-  account       = split(":", var.trust_anchor_arn)[4]
+  account       = split(":", var.state.kms_key_arn)[4]
   region        = "us-east-2"
   prefix        = "cnesdata-prod"
   name          = "${local.prefix}-promotion"
@@ -25,7 +25,7 @@ resource "aws_iam_role" "promotion" {
       Principal = { Service = "rolesanywhere.amazonaws.com" }
       Action    = ["sts:AssumeRole", "sts:SetSourceIdentity", "sts:TagSession"]
       Condition = {
-        ArnEquals = { "aws:SourceArn" = var.trust_anchor_arn }
+        ArnEquals = { "aws:SourceArn" = aws_rolesanywhere_trust_anchor.ca.arn }
         StringEquals = {
           "aws:SourceAccount"               = local.account
           "aws:PrincipalTag/x509Subject/CN" = local.jenkins_cn

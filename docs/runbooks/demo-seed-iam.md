@@ -78,8 +78,6 @@ Seguir as ferramentas e bindings de [infrastructure-plan.md](infrastructure-plan
 uv run python -I tests/production/infra/bind_processing_sources.py /tmp/demo-bindings.json
 CI=true PROCESSING_SOURCE_BINDINGS=/tmp/demo-bindings.json \
   uv run pytest -q tests/production/infra/test_demo_seed_iam.py \
-  tests/production/infra/test_canary_fence_iam.py \
-  tests/production/infra/test_root_canary_wiring.py \
   tests/production/infra/test_step_functions_iam.py
 tofu -chdir=infra/opentofu fmt -check -recursive
 ```
@@ -88,7 +86,7 @@ Os testes usam provider mockado, `command=plan` e JSON nativo renderizado. A mat
 ações, recursos, tenants, contextos e sessões fora do contrato. Contraprovas removem Null
 ou ampliam ação/recurso/PK/principal/sessão e devem ser detectadas pela matriz.
 Os runs demo de `infra/opentofu/tests/production.tftest.hcl` verificam o encaminhamento
-do contrato na raiz, com canary desativado; a regressão separada cobre canary ativo.
+do contrato na raiz.
 
 Nenhum plan mockado é candidato a apply. Código e mocks não provam propagação IAM,
 STS real, login PKCE, isolamento efetivo nem aceite de Produção. Apply dedicado, revisão

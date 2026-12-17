@@ -17,11 +17,23 @@ from tests.production.infra._step_functions_iam_contracts import (
     native_events,
     resource_at,
 )
-from tests.production.infra.test_canary_fence_iam import RUNTIME_BASE, _role_overrides
 
 ACCOUNT = "123456789012"
 PREFIX = "cnesdata-prod"
 TABLE = f"arn:aws:dynamodb:us-east-2:{ACCOUNT}:table/{PREFIX}-control-plane"
+RUNTIME_BASE: Node = {
+    "name_prefix": PREFIX, "account_id": ACCOUNT,
+    "repository_arn": f"arn:aws:ecr:us-east-2:{ACCOUNT}:repository/{PREFIX}",
+    "log_group_arn": f"arn:aws:logs:us-east-2:{ACCOUNT}:log-group:/ecs/{PREFIX}-processor:*",
+    "state_machine_arn": f"arn:aws:states:us-east-2:{ACCOUNT}:stateMachine:{PREFIX}",
+    "runtime_grants": {
+        "table_arn": TABLE,
+        "index_arns": {name: f"{TABLE}/index/{name}" for name in ("gsi1", "gsi4", "gsi6")},
+        "data_bucket_arn": f"arn:aws:s3:::{PREFIX}-data",
+        "audit_bucket_arn": f"arn:aws:s3:::{PREFIX}-audit",
+        "api_role_arn": f"arn:aws:iam::{ACCOUNT}:role/{PREFIX}-api",
+    },
+}
 PRINCIPAL = f"arn:aws:iam::{ACCOUNT}:role/synthetic/demo-operator"
 PK = "TENANT#64656d6f"
 DEMO = {"tenant_partition_key": PK, "trusted_principal_arn": PRINCIPAL}
@@ -58,14 +70,23 @@ INVALID |= {
 }
 
 
+def _task_role_overrides() -> str:
+    return "".join(
+        f'override_resource {{\n  target = module.subject.aws_iam_role.task["{mode}"]\n'
+        f'  values = {{ arn = "arn:aws:iam::{ACCOUNT}:role/{PREFIX}-processor-{mode}", '
+        f'id = "{PREFIX}-processor-{mode}" }}\n}}\n'
+        for mode in ("unit", "recovery", "audit")
+    )
+
+
 def _runs() -> dict[str, Node]:
     long_names = json.loads(json.dumps(RUNTIME_BASE).replace(PREFIX, "a" * 55))
     return {
         "padrao": {},
         "ativo": {"demo_seed": DEMO},
         "nulo": {"demo_seed": None},
-        "nome_longo": long_names | {"demo_seed": DEMO, "canary_release": None},
-        "sem_grants": {"demo_seed": DEMO, "runtime_grants": None, "canary_release": None},
+        "nome_longo": long_names | {"demo_seed": DEMO},
+        "sem_grants": {"demo_seed": DEMO, "runtime_grants": None},
     } | {f"invalido_{name}": {"demo_seed": value} for name, value in INVALID.items()}
 
 
@@ -82,7 +103,7 @@ def demo_events(
     main.write_text(main.read_text().replace("../../../infra/opentofu/modules/runtime-iam", source))
     shutil.copyfile(prod_root / ".terraform.lock.hcl", root / ".terraform.lock.hcl")
     overrides = (
-        _role_overrides()
+        _task_role_overrides()
         + f"""override_resource {{
   target = {ROLE}
   values = {{ arn = "arn:aws:iam::{ACCOUNT}:role/{PREFIX}-demo-seed" }}
@@ -195,18 +216,12 @@ def test_desligado_nao_cria_recursos_nem_contrato(demo_events: list[Node], label
     assert child["variables"]["demo_seed"]["default"] is None
 
 
-def test_ativacao_adiciona_somente_role_e_policy_sem_alterar_canary(
-    demo_events: list[Node],
-) -> None:
+def test_ativacao_adiciona_somente_role_e_policy(demo_events: list[Node]) -> None:
     active, off = _plan(demo_events, "ativo"), _plan(demo_events, "padrao")
     before = {r["address"]: r["change"]["after"] for r in off["resource_changes"]}
     after = {r["address"]: r["change"]["after"] for r in active["resource_changes"]}
     assert after.keys() - before.keys() == {ROLE, POLICY}
     assert {key: after[key] for key in before} == before
-    assert (
-        active["planned_values"]["outputs"]["canary_contract"]
-        == (off["planned_values"]["outputs"]["canary_contract"])
-    )
 
 
 def test_contrato_tem_nove_campos_e_hash_da_policy_real(demo_events: list[Node]) -> None:

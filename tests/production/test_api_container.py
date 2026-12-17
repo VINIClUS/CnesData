@@ -1,4 +1,4 @@
-"""Contrato estático da imagem de produção do API: estágios, perfil AWS e compose do host."""
+"""Contrato estático da imagem de produção do API: estágios, perfil AWS e healthcheck."""
 
 from __future__ import annotations
 
@@ -16,10 +16,6 @@ from urllib.parse import urlsplit
 
 import pytest
 import yaml
-from botocore.compat import compat_shell_split
-from botocore.configloader import load_config
-
-from scripts.promotion.build_host_archive import CREDENTIALS, render_compose
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCKERFILE = REPO_ROOT / "apps" / "central_api" / "Dockerfile"
@@ -64,7 +60,6 @@ PRODUCTION_COPIES = (
 )
 AWS_CONFIG_DIRECTORY = "install -d -m 0755 /etc/cnesdata"
 ROLES_ANYWHERE_DIRECTORY = "/etc/cnesdata/aws/"
-HOST_IMAGE = "ghcr.io/viniclus/cnesdata/central_api@sha256:" + "0" * 64
 UVICORN_EXEC = (
     "exec /usr/local/bin/uvicorn central_api.app:create_app --factory --host 0.0.0.0 --port 8000"
 )
@@ -279,20 +274,6 @@ def test_healthcheck_de_producao_usa_porta_rota_e_tempos_do_compose(production: 
     assert (image_url.port, image_url.path) == (compose_url.port, compose_url.path)
     assert UVICORN_EXEC.endswith(f"--port {image_url.port}")
     assert timings - {f"--test={compose['test']}"} <= set(healthcheck.split())
-
-
-def test_compose_do_host_monta_o_diretorio_do_perfil_sem_environment(production: Stage) -> None:
-    host = json.loads(render_compose(HOST_IMAGE, 18080))["services"]["api"]
-    mounts = {volume["target"]: volume for volume in host["volumes"]}
-    command = load_config(str(REPO_ROOT / AWS_CONFIG_PATH))["profiles"]["default"]
-    credential = PurePosixPath(compat_shell_split(command["credential_process"])[-1])
-
-    assert "environment" not in host
-    assert CREDENTIALS[1] == str(credential.parent)
-    assert mounts[CREDENTIALS[1]] == {
-        "type": "bind", "source": CREDENTIALS[0], "target": CREDENTIALS[1], "read_only": True,
-    }
-    assert host["user"] == production.arguments("USER")[0]
 
 
 def test_entrypoint_de_producao_e_posix_e_termina_com_exec_do_uvicorn() -> None:

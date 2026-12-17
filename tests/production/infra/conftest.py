@@ -75,7 +75,6 @@ VALID_SHARED_OUTPUTS: dict[str, object] = {
         "infrastructure_deploy_role_arn": (
             "arn:aws:iam::123456789012:role/github-infrastructure-deploy"
         ),
-        "host_deploy_role_arn": "arn:aws:iam::123456789012:role/github-host-deploy",
     },
     "budget_freeze": {
         "budget_arn": "arn:aws:budgets::123456789012:budget/cnesdata-prod",
@@ -127,7 +126,6 @@ EXPECTED_SHARED_TYPE: list[object] = [
             {
                 "infrastructure_plan_role_arn": "string",
                 "infrastructure_deploy_role_arn": "string",
-                "host_deploy_role_arn": "string",
             },
         ],
         "budget_freeze": [

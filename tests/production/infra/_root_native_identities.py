@@ -123,27 +123,6 @@ def root_identity_seeds(configuration: Node, schema: Node, fixture_contract: Nod
         pytest.fail(f"setup_error root_seed_structure={error}")
 
 
-def identidades_estaticas(configuration: Node, schema: Node, contrato: Node) -> list[Node]:
-    """Args: Configuração/schema nativos e referências sintéticas explícitas.
-    Returns: Seeds limitados aos produtores estáticos declarados, com proveniência.
-    Raises: pytest.fail.Exception em produtor ou atributo incompatível.
-    """
-    _assert_seed_scope(configuration, contrato)
-    chamada = configuration["root_module"]["module_calls"]["static_web"]
-    assert chamada["source"] == "../../modules/static-web"
-    fontes = [PROD_SOURCE, "infra/opentofu/modules/runtime-iam/static-promotion.tf"]
-    alvos = [(f"module.runtime_iam.aws_iam_role.static_{alias}[0]", f"static-{alias}", fontes)
-             for alias in ("observer", "normal", "recovery")]
-    fontes_web = [PROD_SOURCE, "infra/opentofu/modules/static-web/main.tf"]
-    alvos += [(f"module.static_web.{tipo}.this", "static-web", fontes_web)
-              for tipo in ("aws_s3_bucket", "aws_cloudfront_distribution")]
-    registros = [_seed_record(alvo, configuration, schema, contrato) for alvo in alvos]
-    for registro in registros:
-        for campo in registro["fields"].values():
-            campo["source"]["fixture_source"] = "tests/fixtures/static-promotion-iam/requests.json"
-    return registros
-
-
 def _merge_field(current: Node, incoming: Node, address: str, name: str) -> None:
     if current["value"] != incoming["value"]:
         pytest.fail(f"setup_error identity_conflict={address} field={name}")

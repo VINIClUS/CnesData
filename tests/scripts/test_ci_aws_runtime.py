@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -249,6 +250,24 @@ def test_runtime_checkout_nao_persiste_credencial(name: str) -> None:
     assert checkouts[0]["with"]["persist-credentials"] is False
     assert "ref" not in checkouts[0]["with"]
     assert "uses" not in job
+
+
+def test_runtime_fixa_actions_por_sha_completo() -> None:
+    for job in _runtime()["jobs"].values():
+        for step in job["steps"]:
+            if "uses" in step:
+                assert re.fullmatch(r"[\w/-]+@[0-9a-f]{40}", step["uses"]), step["uses"]
+
+
+def test_ci_roda_actionlint_fixado_no_workflow_de_runtime() -> None:
+    ci = yaml.safe_load(_WORKFLOW.with_name("ci.yml").read_text(encoding="utf-8"))
+    job = ci["jobs"]["workflow-lint"]
+    install = next(step for step in job["steps"] if step.get("name") == "Install actionlint")
+    assert install["env"]["ACTIONLINT_VERSION"] == "1.7.7"
+    assert install["env"]["ACTIONLINT_SHA256"] in (_ROOT / "docs/development.md").read_text()
+    assert "sha256sum -c -" in install["run"]
+    commands = "\n".join(step.get("run", "") for step in job["steps"])
+    assert "actionlint .github/workflows/production-runtime.yml" in commands
 
 
 def test_runtime_python_seleciona_contratos() -> None:
