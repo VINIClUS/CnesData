@@ -101,7 +101,8 @@ def test_s3_recurso_com_curinga_distingue_prefixos(lab: ProbeLab) -> None:
 
 @pytest.mark.parametrize(
     ("prefixes", "expected"),
-    [(["serving/"], True), (["reconciliation/"], True), (["raw/"], False), ([], False)],
+    [(["serving/"], True), (["reconciliation/"], True), (["raw/"], True), (["tmp/"], False),
+     ([], False)],
 )
 def test_string_like_em_s3_prefix_exige_chave_presente_e_casando(
     lab: ProbeLab, prefixes: list[str], expected: bool
@@ -111,10 +112,12 @@ def test_string_like_em_s3_prefix_exige_chave_presente_e_casando(
     assert lab.aws.permits("role-api", "s3:ListBucket", BUCKET, keys) is expected
 
 
-def test_api_le_serving_mas_nao_escreve(lab: ProbeLab) -> None:
+def test_api_le_raw_e_serving_e_so_escreve_raw(lab: ProbeLab) -> None:
     grant(lab, API, policies.api_s3(BUCKET))
     assert lab.aws.permits("role-api", "s3:GetObject", f"{BUCKET}/serving/x")
-    assert not lab.aws.permits("role-api", "s3:GetObject", f"{BUCKET}/raw/x")
+    assert lab.aws.permits("role-api", "s3:GetObject", f"{BUCKET}/raw/x")
+    assert not lab.aws.permits("role-api", "s3:GetObject", f"{BUCKET}/normalized/x")
+    assert lab.aws.permits("role-api", "s3:PutObject", f"{BUCKET}/raw/y")
     assert not lab.aws.permits("role-api", "s3:PutObject", f"{BUCKET}/serving/y")
 
 

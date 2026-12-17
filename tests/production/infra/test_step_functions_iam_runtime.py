@@ -243,12 +243,29 @@ def _runtime_grants(resources: Node) -> dict[str, Grants]:
         | literal_grants(("s3:GetBucketObjectLockConfiguration",), (audit,), {})
         | _object_grants(audit, ("audit/*",), ("s3:PutObject", "s3:PutObjectRetention",
                                              "s3:GetObject", "s3:GetObjectRetention")),
-        "api": literal_grants(("dynamodb:Query",), (table + "/index/gsi1",),
-                              _leading_keys(("USER#*",)))
-        | literal_grants(("dynamodb:GetItem",), (table,), _leading_keys(("TENANT#*",)))
-        | _object_grants(data, ("reconciliation/*", "serving/*"), ("s3:GetObject",))
-        | _list_grants(data, ("reconciliation/*", "serving/*")),
+        "api": _api_grants(table, data),
     }
+
+
+def _api_grants(table: str, data: str) -> Grants:
+    readable = ("raw/*", "reconciliation/*", "serving/*")
+    items = ("dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:ConditionCheckItem")
+    return (
+        literal_grants(("dynamodb:Query",), (table + "/index/gsi1",),
+                       _leading_keys(("USER#*", "JOB_CLAIM#*")))
+        | literal_grants(("dynamodb:Query",), (table + "/index/gsi3",),
+                         _leading_keys(("RUN_DEP#*",)))
+        | literal_grants(items, (table,), _leading_keys(("TENANT#*",)))
+        | literal_grants(("dynamodb:Query",), (table,),
+                         _leading_keys(("TENANT#*#AGENT#*", "TENANT#*#RAW#*")))
+        | literal_grants(("dynamodb:UpdateItem", "dynamodb:DeleteItem"), (table,),
+                         _leading_keys(("TENANT#*#RAW#*",)))
+        | literal_grants(("dynamodb:PutItem",), (table,),
+                         _leading_keys(("PUBLIC_LEADS",), "StringEquals"))
+        | _object_grants(data, readable, ("s3:GetObject",))
+        | _object_grants(data, ("raw/*",), ("s3:PutObject",))
+        | _list_grants(data, readable)
+    )
 
 
 def _runtime_actor(plan: Node, mode: str) -> tuple[Node, Node]:

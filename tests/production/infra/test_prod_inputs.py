@@ -47,6 +47,10 @@ LEGACY_DELIVERY_DESTROYS = {
       for name in ("canary_task", "canary_execution", "canary_seeder", "canary_verifier",
                    "promotion_fence_operator")),
 }
+# Policy content changes awaiting the owner IAM apply; name and role (ForceNew) stay, so in place.
+PENDING_POLICY_UPDATES = {
+    "module.runtime_iam.aws_iam_role_policy.api[0]": "cnesdata-prod-api-runtime",
+}
 
 
 def _tfvars() -> Node:
@@ -211,15 +215,21 @@ def test_release_no_digest_vivo_difere_da_fixa_so_na_sfn(production_plan: Native
     assert {address for address in release if release[address] != pinned[address]} == {MACHINE}
 
 
-def test_plano_contra_o_vivo_so_destroi_o_iam_do_delivery_antigo(
+def test_plano_contra_o_vivo_so_destroi_o_iam_antigo_e_atualiza_a_policy_da_api(
     production_plan: NativePlan,
 ) -> None:
     live = json.loads(LIVE_DIGESTS.read_text(encoding="utf-8"))
-    head = resource_digests(production_plan.plans[PRODUCTION_RUN])
+    plan = production_plan.plans[PRODUCTION_RUN]
+    head = resource_digests(plan)
 
     assert set(live) - set(head) == LEGACY_DELIVERY_DESTROYS
     assert set(head) - set(live) == set()
-    assert {address for address in head if head[address] != live[address]} == set()
+    assert {address for address in head if head[address] != live[address]} == set(
+        PENDING_POLICY_UPDATES
+    )
+    assert {address: _values(plan, address)["name"] for address in PENDING_POLICY_UPDATES} == (
+        PENDING_POLICY_UPDATES
+    )
 
 
 def test_destroys_do_delivery_antigo_sao_so_roles_e_policies_inline() -> None:

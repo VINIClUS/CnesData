@@ -134,6 +134,10 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
   completo** e usar sempre o IP do socket. Só popule com os CIDRs reais do proxy (Caddy/nginx)
   — nunca com `0.0.0.0/0` ou similar, senão qualquer chamador pode forjar XFF e contornar o
   limite (issue #235).
+- **Chamada AWS nova numa rota de produção muda a policy da role da API:** o trace em moto
+  (`tests/routes/test_iam_route_trace.py`) compara as chamadas com
+  `tests/production/infra/_api_route_calls.json` (`UPDATE_API_ROUTE_CALLS=1` regrava), e a suíte
+  nativa exige uma statement de `api_data_statements` para cada linha (apply IAM do dono).
 - **CORS nunca com `*`**: `cors_origins()` em `app.py` descarta wildcard; cada ambiente define
   só a origem do dashboard (compose de produção). Preflight de origem desconhecida → 400.
 

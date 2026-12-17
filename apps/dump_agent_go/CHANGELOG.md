@@ -5,7 +5,7 @@ autoritativo para o estado atual — isso vive em `CLAUDE.md`. Não carregado
 automaticamente pelo agente.
 
 Notas de release a partir de `dumpagent-go-v0.1.0` são geradas automaticamente
-por `gh release create --generate-notes` a partir dos títulos de PR (ver
+pelo GitHub (`generate_release_notes`) a partir dos títulos de PR (ver
 `docs/runbooks/dumpagent-release.md`). Este arquivo continua sendo a narrativa
 histórica manual, não o changelog de release.
 
