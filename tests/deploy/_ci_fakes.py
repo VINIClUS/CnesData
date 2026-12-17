@@ -35,6 +35,7 @@ if [ -n "${GHCR_PRIVATE:-}" ] && [[ "$*" == *ghcr.io/* ]] \
   echo "UNAUTHORIZED: authentication required" >&2
   exit 1
 fi
+PRINCIPAL="arn:aws:sts::123456789012:assumed-role/cnesdata-ci/jenkins"
 case "$name" in
   crane)
     case "$1" in
@@ -46,6 +47,16 @@ case "$name" in
         fi ;;
       copy)
         printf 'Copying from %s to %s\n' "$2" "$3" >&2
+        for _ in $(seq 300); do
+          [ -z "${CRANE_COPY_GATE:-}" ] || [ -f "$CRANE_COPY_GATE" ] && break
+          sleep 0.1
+        done
+        if [ "$CRANE_MODE" = name_unknown ]; then
+          host="${3%%/*}"; repo="${3#*/}"; repo="${repo%%:*}"
+          echo "PUT https://${host}/v2/${repo}/manifests/${3##*:}: NAME_UNKNOWN: The \
+repository with name '${repo}' does not exist in the registry with id '${host%%.*}'" >&2
+          exit 7
+        fi
         printf '%s: digest: %s size: 1024\n' "$3" "$DIGEST" >&2
         touch "$FAKE_DIR/copied" ;;
       digest)
@@ -61,6 +72,8 @@ arn:aws:ecr:us-east-2:${host%%.*}:repository/${2#*/}"
         case "$CRANE_MODE" in
           present) echo "${CRANE_DIGEST:-$DIGEST}" ;;
           absent) echo "MANIFEST_UNKNOWN: manifest unknown" >&2; exit 1 ;;
+          name_unknown) echo "GET https://${host}/v2/: NAME_UNKNOWN: repository does not \
+exist in the registry with id '${host%%.*}'" >&2; exit 1 ;;
           *) echo "GET https://${host}/v2/: DENIED: ${denial}" >&2; exit 1 ;;
         esac ;;
     esac ;;
@@ -94,8 +107,16 @@ arn:aws:ecr:us-east-2:${host%%.*}:repository/${2#*/}"
     echo "$config" >> "$FAKE_DIR/ra-configs"
     printf 'export AWS_CONFIG_FILE=%q\n' "$config"
     echo "export AWS_ACCESS_KEY_ID=fake" ;;
-  aws) echo "password" ;;
+  aws)
+    if [ -n "${AWS_DENIED:-}" ]; then
+      echo "An error occurred (AccessDeniedException) when calling the GetAuthorizationToken \
+operation: User: ${PRINCIPAL} is not authorized to perform: ecr:GetAuthorizationToken" >&2
+      exit 254
+    fi
+    echo "password" ;;
   tofu)
+    error="Error: AccessDenied: User: ${PRINCIPAL} is not authorized to perform: \
+iam:PassRole on resource: arn:aws:iam::123456789012:role/cnesdata-prod-processor"
     case "$*" in
       *"output -raw processor_repository_uri"*) printf '%s' "$ECR" ;;
       *"output -raw cognito_issuer"*) printf '%s' "$COGNITO_ISSUER" ;;
@@ -112,12 +133,12 @@ arn:aws:ecr:us-east-2:${host%%.*}:repository/${2#*/}"
           esac
         done
         echo "PLANO_COMPLETO aws_account_id=123456789012"
-        [ -z "${TOFU_PLAN_FAIL:-}" ] || exit 1 ;;
+        [ -z "${TOFU_PLAN_FAIL:-}" ] || { echo "$error" >&2; exit "$TOFU_PLAN_FAIL"; } ;;
       *" apply "*)
         printf 'aws_ecs_task_definition.x: Modifying...\n'
         printf 'Apply complete! Resources: 0 added, 1 changed, 0 destroyed.\n\n'
         printf 'Outputs:\n\napi_runtime_config = "SAIDA_SENSIVEL"\n'
-        [ -z "${TOFU_APPLY_FAIL:-}" ] || exit 1 ;;
+        [ -z "${TOFU_APPLY_FAIL:-}" ] || { echo "$error" >&2; exit "$TOFU_APPLY_FAIL"; } ;;
     esac ;;
 esac
 """
