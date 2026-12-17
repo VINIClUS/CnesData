@@ -76,7 +76,7 @@ jobs:
       - name: Run CI admission and timeout contract tests
         run: >-
           uv run --no-build pytest -q tests/scripts/test_ci_deploy_admission.py
-          tests/scripts/test_ci_python_gate_timeout.py
+          tests/scripts/test_ci_python_gate_timeout.py tests/scripts/test_ci_migrated_gates.py
 
       - name: Run Phase 2 adapter conformance
         run: bash scripts/ci_phase2_adapters.sh

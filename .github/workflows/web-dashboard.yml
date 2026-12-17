@@ -6,8 +6,16 @@ on:
       - 'apps/web_dashboard/**'
       - 'docs/contracts/openapi.json'
       - '.github/workflows/web-dashboard.yml'
-      - 'deploy/dashboard/**'
-      - 'tests/deploy/test_dashboard_dist.py'
+      # Sources the Dockerfile dist-test stage copies; the dist job runs the dist oracle there.
+      - 'deploy/**'
+      - 'tests/deploy/**'
+      - 'packages/cnes_domain/**'
+      - 'packages/*/pyproject.toml'
+      - 'apps/*/pyproject.toml'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'pytest.ini'
+      - 'conftest.py'
   push:
     branches: [develop, main]
     paths:
