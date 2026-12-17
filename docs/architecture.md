@@ -158,9 +158,9 @@ Não é Kubernetes.
 - **Stack dev da VPS:** aposentado em 2026-12-06. Os hostnames `dev.*`,
   `api.dev.*` e `storage.dev.*` respondem 410.
 - **Prod da VPS:** ainda roda a imagem legada congelada `main-bd6b730e` até o
-  delivery #473 trocar a API. O passo final está no checklist do #280. O
-  `deploy-main.yml` saiu do repositório com o delivery antigo (#691); o
-  histórico fica em `docs/runbooks/deploy-main.md`.
+  delivery #473 trocar a API. O passo final está no checklist do #280. Não
+  despachar `deploy-main.yml` depois que o cutover chegar ao `main` (ver
+  `docs/runbooks/deploy-main.md`).
 
 Edge (on-prem): `dump_agent_go` como Windows Service (municípios) ou systemd
 (servidores Linux).
@@ -293,17 +293,23 @@ mecanismo para suprimir achados fora desses dois arquivos versionados.
 
 ### Trivy image scans — OS patch cache busting
 
-`trivy.yml` builds the app images with `cache-from/cache-to: type=gha,scope=<app>`.
-Because Docker keys a `RUN` layer on its command string, the `apt-get upgrade`/
-`apk upgrade` layer in each runtime `Dockerfile` would cache-hit forever and
-freeze at whatever OS packages were available on first build. The workflow
-passes an `OS_PATCH_LEVEL` build-arg (`date -u +%Y-%m-%d`) into that layer's `RUN`, which
+`trivy.yml`, `deploy-main.yml` and `verify-production.yml` build the app
+images with `cache-from/cache-to: type=gha,scope=<app>`. Because Docker keys a
+`RUN` layer on its command string, the `apt-get upgrade`/`apk upgrade` layer in
+each runtime `Dockerfile` would cache-hit forever and freeze at whatever OS
+packages were available on first build. All three workflows pass a
+`OS_PATCH_LEVEL` build-arg (`date -u +%Y-%m-%d`) into that layer's `RUN`, which
 busts just that layer once per day — the expensive builder stages (`uv build`,
-`bun run build`) stay cached.
+`bun run build`) stay cached. Same-day builds across workflows produce
+byte-identical runtime layers, so the image Trivy scans matches what gets
+pushed to GHCR.
 
 ### Self-hosted runners
 
-No workflow runs on a self-hosted runner: `runner-cnes-prod` was retired with
-`deploy-main.yml` (#691) and the dev runner left with the dev stack
-(2026-12-06). All jobs (CI, quality gates, Sonar, Trivy) run on GitHub-hosted
-`ubuntu-latest`/`windows-latest`.
+`deploy-main.yml` runs its `deploy` job on the self-hosted runner
+`runner-cnes-prod` (homelab Proxmox, labels `cnesdata` + `deploy-prod`), which
+holds the SSH key to the Hostinger VPS. It triggers only on
+`workflow_dispatch` for `main` — never `pull_request` — so untrusted PR code
+never reaches a self-hosted runner or the deploy credential. The dev runner
+left with the dev stack (2026-12-06). All other jobs (CI, quality gates,
+Sonar, Trivy) stay on GitHub-hosted `ubuntu-latest`/`windows-latest`.
