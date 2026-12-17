@@ -13,8 +13,9 @@ GHCR = "ghcr.io/viniclus/cnesdata"
 TREE = "a" * 40
 DIGEST = "sha256:" + "1" * 64
 RELEASE_DIGEST = "sha256:" + "2" * 64
-ECR = "123456789012.dkr.ecr.us-east-2.amazonaws.com/cnesdata-prod-processor"
-TFVARS = '{"aws_account_id": "123456789012"}'
+ACCOUNT = "123456789012"
+ECR = f"{ACCOUNT}.dkr.ecr.us-east-2.amazonaws.com/cnesdata-prod-processor"
+TFVARS = f'{{"aws_account_id": "{ACCOUNT}"}}'
 GHCR_TOKEN = "ghcr-token-only-on-stdin"  # noqa: S105 -- Fake token for the fake crane.
 GHCR_STEPS = ("resolve", "ecr", "dashboard", "bundle", "sign")
 
@@ -35,13 +36,24 @@ case "$name" in
           mkdir -p "$DOCKER_CONFIG"
           printf '%s %s\n' "$3" "$secret" >> "$DOCKER_CONFIG/config.json"
         fi ;;
-      copy) touch "$FAKE_DIR/copied" ;;
+      copy)
+        printf 'Copying from %s to %s\n' "$2" "$3" >&2
+        printf '%s: digest: %s size: 1024\n' "$3" "$DIGEST" >&2
+        touch "$FAKE_DIR/copied" ;;
       digest)
+        host="${2%%/*}"
+        denial="requested access to the resource is denied"
+        [[ "$host" != *.dkr.ecr.* ]] || denial="User: arn:aws:sts::${host%%.*}:assumed-role/ci/s \
+is not authorized to perform: ecr:BatchGetImage on resource: \
+arn:aws:ecr:us-east-2:${host%%.*}:repository/${2#*/}"
+        if [ -f "$FAKE_DIR/copied" ] && [ -n "${CRANE_LOST:-}" ]; then
+          echo "GET https://${host}/v2/: UNAUTHORIZED: authentication required" >&2; exit 1
+        fi
         if [ -f "$FAKE_DIR/copied" ]; then echo "$DIGEST"; exit 0; fi
         case "$CRANE_MODE" in
           present) echo "${CRANE_DIGEST:-$DIGEST}" ;;
           absent) echo "MANIFEST_UNKNOWN: manifest unknown" >&2; exit 1 ;;
-          *) echo "DENIED: requested access to the resource is denied" >&2; exit 1 ;;
+          *) echo "GET https://${host}/v2/: DENIED: ${denial}" >&2; exit 1 ;;
         esac ;;
     esac ;;
   buildctl)
