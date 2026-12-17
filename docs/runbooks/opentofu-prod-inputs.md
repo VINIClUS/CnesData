@@ -63,11 +63,12 @@ primeiro promote pelo Jenkins, com input e smoke.
 ## Apply IAM do dono, antes do Gate A
 
 A role do Jenkins não escreve IAM nenhum, e uma release não muda nenhum `aws_iam_*`. Para isso, as
-duas policies que citavam revisões de task definition autorizam a família inteira, nos dois
-roteamentos:
+duas policies que citavam revisões de task definition passaram a autorizar a família inteira, nos
+dois roteamentos:
 
 - `step_functions_ecs`: `ecs:RunTask` em `task-definition/cnesdata-prod-processor-unit:*`;
 - `canary_verifier_run_task`: `ecs:RunTask` em `task-definition/cnesdata-prod-processor-audit:*`.
+  Essa policy saiu no R4 (ver abaixo); hoje só a `step_functions_ecs` cita task definition.
 
 Isso substitui a união exata de revisões (`candidate unit ∪ retained`) de
 `docs/superpowers/specs/2026-10-31-step-functions-iam-amendment.md` e
@@ -144,32 +145,92 @@ Nenhum outro endereço muda. O teste nativo
 
 A guarda do plano (`deploy/plan_guard.py`) recusa todo `delete`. A role do Jenkins nega todo verbo
 de escrita de IAM (`DenyIamWrites` do `env/deployer`). Liberar delete na guarda não bastaria. O
-apply é único, manual e com credencial de dono:
+apply é único, manual e com credencial de dono.
+
+O plan, o apply e os `show -json` trazem ARNs com a conta: valores destruídos, o diff de
+`freeze_excluded_role_arns` e as saídas impressas no fim do apply. Por isso tudo o que o tofu
+escreve vai para arquivos em `<privado>`, como em `scripts/opentofu/prod_gates.sh` e
+`deploy/ci/promote.sh`. Na tela ficam só o digest do `live-digest`, as linhas do `plan_guard`, a
+linha `Apply complete!` e os códigos de saída. Se um passo falhar, o log fica em `<privado>` para o
+dono ler fora do transcript de qualquer agente.
+
+`<privado>` é o diretório dos tfvars privados, fora do repositório e com modo 0700. O checkout
+continua com `umask 022` por causa do zip da lambda cutoff (seção anterior). Com esse umask, o
+`r4.tfplan` e o `r4.json` sairiam 0644. Por isso os comandos abaixo rodam com `umask 077`, e o
+0700 do diretório protege qualquer arquivo que escape do umask.
 
 1. Merge do R4 no `main`. Até o passo 5, todo promote do Jenkins para no `plan_guard`, com
    `reason=delete`.
-2. Tirar do `prod.tfvars.json` e do `prod-pinned.tfvars.json` privados as chaves
-   `canary_release_id`, `canary_storage_enabled`, `canary_trusted_principal_arn`,
+2. Tirar as chaves `canary_release_id`, `canary_storage_enabled`, `canary_trusted_principal_arn`,
    `static_promotion`, `mode_canary` e `ecr_promotion`, e o campo
-   `shared_outputs.github.host_deploy_role_arn`. Uma chave que sobra gera só o warning
-   `Value for undeclared variable`, e o tofu descarta o atributo a mais do objeto.
-3. No commit do `main`, com `umask 022`, planejar com o digest vivo (`live-digest` do
-   `prod_gates.py` sobre `tofu show -json`) e passar o plano na guarda:
+   `shared_outputs.github.host_deploy_role_arn`, de três lugares:
+   - do `prod.tfvars.json` privado;
+   - do `prod-pinned.tfvars.json` privado;
+   - da credencial secret file `prod-tfvars` do Jenkins, na pasta `cnesdata-prod`.
+
+   Uma chave que sobra gera só o warning `Value for undeclared variable`, e o tofu descarta o
+   atributo a mais do objeto.
+3. No commit do `main`, num checkout feito com `umask 022`, planejar com o digest vivo e passar o
+   plano na guarda:
 
    ```bash
-   tofu -chdir=infra/opentofu/env/prod plan -input=false -lock-timeout=120s \
-     -var-file=<privado>/prod.tfvars.json -var image_digest=<digest vivo> -out=<privado>/r4.tfplan
-   tofu -chdir=infra/opentofu/env/prod show -json <privado>/r4.tfplan > <privado>/r4.json
-   python3 -I deploy/plan_guard.py <privado>/r4.json
+   umask 077
+   priv=<privado>
+   install -d -m 0700 "$priv"
+   root=infra/opentofu/env/prod
+   export TF_DATA_DIR="$priv/tofu-data"
+   tofu -chdir="$root" init -input=false -lockfile=readonly -reconfigure \
+     -backend-config="bucket=${CNESDATA_TOFU_BACKEND_BUCKET}" -backend-config=region=us-east-2 \
+     > "$priv/r4.init.log" 2>&1; echo "init_exit=$?"
+   tofu -chdir="$root" show -json > "$priv/state.json" 2> "$priv/r4.show-state.log"
+   live="$(python3 -I scripts/opentofu/prod_gates.py live-digest "$priv/state.json")"
+   echo "live_digest=${live}"
+   tofu -chdir="$root" plan -input=false -no-color -lock-timeout=120s \
+     -var-file="$priv/prod.tfvars.json" -var "image_digest=${live}" -out="$priv/r4.tfplan" \
+     > "$priv/r4.plan.log" 2>&1; echo "plan_exit=$?"
+   tofu -chdir="$root" show -json "$priv/r4.tfplan" > "$priv/r4.json" 2> "$priv/r4.show-plan.log"
+   python3 -I deploy/plan_guard.py "$priv/r4.json"
    ```
 
-   A saída tem de listar exatamente os 11 endereços acima, cada um com `plan_change action=delete`
-   e `plan_guard=refused … reason=delete`. Qualquer outra linha `plan_change` invalida o plano.
-   O plano também muda saídas, o que é esperado: `freeze_excluded_role_arns` perde as 5 roles do
-   canary e do fence, e `static_promotion_iam_contract` e `mode_canary_capabilities` deixam de
-   existir.
-4. `tofu -chdir=infra/opentofu/env/prod apply <privado>/r4.tfplan`.
-5. Plan de reconferência com o mesmo tfvars: 0 mudanças. Depois disso, o Jenkins volta a promover.
+   - `init_exit` e `plan_exit` têm de ser 0.
+   - A guarda sai com 1 e lista exatamente os 11 endereços acima, cada um com
+     `plan_change action=delete` e `plan_guard=refused … reason=delete`.
+   - Qualquer outra linha `plan_change` invalida o plano.
+   - O plano também muda saídas, e isso é esperado: `freeze_excluded_role_arns` perde as 5 roles
+     do canary e do fence, e `static_promotion_iam_contract` e `mode_canary_capabilities` deixam
+     de existir. Isso fica no `r4.plan.log` e não vai para a tela.
+4. Aplicar o plano salvo, no mesmo shell:
+
+   ```bash
+   tofu -chdir="$root" apply -input=false -no-color -lock-timeout=120s "$priv/r4.tfplan" \
+     > "$priv/r4.apply.log" 2>&1; echo "apply_exit=$?"
+   grep -E '^Apply complete!' "$priv/r4.apply.log"
+   ```
+
+   Esperado: `apply_exit=0` e `Apply complete! Resources: 0 added, 0 changed, 11 destroyed.`
+5. Plan de reconferência com o mesmo tfvars e o mesmo digest:
+
+   ```bash
+   tofu -chdir="$root" plan -input=false -no-color -lock-timeout=120s \
+     -var-file="$priv/prod.tfvars.json" -var "image_digest=${live}" -out="$priv/r4-check.tfplan" \
+     > "$priv/r4-check.plan.log" 2>&1; echo "plan_exit=$?"
+   tofu -chdir="$root" show -json "$priv/r4-check.tfplan" > "$priv/r4-check.json" \
+     2> "$priv/r4-check.show-plan.log"
+   python3 -I deploy/plan_guard.py "$priv/r4-check.json"
+   ```
+
+   Esperado: `plan_exit=0` e só `plan_guard=accepted no-op=113`. Depois disso, o Jenkins volta a
+   promover.
+
+Rollback depois do passo 2:
+
+- Um promote com `RELEASE_TREE` de uma release anterior ao R4 continua funcionando. Ele troca só
+  as imagens e o dist; o HCL vem do HEAD do `main`, que já tem o R4 ([rollback.md](rollback.md)).
+- Reverter o R4 no `main` não funciona. Com o tfvars já limpo, o plan falha, porque o tipo antigo
+  de `shared_outputs` exige `github.host_deploy_role_arn`.
+- Se a credencial `prod-tfvars` ainda tiver as chaves antigas, o plan do código revertido recria o
+  IAM do canary. A guarda recusa esse create, e o `DenyIamWrites` também. Voltar o IAM do canary
+  pediria um apply de dono.
 
 ## Saídas consumidas pela promoção
 
