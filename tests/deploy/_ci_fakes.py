@@ -8,6 +8,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+from tests.deploy._static_fakes import (
+    COGNITO_CLIENT_ID,
+    COGNITO_DOMAIN,
+    COGNITO_ISSUER,
+    dist_tar,
+    oidc_files,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 GHCR = "ghcr.io/viniclus/cnesdata"
 TREE = "a" * 40
@@ -70,6 +78,9 @@ arn:aws:ecr:us-east-2:${host%%.*}:repository/${2#*/}"
     if [ "$1" = pull ] && [ -f "$FAKE_DIR/release.json" ]; then
       cp "$FAKE_DIR/release.json" "$4/"
     fi
+    if [ "$1" = pull ] && [[ "$2" == */dashboard-dist@* ]] && [ -f "$FAKE_DIR/dist.tar" ]; then
+      mkdir -p "$4" && cp "$FAKE_DIR/dist.tar" "$4/"
+    fi
     while [ "$#" -gt 0 ]; do
       [ "$1" = --export-manifest ] && printf '{"manifest":1}' > "$2"
       shift
@@ -87,6 +98,9 @@ arn:aws:ecr:us-east-2:${host%%.*}:repository/${2#*/}"
   tofu)
     case "$*" in
       *"output -raw processor_repository_uri"*) printf '%s' "$ECR" ;;
+      *"output -raw cognito_issuer"*) printf '%s' "$COGNITO_ISSUER" ;;
+      *"output -raw cognito_client_id"*) printf '%s' "$COGNITO_CLIENT_ID" ;;
+      *"output -raw cognito_domain"*) printf '%s' "$COGNITO_DOMAIN" ;;
       *"show -json"*) cat "$FAKE_DIR/plan.json" ;;
       *" plan "*)
         for arg in "$@"; do
@@ -174,10 +188,12 @@ def promote_env(tmp_path: Path, mode: str) -> dict[str, str]:
     secret_dir.mkdir(parents=True)
     tfvars = secret_dir / "file4821.tmp"
     tfvars.write_text(TFVARS)
+    (tmp_path / "dist.tar").write_bytes(dist_tar(oidc_files()))
     return fake_tools(tmp_path, mode) | {
         "AWS_RA_CERT_FILE": "c", "AWS_RA_KEY_FILE": "k", "CNESDATA_AWS_REGION": "us-east-2",
         "CNESDATA_TOFU_BACKEND_BUCKET": "state-bucket", "PROD_TFVARS": str(tfvars),
-        "WORKSPACE_TMP": str(tmp_path / "ws@tmp"),
+        "WORKSPACE_TMP": str(tmp_path / "ws@tmp"), "COGNITO_ISSUER": COGNITO_ISSUER,
+        "COGNITO_CLIENT_ID": COGNITO_CLIENT_ID, "COGNITO_DOMAIN": COGNITO_DOMAIN,
     }
 
 

@@ -38,9 +38,16 @@ RUN bun run codegen && bun run build && bun run bundle:check
 # ---------- Production static release (buildctl --opt target=dist) ----------
 # Production VITE_* values; unminified because the dist oracle in
 # tests/deploy/test_dashboard_dist.py inspects the compiled API client.
+# The OIDC values are the public env/prod Cognito outputs issuer, client_id and domain, plus the
+# client callback_urls[0]: the build has no AWS credential, and promote.sh dashboard refuses a dist
+# whose compiled values diverge from the tofu outputs.
 FROM source AS dist-build
 ENV VITE_RUNTIME_POLICY=production \
-    VITE_API_BASE_URL=https://api.cnesdata.com.br/api/v1
+    VITE_API_BASE_URL=https://api.cnesdata.com.br/api/v1 \
+    VITE_OIDC_AUTHORITY=https://cognito-idp.us-east-2.amazonaws.com/us-east-2_TSRxPVUrA \
+    VITE_OIDC_CLIENT_ID=44cfgc5jihja709uvr88t6hpbb \
+    VITE_OIDC_REDIRECT_URI=https://cnesdata.com.br/auth/callback \
+    VITE_OIDC_DOMAIN=https://cnesdata-prod54qgag.auth.us-east-2.amazoncognito.com
 # Jenkins buildkitd is capped at 1 GiB: tsc -b under bun peaks ~1.2 GiB, so the typecheck stays
 # in the PR workflow and the builder stage; the JSC/mimalloc knobs cut vite's peak ~130 MiB.
 RUN bun run codegen && BUN_JSC_forceRAMSize=402653184 MIMALLOC_PURGE_DELAY=0 \
@@ -68,6 +75,8 @@ RUN uv sync --locked --package cnesdata-workspace --package cnes-domain \
         --managed-python --python 3.13
 COPY deploy/ deploy/
 COPY tests/deploy/ tests/deploy/
+COPY infra/opentofu/modules/cognito/main.tf infra/opentofu/modules/cognito/main.tf
+COPY infra/opentofu/env/prod/main.tf infra/opentofu/env/prod/main.tf
 COPY --from=source /app/node_modules apps/web_dashboard/node_modules
 COPY --from=dist-build /app/dist /dist
 RUN PRODUCTION_DIST=/dist uv run --no-sync pytest -q -p no:cacheprovider \
