@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import select
 import shutil
@@ -12,7 +13,15 @@ from typing import IO, TYPE_CHECKING
 
 import pytest
 
-from tests.deploy._ci_fakes import ACCOUNT, DIGEST, ECR, ROOT, promote_env, run_script
+from tests.deploy._ci_fakes import (
+    ACCOUNT,
+    DIGEST,
+    ECR,
+    ROOT,
+    promote_env,
+    release_record,
+    run_script,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -33,6 +42,28 @@ case "$2" in
 esac
 exec "$REAL_PYTHON" "$@"
 """
+
+ISSUER = f"arn:aws:cognito-idp:us-east-2:{ACCOUNT}:userpool/us-east-2_aBcD3fGh1"
+PY_GUARD = r"""#!/usr/bin/env bash
+printf 'py %s\n' "$*" >> "$CALLS"
+case "$2" in
+  deploy.dashboard.oidc)
+    printf 'dashboard_oidc=checked issuer=%s\n' "$GUARD_ISSUER"
+    printf 'dashboard_oidc=detail issuer=%s\n' "$GUARD_ISSUER" >&2
+    exit "$GUARD_STATUS" ;;
+  deploy.dashboard.publish) exit 0 ;;
+esac
+exec "$REAL_PYTHON" "$@"
+"""
+
+
+def _python(tmp_path: Path, script: str, env: dict[str, str]) -> dict[str, str]:
+    python = tmp_path / "python"
+    python.write_text(script)
+    python.chmod(0o755)
+    (tmp_path / "out/release").mkdir(exist_ok=True)
+    (tmp_path / "out/release/release.json").write_text(json.dumps(release_record()))
+    return env | {"DEPLOY_PYTHON": str(python), "REAL_PYTHON": sys.executable}
 
 
 def _seen_before_deadline(stream: IO[bytes], needle: bytes, seconds: float) -> bool:
@@ -96,12 +127,8 @@ def test_acesso_negado_do_aws_cli_sai_sem_o_account_id_com_o_status(tmp_path: Pa
 def test_acesso_negado_do_boto3_sai_sem_o_account_id_com_o_status(
     tmp_path: Path, step: str
 ) -> None:
-    python = tmp_path / "python"
-    python.write_text(PY_DENIED)
-    python.chmod(0o755)
-    env = promote_env(tmp_path, "absent") | {
-        "DEPLOY_PYTHON": str(python), "REAL_PYTHON": sys.executable, "CLIENT_ERROR": CLIENT_ERROR,
-    }
+    env = _python(tmp_path, PY_DENIED, promote_env(tmp_path, "absent"))
+    env["CLIENT_ERROR"] = CLIENT_ERROR
     (tmp_path / "out/dashboard-previous.json").write_text("{}")
     (tmp_path / "out/ecr.ref").write_text(f"{ECR}@{DIGEST}\n")
     result = run_script("promote.sh", env, step)
@@ -110,3 +137,24 @@ def test_acesso_negado_do_boto3_sai_sem_o_account_id_com_o_status(
     denied = f"(AccessDenied) when calling the PutObject operation: User: {PRINCIPAL} is not"
     assert denied in result.stderr
     assert "arn:aws:kms:us-east-2:<aws_account>:key/k" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("status", "modules"),
+    [(0, ["deploy.dashboard.oidc", "deploy.dashboard.publish"]), (5, ["deploy.dashboard.oidc"])],
+    ids=["confere", "recusa"],
+)
+def test_guarda_de_oidc_roda_antes_do_publish_com_saida_redigida_e_o_status(
+    tmp_path: Path, status: int, modules: list[str]
+) -> None:
+    env = _python(tmp_path, PY_GUARD, promote_env(tmp_path, "absent"))
+    env |= {"GUARD_ISSUER": ISSUER, "GUARD_STATUS": str(status)}
+    result = run_script("promote.sh", env, "dashboard")
+    assert result.returncode == status, result.stderr
+    assert ACCOUNT not in result.stdout + result.stderr
+    redacted = "issuer=arn:aws:cognito-idp:us-east-2:<aws_account>:userpool/us-east-2_aBcD3fGh1"
+    assert f"dashboard_oidc=checked {redacted}" in result.stdout
+    assert f"dashboard_oidc=detail {redacted}" in result.stderr
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert [call.split()[2] for call in calls if call.startswith("py -m deploy.dashboard.")] \
+        == modules
