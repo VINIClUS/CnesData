@@ -18,6 +18,14 @@ DISTRIBUTION = "E2EXAMPLE123"
 INDEX_JS = "assets/index-AbCd1234.js"
 INDEX_CSS = "assets/index-EfGh5678.css"
 FONT = "assets/inter-IjKl9012.woff2"
+COGNITO_ISSUER = "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_aBcD3fGh1"
+COGNITO_CLIENT_ID = "1a2b3c4d5e6f7g8h9i0j1k2l3m"
+COGNITO_DOMAIN = "https://cnesdata-prod54qgag.auth.us-east-2.amazoncognito.com"
+COMPILED_OIDC = {
+    "VITE_OIDC_AUTHORITY": COGNITO_ISSUER, "VITE_OIDC_CLIENT_ID": COGNITO_CLIENT_ID,
+    "VITE_OIDC_DOMAIN": COGNITO_DOMAIN,
+    "VITE_OIDC_REDIRECT_URI": "https://cnesdata.com.br/auth/callback",
+}
 
 
 def checksum(body: bytes) -> str:
@@ -42,6 +50,17 @@ def release_files(tag: str = "v1") -> dict[str, bytes]:
         INDEX_CSS: f"@font-face{{src:url(/{FONT})}} .{tag}{{}}".encode(),
         FONT: b"wOF2" + tag.encode(),
     }
+
+
+def env_literal(values: dict[str, str]) -> bytes:
+    """import.meta.env como o vite build --minify false inlina no bundle."""
+    entries = "".join(f', "{name}": "{value}"' for name, value in values.items())
+    return (f'const __vite_import_meta_env__ = {{"BASE_URL": "/"{entries}}};\n'
+            "const env = parseEnv(__vite_import_meta_env__);\n").encode()
+
+
+def oidc_files(**values: str) -> dict[str, bytes]:
+    return {**release_files(), INDEX_JS: env_literal(COMPILED_OIDC | values)}
 
 
 def dist_tar(files: dict[str, bytes], *, extra: list[tarfile.TarInfo] | None = None) -> bytes:

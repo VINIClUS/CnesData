@@ -7,33 +7,6 @@ on:
     branches: [main, develop]
   push:
     branches: [main, develop]
-    paths:
-      - 'packages/**'
-      - 'tests/**'
-      - 'apps/central_api/**'
-      - 'apps/billing_worker/**'
-      - 'apps/data_processor/**'
-      - 'apps/cnes_db_migrator/**'
-      - 'pyproject.toml'
-      - 'typings/**'
-      - '.coveragerc'
-      - 'docs/contracts/openapi.json'
-      - 'docs/contracts/schemas/**'
-      - '.github/workflows/ci.yml'
-      - 'docker-compose.yml'
-      - 'scripts/ci_python_gate.sh'
-      - 'scripts/check_no_legacy_runtime.py'
-      - 'scripts/tests/test_check_no_legacy_runtime.py'
-      - 'scripts/ci_phase2_adapters.sh'
-      - 'scripts/shadow_diff*.py'
-      - 'scripts/memory_object_store*.py'
-      - 'docs/fixtures/migration/**'
-      - 'docs/fixtures/data-plane/**'
-      - 'scripts/gen_sia_dbf_fixtures.py'
-      - 'scripts/tests/test_gen_sia_dbf.py'
-      - 'docs/data-dictionary-sia.md'
-      - 'deploy/**'
-      - 'Jenkinsfile*'
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -69,6 +42,11 @@ jobs:
           uv run --no-build python scripts/check_no_legacy_runtime.py --scope full
           uv run --no-build pytest -q scripts/tests/test_check_no_legacy_runtime.py \
             tests/acceptance/test_no_legacy_runtime.py
+
+      - name: Check no external CD infra coupling
+        run: |
+          uv run --no-build python scripts/check_no_infra_coupling.py
+          uv run --no-build pytest -q scripts/tests/test_check_no_infra_coupling.py
 
       - name: Run Python gate
         run: bash scripts/ci_python_gate.sh
