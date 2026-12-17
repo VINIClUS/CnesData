@@ -17,6 +17,8 @@ if TYPE_CHECKING:
 ECR = "123456789012.dkr.ecr.us-east-2.amazonaws.com/cnesdata-prod-processor"
 IMAGE = f"{ECR}@sha256:{'2' * 64}"
 ARNS = {"cnes": "arn:task/cnes:3", "recovery": "arn:task/recovery:3"}
+ACCOUNT = "123456789012"
+AUDIT_ARN = f"arn:aws:ecs:us-east-2:{ACCOUNT}:task-definition/cnesdata-prod-processor-audit:61"
 
 
 class FakeHttp:
@@ -71,6 +73,29 @@ def test_task_definitions_precisam_usar_a_imagem_do_ecr_por_digest() -> None:
         check_task_images(describe, ARNS, IMAGE)
     with pytest.raises(SmokeError, match="empty"):
         check_task_images(describe, {}, IMAGE)
+
+
+def _describe_with(image: str) -> Any:
+    return lambda _: {"taskDefinition": {"containerDefinitions": [{"image": image}]}}
+
+
+def test_saida_da_task_definition_mostra_so_familia_e_revisao(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    check_task_images(_describe_with(IMAGE), {"audit": AUDIT_ARN}, IMAGE)
+    out = capsys.readouterr().out
+    assert out == "smoke=ok task_definition=cnesdata-prod-processor-audit:61\n"
+    assert ACCOUNT not in out
+    assert "arn:aws" not in out
+
+
+def test_imagem_divergente_falha_sem_o_account_id_na_mensagem() -> None:
+    other = IMAGE.replace("2" * 64, "9" * 64)
+    with pytest.raises(SmokeError) as error:
+        check_task_images(_describe_with(other), {"audit": AUDIT_ARN}, IMAGE)
+    message = str(error.value)
+    assert ACCOUNT not in message
+    assert f"mode=audit images=['cnesdata-prod-processor@sha256:{'9' * 64}']" in message
 
 
 def test_cli_release_confere_index_do_dist_tar(
