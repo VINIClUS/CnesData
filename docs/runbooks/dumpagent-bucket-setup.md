@@ -4,8 +4,9 @@
 
 Bucket S3-compatible isolado dos buckets de dados dos tenants. Armazena artefatos
 `.zip` do dumpagent Go, o manifesto de update por canal e a cópia imutável por versão.
-Distribuição pública (leitura via domínio custom); publicação segue restrita ao workflow
-de release. Ver `dumpagent-release.md` para o contrato do manifesto e o corte de release.
+Distribuição pública (leitura via domínio custom); publicação segue restrita ao job Jenkins
+de release (`cnesdata-edge/dumpagent`). Ver `dumpagent-release.md` para o contrato do
+manifesto e o corte de release.
 
 ## Provider — decisão
 
@@ -26,29 +27,22 @@ Candidatos (decisão por custo+egress+latência):
 1. Dashboard Cloudflare → R2 → Create bucket `cnesdata-releases`
 2. Access Keys → Create API Token:
    - Permissions: `Object Read & Write` em `cnesdata-releases` apenas
-   - Token name: `github-actions-dumpagent-release`
 3. Copiar `Access Key ID` + `Secret Access Key` + endpoint URL
 
-### GitHub Secrets (repo)
+### Jenkins
 
-Adicionar em `Settings → Secrets and variables → Actions`:
+O job `cnesdata-edge/dumpagent` (`Jenkinsfile.dumpagent`) lê:
 
-- `RELEASES_S3_ACCESS_KEY` = access key do token
-- `RELEASES_S3_SECRET_KEY` = secret
-- `RELEASES_S3_ENDPOINT` = `https://<account>.r2.cloudflarestorage.com`
-- `RELEASES_S3_BUCKET` = `cnesdata-releases`
-- `RELEASES_S3_REGION` = `auto` (R2 aceita)
+- credencial `releases-r2` (username/password): access key ID e secret do token, usada nos
+  estágios Preflight R2, R2 objects e R2 channel;
+- variáveis de ambiente `CNESDATA_RELEASES_ENDPOINT` (endpoint S3 do R2) e
+  `CNESDATA_RELEASES_BUCKET`, exigidas por `deploy/ci/dumpagent.sh`; a região é fixa em
+  `auto`;
+- variável `CNESDATA_RELEASES_PUBLIC_BASE_URL`, base pública (domínio custom abaixo) usada
+  para compor as URLs do manifesto.
 
-> Não-sensíveis (`_BUCKET`, `_ENDPOINT`, `_REGION`) estão hoje como `secrets.*` por
-> conveniência histórica — inconsistente com `vars.DEV_SSH_HOST`/`vars.PROD_SSH_HOST`.
-> Migrar para `vars.*` é PR mecânico separado, não bloqueia este setup.
-
-### GitHub Variables (repo)
-
-- `RELEASES_PUBLIC_BASE_URL` = `https://releases.cnesdata.com.br` — usada pelo
-  workflow de release para compor as URLs do manifesto e pelos agentes/operadores para
-  baixar artefatos. É `vars.*`, não secret: aparece em todo manifesto servido
-  publicamente, e mascarar o valor tornaria os logs do workflow ilegíveis.
+Os secrets `RELEASES_S3_*` e a variável `RELEASES_PUBLIC_BASE_URL` do GitHub não são mais
+usados por nenhum workflow.
 
 ## Acesso público — reversão da decisão original
 
@@ -75,15 +69,15 @@ possível na ponta.
    tenant, credencial, backup), remover antes de conectar o domínio.
 4. Cache Rules na zona Cloudflare: uma regra, hostname = `releases.cnesdata...`,
    ação "Eligible for cache", Edge TTL = "Use cache-control header from origin". Regras
-   por path não são necessárias — o workflow de release define `Cache-Control` por
+   por path não são necessárias — o job de release define `Cache-Control` por
    objeto (ver `dumpagent-release.md`).
 5. Opcional: regra de rate-limiting no WAF para o hostname (ex.: 100 req/min/IP) —
    seguro barato num endpoint público sem autenticação.
 6. R2 → Settings → Object lifecycle rules: apagar objetos sob `dumpagent/_dryrun/` após
-   7 dias (saída de `workflow_dispatch` em modo dry-run, sem valor após verificação).
+   7 dias (saída do job com `DRY_RUN=true`, sem valor após verificação).
 7. O escopo do API token (`Object Read & Write` neste bucket, passo 2) **não muda** —
    leitura pública é propriedade do bucket, não do token, que continua sendo usado só
-   pelo workflow de release para escrever.
+   pelo job de release para escrever.
 
 ## Layout de chaves
 
@@ -99,7 +93,7 @@ cnesdata-releases/
     │   └── latest.json                        # canal stable — releases sem sufixo rc
     ├── rc/
     │   └── latest.json                        # canal rc — releases -rc./-beta./-alpha.
-    └── _dryrun/<run_id>/...                    # saída de workflow_dispatch, lifecycle 7d
+    └── _dryrun/<build>/...                     # saída de DRY_RUN=true, lifecycle 7d
 ```
 
 Schema do manifesto (`release.json` e `latest.json` têm o mesmo formato — o canal é uma
@@ -123,8 +117,8 @@ Anual, ou imediato em caso de leak:
 
 1. Dashboard R2 → Access Keys → Revoke token antigo
 2. Criar token novo
-3. Atualizar GitHub Secrets
-4. Verificar próximo release workflow green
+3. Atualizar a credencial `releases-r2` no Jenkins
+4. Verificar o próximo build do job `cnesdata-edge/dumpagent` verde
 
 ## Contatos
 

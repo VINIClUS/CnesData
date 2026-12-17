@@ -46,13 +46,13 @@ reporta `dev`.
 
 GitHub Releases é o registro de versões; Cloudflare R2 é a distribuição
 primária (fallback: asset do Release). Tag `dumpagent-go-v<versão>` dispara
-`.github/workflows/dump-agent-go-release.yml`. Contrato do manifesto de
+o job Jenkins `cnesdata-edge/dumpagent` (`Jenkinsfile.dumpagent`). Contrato do manifesto de
 update: `docs/contracts/dumpagent-update-manifest.schema.json`. Corte de
 release, canais `stable`/`rc`, dry-run e rollback:
 `docs/runbooks/dumpagent-release.md`. `min_supported_version` do manifesto
 vem de `MIN_SUPPORTED_VERSION` (arquivo versionado, bump manual em PR).
-Notas de release são geradas por `gh release create --generate-notes`
-(títulos de PR); `CHANGELOG.md` continua não-autoritativo. Cliente de update
+Notas de release são geradas pelo GitHub (`generate_release_notes`,
+títulos de PR); `CHANGELOG.md` continua não-autoritativo. Cliente de update
 check / self-update no agente ainda não existe (roadmap `Next`).
 
 ## Test
