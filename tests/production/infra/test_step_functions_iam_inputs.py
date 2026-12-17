@@ -23,7 +23,7 @@ ROLE_ID = f"{PREFIX}-step-functions"
 ROLE_ARN = f"arn:aws:iam::{ACCOUNT}:role/{ROLE_ID}"
 MACHINE_DIAG = "runtime_grants_machine=expected_own_machine"
 TABLE_DIAG = "runtime_grants_table=expected_own_table"
-INDEX_DIAG = "runtime_grants_indexes=expected_exact_gsi1_gsi4_gsi6"
+INDEX_DIAG = "runtime_grants_indexes=expected_exact_gsi1_gsi3_gsi4_gsi6"
 BUCKET_DIAG = "runtime_grants_buckets=expected_own_data_and_audit"
 API_DIAG = "api_role_arn_identity=expected_own_iam_role"
 API_ENABLE_DIAG = "api_step_functions_enabled=requires_runtime_grants"
@@ -72,8 +72,8 @@ def test_wrapper_isolado_transporta_runtime_grants_aninhado_sem_coercao(tmp_path
     table = f"arn:aws:dynamodb:us-east-2:{ACCOUNT}:table/{PREFIX}-control-plane"
     grants = {
         "table_arn": table,
-        "index_arns": {"gsi1": f"{table}/index/gsi1", "gsi4": f"{table}/index/gsi4",
-                       "gsi6": f"{table}/index/gsi6"},
+        "index_arns": {"gsi1": f"{table}/index/gsi1", "gsi3": f"{table}/index/gsi3",
+                       "gsi4": f"{table}/index/gsi4", "gsi6": f"{table}/index/gsi6"},
         "data_bucket_arn": f"arn:aws:s3:::{PREFIX}-data",
         "audit_bucket_arn": f"arn:aws:s3:::{PREFIX}-audit",
         "api_role_arn": f"arn:aws:iam::{ACCOUNT}:role/service/{PREFIX}-api",
@@ -86,7 +86,9 @@ def _runtime_boundary_inputs() -> Node:
     return _runtime_inputs(MACHINE) | {
         "runtime_grants": {
             "table_arn": TABLE,
-            "index_arns": {name: f"{TABLE}/index/{name}" for name in ("gsi1", "gsi4", "gsi6")},
+            "index_arns": {
+                name: f"{TABLE}/index/{name}" for name in ("gsi1", "gsi3", "gsi4", "gsi6")
+            },
             "data_bucket_arn": f"arn:aws:s3:::{PREFIX}-data",
             "audit_bucket_arn": f"arn:aws:s3:::{PREFIX}-audit",
             "api_role_arn": f"arn:aws:iam::{ACCOUNT}:role/{PREFIX}-api",
@@ -121,7 +123,7 @@ def _runtime_field_mutations() -> list[tuple[str, str, object, str]]:
         ("table-name", "table_arn", TABLE + "-foreign", TABLE_DIAG),
         ("indexes-null", "index_arns", None, INDEX_DIAG),
     ]
-    for index in ("gsi1", "gsi4", "gsi6"):
+    for index in ("gsi1", "gsi3", "gsi4", "gsi6"):
         for suffix, value in (("null", None), ("name", f"{TABLE}/index/other"),
                               ("foreign", f"{TABLE}-foreign/index/{index}")):
             rows.append((f"{index}-{suffix}", f"index_arns.{index}", value, INDEX_DIAG))

@@ -21,7 +21,7 @@
 | Edge agent zero-trust | Ativo | `dumpagent register`, mTLS default, `/provision/cert/rotate`, DPAPI secrets |
 | Edge agent resiliência | Ativo | bbolt outbox, circuit breaker, jittered backoff, `dumpagent diagnose` |
 | Delta + integridade | Ativo | `_op` delta Parquet, `delta.db`, SHA-256 no manifest raw, HMAC audit JSONL |
-| Distribuição do edge agent (GitHub Releases + R2) | Ativo | `.github/workflows/dump-agent-go-release.yml`, `docs/contracts/dumpagent-update-manifest.schema.json`, `docs/runbooks/dumpagent-release.md` |
+| Distribuição do edge agent (GitHub Releases + R2) | Ativo | `Jenkinsfile.dumpagent`, `deploy/ci/dumpagent.sh`, `docs/contracts/dumpagent-update-manifest.schema.json`, `docs/runbooks/dumpagent-release.md` |
 
 ## Next (backlog ativo, atualizado em 2026-12-06)
 

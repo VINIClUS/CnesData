@@ -183,21 +183,26 @@ output "cognito_logout_url" {
 
 locals {
   container_only_environment = ["BILLING_MODE", "TMPDIR", "PYTHONDONTWRITEBYTECODE"]
+  activation_uri             = "https://${aws_acm_certificate.static_web.domain_name}/activate"
 }
 
 output "api_runtime_config" {
-  description = "Non-secret API config.json: processor runtime settings plus OIDC."
+  description = "Non-secret API config.json: processor runtime, OIDC and agent enrollment."
   value = merge(
     {
       for name, value in module.processing.runtime_environment : name => value
       if !contains(local.container_only_environment, name)
     },
     {
-      AUTH_MODE                   = "oidc"
-      AWS_SERVING_URL_TTL_SECONDS = "300"
-      OIDC_AUDIENCE               = module.cognito.audience
-      OIDC_DOMAIN                 = module.cognito.domain
-      OIDC_ISSUER                 = module.cognito.issuer
+      AUTH_CA_CERT_PATH            = "/run/app-secrets/agent-ca.crt"
+      AUTH_CA_KEY_PATH             = "/run/app-secrets/agent-ca.key"
+      AUTH_DEVICE_VERIFICATION_URI = local.activation_uri
+      AUTH_MODE                    = "oidc"
+      AWS_SERVING_URL_TTL_SECONDS  = "300"
+      OIDC_AUDIENCE                = module.cognito.audience
+      OIDC_DOMAIN                  = module.cognito.domain
+      OIDC_ISSUER                  = module.cognito.issuer
+      TRUSTED_PROXY_CIDRS          = "10.241.73.0/24"
     },
   )
 }
