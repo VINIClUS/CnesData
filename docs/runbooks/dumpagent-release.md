@@ -24,8 +24,8 @@ com `DRY_RUN=false` para cada tag `dumpagent-go-v*` nova; uma execução manual 
 |---|---|
 | Resolve | Valida a tag e o canal; o commit da tag precisa ser ancestral de `origin/main`. Cria um worktree da tag em `out/src` e faz `git lfs pull` (fixtures DBF dos testes Go). |
 | Preflight R2 | `head-object` de `release.json` e do zip no prefixo de destino precisa dar 404. Qualquer outro erro bloqueia. |
-| Gate Go | No worktree da tag, com o toolchain fixado (abaixo): tidy, drift do OpenAPI, `golangci-lint`, `go vet`, `go test -race` com cobertura ≥ 65% no conjunto filtrado. A integração Firebird no Windows continua no `dump-agent-go.yml` de PR. |
-| Build | Mesmo toolchain fixado. `GOOS=windows GOARCH=amd64 -trimpath`, zip só com o exe, sha256 e `release.json` validado contra `docs/contracts/dumpagent-update-manifest.schema.json`. |
+| Gate Go | No worktree da tag, com o toolchain fixado (abaixo): tidy, drift do OpenAPI, `golangci-lint`, `go vet`, `go test -race` (só ele com `CGO_ENABLED=1`) com cobertura ≥ 65% no conjunto filtrado. A integração Firebird no Windows continua no `dump-agent-go.yml` de PR. |
+| Build | Mesmo toolchain fixado. `CGO_ENABLED=0 GOOS=windows GOARCH=amd64 -trimpath`, zip só com o exe, sha256 e `release.json` validado contra `docs/contracts/dumpagent-update-manifest.schema.json`. |
 | GitHub draft | Release em draft (`--prerelease` no canal `rc`, notas geradas) com os 3 assets. Release já publicado é recusado. |
 | R2 objects | Zip, sha256 e `release.json` imutáveis (`max-age=31536000, immutable`). |
 | GitHub undraft | O Release sai de draft; o `fallback_url` passa a ser público. |
@@ -38,6 +38,11 @@ não é usado. O agente precisa de `curl`, `tar` e `sha256sum` em x86_64. A sér
 o `go-version` do job `lint-test-linux` do `dump-agent-go.yml` e a versão do lint, o
 `go install` desse job; `tests/deploy/test_dumpagent_toolchain.py` trava as duas e os sha256
 oficiais.
+
+O `-race` exige cgo, então o agente `linux-prod` também precisa de `gcc` e `libc6-dev`. Sem o
+compilador (`${CC:-gcc}` fora do `PATH`), o Gate para antes de baixar o toolchain com
+`dumpagent_gate=missing_c_compiler cc=gcc`. O Build cruza para Windows com cgo desligado e não
+usa o compilador.
 
 Com `DRY_RUN=true` só rodam Resolve, Preflight, Gate, Build e R2 objects, em
 `dumpagent/_dryrun/<build>/<versão>/`. O manifesto aponta para esse prefixo.

@@ -1,8 +1,9 @@
-"""Toolchain Go do release do dumpagent travado no CI de PR, no go.mod e nos sha256 oficiais."""
+"""Toolchain Go do release do dumpagent: pins do CI de PR, sha256 oficiais e cgo do gate."""
 
 from __future__ import annotations
 
 import re
+import sys
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
@@ -33,6 +34,32 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 """
+
+SHA256SUM_FAKE = r"""#!/usr/bin/env bash
+printf 'sha256sum %s\n' "$*" >> "$CALLS"
+[ "$1" != --check ] || cat > /dev/null
+"""
+
+GO_FAKE = r"""#!/usr/bin/env bash
+printf 'go CGO_ENABLED=%s GOOS=%s %s\n' "${CGO_ENABLED-unset}" "${GOOS-unset}" "$*" >> "$CALLS"
+case "$1" in
+  test) printf 'mode: atomic\n' > coverage.out ;;
+  tool) printf 'total:\t(statements)\t80.0%%\n' ;;
+  build)
+    while [ "$#" -gt 0 ]; do
+      [ "$1" = -o ] && [ "$2" != /dev/null ] && printf 'MZ' > "$2"
+      shift
+    done ;;
+esac
+"""
+
+ZIP_FAKE = r"""#!/usr/bin/env bash
+printf 'zip %s\n' "$*" >> "$CALLS"
+exec "$REAL_PYTHON" -m zipfile -c "$2" "$3"
+"""
+
+RELEASE_ENV = {"TAG": "dumpagent-go-v0.1.3", "BUILD_NUMBER": "7",
+               "CNESDATA_RELEASES_PUBLIC_BASE_URL": "https://r.example"}
 
 
 def _pin(name: str) -> str:
@@ -94,7 +121,7 @@ def test_tarball_com_sha256_errado_para_antes_do_go(
     tmp_path: Path, step: str, extra: dict[str, str]
 ) -> None:
     env = fake_tools(tmp_path) | extra | {"GOTOOLCHAIN": "go1.20"}
-    for name, body in (("curl", CURL_FAKE), ("go", FAKE), ("golangci-lint", FAKE)):
+    for name, body in (("curl", CURL_FAKE), ("go", FAKE), ("golangci-lint", FAKE), ("gcc", FAKE)):
         tool = tmp_path / "bin" / name
         tool.write_text(body)
         tool.chmod(0o755)
@@ -106,3 +133,45 @@ def test_tarball_com_sha256_errado_para_antes_do_go(
     assert not tool_calls(tmp_path, "go")
     assert not tool_calls(tmp_path, "golangci-lint")
     assert not list((tmp_path / "out/toolchain").glob("*.tar.gz*"))
+
+
+def _toolchain_env(tmp_path: Path) -> dict[str, str]:
+    env = fake_tools(tmp_path) | RELEASE_ENV | {"REAL_PYTHON": sys.executable}
+    fakes = {"curl": CURL_FAKE, "sha256sum": SHA256SUM_FAKE, "tar": FAKE, "go": GO_FAKE,
+             "golangci-lint": FAKE, "git": FAKE, "gcc": FAKE, "zip": ZIP_FAKE}
+    for name, body in fakes.items():
+        tool = tmp_path / "bin" / name
+        tool.write_text(body)
+        tool.chmod(0o755)
+    module = tmp_path / "out/src/apps/dump_agent_go"
+    module.mkdir(parents=True)
+    (module / "MIN_SUPPORTED_VERSION").write_text("v0.1.0\n")
+    return env
+
+
+def test_gate_roda_so_o_teste_race_com_cgo_ligado(tmp_path: Path) -> None:
+    result = run_script("dumpagent.sh", _toolchain_env(tmp_path), "gate")
+    assert result.returncode == 0, result.stderr
+    assert "gate=passed coverage=80.0" in result.stdout
+    calls = tool_calls(tmp_path, "go")
+    race = [call for call in calls if " test -race " in call]
+    assert race == [call for call in calls if call.startswith("CGO_ENABLED=1 ")]
+    assert len(race) == 1
+    assert all(call.startswith("CGO_ENABLED=unset ") for call in calls if call not in race)
+
+
+def test_build_windows_compila_com_cgo_desligado(tmp_path: Path) -> None:
+    result = run_script("dumpagent.sh", _toolchain_env(tmp_path), "build")
+    assert result.returncode == 0, result.stderr
+    builds = [call for call in tool_calls(tmp_path, "go") if " build " in call]
+    assert len(builds) == 1
+    assert builds[0].startswith("CGO_ENABLED=0 GOOS=windows build -trimpath ")
+
+
+def test_gate_sem_compilador_c_para_antes_do_toolchain(tmp_path: Path) -> None:
+    env = _toolchain_env(tmp_path)
+    (tmp_path / "bin/gcc").unlink()
+    result = run_script("dumpagent.sh", env | {"PATH": str(tmp_path / "bin")}, "gate")
+    assert result.returncode != 0
+    assert "dumpagent_gate=missing_c_compiler cc=gcc" in result.stderr
+    assert not (tmp_path / "calls").exists()
