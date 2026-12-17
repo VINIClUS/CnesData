@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts.check_no_infra_coupling import PATTERN as COUPLING
 from tests.deploy._ci_fakes import GHCR_STEPS
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,10 +20,7 @@ PROMOTE = ROOT / "Jenkinsfile.promote"
 DUMPAGENT = ROOT / "Jenkinsfile.dumpagent"
 SCRIPTS = sorted((ROOT / "deploy/ci").glob("*.sh"))
 _CREDENTIAL = re.compile(r"credentials(?:Id)?: \[?'([a-z0-9-]+)'")
-FORBIDDEN = re.compile(
-    r"infra-ansible|cnesdata-delivery|cnesdata_delivery|personal.platform|host_gate|host gate",
-    re.IGNORECASE,
-)
+FORBIDDEN = re.compile(rf"{COUPLING.pattern}|host gate", re.IGNORECASE)
 NEW_FILES = (
     BUILD, PROMOTE, DUMPAGENT, *SCRIPTS,
     *(ROOT / "deploy").glob("*.py"), *(ROOT / "deploy/dashboard").glob("*.py"),
