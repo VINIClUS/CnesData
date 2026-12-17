@@ -219,6 +219,10 @@ cmd_dashboard() {
   tofu_init
   rm -rf "${OUT}/dist-artifact"
   oras pull "$(field images.dashboard_dist)" -o "${OUT}/dist-artifact"
+  # The dist inlines the Cognito values at build time: a recreated pool or client must stop here.
+  py -m deploy.dashboard.oidc --dist-tar "${OUT}/dist-artifact/dist.tar" \
+    --issuer "$(output_raw cognito_issuer)" --client-id "$(output_raw cognito_client_id)" \
+    --domain "$(output_raw cognito_domain)"
   py -m deploy.dashboard.publish --dist-tar "${OUT}/dist-artifact/dist.tar" \
     --bucket "$(output_raw dashboard_bucket_name)" \
     --distribution-id "$(output_raw cloudfront_distribution_id)" \

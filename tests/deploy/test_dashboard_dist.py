@@ -1,9 +1,10 @@
-"""Dist de produção do dashboard: client único, API absoluta e teto por arquivo."""
+"""Dist de produção do dashboard: client único, API absoluta, OIDC do Cognito e teto."""
 
 from __future__ import annotations
 
 import io
 import os
+import re
 import shutil
 import subprocess
 import tarfile
@@ -12,6 +13,8 @@ from pathlib import Path
 import pytest
 
 from deploy.dashboard.candidate import read_candidate
+from deploy.dashboard.oidc import compiled_oidc
+from tests.deploy._cognito_contract import cognito_divergences
 
 ROOT = Path(__file__).resolve().parents[2]
 API = "https://api.cnesdata.com.br/api/v1"
@@ -126,3 +129,30 @@ def test_dist_cada_chave_cabe_no_contrato_e_no_teto_por_arquivo() -> None:
     objects = read_candidate(raw.getvalue()).objects
     assert {"index.html", "theme-init.js"} <= {item.key for item in objects}
     assert [(item.key, item.size) for item in objects if item.size > MEMBER_LIMIT] == []
+
+
+def _compiled_oidc(dist: Path) -> dict[str, set[str]]:
+    return compiled_oidc({path.name: path.read_bytes() for path in (dist / "assets").glob("*.js")})
+
+
+def test_dist_compila_o_oidc_do_cognito_de_producao() -> None:
+    assert cognito_divergences(_compiled_oidc(_dist_path())) == []
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("VITE_OIDC_AUTHORITY", "https://cnesdata.com.br/idp/realms/cnesdata"),
+        ("VITE_OIDC_CLIENT_ID", ""),
+        ("VITE_OIDC_DOMAIN", "https://cnesdata-outro.auth.us-east-2.amazoncognito.com"),
+        ("VITE_OIDC_REDIRECT_URI", "https://cnesdata.com.br/callback"),
+    ],
+    ids=["keycloak", "client-vazio", "outro-prefixo", "outro-callback"],
+)
+def test_dist_recusa_oidc_vazio_ou_fora_do_cognito(tmp_path: Path, name: str, value: str) -> None:
+    copied = tmp_path / "dist"
+    shutil.copytree(_dist_path(), copied)
+    entry = re.compile(rf'("?{name}"?\s*:\s*")[^"]*"')
+    for path in (copied / "assets").glob("*.js"):
+        path.write_text(entry.sub(lambda match: f'{match[1]}{value}"', path.read_text()))
+    assert cognito_divergences(_compiled_oidc(copied)) == [name]

@@ -55,7 +55,9 @@ Disparado por polling a cada push no `develop`. Uma release por git tree
    imagem playwright no buildkitd de 1 GiB. O stage `dist`
    copia do `dist-test`, que roda `tests/deploy/test_dashboard_dist.py -k test_dist_` sobre o
    build de produção. Sem teste verde não há dist. O `dist.tar` vira o artefato OCI
-   `dashboard-dist:tree-<tree>`.
+   `dashboard-dist:tree-<tree>`. O `dist-build` fixa em `ENV` os `VITE_OIDC_*` públicos do
+   Cognito de `env/prod` (o build não tem credencial AWS); o oráculo exige os quatro no
+   formato do módulo `cognito`.
 4. `trivy image` por digest com `.trivyignore`, CRITICAL/HIGH, `--ignore-unfixed`.
 5. Por último, `release:tree-<tree>` com `release.json` (schema `deploy/release.schema.json`,
    sem `promotion_id`) e o `compose.yaml` renderizado. Esse push é o ponto de commit do
@@ -123,7 +125,11 @@ build falhar antes do checkout, o polling para de ver o SCM: dispare o próximo 
       tags imutáveis e expira imagens sem tag). Readback do digest.
    2. `apply`: `tofu apply` do plano salvo, imprimindo só a linha `Apply complete!` (as
       saídas não vão para o console). Se o state mudou desde o plan, o tofu recusa.
-   3. `dashboard`: `deploy/dashboard/publish.py`: assets com `IfNoneMatch`, readback,
+   3. `dashboard`: primeiro `deploy/dashboard/oidc.py` confere issuer, client_id e domain
+      compilados no dist com `tofu output` (`cognito_issuer`, `cognito_client_id`,
+      `cognito_domain`); `dashboard_oidc=mismatch names=...` (pool ou client recriado) para
+      antes de publicar: atualize o `ENV` do `dist-build` e gere nova tree. Depois
+      `deploy/dashboard/publish.py`: assets com `IfNoneMatch`, readback,
       `theme-init.js` e `index.html` por último, invalidação só desses dois. Antes de
       escrever, grava os entrypoints vigentes em `out/dashboard-previous.json`.
    4. `bundle`: `release.json` com `promotion_id`, `compose.yaml` de `deploy/api/compose.yaml`
