@@ -41,12 +41,22 @@ docker compose -p mig015-floci --profile floci down -v
 
 - `--commit` é o SHA completo e precisa ser o `HEAD` do checkout. Se não for, sai com 2
   (`commit_mismatch`).
+- A árvore precisa estar limpa: `git status --porcelain --untracked-files=normal` vazio. Um
+  arquivo modificado ou não rastreado, como um `conftest.py` solto, sai com 2 (`dirty_tree`)
+  antes de gravar qualquer evidência.
+- O `--evidence-dir` fica fora do checkout ou num caminho ignorado pelo git (`.artifacts/` está
+  no `.gitignore`). Um caminho rastreável dentro do checkout sai com 2
+  (`evidence_inside_checkout`), porque sujaria a árvore da execução seguinte.
 - Saída: 0 se a matriz é `releasable`; 1 com algum caso `FAIL`; 2 para catálogo inválido
-  (caso ausente, ID duplicado, suíte ou teste inexistente, GAP sem justificativa), commit
-  divergente ou evidência já existente.
+  (caso ausente, ID duplicado, suíte ou teste inexistente, GAP sem justificativa, flag Stripe
+  fora de `billing.`), commit divergente, árvore suja ou evidência já existente ou rastreável.
+  No exit 2, o stderr traz uma linha `acceptance_matrix=<motivo> chave=valor`.
 - Cada passo pytest roda com `--junitxml` e um `--basetemp` próprio sob `TMPDIR`. O passo só
-  passa com exit 0 e um JUnit com testes > 0 e zero falha, erro ou skip. Um marker ou node ID
-  que não seleciona nada, ou um emulador fora do ar, vira `FAIL`.
+  passa com exit 0 e um JUnit legível com testes > 0 e zero falha, erro ou skip. Um passo que
+  não seleciona nada, um JUnit truncado ou um emulador fora do ar vira `FAIL`.
+- A contagem vale por passo, não por alvo: num passo com vários alvos, um alvo que o marker
+  deixa de fora não reprova o passo sozinho. Ao mudar o catálogo, confira com `--collect-only`
+  e o marker do passo que cada alvo seleciona ao menos um teste.
 - A matriz completa leva cerca de dois minutos nos emuladores locais.
 
 ## Evidência
@@ -70,8 +80,8 @@ registrar.
 | Status | Quando |
 |---|---|
 | `PASS` | Todos os passos do caso passaram |
-| `FAIL` | Algum passo falhou, pulou teste ou não selecionou nada |
-| `SKIP_NOT_RELEASED` | Só `billing.stripe`, e só com `--billing disabled` |
+| `FAIL` | Algum passo falhou, pulou teste, não selecionou nada ou deixou JUnit ilegível |
+| `SKIP_NOT_RELEASED` | Só caso `billing.*` com a flag Stripe (hoje `billing.stripe`), e só com `--billing disabled`. Catálogo e resultado recusam o status fora de `billing.` |
 | `GAP` | Sem mecanismo no produto; a justificativa é obrigatória no catálogo |
 
 `releasable` exige ao menos um caso e zero `FAIL`. Um `GAP` não bloqueia, mas aparece
@@ -92,7 +102,7 @@ Prefixos: `aws/` = `tests/integration/aws/`, `acc/` = `tests/acceptance/`,
 | `aws.publisher-crash` | crash do publisher (local) | `aws/test_failure_recovery.py`: falha S3 antes do CAS, falha de audit após o CAS, DynamoDB fora do ar |
 | `aws.dashboard-pointer-only` | dashboard pointer-only autorizado (local) | `aws/test_cross_tenant.py`: envelope e prefixos não serving; `aws/test_failure_recovery.py`: serving ausente; `apps/central_api/tests/routes/test_production_serving.py` |
 | `aws.backup-restore` | backup/restore (local) | GAP |
-| `aws.cross-tenant` | cross-tenant | `aws/test_cross_tenant.py::test_tenant_b_nao_le_pointer_ou_serving_do_tenant_a`; `cap/test_leadingkeys_probe.py` |
+| `aws.cross-tenant` | cross-tenant | `aws/test_cross_tenant.py::test_tenant_b_nao_le_pointer_ou_serving_do_tenant_a` e `::test_servico_nega_grant_a_membro_de_outro_tenant_sem_assinar`; `cap/test_leadingkeys_probe.py` |
 | `aws.stale-gsi` | GSI stale | `aws/test_stale_gsi.py`; `cap/test_dynamodb_ttl_gsi.py` |
 | `aws.transactional-publication-outbox-replay` | publicação transacional e outbox replay | `tests/integration/test_aws_adapter_matrix.py` (plugin de provisionamento); `aws/test_failure_recovery.py`: CAS concorrente e replay do outbox; `cap/test_dynamodb_transactions.py` |
 | `aws.executor-failure-retry` | executor failure/retry | `aws/test_three_wave_orchestration.py`: retry e bind falho; `aws/test_failure_recovery.py`: throttling, falha terminal, máquina Express/Distributed, fonte obrigatória e opcional; `aws/test_environment_gate_races.py`; `aws/test_mode_canary_runtime.py` |
@@ -129,6 +139,10 @@ O que as suítes novas provam:
   - um FULL novo é aceito, e o run publica o normalizado reconstruído sobre ele.
 - **URL expirada.** Assinada com o relógio do signer recuado além do TTL, a URL recebe
   `403 Request has expired` do LocalStack. A URL fresca, no controle positivo, recebe 200.
+- **Membership no serviço.** `serving_access.grant`, chamado direto e sem o middleware, nega
+  o membro de outro tenant com `membership_denied` antes de assinar. O membro, no controle
+  positivo, recebe a assinatura só da chave de serving do run ativo. Assim a checagem do
+  serviço não depende da repetição no middleware.
 
 ## GAPs
 
@@ -136,8 +150,8 @@ O que as suítes novas provam:
   - O backup é o PITR de 35 dias do control plane mais o versionamento dos buckets, ambos do
     OpenTofu.
   - O DynamoDB Local e o LocalStack fixado não emulam PITR nem restore de tabela.
-  - O restore é o exercício trimestral manual de [quarterly-restore.md](quarterly-restore.md)
-    (#477), que exige leitura de produção.
+  - O restore é o exercício trimestral manual de [quarterly-restore.md](quarterly-restore.md),
+    que exige leitura de produção.
 - `aws.step-functions-execution`: a execução real da máquina de estados não é emulada.
   - O LocalStack valida a definição Standard com Map inline.
   - `StartExecution`, `DescribeExecution` e `StopExecution` rodam no dublê de fronteira

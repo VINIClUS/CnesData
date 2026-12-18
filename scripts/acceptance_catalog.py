@@ -81,7 +81,7 @@ _BACKUP_GAP = (
     "Sem mecanismo de restore no produto: o backup e o PITR de 35 dias do control plane mais "
     "o versionamento dos buckets, provisionados pelo OpenTofu; o DynamoDB Local e o LocalStack "
     "fixado não emulam PITR nem restore de tabela. O restore é o exercício trimestral manual "
-    "de docs/runbooks/quarterly-restore.md (#477), que exige leitura de produção."
+    "de docs/runbooks/quarterly-restore.md, que exige leitura de produção."
 )
 _STEP_FUNCTIONS_GAP = (
     "Execução real da máquina de estados não é emulada: o LocalStack valida a definição "
@@ -131,7 +131,10 @@ def _local_mapped_cases() -> tuple[Case, ...]:
 def _aws_cases() -> tuple[Case, ...]:
     return (
         Case("aws.cross-tenant", "tenant B não lê pointer nem serving do tenant A", steps=(
-            _emulated(f"{CROSS_TENANT}::test_tenant_b_nao_le_pointer_ou_serving_do_tenant_a"),
+            _emulated(
+                f"{CROSS_TENANT}::test_tenant_b_nao_le_pointer_ou_serving_do_tenant_a",
+                f"{CROSS_TENANT}::test_servico_nega_grant_a_membro_de_outro_tenant_sem_assinar",
+            ),
             pytest_step(f"{CAPABILITY}/test_leadingkeys_probe.py"),
         )),
         Case("aws.stale-gsi", "GSI stale não autoriza nem permite claim", steps=(

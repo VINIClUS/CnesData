@@ -39,6 +39,7 @@ Status = Literal["PASS", "FAIL", "SKIP_NOT_RELEASED", "GAP"]
 Billing = Literal["disabled", "stripe"]
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MATRIX_FILE = "acceptance-matrix.json"
+BILLING_PREFIX = "billing."
 STEP_TIMEOUT_SECONDS = 1800
 _COMMIT = re.compile(r"^[0-9a-f]{40}$")
 _TEST_NAME = re.compile(r"^(?P<name>[A-Za-z_]\w*)(?:\[.*\])?$")
@@ -57,6 +58,8 @@ class AcceptanceCaseResult:
     def __post_init__(self) -> None:
         if self.status == "GAP" and not (self.justification or "").strip():
             raise ValueError(f"gap_without_justification case_id={self.case_id}")
+        if self.status == "SKIP_NOT_RELEASED" and not self.case_id.startswith(BILLING_PREFIX):
+            raise ValueError(f"skip_outside_billing case_id={self.case_id}")
 
 
 @dataclass(frozen=True)
@@ -91,6 +94,13 @@ class MatrixRequest:
 
 
 @dataclass(frozen=True, slots=True)
+class GitState:
+    head: str
+    dirty: tuple[str, ...]
+    evidence_tracked: bool
+
+
+@dataclass(frozen=True, slots=True)
 class _Context:
     commit: str
     billing: Billing
@@ -100,6 +110,7 @@ class _Context:
 
 
 type Executor = Callable[[Step, Path, Path], StepOutcome]
+type GitReader = Callable[[Path, Path], GitState]
 
 
 class CatalogError(ValueError):
@@ -139,6 +150,8 @@ def _validate_case(case: Case, root: Path) -> None:
         raise CatalogError(f"gap_with_suite case_id={case.case_id}")
     if case.gap is None and not case.steps:
         raise CatalogError(f"case_without_suite case_id={case.case_id}")
+    if case.stripe and not case.case_id.startswith(BILLING_PREFIX):
+        raise CatalogError(f"stripe_outside_billing case_id={case.case_id}")
     _validate_suites(case, root)
 
 
@@ -168,7 +181,10 @@ def _sha256(path: Path) -> str:
 def _junit_verdict(junit: Path) -> tuple[bool, str]:
     if not junit.is_file():
         return False, "junit=missing"
-    root = ElementTree.parse(junit).getroot()  # noqa: S314 -- report written by this run's pytest
+    try:
+        root = ElementTree.parse(junit).getroot()  # noqa: S314 -- written by this run's pytest
+    except ElementTree.ParseError:
+        return False, f"junit=malformed junit_sha256={_sha256(junit)}"
     suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
     counts = {
         name: sum(int(suite.get(name, "0")) for suite in suites)
@@ -284,15 +300,32 @@ def execute_step(step: Step, junit: Path, basetemp: Path) -> StepOutcome:
     return StepOutcome(done.returncode, done.stdout + done.stderr)
 
 
-def git_head(root: Path) -> str:
-    """Args: root: raiz do repositório. Returns: SHA de HEAD."""
+def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     git = shutil.which("git")
     if git is None:
-        raise EvidenceError("executable=git")
-    done = subprocess.run(
-        [git, "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True,
-    )
-    return done.stdout.strip()
+        raise EvidenceError("executable_missing name=git")
+    return subprocess.run([git, *args], cwd=root, capture_output=True, text=True, check=False)
+
+
+def _evidence_tracked(root: Path, evidence_dir: Path) -> bool:
+    target = evidence_dir.resolve()
+    if not target.is_relative_to(root.resolve()):
+        return False
+    probe = _git(root, "check-ignore", "-q", "--", str(target / MATRIX_FILE))
+    return probe.returncode != 0
+
+
+def git_state(root: Path, evidence_dir: Path) -> GitState:
+    """Args: root: raiz do checkout; evidence_dir: destino da evidência.
+    Returns: HEAD, entradas do status porcelain e se a evidência cairia em caminho rastreável.
+    Raises: EvidenceError: git ausente ou com falha.
+    """
+    head = _git(root, "rev-parse", "HEAD")
+    status = _git(root, "status", "--porcelain", "--untracked-files=normal")
+    if head.returncode or status.returncode:
+        raise EvidenceError(f"git_failed returncode={head.returncode or status.returncode}")
+    dirty = tuple(line[3:] for line in status.stdout.splitlines() if line)
+    return GitState(head.stdout.strip(), dirty, _evidence_tracked(root, evidence_dir))
 
 
 def _commit(value: str) -> str:
@@ -310,23 +343,30 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _require_pristine(state: GitState, args: argparse.Namespace) -> None:
+    if state.head != args.commit:
+        raise EvidenceError(f"commit_mismatch head={state.head} commit={args.commit}")
+    if state.dirty:
+        raise EvidenceError(f"dirty_tree entries={len(state.dirty)} path={state.dirty[0]}")
+    if state.evidence_tracked:
+        raise EvidenceError(f"evidence_inside_checkout path={args.evidence_dir}")
+
+
 def main(
     argv: list[str] | None = None, catalog: Catalog = DEFAULT_CATALOG,
-    execute: Executor = execute_step, head: Callable[[Path], str] = git_head,
+    execute: Executor = execute_step, git: GitReader = git_state,
 ) -> int:
-    """Args: argv da CLI; catálogo; executor de passos; leitor do HEAD.
-    Returns: 0 releasable; 1 algum caso FAIL; 2 catálogo, commit ou evidência inválidos.
+    """Args: argv da CLI; catálogo; executor de passos; leitor do estado do git.
+    Returns: 0 releasable; 1 algum caso FAIL; 2 catálogo, árvore, commit ou evidência inválidos.
     """
     args = _parser().parse_args(argv)
     try:
-        current = head(catalog.root)
-        if current != args.commit:
-            raise EvidenceError(f"commit_mismatch head={current} commit={args.commit}")
+        _require_pristine(git(catalog.root, args.evidence_dir), args)
         cases = discover_cases(catalog.cases, catalog.required, catalog.root)
         request = MatrixRequest(args.commit, args.billing, args.evidence_dir)
         result = run_matrix(request, cases, execute)
     except (CatalogError, EvidenceError) as error:
-        sys.stderr.write(f"acceptance_matrix_error {error}\n")
+        sys.stderr.write(f"acceptance_matrix={error}\n")
         return 2
     return 0 if result.releasable else 1
 
