@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, cast
 import httpx
 import pytest
 
+from central_api.services.serving_access import ServingUnavailable
 from central_api.serving.aws_signed import ServingKeyForbidden
 from tests.integration.aws._harness import publish_version, seed_membership, serving_request
 
@@ -86,3 +87,24 @@ def test_request_nao_assina_raw_normalized_reconciliation_ou_audit(
             access.grant(request, aws_runtime.clock.now())
 
     assert aws_runtime.s3.presigned == []
+
+
+def test_servico_nega_grant_a_membro_de_outro_tenant_sem_assinar(
+    aws_runtime: AwsTestRuntime,
+) -> None:
+    seed_membership(aws_runtime, "tenant-a", "user-a")
+    seed_membership(aws_runtime, "tenant-b", "user-b")
+    publish_version(aws_runtime, "run-a", tenant_id="tenant-a")
+    access = cast("AwsApiServices", aws_runtime.api.services).serving_access
+    now = aws_runtime.clock.now()
+
+    with pytest.raises(ServingUnavailable) as denied:
+        access.grant(serving_request("user-b", "tenant-a", "overview.json"), now)
+
+    assert denied.value.code == "membership_denied"
+    assert aws_runtime.s3.presigned == []
+    granted = access.grant(serving_request("user-a", "tenant-a", "overview.json"), now)
+    assert granted.version_id == "run-a"
+    assert [call["Params"]["Key"] for call in aws_runtime.s3.presigned] == [
+        "serving/tenant-a/run-a/overview.json",
+    ]

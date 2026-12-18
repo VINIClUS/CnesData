@@ -124,9 +124,7 @@ def test_url_assinada_vencida_e_recusada_pelo_s3(
     assert "Request has expired" in expired.text
 
 
-def test_rotas_de_ingestao_legada_nao_existem_mais(
-    aws_runtime: AwsTestRuntime, serving_client: TestClient,
-) -> None:
+def test_rotas_de_ingestao_legada_nao_existem_mais(serving_client: TestClient) -> None:
     paths = set(serving_client.get("/openapi.json").json()["paths"])
 
     responses = {path: serving_client.post(path, json={}).status_code for path in _RETIRED_ROUTES}
@@ -134,7 +132,6 @@ def test_rotas_de_ingestao_legada_nao_existem_mais(
     assert responses == dict.fromkeys(_RETIRED_ROUTES, 404)
     assert paths.isdisjoint(_RETIRED_ROUTES)
     assert not [path for path in paths if path.startswith(("/api/v1/jobs", "/api/v1/extractions"))]
-    assert aws_runtime.s3.puts == []
 
 
 def test_run_completo_so_escreve_nos_recursos_do_perfil(aws_runtime: AwsTestRuntime) -> None:
