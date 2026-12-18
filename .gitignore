@@ -25,6 +25,7 @@ build/
 htmlcov/
 .coverage
 coverage.xml
+.artifacts/
 
 # --- Dados e Relatórios Gerados ---
 # Os arquivos gerados são resultado do pipeline e não devem ir ao Git.

@@ -48,6 +48,9 @@ jobs:
           uv run --no-build python scripts/check_no_infra_coupling.py
           uv run --no-build pytest -q scripts/tests/test_check_no_infra_coupling.py
 
+      - name: Run acceptance matrix runner tests (MIG-015)
+        run: uv run --no-build pytest -q scripts/tests/test_run_acceptance_matrix.py
+
       - name: Run Python gate
         run: bash scripts/ci_python_gate.sh
 
@@ -69,6 +72,49 @@ jobs:
         run: uv run --no-build pytest -q scripts/memory_object_store_test.py
       - name: Check SIA DBF fixtures against the real SIASUS layout
         run: uv run --no-build pytest -q scripts/tests/test_gen_sia_dbf.py
+
+  acceptance-matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57 # v8.0.0
+        with:
+          version: "0.9.26"
+      - name: Install dependencies
+        run: uv sync --locked --all-packages
+      - name: Start AWS emulators
+        run: >-
+          docker compose -p acceptance-aws --profile aws-test
+          up -d --wait dynamodb-local localstack
+      - name: Start Floci
+        run: docker compose -p acceptance-floci --profile floci up -d --wait floci
+      - name: Run MIG-015 acceptance matrix
+        run: >-
+          uv run --no-build python scripts/run_acceptance_matrix.py
+          --commit "$(git rev-parse HEAD)" --profile aws --billing disabled
+          --evidence-dir "${RUNNER_TEMP}/acceptance"
+      - name: Print acceptance matrix evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          for matrix in "${RUNNER_TEMP}"/acceptance/*/acceptance-matrix.json; do
+            test -f "$matrix" || continue
+            sha256sum -- "$matrix"
+            cat -- "$matrix"
+          done
+      - name: Stop emulators
+        if: always()
+        run: |
+          docker compose -p acceptance-aws --profile aws-test down -v
+          docker compose -p acceptance-floci --profile floci down -v
 
   deploy-tests:
     runs-on: ubuntu-latest
