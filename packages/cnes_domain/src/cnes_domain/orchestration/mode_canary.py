@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, Final, Protocol, cast
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
-    from typing import TypeIs
+    from typing import TypeGuard
 
     from cnes_domain.control_plane.environment_gate import PermitHolder
     from cnes_domain.types import TenantId
@@ -45,7 +45,7 @@ def is_mode_canary_namespace(candidate: str) -> bool:
     return candidate.lower().startswith(TENANT_PREFIX)
 
 
-def is_canonical_mode_canary_tenant(candidate: str) -> TypeIs[TenantId]:
+def is_canonical_mode_canary_tenant(candidate: str) -> TypeGuard[TenantId]:
     """Returns: True somente para a forma `prod-canary-<32 hex minúsculos>`."""
     return _CANONICAL_TENANT.fullmatch(candidate) is not None
 
