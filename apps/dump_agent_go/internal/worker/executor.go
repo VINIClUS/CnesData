@@ -57,7 +57,8 @@ type Job struct {
 // JobExecutor executa 1 job end-to-end: DB conn → pipeline → upload.
 // DeltaStore != nil ativa o caminho delta (P3 R1); nil mantém o caminho
 // snapshot legado. AuditLogger != nil emite eventos lifecycle
-// (Extracted/Uploaded/Committed/Aborted); nil → no-op.
+// (Extracted/Uploaded/Committed/Aborted); nil → no-op. RawExtract devolve as
+// linhas CNES já no schema raw canônico (ver CnesRawRow), nunca nomes Firebird.
 type JobExecutor struct {
 	DB                *sql.DB
 	Uploader          upload.Uploader
