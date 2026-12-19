@@ -1,0 +1,2 @@
+# Accepted baseline growth on pull requests, one per line: <tool> <key> <reason>.
+# Reviewed in the PR diff; entries are inert once the base baseline includes the key.

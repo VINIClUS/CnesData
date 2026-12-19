@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Formatação: arquivo novo ou já formatado não pode regredir; legado encolhe pela baseline.
+# Formatting: new or already formatted files cannot regress; legacy shrinks via the baseline.
 set -euo pipefail
 # shellcheck source=scripts/quality/lib.sh
 source "$(dirname "$0")/../lib.sh"

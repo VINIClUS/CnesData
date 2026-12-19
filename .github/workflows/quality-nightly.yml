@@ -22,6 +22,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+      issues: write
     env:
       COMPETENCIA_ANO: "2026"
       COMPETENCIA_MES: "1"

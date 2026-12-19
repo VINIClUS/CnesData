@@ -230,3 +230,129 @@ def test_le_estado_atual_da_entrada_padrao(tmp_path: Path, monkeypatch: pytest.M
     args = ["check", "--tool", "demo", "--kind", "violations", "--current", "-"]
 
     assert main([*args, "--baseline-dir", str(tmp_path / "baselines")]) == 0
+
+
+@pytest.mark.parametrize("score", ["66.666666", "80.004", "85.555"])
+def test_score_com_muitas_casas_converge_apos_init_e_update(tmp_path: Path, score: str) -> None:
+    assert _run(tmp_path, "init", f"m {score}\n", "scores") == 0
+    assert _run(tmp_path, "check", f"m {score}\n", "scores") == 0
+    assert _run(tmp_path, "update", f"m {score}\n", "scores") == 0
+    assert _run(tmp_path, "check", f"m {score}\n", "scores") == 0
+
+
+def _base(tmp_path: Path, entries: dict[str, float]) -> Path:
+    payload = {"tool": "demo", "kind": "violations", "entries": entries}
+    return _write(tmp_path / "base.json", json.dumps(payload))
+
+
+def _accepted(tmp_path: Path, text: str) -> Path:
+    return _write(tmp_path / "accepted.txt", text)
+
+
+def test_crescimento_contra_a_base_falha_mesmo_com_baseline_do_pr_atualizada(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    _run(tmp_path, "init", f"{_KEY_A}\n{_KEY_B}\n")
+    base = _base(tmp_path, {_KEY_A: 1})
+    accepted = _accepted(tmp_path, "")
+
+    rc = _run(
+        tmp_path,
+        "check",
+        f"{_KEY_A}\n{_KEY_B}\n",
+        "violations",
+        "--base-baseline",
+        str(base),
+        "--accepted",
+        str(accepted),
+    )
+
+    assert rc == 1
+    assert f"ratchet_regression tool=demo key={_KEY_B} baseline=0 current=1" in caplog.text
+    assert "quality/accepted-regressions.txt" in caplog.text
+
+
+def test_crescimento_aceito_com_motivo_no_arquivo_versionado_passa(tmp_path: Path) -> None:
+    _run(tmp_path, "init", f"{_KEY_A}\n{_KEY_B}\n")
+    base = _base(tmp_path, {_KEY_A: 1})
+    accepted = _accepted(tmp_path, f"# comentario\ndemo {_KEY_B} rename de legado sem mudanca\n")
+
+    rc = _run(
+        tmp_path,
+        "check",
+        f"{_KEY_A}\n{_KEY_B}\n",
+        "violations",
+        "--base-baseline",
+        str(base),
+        "--accepted",
+        str(accepted),
+    )
+
+    assert rc == 0
+
+
+def test_aceite_de_outra_ferramenta_ou_sem_motivo_nao_vale(tmp_path: Path) -> None:
+    _run(tmp_path, "init", f"{_KEY_A}\n{_KEY_B}\n")
+    base = _base(tmp_path, {_KEY_A: 1})
+    outra = _accepted(tmp_path, f"outra {_KEY_B} motivo\n")
+    args = ("--base-baseline", str(base), "--accepted")
+
+    assert _run(tmp_path, "check", f"{_KEY_A}\n{_KEY_B}\n", "violations", *args, str(outra)) == 1
+    sem_motivo = _accepted(tmp_path, f"demo {_KEY_B}\n")
+    assert (
+        _run(tmp_path, "check", f"{_KEY_A}\n{_KEY_B}\n", "violations", *args, str(sem_motivo)) == 2
+    )
+
+
+def test_base_sem_baseline_da_ferramenta_compara_so_com_o_pr(tmp_path: Path) -> None:
+    _run(tmp_path, "init", f"{_KEY_A}\n")
+
+    rc = _run(
+        tmp_path,
+        "check",
+        f"{_KEY_A}\n",
+        "violations",
+        "--base-baseline",
+        str(tmp_path / "ausente.json"),
+        "--accepted",
+        str(tmp_path / "x.txt"),
+    )
+
+    assert rc == 0
+
+
+def test_stale_continua_medido_contra_a_baseline_do_pr(tmp_path: Path) -> None:
+    _run(tmp_path, "init", f"{_KEY_A}\n{_KEY_B}\n")
+    base = _base(tmp_path, {_KEY_A: 1, _KEY_B: 1})
+
+    rc = _run(
+        tmp_path,
+        "check",
+        f"{_KEY_A}\n",
+        "violations",
+        "--base-baseline",
+        str(base),
+        "--accepted",
+        str(tmp_path / "x.txt"),
+    )
+
+    assert rc == 1
+
+
+def test_score_que_cai_contra_a_base_falha(tmp_path: Path) -> None:
+    _run(tmp_path, "init", "m 70\n", "scores")
+    payload = {"tool": "demo", "kind": "scores", "entries": {"m": 80.0}}
+    base = _write(tmp_path / "base.json", json.dumps(payload))
+
+    rc = _run(
+        tmp_path,
+        "check",
+        "m 70\n",
+        "scores",
+        "--base-baseline",
+        str(base),
+        "--accepted",
+        str(tmp_path / "x.txt"),
+    )
+
+    assert rc == 1

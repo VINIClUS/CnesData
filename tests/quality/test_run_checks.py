@@ -91,3 +91,21 @@ def test_checks_d_versionados_sao_executaveis_por_bash() -> None:
             check=False,
         )
         assert result.returncode == 0, f"script={script.name} err={result.stderr}"
+
+
+def test_check_que_estoura_o_tempo_falha_e_os_demais_rodam(tmp_path: Path) -> None:
+    _check(tmp_path, "10-trava.sh", "sleep 30")
+    _check(tmp_path, "20-ok.sh", "echo ran-depois")
+
+    result = subprocess.run(  # noqa: S603 - bash local e runner sob teste
+        ["bash", str(_RUNNER), str(tmp_path)],  # noqa: S607 - bash do PATH
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"PATH": "/usr/bin:/bin", "QUALITY_CHECK_TIMEOUT": "1"},
+        timeout=20,
+    )
+
+    assert result.returncode == 1
+    assert "quality_check name=10-trava rc=124" in result.stdout
+    assert "ran-depois" in result.stdout

@@ -56,16 +56,30 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 - Modos, sempre pelo script do check:
   - `RATCHET_MODE=init bash scripts/quality/checks.d/<check>.sh` cria a baseline.
   - `RATCHET_MODE=update bash ...` grava o estado atual; recusa crescimento.
-  - `RATCHET_ACCEPT_REGRESSION=1` aceita crescimento. Use só com justificativa no PR.
+  - `RATCHET_ACCEPT_REGRESSION=1` aceita crescimento localmente. Use só com justificativa no PR.
     Renomear ou mover código legado com violação também precisa dele, porque a chave carrega o
     caminho e o símbolo: a chave antiga fica stale e a nova aparece como regressão.
+
+### Crescimento em PR
+
+Em pull request (`GITHUB_BASE_REF` definido), o `check` também compara o estado atual com a
+baseline da branch base. Editar o JSON da baseline à mão não basta para crescer: cada chave nova
+ou maior precisa de uma linha `<tool> <chave> <motivo>` em `quality/accepted-regressions.txt`,
+que fica visível no diff do PR. Em push e localmente, só vale a baseline do próprio checkout.
+
+### Execução
+
+- Cada check roda sob `timeout` (`QUALITY_CHECK_TIMEOUT`, padrão 600 s); estouro dá rc=124.
+- O nightly de ordem aleatória registra `random_order_seed=<n>`; reproduza com
+  `RANDOM_ORDER_SEED=<n> bash scripts/quality/nightly.d/50-random-order.sh`.
 
 ## Como adicionar um check
 
 1. Adapter em `scripts/quality/adapters/<tool>.py` que converte a saída da ferramenta em
    chaves ou scores; testes em `tests/quality/` (rodam no próprio `checks.d`).
 2. Script `scripts/quality/checks.d/NN-<tool>.sh` se for rápido (até ~60 s), ou
-   `nightly.d/` se for pesado. A primeira linha de comentário diz o que o gate garante.
+   `nightly.d/` se for pesado. A primeira linha de comentário, em inglês, diz o que o gate
+   garante.
 3. Usar `ratchet_run` de `scripts/quality/lib.sh`.
 4. Criar a baseline com `RATCHET_MODE=init` e versionar junto.
 5. Provar três casos: regressão semeada falha, baseline atual passa, baseline encolhível

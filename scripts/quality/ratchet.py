@@ -27,9 +27,14 @@ _MAX_SCORE = 100.0
 _EXIT_OK = 0
 _EXIT_FAILED = 1
 _EXIT_CONFIG = 2
+_SCORE_DIGITS = 2
+_ACCEPTED_FIELDS = 3
 _FIX_REGRESSION = (
     "corrija as violações novas; crescer a baseline exige RATCHET_ACCEPT_REGRESSION=1 "
     "e justificativa no PR"
+)
+_FIX_BASE_REGRESSION = (
+    "corrija a violação ou registre '<tool> <chave> <motivo>' em quality/accepted-regressions.txt"
 )
 
 
@@ -55,6 +60,8 @@ class Options:
     tolerance: float
     accept_regression: bool
     update_command: str
+    base_baseline: Path | None = None
+    accepted: Path | None = None
 
 
 def _validate_key(key: str) -> None:
@@ -84,7 +91,7 @@ def _parse_score_line(line: str) -> tuple[str, float]:
         score = -1.0
     if not key.strip() or not 0.0 <= score <= _MAX_SCORE:
         raise RatchetError(f"invalid_score_line line={line!r} expected='<key> <0..100>'")
-    return key.strip(), score
+    return key.strip(), round(score, _SCORE_DIGITS)
 
 
 def parse_scores(text: str) -> dict[str, float]:
@@ -118,7 +125,7 @@ def compare_violations(
 def compare_scores(
     baseline: Mapping[str, float], current: Mapping[str, float], tolerance: float
 ) -> list[Finding]:
-    """Returns: regressões (score caiu além da tolerância) e stale (subiu ou chave nova/removida)."""
+    """Returns: regressões (score caiu além da tolerância) e stale (subiu, nova ou removida)."""
     findings: list[Finding] = []
     for key in sorted(baseline.keys() | current.keys()):
         if key not in baseline or key not in current:
@@ -134,8 +141,8 @@ def _baseline_path(options: Options) -> Path:
     return options.baseline_dir / f"{options.tool}.json"
 
 
-def _load_baseline(options: Options) -> dict[str, float]:
-    path = _baseline_path(options)
+def _load_baseline(options: Options, path: Path | None = None) -> dict[str, float]:
+    path = path or _baseline_path(options)
     if not path.is_file():
         raise RatchetError(
             f"baseline_missing tool={options.tool} path={path} fix=RATCHET_MODE=init"
@@ -149,7 +156,7 @@ def _load_baseline(options: Options) -> dict[str, float]:
 
 
 def _write_baseline(options: Options, entries: Mapping[str, float]) -> None:
-    rounded = {key: round(value, 2) for key, value in sorted(entries.items())}
+    rounded = {key: round(value, _SCORE_DIGITS) for key, value in sorted(entries.items())}
     payload = {"tool": options.tool, "kind": options.kind, "entries": rounded}
     path = _baseline_path(options)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -195,11 +202,46 @@ def _report(options: Options, findings: Sequence[Finding]) -> None:
     )
 
 
+def load_accepted(path: Path | None, tool: str) -> set[str]:
+    """Args: arquivo '<tool> <chave> <motivo>' por linha ('#' comenta) e a ferramenta.
+    Returns: chaves aceitas para a ferramenta.
+    Raises: RatchetError em linha sem motivo.
+    """
+    if path is None or not path.is_file():
+        return set()
+    accepted: set[str] = set()
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = line.split(maxsplit=_ACCEPTED_FIELDS - 1)
+        if len(fields) < _ACCEPTED_FIELDS:
+            raise RatchetError(f"accepted_without_reason path={path} line={raw!r}")
+        if fields[0] == tool:
+            accepted.add(fields[1])
+    return accepted
+
+
+def _base_regressions(options: Options, current: Mapping[str, float]) -> list[Finding]:
+    path = options.base_baseline
+    if path is None or not path.is_file():
+        return []
+    accepted = load_accepted(options.accepted, options.tool)
+    found = _compare(options, _load_baseline(options, path), current)
+    return [f for f in found if f.status == "regression" and f.key not in accepted]
+
+
 def _check(options: Options) -> int:
     current = _read_current(options)
     findings = _compare(options, _load_baseline(options), current)
+    seen = {finding.key for finding in findings}
+    against_base = [f for f in _base_regressions(options, current) if f.key not in seen]
+    if against_base:
+        _report(options, against_base)
+        logger.error('ratchet_base_regression tool=%s fix="%s"', options.tool, _FIX_BASE_REGRESSION)
     if findings:
         _report(options, findings)
+    if findings or against_base:
         return _EXIT_FAILED
     logger.info("ratchet_ok tool=%s entries=%d", options.tool, len(current))
     return _EXIT_OK
@@ -238,6 +280,8 @@ def _parse_args(argv: Sequence[str]) -> Options:
     parser.add_argument("--tolerance", type=float, default=0.0)
     parser.add_argument("--accept-regression", action="store_true")
     parser.add_argument("--update-command", default="RATCHET_MODE=update bash <check>")
+    parser.add_argument("--base-baseline", type=Path, help="baseline da branch base (CI)")
+    parser.add_argument("--accepted", type=Path, help="arquivo de regressões aceitas")
     args = parser.parse_args(list(argv))
     return Options(
         mode=args.mode,
@@ -248,6 +292,8 @@ def _parse_args(argv: Sequence[str]) -> Options:
         tolerance=args.tolerance,
         accept_regression=args.accept_regression,
         update_command=args.update_command,
+        base_baseline=args.base_baseline,
+        accepted=args.accepted,
     )
 
 
