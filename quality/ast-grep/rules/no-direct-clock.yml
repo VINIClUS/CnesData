@@ -1,0 +1,24 @@
+id: no-direct-clock
+language: python
+severity: warning
+message: relógio lido direto; injete um clock (ClockPort ou função `_utc_now`/`*clock*`)
+note: |
+  Adapter de clock = função chamada `utc_now`/`_utc_now` ou com `clock` no nome.
+  Testes ficam fora do escopo: congelam ou calculam tempo para montar fixtures.
+rule:
+  any:
+    - pattern: datetime.now($$$)
+    - pattern: datetime.utcnow($$$)
+    - pattern: $MODULE.datetime.now($$$)
+    - pattern: $MODULE.datetime.utcnow($$$)
+    - pattern: time.time()
+  not:
+    inside:
+      stopBy: end
+      kind: function_definition
+      has:
+        field: name
+        regex: ^_?utc_now$|clock
+ignores:
+  - "**/tests/**"
+  - "**/conftest.py"

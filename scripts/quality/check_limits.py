@@ -1,0 +1,194 @@
+"""Aplica os hard limits do CLAUDE.md por AST e emite chaves de ratchet."""
+
+from __future__ import annotations
+
+import ast
+import logging
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path, PurePath
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Sequence
+
+logger = logging.getLogger("check_limits")
+
+MAX_BODY_LINES = 50
+MAX_FILE_LINES = 500
+MAX_PARAMETERS = 4
+MAX_NESTING = 3
+MODULE_SYMBOL = "<module>"
+
+_EXIT_OK = 0
+_EXIT_CONFIG = 2
+_DUMMY_NAME = re.compile(r"^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$")
+_EXEMPT_DECORATORS = frozenset({"override", "overload"})
+_BLOCKS = (
+    ast.If,
+    ast.For,
+    ast.AsyncFor,
+    ast.While,
+    ast.With,
+    ast.AsyncWith,
+    ast.Try,
+    ast.TryStar,
+    ast.Match,
+)
+
+type FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
+type ScopeNode = FunctionNode | ast.ClassDef
+type Block = (
+    ast.If
+    | ast.For
+    | ast.AsyncFor
+    | ast.While
+    | ast.With
+    | ast.AsyncWith
+    | ast.Try
+    | ast.TryStar
+    | ast.Match
+)
+
+
+@dataclass(frozen=True, slots=True)
+class _Scope:
+    qualname: str
+    node: ScopeNode
+    in_class: bool
+
+
+def _scopes(node: ast.AST, prefix: str = "", in_class: bool = False) -> Iterator[_Scope]:
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            qualname = f"{prefix}{child.name}"
+            yield _Scope(qualname, child, in_class)
+            yield from _scopes(child, f"{qualname}.", isinstance(child, ast.ClassDef))
+        else:
+            yield from _scopes(child, prefix, in_class)
+
+
+def _body_lines(function: FunctionNode) -> int:
+    end = function.end_lineno or function.body[-1].lineno
+    return end - function.body[0].lineno + 1
+
+
+def _decorator_names(function: FunctionNode) -> set[str]:
+    names: set[str] = set()
+    for decorator in function.decorator_list:
+        target = decorator.func if isinstance(decorator, ast.Call) else decorator
+        if isinstance(target, ast.Name):
+            names.add(target.id)
+        elif isinstance(target, ast.Attribute):
+            names.add(target.attr)
+    return names
+
+
+def _parameters(function: FunctionNode, in_class: bool) -> int:
+    decorators = _decorator_names(function)
+    if decorators & _EXEMPT_DECORATORS:
+        return 0
+    arguments = function.args
+    named = (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs)
+    count = sum(not _DUMMY_NAME.match(argument.arg) for argument in named)
+    is_bound = in_class and "staticmethod" not in decorators
+    return count - 1 if is_bound else count
+
+
+def _elif(block: Block) -> ast.If | None:
+    if not isinstance(block, ast.If) or len(block.orelse) != 1:
+        return None
+    branch = block.orelse[0]
+    if isinstance(branch, ast.If) and branch.col_offset == block.col_offset:
+        return branch
+    return None
+
+
+def _bodies(block: Block) -> list[list[ast.stmt]]:
+    match block:
+        case ast.Try() | ast.TryStar():
+            handlers = [handler.body for handler in block.handlers]
+            return [block.body, *handlers, block.orelse, block.finalbody]
+        case ast.Match():
+            return [case.body for case in block.cases]
+        case ast.With() | ast.AsyncWith():
+            return [block.body]
+        case ast.If() if _elif(block) is not None:
+            return [block.body]
+        case _:
+            return [block.body, block.orelse]
+
+
+def _block_depth(block: Block, depth: int) -> int:
+    deepest = max(_depth(body, depth) for body in _bodies(block))
+    branch = _elif(block)
+    return deepest if branch is None else max(deepest, _block_depth(branch, depth))
+
+
+def _depth(statements: list[ast.stmt], depth: int) -> int:
+    blocks = [statement for statement in statements if isinstance(statement, _BLOCKS)]
+    return max((_block_depth(block, depth + 1) for block in blocks), default=depth)
+
+
+def _function_keys(path: str, scope: _Scope) -> Iterator[str]:
+    node = scope.node
+    if isinstance(node, ast.ClassDef):
+        return
+    if _body_lines(node) > MAX_BODY_LINES:
+        yield f"{path}::function-body::{scope.qualname}"
+    if _parameters(node, scope.in_class) > MAX_PARAMETERS:
+        yield f"{path}::parameters::{scope.qualname}"
+    if _depth(node.body, 0) > MAX_NESTING:
+        yield f"{path}::nesting::{scope.qualname}"
+
+
+def violations(path: str, source: str) -> list[str]:
+    """Args: caminho relativo e código-fonte de um arquivo Python.
+    Returns: chaves `path::limite::qualname` ordenadas (arquivo usa o símbolo `file`).
+    Raises: SyntaxError se o código não compila.
+    """
+    keys: list[str] = []
+    if len(source.splitlines()) > MAX_FILE_LINES:
+        keys.append(f"{path}::file-length::file")
+    for scope in _scopes(ast.parse(source, path)):
+        keys.extend(_function_keys(path, scope))
+    return sorted(keys)
+
+
+def symbol_at(source: str, line: int) -> str:
+    """Args: código-fonte e linha 1-based.
+    Returns: qualname do escopo mais interno que contém a linha, ou `<module>`.
+    """
+    symbol = MODULE_SYMBOL
+    for scope in _scopes(ast.parse(source)):
+        end = scope.node.end_lineno or scope.node.lineno
+        if scope.node.lineno <= line <= end:
+            symbol = scope.qualname
+    return symbol
+
+
+def _paths(argv: Sequence[str]) -> list[str]:
+    listed = argv or [line.strip() for line in sys.stdin.read().splitlines()]
+    return [path for path in listed if path and Path(path).is_file()]
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Args: caminhos dos arquivos (vazio lê da entrada padrão); ausentes são ignorados.
+    Returns: 0 com as chaves no stdout, 2 se algum arquivo não compila.
+    """
+    keys: list[str] = []
+    for path in _paths(sys.argv[1:] if argv is None else argv):
+        try:
+            source = Path(path).read_text(encoding="utf-8")
+            keys.extend(violations(PurePath(path).as_posix(), source))
+        except SyntaxError as exc:
+            logger.error("limits_parse_error path=%s line=%s", path, exc.lineno)
+            return _EXIT_CONFIG
+    sys.stdout.write("".join(f"{key}\n" for key in sorted(keys)))
+    return _EXIT_OK
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
+    sys.exit(main())

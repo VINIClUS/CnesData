@@ -1,0 +1,86 @@
+id: logger-pii
+snapshots:
+  "logger.debug(f\"{nome_profissional}\")":
+    labels:
+    - source: logger.debug(f"{nome_profissional}")
+      style: primary
+      start: 0
+      end: 36
+    - source: nome_profissional
+      style: secondary
+      start: 16
+      end: 33
+    - source: nome_profissional
+      style: secondary
+      start: 16
+      end: 33
+  "logger.error(\"x=%s\", linha[\"nome_mae\"])":
+    labels:
+    - source: logger.error("x=%s", linha["nome_mae"])
+      style: primary
+      start: 0
+      end: 39
+    - source: nome_mae
+      style: secondary
+      start: 28
+      end: 36
+    - source: nome_mae
+      style: secondary
+      start: 28
+      end: 36
+  "logger.info(\"profissional cpf=%s\", cpf)":
+    labels:
+    - source: logger.info("profissional cpf=%s", cpf)
+      style: primary
+      start: 0
+      end: 39
+    - source: cpf
+      style: secondary
+      start: 35
+      end: 38
+    - source: cpf
+      style: secondary
+      start: 35
+      end: 38
+  "logger.log(logging.INFO, \"x=%s\", cpf_paciente)":
+    labels:
+    - source: logger.log(logging.INFO, "x=%s", cpf_paciente)
+      style: primary
+      start: 0
+      end: 46
+    - source: cpf_paciente
+      style: secondary
+      start: 33
+      end: 45
+    - source: cpf_paciente
+      style: secondary
+      start: 33
+      end: 45
+  "logger.warning(\"x=%s\", profissional.cns)":
+    labels:
+    - source: logger.warning("x=%s", profissional.cns)
+      style: primary
+      start: 0
+      end: 40
+    - source: cns
+      style: secondary
+      start: 36
+      end: 39
+    - source: cns
+      style: secondary
+      start: 36
+      end: 39
+  "self._logger.info(\"x=%s\", NU_CPF)":
+    labels:
+    - source: self._logger.info("x=%s", NU_CPF)
+      style: primary
+      start: 0
+      end: 33
+    - source: NU_CPF
+      style: secondary
+      start: 26
+      end: 32
+    - source: NU_CPF
+      style: secondary
+      start: 26
+      end: 32

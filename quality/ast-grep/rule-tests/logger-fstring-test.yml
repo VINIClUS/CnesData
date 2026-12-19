@@ -1,0 +1,13 @@
+id: logger-fstring
+valid:
+  - logger.info("run_started run_id=%s", run_id)
+  - logger.info("sem argumentos")
+  - logger.log(logging.INFO, f"nivel primeiro {x}")
+  - mensagens.append(f"nao e logger {x}")
+  - logger.info("run_id=%s", f"{prefixo}-{sufixo}")
+invalid:
+  - logger.info(f"run_started run_id={run_id}")
+  - logger.error(f"falhou {erro}", exc_info=True)
+  - self._logger.warning(F"aviso {x}")
+  - logging.exception(rf"padrao {x}")
+  - LOGGER.debug("prefixo " f"{x}")

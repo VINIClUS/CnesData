@@ -1,0 +1,32 @@
+id: no-direct-clock
+snapshots:
+  "INICIO = datetime.now(UTC)\n":
+    labels:
+    - source: datetime.now(UTC)
+      style: primary
+      start: 9
+      end: 26
+  "def processa():\n    return datetime.now(UTC)\n":
+    labels:
+    - source: datetime.now(UTC)
+      style: primary
+      start: 27
+      end: 44
+  "def processa():\n    return datetime.utcnow()\n":
+    labels:
+    - source: datetime.utcnow()
+      style: primary
+      start: 27
+      end: 44
+  "def processa():\n    return dt.datetime.now(dt.UTC)\n":
+    labels:
+    - source: dt.datetime.now(dt.UTC)
+      style: primary
+      start: 27
+      end: 50
+  "def processa():\n    return time.time()\n":
+    labels:
+    - source: time.time()
+      style: primary
+      start: 27
+      end: 38

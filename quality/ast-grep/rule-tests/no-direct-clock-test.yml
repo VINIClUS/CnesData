@@ -1,0 +1,32 @@
+id: no-direct-clock
+valid:
+  - |
+    def _utc_now():
+        return datetime.now(UTC)
+  - |
+    def utc_now():
+        return datetime.now(tz=UTC)
+  - |
+    def get_billing_clock():
+        return lambda: datetime.now(UTC)
+  - |
+    def processa(clock):
+        return clock()
+  - |
+    def espera():
+        return time.monotonic()
+invalid:
+  - |
+    def processa():
+        return datetime.now(UTC)
+  - |
+    def processa():
+        return datetime.utcnow()
+  - |
+    def processa():
+        return dt.datetime.now(dt.UTC)
+  - |
+    def processa():
+        return time.time()
+  - |
+    INICIO = datetime.now(UTC)

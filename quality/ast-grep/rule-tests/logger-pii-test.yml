@@ -1,0 +1,14 @@
+id: logger-pii
+valid:
+  - logger.info("profissional_ok id=%s", profissional_id)
+  - logger.info("cnes_ok cnes=%s", cnes)
+  - logger.info("arquivos=%d", len(nomes))
+  - auditoria.registrar(cpf)
+  - logger.info("sem campos")
+invalid:
+  - logger.info("profissional cpf=%s", cpf)
+  - logger.warning("x=%s", profissional.cns)
+  - logger.error("x=%s", linha["nome_mae"])
+  - self._logger.info("x=%s", NU_CPF)
+  - logger.debug(f"{nome_profissional}")
+  - logger.log(logging.INFO, "x=%s", cpf_paciente)

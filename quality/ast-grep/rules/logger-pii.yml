@@ -1,0 +1,20 @@
+id: logger-pii
+language: python
+severity: warning
+message: campo PII (cpf, cns, nome) passado a logger; registre um identificador opaco
+rule:
+  pattern: $LOGGER.$LEVEL($$$)
+  has:
+    field: arguments
+    has:
+      stopBy: end
+      any:
+        - kind: identifier
+          regex: (?i)(^|_)(cpf|cns|nome)(_|$)
+        - kind: string_content
+          regex: (?i)^(\w*_)?(cpf|cns|nome)(_\w*)?$
+constraints:
+  LOGGER:
+    regex: ^(self\.)?_*(logger|log|logging|LOGGER|LOG)$
+  LEVEL:
+    regex: ^(debug|info|warning|warn|error|exception|critical|log)$

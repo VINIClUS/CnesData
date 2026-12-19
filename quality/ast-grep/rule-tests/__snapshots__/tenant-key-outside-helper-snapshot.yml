@@ -1,0 +1,26 @@
+id: tenant-key-outside-helper
+snapshots:
+  _TENANT_PREFIX = "TENANT#":
+    labels:
+    - source: "\"TENANT#\""
+      style: primary
+      start: 17
+      end: 26
+  "gsi = {\"gsi1sk\": f\"TENANT#{key_component(membership.tenant_id)}\"}\n":
+    labels:
+    - source: f"TENANT#{key_component(membership.tenant_id)}"
+      style: primary
+      start: 17
+      end: 64
+  "partition = f\"TENANT#{key_component(tenant_id)}\"":
+    labels:
+    - source: f"TENANT#{key_component(tenant_id)}"
+      style: primary
+      start: 12
+      end: 48
+  sk = 'TENANT#_GLOBAL':
+    labels:
+    - source: "'TENANT#_GLOBAL'"
+      style: primary
+      start: 5
+      end: 21
