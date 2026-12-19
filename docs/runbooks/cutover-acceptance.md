@@ -11,6 +11,13 @@ pointer nem recurso de ambiente externo, e não verifica endpoint nem IAM de pro
 Código: `scripts/run_acceptance_matrix.py` (runner) e `scripts/acceptance_catalog.py`
 (catálogo caso -> suíte). Suítes novas em `tests/acceptance/`.
 
+> **Arquivada em 2026-12-19 (#757).** A evidência hasheada da MIG-015 fica no PR #724
+> (merge `251c30c1`), na #281 e no histórico do git. Saíram a suíte
+> `tests/acceptance/test_retained_sources_aws.py`, o pacote `data_processor.migration` e o
+> contrato `docs/fixtures/migration/equivalence-contract-v1.json`. O catálogo perdeu os casos
+> `sources.<fonte>.three-waves`, e os casos `parity.*` ficaram só com a paridade golden. O
+> runner e os demais casos seguem no job `acceptance-matrix`.
+
 ## Pré-condições
 
 - `uv sync --locked --all-packages`.
@@ -109,24 +116,24 @@ Prefixos: `aws/` = `tests/integration/aws/`, `acc/` = `tests/acceptance/`,
 | `aws.step-functions-execution` | três ondas "via executor" | GAP |
 | `aws.signed-serving-expiry` | serving assinado expira | `acc/test_aws_profile.py::test_url_assinada_vencida_e_recusada_pelo_s3` |
 | `aws.audit` | audit | `tests/integration/floci/test_s3_object_lock.py` (`-m floci`); `apps/data_processor/tests/test_aws_audit_dispatch.py`; `cap/test_s3_retention_probe.py` |
-| `parity.cnes` | paridade golden/shadow | `tests/integration/test_cnes_vertical_golden.py`; `apps/data_processor/tests/migration/test_contract.py`; `aws/test_three_wave_orchestration.py::test_pipeline_inicia_exatamente_tres_ondas_em_ordem` |
-| `parity.sihd`, `parity.bpa`, `parity.sia` | paridade golden/shadow SIHD/BPA/SIA | `acc/test_retained_sources_aws.py::test_serving_publicado_bate_com_o_oraculo_congelado[<fonte>]`; `apps/data_processor/tests/sources/<fonte>/test_normalize.py` e `test_serving.py` |
-| `sources.sihd.three-waves`, `sources.bpa.three-waves`, `sources.sia.three-waves` | SIHD/BPA/SIA em DynamoDB+S3+executor por três ondas até o pointer ativo | `acc/test_retained_sources_aws.py::test_fonte_percorre_tres_ondas_ate_o_pointer_ativo[<fonte>]` |
+| `parity.cnes` | paridade golden/shadow | `tests/integration/test_cnes_vertical_golden.py`; `aws/test_three_wave_orchestration.py::test_pipeline_inicia_exatamente_tres_ondas_em_ordem`; o contrato de equivalência v1 foi arquivado (#757) |
+| `parity.sihd`, `parity.bpa`, `parity.sia` | paridade golden/shadow SIHD/BPA/SIA | `apps/data_processor/tests/sources/<fonte>/test_normalize.py` e `test_serving.py`; o shadow contra o oráculo congelado foi arquivado (#757) |
+| `sources.sihd.three-waves`, `sources.bpa.three-waves`, `sources.sia.three-waves` | SIHD/BPA/SIA em DynamoDB+S3+executor por três ondas até o pointer ativo | arquivados em 2026-12-19 (#757); evidência no PR #724 |
 | `legacy.zero-runtime` | zero legado | `scripts/check_no_legacy_runtime.py --scope full` (exit code); `acc/test_no_legacy_runtime.py`; `apps/data_processor/tests/test_target_only_processor.py`; `scripts/tests/test_check_no_legacy_runtime.py` |
 | `legacy.zero-write-post-cutover` | zero write legado pós-cutover | `acc/test_aws_profile.py`: rotas de ingestão aposentadas dão 404 e um run completo, com outbox e leitura do dashboard, só escreve na tabela e nos buckets do perfil, em chaves do tenant |
 | `billing.stripe` | Stripe só quando lançado | `tests/e2e/billing` (`-m stripe`); `SKIP_NOT_RELEASED` com `--billing disabled` |
 
 O que as suítes novas provam:
 
-- **Três ondas.** O raw de cada fonte sai do contrato
+- **Três ondas (arquivado em 2026-12-19, #757).** O raw de cada fonte sai do contrato
   `docs/fixtures/migration/equivalence-contract-v1.json` e passa pelo `raw_ingestion` real.
   O run é planejado pelo `run_planning` e cada unidade roda no unit handler com o registry e
   os stage processors reais. A sequência de ondas é exatamente normalize, reconcile e
   materialize, o run termina `PUBLISHED` e o pointer ativo aponta para o run.
-- **Paridade.** O serving publicado é lido pelo caminho do dashboard (grant do pointer ativo e
-  GET da URL assinada no LocalStack) e comparado métrica a métrica com o oráculo congelado
-  pelas regras do contrato v1. Só `MIG010-RUN-ID` e `MIG010-GENERATED-AT` podem explicar uma
-  diferença.
+- **Paridade (arquivado em 2026-12-19, #757).** O serving publicado é lido pelo caminho do
+  dashboard (grant do pointer ativo e GET da URL assinada no LocalStack) e comparado métrica a
+  métrica com o oráculo congelado pelas regras do contrato v1. Só `MIG010-RUN-ID` e
+  `MIG010-GENERATED-AT` podem explicar uma diferença.
 - **Agregado do MIG-010.** É referenciado pelo hash publicado na
   [#276](https://github.com/VINIClUS/CnesData/issues/276#issuecomment-6103550483) e não é
   reexecutado (o script de shadow histórico não existe mais).
@@ -160,7 +167,8 @@ O que as suítes novas provam:
     uma execução. A Map rodou, mas o `ecs:runTask.sync` falhou com
     `ECS.ClusterNotFoundException`. Executar a task do processor exigiria cluster, task
     definition e a imagem do processor dentro do emulador.
-  - Os casos de três ondas são `PASS` com esse dublê, e este GAP fica registrado à parte.
+  - O passo de três ondas do CNES em `parity.cnes` é `PASS` com esse dublê, e este GAP fica
+    registrado à parte. Os casos `sources.<fonte>.three-waves` foram arquivados (#757).
 
 ## Stripe
 
