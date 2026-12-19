@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -11,7 +12,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.quality.adapters.ast_grep import keys, main, suppressions
+from scripts.quality.adapters.ast_grep import hidden_keys, keys, main, whole_file_ignore
 
 _ROOT = Path(__file__).resolve().parents[2]
 _AST_GREP = Path(sys.executable).parent / "ast-grep"
@@ -106,46 +107,116 @@ def test_adapter_usa_funcao_envolvente_e_ignora_linhas_vazias(tmp_path: Path) ->
 
 
 _SUPPRESSED = """\
+from datetime import UTC, datetime
+
 TEXTO = "ast-grep-ignore dentro de string nao conta"
 
 
 def agora():
-    # ast-grep-ignore: no-direct-clock
-    return datetime.now(UTC)  # ast-grep-ignore
+    # ast-grep-ignore
+    return datetime.now(UTC), datetime.utcnow()
 
 
-# ast-grep-ignore
-INICIO = datetime.now(UTC)
+def depois():
+    return datetime.now(UTC)  # ast-grep-ignore: no-direct-clock
+
+
+def nada():
+    # ast-grep-ignore
+    return 1
 """
+_HIDDEN_KEYS = [
+    "apps/x/src/a.py::ast-grep-ignore::agora",
+    "apps/x/src/a.py::ast-grep-ignore::agora",
+    "apps/x/src/a.py::ast-grep-ignore::depois",
+]
 
 
-def test_cada_comentario_ast_grep_ignore_vira_chave_por_simbolo() -> None:
-    assert suppressions("a.py", _SUPPRESSED) == [
-        "a.py::ast-grep-ignore::<module>",
-        "a.py::ast-grep-ignore::agora",
-        "a.py::ast-grep-ignore::agora",
+def _write(root: Path, files: dict[str, str]) -> list[str]:
+    for name, source in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(source, encoding="utf-8")
+    return list(files)
+
+
+def test_supressao_inline_vira_uma_chave_por_match_escondido(tmp_path: Path) -> None:
+    paths = _write(tmp_path, {"apps/x/src/a.py": _SUPPRESSED})
+
+    assert hidden_keys(paths, tmp_path, _ROOT / "sgconfig.yml") == _HIDDEN_KEYS
+
+
+def test_supressao_sem_match_escondido_ou_em_caminho_ignorado_nao_gera_chave(
+    tmp_path: Path,
+) -> None:
+    files = {
+        "apps/x/src/limpo.py": 'x = "ast-grep-ignore"\n',
+        "apps/x/tests/test_a.py": _SUPPRESSED,
+    }
+
+    assert hidden_keys(_write(tmp_path, files), tmp_path, _ROOT / "sgconfig.yml") == []
+
+
+def test_supressao_de_arquivo_inteiro_tambem_conta_cada_match_escondido(tmp_path: Path) -> None:
+    source = "# ast-grep-ignore\n\n" + _CLOCK + _CLOCK.replace("agora", "depois")
+    paths = _write(tmp_path, {"apps/x/src/a.py": source})
+
+    assert hidden_keys(paths, tmp_path, _ROOT / "sgconfig.yml") == [
+        "apps/x/src/a.py::ast-grep-ignore::agora",
+        "apps/x/src/a.py::ast-grep-ignore::depois",
     ]
 
 
-def test_arquivo_sem_comentario_de_supressao_nao_gera_chave() -> None:
-    assert suppressions("a.py", 'x = "ast-grep-ignore"\n') == []
+@pytest.mark.parametrize(
+    ("source", "whole_file"),
+    [
+        ("# ast-grep-ignore\n\nx = 1\n", True),
+        ("# ast-grep-ignore: no-direct-clock\n   \nx = 1\n", True),
+        ("#!/usr/bin/env python\n# ast-grep-ignore\n\nx = 1\n", False),
+        ('"""Doc."""\n# ast-grep-ignore\n\nx = 1\n', False),
+        ("# ast-grep-ignore\nx = 1\n", False),
+        ("x = 1  # ast-grep-ignore\n\ny = 2\n", False),
+    ],
+)
+def test_detecta_a_forma_de_arquivo_inteiro_como_o_ast_grep(source: str, whole_file: bool) -> None:
+    assert whole_file_ignore(source) is whole_file
+
+
+def test_comentario_que_nao_esconde_nada_vira_unused_suppression(tmp_path: Path) -> None:
+    assert _scan(tmp_path, {"apps/x/src/a.py": "# ast-grep-ignore\nx = 1\n"}) == [
+        "apps/x/src/a.py::unused-suppression::<module>"
+    ]
+
+
+def _repo_config(root: Path) -> None:
+    shutil.copy2(_ROOT / "sgconfig.yml", root / "sgconfig.yml")
+    shutil.copytree(_RULE_DIR, root / "quality/ast-grep/rules")
 
 
 def test_cli_de_supressoes_le_caminhos_separados_por_nul(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "validação.py").write_text(_SUPPRESSED, encoding="utf-8")
-    (tmp_path / "limpo.py").write_text("x = 1\n", encoding="utf-8")
-    stdin = io.TextIOWrapper(io.BytesIO("validação.py\0limpo.py\0removido.py\0".encode()))
-    monkeypatch.setattr("sys.stdin", stdin)
+    _repo_config(tmp_path)
+    _write(tmp_path, {"apps/x/src/validação.py": _SUPPRESSED, "limpo.py": "x = 1\n"})
+    listed = "apps/x/src/validação.py\0limpo.py\0removido.py\0"
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(listed.encode())))
 
     assert main(["--suppressions"]) == 0
     assert capsys.readouterr().out.splitlines() == [
-        "validação.py::ast-grep-ignore::<module>",
-        "validação.py::ast-grep-ignore::agora",
-        "validação.py::ast-grep-ignore::agora",
+        key.replace("a.py", "validação.py") for key in _HIDDEN_KEYS
     ]
+
+
+def test_cli_recusa_supressao_de_arquivo_inteiro_com_mensagem_acionavel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _repo_config(tmp_path)
+    _write(tmp_path, {"apps/x/src/a.py": "# ast-grep-ignore\n\n" + _CLOCK})
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(b"apps/x/src/a.py\0")))
+
+    assert main(["--suppressions"]) == 2
+    assert "ast_grep_whole_file_ignore path=apps/x/src/a.py fix=" in caplog.text
 
 
 def test_cli_padrao_converte_o_stream_do_scan(

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Guarantees the ast-grep rules in quality/ast-grep/ on every *.py listed by git; legacy shrinks.
-# Each ast-grep-ignore comment becomes path::ast-grep-ignore::<symbol>, so suppressing regresses.
+# Each match hidden by an inline ast-grep-ignore becomes path::ast-grep-ignore::<symbol>, so
+# suppressing also regresses; the whole-file form (comment on line 1, then a blank line) fails.
 set -euo pipefail
 # shellcheck source=scripts/quality/lib.sh
 source "$(dirname "$0")/../lib.sh"

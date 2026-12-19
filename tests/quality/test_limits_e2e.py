@@ -262,3 +262,18 @@ def test_gate_ve_todo_py_listado_pelo_git_mesmo_escondido_do_scanner(
     assert rc == 1, output
     for key in gate.keys:
         assert f"ratchet_regression tool={gate.tool} key={key} " in output, output
+
+
+def test_gate_32_recusa_supressao_de_arquivo_inteiro_com_mensagem_acionavel(
+    tmp_path: Path,
+) -> None:
+    repo, env = _repo(tmp_path)
+    _write_minimal_baseline(repo, "ast-grep")
+    (repo / "apps/x").mkdir(parents=True)
+    (repo / "apps/x/todo.py").write_text(f"# ast-grep-ignore\n\n{_CLOCK}", encoding="utf-8")
+    _git(repo, env, "add", "-A")
+
+    rc, output = _run(repo, env, "32-ast-grep")
+
+    assert rc == 2, output
+    assert "ast_grep_whole_file_ignore path=apps/x/todo.py fix=" in output
