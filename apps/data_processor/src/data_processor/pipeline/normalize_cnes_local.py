@@ -28,6 +28,7 @@ _PROVENANCE_COLUMNS = (
 )
 _NORMALIZED_COLUMNS = (*_SOURCE_COLUMNS, *_PROVENANCE_COLUMNS)
 _NATURAL_KEY = ("CPF", "CNS", "CNES", "CBO")
+_DELTA_KEY = ("CPF", "CNES", "CBO", "TIPO_VINCULO", "SUS")
 _SCHEMA_VERSION = "cnes-normalized-v1"
 _FRAME_SCHEMA: dict[str, type[pl.DataType]] = {
     "CPF": pl.String, "CNS": pl.String, "NOME_PROFISSIONAL": pl.String,
@@ -49,19 +50,52 @@ def normalize_cnes_local(request: NormalizeRequest, store: ObjectStorePort) -> N
         NormalizeResult com um único OutputManifest, schema cnes-normalized-v1.
 
     Raises:
-        ValueError: mais de um target_key, ou objeto não encontrado após put.
+        ValueError: mais de um target_key, delta que toca ou cria identidade repetida
+            do Edge, ou objeto não encontrado após put.
     """
     if len(request.target_keys) != 1:
         raise ValueError("target_keys_must_be_single")
     manifests = request.raw_manifests
     base_manifest = manifests[0]
     frames = [_canonicalize(_read_frame(store, manifest)) for manifest in manifests]
-    current = reconstruct_from_deltas(frames[0], frames[1:], _NATURAL_KEY)
+    current = _replay(frames, manifests)
     normalized = _with_provenance(current, request, base_manifest)
     normalized = normalized.sort(list(_NATURAL_KEY), nulls_last=True, maintain_order=True)
     normalized = normalized.select(list(_NORMALIZED_COLUMNS))
     manifest = _write_and_build_manifest(normalized, request, base_manifest, store)
     return NormalizeResult(manifests=(manifest,))
+
+
+def _replay(frames: list[pl.DataFrame], manifests: tuple[RawManifest, ...]) -> pl.DataFrame:
+    current = frames[0]
+    for manifest, delta in zip(manifests[1:], frames[1:], strict=True):
+        _require_unique_identity(current, delta, manifest.snapshot_id)
+        current = reconstruct_from_deltas(current, [delta], _DELTA_KEY)
+    return current
+
+
+def _edge_identity(frame: pl.DataFrame) -> pl.DataFrame:
+    return frame.select([pl.col(name).fill_null("") for name in _DELTA_KEY])
+
+
+# The Edge delta carries no occurrence index, so a delta that touches or creates a repeated
+# identity is refused instead of replayed.
+def _require_unique_identity(
+    current: pl.DataFrame, delta: pl.DataFrame, snapshot_id: str
+) -> None:
+    keys = list(_DELTA_KEY)
+    touched = _edge_identity(delta)
+    inserted = _edge_identity(delta.filter(pl.col("_op") == "I"))
+    state = _edge_identity(current)
+    repeated = state.filter(state.is_duplicated()).join(touched, on=keys, how="semi")
+    conflicting = pl.concat([repeated, inserted]).unique()
+    delta_rows = int(touched.is_duplicated().sum())
+    state_rows = state.join(conflicting, on=keys, how="semi").height
+    if delta_rows or state_rows:
+        raise ValueError(
+            f"delta_identity_repeated snapshot_id={snapshot_id} "
+            f"delta_rows={delta_rows} state_rows={state_rows}"
+        )
 
 
 def _read_frame(store: ObjectStorePort, manifest: RawManifest) -> pl.DataFrame:
