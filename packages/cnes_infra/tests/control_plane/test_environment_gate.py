@@ -142,9 +142,7 @@ def test_adapter_implementa_a_porta_do_gate(gate: _Gate) -> None:
 def test_ambiente_sem_itens_e_fence_aberto_sem_permit(gate: _Gate) -> None:
     adapter, client = gate
 
-    assert adapter.observe_environment_gate(ENV) == EnvironmentGateState(
-        ENV, open_fence(ENV), None,
-    )
+    assert adapter.observe_environment_gate(ENV) == EnvironmentGateState(ENV, open_fence(ENV), None)
     assert client.operations() == ["get_item", "get_item"]
     assert [request["Key"] for request in client.requests("get_item")] == [
         item_key(*fence_key(ENV)), item_key(*semaphore_key(ENV)),

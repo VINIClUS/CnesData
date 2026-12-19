@@ -442,11 +442,7 @@ def test_dataset_version_vincula_run_e_manifesto() -> None:
 
 
 def test_access_request_e_idempotencia_exigem_estado_temporal_coerente() -> None:
-    base: dict[str, Any] = {
-        "tenant_id": "354130",
-        "request_id": "request-1",
-        "user_id": "user-1",
-    }
+    base: dict[str, Any] = {"tenant_id": "354130", "request_id": "request-1", "user_id": "user-1"}
     with pytest.raises(ValidationError, match="decision_pair_required"):
         AccessRequest(**base, state=AccessRequestState.PENDING, decided_by="admin", decided_at=None)
     with pytest.raises(ValidationError, match="decision_required"):

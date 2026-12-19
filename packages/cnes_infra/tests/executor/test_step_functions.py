@@ -281,16 +281,11 @@ def test_cancel_chama_stop_execution() -> None:
         stubber.add_response(
             "stop_execution",
             {"stopDate": _NOW},
-            {
-                "executionArn": _EXECUTION_ARN,
-                "cause": "tenant_id=354130 run_id=run-1",
-            },
+            {"executionArn": _EXECUTION_ARN, "cause": "tenant_id=354130 run_id=run-1"},
         )
-        executor.cancel(
-            CancelRunExecution(
-                tenant_id=TenantId("354130"), run_id="run-1", execution_ref=_EXECUTION_ARN
-            )
-        )
+        executor.cancel(CancelRunExecution(
+            tenant_id=TenantId("354130"), run_id="run-1", execution_ref=_EXECUTION_ARN,
+        ))
         stubber.assert_no_pending_responses()
 
 
@@ -298,9 +293,9 @@ def test_cancel_sem_execution_ref_nao_acessa_aws() -> None:
     client = MagicMock()
     executor = StepFunctionsExecutor(client, _STATE_MACHINE_ARN)
 
-    executor.cancel(
-        CancelRunExecution(tenant_id=TenantId("354130"), run_id="run-1", execution_ref=None)
-    )
+    executor.cancel(CancelRunExecution(
+        tenant_id=TenantId("354130"), run_id="run-1", execution_ref=None,
+    ))
 
     assert client.mock_calls == []
 

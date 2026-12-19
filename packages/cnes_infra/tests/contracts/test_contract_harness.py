@@ -52,10 +52,8 @@ class FakeControlPlane(HarnessRawQueries, _HarnessState):
         raise NotImplementedError
     def create_billed_tenant(self, command: Any) -> Any:
         raise NotImplementedError
-
     def list_claimable_jobs(
-        self, tenant_id: TenantId, agent_id: str, limit: int
-    ) -> tuple[Any, ...]:
+            self, tenant_id: TenantId, agent_id: str, limit: int) -> tuple[Any, ...]:
         agent = self.get_agent(tenant_id, agent_id)
         if agent is None or agent.state is AgentState.REVOKED:
             return ()

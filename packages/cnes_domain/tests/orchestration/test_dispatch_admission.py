@@ -471,7 +471,6 @@ def test_holder_do_dispatch_e_a_identidade_da_execucao() -> None:
         dispatch_id=HOLDER.dispatch_id, generation=1, unit_ids=("unit-a",),
         state=DispatchState.RESERVED, lease_until=NOW,
     )
-
     assert dispatch_holder(dispatch) == HOLDER
 
 

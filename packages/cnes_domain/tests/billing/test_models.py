@@ -183,11 +183,10 @@ def test_instancia_link_com_todos_os_campos() -> None:
     assert astuple(link) == ("ba-2", "tenant-z", "admin", "migracao", _LATER)
 
 
-@pytest.mark.parametrize(
-    "overrides",
-    [{"billing_account_id": ""}, {"tenant_id": ""}, {"linked_by_user_id": ""},
-     {"reason_code": ""}, {"linked_at": _NAIVE},],
-)
+@pytest.mark.parametrize("overrides", [
+    {"billing_account_id": ""}, {"tenant_id": ""}, {"linked_by_user_id": ""},
+    {"reason_code": ""}, {"linked_at": _NAIVE},
+])
 def test_rejeita_link_invalido(overrides: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match="reason="):
         _link(**overrides)

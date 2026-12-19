@@ -400,9 +400,7 @@ class DynamoDBClaims(DynamoDBHost):
     def _is_transaction_in_progress(error: ClientError) -> bool:
         return error.response.get("Error", {}).get("Code") == "TransactionInProgressException"
 
-    def _commit_run_unit_replay(
-        self, command: CommitRunUnit, event: Any, updated: RunUnit
-    ) -> bool:
+    def _commit_run_unit_replay(self, command: CommitRunUnit, event: Any, updated: RunUnit) -> bool:
         winner = self._get_model(
             unit_key(command.tenant_id, command.run_id, command.unit_id), RunUnit
         )
