@@ -288,9 +288,20 @@ def _check(options: Options) -> int:
     return _EXIT_OK
 
 
+def _updated_entries(
+    options: Options, baseline: Mapping[str, float], current: Mapping[str, float]
+) -> Mapping[str, float]:
+    # The tolerance absorbs noise in check; without an explicit accept, a score only rises, so
+    # repeated updates cannot walk the floor down one tolerance at a time.
+    if options.kind != "scores" or options.accept_regression:
+        return current
+    return {key: max(value, baseline.get(key, value)) for key, value in current.items()}
+
+
 def _update(options: Options) -> int:
     current = _read_current(options)
-    findings = _compare(options, _load_baseline(options), current)
+    baseline = _load_baseline(options)
+    findings = _compare(options, baseline, current)
     regressions = [finding for finding in findings if finding.status == "regression"]
     if regressions and not options.accept_regression:
         _report(options, regressions)
@@ -298,7 +309,7 @@ def _update(options: Options) -> int:
             "ratchet_update_refused tool=%s regressions=%d", options.tool, len(regressions)
         )
         return _EXIT_FAILED
-    _write_baseline(options, current)
+    _write_baseline(options, _updated_entries(options, baseline, current))
     return _EXIT_OK
 
 

@@ -161,7 +161,11 @@ calada.
   (`ratchet_run scores ... --tolerance 1.0`). Uma queda maior que 1 ponto é regressão; uma
   subida maior que 1 ponto é stale e pede `RATCHET_MODE=update`. Editar um módulo muda a
   contagem de mutantes e mexe alguns centésimos no score, e isso não deve reprovar o PR.
-  O `update` regrava os valores atuais e só recusa queda além da tolerância.
+- O `update` de score só sobe um valor, grava chave nova e remove chave que sumiu. Uma queda,
+  mesmo dentro da tolerância, só entra na baseline com `RATCHET_ACCEPT_REGRESSION=1`. Assim a
+  tolerância absorve ruído no `check`, mas não abaixa o piso a cada update.
+- Limite aceito: a medição é por módulo, então apagar um único teste pode ficar dentro de 1
+  ponto (até cerca de N/100 sobreviventes novos num módulo de N mutantes, por PR).
 - `checks.d/50-schemathesis-smoke.sh` e `nightly.d/45-schemathesis.sh`: toda operação do
   OpenAPI do `central_api` (app aws em processo, sob moto) responde sem 5xx e conforme o
   schema. O smoke usa 10 exemplos fixos; o nightly usa `API_FUZZ_MAX_EXAMPLES` e registra

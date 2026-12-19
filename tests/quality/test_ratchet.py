@@ -442,3 +442,27 @@ def test_rejeita_piso_de_score_invalido_no_aceite(tmp_path: Path, floor: str) ->
     aceite = f"demo m {floor} motivo\n"
 
     assert _check_score_contra_a_base(tmp_path, current=70, base=80, accepted=aceite) == 2
+
+
+def test_update_de_score_nao_grava_queda_dentro_da_tolerancia(tmp_path: Path) -> None:
+    _run(tmp_path, "init", "m 87.59\n", "scores")
+
+    assert _run(tmp_path, "check", "m 87.09\n", "scores", "--tolerance", "1") == 0
+    assert _run(tmp_path, "update", "m 87.09\n", "scores", "--tolerance", "1") == 0
+    assert _baseline(tmp_path)["entries"] == {"m": 87.59}
+
+
+def test_update_de_score_grava_subida_chave_nova_e_remove_chave_sumida(tmp_path: Path) -> None:
+    _run(tmp_path, "init", "m 80\nn 50\n", "scores")
+
+    assert _run(tmp_path, "update", "m 85\no 30\n", "scores", "--tolerance", "1") == 0
+    assert _baseline(tmp_path)["entries"] == {"m": 85.0, "o": 30.0}
+
+
+@pytest.mark.parametrize("current", [79.5, 70.0])
+def test_update_de_score_com_aceite_explicito_grava_a_queda(tmp_path: Path, current: float) -> None:
+    _run(tmp_path, "init", "m 80\n", "scores")
+
+    args = ("scores", "--tolerance", "1", "--accept-regression")
+    assert _run(tmp_path, "update", f"m {current}\n", *args) == 0
+    assert _baseline(tmp_path)["entries"] == {"m": current}
