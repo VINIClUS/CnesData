@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 _MESSAGE = re.compile(
     r"^(?:Argument of type|Expression of type|Type) "
-    r'"(?P<source>Literal\[[\'"].*?\]|LiteralString)" .*?type "(?P<target>\w+)"'
+    r'"(?P<source>Literal\[[\'"].*?\]|LiteralString)" .*?type "(?P<target>\w+)(?: \| None)?"'
 )
 _LITERAL_NODES = (
     cst.SimpleString,
@@ -73,22 +73,58 @@ class LiteralSiteCommand(VisitorBasedCodemodCommand):
             for site in sites
         }
         self._module = module
+        self._constants: dict[str, str] = {}
 
     def on_leave(self, original_node: cst.CSTNode, updated_node: cst.CSTNode) -> Any:
-        if not isinstance(original_node, _LITERAL_NODES):
+        if isinstance(updated_node, cst.Module):
+            return self._wrap_constants(updated_node)
+        if not isinstance(original_node, (*_LITERAL_NODES, cst.Name)):
             return updated_node
-        position = cast("CodeRange", self.get_metadata(PositionProvider, original_node))
-        key = (
-            position.start.line,
-            position.start.column,
-            position.end.line,
-            position.end.column,
-        )
-        type_name = self._targets.get(key)
+        type_name = self._targets.get(self._key(original_node))
         if type_name is None or not isinstance(updated_node, cst.BaseExpression):
             return updated_node
+        if isinstance(original_node, cst.Name):
+            self._constants[original_node.value] = type_name
+            return updated_node
+        return self._wrap(updated_node, type_name)
+
+    def _key(self, node: cst.CSTNode) -> tuple[int, int, int, int]:
+        position = cast("CodeRange", self.get_metadata(PositionProvider, node))
+        start, end = position.start, position.end
+        return (start.line, start.column, end.line, end.column)
+
+    def _wrap(self, value: cst.BaseExpression, type_name: str) -> cst.Call:
         AddImportsVisitor.add_needed_import(self.context, self._module, type_name)
-        return cst.Call(func=cst.Name(type_name), args=[cst.Arg(value=updated_node)])
+        return cst.Call(func=cst.Name(type_name), args=[cst.Arg(value=value)])
+
+    def _wrap_constants(self, module: cst.Module) -> cst.Module:
+        if not self._constants:
+            return module
+        return module.with_changes(body=[self._wrap_constant(stmt) for stmt in module.body])
+
+    def _wrap_constant(
+        self, statement: cst.SimpleStatementLine | cst.BaseCompoundStatement
+    ) -> cst.SimpleStatementLine | cst.BaseCompoundStatement:
+        if not isinstance(statement, cst.SimpleStatementLine) or len(statement.body) != 1:
+            return statement
+        assign = statement.body[0]
+        if not isinstance(assign, cst.Assign) or len(assign.targets) != 1:
+            return statement
+        target = assign.targets[0].target
+        type_name = self._constants.get(target.value) if isinstance(target, cst.Name) else None
+        if type_name is None or not is_string_expr(assign.value):
+            return statement
+        wrapped = assign.with_changes(value=self._wrap(assign.value, type_name))
+        return statement.with_changes(body=[wrapped])
+
+
+def is_string_expr(node: cst.CSTNode) -> bool:
+    """Returns: True para literal de string ou operação binária com literal de string."""
+    if isinstance(node, (cst.SimpleString, cst.ConcatenatedString, cst.FormattedString)):
+        return True
+    if isinstance(node, cst.BinaryOperation):
+        return is_string_expr(node.left) or is_string_expr(node.right)
+    return False
 
 
 def wrap_sites(source: str, sites: Sequence[LiteralSite], module: str) -> str:

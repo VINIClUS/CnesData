@@ -15,7 +15,7 @@ import libcst as cst
 from libcst.codemod import CodemodContext, VisitorBasedCodemodCommand
 from libcst.codemod.visitors import AddImportsVisitor
 
-from scripts.codemods.pyright_literal_sites import sites_from_pyright, wrap_sites
+from scripts.codemods.pyright_literal_sites import is_string_expr, sites_from_pyright, wrap_sites
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
@@ -26,7 +26,6 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_MAP = {"tenant_id": "TenantId"}
 DEFAULT_MODULE = "cnes_domain.types"
-_STRING_LITERALS = (cst.SimpleString, cst.ConcatenatedString, cst.FormattedString)
 _SKIPPED_DIRS = frozenset({".venv", "node_modules", "__pycache__"})
 
 
@@ -92,7 +91,7 @@ class NewTypeAnnotationCommand(VisitorBasedCodemodCommand):
         type_name = self._config.mapping.get(name) if name else None
         if not self._config.wrap_literals or type_name is None:
             return value
-        if not isinstance(value, _STRING_LITERALS):
+        if not is_string_expr(value):
             return value
         self._require_import(type_name)
         return cst.Call(func=cst.Name(type_name), args=[cst.Arg(value=value)])

@@ -179,3 +179,10 @@ def test_cli_envolve_literais_somente_sob_tests(tmp_path: Path) -> None:
 def test_cli_rejeita_entrada_de_mapa_malformada(tmp_path: Path) -> None:
     with pytest.raises(SystemExit):
         main(["--map", "tenant_id", str(tmp_path)])
+
+
+def test_envolve_concatenacao_de_string_mas_nao_aritmetica() -> None:
+    config = CodemodConfig(mapping={"TENANT": "TenantId"}, wrap_literals=True)
+    out = transform_source('TENANT = "prod-" + "a" * 32\n', config)
+    assert 'TENANT = TenantId("prod-" + "a" * 32)' in out
+    assert transform_source("TENANT = 1 + 2\n", config) == "TENANT = 1 + 2\n"
