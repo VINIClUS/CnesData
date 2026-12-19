@@ -55,6 +55,8 @@ linters:
               desc: dominio nao depende de credenciais
             - pkg: github.com/cnesdata/dumpagent/internal/worker
               desc: dominio nao depende do orquestrador
+            - pkg: github.com/cnesdata/dumpagent/internal/diagnose
+              desc: dominio nao depende do diagnostico (puxa net/http)
         fundacao-sem-pacote-interno:
           list-mode: lax
           files:

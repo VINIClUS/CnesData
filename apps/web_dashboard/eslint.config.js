@@ -95,7 +95,12 @@ export default tseslint.config(
             {
               target: "./src/api",
               from: "./src",
-              except: ["./api", "./auth", "./lib", "./components"],
+              except: [
+                "./api",
+                "./auth",
+                "./lib",
+                "./components/contact/leadSchema.ts",
+              ],
               message: "src/api não importa páginas, tema nem i18n.",
             },
             {

@@ -20,6 +20,14 @@ forbidden_modules =
     httpx
     fdb
     fastapi
+    requests
+    http
+    starlette
+    types_boto3_s3
+    types_boto3_dynamodb
+    stripe
+    dbfread
+    datasus_dbc
 
 [importlinter:contract:camadas]
 name = Camadas apps -> cnes_infra -> cnes_domain -> cnes_contracts
