@@ -1,0 +1,50 @@
+id: tenant-id-outside-constructor
+snapshots:
+  "class Fronteira:\n    def tenant(self, raw):\n        return TenantId(raw)\n":
+    labels:
+    - source: TenantId(raw)
+      style: primary
+      start: 59
+      end: 72
+  "def parse_tenant_ids(raws):\n    return tuple(TenantId(raw) for raw in raws)\n":
+    labels:
+    - source: TenantId(raw)
+      style: primary
+      start: 45
+      end: 58
+  tenant = TenantId("354130"):
+    labels:
+    - source: TenantId("354130")
+      style: primary
+      start: 9
+      end: 27
+  "tenant = cast(\"TenantId\", raw)":
+    labels:
+    - source: cast("TenantId", raw)
+      style: primary
+      start: 9
+      end: 30
+  "tenant = cast('TenantId', raw)":
+    labels:
+    - source: cast('TenantId', raw)
+      style: primary
+      start: 9
+      end: 30
+  "tenant = cast(TenantId, raw)":
+    labels:
+    - source: cast(TenantId, raw)
+      style: primary
+      start: 9
+      end: 28
+  tenant = types.TenantId(raw):
+    labels:
+    - source: types.TenantId(raw)
+      style: primary
+      start: 9
+      end: 28
+  "tenant = typing.cast(\"cnes_domain.types.TenantId\", raw)":
+    labels:
+    - source: typing.cast("cnes_domain.types.TenantId", raw)
+      style: primary
+      start: 9
+      end: 55

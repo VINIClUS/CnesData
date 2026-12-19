@@ -1,0 +1,27 @@
+id: tenant-id-outside-constructor
+valid:
+  - |
+    def parse_tenant_id(raw: str) -> TenantId:
+        return TenantId(require_key_component(raw))
+  - tenant = parse_tenant_id(raw)
+  - TenantId = NewType("TenantId", str)
+  - |
+    def carrega(tenant_id: TenantId) -> list[TenantId]:
+        return [tenant_id]
+  - texto = cast("str", raw)
+  - erro = TenantIdError("tenant_invalid")
+  - outro = cast("TenantIdLike", raw)
+invalid:
+  - tenant = TenantId("354130")
+  - tenant = types.TenantId(raw)
+  - tenant = cast("TenantId", raw)
+  - tenant = cast('TenantId', raw)
+  - tenant = cast(TenantId, raw)
+  - tenant = typing.cast("cnes_domain.types.TenantId", raw)
+  - |
+    def parse_tenant_ids(raws):
+        return tuple(TenantId(raw) for raw in raws)
+  - |
+    class Fronteira:
+        def tenant(self, raw):
+            return TenantId(raw)

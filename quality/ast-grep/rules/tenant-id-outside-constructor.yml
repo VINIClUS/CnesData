@@ -1,0 +1,31 @@
+id: tenant-id-outside-constructor
+language: python
+severity: warning
+message: TenantId construído fora do smart constructor; na fronteira use `parse_tenant_id(raw)`
+note: |
+  Único construtor: a função `parse_tenant_id` (cnes_domain/types.py), que valida o tenant como
+  componente de chave. Casa `TenantId(...)`, `<módulo>.TenantId(...)` e `cast` para TenantId
+  (nome ou string, qualificado ou não) fora dessa função. Testes constroem TenantId direto e
+  ficam de fora. Campo TenantId preenchido pelo pydantic não passa por aqui: o validador de
+  `ControlPlaneModel` aplica o mesmo critério. A isenção é pelo nome da função, porque regra
+  ast-grep não casa caminho: um `parse_tenant_id` em outro arquivo também ficaria isento.
+rule:
+  all:
+    - any:
+        - pattern: TenantId($$$ARGS)
+        - pattern: $MOD.TenantId($$$ARGS)
+        - pattern: cast($TYPE, $VALUE)
+        - pattern: $MOD.cast($TYPE, $VALUE)
+    - not:
+        inside:
+          kind: function_definition
+          stopBy: end
+          has:
+            field: name
+            regex: ^parse_tenant_id$
+constraints:
+  TYPE:
+    regex: ^[rR]?["']?([A-Za-z_]\w*\.)*TenantId["']?$
+ignores:
+  - "**/tests/**"
+  - "**/conftest.py"

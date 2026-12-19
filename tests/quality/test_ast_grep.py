@@ -18,7 +18,13 @@ _ROOT = Path(__file__).resolve().parents[2]
 _AST_GREP = Path(sys.executable).parent / "ast-grep"
 _RULE_DIR = _ROOT / "quality/ast-grep/rules"
 _TEST_DIR = _ROOT / "quality/ast-grep/rule-tests"
-_RULES = {"no-direct-clock", "logger-fstring", "logger-pii", "tenant-key-outside-helper"}
+_RULES = {
+    "no-direct-clock",
+    "logger-fstring",
+    "logger-pii",
+    "tenant-key-outside-helper",
+    "tenant-id-outside-constructor",
+}
 
 
 def _ast_grep(*args: str, cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -78,6 +84,27 @@ def test_relogio_e_chave_de_tenant_valem_fora_de_testes_e_do_helper(tmp_path: Pa
     assert _scan(tmp_path, files) == [
         "apps/x/src/a.py::no-direct-clock::agora",
         "apps/x/src/chaves.py::tenant-key-outside-helper::particao",
+    ]
+
+
+_SMART = "def parse_tenant_id(raw):\n    return TenantId(raw)\n"
+_DIRETO = "def fronteira(raw):\n    return TenantId(raw)\n"
+
+
+def test_tenant_id_so_nasce_no_smart_constructor_fora_de_testes(tmp_path: Path) -> None:
+    files = {
+        "packages/cnes_domain/src/cnes_domain/types.py": _SMART + _DIRETO,
+        "apps/x/src/a.py": _DIRETO,
+        "scripts/b.py": _DIRETO,
+        "apps/x/tests/test_a.py": _DIRETO,
+        "apps/x/tests/conftest.py": _DIRETO,
+        "tests/test_b.py": _DIRETO,
+    }
+
+    assert _scan(tmp_path, files) == [
+        "apps/x/src/a.py::tenant-id-outside-constructor::fronteira",
+        "packages/cnes_domain/src/cnes_domain/types.py::tenant-id-outside-constructor::fronteira",
+        "scripts/b.py::tenant-id-outside-constructor::fronteira",
     ]
 
 
