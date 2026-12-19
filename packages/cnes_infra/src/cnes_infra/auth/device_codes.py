@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, Literal
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from cnes_domain.types import TenantId
+
 _USER_CODE_ALPHABET = string.ascii_uppercase + string.digits
 _USER_CODE_LEN = 8
 
@@ -32,7 +34,7 @@ class DeviceCodeStatus:
         "authorization_pending", "authorized",
         "expired_token", "denied", "slow_down",
     ]
-    tenant_id: str | None = None
+    tenant_id: TenantId | None = None
     interval: int | None = None
 
 
@@ -43,7 +45,7 @@ class _Entry:
     client_id: str
     scope: str
     expires_at: float
-    tenant_id: str | None = None
+    tenant_id: TenantId | None = None
     consumed: bool = False
     last_polled_at: float | None = None
     current_interval: int = 5
@@ -86,7 +88,7 @@ class DeviceCodeStore:
                 expires_at=expires_at,
             )
 
-    async def redeem_user_code(self, user_code: str, *, tenant_id: str) -> bool:
+    async def redeem_user_code(self, user_code: str, *, tenant_id: TenantId) -> bool:
         async with self._lock:
             device_code = self._by_user.get(user_code)
             if device_code is None:

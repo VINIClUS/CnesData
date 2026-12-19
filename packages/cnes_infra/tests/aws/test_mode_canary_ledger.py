@@ -15,6 +15,7 @@ from moto import mock_aws
 
 from cnes_domain.control_plane.environment_gate import PermitHolder
 from cnes_domain.orchestration.mode_canary import ModeCanaryBinding, SyntheticContextRequired
+from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary import (
     GENESIS_LEDGER_SHA256,
     ModeCanaryContext,
@@ -36,7 +37,7 @@ from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-_TENANT = f"prod-canary-{CANARY_ID}"
+_TENANT = TenantId(f"prod-canary-{CANARY_ID}")
 _RUN = "unit-aaaaaaaaaaaaaaaa"
 _DISPATCH = "0123456789abcdef"
 _HOLDER = PermitHolder(_TENANT, _RUN, _DISPATCH)
@@ -50,7 +51,7 @@ class _Dispatches:
     dispatch_id: str = _DISPATCH
     unit_ids: tuple[str, ...] = _UNITS
 
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> object:
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> object:
         return SimpleNamespace(dispatch_id=self.dispatch_id, unit_ids=self.unit_ids)
 
 
@@ -282,7 +283,7 @@ def test_initialize_control_e_insert_only_com_replay_identico(ledger: _Ledger) -
         with pytest.raises(SyntheticContextRequired, match="reason=control_invalid"):
             initialize_control(ledger.client, _TABLE_NAME, _TENANT, broken)
     with pytest.raises(SyntheticContextRequired, match="reason=tenant_invalid"):
-        initialize_control(ledger.client, _TABLE_NAME, "354130", control)
+        initialize_control(ledger.client, _TABLE_NAME, TenantId("354130"), control)
 
 
 def test_efeitos_do_lancador_consomem_o_contador_do_tipo(ledger: _Ledger) -> None:

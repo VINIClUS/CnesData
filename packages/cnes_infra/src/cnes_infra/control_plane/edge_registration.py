@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
+    from cnes_domain.types import TenantId
     from cnes_infra.billing.settings import BillingSettings
     from cnes_infra.control_plane.dynamodb_codec import Action
 
@@ -51,7 +52,7 @@ class EntitlementFence:
 
 @dataclass(frozen=True, slots=True)
 class NewEdgeAgent:
-    tenant_id: str
+    tenant_id: TenantId
     agent_id: str
     fingerprint: str
     now: datetime
@@ -80,7 +81,7 @@ def _new_agent(command: NewEdgeAgent) -> Agent:
     )
 
 
-def edge_agent(current: Agent | None, tenant_id: str, agent_id: str,
+def edge_agent(current: Agent | None, tenant_id: TenantId, agent_id: str,
                fingerprint: str, now: datetime) -> Agent:
     if current is not None and current.state is AgentState.REVOKED:
         raise Conflict(ErrorCode.AGENT_REVOKED)
@@ -105,7 +106,7 @@ class DynamoEdgeRegistrationMixin:
         def _transact(self, actions: tuple[Action, ...], /) -> None: ...
 
     def register_edge_agent(
-        self, tenant_id: str, agent_id: str, fingerprint: str, now: datetime
+        self, tenant_id: TenantId, agent_id: str, fingerprint: str, now: datetime
     ) -> Agent:
         key = entity_key(tenant_id, "AGENT", agent_id)
         for _ in range(3):
@@ -132,7 +133,7 @@ class DynamoEdgeRegistrationMixin:
             return False
         return True
 
-    def _unmetered_agent_actions(self, tenant_id: str) -> tuple[Action, ...]:
+    def _unmetered_agent_actions(self, tenant_id: TenantId) -> tuple[Action, ...]:
         from cnes_domain.billing.models import CapacityKind
         from cnes_domain.profiles import BillingMode
         from cnes_infra.billing.capacity_counters import (

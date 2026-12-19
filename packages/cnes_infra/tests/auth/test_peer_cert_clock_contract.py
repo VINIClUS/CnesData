@@ -6,6 +6,7 @@ from datetime import timedelta
 import pytest
 from cryptography import x509
 
+from cnes_domain.types import TenantId
 from cnes_infra.auth.ca import CertAuthority
 from cnes_infra.auth.errors import OAuthError
 from cnes_infra.auth.peer_cert import verify_peer_cert
@@ -20,7 +21,9 @@ def certificate_case(
     record_property: Callable[[str, object], None],
 ) -> Callable[[int], None]:
     authority = CertAuthority(root_cert_pem=test_root_ca[0], root_key_pem=test_root_ca[1])
-    pem = authority.issue_cert(csr_pem=test_csr_pem, agent_id="clock-agent", tenant_id="354130")
+    pem = authority.issue_cert(
+        csr_pem=test_csr_pem, agent_id="clock-agent", tenant_id=TenantId("354130")
+    )
     leaf = x509.load_pem_x509_certificate(pem)
     issued_at = leaf.not_valid_before_utc + timedelta(minutes=1)
     verify_peer_cert(leaf, test_root_ca[0], issued_at)

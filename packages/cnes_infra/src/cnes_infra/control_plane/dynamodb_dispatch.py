@@ -34,6 +34,7 @@ if TYPE_CHECKING:
         FinishRunDispatch,
         ReserveRunDispatch,
     )
+    from cnes_domain.types import TenantId
 
 
 class DynamoDBDispatch(DynamoDBHost):
@@ -247,18 +248,18 @@ class DynamoDBDispatch(DynamoDBHost):
         self._transact((put_action(self._table_name, self._dispatch_item(updated), payload(item)),))
         return updated
 
-    def _required_dispatch(self, tenant_id: str, run_id: str) -> tuple[Item, RunDispatch]:
+    def _required_dispatch(self, tenant_id: TenantId, run_id: str) -> tuple[Item, RunDispatch]:
         item = self._get_item(dispatch_key(tenant_id, run_id))
         if item is None:
             raise NotFound(ErrorCode.DISPATCH_MISSING)
         return item, decode_model(item, RunDispatch)
 
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         """Lê a geração persistida, inclusive depois da liquidação."""
         item = self._get_item(dispatch_key(tenant_id, run_id))
         return decode_model(item, RunDispatch) if item is not None else None
 
-    def get_active_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_active_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         """Retorna o dispatch ativo do run."""
         item = self._get_item(dispatch_key(tenant_id, run_id))
         if item is None:

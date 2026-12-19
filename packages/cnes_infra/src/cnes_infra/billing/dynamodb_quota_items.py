@@ -21,6 +21,7 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.control_plane.entities import IdempotencyRecord, OutboxEvent
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
+from cnes_domain.types import TenantId, parse_tenant_id
 from cnes_infra.billing.dynamodb_items import (
     IDEMPOTENCY_ENTITY,
     canonical_json,
@@ -131,11 +132,11 @@ def _due_attributes(expires_at: datetime, account_id: str, reservation_id: str) 
     return {"gsi1pk": _text(QUOTA_RESERVATION_DUE_PARTITION), "gsi1sk": _text(sort_key)}
 
 
-def _tenant_of(item: Item, entity: str) -> str:
-    tenant = item.get("tenant_id", {}).get("S")
-    if not isinstance(tenant, str) or not tenant:
-        raise corrupt_item(entity)
-    return tenant
+def _tenant_of(item: Item, entity: str) -> TenantId:
+    try:
+        return parse_tenant_id(item.get("tenant_id", {}).get("S", ""))
+    except ValueError as error:
+        raise corrupt_item(entity) from error
 
 
 def _quota_reservation(data: dict[str, Any]) -> QuotaReservation:
@@ -157,7 +158,7 @@ def reservation_item_key(reservation: QuotaReservation) -> Key:
     )
 
 
-def encode_reservation(reservation: QuotaReservation, tenant_id: str) -> Item:
+def encode_reservation(reservation: QuotaReservation, tenant_id: TenantId) -> Item:
     """Codifica a reserva com localizador e índice de vencimento enquanto reservada."""
     account, reservation_id = reservation.billing_account_id, reservation.reservation_id
     item = _base_item(RESERVATION_ENTITY, reservation_item_key(reservation), reservation)
@@ -170,7 +171,7 @@ def encode_reservation(reservation: QuotaReservation, tenant_id: str) -> Item:
     return item
 
 
-def decode_reservation(item: Item) -> tuple[QuotaReservation, str]:
+def decode_reservation(item: Item) -> tuple[QuotaReservation, TenantId]:
     """Decodifica a reserva e o tenant, validando entidade e chave."""
     reservation = _decode_payload(item, RESERVATION_ENTITY, _quota_reservation)
     _require_key(item, reservation_item_key(reservation), RESERVATION_ENTITY)
@@ -188,7 +189,7 @@ def _capacity_reservation(data: dict[str, Any]) -> CapacityReservation:
     return CapacityReservation(**values)
 
 
-def encode_capacity_reservation(reservation: CapacityReservation, tenant_id: str) -> Item:
+def encode_capacity_reservation(reservation: CapacityReservation, tenant_id: TenantId) -> Item:
     """Codifica a reserva de capacidade com índice de vencimento enquanto reservada."""
     account, reservation_id = reservation.billing_account_id, reservation.reservation_id
     key = capacity_reservation_key(account, reservation_id)
@@ -200,7 +201,7 @@ def encode_capacity_reservation(reservation: CapacityReservation, tenant_id: str
     return item
 
 
-def decode_capacity_reservation(item: Item) -> tuple[CapacityReservation, str]:
+def decode_capacity_reservation(item: Item) -> tuple[CapacityReservation, TenantId]:
     """Decodifica a reserva de capacidade e o tenant, validando entidade e chave."""
     reservation = _decode_payload(item, CAPACITY_RESERVATION_ENTITY, _capacity_reservation)
     key = capacity_reservation_key(reservation.billing_account_id, reservation.reservation_id)
@@ -368,7 +369,7 @@ def usage_counter(item: Item | None, attribute: str) -> int:
 
 
 def quota_event(
-    event_type: str, tenant_id: str, payload: Mapping[str, str | int], created_at: datetime
+    event_type: str, tenant_id: TenantId, payload: Mapping[str, str | int], created_at: datetime
 ) -> OutboxEvent:
     """Cria o evento de outbox determinístico da mutação de quota."""
     account_id = str(payload["billing_account_id"])
@@ -386,7 +387,7 @@ def quota_event(
 
 @dataclass(frozen=True, slots=True)
 class ReplayQuery:
-    identity: tuple[str, str, str]
+    identity: tuple[TenantId, str, str]
     request_hash: str
     now: datetime
 

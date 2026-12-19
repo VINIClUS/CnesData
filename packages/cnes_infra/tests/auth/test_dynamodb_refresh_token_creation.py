@@ -14,6 +14,7 @@ from cnes_domain.refresh_tokens import (
     RefreshTokenInvalid,
     RefreshTokenUnavailable,
 )
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
     CANARY,
     DIGEST,
@@ -200,7 +201,7 @@ def test_entrada_invalida_precede_fabrica_e_sdk(dynamodb_case: tuple[Any, Any]) 
         return TOKEN
 
     with pytest.raises(RefreshTokenInvalid):
-        fresh_store(boundary, secret).create(token_input(tenant_id="Bad"))
+        fresh_store(boundary, secret).create(token_input(tenant_id=TenantId("Bad")))
     assert calls == 0
     assert requests_for(boundary, "transact_write_items") == []
 

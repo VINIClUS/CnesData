@@ -8,9 +8,10 @@ from cnes_domain.control_plane.queries import (
     RawManifestChainQuery,
     WaitingRunsForDependencyQuery,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.raw_query_compat import DeprecatedRawQueryMixin
 
-_IDENTITY = RawIdentity("354130", "CNES", "ST", "2026-07")
+_IDENTITY = RawIdentity(TenantId("354130"), "CNES", "ST", "2026-07")
 _VALUES = ("354130", "CNES", "ST", "2026-07")
 _FIELDS = ("tenant_id", "source_type", "file_subtype", "competencia")
 _METHODS = (

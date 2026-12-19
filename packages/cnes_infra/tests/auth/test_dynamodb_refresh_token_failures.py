@@ -14,6 +14,7 @@ from cnes_domain.refresh_tokens import (
     RefreshTokenInvalid,
     RefreshTokenUnavailable,
 )
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
     AGENT,
     CANARY,
@@ -144,7 +145,7 @@ def test_import_classifica_digest_e_limite_de_storage(
 @pytest.mark.parametrize(
     ("token", "context"),
     [
-        (TOKEN, RefreshTokenContext("Bad", NOW)),
+        (TOKEN, RefreshTokenContext(TenantId("Bad"), NOW)),
         (TOKEN, RefreshTokenContext(TENANT, NOW.replace(tzinfo=None))),
     ],
 )

@@ -13,6 +13,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from cnes_domain.auth.certificates import CertificateKey, CertificateRecord
 from cnes_domain.control_plane.entities import Membership, Tenant
 from cnes_domain.refresh_tokens import RefreshTokenContext, RefreshTokenInput
+from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_certificates import DynamoDBCertificateRegister
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
@@ -24,7 +25,7 @@ from packages.cnes_infra.tests.billing.revocation_support import create_named_ta
 pytestmark = pytest.mark.dynamodb_local
 
 ENDPOINT = os.getenv("DYNAMODB_ENDPOINT_URL", "http://127.0.0.1:18000")
-TENANT = "354130"
+TENANT = TenantId("354130")
 AGENT = "22222222-2222-4222-8222-222222222222"
 USER = "user-1"
 NOW = datetime(2026, 12, 6, 12, tzinfo=UTC)

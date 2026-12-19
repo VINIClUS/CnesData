@@ -14,6 +14,7 @@ from cnes_domain.orchestration.mode_canary import (
     ModeCanaryRecord,
     is_canonical_mode_canary_tenant,
 )
+from cnes_domain.types import TenantId, parse_tenant_id
 from cnes_infra.aws.mode_canary_frames import (
     ATTEMPTS,
     CONTROL_ENTITY,
@@ -66,7 +67,7 @@ def start_effect_id(
 class DispatchReader(Protocol):
     """Leitura forte do dispatch nativo reservado para o run."""
 
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> Any:
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> Any:
         raise NotImplementedError
 
 
@@ -84,7 +85,7 @@ def _cancelled(error: ClientError) -> bool:
 
 
 class _Store:
-    def __init__(self, client: Any, table_name: str, tenant_id: str) -> None:
+    def __init__(self, client: Any, table_name: str, tenant_id: TenantId) -> None:
         self.client = client
         self.table = table_name
         self.pk = tenant_partition(tenant_id)
@@ -119,7 +120,7 @@ class _Store:
         return cast("dict[str, Any]", put(self.table, item, SWAP, {":old": {"S": old}})["Put"])
 
 
-def initialize_control(client: Any, table_name: str, tenant_id: str, control: dict[str, Any]):
+def initialize_control(client: Any, table_name: str, tenant_id: TenantId, control: dict[str, Any]):
     """Grava o control ACTIVE inicial, insert-only; replay só com bytes idênticos.
 
     Raises: SyntheticContextRequired: Tenant, control inválido ou divergente do gravado.
@@ -150,7 +151,7 @@ def require_seeded_control(
 
     Raises: SyntheticContextRequired: control_missing, control_mismatch ou control_sealed.
     """
-    store = _Store(client, table_name, f"{TENANT_PREFIX}{record.canary_id}")
+    store = _Store(client, table_name, parse_tenant_id(f"{TENANT_PREFIX}{record.canary_id}"))
     return require_control(store.payload(control_key(record.owner_sha256)), record)
 
 

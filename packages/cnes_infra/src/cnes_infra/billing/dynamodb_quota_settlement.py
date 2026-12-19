@@ -14,6 +14,7 @@ from cnes_domain.billing.errors import (
 )
 from cnes_domain.billing.models import QuotaReservation, ReservationStatus
 from cnes_domain.billing.ports import ClockPort
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import (
     UNAVAILABLE_CODE,
     get_item,
@@ -78,7 +79,7 @@ def _usage_deltas(reservation: QuotaReservation, change: ReservationTransition) 
 
 
 def _event(
-    reservation: QuotaReservation, tenant_id: str, change: ReservationTransition
+    reservation: QuotaReservation, tenant_id: TenantId, change: ReservationTransition
 ) -> Item:
     data: dict[str, str | int] = {
         "billing_account_id": reservation.billing_account_id,

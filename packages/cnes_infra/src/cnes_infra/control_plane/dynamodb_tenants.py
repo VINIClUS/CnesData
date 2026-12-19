@@ -22,6 +22,7 @@ from cnes_domain.billing.models import (
 from cnes_domain.billing.policy import EntitlementPolicy, require_allowed
 from cnes_domain.control_plane.entities import Membership, Tenant
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId, parse_tenant_id
 from cnes_infra.control_plane.billed_tenant import (
     TENANT_SCOPE,
     billed_tenant_digest,
@@ -174,7 +175,7 @@ class DynamoBilledTenantMixin:
             return live
         return None
 
-    def _raise_if_memberships(self, tenant_id: str) -> None:
+    def _raise_if_memberships(self, tenant_id: TenantId) -> None:
         from botocore.exceptions import BotoCoreError, ClientError
 
         from cnes_infra.billing.dynamodb_items import UNAVAILABLE_CODE
@@ -199,7 +200,7 @@ class DynamoBilledTenantMixin:
         from cnes_infra.billing.dynamodb_items import get_item
         from cnes_infra.billing.keys import tenant_entity_key
 
-        key = tenant_entity_key(record.resource_id)
+        key = tenant_entity_key(parse_tenant_id(record.resource_id))
         item = get_item(self._client, self._table_name, key, True)
         if item is None:
             raise RetryableBillingError("billing_idempotency_incomplete")

@@ -23,6 +23,7 @@ from cnes_domain.control_plane.enums import (
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.control_plane.transitions import transition_run_unit
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import get_item, transact
 from cnes_infra.billing.dynamodb_quota_items import (
     decode_run_billing_state,
@@ -73,7 +74,7 @@ def required_item(client: Any, table: str, key: Key, code: str) -> Item:
     return item
 
 
-def load_context(client: Any, table: str, tenant_id: str, run_id: str) -> RunContext:
+def load_context(client: Any, table: str, tenant_id: TenantId, run_id: str) -> RunContext:
     """Lê fortemente o companion e o Run (itens brutos e decodificados)."""
     companion = required_item(
         client, table, run_billing_key(tenant_id, run_id), "run_billing_state_missing"

@@ -15,6 +15,7 @@ from cnes_domain.orchestration.mode_canary import (
     SyntheticContextRequired,
     SyntheticEffectTicket,
 )
+from cnes_domain.types import parse_tenant_id
 from cnes_infra.control_plane.dynamodb_keys import run_partition, tenant_partition
 
 if TYPE_CHECKING:
@@ -177,7 +178,7 @@ def record_item(record: ModeCanaryRecord, text: str) -> dict[str, Any]:
         raise refuse("record_invalid") from error
     if parsed != record:
         raise refuse("record_mismatch")
-    pk = tenant_partition(f"{TENANT_PREFIX}{record.canary_id}")
+    pk = tenant_partition(parse_tenant_id(f"{TENANT_PREFIX}{record.canary_id}"))
     item = _item(pk, record_key(record.owner_sha256, record.phase), RECORD_ENTITY, text)
     return {name: {"S": value} for name, value in item.items()}
 
@@ -304,7 +305,7 @@ def _transaction(table: str, state: LedgerState, effect: Effect,
     binding = effect.binding_item
     if binding is not None:
         sort_key = f"PROD_CANARY#{binding['dispatch_id']}"
-        pk = run_partition(binding["tenant_id"], binding["run_id"])
+        pk = run_partition(parse_tenant_id(binding["tenant_id"]), binding["run_id"])
         items.append(put(table, _item(pk, sort_key, BINDING_ENTITY, canonical_text(binding)),
                          INSERT_ONLY, None))
     return items

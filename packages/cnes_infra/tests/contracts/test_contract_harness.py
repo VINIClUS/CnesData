@@ -18,6 +18,7 @@ from cnes_domain.control_plane.enums import (
 from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.control_plane.transitions import transition_run, transition_run_unit
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.contracts.clock import MutableClock, _HarnessState
 from packages.cnes_infra.tests.contracts.control_plane_contract import (
     ControlPlaneCase,
@@ -41,7 +42,7 @@ class FakeControlPlane(HarnessRawQueries, _HarnessState):
         raise NotImplementedError
     def release_reservation(self, command: Any) -> Any:
         raise NotImplementedError
-    def get_run_billing_state(self, tenant_id: str, run_id: str) -> Any:
+    def get_run_billing_state(self, tenant_id: TenantId, run_id: str) -> Any:
         raise NotImplementedError
     def bind_run_execution(self, command: Any) -> Any:
         raise NotImplementedError
@@ -51,7 +52,10 @@ class FakeControlPlane(HarnessRawQueries, _HarnessState):
         raise NotImplementedError
     def create_billed_tenant(self, command: Any) -> Any:
         raise NotImplementedError
-    def list_claimable_jobs(self, tenant_id: str, agent_id: str, limit: int) -> tuple[Any, ...]:
+
+    def list_claimable_jobs(
+        self, tenant_id: TenantId, agent_id: str, limit: int
+    ) -> tuple[Any, ...]:
         agent = self.get_agent(tenant_id, agent_id)
         if agent is None or agent.state is AgentState.REVOKED:
             return ()
@@ -320,7 +324,7 @@ class FakeControlPlane(HarnessRawQueries, _HarnessState):
             and unit.lease_until > now
             for unit in self.units.values()
         )
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         return self.dispatches.get((tenant_id, run_id))
     def claim_run_dispatch_start(self, command: Any) -> RunDispatch | None:
         key = (command.tenant_id, command.run_id)

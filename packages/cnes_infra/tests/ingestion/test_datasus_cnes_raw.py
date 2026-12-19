@@ -76,8 +76,8 @@ def _port(store: _Store) -> ObjectStorePort:
     return cast("ObjectStorePort", store)
 
 
-def _request(**updates: str) -> DatasusCnesRequest:
-    values = {
+def _request(**updates: Any) -> DatasusCnesRequest:
+    values: dict[str, Any] = {
         "tenant_id": "354130",
         "competencia": "2026-01",
         "file_subtype": "CNES_VINCULO",

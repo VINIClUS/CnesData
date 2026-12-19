@@ -18,6 +18,7 @@ from cnes_domain.control_plane.queries import (
     RawResyncStateQuery,
     WaitingRunsForDependencyQuery,
 )
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.contracts.clock import (
     _NOW,
     _TENANT,
@@ -103,7 +104,7 @@ def _accept_full_and_delta(adapter: Any, clock: MutableClock, identity: RawIdent
         RawManifestByIdQuery(_TENANT, full.manifest_id)
     ) == full
     assert adapter.query_raw_manifest_by_id(
-        RawManifestByIdQuery("other", full.manifest_id)
+        RawManifestByIdQuery(TenantId("other"), full.manifest_id)
     ) is None
     chain = adapter.query_agent_raw_manifest_chain(
         AgentRawManifestChainQuery(identity, "agent-a", 31)

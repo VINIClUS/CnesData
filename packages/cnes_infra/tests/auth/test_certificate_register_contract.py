@@ -14,6 +14,7 @@ from cnes_domain.auth.certificates import (
     CertificateRecord,
     CertificateRegisterPort,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_certificates import DynamoDBCertificateRegister
 
 _NOW = datetime(2026, 10, 26, 12, tzinfo=UTC)
@@ -100,7 +101,7 @@ def test_identidade_e_fingerprint_incorretos_nao_autorizam(
 ) -> None:
     register.record(_certificate())
     for wrong_key in (
-        _key(tenant_id="tenant-b"),
+        _key(tenant_id=TenantId("tenant-b")),
         _key(agent_id="agent-b"),
         _key(serial="serial-unknown"),
     ):
@@ -150,7 +151,7 @@ def test_revogacao_de_chave_ausente_ou_outro_agente_nao_muda_registro(
 ) -> None:
     original = _certificate()
     register.record(original)
-    assert register.revoke(_key(tenant_id="tenant-b"), _NOW) is False
+    assert register.revoke(_key(tenant_id=TenantId("tenant-b")), _NOW) is False
     assert register.revoke(_key(agent_id="agent-b"), _NOW) is False
     assert register.revoke(_key(serial="serial-unknown"), _NOW) is False
     assert register.get(_key()) == original
@@ -169,19 +170,21 @@ def test_serial_ocupado_rejeita_replay_e_outro_agente(register: CertificateRegis
 
 def test_mesmo_serial_pode_existir_em_tenants_distintos(register: CertificateRegisterPort) -> None:
     first = _certificate()
-    second = _certificate(tenant_id="tenant-b")
+    second = _certificate(tenant_id=TenantId("tenant-b"))
     register.record(first)
     register.record(second)
     assert register.get(_key()) == first
-    assert register.get(_key(tenant_id="tenant-b")) == second
+    assert register.get(_key(tenant_id=TenantId("tenant-b"))) == second
 
 
 def test_revogar_serial_em_tenant_nao_revoga_mesmo_agente_e_serial_no_vizinho(
     register: CertificateRegisterPort,
 ) -> None:
     first = _certificate()
-    second = _certificate(tenant_id="tenant-b", certificate_fingerprint_sha256=_OTHER_FINGERPRINT)
-    other_key = _key(tenant_id="tenant-b")
+    second = _certificate(
+        tenant_id=TenantId("tenant-b"), certificate_fingerprint_sha256=_OTHER_FINGERPRINT
+    )
+    other_key = _key(tenant_id=TenantId("tenant-b"))
     register.record(first)
     register.record(second)
 

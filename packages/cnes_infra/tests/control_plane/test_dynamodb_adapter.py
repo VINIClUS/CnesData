@@ -27,6 +27,7 @@ from cnes_domain.control_plane.enums import (
 )
 from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost, NotFound
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_claims import DynamoDBClaims
@@ -898,7 +899,7 @@ def test_validador_rejeita_lease_corrompido_sem_prazo() -> None:
         DynamoDBClaims._validate_unit_fence(unit, command, _NOW)
 
 
-def _membership(tenant_id: str = _TENANT, user_id: str = "user-1") -> Membership:
+def _membership(tenant_id: TenantId = _TENANT, user_id: str = "user-1") -> Membership:
     return Membership(tenant_id=tenant_id, user_id=user_id, role="gestor", created_at=_NOW)
 
 
@@ -913,12 +914,12 @@ def test_put_membership_grava_projecao_gsi1(ctx: _DynamoContext) -> None:
 
 def test_candidatos_refletem_membership_gravada_e_revogada(ctx: _DynamoContext) -> None:
     adapter, _ = ctx
-    adapter.put_membership(_membership("tenant-a"))
-    adapter.put_membership(_membership("tenant-b"))
-    adapter.put_membership(_membership("tenant-c", user_id="user-2"))
+    adapter.put_membership(_membership(TenantId("tenant-a")))
+    adapter.put_membership(_membership(TenantId("tenant-b")))
+    adapter.put_membership(_membership(TenantId("tenant-c"), user_id="user-2"))
     candidates = DynamoDBMembershipCandidates(adapter._client, _TABLE_NAME)
     assert set(candidates.list_candidates("user-1")) == {"tenant-a", "tenant-b"}
-    key = entity_key("tenant-a", "MEMBERSHIP", "user-1")
+    key = entity_key(TenantId("tenant-a"), "MEMBERSHIP", "user-1")
     adapter._client.delete_item(TableName=_TABLE_NAME, Key=item_key(*key))
     assert candidates.list_candidates("user-1") == ("tenant-b",)
 

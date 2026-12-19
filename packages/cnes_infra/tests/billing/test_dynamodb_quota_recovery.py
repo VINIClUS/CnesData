@@ -18,6 +18,7 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.control_plane.entities import Run
 from cnes_domain.control_plane.enums import RunState
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
 from cnes_infra.billing.dynamodb_quota_items import (
     decode_capacity_reservation,
@@ -183,7 +184,7 @@ def _seed_capacity(env: QuotaEnv, reservation: CapacityReservation) -> None:
 def _proof_key(reservation: CapacityReservation) -> tuple[str, str]:
     if reservation.kind is CapacityKind.TENANT:
         scope = TENANT_CAPACITY_SCOPE
-        return idempotency_key(reservation.resource_id, scope, reservation.reservation_id)
+        return idempotency_key(TenantId(reservation.resource_id), scope, reservation.reservation_id)
     return idempotency_key(TENANT, EDGE_AGENT_SCOPE, reservation.reservation_id)
 
 

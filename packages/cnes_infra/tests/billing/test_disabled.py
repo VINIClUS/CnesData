@@ -29,6 +29,7 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.billing.ports import EntitlementProjectionPort, QuotaReservationPort
 from cnes_domain.control_plane.entities import RunDependency
+from cnes_domain.types import TenantId
 from cnes_infra.billing import disabled
 from cnes_infra.billing.disabled import (
     DisabledEntitlementProjection,
@@ -45,7 +46,7 @@ _HASH = "a" * 64
 def _run_request() -> CreateRunRequest:
     return CreateRunRequest(
         billing_account_id="local",
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         run_id="run-1",
         competencia="2026-08",
         dataset_name="cnes",
@@ -60,7 +61,7 @@ def _run_request() -> CreateRunRequest:
 def _capacity_command(kind: CapacityKind = CapacityKind.AGENT) -> CapacityReservationCommand:
     return CapacityReservationCommand(
         billing_account_id="local",
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         resource_id="agent#1",
         kind=kind,
         idempotency_key="cap-1",
@@ -140,7 +141,7 @@ def test_reserva_de_run_usa_concorrencia_do_deployment_sem_reserva() -> None:
 
 
 def test_reserva_analytics_nao_cria_reserva() -> None:
-    request = AnalyticsRequest("local", "354130", "q-1", "req-1", _HASH, 2048)
+    request = AnalyticsRequest("local", TenantId("354130"), "q-1", "req-1", _HASH, 2048)
     command = ReserveAnalyticsCommand(request, disabled_snapshot("local", _NOW), "r-1", _MAX)
     authorization = DisabledQuotaReservations(MutableClock(_NOW).now).reserve_analytics(command)
     assert authorization.budget_reservation_id is None

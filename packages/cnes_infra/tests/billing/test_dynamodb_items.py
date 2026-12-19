@@ -15,6 +15,7 @@ from moto import mock_aws
 from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
 from cnes_domain.billing.validation import FrozenMapping
 from cnes_domain.control_plane.entities import IdempotencyRecord
+from cnes_domain.types import TenantId
 from cnes_infra.billing import dynamodb_items as items
 from cnes_infra.billing.keys import (
     BILLING_AUDIT_TENANT_ID,
@@ -166,25 +167,25 @@ def test_linha_da_lista_rejeita_id_do_payload_divergente() -> None:
 
 def test_link_faz_roundtrip() -> None:
     link = make_link()
-    assert items.decode_link(items.encode_link(link), "ba_01", "tenant-a") == link
+    assert items.decode_link(items.encode_link(link), "ba_01", TenantId("tenant-a")) == link
 
 
 def test_decode_link_rejeita_tenant_solicitado_divergente() -> None:
-    item = items.encode_link(make_link(tenant_id="tenant-a"))
+    item = items.encode_link(make_link(tenant_id=TenantId("tenant-a")))
     with pytest.raises(PermanentBillingError) as error:
-        items.decode_link(item, "ba_01", "tenant-b")
+        items.decode_link(item, "ba_01", TenantId("tenant-b"))
     _assert_corrupt(error, items.ACCOUNT_TENANT_ENTITY)
 
 
 def test_tenant_account_faz_roundtrip() -> None:
     item = items.encode_tenant_account(make_link())
-    assert items.decode_tenant_account(item, "tenant-a") == "ba_01"
+    assert items.decode_tenant_account(item, TenantId("tenant-a")) == "ba_01"
 
 
 def test_decode_tenant_account_rejeita_tenant_divergente() -> None:
-    item = items.encode_tenant_account(make_link(tenant_id="tenant-a"))
+    item = items.encode_tenant_account(make_link(tenant_id=TenantId("tenant-a")))
     with pytest.raises(PermanentBillingError) as error:
-        items.decode_tenant_account(item, "tenant-b")
+        items.decode_tenant_account(item, TenantId("tenant-b"))
     _assert_corrupt(error, items.TENANT_ACCOUNT_ENTITY)
 
 
@@ -245,12 +246,12 @@ def _decoders() -> list[tuple[str, dict[str, Any], Any]]:
         (
             items.ACCOUNT_TENANT_ENTITY,
             items.encode_link(make_link()),
-            lambda item: items.decode_link(item, "ba_01", "tenant-a"),
+            lambda item: items.decode_link(item, "ba_01", TenantId("tenant-a")),
         ),
         (
             items.TENANT_ACCOUNT_ENTITY,
             items.encode_tenant_account(make_link()),
-            lambda item: items.decode_tenant_account(item, "tenant-a"),
+            lambda item: items.decode_tenant_account(item, TenantId("tenant-a")),
         ),
         (
             items.CUSTOMER_MAP_ENTITY,
@@ -362,7 +363,7 @@ def test_outbox_item_equivale_ao_encoder_do_control_plane() -> None:
 
 def test_idempotency_item_equivale_ao_encoder_do_control_plane() -> None:
     record = IdempotencyRecord(
-        tenant_id="tenant-a",
+        tenant_id=TenantId("tenant-a"),
         scope="create",
         key="k1",
         request_hash=HASH,

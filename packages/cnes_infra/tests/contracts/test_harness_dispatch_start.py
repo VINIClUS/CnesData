@@ -13,6 +13,7 @@ from cnes_domain.control_plane.dispatch_start import DispatchStartClaim, StartAd
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.ports.environment_gate import UnitAdmission
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.contracts.clock import MutableClock
 from packages.cnes_infra.tests.contracts.test_contract_harness import _NOW, FakeControlPlane
 
@@ -22,7 +23,7 @@ def reserved():
     fake = FakeControlPlane(MutableClock(_NOW))
     dispatch = fake.reserve_run_dispatch(
         ReserveRunDispatch(
-            tenant_id="tenant",
+            tenant_id=TenantId("tenant"),
             run_id="run",
             wave_id="a" * 16,
             unit_ids=("unit",),
@@ -38,7 +39,7 @@ def reserved():
         request_sha256="a" * 64,
     )
     command = ClaimRunDispatchStart(
-        tenant_id="tenant",
+        tenant_id=TenantId("tenant"),
         run_id="run",
         dispatch_id=dispatch.dispatch_id,
         claim=claim,
@@ -46,7 +47,7 @@ def reserved():
         lease_seconds=60,
     )
     cancel = CancelReservedRunDispatch(
-        tenant_id="tenant",
+        tenant_id=TenantId("tenant"),
         run_id="run",
         dispatch_id=dispatch.dispatch_id,
         claim=claim,

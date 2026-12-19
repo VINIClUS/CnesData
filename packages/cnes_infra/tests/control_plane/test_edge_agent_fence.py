@@ -11,6 +11,7 @@ from cnes_domain.billing.commands import ReleaseCapacityCommand
 from cnes_domain.billing.errors import EntitlementDenied, RetryableBillingError
 from cnes_domain.billing.models import CapacityKind, ReservationStatus, SubscriptionStatus
 from cnes_domain.control_plane.errors import Conflict
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.dynamodb_keys import entity_key, idempotency_key, item_key
 from cnes_infra.control_plane.edge_registration import (
     EDGE_AGENT_SCOPE,
@@ -27,7 +28,7 @@ from packages.cnes_infra.tests.billing.quota_support import (
     seed_snapshot,
 )
 
-TENANT = "354130"
+TENANT = TenantId("354130")
 AGENT = "agent-1"
 VERSION = make_quota_snapshot().entitlement_version
 

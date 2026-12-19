@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from cnes_domain.refresh_tokens import RefreshTokenInvalid
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
     EXPIRES,
     ISSUED,
@@ -134,7 +135,7 @@ def test_duas_importacoes_distintas_tem_tokens_e_pares_completos(
         token_record(token_sha256=1),
         token_record(agent_id="bad"),
         token_record(agent_id=1),
-        token_record(tenant_id="Bad"),
+        token_record(tenant_id=TenantId("Bad")),
         token_record(tenant_id=1),
         token_record(machine_fingerprint=""),
         token_record(machine_fingerprint=1),

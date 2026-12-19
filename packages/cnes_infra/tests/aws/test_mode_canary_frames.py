@@ -15,6 +15,7 @@ from cnes_domain.orchestration.mode_canary import (
     ModeCanaryRecord,
     SyntheticContextRequired,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary_frames import (
     CEILINGS,
     COUNTERS,
@@ -42,7 +43,7 @@ from packages.cnes_domain.tests.orchestration.test_mode_canary_records import (
 )
 
 _TABLE = "cnesdata-prod-control-plane"
-_TENANT = f"prod-canary-{CANARY_ID}"
+_TENANT = TenantId(f"prod-canary-{CANARY_ID}")
 _OWNER = "a" * 64
 _RUN = "unit-aaaaaaaaaaaaaaaa"
 _HOLDER = PermitHolder(_TENANT, _RUN, "0123456789abcdef")
@@ -198,7 +199,7 @@ def test_control_valido_volta_parseado() -> None:
 
 
 @pytest.mark.parametrize("holder", [
-    PermitHolder("prod-canary-" + "f" * 32, _RUN, "0123456789abcdef"),
+    PermitHolder(TenantId("prod-canary-" + "f" * 32), _RUN, "0123456789abcdef"),
     PermitHolder(_TENANT, "unit-bbbbbbbbbbbbbbbb", "0123456789abcdef"),
 ])
 def test_dispatch_de_holder_fora_do_binding_recusa_run_not_bound(holder: PermitHolder) -> None:

@@ -27,6 +27,7 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.billing.ports import ClockPort
 from cnes_domain.control_plane.entities import IdempotencyRecord
+from cnes_domain.types import TenantId
 from cnes_infra.billing.capacity_counters import empty_capacity_seed, seed_capacity_actions
 from cnes_infra.billing.dynamodb_catalog_checkout import DynamoPendingCheckoutMixin
 from cnes_infra.billing.dynamodb_catalog_plans import DynamoPlanCatalogMixin
@@ -79,7 +80,7 @@ MAX_PAGE_LIMIT = 100
 type _Prior = tuple[Item | None, IdempotencyRecord | None]
 
 
-def _tenant_check(table: str, tenant_id: str) -> Action:
+def _tenant_check(table: str, tenant_id: TenantId) -> Action:
     return {
         "ConditionCheck": {
             "TableName": table,
@@ -175,7 +176,7 @@ class DynamoBillingCatalog(
         return BillingAccountPage(attached, _cursor_of(response.get("LastEvaluatedKey")))
 
     def get_tenant_link(
-        self, billing_account_id: str, tenant_id: str, consistency: ReadConsistency
+        self, billing_account_id: str, tenant_id: TenantId, consistency: ReadConsistency
     ) -> BillingAccountTenantLink | None:
         """Lê o link por chave base; só consistência forte é leitura forte."""
         key = account_tenant_key(billing_account_id, tenant_id)
@@ -249,7 +250,7 @@ class DynamoBillingCatalog(
     def _outbox(self, event: BillingAuditEvent) -> Action:
         return put_new(self._table, outbox_item(audit_outbox_event(event)))
 
-    def _prior(self, tenant_id: str, scope: str, key: str, digest: str) -> _Prior:
+    def _prior(self, tenant_id: TenantId, scope: str, key: str, digest: str) -> _Prior:
         item = get_item(self._client, self._table, idempotency_key(tenant_id, scope, key), True)
         if item is None:
             return None, None
@@ -265,7 +266,7 @@ class DynamoBillingCatalog(
         return put_action(self._table, idempotency_item(record), expected)
 
     def _record(
-        self, tenant_id: str, scope: str, command: Any, account_id: str
+        self, tenant_id: TenantId, scope: str, command: Any, account_id: str
     ) -> IdempotencyRecord:
         now = self._clock()
         return IdempotencyRecord(
@@ -327,7 +328,7 @@ class DynamoBillingCatalog(
             raise PermanentBillingError("capacity_exists")
         raise RetryableBillingError("billing_transaction_conflict")
 
-    def _raise_tenant_failure(self, tenant_id: str) -> None:
+    def _raise_tenant_failure(self, tenant_id: TenantId) -> None:
         if self._exists(tenant_account_key(tenant_id)):
             raise BillingTenantConflict(f"tenant_id={tenant_id}")
         if not self._exists(tenant_entity_key(tenant_id)):

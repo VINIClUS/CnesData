@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     from cnes_domain.billing.revocation import RevocableRunPage, RevokeRunCommand
     from cnes_domain.control_plane.commands import ClaimRunUnit
     from cnes_domain.control_plane.entities import IdempotencyRecord, Run, RunUnit
+    from cnes_domain.types import TenantId
     from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
     from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 
@@ -167,7 +168,7 @@ class DynamoBillingMixin(DynamoBillingFencesMixin):
             put_new(table, outbox_item(records.event)),
         )
 
-    def _replayed_run(self, stored: Item, identity: tuple[str, str, str]) -> Run:
+    def _replayed_run(self, stored: Item, identity: tuple[TenantId, str, str]) -> Run:
         from cnes_infra.billing.dynamodb_items import decode_idempotency_record
 
         record = decode_idempotency_record(stored, identity)
@@ -176,14 +177,14 @@ class DynamoBillingMixin(DynamoBillingFencesMixin):
             raise PermanentBillingError("run_missing_after_replay")
         return run
 
-    def _billing_item(self, tenant_id: str, run_id: str) -> Item | None:
+    def _billing_item(self, tenant_id: TenantId, run_id: str) -> Item | None:
         from cnes_infra.billing.dynamodb_items import get_item
         from cnes_infra.billing.keys import run_billing_key
 
         key = run_billing_key(tenant_id, run_id)
         return get_item(self._client, self._table_name, key, True)
 
-    def get_run_billing_state(self, tenant_id: str, run_id: str) -> RunBillingState | None:
+    def get_run_billing_state(self, tenant_id: TenantId, run_id: str) -> RunBillingState | None:
         """Lê o companion de billing do run."""
         from cnes_infra.billing.dynamodb_quota_items import decode_run_billing_state
 

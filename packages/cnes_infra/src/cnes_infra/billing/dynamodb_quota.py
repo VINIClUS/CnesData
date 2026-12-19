@@ -28,6 +28,7 @@ from cnes_domain.billing.models import (
 from cnes_domain.billing.ports import ClockPort
 from cnes_domain.control_plane.entities import IdempotencyRecord, Run
 from cnes_domain.control_plane.enums import RunState
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import (
     decode_snapshot,
     get_item,
@@ -175,7 +176,7 @@ def _run_plan(command: ReserveRunCommand, now: datetime, expired: Item | None) -
 
 
 def idempotency_record(
-    identity: tuple[str, str, str], request_hash: str, resource_id: str, now: datetime
+    identity: tuple[TenantId, str, str], request_hash: str, resource_id: str, now: datetime
 ) -> IdempotencyRecord:
     """Monta o registro de idempotência concluído."""
     return IdempotencyRecord(
@@ -191,7 +192,7 @@ def idempotency_record(
 
 
 def _reserved_outbox(
-    reservation: QuotaReservation, tenant_id: str, extra: dict[str, str | int], now: datetime
+    reservation: QuotaReservation, tenant_id: TenantId, extra: dict[str, str | int], now: datetime
 ) -> Item:
     payload = {
         "billing_account_id": reservation.billing_account_id,

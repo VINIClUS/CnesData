@@ -18,6 +18,7 @@ from cnes_domain.refresh_tokens import (
     RefreshTokenInvalid,
     RefreshTokenUnavailable,
 )
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
     CANARY,
     DIGEST,
@@ -170,7 +171,7 @@ def test_grafias_utc_z_e_espaco_sao_lidas_sem_reescrever(
 def test_isola_tenant_e_segredo_sem_scan(
     dynamodb_case: tuple[Any, Any],
     token: str,
-    tenant: str,
+    tenant: TenantId,
 ) -> None:
     boundary, _ = dynamodb_case
     _seed_pair(boundary)
@@ -333,7 +334,7 @@ def test_resposta_de_leitura_malformada_nao_e_ausencia(dynamodb_case: tuple[Any,
 def test_contexto_invalido_precede_sdk(
     dynamodb_case: tuple[Any, Any],
     token: str,
-    tenant: str,
+    tenant: TenantId,
 ) -> None:
     boundary, _ = dynamodb_case
     with pytest.raises(RefreshTokenInvalid):

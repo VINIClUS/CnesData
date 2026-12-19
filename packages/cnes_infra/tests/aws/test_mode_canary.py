@@ -20,6 +20,7 @@ from cnes_domain.orchestration.mode_canary import (
     SyntheticContextRequired,
 )
 from cnes_domain.ports.processing import StartRunExecution
+from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary import ModeCanaryContext, canonical_text
 from cnes_infra.aws.runtime import build_dispatch_admission
 from cnes_infra.aws.settings import AwsRuntimeConfigurationError, AwsRuntimeSettings
@@ -45,7 +46,7 @@ from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-_TENANT = f"prod-canary-{CANARY_ID}"
+_TENANT = TenantId(f"prod-canary-{CANARY_ID}")
 _RUN = "unit-aaaaaaaaaaaaaaaa"
 _HOLDER = PermitHolder(_TENANT, _RUN, "0123456789abcdef")
 _NOW = datetime(2026, 11, 12, 12, 10, tzinfo=UTC)
@@ -109,7 +110,7 @@ def test_binding_for_devolve_o_promotion_id_do_record_ativo(env: _Env) -> None:
 
 def test_record_valido_nao_autoriza_scheduler_normal(env: _Env) -> None:
     env.put()
-    other = PermitHolder("354130", "run-a", "0123456789abcdef")
+    other = PermitHolder(TenantId("354130"), "run-a", "0123456789abcdef")
 
     with pytest.raises(SyntheticContextRequired):
         env.context().binding_for(other, _NOW)

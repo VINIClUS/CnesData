@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+from typing import TYPE_CHECKING
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -14,6 +15,9 @@ from cnes_infra.auth.cert_extensions import (
     TENANT_ID_OID,
     encode_extension_value,
 )
+
+if TYPE_CHECKING:
+    from cnes_domain.types import TenantId
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +37,7 @@ class CertAuthority:
         *,
         csr_pem: bytes,
         agent_id: str,
-        tenant_id: str,
+        tenant_id: TenantId,
         ttl_days: int = 90,
     ) -> bytes:
         try:

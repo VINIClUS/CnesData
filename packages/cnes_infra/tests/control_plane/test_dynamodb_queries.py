@@ -18,6 +18,7 @@ from cnes_domain.control_plane.queries import (
     WaitingRunsForDependencyQuery,
 )
 from cnes_domain.ports.control_plane import ControlPlanePort, TypedRawQueryPort
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import item_key, run_entity_key
 from packages.cnes_infra.tests.contracts.clock import (
@@ -42,7 +43,7 @@ from packages.cnes_infra.tests.control_plane.test_dynamodb_stale_gsi import OneI
 if TYPE_CHECKING:
     from types import FrameType
 
-_IDENTITY = RawIdentity("354130", "CNES", "ST", "2026-07")
+_IDENTITY = RawIdentity(TenantId("354130"), "CNES", "ST", "2026-07")
 _VALUES = ("354130", "CNES", "ST", "2026-07")
 _FIELDS = ("tenant_id", "source_type", "file_subtype", "competencia")
 _METHODS = (
@@ -138,7 +139,7 @@ def test_consultas_preservam_ordem_isolamento_e_persistencia(adapter):
     chain = reopened.query_raw_manifest_chain(RawManifestChainQuery(_IDENTITY))
     assert tuple(ref.manifest_id for ref in chain) == ("manifest-agent-a-base-agent-a",)
     for legacy, typed in _METHODS:
-        foreign = RawIdentity("other", "CNES", "ST", "2026-07")
+        foreign = RawIdentity(TenantId("other"), "CNES", "ST", "2026-07")
         query = type(_query(legacy))(foreign, "agent-a") if legacy == _METHODS[0][0] else (
             type(_query(legacy))(foreign)
         )
@@ -177,7 +178,7 @@ def test_rele_candidato_obsoleto_e_pagina_ate_encontrar_run_valido(adapter, upda
     adapter.put_run(stale)
     adapter._client.update_item(
         TableName=_TABLE_NAME,
-        Key=item_key(*run_entity_key("354130", "obsolete")),
+        Key=item_key(*run_entity_key(TenantId("354130"), "obsolete")),
         UpdateExpression="SET payload = :payload",
         ExpressionAttributeValues={
             ":payload": {"S": stale.model_copy(update=updates).model_dump_json()}
@@ -232,7 +233,7 @@ def test_latest_succeeded_ignora_omissao_do_gsi_e_historico(ctx: _DynamoContext)
     assert tuple(ref.manifest_id for ref in chain) == (records[-1].manifest_id,)
 
 
-_SYNTHETIC = "prod-canary-0123456789abcdef0123456789abcdef"
+_SYNTHETIC = TenantId("prod-canary-0123456789abcdef0123456789abcdef")
 
 
 def _synthetic_runs(adapter: DynamoDBControlPlane, tenants: tuple[str, ...]) -> None:

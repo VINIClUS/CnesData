@@ -24,6 +24,7 @@ from cnes_domain.billing.models import (
     SubscriptionStatus,
 )
 from cnes_domain.control_plane.entities import IdempotencyRecord, Tenant
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import (
     decode_idempotency_record,
     decode_tenant_account,
@@ -379,8 +380,8 @@ def test_stripe_sem_enforce_grava_links_sem_reserva(stripe_off_env: Env) -> None
 
 def test_tenant_reservado_validado_pela_funcao_compartilhada() -> None:
     with pytest.raises(PermanentBillingError, match="tenant_id_reserved"):
-        require_creatable_tenant_id("_qualquer")
-    require_creatable_tenant_id("354130")
+        require_creatable_tenant_id(TenantId("_qualquer"))
+    require_creatable_tenant_id(TenantId("354130"))
 
 
 def test_evento_de_tenant_criado_e_deterministico() -> None:

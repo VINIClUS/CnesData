@@ -14,19 +14,21 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from cnes_domain.types import TenantId
+
 
 @dataclass(frozen=True)
 class AccessToken:
     token: str
     agent_id: str
-    tenant_id: str
+    tenant_id: TenantId
 
 
 @dataclass
 class _Entry:
     token: str
     agent_id: str
-    tenant_id: str
+    tenant_id: TenantId
     expires_at: float
     consumed: bool = False
 
@@ -39,7 +41,7 @@ class AccessTokenStore:
         self._by_token: dict[str, _Entry] = {}
         self._now: Callable[[], float] = now or time.monotonic
 
-    async def issue(self, *, tenant_id: str, ttl_seconds: int = 300) -> str:
+    async def issue(self, *, tenant_id: TenantId, ttl_seconds: int = 300) -> str:
         async with self._lock:
             token = secrets.token_urlsafe(32)
             agent_id = secrets.token_hex(16)

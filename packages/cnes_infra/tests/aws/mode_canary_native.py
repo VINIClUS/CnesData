@@ -36,6 +36,7 @@ if TYPE_CHECKING:
 
     from cnes_domain.control_plane.entities import RunDispatch
     from cnes_domain.control_plane.environment_gate import PermitHolder
+    from cnes_domain.types import TenantId
 
 MACHINE = "arn:aws:states:us-east-2:111122223333:stateMachine:cnesdata-prod"
 STEPS = ("reserve", "admit", "claim", "bind", "confirm")
@@ -96,7 +97,7 @@ class _AbsentProbe:
 class NativeCase:
     """Run do unit, relógio único do estágio, lease e promoção do canário."""
 
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     now: datetime
     lease_seconds: int

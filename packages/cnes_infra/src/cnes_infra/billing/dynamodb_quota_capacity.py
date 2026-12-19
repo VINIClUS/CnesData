@@ -22,6 +22,7 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.billing.ports import ClockPort
 from cnes_domain.control_plane.entities import IdempotencyRecord
+from cnes_domain.types import TenantId
 from cnes_infra.billing.capacity_counters import CAPACITY_NOT_SEEDED, log_not_seeded
 from cnes_infra.billing.dynamodb_items import (
     decode_snapshot,
@@ -110,7 +111,7 @@ def _exceeded(command: CapacityReservationCommand) -> QuotaExceeded:
     return QuotaExceeded(f"reason=max_{command.kind.value}s_exceeded limit={command.limit}")
 
 
-def _identity(command: CapacityReservationCommand) -> tuple[str, str, str]:
+def _identity(command: CapacityReservationCommand) -> tuple[TenantId, str, str]:
     return command.tenant_id, CAPACITY_SCOPE, command.idempotency_key
 
 

@@ -78,6 +78,7 @@ if TYPE_CHECKING:
         PutRunUnits,
         TransitionRun,
     )
+    from cnes_domain.types import TenantId
 
 _NONTERMINAL_UNITS = {RunUnitState.PENDING, RunUnitState.LEASED, RunUnitState.FAILED_RETRYABLE}
 
@@ -178,7 +179,7 @@ class DynamoDBControlPlane(
             unit_key(unit.tenant_id, unit.run_id, unit.unit_id),
             attributes,
         )
-    def get_tenant(self, tenant_id: str) -> Tenant | None:
+    def get_tenant(self, tenant_id: TenantId) -> Tenant | None:
         """Retorna o tenant solicitado."""
         return self._get_model(entity_key(tenant_id, "TENANT", tenant_id), Tenant)
     def put_tenant(self, tenant: Tenant) -> None:
@@ -186,13 +187,13 @@ class DynamoDBControlPlane(
         self._put_direct(
             encode_model(tenant, "TENANT", entity_key(tenant.tenant_id, "TENANT", tenant.tenant_id))
         )
-    def get_membership(self, tenant_id: str, user_id: str) -> Membership | None:
+    def get_membership(self, tenant_id: TenantId, user_id: str) -> Membership | None:
         """Retorna a associação solicitada."""
         return self._get_model(membership_key(tenant_id, user_id), Membership)
     def put_membership(self, membership: Membership) -> None:
         """Persiste uma associação."""
         self._put_direct(membership_item(membership))
-    def get_agent(self, tenant_id: str, agent_id: str) -> Agent | None:
+    def get_agent(self, tenant_id: TenantId, agent_id: str) -> Agent | None:
         """Retorna o agente solicitado."""
         return self._get_model(entity_key(tenant_id, "AGENT", agent_id), Agent)
     def put_agent(self, agent: Agent) -> None:
@@ -224,7 +225,7 @@ class DynamoDBControlPlane(
             self._require_event_replay(job.tenant_id, event)
             return winner
         return job
-    def get_job(self, tenant_id: str, job_id: str) -> Job | None:
+    def get_job(self, tenant_id: TenantId, job_id: str) -> Job | None:
         """Retorna o job solicitado."""
         return self._get_model(entity_key(tenant_id, "JOB", job_id), Job)
     def _latest_job_action(
@@ -271,7 +272,10 @@ class DynamoDBControlPlane(
             "Key": {"pk": {"S": key[0]}, "sk": {"S": key[1]}},
             "ConditionExpression": f"attribute_{existence}(pk)",
         }},)
-    def list_claimable_jobs(self, tenant_id: str, agent_id: str, limit: int) -> tuple[Job, ...]:
+
+    def list_claimable_jobs(
+        self, tenant_id: TenantId, agent_id: str, limit: int
+    ) -> tuple[Job, ...]:
         """Lista jobs elegíveis para claim."""
         agent = self.get_agent(tenant_id, agent_id)
         if agent is None or agent.state is not AgentState.ACTIVE:
@@ -312,7 +316,7 @@ class DynamoDBControlPlane(
         child_key = dependency_marker_key(run.tenant_id, run.run_id, "")
         expected = self._run_item(run), child_key, children
         return aggregate_replay(self._client, self._table_name, expected)
-    def get_run(self, tenant_id: str, run_id: str) -> Run | None:
+    def get_run(self, tenant_id: TenantId, run_id: str) -> Run | None:
         """Retorna o run solicitado."""
         return self._get_model(run_entity_key(tenant_id, run_id), Run)
     def list_recoverable_runs(self, now: datetime, limit: int = 100) -> tuple[Run, ...]:
@@ -369,7 +373,7 @@ class DynamoDBControlPlane(
         )
         self._transact(actions)
         return units
-    def list_run_units(self, tenant_id: str, run_id: str) -> tuple[RunUnit, ...]:
+    def list_run_units(self, tenant_id: TenantId, run_id: str) -> tuple[RunUnit, ...]:
         """Lista as unidades do run."""
         partition = run_partition(tenant_id, run_id)
         items = query_partition(self._client, self._table_name, partition, "UNIT#")
@@ -457,7 +461,7 @@ class DynamoDBControlPlane(
         if existing != request:
             raise Conflict(ErrorCode.ACCESS_REQUEST_CONFLICT)
         self._require_event_replay(request.tenant_id, event)
-    def get_access_request(self, tenant_id: str, request_id: str) -> AccessRequest | None:
+    def get_access_request(self, tenant_id: TenantId, request_id: str) -> AccessRequest | None:
         """Retorna a solicitação de acesso."""
         return self._get_model(entity_key(tenant_id, "ACCESS", request_id), AccessRequest)
     def decide_access_request(self, request: AccessRequest, event: OutboxEvent) -> AccessRequest:

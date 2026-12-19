@@ -19,6 +19,7 @@ from cnes_domain.billing.models import (
     SubscriptionStatus,
 )
 from cnes_domain.control_plane.entities import Tenant
+from cnes_domain.types import TenantId
 from cnes_infra.billing.keys import tenant_entity_key
 from cnes_infra.control_plane.dynamodb_codec import encode_model
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
@@ -98,7 +99,9 @@ def make_account(account_id: str = "ba_01", **changes: Any) -> BillingAccount:
     return replace(account, **changes)
 
 
-def make_link(account_id: str = "ba_01", tenant_id: str = "tenant-a") -> BillingAccountTenantLink:
+def make_link(
+    account_id: str = "ba_01", tenant_id: TenantId = TenantId("tenant-a")
+) -> BillingAccountTenantLink:
     return BillingAccountTenantLink(
         billing_account_id=account_id,
         tenant_id=tenant_id,
@@ -109,7 +112,7 @@ def make_link(account_id: str = "ba_01", tenant_id: str = "tenant-a") -> Billing
 
 
 def make_create_command(
-    account_id: str = "ba_01", tenant_id: str = "tenant-a", key: str = "create-01"
+    account_id: str = "ba_01", tenant_id: TenantId = TenantId("tenant-a"), key: str = "create-01"
 ) -> CreateBillingAccountCommand:
     return CreateBillingAccountCommand(
         account=make_account(account_id),
@@ -132,7 +135,7 @@ def make_plan(plan_version_id: str = "plan_v1", max_agents: int = 5, **changes: 
     return replace(plan, **changes)
 
 
-def put_tenant(client: Any, tenant_id: str) -> None:
+def put_tenant(client: Any, tenant_id: TenantId) -> None:
     tenant = Tenant(tenant_id=tenant_id, municipality_name="Presidente Epitacio", created_at=NOW)
     item = encode_model(tenant, "TENANT", tenant_entity_key(tenant_id))
     client.put_item(TableName=TABLE_NAME, Item=item)
