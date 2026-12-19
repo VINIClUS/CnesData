@@ -1,14 +1,20 @@
 FROM python:3.13-slim AS builder
 RUN pip install --no-cache-dir --only-binary :all: uv==0.9.26
 WORKDIR /app
-COPY pyproject.toml pyproject.toml
+COPY pyproject.toml uv.lock ./
 COPY packages/ packages/
+COPY apps/billing_worker/pyproject.toml apps/billing_worker/pyproject.toml
+COPY apps/central_api/pyproject.toml apps/central_api/pyproject.toml
 COPY apps/data_processor/ apps/data_processor/
+# --no-config: uv pip would read the root override-dependencies as an unhashed requirement.
+RUN uv export --locked --no-dev --no-emit-workspace --package data-processor \
+        --format requirements-txt --quiet --output-file /tmp/requirements.txt && \
+    uv pip install --system --no-config --require-hashes -r /tmp/requirements.txt
 RUN uv build --wheel --out-dir /wheels packages/cnes_contracts && \
     uv build --wheel --out-dir /wheels packages/cnes_domain && \
     uv build --wheel --out-dir /wheels packages/cnes_infra && \
     uv build --wheel --out-dir /wheels apps/data_processor && \
-    uv pip install --system /wheels/*.whl
+    uv pip install --system --no-deps /wheels/*.whl
 
 FROM python:3.13-slim
 RUN groupadd -r app && useradd -r -g app app
