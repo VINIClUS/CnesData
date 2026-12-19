@@ -21,7 +21,8 @@ _ratchet_base_files() {
     printf 'ratchet_base_fetch_failed tool=%s base=%s\n' "$tool" "$base" >&2
     return 2
   fi
-  git show "${base}:quality/baselines/${tool}.json" >"$out_baseline" 2>/dev/null || : >"$out_baseline"
+  git show "${base}:quality/baselines/${tool}.json" >"$out_baseline" 2>/dev/null ||
+    : >"$out_baseline"
   git show "${base}:quality/accepted-regressions.txt" >"$out_accepted" 2>/dev/null ||
     : >"$out_accepted"
 }
