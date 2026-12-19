@@ -37,6 +37,17 @@ rule:
                   inside:
                     stopBy: end
                     kind: argument_list
+              - not:
+                  any:
+                    - inside:
+                        kind: call
+                        field: function
+                    - inside:
+                        kind: attribute
+                        field: attribute
+                        inside:
+                          kind: call
+                          field: function
     - kind: aliased_import
       has:
         field: name

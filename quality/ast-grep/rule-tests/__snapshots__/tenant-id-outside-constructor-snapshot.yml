@@ -6,6 +6,18 @@ snapshots:
       style: primary
       start: 8
       end: 16
+  chave = "raw/" + TenantId(raw):
+    labels:
+    - source: TenantId
+      style: primary
+      start: 17
+      end: 25
+  chave = TenantId(raw) | outro:
+    labels:
+    - source: TenantId
+      style: primary
+      start: 8
+      end: 16
   "class Fronteira:\n    def tenant(self, raw):\n        return TenantId(raw)\n":
     labels:
     - source: TenantId
@@ -120,3 +132,15 @@ snapshots:
       style: primary
       start: 19
       end: 27
+  "valor = cache[TenantId(raw)]":
+    labels:
+    - source: TenantId
+      style: primary
+      start: 14
+      end: 22
+  "valor = cache[types.TenantId(raw)]":
+    labels:
+    - source: TenantId
+      style: primary
+      start: 20
+      end: 28
