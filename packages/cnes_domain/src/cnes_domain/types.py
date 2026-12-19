@@ -2,7 +2,12 @@
 
 from typing import NewType, cast
 
-from cnes_domain.validators import validate_cns, validate_cpf
+from cnes_domain.validators import (
+    require_competencia,
+    require_key_component,
+    validate_cns,
+    validate_cpf,
+)
 
 TenantId = NewType("TenantId", str)
 Competencia = NewType("Competencia", str)
@@ -21,8 +26,6 @@ def parse_tenant_id(raw: str) -> TenantId:
     Raises:
         ValueError: `blank_value` ou `invalid_key_component`.
     """
-    from cnes_domain.control_plane.entities import require_key_component
-
     return TenantId(require_key_component(raw))
 
 
@@ -32,8 +35,6 @@ def parse_competencia(raw: str) -> Competencia:
     Raises:
         ValueError: `invalid_competencia`.
     """
-    from cnes_domain.control_plane.entities import require_competencia
-
     return Competencia(require_competencia(raw))
 
 

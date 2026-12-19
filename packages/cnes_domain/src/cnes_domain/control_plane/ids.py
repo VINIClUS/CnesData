@@ -4,13 +4,9 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import cast
 
-from cnes_domain.control_plane.entities import (
-    require_competencia,
-    require_key_component,
-    require_non_blank,
-)
 from cnes_domain.control_plane.enums import RunStage
 from cnes_domain.types import TenantId
+from cnes_domain.validators import require_competencia, require_key_component, require_non_blank
 
 _SEPARATOR = "\x1f"
 

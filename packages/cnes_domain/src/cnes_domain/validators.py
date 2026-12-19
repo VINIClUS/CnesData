@@ -1,7 +1,8 @@
-"""Domain validators for CPF/CNS/competencia."""
+"""Leaf domain validators: CPF, CNS, competencia and key components."""
 
 from __future__ import annotations
 
+import re
 from typing import cast
 
 
@@ -17,6 +18,7 @@ class InvalidCompetenciaError(ValueError):
     pass
 
 
+_COMPETENCIA = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 _CPF_SEQUENTIAL_INVALID = frozenset(
     {
         "00000000000",
@@ -54,3 +56,22 @@ def validate_competencia(c: int) -> None:
         or (c % 100) not in range(1, 13)
     ):
         raise InvalidCompetenciaError(f"competencia_invalid value={c}")
+
+
+def require_non_blank(value: object) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("blank_value")
+    return value
+
+
+def require_key_component(value: str) -> str:
+    require_non_blank(value)
+    if value in {".", ".."} or any(char in value for char in "#/\\"):
+        raise ValueError("invalid_key_component")
+    return value
+
+
+def require_competencia(value: object) -> str:
+    if not isinstance(value, str) or not _COMPETENCIA.fullmatch(value):
+        raise ValueError("invalid_competencia")
+    return value

@@ -6,6 +6,7 @@ import boto3
 import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
+from pydantic import ValidationError
 
 from cnes_domain.control_plane.commands import (
     BeginIdempotency,
@@ -293,9 +294,9 @@ def test_colisao_global_de_evento_rejeita_segundo_tenant_sem_mutacao(ctx: _Dynam
     assert adapter.get_outbox_event("fresh-other") is None
 
 
-def test_chaves_compostas_isolam_componentes_com_delimitador(ctx: _DynamoContext) -> None:
+def test_chaves_compostas_isolam_run_com_delimitador(ctx: _DynamoContext) -> None:
     _, _, adapter = ctx
-    identities = ((TenantId("a"), "b#RUN#c"), (TenantId("a#RUN#b"), "c"))
+    identities = ((TenantId("a"), "b#RUN#c"), (TenantId("a"), "b"))
     expected = []
     for tenant_id, run_id in identities:
         run = _run(run_id).model_copy(update={"tenant_id": tenant_id})
@@ -328,6 +329,19 @@ def test_chaves_compostas_isolam_componentes_com_delimitador(ctx: _DynamoContext
         if "gsi5pk" in item
     }
     assert len(partitions) == 2
+
+
+def test_tenant_com_delimitador_e_recusado_antes_da_chave_composta() -> None:
+    with pytest.raises(ValidationError, match="invalid_key_component"):
+        PutRunUnits.model_validate({
+            "tenant_id": "a#RUN#b", "run_id": "c", "expected_run_state": RunState.PROCESSING,
+            "units": (_unit("shared"),),
+        })
+    with pytest.raises(ValidationError, match="invalid_key_component"):
+        ReserveRunDispatch.model_validate({
+            "tenant_id": "a#RUN#b", "run_id": "c", "wave_id": "a" * 16, "unit_ids": ("shared",),
+            "now": _NOW, "lease_seconds": 30,
+        })
 
 
 def test_claim_cas_perdedor_nao_desfaz_vencedor_persistido(ctx: _DynamoContext) -> None:
