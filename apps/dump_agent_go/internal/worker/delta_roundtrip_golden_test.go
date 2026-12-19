@@ -22,6 +22,8 @@ var updateDeltaGolden = flag.Bool("update-delta-golden", false,
 
 var deltaGoldenDir = filepath.Join("..", "..", "..", "..", "tests", "fixtures", "delta_roundtrip")
 
+const deltaGoldenUpdate = "rode go test ./internal/worker -update-delta-golden"
+
 type deltaScenario struct {
 	name   string
 	s0, s1 []delta.Row
@@ -93,9 +95,9 @@ func TestDeltaRoundtripGoldenCrossLanguage(t *testing.T) {
 					continue
 				}
 				golden, err := os.ReadFile(path)
-				require.NoError(t, err, "rode go test ./internal/worker -update-delta-golden")
+				require.NoError(t, err, deltaGoldenUpdate)
 				require.Equal(t, readRawOperations(t, golden), readRawOperations(t, payload),
-					"%s/%s divergiu do golden", scenario.name, name)
+					"%s/%s divergiu do golden; %s", scenario.name, name, deltaGoldenUpdate)
 			}
 		})
 	}
