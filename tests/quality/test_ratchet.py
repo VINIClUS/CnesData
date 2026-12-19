@@ -275,7 +275,7 @@ def test_crescimento_contra_a_base_falha_mesmo_com_baseline_do_pr_atualizada(
 def test_crescimento_aceito_com_motivo_no_arquivo_versionado_passa(tmp_path: Path) -> None:
     _run(tmp_path, "init", f"{_KEY_A}\n{_KEY_B}\n")
     base = _base(tmp_path, {_KEY_A: 1})
-    accepted = _accepted(tmp_path, f"# comentario\ndemo {_KEY_B} rename de legado sem mudanca\n")
+    accepted = _accepted(tmp_path, f"# comentario\ndemo {_KEY_B} 1 rename de legado sem mudanca\n")
 
     rc = _run(
         tmp_path,
@@ -294,11 +294,11 @@ def test_crescimento_aceito_com_motivo_no_arquivo_versionado_passa(tmp_path: Pat
 def test_aceite_de_outra_ferramenta_ou_sem_motivo_nao_vale(tmp_path: Path) -> None:
     _run(tmp_path, "init", f"{_KEY_A}\n{_KEY_B}\n")
     base = _base(tmp_path, {_KEY_A: 1})
-    outra = _accepted(tmp_path, f"outra {_KEY_B} motivo\n")
+    outra = _accepted(tmp_path, f"outra {_KEY_B} 1 motivo\n")
     args = ("--base-baseline", str(base), "--accepted")
 
     assert _run(tmp_path, "check", f"{_KEY_A}\n{_KEY_B}\n", "violations", *args, str(outra)) == 1
-    sem_motivo = _accepted(tmp_path, f"demo {_KEY_B}\n")
+    sem_motivo = _accepted(tmp_path, f"demo {_KEY_B} 1\n")
     assert (
         _run(tmp_path, "check", f"{_KEY_A}\n{_KEY_B}\n", "violations", *args, str(sem_motivo)) == 2
     )
@@ -356,3 +356,45 @@ def test_score_que_cai_contra_a_base_falha(tmp_path: Path) -> None:
     )
 
     assert rc == 1
+
+
+def _check_com_aceite(tmp_path: Path, current: str, accepted: str, base_accepted: str) -> int:
+    base = _base(tmp_path, {_KEY_A: 1})
+    novo = _write(tmp_path / "accepted.txt", accepted)
+    antigo = _write(tmp_path / "base-accepted.txt", base_accepted)
+    return _run(
+        tmp_path,
+        "check",
+        current,
+        "violations",
+        "--base-baseline",
+        str(base),
+        "--accepted",
+        str(novo),
+        "--base-accepted",
+        str(antigo),
+    )
+
+
+def test_aceite_herdado_da_base_nao_libera_crescimento_novo(tmp_path: Path) -> None:
+    _run(tmp_path, "init", f"{_KEY_A}\n{_KEY_B}\n")
+    linha = f"demo {_KEY_B} 1 rename antigo\n"
+
+    assert _check_com_aceite(tmp_path, f"{_KEY_A}\n{_KEY_B}\n", linha, linha) == 1
+
+
+def test_aceite_adicionado_no_pr_libera_ate_a_contagem_declarada(tmp_path: Path) -> None:
+    _run(tmp_path, "init", f"{_KEY_A}\n{_KEY_B}\n{_KEY_B}\n")
+    current = f"{_KEY_A}\n{_KEY_B}\n{_KEY_B}\n"
+
+    assert _check_com_aceite(tmp_path, current, f"demo {_KEY_B} 1 motivo\n", "") == 1
+    assert _check_com_aceite(tmp_path, current, f"demo {_KEY_B} 2 motivo\n", "") == 0
+
+
+@pytest.mark.parametrize("count", ["0", "-1", "x", "1.5"])
+def test_rejeita_contagem_invalida_no_aceite(tmp_path: Path, count: str) -> None:
+    _run(tmp_path, "init", f"{_KEY_A}\n{_KEY_B}\n")
+
+    rc = _check_com_aceite(tmp_path, f"{_KEY_A}\n{_KEY_B}\n", f"demo {_KEY_B} {count} m\n", "")
+
+    assert rc == 2

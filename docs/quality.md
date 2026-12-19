@@ -62,14 +62,17 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 
 ### Crescimento em PR
 
-Em pull request (`GITHUB_BASE_REF` definido), o `check` também compara o estado atual com a
-baseline da branch base. Editar o JSON da baseline à mão não basta para crescer: cada chave nova
-ou maior precisa de uma linha `<tool> <chave> <motivo>` em `quality/accepted-regressions.txt`,
-que fica visível no diff do PR. Em push e localmente, só vale a baseline do próprio checkout.
+Em pull request, o `check` também compara o estado atual com a baseline da base do PR, que é o
+primeiro pai do merge ref testado, e não a ponta atual da branch. Editar o JSON da baseline à
+mão não basta para crescer. Cada chave nova ou maior precisa de uma linha
+`<tool> <chave> <contagem> <motivo>` **adicionada pelo próprio PR** em
+`quality/accepted-regressions.txt`; linhas herdadas da base não valem. A contagem é o máximo
+aceito para a chave. Em push e localmente, só vale a baseline do próprio checkout.
 
 ### Execução
 
-- Cada check roda sob `timeout` (`QUALITY_CHECK_TIMEOUT`, padrão 600 s); estouro dá rc=124.
+- Cada check roda sob `timeout` (`QUALITY_CHECK_TIMEOUT`, padrão 600 s; 2400 s no nightly);
+  estouro dá rc=124.
 - O nightly de ordem aleatória registra `random_order_seed=<n>`; reproduza com
   `RANDOM_ORDER_SEED=<n> bash scripts/quality/nightly.d/50-random-order.sh`.
 

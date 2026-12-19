@@ -43,6 +43,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --all-packages
       - name: Run heavy quality checks
+        env:
+          QUALITY_CHECK_TIMEOUT: "2400"
         run: bash scripts/quality/run_checks.sh scripts/quality/nightly.d
       - name: Flag violation
         if: failure() && github.event_name == 'pull_request'

@@ -1,41 +1,58 @@
 # shellcheck shell=bash
 # Shared helpers for quality checks; source this file, do not execute it.
 
-# Writes the base branch baseline for <tool> to <out>; empty output when unavailable.
-# Only active on pull requests (GITHUB_BASE_REF set), so a PR cannot grow its own baseline.
-_ratchet_base_baseline() {
-  local tool="$1" out="$2"
-  : >"$out"
+# Writes the base branch baseline of <tool> and the base accepted-regressions file.
+# On pull requests (GITHUB_BASE_REF set) the base is the first parent of the merge ref that
+# actions/checkout fetched, so re-runs and a moving base branch do not change the comparison.
+# Outside pull requests both outputs stay empty. Returns 2 when the base cannot be resolved.
+_ratchet_base_files() {
+  local tool="$1" out_baseline="$2" out_accepted="$3" parents base
+  : >"$out_baseline"
+  : >"$out_accepted"
   [ -n "${GITHUB_BASE_REF:-}" ] || return 0
-  if ! git fetch --quiet --no-tags --depth=1 origin "$GITHUB_BASE_REF" 2>/dev/null; then
-    printf 'ratchet_base_fetch_failed tool=%s base=%s\n' "$tool" "$GITHUB_BASE_REF" >&2
-    return 1
+  parents="$(git cat-file -p HEAD | sed -n 's/^parent //p')"
+  if [ "$(printf '%s\n' "$parents" | grep -c .)" -ne 2 ]; then
+    printf 'ratchet_base_not_merge_ref tool=%s head=%s\n' "$tool" "$(git rev-parse HEAD)" >&2
+    return 2
   fi
-  git show "FETCH_HEAD:quality/baselines/${tool}.json" >"$out" 2>/dev/null || : >"$out"
+  base="$(printf '%s\n' "$parents" | head -n 1)"
+  if ! git cat-file -e "${base}^{commit}" 2>/dev/null &&
+    ! git fetch --quiet --no-tags --depth=1 origin "$base" 2>/dev/null; then
+    printf 'ratchet_base_fetch_failed tool=%s base=%s\n' "$tool" "$base" >&2
+    return 2
+  fi
+  git show "${base}:quality/baselines/${tool}.json" >"$out_baseline" 2>/dev/null || : >"$out_baseline"
+  git show "${base}:quality/accepted-regressions.txt" >"$out_accepted" 2>/dev/null ||
+    : >"$out_accepted"
 }
 
 # ratchet_run <violations|scores> <tool> <current-state-file> [extra ratchet args]
 # Mode from RATCHET_MODE=check|update|init; RATCHET_ACCEPT_REGRESSION=1 lets update grow.
-# On pull requests, check also compares against the base branch baseline; growth there needs
-# an entry in quality/accepted-regressions.txt.
+# On pull requests, check also compares against the base baseline; growth there needs a line
+# added by the PR to quality/accepted-regressions.txt.
 ratchet_run() {
   local kind="$1" tool="$2" current="$3"
   shift 3
   local -a extra=("$@")
-  local mode="${RATCHET_MODE:-check}" base rc=0
+  local mode="${RATCHET_MODE:-check}" base base_accepted rc=0
   if [ "${RATCHET_ACCEPT_REGRESSION:-0}" = "1" ]; then
     extra+=(--accept-regression)
   fi
   base="$(mktemp)"
+  base_accepted="$(mktemp)"
   if [ "$mode" = "check" ]; then
-    _ratchet_base_baseline "$tool" "$base" || { rm -f "$base"; return 2; }
+    if ! _ratchet_base_files "$tool" "$base" "$base_accepted"; then
+      rm -f "$base" "$base_accepted"
+      return 2
+    fi
     if [ -s "$base" ]; then
-      extra+=(--base-baseline "$base" --accepted quality/accepted-regressions.txt)
+      extra+=(--base-baseline "$base" --accepted quality/accepted-regressions.txt
+        --base-accepted "$base_accepted")
     fi
   fi
   uv run --no-build python scripts/quality/ratchet.py "$mode" \
     --kind "$kind" --tool "$tool" --current "$current" \
     --update-command "RATCHET_MODE=update bash $0" "${extra[@]}" || rc=$?
-  rm -f "$base"
+  rm -f "$base" "$base_accepted"
   return "$rc"
 }

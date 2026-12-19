@@ -28,13 +28,14 @@ _EXIT_OK = 0
 _EXIT_FAILED = 1
 _EXIT_CONFIG = 2
 _SCORE_DIGITS = 2
-_ACCEPTED_FIELDS = 3
+_ACCEPTED_FIELDS = 4
 _FIX_REGRESSION = (
     "corrija as violações novas; crescer a baseline exige RATCHET_ACCEPT_REGRESSION=1 "
     "e justificativa no PR"
 )
 _FIX_BASE_REGRESSION = (
-    "corrija a violação ou registre '<tool> <chave> <motivo>' em quality/accepted-regressions.txt"
+    "corrija a violação ou adicione '<tool> <chave> <contagem> <motivo>' em "
+    "quality/accepted-regressions.txt neste PR"
 )
 
 
@@ -62,6 +63,7 @@ class Options:
     update_command: str
     base_baseline: Path | None = None
     accepted: Path | None = None
+    base_accepted: Path | None = None
 
 
 def _validate_key(key: str) -> None:
@@ -202,23 +204,35 @@ def _report(options: Options, findings: Sequence[Finding]) -> None:
     )
 
 
-def load_accepted(path: Path | None, tool: str) -> set[str]:
-    """Args: arquivo '<tool> <chave> <motivo>' por linha ('#' comenta) e a ferramenta.
-    Returns: chaves aceitas para a ferramenta.
-    Raises: RatchetError em linha sem motivo.
-    """
+def _accepted_line(raw: str, path: Path) -> tuple[str, str, int] | None:
+    line = raw.strip()
+    if not line or line.startswith("#"):
+        return None
+    fields = line.split(maxsplit=_ACCEPTED_FIELDS - 1)
+    if len(fields) < _ACCEPTED_FIELDS or not fields[2].isdigit() or int(fields[2]) < 1:
+        raise RatchetError(
+            f"accepted_invalid path={path} line={raw!r} expected='<tool> <key> <count> <reason>'"
+        )
+    return fields[0], fields[1], int(fields[2])
+
+
+def _accepted_entries(path: Path | None) -> set[tuple[str, str, int]]:
     if path is None or not path.is_file():
         return set()
-    accepted: set[str] = set()
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        fields = line.split(maxsplit=_ACCEPTED_FIELDS - 1)
-        if len(fields) < _ACCEPTED_FIELDS:
-            raise RatchetError(f"accepted_without_reason path={path} line={raw!r}")
-        if fields[0] == tool:
-            accepted.add(fields[1])
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return {entry for raw in lines if (entry := _accepted_line(raw, path)) is not None}
+
+
+def load_accepted(path: Path | None, tool: str, base: Path | None = None) -> dict[str, int]:
+    """Args: aceites do PR, ferramenta e aceites da base (linhas herdadas não valem).
+    Returns: contagem máxima aceita por chave, só das linhas adicionadas no PR.
+    Raises: RatchetError em linha sem contagem positiva ou sem motivo.
+    """
+    added = _accepted_entries(path) - _accepted_entries(base)
+    accepted: dict[str, int] = {}
+    for entry_tool, key, count in added:
+        if entry_tool == tool:
+            accepted[key] = max(count, accepted.get(key, 0))
     return accepted
 
 
@@ -226,9 +240,9 @@ def _base_regressions(options: Options, current: Mapping[str, float]) -> list[Fi
     path = options.base_baseline
     if path is None or not path.is_file():
         return []
-    accepted = load_accepted(options.accepted, options.tool)
+    accepted = load_accepted(options.accepted, options.tool, options.base_accepted)
     found = _compare(options, _load_baseline(options, path), current)
-    return [f for f in found if f.status == "regression" and f.key not in accepted]
+    return [f for f in found if f.status == "regression" and f.current > accepted.get(f.key, 0)]
 
 
 def _check(options: Options) -> int:
@@ -282,6 +296,7 @@ def _parse_args(argv: Sequence[str]) -> Options:
     parser.add_argument("--update-command", default="RATCHET_MODE=update bash <check>")
     parser.add_argument("--base-baseline", type=Path, help="baseline da branch base (CI)")
     parser.add_argument("--accepted", type=Path, help="arquivo de regressões aceitas")
+    parser.add_argument("--base-accepted", type=Path, help="aceites da branch base")
     args = parser.parse_args(list(argv))
     return Options(
         mode=args.mode,
@@ -294,6 +309,7 @@ def _parse_args(argv: Sequence[str]) -> Options:
         update_command=args.update_command,
         base_baseline=args.base_baseline,
         accepted=args.accepted,
+        base_accepted=args.base_accepted,
     )
 
 
