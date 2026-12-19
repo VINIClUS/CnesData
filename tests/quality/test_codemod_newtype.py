@@ -176,6 +176,16 @@ def test_cli_envolve_literais_somente_sob_tests(tmp_path: Path) -> None:
     assert in_src.read_text(encoding="utf-8") == body
 
 
+def test_cli_exclui_cnes_contracts_por_padrao(tmp_path: Path) -> None:
+    body = "def f(tenant_id: str) -> None: ...\n"
+    contract = _write(tmp_path / "packages" / "cnes_contracts" / "src" / "m.py", body)
+    domain = _write(tmp_path / "packages" / "cnes_domain" / "src" / "m.py", body)
+    assert main(["--check", str(contract)]) == 0
+    assert main([str(tmp_path / "packages")]) == 0
+    assert contract.read_text(encoding="utf-8") == body
+    assert "tenant_id: TenantId" in domain.read_text(encoding="utf-8")
+
+
 def test_cli_rejeita_entrada_de_mapa_malformada(tmp_path: Path) -> None:
     with pytest.raises(SystemExit):
         main(["--map", "tenant_id", str(tmp_path)])

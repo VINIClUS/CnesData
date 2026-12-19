@@ -8,6 +8,7 @@ import json
 import logging
 import sys
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -27,6 +28,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_MAP = {"tenant_id": "TenantId"}
 DEFAULT_MODULE = "cnes_domain.types"
 _SKIPPED_DIRS = frozenset({".venv", "node_modules", "__pycache__"})
+_EXCLUDED_ROOTS = (("packages", "cnes_contracts"),)
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,11 +146,18 @@ def _parse_map(parser: argparse.ArgumentParser, entries: Sequence[str]) -> dict[
     return mapping or dict(DEFAULT_MAP)
 
 
+def _excluded(candidate: Path) -> bool:
+    pairs = set(pairwise(candidate.absolute().parts))
+    return bool(_SKIPPED_DIRS.intersection(candidate.parts)) or any(
+        root in pairs for root in _EXCLUDED_ROOTS
+    )
+
+
 def _python_files(paths: Sequence[Path]) -> Iterator[Path]:
     for path in paths:
         candidates = sorted(path.rglob("*.py")) if path.is_dir() else [path]
         for candidate in candidates:
-            if candidate.suffix == ".py" and not _SKIPPED_DIRS.intersection(candidate.parts):
+            if candidate.suffix == ".py" and not _excluded(candidate):
                 yield candidate
 
 
