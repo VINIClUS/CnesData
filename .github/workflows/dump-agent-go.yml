@@ -56,6 +56,11 @@ jobs:
       - name: Lint
         run: golangci-lint run --timeout=5m
 
+      - name: Lint Windows files (depguard + gofmt)
+        run: |
+          GOOS=windows golangci-lint run --timeout=5m --enable-only depguard
+          golangci-lint fmt --diff
+
       - name: Vet
         run: go vet ./...
 

@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 SCRIPT = ROOT / "deploy/ci/dumpagent.sh"
 WORKFLOW = ROOT / ".github/workflows/dump-agent-go.yml"
 GO_MOD = ROOT / "apps/dump_agent_go/go.mod"
+GOLANGCI = ROOT / "apps/dump_agent_go/.golangci.yml"
 
 # Conferidos em https://go.dev/dl/?mode=json&include=all e no
 # golangci-lint-<versão>-checksums.txt do release; bump de versão exige a linha nova aqui.
@@ -51,6 +52,10 @@ case "$1" in
       shift
     done ;;
 esac
+"""
+
+LINT_FAKE = r"""#!/usr/bin/env bash
+printf 'golangci-lint GOOS=%s %s\n' "${GOOS-unset}" "$*" >> "$CALLS"
 """
 
 ZIP_FAKE = r"""#!/usr/bin/env bash
@@ -138,7 +143,7 @@ def test_tarball_com_sha256_errado_para_antes_do_go(
 def _toolchain_env(tmp_path: Path) -> dict[str, str]:
     env = fake_tools(tmp_path) | RELEASE_ENV | {"REAL_PYTHON": sys.executable}
     fakes = {"curl": CURL_FAKE, "sha256sum": SHA256SUM_FAKE, "tar": FAKE, "go": GO_FAKE,
-             "golangci-lint": FAKE, "git": FAKE, "gcc": FAKE, "zip": ZIP_FAKE}
+             "golangci-lint": LINT_FAKE, "git": FAKE, "gcc": FAKE, "zip": ZIP_FAKE}
     for name, body in fakes.items():
         tool = tmp_path / "bin" / name
         tool.write_text(body)
@@ -158,6 +163,43 @@ def test_gate_roda_so_o_teste_race_com_cgo_ligado(tmp_path: Path) -> None:
     assert race == [call for call in calls if call.startswith("CGO_ENABLED=1 ")]
     assert len(race) == 1
     assert all(call.startswith("CGO_ENABLED=unset ") for call in calls if call not in race)
+
+
+def test_gate_lint_inclui_depguard_do_windows_e_gofmt_na_arvore_com_as_regras(
+    tmp_path: Path,
+) -> None:
+    env = _toolchain_env(tmp_path)
+    (tmp_path / "out/src/apps/dump_agent_go/.golangci.yml").write_text(GOLANGCI.read_text())
+    result = run_script("dumpagent.sh", env, "gate")
+    assert result.returncode == 0, result.stderr
+    assert "gate_go_lint_skipped" not in result.stdout
+    assert tool_calls(tmp_path, "golangci-lint") == [
+        "GOOS=unset version",
+        "GOOS=unset run --timeout=10m",
+        "GOOS=windows run --timeout=10m --enable-only depguard",
+        "GOOS=unset fmt --diff",
+    ]
+
+
+@pytest.mark.parametrize(
+    "config",
+    [None, 'version: "2"\nlinters:\n  enable:\n    - govet\n'],
+    ids=["sem_config", "config_sem_regras"],
+)
+def test_gate_pula_depguard_do_windows_e_gofmt_na_arvore_de_tag_sem_as_regras(
+    tmp_path: Path, config: str | None
+) -> None:
+    env = _toolchain_env(tmp_path)
+    if config is not None:
+        (tmp_path / "out/src/apps/dump_agent_go/.golangci.yml").write_text(config)
+    result = run_script("dumpagent.sh", env, "gate")
+    assert result.returncode == 0, result.stderr
+    assert "gate_go_lint_skipped reason=tree_without_rules" in result.stdout
+    assert "gate=passed coverage=80.0" in result.stdout
+    assert tool_calls(tmp_path, "golangci-lint") == [
+        "GOOS=unset version",
+        "GOOS=unset run --timeout=10m",
+    ]
 
 
 def test_build_windows_compila_com_cgo_desligado(tmp_path: Path) -> None:

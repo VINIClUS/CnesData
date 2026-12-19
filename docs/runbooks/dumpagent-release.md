@@ -24,7 +24,7 @@ git push origin dumpagent-go-v0.1.0
 |---|---|
 | Resolve | Valida a tag e o canal; o commit da tag precisa ser ancestral de `origin/main`. Cria um worktree da tag em `out/src` e faz `git lfs pull` (fixtures DBF dos testes Go). |
 | Preflight R2 | `head-object` de `release.json` e do zip no prefixo de destino precisa dar 404. Qualquer outro erro bloqueia. |
-| Gate Go | No worktree da tag, com o toolchain fixado (abaixo): tidy, drift do OpenAPI, `golangci-lint`, `go vet`, `go test -race` (só ele com `CGO_ENABLED=1`) com cobertura ≥ 65% no conjunto filtrado. A integração Firebird no Windows continua no `dump-agent-go.yml` de PR. |
+| Gate Go | No worktree da tag, com o toolchain fixado (abaixo): tidy, drift do OpenAPI, `golangci-lint run`, fronteiras de import (`GOOS=windows golangci-lint run --enable-only depguard` e `golangci-lint fmt --diff`, só quando o `.golangci.yml` da tag declara as regras; tag anterior a elas loga `gate_go_lint_skipped reason=tree_without_rules`), `go vet`, `go test -race` (só ele com `CGO_ENABLED=1`) com cobertura ≥ 65% no conjunto filtrado. A integração Firebird no Windows continua no `dump-agent-go.yml` de PR. |
 | Build | Mesmo toolchain fixado. `CGO_ENABLED=0 GOOS=windows GOARCH=amd64 -trimpath`, zip só com o exe, sha256 e `release.json` validado contra `docs/contracts/dumpagent-update-manifest.schema.json`. |
 | GitHub draft | Release em draft (`--prerelease` no canal `rc`, notas geradas) com os 3 assets. Release já publicado é recusado. |
 | R2 objects | Zip, sha256 e `release.json` imutáveis (`max-age=31536000, immutable`). |

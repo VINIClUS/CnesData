@@ -63,6 +63,54 @@ export default tseslint.config(
         { "newlines-between": "always", alphabetize: { order: "asc" } },
       ],
       "import-x/no-cycle": "error",
+      "import-x/no-restricted-paths": [
+        "error",
+        {
+          basePath: import.meta.dirname,
+          zones: [
+            {
+              target: "./src/lib",
+              from: "./src",
+              except: ["./lib"],
+              message: "src/lib é folha: só importa src/lib.",
+            },
+            {
+              target: "./src/i18n",
+              from: "./src",
+              except: ["./i18n"],
+              message: "src/i18n só importa src/i18n.",
+            },
+            {
+              target: "./src/theme",
+              from: "./src",
+              except: ["./theme"],
+              message: "src/theme só importa src/theme.",
+            },
+            {
+              target: "./src/auth",
+              from: "./src",
+              except: ["./auth", "./api", "./lib"],
+              message: "src/auth só importa src/auth, src/api e src/lib.",
+            },
+            {
+              target: "./src/api",
+              from: "./src",
+              except: [
+                "./api",
+                "./auth",
+                "./lib",
+                "./components/contact/leadSchema.ts",
+              ],
+              message: "src/api não importa páginas, tema nem i18n.",
+            },
+            {
+              target: "./src/components",
+              from: "./src/routes",
+              message: "componentes não importam páginas (src/routes).",
+            },
+          ],
+        },
+      ],
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/consistent-type-imports": [
         "error",
