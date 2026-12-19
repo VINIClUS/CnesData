@@ -1,23 +1,23 @@
 # QLT-14: relatório inicial de fitness de arquitetura
 
-Refs #761, #726. Medido em 2026-12-19 sobre `develop` b2e2daf1 com as ferramentas deste PR.
+Refs #761, #726. Medido em 2026-12-19 sobre `develop` c16aa7f4 (depois do #768) com as ferramentas deste PR.
 Definições e calibração: `docs/quality.md`, seção Fitness de arquitetura. A seção "Saída do
 gerador" é a saída de `nightly.d/60-fitness-report.sh` (títulos rebaixados um nível); a janela
-de churn de 180 dias cobre todo o histórico do repo, desde 2026-07-09 (596 commits). O resto é
+de churn de 180 dias cobre todo o histórico do repo, desde 2026-07-09 (598 commits). O resto é
 análise manual.
 
 ## Resumo
 
 - 36 componentes Python, 24 pacotes Go (3 `main`, 6 folhas `internal/*` fora de D).
 - Gate de D (`fitness-main-sequence`, 8 chaves, tolerância 5): `cnes_domain` 5.45,
-  `cnes_domain.control_plane` 7.94, `cnes_domain.orchestration` 24.17,
-  `cnes_infra.control_plane` 40.00, `cnes_domain.billing` 48.48, `cnes_infra.billing` 71.56,
+  `cnes_domain.control_plane` 8.06, `cnes_domain.orchestration` 24.17,
+  `cnes_infra.control_plane` 38.78, `cnes_domain.billing` 48.48, `cnes_infra.billing` 71.56,
   `central_api.routes` 93.61, `cnes_domain.ports` 98.18 (score = 100*(1-D)).
 - Gate de ciclos (`fitness-cycles`, 11 chaves, 115 ocorrências): 4 ciclos de runtime.
   Somando TYPE_CHECKING, `cnes_domain.billing` fecha mais 4 arestas (só relatório).
-- Mixins: `DynamoDBControlPlane` 10, `DynamoBillingCatalog` 4, `DynamoQuotaReservations` 3.
+- Mixins: `DynamoDBControlPlane` 9 (o #768 tirou `DeprecatedRawQueryMixin`), `DynamoBillingCatalog` 4, `DynamoQuotaReservations` 3.
 - Hotspots: os 4 primeiros são de `cnes_infra/control_plane` (`dynamodb_claims.py` 29 x 112,
-  `dynamodb_adapter.py` 30 x 100, `dynamodb_publication.py`, `dynamodb_codec.py`).
+  `dynamodb_adapter.py` 31 x 100, `dynamodb_publication.py`, `dynamodb_codec.py`).
 
 ## Os 5 piores componentes por D
 
@@ -36,9 +36,9 @@ Piores do gate (Ca+Ce e unidades >= 19):
 
 | Componente | D | veredito | por quê |
 |---|---|---|---|
-| `cnes_domain.control_plane` | 0.92 | dor real | A = 0 com Ca = 58 e churn 44; `entities.py` é hotspot (9 x 131). Funções puras de transição são o concreto certo, mas cada mudança em `entities.py` se propaga a 58 módulos. |
+| `cnes_domain.control_plane` | 0.92 | dor real | A = 0 com Ca = 57 e churn 44; `entities.py` é hotspot (9 x 131). Funções puras de transição são o concreto certo, mas cada mudança em `entities.py` se propaga a 57 módulos. |
 | `cnes_domain.orchestration` | 0.76 | dor real | Ca = 16, 1 abstrato em 24 unidades. Contém `dispatch_admission.py` (D-2) e o ciclo com `source_definitions`. |
-| `cnes_infra.control_plane` | 0.60 | dor real | Um adapter não deveria ser estável: Ca = 30 vem de `billing`, que importa `dynamodb_codec` e `dynamodb_keys` (37 pares). Tem os 4 maiores hotspots e o god-object de 10 mixins (D-1). |
+| `cnes_infra.control_plane` | 0.61 | dor real | Um adapter não deveria ser estável: Ca = 30 vem de `billing`, que importa `dynamodb_codec` e `dynamodb_keys` (37 pares). Tem os 4 maiores hotspots e o god-object de 9 mixins (D-1). |
 | `cnes_domain.billing` | 0.52 | dor moderada | Ca = 56; os Protocols levam A a 0.33, quase na faixa da sequência. |
 
 ## Os 5 piores componentes por profundidade
@@ -73,15 +73,15 @@ calibração.
 
 - **D-1 (#758), `DynamoDBClaims`.**
   - O que a métrica pega:
-    - `cnes_infra.control_plane` na zona de dor (D = 0.60, no gate, score 40);
+    - `cnes_infra.control_plane` na zona de dor (D = 0.61, no gate, score 38.78);
     - `dynamodb_claims.py` como hotspot nº 1 (29 commits x 112 de complexidade) e
       `dynamodb_adapter.py` como nº 2;
-    - `DynamoDBControlPlane` com 10 mixins;
+    - `DynamoDBControlPlane` com 9 mixins;
     - o ciclo `billing <-> control_plane` (37 + 20 pares).
   - A profundidade de módulo não pega D-1: `dynamodb_claims.py` tem superfície 17 e
     profundidade 13.4. O problema é o `self` compartilhado do god-object, não uma interface
     larga.
-  - Medida de sucesso: mixins de `DynamoDBControlPlane` (10 -> 9), score de hotspot de
+  - Medida de sucesso: mixins de `DynamoDBControlPlane` (9 -> 8), score de hotspot de
     `dynamodb_claims.py` e score de `cnes_infra.control_plane`.
 - **D-2 (#759), `EnvironmentAdmission`.**
   - O que a métrica pega: `cnes_domain.orchestration` na zona de dor (D = 0.76, score 24.17).
@@ -163,36 +163,36 @@ Saída de `scripts/quality/nightly.d/60-fitness-report.sh`. Definições e calib
 | cnes_domain.pipeline | 2 | 0 | 0 | 0.00 | 0.00 | 1.00 | dor | não | 4 |
 | cnes_infra.observability | 3 | 0 | 0 | 0.00 | 0.00 | 1.00 | dor | não | 4 |
 | cnes_domain | 68 | 1 | 0 | 0.01 | 0.04 | 0.95 | dor | sim | 37 |
-| cnes_domain.control_plane | 58 | 5 | 3 | 0.08 | 0.00 | 0.92 | dor | sim | 44 |
+| cnes_domain.control_plane | 57 | 5 | 3 | 0.08 | 0.00 | 0.92 | dor | sim | 44 |
 | cnes_infra | 5 | 1 | 0 | 0.17 | 0.00 | 0.83 | dor | não | 24 |
 | cnes_domain.orchestration | 16 | 4 | 5 | 0.20 | 0.04 | 0.76 | dor | sim | 19 |
 | cnes_infra.executor | 6 | 2 | 0 | 0.25 | 0.00 | 0.75 | dor | não | 18 |
 | cnes_infra.object_store | 3 | 1 | 0 | 0.25 | 0.00 | 0.75 | dor | não | 19 |
-| cnes_infra.auth | 11 | 5 | 3 | 0.31 | 0.00 | 0.69 | dor | não | 59 |
+| cnes_infra.auth | 11 | 5 | 3 | 0.31 | 0.00 | 0.69 | dor | não | 60 |
 | cnes_infra.audit | 2 | 1 | 1 | 0.33 | 0.00 | 0.67 | dor | não | 19 |
-| cnes_infra.control_plane | 30 | 20 | 30 | 0.40 | 0.00 | 0.60 | dor | sim | 222 |
+| cnes_infra.control_plane | 30 | 19 | 28 | 0.39 | 0.00 | 0.61 | dor | sim | 224 |
 | billing_worker | 0 | 3 | 0 | 1.00 | 0.57 | 0.57 | inutilidade | não | 8 |
 | data_processor.adapters | 4 | 3 | 0 | 0.43 | 0.00 | 0.57 | dor | não | 29 |
-| cnes_domain.billing | 56 | 10 | 4 | 0.15 | 0.33 | 0.52 | dor | sim | 47 |
+| cnes_domain.billing | 56 | 10 | 4 | 0.15 | 0.33 | 0.52 | dor | sim | 48 |
 | cnes_domain.auth | 3 | 0 | 0 | 0.00 | 0.50 | 0.50 | dor | não | 2 |
 | cnes_infra.public_leads | 1 | 1 | 0 | 0.50 | 0.00 | 0.50 | dor | não | 5 |
 | data_processor.pipeline | 3 | 3 | 11 | 0.50 | 0.00 | 0.50 | dor | não | 18 |
-| central_api | 8 | 9 | 12 | 0.53 | 0.00 | 0.47 | sequência | não | 107 |
+| central_api | 8 | 9 | 12 | 0.53 | 0.00 | 0.47 | sequência | não | 108 |
 | cnes_infra.aws | 6 | 7 | 11 | 0.54 | 0.02 | 0.44 | sequência | não | 29 |
-| data_processor.orchestration | 3 | 5 | 13 | 0.62 | 0.00 | 0.38 | sequência | não | 25 |
+| data_processor.orchestration | 3 | 5 | 13 | 0.62 | 0.00 | 0.38 | sequência | não | 26 |
 | data_processor.sources.bpa | 1 | 2 | 5 | 0.67 | 0.00 | 0.33 | sequência | não | 9 |
 | central_api.auth | 4 | 1 | 3 | 0.20 | 0.50 | 0.30 | sequência | não | 4 |
 | cnes_infra.billing | 19 | 37 | 1 | 0.66 | 0.05 | 0.28 | sequência | sim | 115 |
 | cnes_infra.ingestion | 0 | 3 | 2 | 1.00 | 0.25 | 0.25 | sequência | não | 23 |
 | data_processor.sources.sia | 1 | 3 | 4 | 0.75 | 0.00 | 0.25 | sequência | não | 8 |
 | central_api.routes | 3 | 19 | 4 | 0.86 | 0.07 | 0.06 | sequência | sim | 132 |
-| cnes_domain.ports | 24 | 6 | 12 | 0.20 | 0.82 | 0.02 | sequência | sim | 45 |
+| cnes_domain.ports | 24 | 6 | 12 | 0.20 | 0.82 | 0.02 | sequência | sim | 46 |
 | central_api.repositories | 0 | 0 | 0 | - | - | - | indefinida | não | 16 |
 | cnes_domain.contracts | 2 | 0 | 0 | 0.00 | - | - | indefinida | não | 9 |
 | cnes_domain.models | 1 | 1 | 0 | 0.50 | - | - | indefinida | não | 7 |
 | cnes_domain.orchestration.source_definitions | 3 | 3 | 0 | 0.50 | - | - | indefinida | não | 4 |
 | cnes_domain.processing | 0 | 1 | 0 | 1.00 | 0.00 | 0.00 | sequência | não | 7 |
-| data_processor | 0 | 7 | 20 | 1.00 | 0.00 | 0.00 | sequência | não | 76 |
+| data_processor | 0 | 7 | 20 | 1.00 | 0.00 | 0.00 | sequência | não | 77 |
 | data_processor.migration | 0 | 1 | 4 | 1.00 | 0.00 | 0.00 | sequência | não | 8 |
 | data_processor.sources | 0 | 0 | 0 | - | - | - | indefinida | não | 1 |
 
@@ -255,7 +255,7 @@ Módulos com superfície >= 20, do mais raso:
 
 | Classe | mixins | arquivo | bases |
 |---|---|---|---|
-| DynamoDBControlPlane | 10 | packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_adapter.py | DynamoBillingMixin, DynamoBilledTenantMixin, DynamoEdgeRegistrationMixin, DeprecatedRawQueryMixin, DynamoDBQueries, DynamoDBClaims, DynamoDBDispatch, DynamoDBPublication, DynamoDBEnvironmentGate, DynamoDBExecutionQuota |
+| DynamoDBControlPlane | 9 | packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_adapter.py | DynamoBillingMixin, DynamoBilledTenantMixin, DynamoEdgeRegistrationMixin, DynamoDBQueries, DynamoDBClaims, DynamoDBDispatch, DynamoDBPublication, DynamoDBEnvironmentGate, DynamoDBExecutionQuota |
 | DynamoBillingCatalog | 4 | packages/cnes_infra/src/cnes_infra/billing/dynamodb_catalog.py | DynamoLateReplayMixin, DynamoPlanCatalogMixin, DynamoPendingCheckoutMixin, DynamoTenantAccountMixin |
 | DynamoQuotaReservations | 3 | packages/cnes_infra/src/cnes_infra/billing/dynamodb_quota.py | DynamoQuotaCapacityMixin, DynamoQuotaSettlementMixin, DynamoQuotaRecoveryMixin |
 
@@ -293,7 +293,7 @@ Módulos com superfície >= 20, do mais raso:
 | Arquivo | churn | complexidade | churn x complexidade |
 |---|---|---|---|
 | packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_claims.py | 29 | 112 | 3248 |
-| packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_adapter.py | 30 | 100 | 3000 |
+| packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_adapter.py | 31 | 100 | 3100 |
 | packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_publication.py | 18 | 77 | 1386 |
 | packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_codec.py | 16 | 79 | 1264 |
 | packages/cnes_domain/src/cnes_domain/control_plane/entities.py | 9 | 131 | 1179 |
@@ -302,25 +302,25 @@ Módulos com superfície >= 20, do mais raso:
 | apps/central_api/src/central_api/deps.py | 28 | 29 | 812 |
 | apps/dump_agent_go/cmd/dumpagent/cmd_run.go | 12 | 58 | 696 |
 | apps/dump_agent_go/internal/worker/drain.go | 11 | 63 | 693 |
+| packages/cnes_domain/src/cnes_domain/ports/control_plane.py | 11 | 58 | 638 |
 | packages/cnes_infra/src/cnes_infra/config.py | 16 | 39 | 624 |
 | apps/central_api/src/central_api/services/run_planning.py | 10 | 62 | 620 |
 | apps/central_api/src/central_api/routes/billing.py | 8 | 77 | 616 |
 | packages/cnes_infra/src/cnes_infra/executor/step_functions.py | 8 | 77 | 616 |
-| packages/cnes_domain/src/cnes_domain/ports/control_plane.py | 10 | 61 | 610 |
 | apps/dump_agent_go/cmd/dumpagent/cmd_register.go | 8 | 70 | 560 |
+| apps/data_processor/src/data_processor/orchestration/coordinator.py | 13 | 43 | 559 |
 | packages/cnes_infra/src/cnes_infra/billing/dynamodb_catalog.py | 7 | 79 | 553 |
 | apps/dump_agent_go/internal/delta/store.go | 4 | 132 | 528 |
-| apps/data_processor/src/data_processor/orchestration/coordinator.py | 12 | 43 | 516 |
 | apps/central_api/src/central_api/routes/raw_jobs.py | 9 | 47 | 423 |
 
 ### Alvos D-1, D-2 e D-3
 
 #### D-1 (#758)
 
-- cnes_infra.control_plane: D=0.60, zona dor, gate sim
+- cnes_infra.control_plane: D=0.61, zona dor, gate sim
 - packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_adapter.py: profundidade 3.55, superfície 60, statements 213
 - packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_claims.py: profundidade 13.41, superfície 17, statements 228
-- DynamoDBControlPlane: 10 mixins
+- DynamoDBControlPlane: 9 mixins
 - ciclo cnes_infra.billing -> cnes_infra.control_plane: 37 imports
 - ciclo cnes_infra.control_plane -> cnes_infra.billing: 20 imports
 
