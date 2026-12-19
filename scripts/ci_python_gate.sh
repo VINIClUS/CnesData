@@ -28,6 +28,7 @@ uv run --no-build python scripts/gen_contracts.py --output "$gate_contracts/"
 diff -ru docs/contracts/schemas/ "$gate_contracts/"
 uv run --no-build ruff check .
 uv run --no-build pyright
+run_phase quality bash scripts/quality/run_checks.sh scripts/quality/checks.d
 run_phase packages timeout --signal=INT 900 uv run --no-build pytest \
   packages/cnes_domain packages/cnes_infra \
   -m "not bigquery and not e2e and not stress and not soak and not spike" \

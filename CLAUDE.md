@@ -53,6 +53,7 @@ don't fork it. Load on demand, never eagerly.
 - **Per-app/package docs:** `apps/<app>/CLAUDE.md`,
   `packages/<pkg>/CLAUDE.md` — abrir ao editar dentro daquele diretório.
 - **Perf tests:** `docs/perf-testing.md` — só o tier micro tem testes.
+- **Qualidade (escada de verificação, ratchet, checks.d):** `docs/quality.md`
 - **Runbooks operacionais:** `docs/runbooks/`
 - **Narrativa histórica:** `docs/project-context.md`
 - **Planos e specs (força-adicionados apesar do .gitignore; docs/wip/ é
@@ -78,7 +79,8 @@ don't fork it. Load on demand, never eagerly.
 
 - Build only what was requested. No speculative features, no premature abstractions.
 - Read before writing. Never assume file contents from memory.
-- Verify every change: `ruff check .` → `pyright` → `pytest` → self-review.
+- Verify every change: `ruff check .` → `pyright` → `pytest` →
+  `bash scripts/quality/run_checks.sh scripts/quality/checks.d` → self-review.
 - Test names describe behavior in Portuguese: `test_rejeita_cpf_invalido`.
 - Mock at boundary (DB / HTTP / object store). Never deep inside code under test.
 - Parameterized queries only. No string interpolation into SQL, ever.

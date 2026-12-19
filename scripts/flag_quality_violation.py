@@ -16,6 +16,7 @@ LABEL_MAP: dict[str, str] = {
     "memleak-soft": "needs-quality-review",
     "chaos": "needs-chaos-review",
     "negative": "needs-security-review",
+    "quality-heavy": "needs-quality-review",
 }
 
 

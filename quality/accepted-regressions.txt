@@ -1,0 +1,2 @@
+# Accepted baseline growth on pull requests, one per line: <tool> <key> <count> <reason>.
+# Only lines added by the PR count; lines inherited from the base branch are ignored.

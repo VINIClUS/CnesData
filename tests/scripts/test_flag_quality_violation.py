@@ -70,3 +70,18 @@ def test_kind_mapping_negative_aplica_security_review(monkeypatch):
     assert LABEL_MAP["negative"] == "needs-security-review"
     assert LABEL_MAP["chaos"] == "needs-chaos-review"
     assert LABEL_MAP["n+1"] == "needs-quality-review"
+
+
+@patch("subprocess.run")
+def test_quality_heavy_aplica_label_de_qualidade(mock_run, monkeypatch):
+    from scripts.flag_quality_violation import flag
+
+    mock_run.return_value = MagicMock(returncode=0)
+    monkeypatch.setenv("GITHUB_TOKEN", "fake")
+    monkeypatch.setenv("PR_NUMBER", "7")
+
+    with pytest.raises(SystemExit) as exc:
+        flag(kind="quality-heavy", details="nightly.d")
+
+    assert exc.value.code == 1
+    assert any("needs-quality-review" in str(c) for c in mock_run.call_args_list)

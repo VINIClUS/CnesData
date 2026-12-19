@@ -15,6 +15,14 @@ from pathlib import Path
 from typing import Any
 
 TIME_SCALE = 0.02
+_REPO = Path(__file__).resolve().parents[2]
+_QUALITY_CHECK = """#!/usr/bin/env bash
+if [ "$GATE_CASE" = quality_fail ]; then
+  printf '{"phase": "quality", "event": "failure"}\\n' >>"$GATE_EVENTS"
+  exit 5
+fi
+printf '{"phase": "quality", "event": "complete"}\\n' >>"$GATE_EVENTS"
+"""
 _EXTERNAL_DEADLINE = 25.0
 
 _UV = """import json, os, shutil, signal, sys, time
@@ -181,15 +189,23 @@ def _tools() -> tuple[str, str, dict[str, str]]:
 
 def _workspace(root: Path) -> tuple[Path, dict[str, str]]:
     work = root / "gate"
-    for name in ("scripts", "bin", "temp", "docs/contracts/schemas", "packages/cnes_infra"):
+    for name in (
+        "scripts/quality/checks.d",
+        "bin",
+        "temp",
+        "docs/contracts/schemas",
+        "packages/cnes_infra",
+    ):
         (work / name).mkdir(parents=True)
     source = Path(
         os.environ.get(
             "S3_GATE_SCRIPT",
-            str(Path(__file__).resolve().parents[2] / "scripts/ci_python_gate.sh"),
+            str(_REPO / "scripts/ci_python_gate.sh"),
         )
     )
     shutil.copyfile(source, work / "scripts/ci_python_gate.sh")
+    shutil.copyfile(_REPO / "scripts/quality/run_checks.sh", work / "scripts/quality/run_checks.sh")
+    (work / "scripts/quality/checks.d/50-synthetic.sh").write_text(_QUALITY_CHECK)
     (work / "docs/contracts/openapi.json").write_text('{"synthetic":"openapi"}\n')
     (work / "docs/contracts/schemas/fixture.json").write_text('{"synthetic":"schema"}\n')
     for name, body in (("uv", _UV), ("timeout", _TIMEOUT)):
@@ -262,7 +278,11 @@ def run_gate(root: Path, scenario: str) -> GateRun:
         survivors,
         output,
         tuple(tuple(row["argv"]) for row in rows if row["event"] == "start"),
-        tuple(tuple(row["original_argv"]) for row in _records(root / "timeouts.jsonl")),
+        tuple(
+            tuple(row["original_argv"])
+            for row in _records(root / "timeouts.jsonl")
+            if "pytest" in row["original_argv"]
+        ),
         (wall_started, time.time()),
         _phase_durations(rows),
     )
