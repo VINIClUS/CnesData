@@ -22,7 +22,9 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 |---|---|---|---|
 | Estática | `ruff check`, `pyright` (strict em `src`) | required `lint-test-coverage` | ativo |
 | Estática | `ruff format` | ratchet `ruff-format` em `checks.d` | ativo |
-| Estática | import-linter, depguard, eslint boundaries | `checks.d` | planejado (WS1) |
+| Estática | fronteiras Python: import-linter (`.importlinter`) | `checks.d`, required `lint-test-coverage` | ativo |
+| Estática | fronteiras Go: depguard + gofmt, inclusive `_windows.go` | "Gate Go" do Jenkins, só no release | ativo; hoje a fronteira Go só é checada no release, não em PR |
+| Estática | fronteiras web: eslint `import-x/no-restricted-paths` | job `ci` do `web-dashboard CI` | ativo, informativo (não é required) |
 | Estática | limites do CLAUDE.md, C901, ast-grep | ratchet em `checks.d` | planejado (WS2) |
 | Estática | vulture, knip, deadcode | ratchet em `checks.d` | planejado (WS3) |
 | Forma | `NewType` de domínio + codemod LibCST | pyright + drift de contratos | planejado (WS4) |
@@ -90,6 +92,12 @@ aceito para a chave. Em push e localmente, só vale a baseline do próprio check
 
 Não editar `scripts/ci_python_gate.sh`, `.github/workflows/ci.yml`, `pyproject.toml` ou
 `uv.lock` para adicionar um check: o runner já executa tudo em `checks.d`.
+
+Fronteira de import bloqueia direto, sem ratchet: não tem adapter, baseline nem
+`RATCHET_ACCEPT_REGRESSION`. O primeiro `lint-imports` deu zero violação, então não há legado a
+encolher; `checks.d/20-import-linter.sh` só roda `lint-imports`, e todo contrato do
+`.importlinter` falha o gate. O teste `tests/quality/test_import_linter_gate.py` trava as chaves de
+cada seção, para que `ignore_imports`, `allowed_imports` e afins não abram exceção calada.
 
 ## Formatação
 
