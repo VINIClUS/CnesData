@@ -5,14 +5,18 @@ RUN apt-get update && \
 RUN pip install --no-cache-dir --only-binary :all: uv==0.9.26
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-COPY packages/ packages/
+COPY packages/cnes_contracts/pyproject.toml packages/cnes_contracts/pyproject.toml
+COPY packages/cnes_domain/pyproject.toml packages/cnes_domain/pyproject.toml
+COPY packages/cnes_infra/pyproject.toml packages/cnes_infra/pyproject.toml
 COPY apps/billing_worker/pyproject.toml apps/billing_worker/pyproject.toml
+COPY apps/central_api/pyproject.toml apps/central_api/pyproject.toml
 COPY apps/data_processor/pyproject.toml apps/data_processor/pyproject.toml
-COPY apps/central_api/ apps/central_api/
 # --no-config: uv pip would read the root override-dependencies as an unhashed requirement.
 RUN uv export --locked --no-dev --no-emit-workspace --package central-api \
         --format requirements-txt --quiet --output-file /tmp/requirements.txt && \
     uv pip install --system --no-config --require-hashes -r /tmp/requirements.txt
+COPY packages/ packages/
+COPY apps/central_api/ apps/central_api/
 RUN uv build --wheel --out-dir /wheels packages/cnes_contracts && \
     uv build --wheel --out-dir /wheels packages/cnes_domain && \
     uv build --wheel --out-dir /wheels packages/cnes_infra && \
