@@ -29,6 +29,14 @@ _PROIBIDOS_NO_DOMINIO = {
     "dbfread",
     "datasus_dbc",
 }
+_CHAVES_DE_CONTRATO_PROIBIDO = {"name", "type", "source_modules", "forbidden_modules"}
+_CHAVES_POR_SECAO = {
+    "importlinter": {"root_packages", "include_external_packages"},
+    f"{_PREFIXO_CONTRATO}dominio-sem-infra": _CHAVES_DE_CONTRATO_PROIBIDO,
+    f"{_PREFIXO_CONTRATO}camadas": {"name", "type", "layers"},
+    f"{_PREFIXO_CONTRATO}apps-independentes": {"name", "type", "modules"},
+    f"{_PREFIXO_CONTRATO}contratos-sem-interno": _CHAVES_DE_CONTRATO_PROIBIDO,
+}
 _LINT_IMPORTS = Path(sys.executable).parent / "lint-imports"
 _CONFIG = """
 [importlinter]
@@ -101,6 +109,40 @@ def _lista(valor: str) -> list[str]:
     return [linha.strip() for linha in valor.splitlines() if linha.strip()]
 
 
+def _chaves_fora_do_esperado(parser: configparser.ConfigParser) -> dict[str, set[str]]:
+    divergentes: dict[str, set[str]] = {}
+    for secao, esperadas in _CHAVES_POR_SECAO.items():
+        presentes = set(parser[secao]) if parser.has_section(secao) else set()
+        if presentes != esperadas:
+            divergentes[secao] = presentes ^ esperadas
+    return divergentes
+
+
+def test_config_real_tem_so_as_chaves_esperadas_em_cada_secao() -> None:
+    assert _chaves_fora_do_esperado(_config_real()) == {}
+
+
+@pytest.mark.parametrize(
+    ("secao", "chave", "valor"),
+    [
+        ("dominio-sem-infra", "ignore_imports", "cnes_domain.tenant -> boto3"),
+        ("dominio-sem-infra", "ignored_imports", "cnes_domain.tenant -> boto3"),
+        ("dominio-sem-infra", "allowed_imports", "cnes_domain.tenant -> boto3"),
+        ("dominio-sem-infra", "as_packages", "False"),
+        ("dominio-sem-infra", "allow_indirect_imports", "True"),
+        ("camadas", "ignore_imports", "cnes_domain -> central_api"),
+        ("contratos-sem-interno", "allowed_imports", "cnes_contracts -> cnes_domain"),
+        ("", "exclude_type_checking_imports", "True"),
+    ],
+)
+def test_trava_recusa_valvula_de_escape_na_config_real(secao: str, chave: str, valor: str) -> None:
+    parser = _config_real()
+    nome = f"{_PREFIXO_CONTRATO}{secao}" if secao else "importlinter"
+    parser.set(nome, chave, valor)
+
+    assert _chaves_fora_do_esperado(parser) == {nome: {chave}}
+
+
 def test_config_real_analisa_todos_os_pacotes_com_dependencias_externas() -> None:
     sessao = _config_real()["importlinter"]
 
@@ -119,8 +161,6 @@ def test_config_real_proibe_infra_drivers_http_e_sdks_no_dominio() -> None:
     assert contrato["type"] == "forbidden"
     assert _lista(contrato["source_modules"]) == ["cnes_domain"]
     assert set(_lista(contrato["forbidden_modules"])) == _PROIBIDOS_NO_DOMINIO
-    assert contrato.get("allowed_imports") is None
-    assert contrato.get("ignored_imports") is None
 
 
 def test_config_real_mantem_camadas_apps_independentes_e_contratos_sem_interno() -> None:
@@ -141,5 +181,3 @@ def test_config_real_mantem_camadas_apps_independentes_e_contratos_sem_interno()
     assert contratos["type"] == "forbidden"
     assert _lista(contratos["source_modules"]) == ["cnes_contracts"]
     assert set(_lista(contratos["forbidden_modules"])) == {"cnes_domain", "cnes_infra", *_APPS}
-    for contrato in (camadas, apps, contratos):
-        assert contrato.get("ignored_imports") is None
