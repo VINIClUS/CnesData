@@ -88,3 +88,12 @@ def test_print_e_pprint_falham(tmp_path: Path) -> None:
     source = "from pprint import pprint\n\n\ndef mostra(x):\n    print(x)\n    pprint(x)\n"
 
     assert _ruff_keys(tmp_path, source) == ["alvo.py::T201::mostra", "alvo.py::T203::mostra"]
+
+
+def test_saida_por_logger_ou_stdout_nao_gera_t20(tmp_path: Path) -> None:
+    source = (
+        "import logging\nimport sys\n\nlogger = logging.getLogger(__name__)\n\n\n"
+        "def mostra(x):\n    logger.info('valor=%s', x)\n    sys.stdout.write(f'{x}\\n')\n"
+    )
+
+    assert _ruff_keys(tmp_path, source) == []

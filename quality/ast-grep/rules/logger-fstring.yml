@@ -4,13 +4,20 @@ severity: warning
 message: f-string como mensagem de logger; use `logger.info("acao chave=%s", valor)`
 rule:
   any:
-    - pattern: $LOGGER.$LEVEL($MESSAGE)
-    - pattern: $LOGGER.$LEVEL($MESSAGE, $$$)
+    - all:
+        - any:
+            - pattern: $LOGGER.$LEVEL($MESSAGE)
+            - pattern: $LOGGER.$LEVEL($MESSAGE, $$$)
+        - has:
+            field: function
+            has:
+              field: attribute
+              regex: ^(debug|info|warning|warn|error|exception|critical)$
+    - pattern: $LOGGER.log($NIVEL, $MESSAGE)
+    - pattern: $LOGGER.log($NIVEL, $MESSAGE, $$$)
 constraints:
   LOGGER:
     regex: ^(self\.)?_*(logger|log|logging|LOGGER|LOG)$
-  LEVEL:
-    regex: ^(debug|info|warning|warn|error|exception|critical)$
   MESSAGE:
     any:
       - kind: string
