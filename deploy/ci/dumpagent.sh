@@ -114,6 +114,16 @@ require_c_compiler() {
   command -v "$cc" >/dev/null || fail "dumpagent_gate=missing_c_compiler cc=${cc}"
 }
 
+# Tags cut before the import boundaries have no depguard rules or formatter in their tree.
+lint_boundaries() {
+  if ! grep -qs 'dominio-sem-http' .golangci.yml; then
+    printf 'gate_go_lint_skipped reason=tree_without_rules\n'
+    return 0
+  fi
+  GOOS=windows golangci-lint run --timeout=10m --enable-only depguard
+  golangci-lint fmt --diff
+}
+
 cmd_gate() {
   local total
   require_c_compiler
@@ -125,8 +135,7 @@ cmd_gate() {
   go generate ./...
   git diff --exit-code internal/apiclient/generated.go
   golangci-lint run --timeout=10m
-  GOOS=windows golangci-lint run --timeout=10m --enable-only depguard
-  golangci-lint fmt --diff
+  lint_boundaries
   go vet ./...
   CGO_ENABLED=1 go test -race -count=1 -coverprofile=coverage.out ./...
   grep -v -E "internal/apiclient/generated\.go|cmd/|internal/service/|_windows\.go:" \

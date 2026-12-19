@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 SCRIPT = ROOT / "deploy/ci/dumpagent.sh"
 WORKFLOW = ROOT / ".github/workflows/dump-agent-go.yml"
 GO_MOD = ROOT / "apps/dump_agent_go/go.mod"
+GOLANGCI = ROOT / "apps/dump_agent_go/.golangci.yml"
 
 # Conferidos em https://go.dev/dl/?mode=json&include=all e no
 # golangci-lint-<versão>-checksums.txt do release; bump de versão exige a linha nova aqui.
@@ -164,16 +165,40 @@ def test_gate_roda_so_o_teste_race_com_cgo_ligado(tmp_path: Path) -> None:
     assert all(call.startswith("CGO_ENABLED=unset ") for call in calls if call not in race)
 
 
-def test_gate_lint_inclui_depguard_do_windows_e_gofmt_de_todos_os_arquivos(
+def test_gate_lint_inclui_depguard_do_windows_e_gofmt_na_arvore_com_as_regras(
     tmp_path: Path,
 ) -> None:
-    result = run_script("dumpagent.sh", _toolchain_env(tmp_path), "gate")
+    env = _toolchain_env(tmp_path)
+    (tmp_path / "out/src/apps/dump_agent_go/.golangci.yml").write_text(GOLANGCI.read_text())
+    result = run_script("dumpagent.sh", env, "gate")
     assert result.returncode == 0, result.stderr
+    assert "gate_go_lint_skipped" not in result.stdout
     assert tool_calls(tmp_path, "golangci-lint") == [
         "GOOS=unset version",
         "GOOS=unset run --timeout=10m",
         "GOOS=windows run --timeout=10m --enable-only depguard",
         "GOOS=unset fmt --diff",
+    ]
+
+
+@pytest.mark.parametrize(
+    "config",
+    [None, 'version: "2"\nlinters:\n  enable:\n    - govet\n'],
+    ids=["sem_config", "config_sem_regras"],
+)
+def test_gate_pula_depguard_do_windows_e_gofmt_na_arvore_de_tag_sem_as_regras(
+    tmp_path: Path, config: str | None
+) -> None:
+    env = _toolchain_env(tmp_path)
+    if config is not None:
+        (tmp_path / "out/src/apps/dump_agent_go/.golangci.yml").write_text(config)
+    result = run_script("dumpagent.sh", env, "gate")
+    assert result.returncode == 0, result.stderr
+    assert "gate_go_lint_skipped reason=tree_without_rules" in result.stdout
+    assert "gate=passed coverage=80.0" in result.stdout
+    assert tool_calls(tmp_path, "golangci-lint") == [
+        "GOOS=unset version",
+        "GOOS=unset run --timeout=10m",
     ]
 
 
