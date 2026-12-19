@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import schemathesis
@@ -14,6 +14,8 @@ from schemathesis.checks import (
     response_headers_conformance,
     response_schema_conformance,
 )
+from schemathesis.generation.feedback import FeedbackSources
+from schemathesis.pytest._test_builder import build_operation_test
 
 from apps.central_api.tests.iam_route_trace import TENANT, TOKEN, recorded_api
 from apps.central_api.tests.routes.conftest import session_root_ca
@@ -36,6 +38,7 @@ CHECKS = (
 )
 AUTH = {"Authorization": f"Bearer {TOKEN}", "X-Tenant-Id": TENANT}
 SERVING_DOCUMENT = "GET /api/v1/dashboard/serving/{dataset_name}/{document_name}"
+PUBLIC_LEADS = "POST /api/v1/public/leads"
 
 
 @dataclass(frozen=True)
@@ -56,19 +59,26 @@ def sample() -> Sample:
     return Sample(int(raw), deterministic=False, seed=None if seed is None else int(seed))
 
 
+def load_schema(app: Any, chosen: Sample) -> BaseSchema:
+    """Args: app ASGI do central_api e amostra.
+    Returns: schema do OpenAPI com o tamanho, o modo e a semente da amostra.
+    """
+    loaded = schemathesis.openapi.from_asgi("/openapi.json", app)
+    loaded.config.generation.update(
+        max_examples=chosen.max_examples,
+        deterministic=chosen.deterministic,
+        database="none",
+    )
+    if chosen.seed is not None:
+        loaded.config.seed = chosen.seed
+    return loaded
+
+
 @pytest.fixture(scope="module")
 def central_api_schema(session_root_ca: tuple[Path, Path]) -> Iterator[BaseSchema]:
     chosen = sample()
     with recorded_api(session_root_ca) as (client, _):
-        loaded = schemathesis.openapi.from_asgi("/openapi.json", client.app)
-        loaded.config.generation.update(
-            max_examples=chosen.max_examples,
-            deterministic=chosen.deterministic,
-            database="none",
-        )
-        if chosen.seed is not None:
-            loaded.config.seed = chosen.seed
-        yield loaded
+        yield load_schema(client.app, chosen)
 
 
 schema = schemathesis.pytest.from_fixture("central_api_schema")
@@ -88,6 +98,38 @@ def test_nightly_amplia_e_aleatoriza_a_amostra_com_a_semente_do_ambiente(
     monkeypatch.setenv("API_FUZZ_SEED", "446849841")
 
     assert sample() == Sample(max_examples=500, deterministic=False, seed=446849841)
+
+
+def _casos_gerados(app: Any, chosen: Sample) -> list[str]:
+    operation = load_schema(app, chosen).find_operation_by_label(PUBLIC_LEADS)
+    assert operation is not None
+    seen: list[str] = []
+
+    def record(case: Case) -> None:
+        seen.append(repr((case.path_parameters, case.query, case.headers, case.body)))
+
+    # Same builder the schemathesis pytest plugin uses, so config.seed precedence is exercised.
+    build_operation_test(
+        config=operation.schema.config,
+        operation=operation,
+        test_func=record,
+        given_kwargs={},
+        feedback=FeedbackSources(),
+    )()
+    return seen
+
+
+def test_mesma_semente_gera_os_mesmos_casos_e_outra_semente_muda(
+    central_api_schema: BaseSchema, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("API_FUZZ_MAX_EXAMPLES", "5")
+    monkeypatch.setenv("API_FUZZ_SEED", "1234")
+    chosen = sample()
+
+    primeira = _casos_gerados(central_api_schema.app, chosen)
+
+    assert primeira == _casos_gerados(central_api_schema.app, chosen)
+    assert primeira != _casos_gerados(central_api_schema.app, replace(chosen, seed=4321))
 
 
 def test_serving_rejeita_nome_de_documento_invalido_conforme_o_contrato(
