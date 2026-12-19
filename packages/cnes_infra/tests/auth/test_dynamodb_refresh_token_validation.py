@@ -352,7 +352,7 @@ def test_snapshot_intercalado_nao_autoriza_leitura_preliminar(
         seed_item(boundary, literal_item("DIGEST", agent_id={"S": "bad"}))
         return original(**kwargs)
 
-    boundary.transact_get_items = interleave  # type: ignore[method-assign]
+    boundary.transact_get_items = interleave
     with pytest.raises(RefreshTokenUnavailable):
         fresh_store(boundary).validate(TOKEN, RefreshTokenContext(TENANT, NOW))
 

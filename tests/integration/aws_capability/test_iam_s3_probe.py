@@ -329,9 +329,9 @@ def test_espelho_sem_get_falha_fechado_sem_head_de_chave_ausente(
     def no_get(who: str, action: str, resource: str, keys: object = None) -> bool:
         if who == f"role-{role}" and action == "s3:GetObject":
             return False
-        return original(who, action, resource, keys)  # type: ignore[arg-type]
+        return original(who, action, resource, keys)
 
-    lab.aws.permits = no_get  # type: ignore[method-assign]
+    lab.aws.permits = no_get
     calls = record(lab)
     with pytest.raises(ServiceFailure) as error:
         run(lab)
@@ -360,9 +360,9 @@ def test_controle_posterior_negado_falha_fechado_sem_head_de_chave_ausente(
             seen[0] += 1
             if seen[0] >= nth:
                 return False
-        return original(who, action, resource, keys)  # type: ignore[arg-type]
+        return original(who, action, resource, keys)
 
-    lab.aws.permits = deny_nth  # type: ignore[method-assign]
+    lab.aws.permits = deny_nth
     calls = record(lab)
     with pytest.raises(ServiceFailure) as error:
         run(lab)
@@ -379,9 +379,9 @@ def test_lock_negado_registra_o_codigo_e_pula_a_retencao(tmp_path: Path) -> None
     def no_retention(who: str, action: str, resource: str, keys: object = None) -> bool:
         if action == "s3:PutObjectRetention":
             return False
-        return original(who, action, resource, keys)  # type: ignore[arg-type]
+        return original(who, action, resource, keys)
 
-    lab.aws.permits = no_retention  # type: ignore[method-assign]
+    lab.aws.permits = no_retention
     calls = record(lab)
     observed = run(lab)
     assert observed["audit_put_lock"] == DENIED

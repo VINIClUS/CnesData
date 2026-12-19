@@ -62,8 +62,8 @@ CREATES = [
 def cycle(tmp_path: Path, scenario: str = "tipico", **state: object) -> FargateLab:
     lab = make_fargate_lab(tmp_path / "private", seeded=False)
     spec = SCENARIOS[scenario]
-    lab.images.seconds = spec["push"]  # type: ignore[assignment]
-    for key, value in {**spec["state"], **state}.items():  # type: ignore[arg-type]
+    lab.images.seconds = spec["push"]
+    for key, value in {**spec["state"], **state}.items():
         setattr(lab.state, key, value)
     return lab
 
@@ -195,7 +195,7 @@ def test_prova_final_le_revisoes_do_run_ativas_e_inativas_e_tolera_nomes_de_fami
 
 def test_revisao_inativa_que_nunca_foi_apagada_nao_conta_como_vazio(tmp_path: Path) -> None:
     lab = cycle(tmp_path)
-    lab.aws._ecs_delete_task_definitions = (  # type: ignore[method-assign]
+    lab.aws._ecs_delete_task_definitions = (
         lambda payload, who: good({"taskDefinitions": [], "failures": []})
     )
     outcome = execute(lab)

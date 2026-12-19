@@ -54,7 +54,7 @@ def _local_s3_client(endpoint_url: str | None) -> Any:
     if endpoint_url and not (access_key and secret_key):
         raise ValueError("s3_endpoint_url=set aws_credentials=missing")
     style = "path" if endpoint_url else "virtual"
-    return boto3.client(  # pyright: ignore[reportUnknownMemberType]
+    return boto3.client(
         "s3", region_name="us-east-1", endpoint_url=endpoint_url,
         aws_access_key_id=access_key, aws_secret_access_key=secret_key,
         config=Config(signature_version="s3v4", s3={"addressing_style": style}),

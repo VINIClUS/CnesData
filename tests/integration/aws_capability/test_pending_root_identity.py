@@ -48,7 +48,7 @@ def hide_r2_from_listing(lab: ProbeLab, passes: int | None) -> None:
         rows = cast("list[dict]", reply.data["Roles"])
         return good({"Roles": [row for row in rows if row["RoleName"] != ROLE2.name]})
 
-    lab.aws._iam_list_roles = listing  # type: ignore[method-assign]
+    lab.aws._iam_list_roles = listing
 
 
 def saved(lab: ProbeLab) -> dict:
@@ -106,7 +106,7 @@ def test_worker_grava_o_nome_da_raiz_antes_do_create_de_r2(tmp_path: Path) -> No
             raise KeyboardInterrupt
         return original(payload, who)
 
-    lab.aws._iam_create_role = interrupting  # type: ignore[method-assign]
+    lab.aws._iam_create_role = interrupting
     outcome = lifecycle.run(lab.spec, janitor_ports(lab, supervised=True))
     assert (outcome.status, outcome.reason) == ("incomplete", "creation_uncertain")
     assert seen[0]["pending_service"] == "iam"
@@ -123,7 +123,7 @@ def test_worker_grava_o_nome_da_primeira_raiz_e_limpa_ao_confirmar(tmp_path: Pat
         seen.append(saved(lab))
         return original(payload, who)
 
-    lab.aws._iam_create_role = recording  # type: ignore[method-assign]
+    lab.aws._iam_create_role = recording
     lifecycle.run(lab.spec, janitor_ports(lab, supervised=True))
     assert [row["pending_name"] for row in seen] == [NAME, ROLE2.name]
     assert "pending_name" not in saved(lab)

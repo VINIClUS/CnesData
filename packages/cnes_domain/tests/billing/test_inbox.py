@@ -51,7 +51,7 @@ def _claim(**overrides: object) -> InboxClaim:
         "attempt": 1,
         "acquired": True,
     }
-    return InboxClaim(**{**values, **overrides})  # type: ignore[arg-type]
+    return InboxClaim(**{**values, **overrides})
 
 
 def _record(**overrides: object) -> InboxRecoveryRecord:
@@ -61,7 +61,7 @@ def _record(**overrides: object) -> InboxRecoveryRecord:
         "due_at": _NOW,
         "due_index_key": "due#1",
     }
-    return InboxRecoveryRecord(**{**values, **overrides})  # type: ignore[arg-type]
+    return InboxRecoveryRecord(**{**values, **overrides})
 
 
 def _event(**overrides: object) -> StripeEvent:
@@ -73,12 +73,12 @@ def _event(**overrides: object) -> StripeEvent:
         "stripe_subscription_id": "sub_1",
         "payload_sha256": _SHA,
     }
-    return StripeEvent(**{**values, **overrides})  # type: ignore[arg-type]
+    return StripeEvent(**{**values, **overrides})
 
 
 def _list_request(**overrides: object) -> StripeEventListRequest:
     values = {"created_gte": _NOW, "starting_after": "evt_0", "limit": 100}
-    return StripeEventListRequest(**{**values, **overrides})  # type: ignore[arg-type]
+    return StripeEventListRequest(**{**values, **overrides})
 
 
 def _cursor(**overrides: object) -> StripeRecoveryCursor:
@@ -88,7 +88,7 @@ def _cursor(**overrides: object) -> StripeRecoveryCursor:
         "starting_after": "evt_0",
         "version": 1,
     }
-    return StripeRecoveryCursor(**{**values, **overrides})  # type: ignore[arg-type]
+    return StripeRecoveryCursor(**{**values, **overrides})
 
 
 def test_enums_expoem_valores_do_contrato() -> None:
@@ -270,7 +270,7 @@ def test_instancia_recovery_result_com_todos_os_campos() -> None:
 def test_rejeita_recovery_result_com_contador_negativo(field: str) -> None:
     values = {"scanned": 1, "imported": 1, "reprocessed": 1, "failed": 1, "next_cursor": None}
     with pytest.raises(ValueError, match=f"negative_value field={field}"):
-        RecoveryResult(**{**values, field: -1})  # type: ignore[arg-type]
+        RecoveryResult(**{**values, field: -1})
 
 
 def test_rejeita_recovery_result_com_cursor_vazio() -> None:
@@ -344,7 +344,7 @@ def test_rejeita_reconciliation_result_com_corrigidos_acima_de_drift() -> None:
 def test_rejeita_reconciliation_result_com_contador_negativo(field: str) -> None:
     values = {"examined": 1, "drift_found": 1, "corrected": 0, "failed": 0, "next_cursor": None}
     with pytest.raises(ValueError, match=f"negative_value field={field}"):
-        ReconciliationResult(**{**values, field: -1})  # type: ignore[arg-type]
+        ReconciliationResult(**{**values, field: -1})
 
 
 def test_rejeita_reconciliation_result_com_cursor_vazio() -> None:

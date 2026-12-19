@@ -92,7 +92,7 @@ def test_divergencia_de_teto_falha_o_probe_e_a_cleanup_remove_tudo(tmp_path: Pat
         lab.aws.tables[NAME].throughput = {"MaxReadRequestUnits": 5, "MaxWriteRequestUnits": 5}
         return reply
 
-    lab.aws._dynamodb_create_table = lower_ceiling  # type: ignore[method-assign]
+    lab.aws._dynamodb_create_table = lower_ceiling
     outcome = lifecycle.run(lab.spec, janitor_ports(lab, supervised=True))
     assert (outcome.status, outcome.reason) == ("failed", "operation_failed")
     assert lab.aws.tables == {}

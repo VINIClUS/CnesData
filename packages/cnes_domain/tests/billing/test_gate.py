@@ -329,7 +329,7 @@ def test_create_run_negado_nao_reserva_nem_gera_id() -> None:
 def test_run_authorization_retornada_e_imutavel() -> None:
     authorization = _Harness(_snapshot()).gate.authorize_create_run(_RUN_REQUEST)
     with pytest.raises(FrozenInstanceError):
-        authorization.max_concurrency = 99  # type: ignore[misc]
+        authorization.max_concurrency = 99
 
 
 def test_analytics_autoriza_sem_reserva_com_limite_do_orcamento() -> None:

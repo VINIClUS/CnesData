@@ -169,7 +169,7 @@ def test_rejeita_manifest_com_identidade_diferente_do_job(
 
 
 def _manifest_sem_stat(store: _FakeStore) -> None:
-    store.stat = lambda key: None  # type: ignore[method-assign]
+    store.stat = lambda key: None
 
 
 def _manifest_com_digest_divergente(store: _FakeStore) -> None:
@@ -221,7 +221,7 @@ def test_rejeita_hash_do_stat_divergente_do_manifest() -> None:
 def test_rejeita_saida_sem_stat_no_object_store() -> None:
     manifest, stored = _manifest()
     store = _FakeStore({_KEY: _BODY})
-    store.stat = lambda key: None  # type: ignore[method-assign]
+    store.stat = lambda key: None
 
     with pytest.raises(ShadowRunError, match=r"output_stat_mismatch key=serving/354130/r1/"):
         read_verified_outputs(store, manifest, stored, ("overview",))

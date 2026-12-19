@@ -242,7 +242,7 @@ def test_negacao_nao_e_executada_enquanto_o_controle_anterior_nao_fica_verde(
 
 def test_widening_ineficaz_falha_no_passo_5_pareado(tmp_path: Path) -> None:
     lab = make_probe_lab(tmp_path, "iam-trust")
-    lab.aws._iam_update_assume_role_policy = lambda payload, who: good()  # type: ignore[method-assign]
+    lab.aws._iam_update_assume_role_policy = lambda payload, who: good()
     with pytest.raises(ServiceFailure) as error:
         run(lab)
     assert error.value.args == ("probe=control_failed step=tags_flip",)
@@ -250,7 +250,7 @@ def test_widening_ineficaz_falha_no_passo_5_pareado(tmp_path: Path) -> None:
 
 def test_widening_negado_falha_no_proprio_passo_sem_assumir_depois(tmp_path: Path) -> None:
     lab = make_probe_lab(tmp_path, "iam-trust")
-    lab.aws._iam_update_assume_role_policy = lambda payload, who: denied()  # type: ignore[method-assign]
+    lab.aws._iam_update_assume_role_policy = lambda payload, who: denied()
     with pytest.raises(ServiceFailure) as error:
         run(lab)
     assert error.value.args == ("probe=step_failed step=widen_trust",)
@@ -267,7 +267,7 @@ def test_widening_so_com_tag_session_falha_no_passo_6_pareado(tmp_path: Path) ->
         document["Statement"][0]["Action"] = ["sts:AssumeRole", "sts:TagSession"]
         return original({**payload, "PolicyDocument": json.dumps(document)}, who)
 
-    lab.aws._iam_update_assume_role_policy = tags_only  # type: ignore[method-assign]
+    lab.aws._iam_update_assume_role_policy = tags_only
     with pytest.raises(ServiceFailure) as error:
         run(lab)
     assert error.value.args == ("probe=control_failed step=source_flip",)

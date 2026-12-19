@@ -33,7 +33,7 @@ class _FixedLinkReader(DynamoTenantAccountMixin):
     def __init__(self, client: Any, link: BillingAccountTenantLink | None) -> None:
         self._client = client
         self._table = TABLE_NAME
-        self.get_tenant_link = lambda *_: link  # type: ignore[method-assign, assignment]
+        self.get_tenant_link = lambda *_: link
 
 
 @pytest.fixture
