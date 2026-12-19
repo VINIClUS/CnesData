@@ -151,6 +151,7 @@
     "tests/production/infra/test_athena_cutoff_iam.py::nesting::test_unico_par_role_acao_athena_e_o_update_work_group_do_cutoff": 1,
     "tests/production/infra/test_demo_seed_iam.py::nesting::_condition_matches": 1,
     "tests/production/infra/test_prod_inputs.py::parameters::test_roteamento_invalido_e_recusado": 1,
+    "tests/scripts/_python_gate_timeout_testing.py::function-body::run_gate": 1,
     "tests/scripts/test_opentofu_prod_gates.py::parameters::_change": 1
   }
 }
