@@ -1,0 +1,21 @@
+[
+  {
+    "CARGA_HORARIA_TOTAL": 40,
+    "CGHORAHOSP": 4,
+    "CGHORAOUTR": 6,
+    "CG_HORAAMB": 30,
+    "CNES": "0000001",
+    "CODMUNGEST": "354130",
+    "COD_CBO": "225125",
+    "COD_CNS": "999000000000001",
+    "CPF_PROF": "90000000001",
+    "DATA_NASC": "1990-01-01",
+    "IND_VINC": "010101",
+    "NOME_FANTA": "UBS TESTE",
+    "NOME_PROF": "PROFISSIONAL TESTE 001",
+    "NO_SOCIAL": "",
+    "SEXO": "F",
+    "TP_SUS_NAO_SUS": "S",
+    "TP_UNID_ID": "02"
+  }
+]
