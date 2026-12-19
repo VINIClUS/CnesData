@@ -35,6 +35,7 @@ CHECKS = (
     response_headers_conformance,
 )
 AUTH = {"Authorization": f"Bearer {TOKEN}", "X-Tenant-Id": TENANT}
+SERVING_DOCUMENT = "GET /api/v1/dashboard/serving/{dataset_name}/{document_name}"
 
 
 @dataclass(frozen=True)
@@ -87,6 +88,19 @@ def test_nightly_amplia_e_aleatoriza_a_amostra_com_a_semente_do_ambiente(
     monkeypatch.setenv("API_FUZZ_SEED", "446849841")
 
     assert sample() == Sample(max_examples=500, deterministic=False, seed=446849841)
+
+
+def test_serving_rejeita_nome_de_documento_invalido_conforme_o_contrato(
+    central_api_schema: BaseSchema,
+) -> None:
+    operation = central_api_schema.find_operation_by_label(SERVING_DOCUMENT)
+    assert operation is not None
+    case = operation.Case(path_parameters={"dataset_name": "cnes", "document_name": ":"})
+
+    response = case.call(headers=AUTH)
+
+    assert response.status_code == 422
+    case.validate_response(response, checks=CHECKS)
 
 
 @schema.parametrize()

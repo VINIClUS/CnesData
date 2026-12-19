@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import JSONResponse
@@ -33,6 +33,23 @@ _SAFE_SEGMENT = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 _ENTITLEMENT_DENIED_CODES = frozenset(
     {"billing_account_missing", "entitlement_denied", "retention_expired"}
 )
+# The only 422 this route raises is its own string detail; FastAPI's default HTTPValidationError
+# would document a list that the str path parameters can never produce.
+_DOCUMENT_NAME_INVALID: dict[int | str, dict[str, Any]] = {
+    422: {
+        "description": "document_name fora do padrão seguro",
+        "content": {
+            "application/json": {
+                "schema": {
+                    "type": "object",
+                    "properties": {"detail": {"type": "string"}},
+                    "required": ["detail"],
+                    "additionalProperties": False,
+                }
+            }
+        },
+    }
+}
 _KNOWN_DATASETS = frozenset(
     definition.pipeline_id for definition in build_source_catalog().definitions
 )
@@ -134,7 +151,7 @@ def _envelope_signed(
     return JSONResponse(envelope.model_dump(), headers=headers)
 
 
-@router.get("/{dataset_name}/{document_name}")
+@router.get("/{dataset_name}/{document_name}", responses=_DOCUMENT_NAME_INVALID)
 def read_serving_document(
     path: Annotated[_DocumentPath, Depends(_validated_document)],
     principal: Annotated[ServingPrincipal, Depends(get_serving_principal)],
