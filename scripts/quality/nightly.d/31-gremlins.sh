@@ -4,6 +4,8 @@
 # DBF fixtures, which live in LFS and are pulled here when only the pointers are checked out
 # (inline filter config, so a clone without `git lfs install` still gets the real files).
 # GOTOOLCHAIN defaults to local, so a Go older than go.mod fails instead of downloading another.
+# GREMLINS_BUILD_GOTOOLCHAIN only builds the gremlins binary (v0.9.2 needs Go 1.27); the
+# mutated tests still run on GOTOOLCHAIN.
 # QUALITY_SKIP_MUTATION=1 hands it to its own CI job.
 set -euo pipefail
 # shellcheck source=scripts/quality/lib.sh
@@ -31,7 +33,8 @@ for fixture in "$fixtures"/*.DBF; do
   fi
 done
 
-GOBIN="$work/bin" go install "$gremlins_module"
+GOTOOLCHAIN="${GREMLINS_BUILD_GOTOOLCHAIN:-$GOTOOLCHAIN}" GOBIN="$work/bin" \
+  go install "$gremlins_module"
 started="$(date +%s)"
 if ! (cd "$module_dir" && "$work/bin/gremlins" unleash --output "$work/report.json" \
   --exclude-files 'generated\.go$' --workers "${GREMLINS_WORKERS:-$(nproc)}" \

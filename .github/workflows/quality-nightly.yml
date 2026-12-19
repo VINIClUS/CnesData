@@ -101,6 +101,7 @@ jobs:
         if: matrix.shard == 'gremlins'
         env:
           GOTOOLCHAIN: local
+          GREMLINS_BUILD_GOTOOLCHAIN: go1.27.5
         run: bash scripts/quality/nightly.d/31-gremlins.sh
 
   flag-violation:

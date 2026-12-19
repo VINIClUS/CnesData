@@ -47,9 +47,11 @@ esac
 """
 _FAKE_GO = """#!/usr/bin/env bash
 [ "$1" = install ] || exit 3
+echo "install GOTOOLCHAIN=$GOTOOLCHAIN" >>"${FAKE_GO_TRACE:-/dev/null}"
 mkdir -p "$GOBIN"
 cat >"$GOBIN/gremlins" <<'SCRIPT'
 #!/usr/bin/env bash
+echo "unleash GOTOOLCHAIN=$GOTOOLCHAIN" >>"${FAKE_GO_TRACE:-/dev/null}"
 while [ "$1" != --output ]; do shift; done
 cp "$FAKE_GREMLINS_REPORT" "$2"
 SCRIPT
@@ -207,6 +209,30 @@ def test_gremlins_passa_na_baseline_e_falha_com_regressao_ou_baseline_encolhivel
     rc, output = _run(repo, env, "31-gremlins")
     assert rc == 1, output
     assert f"ratchet_stale tool=gremlins key={_GREMLINS_KEY} baseline=50 current=66.67" in output
+
+
+def test_gremlins_compila_com_toolchain_proprio_e_testa_no_toolchain_pinado(
+    tmp_path: Path,
+) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, "gremlins", {_GREMLINS_KEY: 50})
+    _report(tmp_path, "KILLED", "LIVED")
+    trace = tmp_path / "go-trace.txt"
+
+    rc, output = _run(
+        repo,
+        env,
+        "31-gremlins",
+        GOTOOLCHAIN="local",
+        GREMLINS_BUILD_GOTOOLCHAIN="go1.27.5",
+        FAKE_GO_TRACE=str(trace),
+    )
+
+    assert rc == 0, output
+    assert trace.read_text(encoding="utf-8").splitlines() == [
+        "install GOTOOLCHAIN=go1.27.5",
+        "unleash GOTOOLCHAIN=local",
+    ]
 
 
 @pytest.mark.parametrize("status", ["ERRORED", "FLAKY"])
