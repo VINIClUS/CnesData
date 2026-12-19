@@ -6,7 +6,6 @@ from dataclasses import dataclass
 AWS = "tests/integration/aws"
 ACCEPTANCE = "tests/acceptance"
 CAPABILITY = "tests/integration/aws_capability"
-RETAINED = f"{ACCEPTANCE}/test_retained_sources_aws.py"
 CUTOVER = f"{ACCEPTANCE}/test_cutover_recovery.py"
 PROFILE_SUITE = f"{ACCEPTANCE}/test_aws_profile.py"
 FAILURE = f"{AWS}/test_failure_recovery.py"
@@ -71,10 +70,6 @@ def command_step(*argv: str, paths: tuple[str, ...]) -> Step:
 
 def _emulated(*targets: str) -> Step:
     return pytest_step(*targets, marker=EMULATORS, env=AWS_ENV)
-
-
-def _retained(test: str, source: str) -> str:
-    return f"{RETAINED}::{test}[{source}]"
 
 
 _BACKUP_GAP = (
@@ -183,8 +178,7 @@ def _aws_cases() -> tuple[Case, ...]:
 
 def _source_cases() -> tuple[Case, ...]:
     parity = tuple(
-        Case(f"parity.{source}", f"paridade golden/shadow {source}", steps=(
-            _emulated(_retained("test_serving_publicado_bate_com_o_oraculo_congelado", source)),
+        Case(f"parity.{source}", f"paridade golden {source}", steps=(
             pytest_step(
                 f"apps/data_processor/tests/sources/{source}/test_normalize.py",
                 f"apps/data_processor/tests/sources/{source}/test_serving.py",
@@ -192,20 +186,11 @@ def _source_cases() -> tuple[Case, ...]:
         ))
         for source in RETAINED_SOURCES
     )
-    waves = tuple(
-        Case(f"sources.{source}.three-waves", f"{source} em três ondas até o pointer", steps=(
-            _emulated(_retained("test_fonte_percorre_tres_ondas_ate_o_pointer_ativo", source)),
-        ))
-        for source in RETAINED_SOURCES
-    )
-    cnes = Case("parity.cnes", "paridade golden CNES e contrato de equivalência v1", steps=(
-        pytest_step(
-            "tests/integration/test_cnes_vertical_golden.py",
-            "apps/data_processor/tests/migration/test_contract.py",
-        ),
+    cnes = Case("parity.cnes", "paridade golden CNES", steps=(
+        pytest_step("tests/integration/test_cnes_vertical_golden.py"),
         _emulated(f"{WAVES}::test_pipeline_inicia_exatamente_tres_ondas_em_ordem"),
     ))
-    return (cnes, *parity, *waves)
+    return (cnes, *parity)
 
 
 def _cutover_cases() -> tuple[Case, ...]:
@@ -243,6 +228,5 @@ REQUIRED_CASE_IDS: tuple[str, ...] = (
     "aws.cross-tenant", "aws.stale-gsi", "aws.transactional-publication-outbox-replay",
     "aws.executor-failure-retry", "aws.step-functions-execution", "aws.signed-serving-expiry",
     "aws.audit", "parity.cnes", "parity.sihd", "parity.bpa", "parity.sia",
-    "sources.sihd.three-waves", "sources.bpa.three-waves", "sources.sia.three-waves",
     "legacy.zero-runtime", "legacy.zero-write-post-cutover", "billing.stripe",
 )

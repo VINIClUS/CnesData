@@ -36,7 +36,9 @@ from scripts.run_acceptance_matrix import (
 
 ROOT = Path(__file__).resolve().parents[2]
 COMMIT = "a" * 40
-_RETAINED = "tests/acceptance/test_retained_sources_aws.py"
+_ARCHIVED_TARGETS = (
+    "tests/acceptance/test_retained_sources_aws.py", "apps/data_processor/tests/migration/",
+)
 _JUNIT = (
     '<testsuites><testsuite name="s" tests="{tests}" failures="{failures}" errors="0" '
     'skipped="{skipped}"/></testsuites>'
@@ -444,11 +446,13 @@ def test_catalogo_real_cobre_os_casos_obrigatorios_com_suites_existentes() -> No
     assert {case.case_id for case in cases if case.gap is not None} == {
         "aws.backup-restore", "aws.step-functions-execution",
     }
-    for source in ("sihd", "bpa", "sia"):
-        targets = {arg for case in cases for step in case.steps for arg in step.argv}
-        assert f"{_RETAINED}::test_fonte_percorre_tres_ondas_ate_o_pointer_ativo[{source}]" in (
-            targets
-        )
+
+
+def test_catalogo_nao_executa_a_matriz_mig015_arquivada() -> None:
+    targets = [arg for case in CASES for step in case.steps for arg in step.argv]
+
+    assert [case_id for case_id in REQUIRED_CASE_IDS if case_id.startswith("sources.")] == []
+    assert [target for target in targets if target.startswith(_ARCHIVED_TARGETS)] == []
 
 
 

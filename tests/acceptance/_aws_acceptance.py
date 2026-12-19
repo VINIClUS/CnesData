@@ -1,8 +1,7 @@
-"""Runtime AWS sobre os emuladores, raw semeado pelo contrato v1 e condução das ondas (MIG-015)."""
+"""Runtime AWS sobre os emuladores, raw submetido pelo Edge simulado e condução das ondas."""
 from __future__ import annotations
 
 import json
-from functools import cache
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -28,7 +27,6 @@ from data_processor.aws_composition import (
     build_aws_recovery_runtime,
     build_aws_unit_runtime,
 )
-from data_processor.migration.equivalence import parse_contract
 from data_processor.orchestration.attempt_store import attempt_object_key, unit_attempt_prefix
 from data_processor.orchestration.coordinator import noop_execution_started
 from tests.integration.aws._doubles import RecordingSession
@@ -51,22 +49,12 @@ if TYPE_CHECKING:
     from central_api.services.raw_ingestion import RawAcceptance
     from cnes_domain.control_plane.entities import RunUnit
     from cnes_domain.control_plane.enums import RunStage
-    from data_processor.migration.equivalence import (
-        DatasetSpec,
-        EquivalenceContract,
-        OracleRef,
-        RawInput,
-    )
     from packages.cnes_infra.tests.contracts.clock import MutableClock
     from tests.integration.aws._harness import EmulatorResources
 
 ROOT = Path(__file__).resolve().parents[2]
-CONTRACT = ROOT / "docs" / "fixtures" / "migration" / "equivalence-contract-v1.json"
 CNES_FIXTURES = ROOT / "docs" / "fixtures" / "data-plane"
 _MAX_WAVES = 8
-_DTYPES: dict[str, type[pl.DataType]] = {
-    "String": pl.String, "Int64": pl.Int64, "Float64": pl.Float64,
-}
 
 type Waves = tuple[tuple[RunStage, ...], ...]
 
@@ -103,29 +91,10 @@ def build_aws_runtime(
     )
 
 
-@cache
-def contract() -> EquivalenceContract:
-    return parse_contract(CONTRACT.read_bytes())
-
-
-def oracle(spec: DatasetSpec, ref: OracleRef) -> Any:
-    data: Any = json.loads((ROOT / spec.oracle_dir / ref.file).read_text(encoding="utf-8"))
-    for segment in ref.path:
-        data = data[segment]
-    return data
-
-
 def parquet_bytes(frame: pl.DataFrame) -> bytes:
     output = BytesIO()
     frame.write_parquet(output)
     return output.getvalue()
-
-
-def _contract_frame(spec: DatasetSpec, raw: RawInput) -> pl.DataFrame:
-    if raw.rows is None:
-        return pl.read_parquet(ROOT / spec.oracle_dir / raw.file)
-    dtypes = {name: _DTYPES[dtype] for name, dtype in raw.dtypes.items()}
-    return pl.DataFrame(oracle(spec, raw.rows), schema_overrides=dtypes)
 
 
 def raw_manifest(fields: dict[str, Any], frame: pl.DataFrame) -> tuple[RawManifest, bytes]:
@@ -181,17 +150,6 @@ def submit_raw(runtime: AwsTestRuntime, manifest: RawManifest, body: bytes) -> R
         manifest_bytes=manifest.model_dump_json(exclude_none=False, by_alias=False).encode(),
         now=runtime.clock.now(),
     ))
-
-
-def seed_contract_dataset(runtime: AwsTestRuntime, dataset: str) -> tuple[RawManifest, ...]:
-    spec = contract().datasets[dataset]
-    seeded: list[RawManifest] = []
-    for raw in spec.raw_inputs:
-        manifest, body = raw_manifest(dict(raw.manifest), _contract_frame(spec, raw))
-        acceptance = submit_raw(runtime, manifest, body)
-        assert acceptance.accepted, f"raw_rejected manifest_id={manifest.manifest_id}"
-        seeded.append(manifest)
-    return tuple(seeded)
 
 
 def launch_run(runtime: AwsTestRuntime, dataset: str, competencia: str, run_id: str) -> Run:
