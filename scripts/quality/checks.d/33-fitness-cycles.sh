@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Guarantees no new import cycle between Python components (one per package) in packages/*/src
+# and apps/*/src; legacy cycles only shrink. Key per component edge inside a cycle, repeated per
+# module import on it. Runtime imports only: TYPE_CHECKING-only edges go to the nightly report,
+# and a package __init__ importing its own subpackages is not coupling.
+set -euo pipefail
+# shellcheck source=scripts/quality/lib.sh
+source "$(dirname "$0")/../lib.sh"
+
+current="$(mktemp)"
+trap 'rm -f "$current"' EXIT
+
+git -c core.quotePath=false ls-files -z --cached --others --exclude-standard -- \
+  'packages/*/src/*.py' 'apps/*/src/*.py' |
+  uv run --no-build python -m scripts.quality.fitness cycles >"$current"
+ratchet_run violations fitness-cycles "$current"
