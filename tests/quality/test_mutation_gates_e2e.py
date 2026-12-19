@@ -52,7 +52,7 @@ echo "install GOTOOLCHAIN=$GOTOOLCHAIN" >>"${FAKE_GO_TRACE:-/dev/null}"
 mkdir -p "$GOBIN"
 cat >"$GOBIN/gremlins" <<'SCRIPT'
 #!/usr/bin/env bash
-echo "unleash GOTOOLCHAIN=$GOTOOLCHAIN" >>"${FAKE_GO_TRACE:-/dev/null}"
+echo "unleash GOTOOLCHAIN=$GOTOOLCHAIN $*" >>"${FAKE_GO_TRACE:-/dev/null}"
 while [ "$1" != --output ]; do shift; done
 cp "$FAKE_GREMLINS_REPORT" "$2"
 SCRIPT
@@ -259,10 +259,22 @@ def test_gremlins_compila_com_toolchain_proprio_e_testa_no_toolchain_pinado(
     )
 
     assert rc == 0, output
-    assert trace.read_text(encoding="utf-8").splitlines() == [
-        "install GOTOOLCHAIN=go1.27.5",
-        "unleash GOTOOLCHAIN=local",
-    ]
+    install, unleash = trace.read_text(encoding="utf-8").splitlines()
+    assert install == "install GOTOOLCHAIN=go1.27.5"
+    assert unleash.startswith("unleash GOTOOLCHAIN=local unleash ")
+
+
+def test_gremlins_reexecuta_sozinho_o_mutante_que_estourou_o_tempo(tmp_path: Path) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, "gremlins", {_GREMLINS_KEY: 50})
+    _report(tmp_path, "KILLED", "LIVED")
+    trace = tmp_path / "go-trace.txt"
+
+    rc, output = _run(repo, env, "31-gremlins", FAKE_GO_TRACE=str(trace))
+
+    assert rc == 0, output
+    unleash = trace.read_text(encoding="utf-8").splitlines()[-1]
+    assert " --retry-timed-out " in f"{unleash} "
 
 
 @pytest.mark.parametrize("baseline", [49.01, 50.99])

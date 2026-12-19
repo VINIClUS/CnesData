@@ -69,8 +69,12 @@ SHARDS: dict[str, Shard] = {
         repo_root="apps/data_processor/src/data_processor",
         seed=Seed(
             file="pipeline/delta_reconstruction.py",
-            anchor='    delete_keys = tagged.filter(pl.col("_op") == "D").get_column(_KEY).to_list()',
-            mutated='    delete_keys = tagged.filter(pl.col("_op") == "U").get_column(_KEY).to_list()',
+            anchor=(
+                '    delete_keys = tagged.filter(pl.col("_op") == "D").get_column(_KEY).to_list()'
+            ),
+            mutated=(
+                '    delete_keys = tagged.filter(pl.col("_op") == "U").get_column(_KEY).to_list()'
+            ),
             tests="apps/data_processor/tests/pipeline/test_delta_reconstruction.py",
         ),
     ),
@@ -134,7 +138,8 @@ def _module_file(module: str, shard: Shard, repo: Path) -> str:
 
 def score_lines(results: str, shard: Shard, repo: Path) -> list[str]:
     """Args: saída de `mutmut results --all true`, shard e raiz do repo.
-    Returns: '<arquivo>::mutmut::<módulo> <score>' por módulo, score = (killed+timeout)/(total-skipped).
+    Returns: '<arquivo>::mutmut::<módulo> <score>' por módulo;
+        score = (killed+timeout)/(total-skipped).
     Raises: MutmutError em execução incompleta, status desconhecido ou shard sem mutantes.
     """
     tally = _tally(_parse_results(results), shard)

@@ -7,6 +7,8 @@
 # GREMLINS_BUILD_GOTOOLCHAIN only builds the gremlins binary: v0.7.0+ declares go 1.27.0, and
 # CI pins Go 1.26.12 like Jenkins. The mutated tests still run on GOTOOLCHAIN. Drop it once
 # Jenkins and the agent go.mod move to the 1.27 series.
+# --retry-timed-out reruns each timed-out mutant alone, so a loaded runner does not flip it
+# between RUN TIMED OUT (killed) and LIVED.
 # QUALITY_SKIP_MUTATION=1 hands it to its own CI job.
 set -euo pipefail
 # shellcheck source=scripts/quality/lib.sh
@@ -38,7 +40,7 @@ GOTOOLCHAIN="${GREMLINS_BUILD_GOTOOLCHAIN:-$GOTOOLCHAIN}" GOBIN="$work/bin" \
   go install "$gremlins_module"
 started="$(date +%s)"
 if ! (cd "$module_dir" && "$work/bin/gremlins" unleash --output "$work/report.json" \
-  --exclude-files 'generated\.go$' --workers "${GREMLINS_WORKERS:-$(nproc)}" \
+  --exclude-files 'generated\.go$' --workers "${GREMLINS_WORKERS:-$(nproc)}" --retry-timed-out \
   "${packages[@]}") >"$work/gremlins.log" 2>&1; then
   tail -n 60 "$work/gremlins.log"
   printf 'gremlins_failed log_tail_above=1\n'
