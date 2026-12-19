@@ -57,6 +57,8 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
   - `RATCHET_MODE=init bash scripts/quality/checks.d/<check>.sh` cria a baseline.
   - `RATCHET_MODE=update bash ...` grava o estado atual; recusa crescimento.
   - `RATCHET_ACCEPT_REGRESSION=1` aceita crescimento. Use só com justificativa no PR.
+    Renomear ou mover código legado com violação também precisa dele, porque a chave carrega o
+    caminho e o símbolo: a chave antiga fica stale e a nova aparece como regressão.
 
 ## Como adicionar um check
 
