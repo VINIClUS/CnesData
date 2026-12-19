@@ -60,9 +60,9 @@ type SihdProducaoRow struct {
 	Valor        int64  `parquet:"valor"`
 }
 
-// ToRow returns canonical column-keyed map for delta fingerprinting.
+// ToRow returns the Firebird column-keyed map of the legacy delta profile.
 // Keys mirror delta.ProfileFor("cnes","profissionais").FingerprintColumns
-// + Pk fields (CPF_PROF, CNES, COD_CBO).
+// + Pk fields (CPF_PROF, CNES, COD_CBO); the raw path maps them with worker.CnesRawRow.
 func (r CnesProfissionalRow) ToRow() delta.Row {
 	return delta.Row{
 		"CPF_PROF":            r.CPFProf,

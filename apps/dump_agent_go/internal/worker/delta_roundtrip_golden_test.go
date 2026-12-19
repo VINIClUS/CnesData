@@ -41,8 +41,8 @@ func goldenProfessional(seq, vinculo string, total int64) extractor.CnesProfissi
 	return extractor.CnesProfissionalRow{CPFProf: "90000000" + seq, CodCNS: "999000000000" + seq,
 		NomeProf: "PROFISSIONAL TESTE " + seq, Sexo: "F", DataNasc: "1990-01-01",
 		CodCBO: "225125", IndVinc: vinculo, TPSUSNaoSUS: "S", CargaHorariaTotal: total,
-		CGHoraAmb: total, CNES: "0000001", NomeFanta: "UBS TESTE", TPUnidID: "02",
-		CodMunGest: "354130"}
+		CGHoraAmb: total - 10, CGHoraOutr: 6, CGHoraHosp: 4, CNES: "0000001",
+		NomeFanta: "UBS TESTE", TPUnidID: "02", CodMunGest: "354130"}
 }
 
 func withoutCNS(row extractor.CnesProfissionalRow) extractor.CnesProfissionalRow {
@@ -155,7 +155,7 @@ func assertDeltaGolden(t *testing.T, path string, payload []byte) {
 	golden, err := os.ReadFile(path)
 	require.NoError(t, err, deltaGoldenUpdate)
 	if filepath.Ext(path) == ".json" {
-		require.Equal(t, string(golden), string(payload), "%s divergiu do golden; %s",
+		require.JSONEq(t, string(golden), string(payload), "%s divergiu do golden; %s",
 			path, deltaGoldenUpdate)
 		return
 	}

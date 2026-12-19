@@ -1,9 +1,9 @@
 [
   {
     "CARGA_HORARIA_TOTAL": 40,
-    "CGHORAHOSP": 0,
-    "CGHORAOUTR": 0,
-    "CG_HORAAMB": 40,
+    "CGHORAHOSP": 4,
+    "CGHORAOUTR": 6,
+    "CG_HORAAMB": 30,
     "CNES": "0000001",
     "CODMUNGEST": "354130",
     "COD_CBO": "225125",
@@ -20,9 +20,9 @@
   },
   {
     "CARGA_HORARIA_TOTAL": 40,
-    "CGHORAHOSP": 0,
-    "CGHORAOUTR": 0,
-    "CG_HORAAMB": 40,
+    "CGHORAHOSP": 4,
+    "CGHORAOUTR": 6,
+    "CG_HORAAMB": 30,
     "CNES": "0000001",
     "CODMUNGEST": "354130",
     "COD_CBO": "225125",
