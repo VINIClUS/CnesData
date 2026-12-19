@@ -10,10 +10,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from central_api.services.run_planning import (
-    RunPlanningDependencies,
-    RunPlanningService,
-)
+from central_api.services.run_planning import RunPlanningDependencies, RunPlanningService
 from cnes_contracts.manifests.raw import RawManifest, SnapshotMode, SourceType
 from cnes_domain.control_plane.commands import FinishRunDispatch, ReserveRunDispatch
 from cnes_domain.control_plane.entities import (

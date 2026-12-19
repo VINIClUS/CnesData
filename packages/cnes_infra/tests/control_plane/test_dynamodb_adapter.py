@@ -32,12 +32,7 @@ from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_claims import DynamoDBClaims
 from cnes_infra.control_plane.dynamodb_codec import put_action
-from cnes_infra.control_plane.dynamodb_keys import (
-    entity_key,
-    item_key,
-    key_component,
-    unit_key,
-)
+from cnes_infra.control_plane.dynamodb_keys import entity_key, item_key, key_component, unit_key
 from packages.cnes_infra.tests.contracts.clock import (
     _NOW,
     _TENANT,

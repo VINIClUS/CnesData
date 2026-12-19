@@ -97,9 +97,8 @@ class ControlPlane:
         if self.agent.state is AgentState.REVOKED:
             raise Conflict("agent_revoked")
         if (self.agent.tenant_id, self.agent.agent_id) == (tenant_id, agent_id):
-            self.agent = self.agent.model_copy(update={
-                "certificate_fingerprint": fingerprint,
-            })
+            self.agent = self.agent.model_copy(
+                update={"certificate_fingerprint": fingerprint})
         return self.agent
 
     def list_claimable_jobs(self, tenant_id: TenantId, agent_id: str, limit: int):

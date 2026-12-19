@@ -156,8 +156,7 @@ class ControlPlane:
         self.records[command.manifest.manifest_id] = command.manifest
         self.job = self.job.model_copy(update={
             "state": JobState.SUCCEEDED,
-            "lease_owner": None,
-            "lease_until": None,
+            "lease_owner": None, "lease_until": None,
             "result_manifest_id": command.manifest.manifest_id,
             "result_manifest_key": command.manifest.manifest_key,
         })

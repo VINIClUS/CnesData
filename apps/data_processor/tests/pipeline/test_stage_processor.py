@@ -296,9 +296,7 @@ def test_reconcile_dispatcha_exatamente_a_funcao_de_reconcile_e_ignora_degradado
         manifest_id="norm-local", source_type=SourceType.CNES_LOCAL,
     )
     local_unit = _predecessor_unit("unit-local", (local_ref,))
-    degraded_unit = _predecessor_unit(
-        "unit-nacional", (), state=RunUnitState.SUCCEEDED_DEGRADED,
-    )
+    degraded_unit = _predecessor_unit("unit-nacional", (), state=RunUnitState.SUCCEEDED_DEGRADED)
     unit = _downstream_unit(
         RunStage.RECONCILE, (local_unit.unit_id, degraded_unit.unit_id), unit_id="unit-reconcile",
     )
