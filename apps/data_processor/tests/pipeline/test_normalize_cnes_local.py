@@ -274,6 +274,23 @@ def test_falha_quando_delta_toca_identidade_repetida_na_base() -> None:
     )
 
 
+@pytest.mark.parametrize(("cpf_base", "cpf_inserido"), [("11111111111", "11111111111"), (None, "")])
+def test_falha_quando_insert_do_edge_cria_segunda_ocorrencia_da_identidade(
+    cpf_base: str | None, cpf_inserido: str
+) -> None:
+    store = _FakeObjectStore()
+    full = _full_manifest(store, [_row("", None, CPF=cpf_base), _row("22222222222", None)])
+    segunda = {**_row(cpf_inserido, None, CH_TOTAL=20), "_op": "I"}
+    delta = _delta_manifest(store, "delta-1", 2, [segunda], previous=full)
+
+    with pytest.raises(ValueError, match="delta_identity_repeated") as erro:
+        normalize_cnes_local(_request((full, delta)), store)
+
+    assert str(erro.value) == (
+        "delta_identity_repeated snapshot_id=delta-1 delta_rows=0 state_rows=1"
+    )
+
+
 def test_identidade_repetida_na_base_fora_do_delta_e_preservada() -> None:
     store = _FakeObjectStore()
     repetidas = [_row("11111111111", cns) for cns in ("111111111111111", "333333333333333")]

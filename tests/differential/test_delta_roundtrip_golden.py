@@ -113,3 +113,16 @@ def test_python_reconstroi_s1_a_partir_de_s0_e_delta_do_go(cenario: str) -> None
     reconstruido = _normalizado(store, (base, delta))
 
     assert reconstruido.to_dicts() == _normalizado(store, (esperado,)).to_dicts()
+
+
+def test_python_recusa_delta_do_go_que_cria_segunda_ocorrencia_da_identidade() -> None:
+    store, root = _MemoryStore(), _GOLDEN / "insert_segunda_ocorrencia"
+    base = _manifest(store, root / "s0.parquet", "full-job", None)
+    delta = _manifest(store, root / "delta.parquet", "delta-job", base)
+
+    with pytest.raises(ValueError, match="delta_identity_repeated") as erro:
+        _normalizado(store, (base, delta))
+
+    assert str(erro.value) == (
+        "delta_identity_repeated snapshot_id=delta-job delta_rows=0 state_rows=1"
+    )

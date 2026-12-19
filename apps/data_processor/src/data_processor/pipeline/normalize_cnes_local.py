@@ -50,8 +50,8 @@ def normalize_cnes_local(request: NormalizeRequest, store: ObjectStorePort) -> N
         NormalizeResult com um único OutputManifest, schema cnes-normalized-v1.
 
     Raises:
-        ValueError: mais de um target_key, delta sobre identidade repetida do Edge
-            ou objeto não encontrado após put.
+        ValueError: mais de um target_key, delta que toca ou cria identidade repetida
+            do Edge, ou objeto não encontrado após put.
     """
     if len(request.target_keys) != 1:
         raise ValueError("target_keys_must_be_single")
@@ -69,7 +69,7 @@ def normalize_cnes_local(request: NormalizeRequest, store: ObjectStorePort) -> N
 def _replay(frames: list[pl.DataFrame], manifests: tuple[RawManifest, ...]) -> pl.DataFrame:
     current = frames[0]
     for manifest, delta in zip(manifests[1:], frames[1:], strict=True):
-        _require_unambiguous_delta(current, delta, manifest.snapshot_id)
+        _require_unique_identity(current, delta, manifest.snapshot_id)
         current = reconstruct_from_deltas(current, [delta], _DELTA_KEY)
     return current
 
@@ -78,15 +78,19 @@ def _edge_identity(frame: pl.DataFrame) -> pl.DataFrame:
     return frame.select([pl.col(name).fill_null("") for name in _DELTA_KEY])
 
 
-# The Edge delta carries no occurrence index: a repeated identity cannot be replayed.
-def _require_unambiguous_delta(
+# The Edge delta carries no occurrence index, so a delta that touches or creates a repeated
+# identity is refused instead of replayed.
+def _require_unique_identity(
     current: pl.DataFrame, delta: pl.DataFrame, snapshot_id: str
 ) -> None:
+    keys = list(_DELTA_KEY)
     touched = _edge_identity(delta)
+    inserted = _edge_identity(delta.filter(pl.col("_op") == "I"))
     state = _edge_identity(current)
+    repeated = state.filter(state.is_duplicated()).join(touched, on=keys, how="semi")
+    conflicting = pl.concat([repeated, inserted]).unique()
     delta_rows = int(touched.is_duplicated().sum())
-    repeated = state.filter(state.is_duplicated())
-    state_rows = repeated.join(touched.unique(), on=list(_DELTA_KEY), how="semi").height
+    state_rows = state.join(conflicting, on=keys, how="semi").height
     if delta_rows or state_rows:
         raise ValueError(
             f"delta_identity_repeated snapshot_id={snapshot_id} "
