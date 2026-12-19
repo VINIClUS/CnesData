@@ -27,9 +27,9 @@ def _membership(
     )
 
 
-def _denied_code(authorizer: MembershipAuthorizer, tenant_id: str) -> str:
+def _denied_code(authorizer: MembershipAuthorizer, raw_tenant: str) -> str:
     with pytest.raises(TenantAccessDenied) as exc:
-        authorizer.authorize(_principal(), tenant_id)
+        authorizer.authorize(_principal(), raw_tenant)
     return exc.value.code
 
 
@@ -80,21 +80,21 @@ def test_autoriza_membership_vinculada_ao_mesmo_issuer() -> None:
     assert result.tenant_id == "tenant-a"
 
 
-@pytest.mark.parametrize("tenant_id", ["", "   "])
-def test_rejeita_tenant_em_branco_sem_acessar_storage(tenant_id: str) -> None:
+@pytest.mark.parametrize("raw_tenant", ["", "   "])
+def test_rejeita_tenant_em_branco_sem_acessar_storage(raw_tenant: str) -> None:
     control_plane = Mock()
     authorizer = MembershipAuthorizer(control_plane, Mock())
-    assert _denied_code(authorizer, tenant_id) == "tenant_required"
+    assert _denied_code(authorizer, raw_tenant) == "tenant_required"
     control_plane.get_membership.assert_not_called()
 
 
-@pytest.mark.parametrize("tenant_id", ["354130/outro", "TENANT#x", ".."])
+@pytest.mark.parametrize("raw_tenant", ["354130/outro", "TENANT#x", ".."])
 def test_rejeita_tenant_que_nao_e_componente_de_chave_sem_acessar_storage(
-    tenant_id: str,
+    raw_tenant: str,
 ) -> None:
     control_plane = Mock()
     authorizer = MembershipAuthorizer(control_plane, Mock())
-    assert _denied_code(authorizer, tenant_id) == "tenant_invalid"
+    assert _denied_code(authorizer, raw_tenant) == "tenant_invalid"
     control_plane.get_membership.assert_not_called()
 
 

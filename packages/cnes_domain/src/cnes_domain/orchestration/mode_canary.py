@@ -39,14 +39,14 @@ class ModeCanaryAdmissionProvider(Protocol):
         raise NotImplementedError
 
 
-def is_mode_canary_namespace(tenant_id: str) -> bool:
+def is_mode_canary_namespace(candidate: str) -> bool:
     """Returns: True se o tenant usa o prefixo reservado, em qualquer caixa ou sufixo."""
-    return tenant_id.lower().startswith(TENANT_PREFIX)
+    return candidate.lower().startswith(TENANT_PREFIX)
 
 
-def is_canonical_mode_canary_tenant(tenant_id: str) -> bool:
+def is_canonical_mode_canary_tenant(candidate: str) -> bool:
     """Returns: True somente para a forma `prod-canary-<32 hex minúsculos>`."""
-    return _CANONICAL_TENANT.fullmatch(tenant_id) is not None
+    return _CANONICAL_TENANT.fullmatch(candidate) is not None
 
 
 def require_normal_tenant(tenant_id: TenantId) -> None:

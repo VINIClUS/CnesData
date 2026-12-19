@@ -92,7 +92,9 @@ router = APIRouter(prefix="/api/v1/billing", tags=["billing"], route_class=_Bill
 
 
 class TenantAuthorizer(Protocol):
-    def authorize(self, principal: OidcPrincipal, tenant_id: str) -> AuthorizedTenant: ...
+    def authorize(
+        self, principal: OidcPrincipal, requested_tenant_id: str
+    ) -> AuthorizedTenant: ...
 
 
 def _unavailable() -> HTTPException:

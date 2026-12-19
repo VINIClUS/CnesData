@@ -51,14 +51,14 @@ class MembershipAuthorizer:
     def list_authorized(self, principal: "OidcPrincipal") -> tuple[AuthorizedTenant, ...]:
         """Returns: tenants cujos candidatos do índice sobrevivem à revalidação na base."""
         tenant_ids = dict.fromkeys(self._candidates.list_candidates(principal.subject))
-        grants = (self._authorized_or_none(principal, tenant_id) for tenant_id in tenant_ids)
+        grants = (self._authorized_or_none(principal, candidate) for candidate in tenant_ids)
         return tuple(grant for grant in grants if grant is not None)
 
     def _authorized_or_none(
-        self, principal: "OidcPrincipal", tenant_id: str,
+        self, principal: "OidcPrincipal", candidate: str,
     ) -> AuthorizedTenant | None:
         try:
-            return self.authorize(principal, tenant_id)
+            return self.authorize(principal, candidate)
         except TenantAccessDenied:
             return None
 

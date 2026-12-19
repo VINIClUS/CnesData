@@ -14,7 +14,8 @@ if TYPE_CHECKING:
 _MODULE = "cnes_domain.types"
 
 
-def _diag(file: str, line: int, start: int, end: int, message: str) -> dict[str, Any]:
+def _diag(file: str, span: tuple[int, int, int], message: str) -> dict[str, Any]:
+    line, start, end = span
     return {
         "file": file,
         "severity": "error",
@@ -36,19 +37,17 @@ def _arg(source: str, target: str) -> str:
 def test_extrai_sitios_de_literal_para_o_tipo_mapeado() -> None:
     report = {
         "generalDiagnostics": [
-            _diag("/r/tests/a.py", 2, 4, 12, _arg("Literal['354130']", "TenantId")),
-            _diag("/r/tests/a.py", 5, 0, 6, _arg("LiteralString", "TenantId")),
+            _diag("/r/tests/a.py", (2, 4, 12), _arg("Literal['354130']", "TenantId")),
+            _diag("/r/tests/a.py", (5, 0, 6), _arg("LiteralString", "TenantId")),
             _diag(
                 "/r/tests/b.py",
-                0,
-                30,
-                38,
+                (0, 30, 38),
                 "Expression of type \"Literal['x']\" cannot be assigned to parameter of type "
                 '"TenantId"',
             ),
-            _diag("/r/tests/a.py", 7, 0, 3, _arg("str", "TenantId")),
-            _diag("/r/tests/a.py", 8, 0, 3, _arg("Literal['x']", "CnesCode")),
-            _diag("/r/tests/a.py", 9, 0, 3, "Import could not be resolved"),
+            _diag("/r/tests/a.py", (7, 0, 3), _arg("str", "TenantId")),
+            _diag("/r/tests/a.py", (8, 0, 3), _arg("Literal['x']", "CnesCode")),
+            _diag("/r/tests/a.py", (9, 0, 3), "Import could not be resolved"),
         ]
     }
     sites = sites_from_pyright(report, frozenset({"TenantId"}))
@@ -95,8 +94,8 @@ def test_cli_aplica_relatorio_pyright_somente_sob_tests(tmp_path: Path) -> None:
     message = _arg("Literal['354130']", "TenantId")
     report = {
         "generalDiagnostics": [
-            _diag(str(in_tests), 0, 6, 14, message),
-            _diag(str(in_src), 0, 6, 14, message),
+            _diag(str(in_tests), (0, 6, 14), message),
+            _diag(str(in_src), (0, 6, 14), message),
         ]
     }
     report_path = tmp_path / "pyright.json"
@@ -112,7 +111,7 @@ def test_extrai_sitio_de_default_opcional() -> None:
         "Expression of type \"Literal['354130']\" cannot be assigned to parameter of type "
         '"TenantId | None"'
     )
-    report = {"generalDiagnostics": [_diag("/r/tests/a.py", 0, 10, 18, message)]}
+    report = {"generalDiagnostics": [_diag("/r/tests/a.py", (0, 10, 18), message)]}
     assert sites_from_pyright(report, frozenset({"TenantId"})) == {
         "/r/tests/a.py": [LiteralSite(1, 10, 1, 18, "TenantId")]
     }
