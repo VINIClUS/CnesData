@@ -451,7 +451,6 @@ func TestReload_ConcurrentWithRequests_NoRace(t *testing.T) {
 	wg.Wait()
 }
 
-
 func TestNewMTLSClient_WrongPEMBlockType_ReturnsErrCertLoad(t *testing.T) {
 	caCert, caKey, caPEM := makeTestCA(t)
 	_, keyDER := makeLeafCert(t, caCert, caKey, "agent-001")
