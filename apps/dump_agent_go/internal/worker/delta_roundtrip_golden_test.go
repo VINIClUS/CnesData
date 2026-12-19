@@ -38,15 +38,20 @@ type deltaScenario struct {
 
 //nolint:misspell // PROFISSIONAL is Portuguese fixture text.
 func goldenProfessional(seq, vinculo string, total int64) extractor.CnesProfissionalRow {
-	return extractor.CnesProfissionalRow{CPFProf: "90000000" + seq, CodCNS: "999000000000" + seq,
-		NomeProf: "PROFISSIONAL TESTE " + seq, Sexo: "F", DataNasc: "1990-01-01",
-		CodCBO: "225125", IndVinc: vinculo, TPSUSNaoSUS: "S", CargaHorariaTotal: total,
-		CGHoraAmb: total - 10, CGHoraOutr: 6, CGHoraHosp: 4, CNES: "0000001",
-		NomeFanta: "UBS TESTE", TPUnidID: "02", CodMunGest: "354130"}
+	return extractor.CnesProfissionalRow{CPFProf: "90000000" + seq,
+		CodCNS: new("999000000000" + seq), NomeProf: "PROFISSIONAL TESTE " + seq, Sexo: new("F"),
+		DataNasc: new("1990-01-01"), CodCBO: "225125", IndVinc: vinculo, TPSUSNaoSUS: "S",
+		CargaHorariaTotal: total, CGHoraAmb: total - 10, CGHoraOutr: 6, CGHoraHosp: 4,
+		CNES: new("0000001"), NomeFanta: "UBS TESTE", TPUnidID: new("02"), CodMunGest: "354130"}
 }
 
 func withoutCNS(row extractor.CnesProfissionalRow) extractor.CnesProfissionalRow {
-	row.CodCNS = ""
+	row.CodCNS = nil
+	return row
+}
+
+func withoutCNES(row extractor.CnesProfissionalRow) extractor.CnesProfissionalRow {
+	row.CNES = nil
 	return row
 }
 
@@ -59,6 +64,10 @@ func deltaScenarios() []deltaScenario {
 				goldenProfessional("005", "010101", 30)}},
 		{name: "delete_sem_cns", s0: []extractor.CnesProfissionalRow{kept, withoutCNS(removed)},
 			s1: []extractor.CnesProfissionalRow{kept}},
+		{name: "identidade_sem_cnes", s0: []extractor.CnesProfissionalRow{kept,
+			withoutCNES(updated), withoutCNES(removed)},
+			s1: []extractor.CnesProfissionalRow{kept,
+				withoutCNES(goldenProfessional("002", "010101", 20))}},
 		{name: "delete", s0: []extractor.CnesProfissionalRow{kept, removed, moved},
 			s1: []extractor.CnesProfissionalRow{kept, goldenProfessional("004", "010202", 40)}},
 		{name: "insert_segunda_ocorrencia", s0: []extractor.CnesProfissionalRow{kept, updated},

@@ -12,24 +12,25 @@ const (
 
 // CnesProfissionalRow raw row para intent `profissionais`.
 // Tags parquet: nomes snake_case alinhados com consumer Python (data_processor).
+// Ponteiros são as colunas anuláveis do dicionário Firebird; nil = NULL.
 type CnesProfissionalRow struct {
-	CPFProf           string `parquet:"cpf_prof"`
-	CodCNS            string `parquet:"cod_cns"`
-	NomeProf          string `parquet:"nome_prof"`
-	NoSocial          string `parquet:"no_social"`
-	Sexo              string `parquet:"sexo"`
-	DataNasc          string `parquet:"data_nasc"`
-	CodCBO            string `parquet:"cod_cbo"`
-	IndVinc           string `parquet:"ind_vinc"`
-	TPSUSNaoSUS       string `parquet:"tp_sus_nao_sus"`
-	CargaHorariaTotal int64  `parquet:"carga_horaria_total"`
-	CGHoraAmb         int64  `parquet:"cg_horaamb"`
-	CGHoraOutr        int64  `parquet:"cghoraoutr"`
-	CGHoraHosp        int64  `parquet:"cghorahosp"`
-	CNES              string `parquet:"cnes"`
-	NomeFanta         string `parquet:"nome_fanta"`
-	TPUnidID          string `parquet:"tp_unid_id"`
-	CodMunGest        string `parquet:"codmungest"`
+	CPFProf           string  `parquet:"cpf_prof"`
+	CodCNS            *string `parquet:"cod_cns,optional"`
+	NomeProf          string  `parquet:"nome_prof"`
+	NoSocial          string  `parquet:"no_social"`
+	Sexo              *string `parquet:"sexo,optional"`
+	DataNasc          *string `parquet:"data_nasc,optional"`
+	CodCBO            string  `parquet:"cod_cbo"`
+	IndVinc           string  `parquet:"ind_vinc"`
+	TPSUSNaoSUS       string  `parquet:"tp_sus_nao_sus"`
+	CargaHorariaTotal int64   `parquet:"carga_horaria_total"`
+	CGHoraAmb         int64   `parquet:"cg_horaamb"`
+	CGHoraOutr        int64   `parquet:"cghoraoutr"`
+	CGHoraHosp        int64   `parquet:"cghorahosp"`
+	CNES              *string `parquet:"cnes,optional"`
+	NomeFanta         string  `parquet:"nome_fanta"`
+	TPUnidID          *string `parquet:"tp_unid_id,optional"`
+	CodMunGest        string  `parquet:"codmungest"`
 }
 
 // CnesEstabelecimentoRow raw row para intent `estabelecimentos`.
@@ -63,14 +64,15 @@ type SihdProducaoRow struct {
 // ToRow returns the Firebird column-keyed map of the legacy delta profile.
 // Keys mirror delta.ProfileFor("cnes","profissionais").FingerprintColumns
 // + Pk fields (CPF_PROF, CNES, COD_CBO); the raw path maps them with worker.CnesRawRow.
+// NULL columns map to an untyped nil, never to a *string.
 func (r CnesProfissionalRow) ToRow() delta.Row {
 	return delta.Row{
 		"CPF_PROF":            r.CPFProf,
-		"COD_CNS":             r.CodCNS,
+		"COD_CNS":             nullableText(r.CodCNS),
 		"NOME_PROF":           r.NomeProf,
 		"NO_SOCIAL":           r.NoSocial,
-		"SEXO":                r.Sexo,
-		"DATA_NASC":           r.DataNasc,
+		"SEXO":                nullableText(r.Sexo),
+		"DATA_NASC":           nullableText(r.DataNasc),
 		"COD_CBO":             r.CodCBO,
 		"IND_VINC":            r.IndVinc,
 		"TP_SUS_NAO_SUS":      r.TPSUSNaoSUS,
@@ -78,11 +80,18 @@ func (r CnesProfissionalRow) ToRow() delta.Row {
 		"CG_HORAAMB":          r.CGHoraAmb,
 		"CGHORAOUTR":          r.CGHoraOutr,
 		"CGHORAHOSP":          r.CGHoraHosp,
-		"CNES":                r.CNES,
+		"CNES":                nullableText(r.CNES),
 		"NOME_FANTA":          r.NomeFanta,
-		"TP_UNID_ID":          r.TPUnidID,
+		"TP_UNID_ID":          nullableText(r.TPUnidID),
 		"CODMUNGEST":          r.CodMunGest,
 	}
+}
+
+func nullableText(value *string) any {
+	if value == nil {
+		return nil
+	}
+	return *value
 }
 
 // ToRow returns canonical column-keyed map for delta fingerprinting.
