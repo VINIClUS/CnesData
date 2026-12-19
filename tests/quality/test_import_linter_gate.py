@@ -28,6 +28,12 @@ _PROIBIDOS_NO_DOMINIO = {
     "stripe",
     "dbfread",
     "datasus_dbc",
+    "urllib",
+    "ftplib",
+    "socket",
+    "ssl",
+    "jose",
+    "dotenv",
 }
 _CHAVES_DE_CONTRATO_PROIBIDO = {"name", "type", "source_modules", "forbidden_modules"}
 _CHAVES_POR_SECAO = {
