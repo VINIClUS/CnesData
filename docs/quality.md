@@ -72,7 +72,10 @@ primeiro pai do merge ref testado, e não a ponta atual da branch. Editar o JSON
 mão não basta para crescer. Cada chave nova ou maior precisa de uma linha
 `<tool> <chave> <contagem> <motivo>` **adicionada pelo próprio PR** em
 `quality/accepted-regressions.txt`; linhas herdadas da base não valem. A contagem é o máximo
-aceito para a chave. Em push e localmente, só vale a baseline do próprio checkout.
+aceito para a chave. Em ratchet de score (`--kind scores`), o terceiro campo é um piso decimal
+entre 0 e 100: a queda contra a base só passa se o score atual for maior ou igual ao piso, e
+uma chave sem linha nunca passa, nem caindo a 0. Em push e localmente, só vale a baseline do
+próprio checkout.
 
 ### Escopo e supressões
 

@@ -1,2 +1,3 @@
 # Accepted baseline growth on pull requests, one per line: <tool> <key> <count> <reason>.
+# Score tools (mutmut, gremlins) take a decimal floor (0-100) instead of the count.
 # Only lines added by the PR count; lines inherited from the base branch are ignored.

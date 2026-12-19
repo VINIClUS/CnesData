@@ -34,9 +34,10 @@ _FIX_REGRESSION = (
     "e justificativa no PR"
 )
 _FIX_BASE_REGRESSION = (
-    "corrija a violação ou adicione '<tool> <chave> <contagem> <motivo>' em "
+    "corrija a violação ou adicione '<tool> <chave> <contagem ou piso de score> <motivo>' em "
     "quality/accepted-regressions.txt neste PR"
 )
+_ACCEPTED_VALUE: dict[Kind, str] = {"violations": "<count>", "scores": "<score-floor>"}
 
 
 class RatchetError(Exception):
@@ -204,45 +205,71 @@ def _report(options: Options, findings: Sequence[Finding]) -> None:
     )
 
 
-def _accepted_line(raw: str, path: Path) -> tuple[str, str, int] | None:
+def _accepted_value(text: str, kind: Kind) -> float | None:
+    if kind == "violations":
+        return float(text) if text.isdigit() and int(text) >= 1 else None
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    return value if 0 <= value <= _MAX_SCORE else None
+
+
+def _accepted_line(raw: str, path: Path, tool: str, kind: Kind) -> tuple[str, float] | None:
     line = raw.strip()
     if not line or line.startswith("#"):
         return None
     fields = line.split(maxsplit=_ACCEPTED_FIELDS - 1)
-    if len(fields) < _ACCEPTED_FIELDS or not fields[2].isdigit() or int(fields[2]) < 1:
+    if len(fields) == _ACCEPTED_FIELDS and fields[0] != tool:
+        return None
+    value = _accepted_value(fields[2], kind) if len(fields) == _ACCEPTED_FIELDS else None
+    if value is None:
         raise RatchetError(
-            f"accepted_invalid path={path} line={raw!r} expected='<tool> <key> <count> <reason>'"
+            f"accepted_invalid path={path} line={raw!r} "
+            f"expected='<tool> <key> {_ACCEPTED_VALUE[kind]} <reason>'"
         )
-    return fields[0], fields[1], int(fields[2])
+    return fields[1], value
 
 
-def _accepted_entries(path: Path | None) -> set[tuple[str, str, int]]:
+def _accepted_entries(path: Path | None, tool: str, kind: Kind) -> set[tuple[str, float]]:
     if path is None or not path.is_file():
         return set()
     lines = path.read_text(encoding="utf-8").splitlines()
-    return {entry for raw in lines if (entry := _accepted_line(raw, path)) is not None}
+    return {entry for raw in lines if (entry := _accepted_line(raw, path, tool, kind)) is not None}
 
 
-def load_accepted(path: Path | None, tool: str, base: Path | None = None) -> dict[str, int]:
-    """Args: aceites do PR, ferramenta e aceites da base (linhas herdadas não valem).
-    Returns: contagem máxima aceita por chave, só das linhas adicionadas no PR.
-    Raises: RatchetError em linha sem contagem positiva ou sem motivo.
+def load_accepted(
+    path: Path | None, tool: str, base: Path | None = None, kind: Kind = "violations"
+) -> dict[str, float]:
+    """Args: aceites do PR, ferramenta, aceites da base (linhas herdadas não valem) e kind.
+    Returns: por chave, a contagem máxima (violations) ou o piso de score (scores) aceitos.
+    Raises: RatchetError em linha da ferramenta sem motivo ou com valor inválido para o kind.
     """
-    added = _accepted_entries(path) - _accepted_entries(base)
-    accepted: dict[str, int] = {}
-    for entry_tool, key, count in added:
-        if entry_tool == tool:
-            accepted[key] = max(count, accepted.get(key, 0))
+    added = _accepted_entries(path, tool, kind) - _accepted_entries(base, tool, kind)
+    most_lenient = min if kind == "scores" else max
+    accepted: dict[str, float] = {}
+    for key, value in added:
+        accepted[key] = most_lenient(value, accepted.get(key, value))
     return accepted
+
+
+def _is_accepted(finding: Finding, accepted: Mapping[str, float], kind: Kind) -> bool:
+    if finding.key not in accepted:
+        return False
+    if kind == "scores":
+        return finding.current >= accepted[finding.key]
+    return finding.current <= accepted[finding.key]
 
 
 def _base_regressions(options: Options, current: Mapping[str, float]) -> list[Finding]:
     path = options.base_baseline
     if path is None or not path.is_file():
         return []
-    accepted = load_accepted(options.accepted, options.tool, options.base_accepted)
+    accepted = load_accepted(options.accepted, options.tool, options.base_accepted, options.kind)
     found = _compare(options, _load_baseline(options, path), current)
-    return [f for f in found if f.status == "regression" and f.current > accepted.get(f.key, 0)]
+    return [
+        f for f in found if f.status == "regression" and not _is_accepted(f, accepted, options.kind)
+    ]
 
 
 def _check(options: Options) -> int:
