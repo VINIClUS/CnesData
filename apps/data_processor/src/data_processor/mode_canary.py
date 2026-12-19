@@ -54,9 +54,8 @@ _RUN_SCOPED: Final = (
     "finish_run_dispatch", "bind_run_execution",
 )
 _TENANT_SCOPED: Final = (
-    "get_dataset_pointer", "get_dataset_version", "publish_dataset", "list_raw_manifest_chain",
-    "query_raw_manifest_by_id", "query_raw_manifest_chain", "list_waiting_runs_for_dependency",
-    "query_waiting_runs_for_dependency",
+    "get_dataset_pointer", "get_dataset_version", "publish_dataset", "query_raw_manifest_by_id",
+    "query_raw_manifest_chain", "query_waiting_runs_for_dependency",
 )
 
 

@@ -50,9 +50,9 @@ from packages.cnes_infra.tests.contracts.clock import (
     _unit,
 )
 from packages.cnes_infra.tests.contracts.control_plane_raw_contract import (
-    _case_legacy_shims,
     _case_raw_chains,
     _case_run_discovery,
+    _case_typed_raw_queries,
 )
 
 _HASH_B = "b" * 64
@@ -425,7 +425,7 @@ def control_plane_cases() -> tuple[ControlPlaneCase, ...]:
         ControlPlaneCase("authorization_jobs", _case_authorization_jobs),
         ControlPlaneCase("raw_chains", _case_raw_chains),
         ControlPlaneCase("run_discovery", _case_run_discovery),
-        ControlPlaneCase("legacy_shims", _case_legacy_shims),
+        ControlPlaneCase("typed_raw_queries", _case_typed_raw_queries),
         ControlPlaneCase("run_units_atomic", _case_run_units_atomic),
         ControlPlaneCase("unit_claim", _case_unit_claim),
         ControlPlaneCase("unit_fences", _case_unit_fences),

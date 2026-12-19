@@ -10,10 +10,9 @@ from cnes_domain.control_plane.queries import (
     RawResyncStateQuery,
     WaitingRunsForDependencyQuery,
 )
-from cnes_infra.control_plane.raw_query_compat import DeprecatedRawQueryMixin
 
 
-class HarnessRawQueries(DeprecatedRawQueryMixin):
+class HarnessRawQueries:
     mutation: str | None
     jobs: dict[tuple[str, str], Any]
     raw_records: list[Any]
@@ -48,7 +47,7 @@ class HarnessRawQueries(DeprecatedRawQueryMixin):
         return max(matches, key=lambda job: (job.created_at, job.job_id), default=None)
 
     def query_raw_manifest_chain(self, query: RawManifestChainQuery) -> tuple[Any, ...]:
-        if query.limit <= 0 or self.mutation == "legacy_shims":
+        if query.limit <= 0 or self.mutation == "typed_raw_queries":
             return ()
         raw = query.identity
         identity = (raw.tenant_id, raw.source_type, raw.file_subtype, raw.competencia)

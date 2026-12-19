@@ -116,7 +116,10 @@ def test_facade_recusa_tenant_ou_run_fora_do_binding_e_metodos_globais() -> None
             facade.reserve_run_dispatch(cast("Any", SimpleNamespace(tenant_id=tenant, run_id=run)))
     with pytest.raises(SyntheticContextRequired, match="reason=outside_binding"):
         facade.get_dataset_pointer("354130", "cnes")
-    for name in ("read_outbox_page", "put_tenant", "create_job", "list_revocable_runs"):
+    for name in (
+        "read_outbox_page", "put_tenant", "create_job", "list_revocable_runs",
+        "list_raw_manifest_chain", "list_waiting_runs_for_dependency",
+    ):
         with pytest.raises(AttributeError):
             getattr(facade, name)
     assert inspect.getattr_static(facade, "claim_run_unit") is not None

@@ -274,27 +274,21 @@ def _case_run_discovery(adapter: Any, clock: MutableClock) -> None:
     assert tuple(run.run_id for run in adapter.list_recoverable_runs(clock.now(), 2)) == (
         "canceling", "collision")
 
-def _case_legacy_shims(adapter: Any, clock: MutableClock) -> None:
-    record = _raw_record("legacy-base", "agent-a", 1, clock.now())
+def _case_typed_raw_queries(adapter: Any, clock: MutableClock) -> None:
+    record = _raw_record("typed-base", "agent-a", 1, clock.now())
     _store_record(adapter, record, clock)
-    adapter.put_run(_run("legacy-waiting", RunState.WAITING_INPUTS))
-    identity = {"tenant_id": _TENANT, "source_type": "CNES",
-                "file_subtype": "ST", "competencia": "2026-07"}
-    cases = (
-        ("latest_succeeded_job", "query_latest_succeeded_job", {"agent_id": "agent-a", **identity}),
-        ("list_raw_manifest_chain", "query_raw_manifest_chain", identity),
-        ("list_waiting_runs_for_dependency", "query_waiting_runs_for_dependency", identity),
-    )
-    for legacy, typed, kwargs in cases:
-        with catch_warnings(record=True) as warnings:
-            simplefilter("always")
-            result = getattr(adapter, legacy)(**kwargs)
-        assert len(warnings) == 1
-        assert warnings[0].category is DeprecationWarning
-        assert str(warnings[0].message) == f"method={legacy} replacement={typed}"
-        if legacy == "latest_succeeded_job":
-            assert result.job_id == "job-agent-a-legacy-base"
-        elif legacy == "list_raw_manifest_chain":
-            assert tuple(ref.manifest_id for ref in result) == (record.manifest_id,)
-        else:
-            assert tuple(run.run_id for run in result) == ("legacy-waiting",)
+    adapter.put_run(_run("typed-waiting", RunState.WAITING_INPUTS))
+    identity = RawIdentity(_TENANT, "CNES", "ST", "2026-07")
+    for legacy in (
+        "latest_succeeded_job", "list_raw_manifest_chain", "list_waiting_runs_for_dependency",
+    ):
+        assert not hasattr(adapter, legacy)
+    with catch_warnings(record=True) as warnings:
+        simplefilter("always")
+        latest = adapter.query_latest_succeeded_job(LatestSucceededJobQuery(identity, "agent-a"))
+        chain = adapter.query_raw_manifest_chain(RawManifestChainQuery(identity))
+        waiting = adapter.query_waiting_runs_for_dependency(WaitingRunsForDependencyQuery(identity))
+    assert warnings == []
+    assert latest.job_id == "job-agent-a-typed-base"
+    assert tuple(ref.manifest_id for ref in chain) == (record.manifest_id,)
+    assert tuple(run.run_id for run in waiting) == ("typed-waiting",)

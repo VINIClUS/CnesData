@@ -1,6 +1,6 @@
 from dataclasses import FrozenInstanceError
 from inspect import signature
-from typing import Any, cast
+from typing import Any, cast, get_protocol_members
 
 import pytest
 
@@ -182,19 +182,18 @@ def test_porta_tipadas_expoe_assinaturas_de_uma_consulta() -> None:
     )
 
 
-def test_porta_da_fase_um_preserva_assinaturas_raw() -> None:
-    assert str(signature(ControlPlanePort.latest_succeeded_job)) == (
-        "(self, tenant_id: 'TenantId', agent_id: 'str', source_type: 'str', "
-        "file_subtype: 'str', competencia: 'str') -> 'Job | None'"
-    )
-    assert str(signature(ControlPlanePort.list_raw_manifest_chain)) == (
-        "(self, tenant_id: 'TenantId', source_type: 'str', file_subtype: 'str', "
-        "competencia: 'str', limit: 'int' = 31) -> 'tuple[ManifestRef, ...]'"
-    )
-    assert str(signature(ControlPlanePort.list_waiting_runs_for_dependency)) == (
-        "(self, tenant_id: 'TenantId', source_type: 'str', file_subtype: 'str', "
-        "competencia: 'str', limit: 'int' = 100) -> 'tuple[Run, ...]'"
-    )
+@pytest.mark.parametrize(
+    ("legacy", "typed"),
+    [
+        ("latest_succeeded_job", "query_latest_succeeded_job"),
+        ("list_raw_manifest_chain", "query_raw_manifest_chain"),
+        ("list_waiting_runs_for_dependency", "query_waiting_runs_for_dependency"),
+    ],
+)
+def test_consulta_raw_existe_so_na_porta_tipada(legacy: str, typed: str) -> None:
+    assert legacy not in get_protocol_members(ControlPlanePort)
+    assert not hasattr(ControlPlanePort, legacy)
+    assert typed in get_protocol_members(TypedRawQueryPort)
 
 
 @pytest.mark.parametrize(

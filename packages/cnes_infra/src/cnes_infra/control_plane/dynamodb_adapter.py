@@ -66,7 +66,6 @@ from cnes_infra.control_plane.dynamodb_run_codec import RECOVERABLE_RUN_STATES a
 from cnes_infra.control_plane.dynamodb_run_codec import run_dependency_actions, run_item
 from cnes_infra.control_plane.dynamodb_tenants import DynamoBilledTenantMixin, membership_item
 from cnes_infra.control_plane.edge_registration import DynamoEdgeRegistrationMixin
-from cnes_infra.control_plane.raw_query_compat import DeprecatedRawQueryMixin
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -93,7 +92,7 @@ def _recoverable(run: Run, now: datetime) -> bool:
 
 class DynamoDBControlPlane(
     DynamoBillingMixin, DynamoBilledTenantMixin, DynamoEdgeRegistrationMixin,
-    DeprecatedRawQueryMixin, DynamoDBQueries, DynamoDBClaims, DynamoDBDispatch,
+    DynamoDBQueries, DynamoDBClaims, DynamoDBDispatch,
     DynamoDBPublication, DynamoDBEnvironmentGate, DynamoDBExecutionQuota
 ):
     """Persiste o plano de controle em uma tabela DynamoDB."""
