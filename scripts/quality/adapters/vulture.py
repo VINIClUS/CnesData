@@ -132,6 +132,20 @@ def _string_names(tree: ast.Module) -> Iterator[str]:
                 yield from _names_in(text.value)
 
 
+def _bound_names(tree: ast.Module) -> Iterator[str]:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import | ast.ImportFrom):
+            yield from (alias.asname or alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+            yield node.name
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            yield node.id
+
+
+def _string_usages(tree: ast.Module) -> set[str]:
+    return set(_string_names(tree)) & set(_bound_names(tree))
+
+
 def _names_in(expression: str) -> Iterator[str]:
     try:
         parsed = ast.parse(expression, mode="eval")
@@ -185,7 +199,7 @@ def keys(paths: Sequence[str], root: Path, whitelist: Whitelist) -> list[str]:
     """
     sources = {PurePath(p).as_posix(): (root / p).read_text(encoding="utf-8") for p in paths}
     trees = {path: ast.parse(source, path) for path, source in sources.items()}
-    strings = {name for tree in trees.values() for name in _string_names(tree)}
+    strings = {name for tree in trees.values() for name in _string_usages(tree)}
     ignored = {*strings, *whitelist.runtime_hooks, *whitelist.external_entrypoints}
     classes = _classes(trees, whitelist)
     found: list[str] = []

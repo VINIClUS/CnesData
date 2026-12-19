@@ -127,6 +127,29 @@ def test_import_usado_so_em_string_de_cast_ou_anotacao_nao_e_morto(tmp_path: Pat
     assert _vulture(tmp_path, {"pkg/src/m.py": source}) == ["pkg/src/m.py::unused-import::Sobra"]
 
 
+def test_string_de_tipo_so_conta_como_uso_do_que_o_proprio_modulo_define(
+    tmp_path: Path,
+) -> None:
+    files = {
+        "pkg/src/a.py": "def Tipo():\n    return 1\n",
+        "pkg/src/b.py": (
+            "from typing import TYPE_CHECKING, Protocol, cast\n\n"
+            "if TYPE_CHECKING:\n"
+            "    from x import Outro\n\n"
+            "    class Forma(Protocol):\n"
+            "        pass\n\n\n"
+            "def usa(valor):\n"
+            '    return cast("Tipo", cast("Forma", valor))\n\n\n'
+            "usa(1)\n"
+        ),
+    }
+
+    assert _vulture(tmp_path, files) == [
+        "pkg/src/a.py::unused-function::Tipo",
+        "pkg/src/b.py::unused-import::Outro",
+    ]
+
+
 def test_ganchos_de_runtime_e_entrypoints_externos_da_whitelist_sao_ignorados(
     tmp_path: Path,
 ) -> None:
@@ -147,13 +170,21 @@ def test_codigo_inalcancavel_usa_o_escopo_como_simbolo(tmp_path: Path) -> None:
     assert _vulture(tmp_path, {"pkg/src/m.py": source}) == ["pkg/src/m.py::unreachable-code::f"]
 
 
-def test_whitelist_versionada_carrega_e_cobre_fastapi_pydantic_e_protocol() -> None:
+def test_whitelist_versionada_e_exatamente_a_aprovada() -> None:
     loaded = vulture_adapter.load_whitelist(_ROOT / "quality/vulture_whitelist.py")
 
-    assert "@*router.*" in loaded.framework_decorators
-    assert {"@field_validator", "@model_validator"} <= set(loaded.framework_decorators)
-    assert loaded.pydantic_bases == ("BaseModel",)
-    assert loaded.protocol_bases == ("Protocol",)
+    assert loaded == vulture_adapter.Whitelist(
+        framework_decorators=("@*router.*", "@field_validator", "@model_validator"),
+        pydantic_bases=("BaseModel",),
+        protocol_bases=("Protocol",),
+        runtime_hooks=("__getattr__",),
+        external_entrypoints=(
+            "create_app",
+            "describe_release_object",
+            "export_all",
+            "plan_static_release",
+        ),
+    )
 
 
 def test_whitelist_sem_chave_obrigatoria_e_erro_de_configuracao(tmp_path: Path) -> None:
@@ -235,8 +266,11 @@ def test_supressao_do_knip_tambem_vira_chave_para_passar_pelo_ratchet() -> None:
 def test_knip_json_versionado_so_restringe_o_projeto_e_ignora_codigo_gerado() -> None:
     config = json.loads((_ROOT / "apps/web_dashboard/knip.json").read_text(encoding="utf-8"))
 
+    package = json.loads((_ROOT / "apps/web_dashboard/package.json").read_text(encoding="utf-8"))
+
     assert set(config) == {"project", "ignore"}
     assert config["ignore"] == ["src/api/generated.ts"]
+    assert package["scripts"]["knip"] == "knip --no-gitignore"
 
 
 def _deadcode(*funcs: tuple[str, str]) -> str:
