@@ -121,9 +121,12 @@ def _cycle_lines(cycles: Mapping[Edge, int]) -> Iterable[str]:
 def _cycle_section(snapshot: Snapshot) -> Iterable[str]:
     yield "## Python: ciclos entre componentes"
     yield ""
-    yield "Arestas de runtime dentro de um ciclo (gate `fitness-cycles`):"
+    yield "Arestas de runtime dentro de um ciclo (gate `fitness-cycles`, uma chave por aresta):"
     yield ""
     yield from _cycle_lines(snapshot.cycles)
+    yield ""
+    pairs, edges = sum(snapshot.cycles.values()), len(snapshot.cycles)
+    yield f"Dívida: {pairs} pares de módulos em {edges} arestas de ciclo."
     yield ""
     yield "Arestas que só fecham ciclo somando os imports de TYPE_CHECKING (só relatório):"
     yield ""

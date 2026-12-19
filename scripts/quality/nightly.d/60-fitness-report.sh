@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Prints the full architecture fitness report: Python and Go components by D, cycles (runtime
 # and TYPE_CHECKING), depth, mixins, churn x complexity hotspots and the D-1/D-2/D-3 targets.
-# Report only, no ratchet. Go is measured with GOOS=linux and windows by a stdlib-only extractor;
-# a missing Go toolchain or git history fails the check (rc=2) instead of skipping it.
+# Report only, no ratchet. Go is measured with GOOS=linux and windows by a stdlib-only extractor
+# whose own go test runs first and fails the check (rc=1); a missing Go toolchain or git history
+# fails it with rc=2 instead of skipping.
 # FITNESS_REPORT_OUT=<file> also writes the report there; FITNESS_CHURN_SINCE sets the window.
 set -euo pipefail
 
@@ -20,10 +21,16 @@ if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
   fi
 fi
 
+extractor=scripts/quality/fitness/go
+if ! (cd "$extractor" && env -u GOOS -u GOARCH go test ./...); then
+  printf 'fitness_go_test_failed dir=%s fix="go test ./..."\n' "$extractor" >&2
+  exit 1
+fi
+
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 
-(cd scripts/quality/fitness/go && env -u GOOS -u GOARCH go build -o "$scratch/fitness-go" .)
+(cd "$extractor" && env -u GOOS -u GOARCH go build -o "$scratch/fitness-go" .)
 go_args=()
 for goos in linux windows; do
   (cd "$module" && GOOS="$goos" GOARCH=amd64 CGO_ENABLED=0 go list -json ./...) \

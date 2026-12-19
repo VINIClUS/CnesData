@@ -62,12 +62,13 @@ def _python(paths: Sequence[str]) -> _Python:
 
 
 def cycle_keys(found: _Python) -> list[str]:
-    """Returns: uma chave `componente::component-cycle::importado` por par de módulos no ciclo."""
+    """Returns: uma chave `componente::component-cycle::importado` por aresta de componente
+    dentro de um ciclo; a contagem por par de módulos fica no relatório.
+    """
     path_of = {component.name: component.path for component in found.components}
     return [
         f"{path_of[source]}::component-cycle::{target}"
-        for (source, target), count in cycle_edges(found.graph).items()
-        for _ in range(count)
+        for source, target in cycle_edges(found.graph)
     ]
 
 

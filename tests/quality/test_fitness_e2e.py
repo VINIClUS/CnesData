@@ -35,6 +35,10 @@ _UV_SHIM = (
 )
 _GO_SHIM = (
     "#!/usr/bin/env bash\n"
+    'if [ "$1" = test ]; then\n'
+    '  echo "go_test_extrator dir=$(basename "$PWD")"\n'
+    '  exit "$(cat "$FAKE_TOOL_DIR/go-test.rc" 2>/dev/null || echo 0)"\n'
+    "fi\n"
     'if [ "$1" = build ]; then\n'
     '  while [ "$#" -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done\n'
     '  printf \'#!/usr/bin/env bash\\ncat "$FAKE_TOOL_DIR/facts.json"\\n\' >"$out"\n'
@@ -132,6 +136,26 @@ def test_gate_de_ciclos_passa_limpo_falha_com_ciclo_e_falha_com_baseline_encolhi
     rc, output = _run(repo, env, script)
     assert rc == 1, output
     assert f"ratchet_stale tool=fitness-cycles key={key} baseline=1 current=0" in output
+
+
+def test_import_a_mais_em_aresta_que_ja_fecha_ciclo_nao_regride(tmp_path: Path) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, "fitness-cycles", "violations", {})
+    script = "checks.d/33-fitness-cycles"
+    _cycle_state(repo, env, dirty=True)
+    assert _run(repo, env, script, "update")[0] == 0
+    _write(
+        repo / f"{_PKG}/b/z.py", "from qltfit.a.x import usa\n\n\ndef outra():\n    return usa()\n"
+    )
+    _git(repo, env, "add", "-A")
+
+    rc, output = _run(repo, env, script)
+
+    assert rc == 0, output
+    assert _entries(repo, "fitness-cycles") == {
+        f"{_PKG}/a::component-cycle::qltfit.b": 1,
+        f"{_PKG}/b::component-cycle::qltfit.a": 1,
+    }
 
 
 def test_import_so_de_type_checking_nao_fecha_ciclo_no_gate(tmp_path: Path) -> None:
@@ -235,6 +259,7 @@ def test_relatorio_noturno_imprime_secoes_e_grava_saida_pedida(tmp_path: Path) -
     rc, output = _run(repo, {**env, "FITNESS_REPORT_OUT": str(out)}, script)
 
     assert rc == 0, output
+    assert "go_test_extrator dir=go" in output
     assert "- qltfit.a -> qltfit.b: 1 imports" in output
     assert out.read_text(encoding="utf-8").startswith("# Fitness de arquitetura")
     assert f"| {_PKG}/a/x.py | 1 |" in output
@@ -248,6 +273,19 @@ def _bare_path(tmp_path: Path) -> str:
         assert found is not None
         (bare / tool).symlink_to(found)
     return str(bare)
+
+
+def test_relatorio_noturno_falha_se_o_teste_do_extrator_go_falha(tmp_path: Path) -> None:
+    repo, env = _repo(tmp_path)
+    _go_fakes(repo, env)
+    _write(Path(env["FAKE_TOOL_DIR"]) / "go-test.rc", "1\n")
+
+    rc, output = _run(repo, env, "nightly.d/60-fitness-report")
+
+    assert rc == 1, output
+    assert "go_test_extrator dir=go" in output
+    assert "fitness_go_test_failed dir=scripts/quality/fitness/go" in output
+    assert "# Fitness de arquitetura" not in output
 
 
 def test_relatorio_noturno_sem_go_falha_em_vez_de_pular(tmp_path: Path) -> None:

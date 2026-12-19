@@ -1,6 +1,7 @@
 # QLT-14: relatório inicial de fitness de arquitetura
 
-Refs #761, #726. Medido em 2026-12-19 sobre `develop` c16aa7f4 (depois do #768) com as ferramentas deste PR.
+Refs #761, #726. Medido em 2026-12-19 sobre `develop` c16aa7f4 (depois do #768) com as
+ferramentas deste PR.
 Definições e calibração: `docs/quality.md`, seção Fitness de arquitetura. A seção "Saída do
 gerador" é a saída de `nightly.d/60-fitness-report.sh` (títulos rebaixados um nível); a janela
 de churn de 180 dias cobre todo o histórico do repo, desde 2026-07-09 (598 commits). O resto é
@@ -13,9 +14,11 @@ análise manual.
   `cnes_domain.control_plane` 8.06, `cnes_domain.orchestration` 24.17,
   `cnes_infra.control_plane` 38.78, `cnes_domain.billing` 48.48, `cnes_infra.billing` 71.56,
   `central_api.routes` 93.61, `cnes_domain.ports` 98.18 (score = 100*(1-D)).
-- Gate de ciclos (`fitness-cycles`, 11 chaves, 115 ocorrências): 4 ciclos de runtime.
+- Gate de ciclos (`fitness-cycles`, uma chave por aresta, 11 chaves): 4 ciclos de runtime.
+  A dívida medida no relatório é de 115 pares de módulos nessas 11 arestas.
   Somando TYPE_CHECKING, `cnes_domain.billing` fecha mais 4 arestas (só relatório).
-- Mixins: `DynamoDBControlPlane` 9 (o #768 tirou `DeprecatedRawQueryMixin`), `DynamoBillingCatalog` 4, `DynamoQuotaReservations` 3.
+- Mixins: `DynamoDBControlPlane` 9 (o #768 tirou `DeprecatedRawQueryMixin`),
+  `DynamoBillingCatalog` 4, `DynamoQuotaReservations` 3.
 - Hotspots: os 4 primeiros são de `cnes_infra/control_plane` (`dynamodb_claims.py` 29 x 112,
   `dynamodb_adapter.py` 31 x 100, `dynamodb_publication.py`, `dynamodb_codec.py`).
 
@@ -101,8 +104,9 @@ calibração.
       importado por `dynamodb_billing`, `dynamodb_billing_fences`, `dynamodb_tenants`,
       `edge_capacity` e `edge_registration`);
     - `DynamoQuotaReservations` com 3 mixins.
-  - Medida de sucesso: a chave `packages/cnes_infra/src/cnes_infra/control_plane::
-    component-cycle::cnes_infra.billing` cair de 20, e a superfície de `dynamodb_quota_items`.
+  - Medida de sucesso: os 20 pares da aresta `control_plane -> billing` caírem no relatório
+    noturno (a chave do gate só sai quando a aresta deixa de fechar ciclo), e a superfície de
+    `dynamodb_quota_items`.
 
 ## Próximos candidatos
 
@@ -127,26 +131,27 @@ calibração.
    complexidade (131).
 6. **Go `internal/delta`.** `store.go` tem complexidade 132 e é importado por 6 pacotes.
 
-## Limitações e decisões pendentes
+## Limitações e decisões
 
-- **Go fora do gate.** Com tolerância de 5 pontos, nenhum pacote não-main tem Ca+Ce >= 19 (o
-  máximo é 13). Um ratchet Go no `nightly.d` exigiria tolerância de ~15 pontos ou contagem de
-  acoplamento por arquivo. Decisão do dono.
-- **Tolerância e mínimo do gate** (5 pontos, massa >= 19). Deixam 28 dos 36 componentes Python
-  só no relatório. Alternativa: tolerância 10 com massa >= 9, que levaria 11 componentes ao
-  gate. Decisão do dono.
-- **Score sem aceite como piso.** O #762 (aceite como piso no ratchet de score) ainda não está
-  no `develop`. Este gate usa o `kind scores` atual. Na base de PR, uma linha
-  `fitness-main-sequence <chave> <n> <motivo>` aceita a queda se o score atual for <= n, que é
-  a semântica de contagem. Depois do #762, o terceiro campo passa a ser um piso.
-- **Calibração.** `NewType`/`TypeAlias` fora das unidades e dados fora do denominador de A
-  estão documentados em `docs/quality.md`; o dono pode reverter qualquer um.
+Decisões do dono no PR #772:
+- Go fica só no relatório noturno. Com tolerância de 5 pontos, nenhum pacote não-main tem
+  Ca+Ce >= 19 (o máximo é 13).
+- Tolerância de 5 pontos e massa >= 19 ficam como estão. Com isso, 28 dos 36 componentes Python
+  ficam só no relatório.
+- A calibração Python fica como está: `NewType`/`TypeAlias` fora das unidades e dados fora do
+  denominador de A.
+- O gate de ciclos conta uma ocorrência por aresta de componente. A contagem por par de módulos
+  fica no relatório como medida da dívida.
+- O #762 (aceite como piso no ratchet de score) entra antes deste PR, que depois é rebaseado
+  para usar o piso decimal e o update que só sobe.
+
+Limitações:
 - **Aproximações.**
   - A profundidade conta statements, então subconta pipeline polars encadeado.
   - Mixin casa bases pelo nome da classe.
   - A complexidade dos hotspots é aproximada (não é o C901).
   - TS/web ficou fora: era opcional na primeira versão.
-- **Gate de profundidade, mixins ou hotspots.** Fica para depois do D-1/D-3, quando houver uma
+- **Gate de profundidade, mixins ou hotspots.** Só depois de D-1 (#758) e D-3 (#760), com a
   linha de base pós-refatoração.
 
 ## Saída do gerador
@@ -198,7 +203,7 @@ Saída de `scripts/quality/nightly.d/60-fitness-report.sh`. Definições e calib
 
 ### Python: ciclos entre componentes
 
-Arestas de runtime dentro de um ciclo (gate `fitness-cycles`):
+Arestas de runtime dentro de um ciclo (gate `fitness-cycles`, uma chave por aresta):
 
 - central_api -> central_api.routes: 25 imports
 - central_api.routes -> central_api: 8 imports
@@ -211,6 +216,8 @@ Arestas de runtime dentro de um ciclo (gate `fitness-cycles`):
 - cnes_domain.ports -> cnes_domain.control_plane: 2 imports
 - cnes_infra.billing -> cnes_infra.control_plane: 37 imports
 - cnes_infra.control_plane -> cnes_infra.billing: 20 imports
+
+Dívida: 115 pares de módulos em 11 arestas de ciclo.
 
 Arestas que só fecham ciclo somando os imports de TYPE_CHECKING (só relatório):
 

@@ -210,8 +210,14 @@ sem unidade abstrata nem concreta, A é indefinido; com qualquer um indefinido, 
     interfaces, return structs") e `internal/` zera o Ca de fora do módulo, então D = 1 - A
     seria quase 1 por idioma, não por defeito.
 - **Gate de ciclos** (`checks.d/33`, violations): uma chave
-  `<pacote>::component-cycle::<pacote importado>` por par de módulos numa aresta de componente
-  dentro de um ciclo de runtime. Ciclo novo falha; os 4 ciclos legados (11 arestas) só encolhem.
+  `<pacote>::component-cycle::<pacote importado>`, com contagem 1, por aresta de componente
+  dentro de um ciclo de runtime.
+  - Aresta nova que fecha ciclo falha.
+  - Um import a mais ao longo de uma aresta que já está num ciclo não muda a chave, então não
+    trava PR de feature.
+  - Os 4 ciclos legados (11 arestas) só encolhem.
+  - A contagem por par de módulos em cada aresta é a medida da dívida e fica no relatório
+    noturno.
 - **Gate de D** (`checks.d/34`, scores): `<pacote>::main-sequence::<nome> <100*(1-D)>`, com
   tolerância de 5 pontos. Só entram os componentes em que uma mudança (um import de módulo ou
   uma unidade) não move D além da tolerância: Ca+Ce e unidades >= `ceil(100/5) - 1 = 19`. Os
@@ -222,10 +228,14 @@ sem unidade abstrata nem concreta, A é indefinido; com qualquer um indefinido, 
   unidades concretas (função: 1 + parâmetros sem `self`, `*args` e `**kwargs`; classe: 1 +
   parâmetros do `__init__` + cada método público). Menor é mais raso. Mixins: bases de uma
   classe que são classes concretas do projeto, casadas pelo nome. Hotspots: commits por
-  arquivo em 180 dias vezes a complexidade aproximada. Os três são só relatório.
+  arquivo em 180 dias vezes a complexidade aproximada. Os três são só relatório. Gate para
+  qualquer um deles só depois de D-1 (#758) e D-3 (#760), com a linha de base
+  pós-refatoração.
 - `nightly.d/60-fitness-report.sh` imprime o relatório (e grava em `FITNESS_REPORT_OUT`, se
-  definido). Em clone raso, ele aprofunda o histórico até a janela; sem Go ou sem histórico,
-  falha com rc=2.
+  definido).
+  - Antes, roda o `go test` do extrator e falha (rc=1) se o teste falhar.
+  - Em clone raso, aprofunda o histórico até a janela.
+  - Sem Go ou sem histórico, falha com rc=2.
 
 ## Formatação
 

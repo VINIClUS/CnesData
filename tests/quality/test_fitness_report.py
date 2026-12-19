@@ -72,6 +72,7 @@ def test_relatorio_traz_ranking_ciclos_mixins_go_hotspots_e_alvos() -> None:
         "| cnes_infra.control_plane | 30 | 20 | 30 | 0.40 | 0.00 | 0.60 | dor | sim | 7 |" in report
     )
     assert "- cnes_infra.control_plane -> cnes_infra.billing: 20 imports" in report
+    assert "Dívida: 20 pares de módulos em 1 arestas de ciclo." in report
     assert "- cnes_domain.billing -> cnes_domain: 13 imports" in report
     assert "| DynamoDBControlPlane | 3 |" in report
     assert "| internal/obs | folha-idiomatica |" in report
