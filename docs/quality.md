@@ -26,7 +26,7 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 | Estática | fronteiras Go: depguard + gofmt, inclusive `_windows.go` | "Gate Go" do Jenkins, só no release | ativo; hoje a fronteira Go só é checada no release, não em PR |
 | Estática | fronteiras web: eslint `import-x/no-restricted-paths` | job `ci` do `web-dashboard CI` | ativo, informativo (não é required) |
 | Estática | limites do CLAUDE.md, C901 + T20, regras ast-grep do repo | ratchets `limits`, `complexity` e `ast-grep` (`checks.d/30`, `31`, `32`), required `lint-test-coverage` | ativo |
-| Estática | vulture, knip, deadcode | ratchet em `checks.d` | planejado (WS3) |
+| Estática | código morto: vulture (Python), knip (web), deadcode (Go) | ratchet `dead-code-py` (`checks.d/40`, required `lint-test-coverage`); `dead-code-web` e `dead-code-go` (`nightly.d/40` e `41`) | ativo |
 | Forma | `NewType` de domínio + codemod LibCST | pyright + drift de contratos | planejado (WS4) |
 | Testes | pytest + cobertura (100% branch packages, 90% apps) | required | ativo |
 | Testes | contratos JSON Schema/OpenAPI | drift em `ci_python_gate.sh` | ativo |
@@ -112,6 +112,35 @@ encolher; `checks.d/20-import-linter.sh` só roda `lint-imports`, e qualquer con
 `.importlinter` quebrado falha o gate. O teste `tests/quality/test_import_linter_gate.py` trava
 as chaves de cada seção, para que `ignore_imports`, `allowed_imports` e afins não abram exceção
 calada.
+
+## Código morto
+
+- `checks.d/40-dead-code.sh` roda o vulture e só gera chave em `packages/*/src` e
+  `apps/*/src`. `deploy/` e `scripts/`, sem os testes, entram só como uso. Código chamado só por
+  teste conta como morto.
+- O uso é global por nome, como no vulture. Um nome usado em qualquer arquivo varrido esconde
+  toda definição homônima. Uma string de tipo (`cast("X", ...)`, anotação) conta como uso de `X`
+  só se o módulo dela importa ou define `X`; depois disso vale para o repo inteiro.
+- `quality/vulture_whitelist.py` declara o que o vulture não vê. Bases e decoradores são
+  comparados pelo nome qualificado, resolvido pelo import ou pela definição do próprio módulo:
+  - rota de router atribuído de `fastapi.APIRouter()` ou `FastAPI()`;
+  - membro de `typing.Protocol`;
+  - atributo direto no corpo de dataclass, `Enum`/`StrEnum`, `pandera.DataFrameModel` ou modelo
+    pydantic, lido por valor, por `getattr` ou na serialização. Atributo de classe aninhada
+    (ex.: `Config` do pandera) continua contando.
+- Ganchos pydantic (`@field_validator`, `@computed_field` e afins) e `__getattr__` casam pelo
+  nome. A whitelist só cresce com justificativa no PR.
+- O vulture varre com `# noqa` neutralizado: o item que o noqa esconderia vira chave
+  `suppressed-<regra>` (ex.: `suppressed-unused-function`).
+- `nightly.d/40-dead-code-web.sh` roda o knip, pinado no `bun.lock`, no runtime do bun
+  (`bun --bun`), depois do `bun run codegen`. Os testes contam como uso. Uma supressão vira chave
+  `suppressed-<tipo>`.
+- `nightly.d/41-dead-code-go.sh` roda o deadcode, pinado pela diretiva `tool` de
+  `apps/dump_agent_go/tools.go.mod` (fora do `go.mod` do agente), em `GOOS=linux` e `windows`.
+  Uma função só é morta se todo GOOS que compila o arquivo dela a reporta. Chamador de teste não
+  conta.
+- No nightly, faltar bun, `node_modules` ou Go é falha (rc=2), nunca pulo.
+- Nenhum gate apaga código. Remover legado é proposta para o dono.
 
 ## Formatação
 

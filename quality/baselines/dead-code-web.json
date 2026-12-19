@@ -1,0 +1,27 @@
+{
+  "tool": "dead-code-web",
+  "kind": "violations",
+  "entries": {
+    "apps/web_dashboard/eslint.config.js::unlisted::@eslint/js": 1,
+    "apps/web_dashboard/src/api/hooks/useServingOverview.ts::types::ServingEnvelope": 1,
+    "apps/web_dashboard/src/api/hooks/useServingOverview.ts::types::ServingKpis": 1,
+    "apps/web_dashboard/src/api/marketingLeads.ts::exports::LEADS_PATH": 1,
+    "apps/web_dashboard/src/auth/AuthProvider.tsx::types::AuthStatus": 1,
+    "apps/web_dashboard/src/auth/AuthProvider.tsx::types::Me": 1,
+    "apps/web_dashboard/src/components/contact/contactInterest.ts::exports::INTERESSES": 1,
+    "apps/web_dashboard/src/components/contact/leadSchema.ts::exports::leadSchema": 1,
+    "apps/web_dashboard/src/components/marketing/marketingNavigation.ts::exports::PILOT_SEARCH": 1,
+    "apps/web_dashboard/src/components/marketing/marketingNavigation.ts::types::PublicPath": 1,
+    "apps/web_dashboard/src/components/ui/badge.tsx::exports::badgeVariants": 1,
+    "apps/web_dashboard/src/components/ui/badge.tsx::types::BadgeProps": 1,
+    "apps/web_dashboard/src/components/ui/button.tsx::exports::buttonVariants": 1,
+    "apps/web_dashboard/src/components/ui/button.tsx::types::ButtonProps": 1,
+    "apps/web_dashboard/src/components/ui/select.tsx::exports::SelectGroup": 1,
+    "apps/web_dashboard/src/components/ui/select.tsx::exports::SelectLabel": 1,
+    "apps/web_dashboard/src/components/ui/select.tsx::exports::SelectScrollDownButton": 1,
+    "apps/web_dashboard/src/components/ui/select.tsx::exports::SelectScrollUpButton": 1,
+    "apps/web_dashboard/src/components/ui/select.tsx::exports::SelectSeparator": 1,
+    "apps/web_dashboard/src/i18n/legal.ts::exports::LEADS_RETENTION_MONTHS": 1,
+    "apps/web_dashboard/tests/unit/auth/availability.fixture.tsx::types::Seen": 1
+  }
+}
