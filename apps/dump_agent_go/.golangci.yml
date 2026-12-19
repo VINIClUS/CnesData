@@ -139,7 +139,7 @@ formatters:
     - gofmt
   settings:
     gofmt:
-      simplify: false
+      simplify: true
   exclusions:
     generated: lax
     paths:

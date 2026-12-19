@@ -53,6 +53,10 @@ case "$1" in
 esac
 """
 
+LINT_FAKE = r"""#!/usr/bin/env bash
+printf 'golangci-lint GOOS=%s %s\n' "${GOOS-unset}" "$*" >> "$CALLS"
+"""
+
 ZIP_FAKE = r"""#!/usr/bin/env bash
 printf 'zip %s\n' "$*" >> "$CALLS"
 exec "$REAL_PYTHON" -m zipfile -c "$2" "$3"
@@ -138,7 +142,7 @@ def test_tarball_com_sha256_errado_para_antes_do_go(
 def _toolchain_env(tmp_path: Path) -> dict[str, str]:
     env = fake_tools(tmp_path) | RELEASE_ENV | {"REAL_PYTHON": sys.executable}
     fakes = {"curl": CURL_FAKE, "sha256sum": SHA256SUM_FAKE, "tar": FAKE, "go": GO_FAKE,
-             "golangci-lint": FAKE, "git": FAKE, "gcc": FAKE, "zip": ZIP_FAKE}
+             "golangci-lint": LINT_FAKE, "git": FAKE, "gcc": FAKE, "zip": ZIP_FAKE}
     for name, body in fakes.items():
         tool = tmp_path / "bin" / name
         tool.write_text(body)
@@ -158,6 +162,19 @@ def test_gate_roda_so_o_teste_race_com_cgo_ligado(tmp_path: Path) -> None:
     assert race == [call for call in calls if call.startswith("CGO_ENABLED=1 ")]
     assert len(race) == 1
     assert all(call.startswith("CGO_ENABLED=unset ") for call in calls if call not in race)
+
+
+def test_gate_lint_inclui_depguard_do_windows_e_gofmt_de_todos_os_arquivos(
+    tmp_path: Path,
+) -> None:
+    result = run_script("dumpagent.sh", _toolchain_env(tmp_path), "gate")
+    assert result.returncode == 0, result.stderr
+    assert tool_calls(tmp_path, "golangci-lint") == [
+        "GOOS=unset version",
+        "GOOS=unset run --timeout=10m",
+        "GOOS=windows run --timeout=10m --enable-only depguard",
+        "GOOS=unset fmt --diff",
+    ]
 
 
 def test_build_windows_compila_com_cgo_desligado(tmp_path: Path) -> None:
