@@ -1,0 +1,232 @@
+"""Contrato do ratchet: violações só encolhem e scores só sobem."""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import TYPE_CHECKING
+
+import pytest
+
+from scripts.quality.ratchet import (
+    Finding,
+    RatchetError,
+    compare_scores,
+    compare_violations,
+    main,
+    parse_scores,
+    parse_violations,
+)
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+_KEY_A = "apps/x/src/a.py::C901::processar"
+_KEY_B = "packages/y/src/b.py::ruff-format::file"
+
+
+def _write(path: Path, text: str) -> Path:
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def _run(tmp_path: Path, mode: str, current: str, *extra: str) -> int:
+    current_file = _write(tmp_path / "current.txt", current)
+    return main(
+        [
+            mode,
+            "--tool",
+            "demo",
+            "--kind",
+            extra[0] if extra else "violations",
+            "--current",
+            str(current_file),
+            "--baseline-dir",
+            str(tmp_path / "baselines"),
+            "--update-command",
+            "RATCHET_MODE=update bash scripts/quality/checks.d/99-demo.sh",
+            *extra[1:],
+        ]
+    )
+
+
+def _baseline(tmp_path: Path) -> dict[str, object]:
+    return json.loads((tmp_path / "baselines" / "demo.json").read_text(encoding="utf-8"))
+
+
+def test_violacao_nova_falha_como_regressao() -> None:
+    findings = compare_violations({_KEY_A: 1}, {_KEY_A: 1, _KEY_B: 1})
+
+    assert findings == [Finding("regression", _KEY_B, 0, 1)]
+
+
+def test_baseline_igual_ao_estado_atual_passa() -> None:
+    assert compare_violations({_KEY_A: 2}, {_KEY_A: 2}) == []
+
+
+def test_violacao_corrigida_sem_atualizar_baseline_falha_como_stale() -> None:
+    findings = compare_violations({_KEY_A: 2, _KEY_B: 1}, {_KEY_A: 1})
+
+    assert findings == [
+        Finding("stale", _KEY_A, 2, 1),
+        Finding("stale", _KEY_B, 1, 0),
+    ]
+
+
+def test_chave_repetida_conta_cada_ocorrencia() -> None:
+    assert parse_violations(f"{_KEY_A}\n\n{_KEY_A}\n{_KEY_B}\n") == {_KEY_A: 2, _KEY_B: 1}
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "apps/a.py:12::C901::f",
+        "apps/a.py::C901::12",
+        "apps/a.py::C901::f:3:7",
+    ],
+)
+def test_rejeita_chave_com_numero_de_linha(key: str) -> None:
+    with pytest.raises(RatchetError, match="line_number_in_key"):
+        parse_violations(key)
+
+
+@pytest.mark.parametrize("key", ["apps/a.py::C901", "apps/a.py::::f", "a::b::c::d"])
+def test_rejeita_chave_fora_do_formato_path_regra_simbolo(key: str) -> None:
+    with pytest.raises(RatchetError, match="invalid_key"):
+        parse_violations(key)
+
+
+def test_score_abaixo_da_tolerancia_falha_como_regressao() -> None:
+    findings = compare_scores({"cnes_domain.ids": 80.0}, {"cnes_domain.ids": 78.9}, 1.0)
+
+    assert findings == [Finding("regression", "cnes_domain.ids", 80.0, 78.9)]
+
+
+def test_score_dentro_da_tolerancia_passa() -> None:
+    assert compare_scores({"m": 80.0}, {"m": 79.5}, 1.0) == []
+
+
+def test_score_acima_da_tolerancia_sem_atualizar_falha_como_stale() -> None:
+    assert compare_scores({"m": 80.0}, {"m": 90.0}, 1.0) == [Finding("stale", "m", 80.0, 90.0)]
+
+
+def test_modulo_sem_score_registrado_ou_removido_falha_como_stale() -> None:
+    findings = compare_scores({"velho": 70.0}, {"novo": 60.0}, 0.0)
+
+    assert findings == [Finding("stale", "novo", 0, 60.0), Finding("stale", "velho", 70.0, 0)]
+
+
+@pytest.mark.parametrize("line", ["semscore", "m abc", "m 101", "m -1"])
+def test_rejeita_linha_de_score_invalida(line: str) -> None:
+    with pytest.raises(RatchetError, match="invalid_score_line"):
+        parse_scores(line)
+
+
+def test_rejeita_score_duplicado() -> None:
+    with pytest.raises(RatchetError, match="duplicate_score"):
+        parse_scores("m 10\nm 20\n")
+
+
+def test_init_cria_baseline_ordenada_e_deterministica(tmp_path: Path) -> None:
+    assert _run(tmp_path, "init", f"{_KEY_B}\n{_KEY_A}\n{_KEY_A}\n") == 0
+
+    raw = (tmp_path / "baselines" / "demo.json").read_text(encoding="utf-8")
+    assert raw.endswith("}\n")
+    assert _baseline(tmp_path) == {
+        "tool": "demo",
+        "kind": "violations",
+        "entries": {_KEY_A: 2, _KEY_B: 1},
+    }
+    assert list(json.loads(raw)["entries"]) == [_KEY_A, _KEY_B]
+
+
+def test_init_recusa_baseline_existente(tmp_path: Path) -> None:
+    _run(tmp_path, "init", f"{_KEY_A}\n")
+
+    assert _run(tmp_path, "init", "") == 2
+
+
+def test_check_sem_baseline_sai_com_erro_de_configuracao(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert _run(tmp_path, "check", f"{_KEY_A}\n") == 2
+    assert "baseline_missing" in caplog.text
+
+
+def test_check_regressao_reporta_chave_e_falha(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    _run(tmp_path, "init", f"{_KEY_A}\n")
+
+    assert _run(tmp_path, "check", f"{_KEY_A}\n{_KEY_B}\n") == 1
+    assert f"ratchet_regression tool=demo key={_KEY_B} baseline=0 current=1" in caplog.text
+
+
+def test_check_stale_traz_comando_de_update(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    _run(tmp_path, "init", f"{_KEY_A}\n{_KEY_B}\n")
+
+    assert _run(tmp_path, "check", f"{_KEY_A}\n") == 1
+    assert "ratchet_stale tool=demo" in caplog.text
+    assert "RATCHET_MODE=update bash scripts/quality/checks.d/99-demo.sh" in caplog.text
+
+
+def test_check_identico_passa(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="ratchet")
+    _run(tmp_path, "init", f"{_KEY_A}\n")
+
+    assert _run(tmp_path, "check", f"{_KEY_A}\n") == 0
+    assert "ratchet_ok tool=demo entries=1" in caplog.text
+
+
+def test_check_recusa_baseline_de_outro_tipo(tmp_path: Path) -> None:
+    _run(tmp_path, "init", "m 50\n", "scores")
+
+    assert _run(tmp_path, "check", f"{_KEY_A}\n") == 2
+
+
+def test_update_encolhe_baseline(tmp_path: Path) -> None:
+    _run(tmp_path, "init", f"{_KEY_A}\n{_KEY_B}\n")
+
+    assert _run(tmp_path, "update", f"{_KEY_A}\n") == 0
+    assert _baseline(tmp_path)["entries"] == {_KEY_A: 1}
+
+
+def test_update_recusa_crescimento_sem_aceite_explicito(tmp_path: Path) -> None:
+    _run(tmp_path, "init", f"{_KEY_A}\n")
+
+    assert _run(tmp_path, "update", f"{_KEY_A}\n{_KEY_B}\n") == 1
+    assert _baseline(tmp_path)["entries"] == {_KEY_A: 1}
+
+
+def test_update_com_aceite_explicito_grava_crescimento(tmp_path: Path) -> None:
+    _run(tmp_path, "init", f"{_KEY_A}\n")
+
+    assert (
+        _run(tmp_path, "update", f"{_KEY_A}\n{_KEY_B}\n", "violations", "--accept-regression") == 0
+    )
+    assert _baseline(tmp_path)["entries"] == {_KEY_A: 1, _KEY_B: 1}
+
+
+def test_update_sem_baseline_exige_init(tmp_path: Path) -> None:
+    assert _run(tmp_path, "update", f"{_KEY_A}\n") == 2
+
+
+def test_scores_check_e_update_de_ponta_a_ponta(tmp_path: Path) -> None:
+    _run(tmp_path, "init", "m 80\n", "scores")
+
+    assert _run(tmp_path, "check", "m 79\n", "scores") == 1
+    assert _run(tmp_path, "check", "m 79\n", "scores", "--tolerance", "1") == 0
+    assert _run(tmp_path, "update", "m 85.555\n", "scores") == 0
+    assert _baseline(tmp_path)["entries"] == {"m": 85.56}
+
+
+def test_le_estado_atual_da_entrada_padrao(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+
+    _run(tmp_path, "init", f"{_KEY_A}\n")
+    monkeypatch.setattr("sys.stdin", io.StringIO(f"{_KEY_A}\n"))
+    args = ["check", "--tool", "demo", "--kind", "violations", "--current", "-"]
+
+    assert main([*args, "--baseline-dir", str(tmp_path / "baselines")]) == 0

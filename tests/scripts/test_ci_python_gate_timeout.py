@@ -12,6 +12,7 @@ _PREPARED = (
     "contracts:complete",
     "ruff:complete",
     "pyright:complete",
+    "quality:complete",
 )
 _PACKAGES_MARKERS = "not bigquery and not e2e and not stress and not soak and not spike"
 _APPS_MARKERS = (
@@ -22,7 +23,7 @@ _CLOCK_TOLERANCE = 2.0  # Integer clock resolution plus process scheduling allow
 
 
 def _preparacao_e_trap_funcionaram(result: GateRun) -> None:
-    assert result.events[:4] == _PREPARED
+    assert result.events[: len(_PREPARED)] == _PREPARED
     assert len(result.temporary_outputs) == 2
     assert all(not Path(output).exists() for output in result.temporary_outputs)
     assert result.surviving_pids == ()
@@ -94,7 +95,7 @@ def test_resumo_e_cobertura_antes_de_600_nao_interrompem_cauda_finita(tmp_path: 
     result = run_gate(tmp_path, "finite_tail")
     _preparacao_e_trap_funcionaram(result)
     assert not result.deadline_expired
-    assert result.events[:9] == (
+    assert result.events[:10] == (
         *_PREPARED,
         "packages:start",
         "packages:work",
@@ -104,7 +105,7 @@ def test_resumo_e_cobertura_antes_de_600_nao_interrompem_cauda_finita(tmp_path: 
     )
     assert "coverage-packages.xml" in result.reports
     assert result.returncode == 0, f"events={result.events} reports={result.reports}"
-    assert result.events[9:] == (
+    assert result.events[10:] == (
         "packages:process_exit",
         "packages:complete",
         "apps:start",
@@ -158,6 +159,16 @@ def test_falha_de_pytest_de_pacotes_propaga_sem_executar_apps(tmp_path: Path) ->
     assert result.events == (*_PREPARED, "packages:start", "packages:failure")
     assert result.reports == ()
     _assert_phase_diagnostics(result, (("packages", 7),))
+
+
+def test_falha_de_check_de_qualidade_interrompe_antes_do_pytest(tmp_path: Path) -> None:
+    result = run_gate(tmp_path, "quality_fail")
+    assert not result.deadline_expired
+    assert result.returncode == 1
+    assert result.events == (*_PREPARED[:-1], "quality:failure")
+    assert result.pytest_argv == ()
+    assert "quality_checks_failed" in result.stdout
+    assert all(not Path(output).exists() for output in result.temporary_outputs)
 
 
 def test_duas_fases_preservam_selecao_cobertura_e_motivos_de_skip(tmp_path: Path) -> None:

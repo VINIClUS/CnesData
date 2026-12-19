@@ -1,0 +1,87 @@
+# Qualidade: escada de verificação e ratchet
+
+Fonte única de como o repo decide se uma mudança está certa. Cada regra vive no nível mais
+barato e mais determinístico que consegue decidi-la.
+
+## Escada de escalonamento
+
+1. **Tipo**: torne o estado ilegal irrepresentável (pyright strict, `NewType`, `StrEnum`,
+   `assert_never`).
+2. **Regra estática**: ruff, import-linter, ast-grep ou um check AST em `scripts/quality/`.
+3. **Teste**: contrato/porta, property-based, model-based, diferencial, golden.
+4. **Prova**: TLA+ para protocolos, CrossHair para funções puras, Lean só com ponte para o
+   código.
+5. **Runtime**: invariantes `key=value` e simulação determinística.
+6. **Julgamento de agente** (skill, prompt, review): só para o que nada acima decide.
+
+Um comentário de review que aparece duas vezes vira regra no menor nível possível.
+
+## Camadas e gates
+
+| Camada | Ferramenta | Gate | Status |
+|---|---|---|---|
+| Estática | `ruff check`, `pyright` (strict em `src`) | required `lint-test-coverage` | ativo |
+| Estática | `ruff format` | ratchet `ruff-format` em `checks.d` | ativo |
+| Estática | import-linter, depguard, eslint boundaries | `checks.d` | planejado (WS1) |
+| Estática | limites do CLAUDE.md, C901, ast-grep | ratchet em `checks.d` | planejado (WS2) |
+| Estática | vulture, knip, deadcode | ratchet em `checks.d` | planejado (WS3) |
+| Forma | `NewType` de domínio + codemod LibCST | pyright + drift de contratos | planejado (WS4) |
+| Testes | pytest + cobertura (100% branch packages, 90% apps) | required | ativo |
+| Testes | contratos JSON Schema/OpenAPI | drift em `ci_python_gate.sh` | ativo |
+| Testes | stateful, diferencial, snapshot | suíte rápida | planejado (WS5a) |
+| Testes | mutmut, gremlins, schemathesis | `nightly.d` + ratchet de score | planejado (WS5b) |
+| Testes | ordem aleatória (`pytest-randomly`) | `nightly.d` | ativo |
+| Formal | TLA+/TLC, CrossHair, Lean | `nightly.d` | planejado (WS6, WS7, WS9) |
+| Runtime | simulação determinística, invariantes | suíte rápida + `nightly.d` | planejado (WS8, WS10) |
+| Agente | skills `.claude/`, prompt de review | sem gate | planejado (WS12) |
+
+## Comandos
+
+- Checks rápidos, os mesmos do required:
+  `bash scripts/quality/run_checks.sh scripts/quality/checks.d`
+- Checks pesados: `bash scripts/quality/run_checks.sh scripts/quality/nightly.d`
+- Em PR, o label `run-quality-heavy` roda o workflow `Quality nightly`. Falha aplica
+  `needs-quality-review` (informativo).
+
+## Ratchet
+
+`scripts/quality/ratchet.py` compara o estado atual com `quality/baselines/<tool>.json`.
+
+- **Violações:** uma chave `path::regra::símbolo` por ocorrência. Número de linha na chave é
+  rejeitado, para que editar um arquivo não pareça regressão.
+- **Scores:** linhas `<chave> <0..100>` (ex.: score de mutação por módulo), com `--tolerance`.
+- **Regressão** (contagem sobe ou score cai) falha.
+- **Stale** (baseline poderia encolher ou subir e não foi atualizada) também falha. A mensagem
+  traz o comando exato de update.
+- Modos, sempre pelo script do check:
+  - `RATCHET_MODE=init bash scripts/quality/checks.d/<check>.sh` cria a baseline.
+  - `RATCHET_MODE=update bash ...` grava o estado atual; recusa crescimento.
+  - `RATCHET_ACCEPT_REGRESSION=1` aceita crescimento. Use só com justificativa no PR.
+
+## Como adicionar um check
+
+1. Adapter em `scripts/quality/adapters/<tool>.py` que converte a saída da ferramenta em
+   chaves ou scores; testes em `tests/quality/` (rodam no próprio `checks.d`).
+2. Script `scripts/quality/checks.d/NN-<tool>.sh` se for rápido (até ~60 s), ou
+   `nightly.d/` se for pesado. A primeira linha de comentário diz o que o gate garante.
+3. Usar `ratchet_run` de `scripts/quality/lib.sh`.
+4. Criar a baseline com `RATCHET_MODE=init` e versionar junto.
+5. Provar três casos: regressão semeada falha, baseline atual passa, baseline encolhível
+   falha.
+
+Não editar `scripts/ci_python_gate.sh`, `.github/workflows/ci.yml`, `pyproject.toml` ou
+`uv.lock` para adicionar um check: o runner já executa tudo em `checks.d`.
+
+## Formatação
+
+Em 2026-12-19, 752 arquivos Python estavam fora do `ruff format`. O reformat único ficou
+adiado para não conflitar com worktrees ativas. Até lá, o ratchet impede arquivo novo ou já
+formatado de regredir, e formatar um arquivo legado exige encolher a baseline no mesmo PR.
+
+## Onde investir em testes
+
+- Teste novo entra no nível de porta/contrato: harness
+  `packages/cnes_infra/tests/contracts/` sobre adapters in-memory, que conta para a cobertura.
+- Property-based ou model-based antes de exemplos soltos.
+- Unit test novo só para função pura.
+- Unit tests existentes não são apagados: o gate de 100% de branch dos packages depende deles.
