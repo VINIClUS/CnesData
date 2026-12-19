@@ -148,6 +148,34 @@ def test_mutmut_passa_na_baseline_e_falha_com_regressao_ou_baseline_encolhivel(
     assert f"key={_OTHER_SHARD_KEY} " not in output
 
 
+@pytest.mark.parametrize("baseline", [49.01, 50.99])
+def test_mutmut_tolera_variacao_de_ate_um_ponto(tmp_path: Path, baseline: float) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, "mutmut", {_MUTMUT_KEY: baseline, _OTHER_SHARD_KEY: 80})
+    _mutmut_results(tmp_path, killed=2, survived=2)
+
+    rc, output = _run(repo, env, "30-mutmut")
+
+    assert rc == 0, output
+    assert "ratchet_ok tool=mutmut entries=2" in output
+
+
+@pytest.mark.parametrize(("baseline", "status"), [(51.01, "regression"), (48.99, "stale")])
+def test_mutmut_acusa_variacao_acima_de_um_ponto(
+    tmp_path: Path, baseline: float, status: str
+) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, "mutmut", {_MUTMUT_KEY: baseline, _OTHER_SHARD_KEY: 80})
+    _mutmut_results(tmp_path, killed=2, survived=2)
+
+    rc, output = _run(repo, env, "30-mutmut")
+
+    assert rc == 1, output
+    assert (
+        f"ratchet_{status} tool=mutmut key={_MUTMUT_KEY} baseline={baseline:g} current=50" in output
+    )
+
+
 def test_mutmut_nao_gera_score_se_o_mutante_semeado_sobrevive(tmp_path: Path) -> None:
     repo, env = _repo(tmp_path)
     _baseline(repo, "mutmut", {_MUTMUT_KEY: 50, _OTHER_SHARD_KEY: 80})
@@ -235,6 +263,35 @@ def test_gremlins_compila_com_toolchain_proprio_e_testa_no_toolchain_pinado(
         "install GOTOOLCHAIN=go1.27.5",
         "unleash GOTOOLCHAIN=local",
     ]
+
+
+@pytest.mark.parametrize("baseline", [49.01, 50.99])
+def test_gremlins_tolera_variacao_de_ate_um_ponto(tmp_path: Path, baseline: float) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, "gremlins", {_GREMLINS_KEY: baseline})
+    _report(tmp_path, "KILLED", "LIVED")
+
+    rc, output = _run(repo, env, "31-gremlins")
+
+    assert rc == 0, output
+    assert "ratchet_ok tool=gremlins entries=1" in output
+
+
+@pytest.mark.parametrize(("baseline", "status"), [(51.01, "regression"), (48.99, "stale")])
+def test_gremlins_acusa_variacao_acima_de_um_ponto(
+    tmp_path: Path, baseline: float, status: str
+) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, "gremlins", {_GREMLINS_KEY: baseline})
+    _report(tmp_path, "KILLED", "LIVED")
+
+    rc, output = _run(repo, env, "31-gremlins")
+
+    assert rc == 1, output
+    expected = (
+        f"ratchet_{status} tool=gremlins key={_GREMLINS_KEY} baseline={baseline:g} current=50"
+    )
+    assert expected in output
 
 
 @pytest.mark.parametrize("status", ["ERRORED", "FLAKY"])

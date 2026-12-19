@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Go mutation score (gremlins) per package of dump_agent_go cannot drop; legacy only rises.
+# Go mutation score (gremlins) per package of dump_agent_go cannot drop by more than 1 point.
 # Covers extractor, writer and apiclient minus the oapi-codegen output. Their tests read the SIA
 # DBF fixtures, which live in LFS and are pulled here when only the pointers are checked out
 # (inline filter config, so a clone without `git lfs install` still gets the real files).
@@ -49,4 +49,4 @@ printf 'gremlins_done elapsed=%s\n' "$(($(date +%s) - started))"
 uv run --no-build python -m scripts.quality.adapters.gremlins --module-dir "$module_dir" \
   <"$work/report.json" >"$work/current.txt"
 sed 's/^/gremlins_score /' "$work/current.txt"
-ratchet_run scores gremlins "$work/current.txt" --tolerance 0
+ratchet_run scores gremlins "$work/current.txt" --tolerance 1.0

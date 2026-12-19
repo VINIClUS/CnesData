@@ -154,6 +154,11 @@ calada.
   (`GREMLINS_BUILD_GOTOOLCHAIN`); os testes mutados rodam no `GOTOOLCHAIN` do CI (1.26.12).
 - No CI, os dois rodam no job `mutation` (matriz de shards). O `heavy` exporta
   `QUALITY_SKIP_MUTATION=1`.
+- Os dois ratchets de score usam tolerância de 1,0 ponto percentual
+  (`ratchet_run scores ... --tolerance 1.0`). Uma queda maior que 1 ponto é regressão; uma
+  subida maior que 1 ponto é stale e pede `RATCHET_MODE=update`. Editar um módulo muda a
+  contagem de mutantes e mexe alguns centésimos no score, e isso não deve reprovar o PR.
+  O `update` regrava os valores atuais e só recusa queda além da tolerância.
 - `checks.d/50-schemathesis-smoke.sh` e `nightly.d/45-schemathesis.sh`: toda operação do
   OpenAPI do `central_api` (app aws em processo, sob moto) responde sem 5xx e conforme o
   schema. O smoke usa 10 exemplos fixos; o nightly usa `API_FUZZ_MAX_EXAMPLES` e registra
