@@ -1,4 +1,4 @@
-"""Leaf domain validators: CPF, CNS, competencia and key components."""
+"""Validadores folha do domínio: CPF, CNS, competência e componente de chave."""
 
 from __future__ import annotations
 
