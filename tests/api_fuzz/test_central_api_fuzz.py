@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
-    from fastapi.testclient import TestClient
     from schemathesis import Case
     from schemathesis.schemas import BaseSchema
 
@@ -46,21 +45,16 @@ def generation() -> dict[str, int | bool]:
 
 
 @pytest.fixture(scope="module")
-def central_api(session_root_ca: tuple[Path, Path]) -> Iterator[TestClient]:
-    with recorded_api(session_root_ca) as (client, _):
-        yield client
-
-
-@pytest.fixture(scope="module")
-def central_api_schema(central_api: TestClient) -> BaseSchema:
-    loaded = schemathesis.openapi.from_asgi("/openapi.json", central_api.app)
+def central_api_schema(session_root_ca: tuple[Path, Path]) -> Iterator[BaseSchema]:
     options = generation()
-    loaded.config.generation.update(
-        max_examples=int(options["max_examples"]),
-        deterministic=bool(options["deterministic"]),
-        database="none",
-    )
-    return loaded
+    with recorded_api(session_root_ca) as (client, _):
+        loaded = schemathesis.openapi.from_asgi("/openapi.json", client.app)
+        loaded.config.generation.update(
+            max_examples=int(options["max_examples"]),
+            deterministic=bool(options["deterministic"]),
+            database="none",
+        )
+        yield loaded
 
 
 schema = schemathesis.pytest.from_fixture("central_api_schema")

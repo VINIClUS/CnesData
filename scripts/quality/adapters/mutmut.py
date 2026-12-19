@@ -50,10 +50,6 @@ class Shard:
     repo_root: str
     seed: Seed
 
-    @property
-    def pattern(self) -> str:
-        return f"{self.package}.*"
-
 
 SHARDS: dict[str, Shard] = {
     "cnes_domain": Shard(
