@@ -9,10 +9,12 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validato
 
 from cnes_contracts import RawManifest
 from cnes_domain.types import TenantId  # noqa: TC001
+from cnes_domain.validators import require_key_component
 
 
 class _FrozenSchema(BaseModel):
     model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
+    _tenant = field_validator("tenant_id", check_fields=False)(require_key_component)
 
 
 class EdgeIdentity(_FrozenSchema):

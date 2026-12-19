@@ -3,9 +3,10 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from cnes_domain.types import TenantId
+from cnes_domain.validators import require_key_component
 
 
 class JobStatusResponse(BaseModel):
@@ -17,6 +18,8 @@ class JobStatusResponse(BaseModel):
     started_at: str | None = None
     completed_at: str | None = None
     error_detail: str | None = None
+
+    _tenant = field_validator("tenant_id")(require_key_component)
 
 
 class AcquireJobRequest(BaseModel):
@@ -31,6 +34,8 @@ class AcquireJobResponse(BaseModel):
     upload_url: str
     object_key: str
     lease_expires_at: datetime
+
+    _tenant = field_validator("tenant_id")(require_key_component)
 
 
 class HeartbeatRequest(BaseModel):

@@ -49,6 +49,7 @@ from cnes_domain.billing.shadow import ShadowObservation
 from cnes_domain.control_plane.entities import Tenant
 from cnes_domain.ports.control_plane import ControlPlanePort
 from cnes_domain.types import TenantId
+from cnes_domain.validators import require_key_component
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +86,8 @@ class TenantOut(BaseModel):
     municipality_name: str
     created_at: datetime
     billing_account_id: str
+
+    _tenant = field_validator("tenant_id")(require_key_component)
 
 
 @dataclass(frozen=True, slots=True)

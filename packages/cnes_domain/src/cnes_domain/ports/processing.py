@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
 from cnes_domain.ports.execution_status import ExecutionStatus
 from cnes_domain.types import TenantId  # noqa: TC001
+from cnes_domain.validators import require_key_component
 
 if TYPE_CHECKING:
     from cnes_domain.control_plane.entities import Run, RunDispatch
@@ -75,6 +76,7 @@ def _require_unit_ids(values: tuple[str, ...]) -> tuple[str, ...]:
 
 class _ExecutionModel(BaseModel):
     model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
+    _tenant = field_validator("tenant_id", check_fields=False)(require_key_component)
 
 
 class StartRunExecution(_ExecutionModel):

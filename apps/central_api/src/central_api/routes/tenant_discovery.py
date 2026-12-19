@@ -3,9 +3,10 @@
 import logging
 
 from fastapi import HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from cnes_domain.types import TenantId
+from cnes_domain.validators import require_key_component
 from cnes_infra.auth.oidc import OidcPrincipal
 
 logger = logging.getLogger(__name__)
@@ -22,6 +23,8 @@ class MembershipResponse(BaseModel):
     tenant_id: TenantId
     municipality_name: str
     role: str
+
+    _tenant = field_validator("tenant_id")(require_key_component)
 
 
 def require_principal(request: Request) -> OidcPrincipal:

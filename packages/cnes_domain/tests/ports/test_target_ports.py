@@ -487,9 +487,12 @@ def test_serving_grant_preserva_ordem_das_keys():
     assert grant.object_keys == _grant_values()["object_keys"]
 
 
-@pytest.mark.parametrize("field", ["tenant_id", "run_id"])
-def test_serving_grant_rejeita_traversal_na_identidade(field):
+@pytest.mark.parametrize(
+    ("field", "message"),
+    [("tenant_id", "invalid_key_component"), ("run_id", "serving_key_forbidden")],
+)
+def test_serving_grant_rejeita_traversal_na_identidade(field, message):
     values = _grant_values() | {field: ".."}
     values["object_keys"] = (f"serving/{values['tenant_id']}/{values['run_id']}/overview.json",)
-    with pytest.raises(ValidationError, match="serving_key_forbidden"):
+    with pytest.raises(ValidationError, match=message):
         ServingGrant.model_validate(values)
