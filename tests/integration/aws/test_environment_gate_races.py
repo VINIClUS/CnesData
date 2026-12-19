@@ -35,6 +35,7 @@ from cnes_domain.ports.environment_gate import (
     ExecutionPresence,
     UnitAdmission,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_environment_gate import attempts_key
 from cnes_infra.control_plane.dynamodb_keys import item_key
@@ -66,7 +67,7 @@ def gate(emulator_endpoints: Any) -> Iterator[DynamoDBControlPlane]:
 
 
 def _holder(index: int) -> PermitHolder:
-    return PermitHolder("354130", f"run-{index:02d}", f"{index:016x}")
+    return PermitHolder(TenantId("354130"), f"run-{index:02d}", f"{index:016x}")
 
 
 def _acquire(environment: str, index: int) -> AcquireUnitPermit:

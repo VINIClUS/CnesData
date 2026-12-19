@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.dynamodb_keys import tenant_partition
 from tests.production.infra._processing_native import _native_result
 from tests.production.infra._step_functions_iam_contracts import (
@@ -245,7 +246,7 @@ def test_contrato_tem_nove_campos_e_hash_da_policy_real(demo_events: list[Node])
         "max_session_duration_seconds": 3600,
         "allowed_actions": ["dynamodb:GetItem", "dynamodb:PutItem"],
     }
-    assert tenant_partition("demo") == PK
+    assert tenant_partition(TenantId("demo")) == PK
 
 
 def test_documentos_renderizados_respeitam_matriz_e_grants_exatos(demo_events: list[Node]) -> None:

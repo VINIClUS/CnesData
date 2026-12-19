@@ -16,6 +16,7 @@ from cnes_domain.control_plane.entities import Job, OutboxEvent
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.control_plane.outbox import OutboxCursor, OutboxPage
@@ -41,7 +42,7 @@ def _client(service: str, endpoint: str) -> Any:
 
 def _job() -> Job:
     return Job(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         job_id="job-aws",
         agent_id="agent-aws",
         source_type="CNES",
@@ -62,7 +63,7 @@ def _job() -> Job:
 
 def _event() -> OutboxEvent:
     return OutboxEvent(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         event_id="event-aws",
         event_type="job.created",
         aggregate_id="job-aws",

@@ -39,6 +39,7 @@ from cnes_domain.ports.processing import (
     StartRunExecution,
 )
 from cnes_domain.ports.serving import ServingRequest
+from cnes_domain.types import TenantId
 from cnes_infra.auth.oidc import OidcPrincipal
 from cnes_infra.control_plane.dynamodb_codec import decode_model
 from cnes_infra.control_plane.dynamodb_keys import (
@@ -67,7 +68,7 @@ if TYPE_CHECKING:
     from tests.integration.aws._doubles import RecordingS3Client, RecordingStepFunctionsClient
     from tests.integration.aws._processor_view import ProcessorView
 
-TENANT = "354130"
+TENANT = TenantId("354130")
 COMPETENCIA = "2026-01"
 DATASET = "cnes"
 RUN_ID = "run-aws014"
@@ -162,32 +163,32 @@ def principal(user_id: str) -> OidcPrincipal:
     return OidcPrincipal(issuer=ISSUER, subject=user_id, email=None, display_name=None)
 
 
-def seed_membership(runtime: AwsTestRuntime, tenant_id: str, user_id: str) -> None:
+def seed_membership(runtime: AwsTestRuntime, tenant_id: TenantId, user_id: str) -> None:
     runtime.api.control_plane.put_membership(Membership(
         tenant_id=tenant_id, user_id=user_id, role="gestor",
         created_at=runtime.clock.now(), oidc_issuer=ISSUER,
     ))
 
 
-def delete_membership(runtime: AwsTestRuntime, tenant_id: str, user_id: str) -> None:
+def delete_membership(runtime: AwsTestRuntime, tenant_id: TenantId, user_id: str) -> None:
     runtime.dynamodb.delete_item(
         TableName=runtime.resources.table_name,
         Key=item_key(*entity_key(tenant_id, "MEMBERSHIP", user_id)),
     )
 
 
-def _event(tenant_id: str, event_id: str, now: datetime) -> OutboxEvent:
+def _event(tenant_id: TenantId, event_id: str, now: datetime) -> OutboxEvent:
     return OutboxEvent(
         tenant_id=tenant_id, event_id=event_id, event_type="aws014.seeded",
         aggregate_id=event_id, payload={}, created_at=now, delivered_at=None,
     )
 
 
-def raw_data_key(source: RawSource, tenant_id: str = TENANT) -> str:
+def raw_data_key(source: RawSource, tenant_id: TenantId = TENANT) -> str:
     return f"raw/{tenant_id}/{source.source_type}/{COMPETENCIA}/{source.manifest_id}/data.parquet"
 
 
-def _raw_manifest(runtime: AwsTestRuntime, source: RawSource, tenant_id: str) -> RawManifest:
+def _raw_manifest(runtime: AwsTestRuntime, source: RawSource, tenant_id: TenantId) -> RawManifest:
     body = (_FIXTURES / f"{source.stem}.parquet").read_bytes()
     digest = sha256(body).hexdigest()
     key = raw_data_key(source, tenant_id)
@@ -206,7 +207,7 @@ def _raw_manifest(runtime: AwsTestRuntime, source: RawSource, tenant_id: str) ->
 
 
 def create_raw_job(
-    runtime: AwsTestRuntime, source: RawSource, tenant_id: str = TENANT,
+    runtime: AwsTestRuntime, source: RawSource, tenant_id: TenantId = TENANT,
 ) -> RawSubmission:
     control_plane, now = runtime.api.control_plane, runtime.clock.now()
     control_plane.put_agent(Agent(
@@ -250,7 +251,7 @@ def break_raw_source(runtime: AwsTestRuntime, source: RawSource) -> None:
     runtime.api.object_store.delete(raw_data_key(source))
 
 
-def put_planned_run(runtime: AwsTestRuntime, run_id: str, tenant_id: str = TENANT) -> Run:
+def put_planned_run(runtime: AwsTestRuntime, run_id: str, tenant_id: TenantId = TENANT) -> Run:
     definition = runtime.api.source_catalog.for_pipeline(DATASET)
     run = Run(
         tenant_id=tenant_id, run_id=run_id, competencia=COMPETENCIA, dataset_name=DATASET,
@@ -410,11 +411,11 @@ def build_coordinator(
     )
 
 
-def serving_key(tenant_id: str, run_id: str) -> str:
+def serving_key(tenant_id: TenantId, run_id: str) -> str:
     return f"serving/{tenant_id}/{run_id}/overview.json"
 
 
-def serving_request(user_id: str, tenant_id: str, relative_name: str) -> SignedServingRequest:
+def serving_request(user_id: str, tenant_id: TenantId, relative_name: str) -> SignedServingRequest:
     return SignedServingRequest(
         access=ServingRequest(user_id=user_id, tenant_id=tenant_id, dataset_name=DATASET),
         relative_name=relative_name,
@@ -452,7 +453,7 @@ def _materialized_unit(runtime: AwsTestRuntime, run: Run) -> RunUnit:
 
 
 def prepare_publication(
-    runtime: AwsTestRuntime, run_id: str, tenant_id: str = TENANT,
+    runtime: AwsTestRuntime, run_id: str, tenant_id: TenantId = TENANT,
 ) -> PublishRequest:
     now = runtime.clock.now()
     run = Run(
@@ -469,7 +470,7 @@ def prepare_publication(
 
 
 def publish_version(
-    runtime: AwsTestRuntime, run_id: str, tenant_id: str = TENANT,
+    runtime: AwsTestRuntime, run_id: str, tenant_id: TenantId = TENANT,
 ) -> PublishResult:
     return runtime.processor.publisher.publish(prepare_publication(runtime, run_id, tenant_id))
 

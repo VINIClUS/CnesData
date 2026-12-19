@@ -12,6 +12,7 @@ from botocore.exceptions import ClientError
 
 from cnes_domain.control_plane.entities import OutboxEvent
 from cnes_domain.control_plane.errors import Conflict
+from cnes_domain.types import TenantId
 from cnes_infra.audit import S3ObjectLockAuditSink
 from tests.integration.floci._floci import outcome, unique_name
 from tests.integration.floci._iam import create_user, delete_user, statement
@@ -102,7 +103,7 @@ def _allow(lock: _Lock, *actions: str) -> dict[str, Any]:
 def _event(event_id: str, payload: dict[str, Any]) -> OutboxEvent:
     created_at = _now() - timedelta(days=1) + _SHORT
     return OutboxEvent(
-        tenant_id="354130", event_id=event_id, event_type="run.published",
+        tenant_id=TenantId("354130"), event_id=event_id, event_type="run.published",
         aggregate_id="run-cap", payload=payload, created_at=created_at, delivered_at=None,
     )
 

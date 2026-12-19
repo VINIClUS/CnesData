@@ -9,9 +9,10 @@ from typing import cast
 
 import pytest
 
+from cnes_domain.types import TenantId
 from scripts.memory_object_store import InMemoryObjectStore
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _RUN_ID = "run-chaos-pub"
 _COMPETENCIA = "2026-01"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)

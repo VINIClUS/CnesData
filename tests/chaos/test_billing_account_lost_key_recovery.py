@@ -2,6 +2,8 @@
 
 import pytest
 
+from cnes_domain.types import TenantId
+
 pytest.importorskip("moto")
 
 import logging
@@ -45,8 +47,8 @@ from tests.chaos.test_stripe_customer_orphan_recovery import FakeStripeCustomers
 
 pytestmark = [pytest.mark.chaos]
 
-TENANT = "tenant-a"
-OTHER_TENANT = "tenant-b"
+TENANT = TenantId("tenant-a")
+OTHER_TENANT = TenantId("tenant-b")
 ACCOUNTS = "/api/v1/billing/accounts"
 ORIGINAL_KEY = "client-key-0123456789"
 NEW_KEY = "client-key-new-0123456789"
@@ -60,7 +62,7 @@ class Caller:
     def principal(self) -> OidcPrincipal:
         return OidcPrincipal("https://issuer", self.subject, None, None)
 
-    def authorize(self, principal: OidcPrincipal, tenant_id: str) -> AuthorizedTenant:
+    def authorize(self, principal: OidcPrincipal, tenant_id: TenantId) -> AuthorizedTenant:
         role = self.memberships.get((tenant_id, principal.subject))
         if role is None:
             raise TenantAccessDenied("membership_missing")
@@ -110,7 +112,7 @@ def env() -> Iterator[Env]:
             yield Env(dynamo, stripe, clock, catalog, caller, http)
 
 
-def _create(env: Env, key: str, tenant: str = TENANT) -> Response:
+def _create(env: Env, key: str, tenant: TenantId = TENANT) -> Response:
     return env.http.post(ACCOUNTS, json={"idempotency_key": key}, headers={"X-Tenant-Id": tenant})
 
 

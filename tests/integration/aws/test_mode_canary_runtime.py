@@ -15,6 +15,7 @@ import pytest
 
 from cnes_domain.control_plane.environment_gate import PermitHolder
 from cnes_domain.orchestration.mode_canary import ModeCanaryBinding, SyntheticContextRequired
+from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary import (
     GENESIS_LEDGER_SHA256,
     ModeCanaryContext,
@@ -30,7 +31,7 @@ if TYPE_CHECKING:
 pytestmark = [pytest.mark.dynamodb_local, pytest.mark.s3_integration]
 
 _CANARY_ID = "0123456789abcdef0123456789abcdef"
-_TENANT = f"prod-canary-{_CANARY_ID}"
+_TENANT = TenantId(f"prod-canary-{_CANARY_ID}")
 _OWNER = "a" * 64
 _RUNS = ("recovery-a-0123456789abcdef", "recovery-b-0123456789abcdef")
 _NOW = datetime(2026, 11, 12, 12, 10, tzinfo=UTC)

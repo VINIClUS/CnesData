@@ -10,10 +10,12 @@ from typing import TYPE_CHECKING, BinaryIO
 
 import pytest
 
+from cnes_domain.types import TenantId
+
 if TYPE_CHECKING:
     from contextlib import AbstractContextManager as ContextManager
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _RUN_ID = "run-chaos"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
 

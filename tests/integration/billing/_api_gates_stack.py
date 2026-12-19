@@ -37,6 +37,7 @@ from cnes_domain.billing.revocation import (
     RevocationSettings,
 )
 from cnes_domain.control_plane.entities import DatasetPointer, DatasetVersion
+from cnes_domain.types import TenantId
 from cnes_infra.auth.oidc import OidcPrincipal
 from cnes_infra.billing.audit_outbox import DynamoBillingAudit
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
@@ -153,13 +154,13 @@ class ApiStack:
     signer: Any
 
 
-def edge_headers(agent_id: str, fingerprint: str = FINGERPRINT, tenant: str = TENANT) -> dict:
+def edge_headers(agent_id: str, fingerprint: str = FINGERPRINT, tenant: TenantId = TENANT) -> dict:
     return {
         "X-Test-Tenant": tenant, "X-Test-Agent": agent_id, "X-Test-Fingerprint": fingerprint,
     }
 
 
-def user_headers(subject: str, tenant: str | None = None) -> dict[str, str]:
+def user_headers(subject: str, tenant: TenantId | None = None) -> dict[str, str]:
     headers = {"X-Test-Subject": subject}
     if tenant is not None:
         headers["X-Tenant-Id"] = tenant
@@ -226,7 +227,7 @@ class _NoCandidates:
 def _identity(request: Request) -> EdgeIdentity:
     headers = request.headers
     return EdgeIdentity(
-        tenant_id=headers["X-Test-Tenant"], agent_id=headers["X-Test-Agent"],
+        tenant_id=TenantId(headers["X-Test-Tenant"]), agent_id=headers["X-Test-Agent"],
         certificate_fingerprint=headers["X-Test-Fingerprint"],
     )
 
@@ -296,7 +297,10 @@ def with_capacity_hook(stack: ApiStack, hook: Callable[[], None]) -> None:
 
 
 def create_tenant(
-    client: TestClient, tenant_id: str, key: str = "key-1", headers: dict[str, str] | None = None,
+    client: TestClient,
+    tenant_id: TenantId,
+    key: str = "key-1",
+    headers: dict[str, str] | None = None,
 ) -> Any:
     body = {"tenant_id": tenant_id, "municipality_name": "Municipio", "idempotency_key": key}
     return client.post(TENANTS_URL, json=body, headers=headers or user_headers(OWNER))
