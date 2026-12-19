@@ -91,11 +91,12 @@ _SMART = "def parse_tenant_id(raw):\n    return TenantId(raw)\n"
 _DIRETO = "def fronteira(raw):\n    return TenantId(raw)\n"
 
 
-def test_tenant_id_so_nasce_no_smart_constructor_fora_de_testes(tmp_path: Path) -> None:
+def test_tenant_id_so_nasce_em_types_py_fora_de_testes(tmp_path: Path) -> None:
     files = {
         "packages/cnes_domain/src/cnes_domain/types.py": _SMART + _DIRETO,
         "apps/x/src/a.py": _DIRETO,
-        "scripts/b.py": _DIRETO,
+        "apps/x/src/b.py": _SMART,
+        "scripts/c.py": _DIRETO,
         "apps/x/tests/test_a.py": _DIRETO,
         "apps/x/tests/conftest.py": _DIRETO,
         "tests/test_b.py": _DIRETO,
@@ -103,8 +104,8 @@ def test_tenant_id_so_nasce_no_smart_constructor_fora_de_testes(tmp_path: Path) 
 
     assert _scan(tmp_path, files) == [
         "apps/x/src/a.py::tenant-id-outside-constructor::fronteira",
-        "packages/cnes_domain/src/cnes_domain/types.py::tenant-id-outside-constructor::fronteira",
-        "scripts/b.py::tenant-id-outside-constructor::fronteira",
+        "apps/x/src/b.py::tenant-id-outside-constructor::parse_tenant_id",
+        "scripts/c.py::tenant-id-outside-constructor::fronteira",
     ]
 
 

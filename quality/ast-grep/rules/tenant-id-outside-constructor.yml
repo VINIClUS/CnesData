@@ -1,31 +1,55 @@
 id: tenant-id-outside-constructor
 language: python
 severity: warning
-message: TenantId construído fora do smart constructor; na fronteira use `parse_tenant_id(raw)`
+message: TenantId usado como valor fora de cnes_domain/types.py; na fronteira use `parse_tenant_id(raw)`
 note: |
-  Único construtor: a função `parse_tenant_id` (cnes_domain/types.py), que valida o tenant como
-  componente de chave. Casa `TenantId(...)`, `<módulo>.TenantId(...)` e `cast` para TenantId
-  (nome ou string, qualificado ou não) fora dessa função. Testes constroem TenantId direto e
-  ficam de fora. Campo TenantId preenchido pelo pydantic não passa por aqui: o validador de
-  `ControlPlaneModel` aplica o mesmo critério. A isenção é pelo nome da função, porque regra
-  ast-grep não casa caminho: um `parse_tenant_id` em outro arquivo também ficaria isento.
+  TenantId só nasce em cnes_domain/types.py (isento por caminho), cujo `parse_tenant_id` valida
+  o tenant como componente de chave. Fora dele, o nome só pode aparecer em anotação, import
+  simples ou alias de tipo por subscript/união (`X = tuple[TenantId, str]`). Casa:
+  - o nome como valor: chamada, `<módulo>.TenantId`, `Alias = TenantId`, argumento de chamada
+    (`cast(TenantId, x)`, `cast(list[TenantId], x)`, `TypeAdapter(TenantId)`, `map(TenantId, xs)`);
+  - import com alias (`import ... TenantId as T`);
+  - string de tipo como 1º argumento de chamada, inclusive de `cast` aliasado
+    (`c("TenantId | None", x)`, `cast("Optional[TenantId]", x)`).
+  Fora do alcance: valor via `Any`, `getattr(mod, "TenantId")`, alias de união usado depois num
+  `cast`, `# type: ignore` e funções TypeIs/TypeGuard como `canary_tenant_id`. Testes ficam de
+  fora; campo pydantic TenantId é validado pelos próprios modelos.
 rule:
-  all:
-    - any:
-        - pattern: TenantId($$$ARGS)
-        - pattern: $MOD.TenantId($$$ARGS)
-        - pattern: cast($TYPE, $VALUE)
-        - pattern: $MOD.cast($TYPE, $VALUE)
-    - not:
-        inside:
-          kind: function_definition
-          stopBy: end
-          has:
-            field: name
-            regex: ^parse_tenant_id$
-constraints:
-  TYPE:
-    regex: ^[rR]?["']?([A-Za-z_]\w*\.)*TenantId["']?$
+  any:
+    - all:
+        - kind: identifier
+          regex: ^TenantId$
+        - not:
+            inside:
+              stopBy: end
+              any:
+                - kind: type
+                - kind: import_from_statement
+                - kind: import_statement
+        - not:
+            all:
+              - inside:
+                  stopBy: end
+                  any:
+                    - kind: subscript
+                    - kind: binary_operator
+              - not:
+                  inside:
+                    stopBy: end
+                    kind: argument_list
+    - kind: aliased_import
+      has:
+        field: name
+        regex: (^|\.)TenantId$
+    - all:
+        - kind: string
+        - regex: ^[rRuU]?["'][\w.\[\], |]*\bTenantId\b[\w.\[\], |]*["']$
+        - not:
+            regex: \w\s+\w
+        - inside:
+            kind: argument_list
+        - nthChild: 1
 ignores:
   - "**/tests/**"
   - "**/conftest.py"
+  - packages/cnes_domain/src/cnes_domain/types.py
