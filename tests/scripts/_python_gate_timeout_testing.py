@@ -278,7 +278,11 @@ def run_gate(root: Path, scenario: str) -> GateRun:
         survivors,
         output,
         tuple(tuple(row["argv"]) for row in rows if row["event"] == "start"),
-        tuple(tuple(row["original_argv"]) for row in _records(root / "timeouts.jsonl")),
+        tuple(
+            tuple(row["original_argv"])
+            for row in _records(root / "timeouts.jsonl")
+            if "pytest" in row["original_argv"]
+        ),
         (wall_started, time.time()),
         _phase_durations(rows),
     )
