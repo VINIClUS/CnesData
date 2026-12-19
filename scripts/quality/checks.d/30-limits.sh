@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# Hard limits do CLAUDE.md (corpo <=50, arquivo <=500, parâmetros <=4, aninhamento <=3):
-# legado só encolhe. Corpo = linhas físicas do 1o statement (docstring inclusa) ao fim.
-# Parâmetros: self/cls de método não contam; *args/**kwargs não contam (não são posicionais
-# nomeados); @override/@overload são isentos (assinatura imposta pela base ou pelo stub).
-# Aninhamento conta if/for/while/with/try/match (elif não aninha; def/class reiniciam).
-# Escopo: todo *.py versionado ou novo não ignorado do repo, lido com -z (nomes não-ASCII).
+# Guarantees the CLAUDE.md hard limits on every *.py listed by git; legacy only shrinks.
+# Body <= 50 lines (docstring included), file <= 500, parameters <= 4, nesting <= 3; a key
+# repeats once per unit above its limit. self/cls, *args/**kwargs, @overload and methods with
+# typing's @override are not counted as parameters; elif does not add nesting.
 set -euo pipefail
 # shellcheck source=scripts/quality/lib.sh
 source "$(dirname "$0")/../lib.sh"
