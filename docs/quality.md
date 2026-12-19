@@ -149,7 +149,8 @@ calada.
   original. Antes do score, um mutante semeado à mão no canário de cada shard precisa morrer.
   `MUTMUT_SHARD` escolhe o shard, e as chaves dos outros shards passam intactas.
 - `nightly.d/31-gremlins.sh`: score por pacote Go (`extractor`, `writer`, `apiclient`, sem
-  `generated.go`), com gremlins e Go pinados.
+  `generated.go`), com gremlins e Go pinados. O gremlins v0.9.2 só compila com Go 1.27
+  (`GREMLINS_BUILD_GOTOOLCHAIN`); os testes mutados rodam no `GOTOOLCHAIN` do CI (1.26.12).
 - No CI, os dois rodam no job `mutation` (matriz de shards). O `heavy` exporta
   `QUALITY_SKIP_MUTATION=1`.
 - `checks.d/50-schemathesis-smoke.sh` e `nightly.d/40-schemathesis.sh`: toda operação do
