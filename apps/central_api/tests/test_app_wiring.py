@@ -4,6 +4,8 @@ from unittest.mock import patch
 
 import pytest
 
+from cnes_domain.types import TenantId
+
 if TYPE_CHECKING:
     from fastapi import FastAPI
     from fastapi.routing import APIRoute
@@ -113,7 +115,7 @@ def test_oauth_error_handler_status_401_quando_invalid_token():
     assert r.json() == {"error": "invalid_token"}
 
 
-AWS_TENANT = "354130"
+AWS_TENANT = TenantId("354130")
 AWS_ISSUER = "https://id.example.test"
 ACCEPTED_BEARER = "valid"
 SIGNED_URL = "https://signed.example.test/serving/354130/run-01/overview.json?X-Amz-Signature=abc"
@@ -150,7 +152,7 @@ class _Verifier:
         )
 
 
-def _membership(tenant_id: str, user_id: str):
+def _membership(tenant_id: TenantId, user_id: str):
     from datetime import UTC, datetime
 
     from cnes_domain.control_plane.entities import Membership
@@ -211,7 +213,7 @@ def _aws_client(monkeypatch, signed=None):
 
 
 def _bearer(
-    credential: str = ACCEPTED_BEARER, tenant: str | None = AWS_TENANT,
+    credential: str = ACCEPTED_BEARER, tenant: TenantId | None = AWS_TENANT,
 ) -> dict[str, str]:
     headers = {"Authorization": f"Bearer {credential}"}
     if tenant is not None:
@@ -260,7 +262,9 @@ def test_aws_rota_de_dashboard_sem_tenant_retorna_400(monkeypatch) -> None:
 def test_aws_membership_ausente_retorna_403(monkeypatch) -> None:
     build, verifier, client = _aws_client(monkeypatch)
     with build, verifier, client:
-        response = client.get("/api/v1/dashboard/__probe", headers=_bearer(tenant="999999"))
+        response = client.get(
+            "/api/v1/dashboard/__probe", headers=_bearer(tenant=TenantId("999999"))
+        )
 
     assert response.status_code == 403
     assert response.json() == {"detail": "tenant_not_allowed"}

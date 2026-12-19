@@ -57,6 +57,7 @@ from cnes_domain.billing.ports import (
 )
 from cnes_domain.ports.control_plane import ControlPlanePort
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.auth.oidc import OidcPrincipal
 from cnes_infra.billing.disabled import LOCAL_UNMETERED_PLAN_VERSION_ID
 
@@ -326,7 +327,7 @@ def create_billing_account(
     return _dump(BillingAccountOut, account)
 
 
-def _validate_transfer_target(cp: ControlPlanePort, tenant_id: str, new_owner: str) -> None:
+def _validate_transfer_target(cp: ControlPlanePort, tenant_id: TenantId, new_owner: str) -> None:
     membership = cp.get_membership(tenant_id, new_owner)
     if (
         membership is None

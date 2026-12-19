@@ -19,6 +19,7 @@ from central_api.serving import S3SignedServingAccess
 from cnes_domain.billing.models import BillingEnforcementMode
 from cnes_domain.billing.shadow import NULL_SHADOW_OBSERVER, ShadowEntitlementObserver
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.aws import AwsRuntimeSettings
 from cnes_infra.aws.runtime import AwsProcessorCore
 from cnes_infra.billing import BillingGateResources, BillingSettings
@@ -32,7 +33,7 @@ if TYPE_CHECKING:
 if TYPE_CHECKING:
     from central_api.services.billing_gates import ApiBillingGates
 
-TENANT = "354130"
+TENANT = TenantId("354130")
 
 
 def _clock() -> datetime:

@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from cnes_contracts.manifests.outputs import OutputManifest
+from cnes_domain.types import TenantId
 from data_processor.migration.equivalence import (
     ComparisonStatus,
     DocumentSpec,
@@ -43,7 +44,7 @@ _MATCH, _EXPLAINED, _MISMATCH = (
 
 def _report(*comparisons: MetricComparison) -> SourceEquivalenceReport:
     return SourceEquivalenceReport(
-        tenant_id="354130", dataset="sihd", source_types=("SIHD",), competencia="2026-01",
+        tenant_id=TenantId("354130"), dataset="sihd", source_types=("SIHD",), competencia="2026-01",
         legacy_sha256="a" * 64, candidate_version_id="run-1", comparisons=comparisons,
     )
 
@@ -93,10 +94,20 @@ def test_serializa_container_vazio_como_objeto_tipado() -> None:
 def _output(layer: Any, name: str) -> OutputManifest:
     prefix = {"reconciliation": "reconciliation/354130/2026-01/r1", "serving": "serving/354130/r1"}
     return OutputManifest(
-        manifest_version=1, manifest_id=f"{layer}-{name}", tenant_id="354130", layer=layer,
-        source_type=None, competencia="2026-01", run_id="r1", unit_id="u1", attempt=1,
-        schema_version="v1", object_key=f"{prefix[layer]}/{name}", object_sha256="a" * 64,
-        row_count=3, created_at=_NOW,
+        manifest_version=1,
+        manifest_id=f"{layer}-{name}",
+        tenant_id=TenantId("354130"),
+        layer=layer,
+        source_type=None,
+        competencia="2026-01",
+        run_id="r1",
+        unit_id="u1",
+        attempt=1,
+        schema_version="v1",
+        object_key=f"{prefix[layer]}/{name}",
+        object_sha256="a" * 64,
+        row_count=3,
+        created_at=_NOW,
     )
 
 
@@ -156,7 +167,7 @@ def test_agregado_registra_pedido_cobertura_proveniencia_e_saidas_por_dataset() 
     ]
 
     payload: dict[str, Any] = build_aggregate(
-        Stamp("354130", "c" * 64, "d" * 40), contract,
+        Stamp(TenantId("354130"), "c" * 64, "d" * 40), contract,
         Request(("bpa", "sihd"), "2026-01", "2026-12"), outcomes,
     )
 

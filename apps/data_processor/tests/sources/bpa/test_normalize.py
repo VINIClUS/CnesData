@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from cnes_contracts.manifests.processing import NormalizeRequest, NormalizeResult
 from cnes_contracts.manifests.raw import RawManifest, SourceType
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 from data_processor.sources.bpa.contract import BPA_DEPENDENCIES, BPA_LAYOUT
 from data_processor.sources.bpa.normalize import normalize_bpa
 
@@ -26,7 +27,7 @@ if TYPE_CHECKING:
     from typing import BinaryIO
 
 _FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "bpa"
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _COMPETENCIA = "2026-08"
 _RUN_ID = "fixture-bpa-run-v1"
 _NOW = datetime(2026, 9, 2, 12, 0, tzinfo=UTC)
@@ -269,7 +270,7 @@ def test_rejeita_cadeia_cross_tenant_na_construcao_do_request() -> None:
     store = _FakeObjectStore()
     raw = _put_raw(store, "BPA_C")
     template = raw.model_dump(mode="json")
-    template.update(tenant_id="355030",
+    template.update(tenant_id=TenantId("355030"),
                     object_key=f"raw/355030/BPA_MAG/{_COMPETENCIA}/fixture-bpa-c-v1/data.parquet")
     foreign = RawManifest.model_validate_json(json.dumps(template))
 

@@ -38,6 +38,7 @@ from cnes_domain.billing.ports import (
 from cnes_domain.control_plane.entities import Membership
 from cnes_domain.ports.control_plane import ControlPlanePort
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.auth.oidc import OidcPrincipal
 
 NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)
@@ -55,7 +56,7 @@ def make_account(
     return BillingAccount("ba_01", customer, owner, status, NOW, NOW)
 
 
-def make_link(tenant="tenant-b", account="ba_01"):
+def make_link(tenant=TenantId("tenant-b"), account="ba_01"):
     return BillingAccountTenantLink(account, tenant, "user-9", "account_created", NOW)
 
 
@@ -70,7 +71,7 @@ def make_snapshot(status=SubscriptionStatus.PAST_DUE):
     )
 
 
-def make_membership(tenant="tenant-a", user="user-2", role="gestor"):
+def make_membership(tenant=TenantId("tenant-a"), user="user-2", role="gestor"):
     return Membership(tenant_id=tenant, user_id=user, role=role, created_at=NOW)
 
 
@@ -95,7 +96,7 @@ class Env:
         self.role = "gestor"
         self.authorizer.authorize.side_effect = self._authorize
         self.catalog.get_account.return_value = make_account(owner="user-9")
-        self.catalog.get_tenant_link.return_value = make_link("tenant-a")
+        self.catalog.get_tenant_link.return_value = make_link(TenantId("tenant-a"))
         self.catalog.get_plan.return_value = make_plan()
         self.gateway.create_checkout.return_value = HostedSession("cs_01", "https://stripe.test/c")
         self.gateway.create_portal.return_value = HostedSession("bps_01", "https://stripe.test/p")

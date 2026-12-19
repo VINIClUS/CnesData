@@ -75,6 +75,7 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.environment_gate import PermitHolder
     from cnes_domain.ports.environment_gate import ExecutionObservation
     from cnes_domain.ports.processing import ConcurrencyPolicy
+    from cnes_domain.types import TenantId
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
 __all__ = ["adapter", "clock", "coordinator", "executor", "gate", "store"]
@@ -195,7 +196,7 @@ def _reads_failing_after_the_first(
     reads: list[str] = []
     list_run_units = adapter.list_run_units
 
-    def _list(tenant_id: str, run_id: str) -> tuple[RunUnit, ...]:
+    def _list(tenant_id: TenantId, run_id: str) -> tuple[RunUnit, ...]:
         reads.append(run_id)
         if len(reads) > 1:
             raise TimeoutError("list_run_units=throttled")

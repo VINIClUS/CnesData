@@ -19,6 +19,7 @@ from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
 from cnes_domain.control_plane.errors import FenceRejected, LeaseLost
 from cnes_domain.ports.object_store import ObjectStat
 from cnes_domain.ports.processing import RunUnitMessage
+from cnes_domain.types import TenantId
 from data_processor.orchestration.attempt_store import AttemptObjectStore, unit_attempt_prefix
 from data_processor.orchestration.unit_handler import RunUnitCommandHandler
 from data_processor.orchestration.unit_worker import (
@@ -35,7 +36,7 @@ if TYPE_CHECKING:
 
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _RUN_ID = "run-a"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
 _WAVE_A = "a" * 16

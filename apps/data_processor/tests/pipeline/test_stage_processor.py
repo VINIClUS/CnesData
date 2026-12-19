@@ -22,6 +22,7 @@ from cnes_domain.control_plane.entities import ManifestRef, Run, RunUnit
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
 from cnes_domain.orchestration.source_catalog import SourceCatalog, build_source_catalog
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 from data_processor.orchestration.attempt_store import AttemptObjectStore
 from data_processor.pipeline.source_registry import SourcePipeline, SourceRegistry
 from data_processor.pipeline.stage_processor import (
@@ -36,7 +37,7 @@ if TYPE_CHECKING:
 
     from cnes_domain.ports.control_plane import ControlPlanePort
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _RUN_ID = "run-1"
 _COMPETENCIA = "2026-01"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
@@ -74,12 +75,12 @@ class _FakeControlPlane:
     run: Run
     units: tuple[RunUnit, ...] = ()
 
-    def get_run(self, tenant_id: str, run_id: str) -> Run | None:
+    def get_run(self, tenant_id: TenantId, run_id: str) -> Run | None:
         if (tenant_id, run_id) == (self.run.tenant_id, self.run.run_id):
             return self.run
         return None
 
-    def list_run_units(self, tenant_id: str, run_id: str) -> tuple[RunUnit, ...]:
+    def list_run_units(self, tenant_id: TenantId, run_id: str) -> tuple[RunUnit, ...]:
         return self.units
 
 

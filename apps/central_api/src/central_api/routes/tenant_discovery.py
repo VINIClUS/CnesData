@@ -5,6 +5,7 @@ import logging
 from fastapi import HTTPException, Request
 from pydantic import BaseModel
 
+from cnes_domain.types import TenantId
 from cnes_infra.auth.oidc import OidcPrincipal
 
 logger = logging.getLogger(__name__)
@@ -18,7 +19,7 @@ class AwsMeResponse(BaseModel):
 
 
 class MembershipResponse(BaseModel):
-    tenant_id: str
+    tenant_id: TenantId
     municipality_name: str
     role: str
 

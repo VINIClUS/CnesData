@@ -17,6 +17,7 @@ from unittest.mock import Mock, patch
 import pytest
 
 from cnes_domain.ports.processing import RunUnitMessage
+from cnes_domain.types import TenantId
 from cnes_infra.aws.settings import AwsRuntimeConfigurationError
 from data_processor.aws_composition import AwsRecoveryRuntime, AwsUnitRuntime
 
@@ -168,11 +169,18 @@ def test_main_arma_uma_vez_antes_do_bootstrap_e_desarma_apos_resultado(
     expected.append(("disarm", mode, seconds))
     assert (rc, trace) == (code, expected)
     if outcome in {"success", "work-error"} and mode == "run-unit":
-        work.assert_called_once_with(RunUnitMessage(
-            tenant_id="354130", run_id="run-01", unit_id="unit-01", wave_id="1111111111111111",
-            dispatch_id="2222222222222222", owner=_UNIT["EXECUTION_OWNER"], now=_NOW,
-            lease_seconds=300,
-        ))
+        work.assert_called_once_with(
+            RunUnitMessage(
+                tenant_id=TenantId("354130"),
+                run_id="run-01",
+                unit_id="unit-01",
+                wave_id="1111111111111111",
+                dispatch_id="2222222222222222",
+                owner=_UNIT["EXECUTION_OWNER"],
+                now=_NOW,
+                lease_seconds=300,
+            )
+        )
     elif outcome in {"success", "work-error"}:
         work.assert_called_once_with(limit=100)
     else:

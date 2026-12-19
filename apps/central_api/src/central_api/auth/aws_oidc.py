@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
+from cnes_domain.types import TenantId, parse_tenant_id
+
 if TYPE_CHECKING:
     from cnes_domain.control_plane.entities import Membership
     from cnes_domain.ports.control_plane import ControlPlanePort
@@ -20,7 +22,7 @@ class TenantAccessDenied(Exception):
 
 @dataclass(frozen=True, slots=True)
 class AuthorizedTenant:
-    tenant_id: str
+    tenant_id: TenantId
     user_id: str
     role: str
 
@@ -36,11 +38,9 @@ class MembershipAuthorizer:
         """Returns: tenant autorizado pela membership relida na chave base.
 
         Raises:
-            TenantAccessDenied: tenant em branco ou membership ausente/divergente.
+            TenantAccessDenied: tenant em branco, inválido ou membership ausente/divergente.
         """
-        tenant_id = requested_tenant_id.strip()
-        if not tenant_id:
-            raise TenantAccessDenied("tenant_required")
+        tenant_id = _requested_tenant(requested_tenant_id)
         membership = self._control_plane.get_membership(tenant_id, principal.subject)
         if membership is None or not _matches(membership, tenant_id, principal):
             raise TenantAccessDenied("membership_not_active")
@@ -63,7 +63,17 @@ class MembershipAuthorizer:
             return None
 
 
-def _matches(membership: "Membership", tenant_id: str, principal: "OidcPrincipal") -> bool:
+def _requested_tenant(raw: str) -> TenantId:
+    candidate = raw.strip()
+    if not candidate:
+        raise TenantAccessDenied("tenant_required")
+    try:
+        return parse_tenant_id(candidate)
+    except ValueError as error:
+        raise TenantAccessDenied("tenant_invalid") from error
+
+
+def _matches(membership: "Membership", tenant_id: TenantId, principal: "OidcPrincipal") -> bool:
     return (
         membership.tenant_id == tenant_id
         and membership.user_id == principal.subject

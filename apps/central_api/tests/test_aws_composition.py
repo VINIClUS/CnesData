@@ -27,6 +27,7 @@ from central_api.serving import S3SignedServingAccess
 from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
 from cnes_domain.orchestration.source_catalog import SourceCatalog
 from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
+from cnes_domain.types import TenantId
 from cnes_infra.auth import OidcVerifier
 from cnes_infra.aws import AwsClients, AwsRuntimeConfigurationError, AwsRuntimeSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
@@ -346,7 +347,11 @@ def test_deps_aws_health_nao_exige_identidade(
 
 @pytest.mark.parametrize(
     "state",
-    [{}, {"principal": Mock(subject="user-1")}, {"authorized_tenant": Mock(tenant_id="354130")}],
+    [
+        {},
+        {"principal": Mock(subject="user-1")},
+        {"authorized_tenant": Mock(tenant_id=TenantId("354130"))},
+    ],
     ids=["sem-contexto", "sem-tenant-autorizado", "sem-principal"],
 )
 def test_deps_aws_serving_sem_contexto_autorizado_retorna_401(state: dict[str, Mock]) -> None:

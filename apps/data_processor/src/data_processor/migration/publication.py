@@ -11,6 +11,7 @@ from data_processor.migration.report import sha256_hex
 if TYPE_CHECKING:
     from cnes_domain.ports.control_plane import ControlPlanePort
     from cnes_domain.ports.object_store import ObjectStorePort
+    from cnes_domain.types import TenantId
 
 
 class ShadowRunError(Exception):
@@ -19,7 +20,7 @@ class ShadowRunError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Expected:
-    tenant_id: str
+    tenant_id: TenantId
     dataset: str
     competencia: str
     run_id: str

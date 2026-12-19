@@ -30,6 +30,7 @@ from central_api.serving.aws_signed import (
 )
 from cnes_domain.ports.object_store import ObjectStat
 from cnes_domain.ports.serving import ServingGrant, ServingRequest
+from cnes_domain.types import TenantId
 from cnes_infra.aws.runtime import create_aws_clients
 from cnes_infra.aws.settings import AwsRuntimeSettings
 from packages.cnes_infra.tests.aws.production_values import PRODUCTION_VALUES
@@ -43,7 +44,7 @@ if TYPE_CHECKING:
     from cnes_domain.ports.serving import ServingAccessPort
 
 NOW = datetime(2026, 10, 12, 12, tzinfo=UTC)
-TENANT = "354130"
+TENANT = TenantId("354130")
 USER = "user-1"
 RUN_ID = "run-01"
 KEY = f"serving/{TENANT}/{RUN_ID}/overview.json"

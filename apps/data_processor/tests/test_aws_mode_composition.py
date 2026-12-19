@@ -38,6 +38,7 @@ from cnes_domain.control_plane.commands import (
 )
 from cnes_domain.control_plane.entities import ManifestRef, OutboxEvent, RunDependency, RunUnit
 from cnes_domain.control_plane.enums import DispatchOutcome, RunStage, RunState, RunUnitState
+from cnes_domain.types import TenantId
 from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.object_store.s3 import S3ObjectStore
@@ -189,8 +190,13 @@ def _assert_recovery(aws: _OfflineAws, events: list[dict[str, Any]]) -> None:
 
 def _event(unit_id: str) -> OutboxEvent:
     return OutboxEvent(
-        tenant_id="354130", event_id=f"seed-{unit_id}", event_type="fixture.unit_committed",
-        aggregate_id="run-a", payload={}, created_at=_NOW, delivered_at=None,
+        tenant_id=TenantId("354130"),
+        event_id=f"seed-{unit_id}",
+        event_type="fixture.unit_committed",
+        aggregate_id="run-a",
+        payload={},
+        created_at=_NOW,
+        delivered_at=None,
     )
 
 
@@ -200,26 +206,26 @@ def _complete_units(control_plane: DynamoDBControlPlane, units: tuple[RunUnit, .
         "output_manifests": (),
     }) for unit in units)
     control_plane.put_run_units(PutRunUnits(
-        tenant_id="354130", run_id="run-a", expected_run_state=RunState.PROCESSING,
+        tenant_id=TenantId("354130"), run_id="run-a", expected_run_state=RunState.PROCESSING,
         units=pending,
     ))
     dispatch = control_plane.reserve_run_dispatch(ReserveRunDispatch(
-        tenant_id="354130", run_id="run-a", wave_id="1111111111111111",
+        tenant_id=TenantId("354130"), run_id="run-a", wave_id="1111111111111111",
         unit_ids=("unit-m", "unit-n", "unit-r"), now=_NOW, lease_seconds=3600,
     ))
     for unit in units:
         claimed = control_plane.claim_run_unit(ClaimRunUnit(
-            tenant_id="354130", run_id="run-a", unit_id=unit.unit_id,
+            tenant_id=TenantId("354130"), run_id="run-a", unit_id=unit.unit_id,
             dispatch_id=dispatch.dispatch_id, owner="fixture", now=_NOW, lease_seconds=3600,
         ))
         assert isinstance(claimed, RunUnit)
         control_plane.commit_run_unit(CommitRunUnit(
-            tenant_id="354130", run_id="run-a", unit_id=unit.unit_id,
+            tenant_id=TenantId("354130"), run_id="run-a", unit_id=unit.unit_id,
             dispatch_id=dispatch.dispatch_id, owner="fixture", fencing_token=claimed.fencing_token,
             output_manifests=unit.output_manifests,
         ), _event(unit.unit_id))
     control_plane.finish_run_dispatch(FinishRunDispatch(
-        tenant_id="354130", run_id="run-a", dispatch_id=dispatch.dispatch_id,
+        tenant_id=TenantId("354130"), run_id="run-a", dispatch_id=dispatch.dispatch_id,
         outcome=DispatchOutcome.SUCCEEDED, finished_at=_NOW,
     ))
 
@@ -229,7 +235,7 @@ def _normalize_seed(objects: _FakeObjectStore) -> RunUnit:
     prefix = "tmp/354130/run-a/unit-n/1"
     sidecar = f"{prefix}/manifests/manifest-n/manifest.json"
     manifest = OutputManifest(
-        manifest_version=1, manifest_id="manifest-n", tenant_id="354130",
+        manifest_version=1, manifest_id="manifest-n", tenant_id=TenantId("354130"),
         layer="normalized", source_type=SourceType.CNES_LOCAL, competencia="2026-01",
         run_id="run-a", unit_id="unit-n", attempt=1, schema_version="gold-v1",
         object_key=key, object_sha256=sha256(b"payload-n").hexdigest(),
@@ -238,7 +244,7 @@ def _normalize_seed(objects: _FakeObjectStore) -> RunUnit:
     objects.objects[f"{prefix}/{key}"] = b"payload-n"
     objects.objects[sidecar] = manifest.model_dump_json(exclude_none=False, by_alias=False).encode()
     return RunUnit(
-        tenant_id="354130", run_id="run-a", unit_id="unit-n", stage=RunStage.NORMALIZE,
+        tenant_id=TenantId("354130"), run_id="run-a", unit_id="unit-n", stage=RunStage.NORMALIZE,
         source_type="CNES_LOCAL", file_subtype="ST", partition="all", depends_on_unit_ids=(),
         input_manifests=(ManifestRef(
             manifest_id="input", manifest_key="raw/354130/CNES_LOCAL/2026-01/input/manifest.json",
@@ -265,26 +271,26 @@ def _seed_publication(aws: _OfflineAws) -> None:
         _materialize_unit((materialize,)).model_copy(update={"depends_on_unit_ids": ("unit-r",)}),
     ))
     aws.control_plane.put_run(run)
-    persisted = aws.control_plane.list_run_units("354130", "run-a")
+    persisted = aws.control_plane.list_run_units(TenantId("354130"), "run-a")
     assert len(persisted) == 3
     assert all(unit.state is RunUnitState.SUCCEEDED for unit in persisted)
     for ref in (*normalize.output_manifests, reconcile, materialize):
         with aws.store.open(ref.manifest_key) as sidecar:
             assert json.load(sidecar)["manifest_id"] == ref.manifest_id
-    run = aws.control_plane.get_run("354130", "run-a")
+    run = aws.control_plane.get_run(TenantId("354130"), "run-a")
     assert run is not None
     assert run.state is RunState.PUBLISHING
     aws.reset_observations()
 
 
 def _publication_snapshot(aws: _OfflineAws) -> tuple[Any, str]:
-    pointer = aws.control_plane.get_dataset_pointer("354130", "gold")
+    pointer = aws.control_plane.get_dataset_pointer(TenantId("354130"), "gold")
     assert pointer is not None
     assert (pointer.dataset_name, pointer.version_id) == ("gold", "run-a")
-    run = aws.control_plane.get_run("354130", "run-a")
+    run = aws.control_plane.get_run(TenantId("354130"), "run-a")
     assert run is not None
     assert run.state is RunState.PUBLISHED
-    version = aws.control_plane.get_dataset_version("354130", "gold", "run-a")
+    version = aws.control_plane.get_dataset_version(TenantId("354130"), "gold", "run-a")
     assert version is not None
     assert version.run_manifest_key == "reconciliation/354130/2026-01/run-a/run-manifest.json"
     with aws.store.open(version.run_manifest_key) as body:

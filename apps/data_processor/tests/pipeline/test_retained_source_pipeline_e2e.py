@@ -28,6 +28,7 @@ from cnes_domain.ports.processing import (
     RunUnitMessage,
     StartRunExecution,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.billing import (
     LOCAL_BILLING_SETTINGS,
     BillingGateResources,
@@ -60,7 +61,7 @@ if TYPE_CHECKING:
     from cnes_infra.object_store.s3 import S3ObjectStore
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _COMPETENCIA = "2026-01"
 _RUN_ID = "run-e2e"
 _LIMIT = 4

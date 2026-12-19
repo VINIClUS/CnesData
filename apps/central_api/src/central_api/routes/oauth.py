@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from central_api.ratelimit import limiter
 from cnes_domain.tenant import set_tenant_id
+from cnes_domain.types import TenantId
 from cnes_infra.auth import (
     DeviceAuthorizationRequest,
     DeviceAuthorizationResponse,
@@ -25,7 +26,7 @@ _DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 
 class ActivateConfirmRequest(BaseModel):
     user_code: str = Field(min_length=8, max_length=10, pattern=r"^[A-Z0-9-]{8,10}$")
-    tenant_id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$")
+    tenant_id: TenantId = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$")
 
 
 class ActivateConfirmResponse(BaseModel):
@@ -34,7 +35,7 @@ class ActivateConfirmResponse(BaseModel):
 
 
 class ActivationGate(Protocol):
-    def __call__(self, request: Request, tenant_id: str) -> str: ...
+    def __call__(self, request: Request, tenant_id: TenantId) -> str: ...
 
 
 def get_activation_gate() -> ActivationGate:

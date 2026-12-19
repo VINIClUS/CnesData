@@ -33,6 +33,7 @@ from cnes_domain.ports.processing import (
     ExecutionStatus,
     StartRunExecution,
 )
+from cnes_domain.types import TenantId
 from data_processor.orchestration.coordinator import allow_execution, noop_execution_started
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane, seed_raw_manifest
 
@@ -44,7 +45,7 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.commands import BindRunDispatch
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _RUN_ID = "run-a"
 _COMPETENCIA = "2026-01"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)

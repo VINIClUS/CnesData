@@ -16,6 +16,7 @@ from cnes_contracts.manifests.processing import NormalizeRequest
 from cnes_contracts.manifests.raw import RawManifest, SnapshotMode, SourceType
 from cnes_contracts.manifests.validation import manifest_sha256
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 from data_processor.pipeline.normalize_cnes_local import (
     _NORMALIZED_COLUMNS,
     _SCHEMA_VERSION,
@@ -26,7 +27,7 @@ if TYPE_CHECKING:
     from contextlib import AbstractContextManager as ContextManager
     from typing import BinaryIO
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _COMPETENCIA = "2026-01"
 _RUN_ID = "run-1"
 _UNIT_ID = "unit-1"

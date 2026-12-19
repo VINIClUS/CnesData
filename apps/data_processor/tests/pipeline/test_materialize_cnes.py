@@ -17,6 +17,7 @@ from inline_snapshot import snapshot
 
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import MaterializeRequest
+from cnes_domain.types import TenantId
 from data_processor.pipeline.materialize_cnes import materialize_cnes
 from data_processor.pipeline.reconcile_cnes import _DIVERGENCE_SCHEMA
 from scripts.verify_data_plane_fixtures import (
@@ -69,7 +70,7 @@ class _BlindStatStore(_FakeObjectStore):
         return None
 
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _COMPETENCIA = "2026-01"
 _RUN_ID = "fixture-cnes-run-v1"
 _UNIT_ID = "unit-materialize"

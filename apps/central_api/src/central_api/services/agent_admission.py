@@ -29,14 +29,15 @@ if TYPE_CHECKING:
     from central_api.services.billing_gates import ApiBillingGates
     from cnes_domain.billing.models import EntitlementDecision
     from cnes_domain.control_plane.entities import Agent
+    from cnes_domain.types import TenantId
     from cnes_infra.control_plane.edge_registration import EdgeAgentCreation
 
 
 class EdgeAgentRegistry(Protocol):
-    def get_agent(self, tenant_id: str, agent_id: str) -> Agent | None: ...
+    def get_agent(self, tenant_id: TenantId, agent_id: str) -> Agent | None: ...
 
     def register_edge_agent(
-        self, tenant_id: str, agent_id: str, fingerprint: str, now: datetime,
+        self, tenant_id: TenantId, agent_id: str, fingerprint: str, now: datetime,
     ) -> Agent: ...
 
     def create_edge_agent(self, command: NewEdgeAgent) -> EdgeAgentCreation: ...

@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from cnes_domain.control_plane.commands import BeginIdempotency
 from cnes_domain.control_plane.entities import Job, OutboxEvent
 from cnes_domain.control_plane.enums import JobState
+from cnes_domain.types import TenantId, parse_tenant_id
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -32,11 +33,13 @@ RAW_PAIRS: dict[RawSource, tuple[str, ...]] = {
 class RawEnqueueRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    tenant_id: str = Field(min_length=1)
+    tenant_id: TenantId = Field(min_length=1)
     agent_id: str = Field(min_length=1)
     competencia: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
     sources: tuple[RawSource, ...] | None = None
     cnes_snapshot_mode: Literal["FULL", "DELTA"] = "FULL"
+
+    _tenant = field_validator("tenant_id")(parse_tenant_id)
 
     @field_validator("sources")
     @classmethod

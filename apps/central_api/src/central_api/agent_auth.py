@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from cryptography import x509  # noqa: TC002
 from cryptography.hazmat.primitives import hashes
@@ -27,10 +28,13 @@ from cnes_infra.auth import (
 )
 from cnes_infra.auth.errors import OAuthError
 
+if TYPE_CHECKING:
+    from cnes_domain.types import TenantId
+
 
 @dataclass(frozen=True, slots=True)
 class AgentCertIdentity:
-    tenant_id: str
+    tenant_id: TenantId
     agent_id: str
     machine_id: str
 

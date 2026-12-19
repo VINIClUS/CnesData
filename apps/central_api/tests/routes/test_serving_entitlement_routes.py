@@ -29,6 +29,7 @@ from cnes_domain.billing.policy import EntitlementPolicy
 from cnes_domain.ports.object_store import ObjectStorePort
 from cnes_domain.ports.serving import ServingAccessPort, ServingGrant
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.billing.disabled import DisabledQuotaReservations
 
 from .billing_fakes import QUOTAS, make_snapshot
@@ -37,7 +38,7 @@ if TYPE_CHECKING:
     from cnes_domain.billing.ports import EntitlementProjectionPort
 
 NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)
-TENANT = "tenant-a"
+TENANT = TenantId("tenant-a")
 KEY = f"serving/{TENANT}/run-01/overview.json"
 URL = "/api/v1/dashboard/serving/cnes/overview"
 

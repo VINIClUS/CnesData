@@ -44,6 +44,7 @@ from cnes_domain.ports.processing import (
     ExecutionStatus,
     StartRunExecution,
 )
+from cnes_domain.types import TenantId
 from data_processor.orchestration.coordinator import (
     CoordinatorDependencies,
     CoordinatorResult,
@@ -69,7 +70,7 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.commands import BindRunDispatch
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _RUN_ID = "run-a"
 _COMPETENCIA = "2026-01"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
@@ -665,7 +666,7 @@ def test_recover_isola_falha_de_um_run_e_falha_a_passada_depois_dos_demais(
         state=RunState.PROCESSING, execution_ref=None, published=False
     )
 
-    def resume(tenant_id: str, run_id: str) -> CoordinatorResult:
+    def resume(tenant_id: TenantId, run_id: str) -> CoordinatorResult:
         if run_id == failed.run_id:
             raise ValueError("missing_output")
         return expected
@@ -696,7 +697,7 @@ def test_recover_avanca_alem_de_candidatos_com_falha_persistente(
     )
     resumed: list[str] = []
 
-    def resume(tenant_id: str, run_id: str) -> CoordinatorResult:
+    def resume(tenant_id: TenantId, run_id: str) -> CoordinatorResult:
         del tenant_id
         resumed.append(run_id)
         if run_id.startswith("a-failed-"):

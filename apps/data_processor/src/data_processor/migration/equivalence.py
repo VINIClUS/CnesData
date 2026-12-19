@@ -20,6 +20,7 @@ from pydantic import (
     model_validator,
 )
 
+from cnes_domain.types import TenantId  # noqa: TC001
 from data_processor.migration.flatten import APPLIED_NORMALIZATIONS, Leaf
 
 if TYPE_CHECKING:
@@ -120,7 +121,7 @@ class Provenance(_Model):
 
 
 class DatasetSpec(_Model):
-    tenant_id: str = Field(pattern=r"^[0-9]{6}$")
+    tenant_id: TenantId = Field(pattern=r"^[0-9]{6}$")
     competencias: tuple[str, ...] = Field(min_length=1, max_length=1)
     oracle_dir: str = Field(min_length=1)
     oracle_files: dict[str, Sha256]

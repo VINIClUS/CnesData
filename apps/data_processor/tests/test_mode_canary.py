@@ -25,6 +25,7 @@ from cnes_domain.orchestration.mode_canary import (
     SyntheticContextRequired,
 )
 from cnes_domain.ports.processing import StartRunExecution
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.dynamodb_keys import run_partition
 from data_processor.audit_dispatch import run_audit_dispatch_once
 from data_processor.aws_composition import AwsAuditRuntime
@@ -73,7 +74,7 @@ class _Plane:
     runs: dict[tuple[str, str], object]
     calls: list[str] = field(default_factory=list[str])
 
-    def get_run(self, tenant_id: str, run_id: str) -> object | None:
+    def get_run(self, tenant_id: TenantId, run_id: str) -> object | None:
         self.calls.append(f"get_run:{run_id}")
         return self.runs.get((tenant_id, run_id))
 
@@ -140,7 +141,7 @@ class _Executor:
         self.calls.append("cancel")
 
 
-def _request(tenant: str = _TENANT) -> StartRunExecution:
+def _request(tenant: TenantId = _TENANT) -> StartRunExecution:
     return StartRunExecution(tenant_id=tenant, run_id=_RUN, wave_id="a" * 16,
                              dispatch_id=_DISPATCH, unit_ids=_UNITS, max_concurrency=1)
 
@@ -158,7 +159,7 @@ def test_start_sintetico_checa_ticket_vivo_imediatamente_antes(ledger: _Ledger) 
     context.binding_for(_HOLDER, _NOW)
 
     assert executor.start_with_claim(_request(), object()) == "arn:exec"
-    assert executor.start(_request("354130")) == "arn:exec"
+    assert executor.start(_request(TenantId("354130"))) == "arn:exec"
     assert executor.status("arn:exec") == "RUNNING"
     executor.cancel(object())
     assert inner.calls == ["start_with_claim", "start", "cancel"]
@@ -173,10 +174,10 @@ def test_facade_aceita_identidade_nomeada_e_executor_normal_dispensa_ticket() ->
 
     assert facade.get_run(tenant_id=_TENANT, run_id=_RUN) == "run"
     with pytest.raises(SyntheticContextRequired, match="reason=outside_binding"):
-        facade.get_run(tenant_id="354130", run_id=_RUN)
+        facade.get_run(tenant_id=TenantId("354130"), run_id=_RUN)
     inner = _Executor()
     executor = ModeCanaryExecutor(cast("Any", inner), cast("Any", None), lambda: _NOW)
-    assert executor.start_with_claim(_request("354130"), object()) == "arn:exec"
+    assert executor.start_with_claim(_request(TenantId("354130")), object()) == "arn:exec"
     assert inner.calls == ["start_with_claim"]
 
 

@@ -20,6 +20,7 @@ from cnes_domain.control_plane.entities import ManifestRef, Run, RunDependency, 
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 from data_processor.orchestration.attempt_store import attempt_object_key, unit_attempt_prefix
 from data_processor.orchestration.publisher import DatasetPublisher, PublishRequest
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
@@ -31,7 +32,7 @@ if TYPE_CHECKING:
 
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _RUN_ID = "run-a"
 _RUN_ID_B = "run-b"
 _COMPETENCIA = "2026-01"

@@ -8,6 +8,7 @@ from typing import Any
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from cnes_contracts import RawManifest
+from cnes_domain.types import TenantId  # noqa: TC001
 
 
 class _FrozenSchema(BaseModel):
@@ -17,7 +18,7 @@ class _FrozenSchema(BaseModel):
 class EdgeIdentity(_FrozenSchema):
     """Identidade autenticada do certificado mTLS."""
 
-    tenant_id: str = Field(min_length=1)
+    tenant_id: TenantId = Field(min_length=1)
     agent_id: str = Field(min_length=1)
     certificate_fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
 

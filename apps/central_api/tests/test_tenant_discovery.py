@@ -20,6 +20,7 @@ from central_api.auth.aws_oidc import MembershipAuthorizer
 from central_api.middleware import AuthMiddleware
 from central_api.routes import dashboard
 from cnes_domain.control_plane.entities import Membership, Tenant
+from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.auth.oidc import OidcPrincipal, OidcVerifier
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
@@ -75,7 +76,7 @@ class DynamoBoundary:
                 operation,
             )
 
-    def grant(self, tenant_id: str, issuer: str | None = ISSUER, role: str = "gestor") -> None:
+    def grant(self, tenant_id: TenantId, issuer: str | None = ISSUER, role: str = "gestor") -> None:
         member = Membership(
             tenant_id=tenant_id, user_id=SUBJECT, role=role, created_at=NOW, oidc_issuer=issuer
         )
@@ -229,9 +230,13 @@ def test_sem_grants_ou_somente_candidato_alheio_retorna_lista_vazia(discovery, f
     if foreign in {"user", "tenant"}:
         field = "user_id" if foreign == "user" else "tenant_id"
         member = Membership(
-            tenant_id="foreign", user_id=SUBJECT, role="gestor", created_at=NOW, oidc_issuer=ISSUER
+            tenant_id=TenantId("foreign"),
+            user_id=SUBJECT,
+            role="gestor",
+            created_at=NOW,
+            oidc_issuer=ISSUER,
         ).model_copy(update={field: "other"})
-        key = membership_key("foreign", SUBJECT)
+        key = membership_key(TenantId("foreign"), SUBJECT)
         discovery.db.items[key] = encode_model(member, "MEMBERSHIP", key)
     response = discovery.client.get(PATHS[1], headers=discovery.headers)
     assert response.status_code == 200
@@ -295,7 +300,7 @@ def test_falha_de_persistencia_nao_vira_lista_parcial_ou_erro_com_segredos(
     discovery.db.grant("tenant-z")
     discovery.db.failure = failure
     if failure == "missing_tenant":
-        del discovery.db.items[entity_key("tenant-z", "TENANT", "tenant-z")]
+        del discovery.db.items[entity_key(TenantId("tenant-z"), "TENANT", "tenant-z")]
     responses = [discovery.client.get(PATHS[1], headers=discovery.headers) for _ in range(2)]
     for response in responses:
         assert response.status_code == 503
