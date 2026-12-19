@@ -1,8 +1,13 @@
 """Pure DynamoDB control-plane key builders."""
 
-from datetime import datetime
+from __future__ import annotations
 
-from cnes_domain.types import TenantId
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from datetime import datetime
+
+    from cnes_domain.types import TenantId
 
 MEMBERSHIP = "MEMBERSHIP"
 

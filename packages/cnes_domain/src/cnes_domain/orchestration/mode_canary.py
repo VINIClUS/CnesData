@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, Final, Protocol, cast
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
+    from typing import TypeIs
 
     from cnes_domain.control_plane.environment_gate import PermitHolder
     from cnes_domain.types import TenantId
@@ -44,9 +45,20 @@ def is_mode_canary_namespace(candidate: str) -> bool:
     return candidate.lower().startswith(TENANT_PREFIX)
 
 
-def is_canonical_mode_canary_tenant(candidate: str) -> bool:
+def is_canonical_mode_canary_tenant(candidate: str) -> TypeIs[TenantId]:
     """Returns: True somente para a forma `prod-canary-<32 hex minúsculos>`."""
     return _CANONICAL_TENANT.fullmatch(candidate) is not None
+
+
+def canary_tenant_id(canary_id: str) -> TenantId:
+    """Returns: tenant canônico `prod-canary-<canary_id>`, componente de chave válido.
+
+    Raises: ValueError: canary_id fora de 32 hex minúsculos, `field=canary_id`.
+    """
+    tenant = f"{TENANT_PREFIX}{canary_id}"
+    if not is_canonical_mode_canary_tenant(tenant):
+        raise ValueError("reason=canary_id_invalid field=canary_id")
+    return tenant
 
 
 def require_normal_tenant(tenant_id: TenantId) -> None:
@@ -460,6 +472,7 @@ __all__ = [
     "ModeCanaryRecord",
     "SyntheticContextRequired",
     "SyntheticEffectTicket",
+    "canary_tenant_id",
     "is_canonical_mode_canary_tenant",
     "is_mode_canary_namespace",
     "require_context",

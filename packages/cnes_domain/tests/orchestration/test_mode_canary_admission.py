@@ -12,6 +12,7 @@ from cnes_domain.orchestration.mode_canary import (
     ModeCanaryBinding,
     ModeCanaryGrant,
     SyntheticContextRequired,
+    canary_tenant_id,
     is_canonical_mode_canary_tenant,
     is_mode_canary_namespace,
     require_context,
@@ -23,7 +24,7 @@ from cnes_domain.ports.environment_gate import (
     ExecutionPresence,
     UnitAdmission,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.types import TenantId, parse_tenant_id
 from packages.cnes_domain.tests.orchestration.test_dispatch_admission import (
     ENV,
     GRACE,
@@ -71,6 +72,13 @@ def test_somente_forma_canonica_e_elegivel_ao_contexto() -> None:
         TENANT.upper(), f"{TENANT}\n", f"prod-canary-{CANARY_ID[:-1]}", f"{TENANT}0", "354130",
     ):
         assert not is_canonical_mode_canary_tenant(tenant)
+
+
+def test_tenant_do_canary_e_a_forma_canonica_e_um_componente_de_chave() -> None:
+    assert canary_tenant_id(CANARY_ID) == TENANT == parse_tenant_id(TENANT)
+    for canary_id in (CANARY_ID.upper(), CANARY_ID[:-1], f"{CANARY_ID}0", "a/b", ""):
+        with pytest.raises(ValueError, match="reason=canary_id_invalid field=canary_id"):
+            canary_tenant_id(canary_id)
 
 
 def test_synthetic_context_required_e_value_error() -> None:
