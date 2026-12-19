@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
@@ -36,24 +37,36 @@ CHECKS = (
 AUTH = {"Authorization": f"Bearer {TOKEN}", "X-Tenant-Id": TENANT}
 
 
-def generation() -> dict[str, int | bool]:
-    """Returns: amostra pequena e determinística; API_FUZZ_MAX_EXAMPLES amplia e aleatoriza."""
+@dataclass(frozen=True)
+class Sample:
+    max_examples: int
+    deterministic: bool
+    seed: int | None = None
+
+
+def sample() -> Sample:
+    """Returns: amostra pequena e determinística; API_FUZZ_MAX_EXAMPLES amplia e aleatoriza,
+    com a semente de API_FUZZ_SEED.
+    """
     raw = os.environ.get("API_FUZZ_MAX_EXAMPLES")
     if raw is None:
-        return {"max_examples": SMOKE_MAX_EXAMPLES, "deterministic": True}
-    return {"max_examples": int(raw), "deterministic": False}
+        return Sample(max_examples=SMOKE_MAX_EXAMPLES, deterministic=True)
+    seed = os.environ.get("API_FUZZ_SEED")
+    return Sample(int(raw), deterministic=False, seed=None if seed is None else int(seed))
 
 
 @pytest.fixture(scope="module")
 def central_api_schema(session_root_ca: tuple[Path, Path]) -> Iterator[BaseSchema]:
-    options = generation()
+    chosen = sample()
     with recorded_api(session_root_ca) as (client, _):
         loaded = schemathesis.openapi.from_asgi("/openapi.json", client.app)
         loaded.config.generation.update(
-            max_examples=int(options["max_examples"]),
-            deterministic=bool(options["deterministic"]),
+            max_examples=chosen.max_examples,
+            deterministic=chosen.deterministic,
             database="none",
         )
+        if chosen.seed is not None:
+            loaded.config.seed = chosen.seed
         yield loaded
 
 
@@ -62,14 +75,18 @@ schema = schemathesis.pytest.from_fixture("central_api_schema")
 
 def test_amostra_padrao_e_pequena_e_deterministica(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("API_FUZZ_MAX_EXAMPLES", raising=False)
+    monkeypatch.setenv("API_FUZZ_SEED", "7")
 
-    assert generation() == {"max_examples": 10, "deterministic": True}
+    assert sample() == Sample(max_examples=10, deterministic=True)
 
 
-def test_nightly_amplia_e_aleatoriza_a_amostra(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_nightly_amplia_e_aleatoriza_a_amostra_com_a_semente_do_ambiente(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("API_FUZZ_MAX_EXAMPLES", "500")
+    monkeypatch.setenv("API_FUZZ_SEED", "446849841")
 
-    assert generation() == {"max_examples": 500, "deterministic": False}
+    assert sample() == Sample(max_examples=500, deterministic=False, seed=446849841)
 
 
 @schema.parametrize()
