@@ -46,9 +46,13 @@ def test_metodo_e_funcao_aninhada_usam_qualname_completo() -> None:
     source = f"class Classe:\n    def externa(self):\n{nested}        return None\n"
 
     assert violations(_PATH, source) == [
-        f"{_PATH}::function-body::Classe.externa",
+        *[f"{_PATH}::function-body::Classe.externa"] * 3,
         f"{_PATH}::function-body::Classe.externa.interna",
     ]
+
+
+def test_chave_de_corpo_se_repete_uma_vez_por_linha_excedente() -> None:
+    assert violations(_PATH, _function("longa", 53)) == [f"{_PATH}::function-body::longa"] * 3
 
 
 def test_arquivo_com_500_linhas_passa() -> None:
@@ -57,6 +61,10 @@ def test_arquivo_com_500_linhas_passa() -> None:
 
 def test_arquivo_com_501_linhas_falha_com_simbolo_file() -> None:
     assert violations(_PATH, "x = 1\n" * 501) == [f"{_PATH}::file-length::file"]
+
+
+def test_chave_de_arquivo_se_repete_uma_vez_por_linha_excedente() -> None:
+    assert violations(_PATH, "x = 1\n" * 503) == [f"{_PATH}::file-length::file"] * 3
 
 
 _PARAMETER_CASES = """\
@@ -130,6 +138,12 @@ def test_contagem_de_parametros_coincide_com_ruff_plr0913(tmp_path: Path) -> Non
 
     expected = _parameter_symbols(violations(_PATH, _PARAMETER_CASES))
     assert flagged == {symbol.rsplit(".", 1)[-1] for symbol in expected}
+
+
+def test_chave_de_parametros_se_repete_uma_vez_por_parametro_excedente() -> None:
+    source = "class C:\n    def seis(self, a, b, c, d, e, f): ...\n"
+
+    assert violations(_PATH, source) == [f"{_PATH}::parameters::C.seis"] * 2
 
 
 def _nesting(source: str) -> list[str]:
@@ -217,8 +231,17 @@ def test_aninhamento_de_tres_niveis_passa() -> None:
     assert _nesting(_DEPTH_THREE) == []
 
 
-def test_aninhamento_de_quatro_niveis_falha_com_uma_chave_por_funcao() -> None:
-    assert _nesting(_DEPTH_FOUR) == [f"{_PATH}::nesting::fundo"]
+def test_aninhamento_conta_so_o_ramo_mais_fundo_da_funcao() -> None:
+    assert _nesting(_DEPTH_FOUR) == [f"{_PATH}::nesting::fundo"] * 2
+
+
+def test_chave_de_aninhamento_se_repete_uma_vez_por_nivel_excedente() -> None:
+    deeper = _DEPTH_FOUR.replace(
+        "                        usar(parte)\n",
+        "                        if parte:\n                            usar(parte)\n",
+    )
+
+    assert _nesting(deeper) == [f"{_PATH}::nesting::fundo"] * 3
 
 
 def test_cadeia_de_elif_nao_conta_como_aninhamento() -> None:

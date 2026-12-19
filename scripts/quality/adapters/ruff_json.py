@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import cast
@@ -10,6 +11,7 @@ from typing import cast
 from scripts.quality.check_limits import symbol_at
 
 _SYNTAX_CODES = frozenset({None, "invalid-syntax"})
+_COMPLEXITY = re.compile(r"\((\d+) > (\d+)\)")
 
 
 def _relative(filename: str, root: Path) -> str:
@@ -19,10 +21,19 @@ def _relative(filename: str, root: Path) -> str:
     return path.as_posix()
 
 
+def _occurrences(record: dict[str, object], path: str) -> int:
+    if record["code"] != "C901":
+        return 1
+    found = _COMPLEXITY.search(str(record["message"]))
+    if found is None:
+        raise ValueError(f"ruff_c901_message path={path}")
+    return int(found.group(1)) - int(found.group(2))
+
+
 def keys(payload: str, root: Path) -> list[str]:
     """Args: JSON de `ruff check --output-format json`; raiz do repositório.
-    Returns: chaves `path::código::qualname` ordenadas (`<module>` fora de função).
-    Raises: ValueError se o ruff reportou erro de sintaxe.
+    Returns: chaves `path::código::qualname` ordenadas; C901 repete por ponto acima do limite.
+    Raises: ValueError se o ruff reportou erro de sintaxe ou C901 sem complexidade.
     """
     sources: dict[str, str] = {}
     found: list[str] = []
@@ -33,7 +44,8 @@ def keys(payload: str, root: Path) -> list[str]:
         if path not in sources:
             sources[path] = (root / path).read_text(encoding="utf-8")
         row = cast("dict[str, int]", record["location"])["row"]
-        found.append(f"{path}::{record['code']}::{symbol_at(sources[path], row)}")
+        key = f"{path}::{record['code']}::{symbol_at(sources[path], row)}"
+        found.extend([key] * _occurrences(record, path))
     return sorted(found)
 
 

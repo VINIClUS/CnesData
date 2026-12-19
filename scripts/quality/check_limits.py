@@ -129,26 +129,28 @@ def _depth(statements: list[ast.stmt], depth: int) -> int:
     return max((_block_depth(block, depth + 1) for block in blocks), default=depth)
 
 
+def _excess(key: str, value: int, limit: int) -> list[str]:
+    return [key] * max(0, value - limit)
+
+
 def _function_keys(path: str, scope: _Scope) -> Iterator[str]:
     node = scope.node
     if isinstance(node, ast.ClassDef):
         return
-    if _body_lines(node) > MAX_BODY_LINES:
-        yield f"{path}::function-body::{scope.qualname}"
-    if _parameters(node, scope.in_class) > MAX_PARAMETERS:
-        yield f"{path}::parameters::{scope.qualname}"
-    if _depth(node.body, 0) > MAX_NESTING:
-        yield f"{path}::nesting::{scope.qualname}"
+    key = f"{path}::{{}}::{scope.qualname}"
+    yield from _excess(key.format("function-body"), _body_lines(node), MAX_BODY_LINES)
+    parameters = _parameters(node, scope.in_class)
+    yield from _excess(key.format("parameters"), parameters, MAX_PARAMETERS)
+    yield from _excess(key.format("nesting"), _depth(node.body, 0), MAX_NESTING)
 
 
 def violations(path: str, source: str) -> list[str]:
     """Args: caminho relativo e código-fonte de um arquivo Python.
-    Returns: chaves `path::limite::qualname` ordenadas (arquivo usa o símbolo `file`).
+    Returns: chaves `path::limite::qualname` ordenadas, uma por unidade acima do limite.
     Raises: SyntaxError se o código não compila.
     """
-    keys: list[str] = []
-    if len(source.splitlines()) > MAX_FILE_LINES:
-        keys.append(f"{path}::file-length::file")
+    file_lines = len(source.splitlines())
+    keys = _excess(f"{path}::file-length::file", file_lines, MAX_FILE_LINES)
     for scope in _scopes(ast.parse(source, path)):
         keys.extend(_function_keys(path, scope))
     return sorted(keys)

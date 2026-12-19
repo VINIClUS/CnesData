@@ -9,8 +9,12 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _ROOT = Path(__file__).resolve().parents[2]
 _VENV_BIN = Path(sys.executable).parent
@@ -32,6 +36,15 @@ _UV_SHIM = (
     '#!/usr/bin/env bash\n[ "$1" = run ] && shift\n[ "$1" = --no-build ] && shift\nexec "$@"\n'
 )
 _LONG_BODY = "".join(f"    x{index} = {index}\n" for index in range(51))
+
+
+def _long(lines: int) -> str:
+    return "def longa():\n" + "".join(f"    x{index} = {index}\n" for index in range(lines))
+
+
+def _branches(count: int) -> str:
+    body = "".join(f"    if x == {index}:\n        return {index}\n" for index in range(count))
+    return f"def ramos(x):\n{body}    return -1\n"
 
 
 @dataclass(frozen=True)
@@ -100,8 +113,8 @@ def _git(repo: Path, env: dict[str, str], *args: str) -> None:
     subprocess.run(["git", *args], cwd=repo, env=env, check=True)  # noqa: S603, S607
 
 
-def _run(repo: Path, env: dict[str, str], gate: _Gate, mode: str = "check") -> tuple[int, str]:
-    script = f"scripts/quality/checks.d/{gate.script}.sh"
+def _run(repo: Path, env: dict[str, str], gate: str, mode: str = "check") -> tuple[int, str]:
+    script = f"scripts/quality/checks.d/{gate}.sh"
     accept = "1" if mode == "update" else "0"
     result = subprocess.run(  # noqa: S603 - check versionado sob teste
         ["bash", script],  # noqa: S607 - bash do PATH
@@ -132,22 +145,66 @@ def test_gate_passa_limpo_falha_com_semente_e_falha_com_baseline_encolhivel(
 ) -> None:
     repo, env = _repo(tmp_path)
     _write_minimal_baseline(repo, gate.tool)
-    rc, output = _run(repo, env, gate)
+    rc, output = _run(repo, env, gate.script)
     assert rc == 0, output
 
     for name, source in gate.seed.items():
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_text(source, encoding="utf-8")
     _git(repo, env, "add", "-A")
-    rc, output = _run(repo, env, gate)
+    rc, output = _run(repo, env, gate.script)
     assert rc == 1, output
     for key in gate.keys:
         assert f"ratchet_regression tool={gate.tool} key={key} " in output
 
-    assert _run(repo, env, gate, "update")[0] == 0
+    assert _run(repo, env, gate.script, "update")[0] == 0
     assert set(_baseline(repo, gate.tool)) == set(gate.keys)
     for name in gate.seed:
         (repo / name).unlink()
-    rc, output = _run(repo, env, gate)
+    rc, output = _run(repo, env, gate.script)
     assert rc == 1, output
     assert f"ratchet_stale tool={gate.tool}" in output
+
+
+@dataclass(frozen=True)
+class _Legacy:
+    script: str
+    tool: str
+    key: str
+    source: Callable[[int], str]
+    size: int
+
+
+_LEGACY = [
+    _Legacy("30-limits", "limits", "apps/x/legado.py::function-body::longa", _long, 52),
+    _Legacy("31-complexity", "complexity", "apps/x/legado.py::C901::ramos", _branches, 11),
+]
+
+
+def _check_after_resize(
+    repo: Path, env: dict[str, str], legacy: _Legacy, size: int
+) -> tuple[int, str]:
+    (repo / "apps/x/legado.py").write_text(legacy.source(size), encoding="utf-8")
+    return _run(repo, env, legacy.script)
+
+
+@pytest.mark.parametrize("legacy", _LEGACY, ids=[legacy.script for legacy in _LEGACY])
+def test_violacao_legada_que_cresce_regride_e_que_encolhe_pede_update(
+    tmp_path: Path, legacy: _Legacy
+) -> None:
+    repo, env = _repo(tmp_path)
+    _write_minimal_baseline(repo, legacy.tool)
+    (repo / "apps/x").mkdir(parents=True)
+    (repo / "apps/x/legado.py").write_text(legacy.source(legacy.size), encoding="utf-8")
+    _git(repo, env, "add", "-A")
+    assert _run(repo, env, legacy.script, "update")[0] == 0
+    count = _baseline(repo, legacy.tool)[legacy.key]
+    assert count == 2
+
+    rc, output = _check_after_resize(repo, env, legacy, legacy.size + 1)
+    assert rc == 1, output
+    assert f"ratchet_regression tool={legacy.tool} key={legacy.key} baseline=2 current=3" in output
+
+    rc, output = _check_after_resize(repo, env, legacy, legacy.size - 1)
+    assert rc == 1, output
+    assert f"ratchet_stale tool={legacy.tool} key={legacy.key} baseline=2 current=1" in output

@@ -22,13 +22,16 @@ class Classe:
 """
 
 
-def _record(root: Path, code: str | None, row: int) -> dict[str, object]:
+def _record(root: Path, code: str | None, row: int, message: str = "mensagem") -> dict[str, object]:
     return {
         "code": code,
         "filename": str(root / "apps/x/mod.py"),
         "location": {"row": row, "column": 1},
-        "message": "mensagem",
+        "message": message,
     }
+
+
+_TOO_COMPLEX = "`metodo` is too complex (11 > 10)"
 
 
 def _root(tmp_path: Path) -> Path:
@@ -40,7 +43,8 @@ def _root(tmp_path: Path) -> Path:
 
 def test_chave_usa_caminho_relativo_codigo_e_funcao_envolvente(tmp_path: Path) -> None:
     root = _root(tmp_path)
-    payload = [_record(root, "T201", 6), _record(root, "C901", 5), _record(root, "T201", 1)]
+    complex_method = _record(root, "C901", 5, _TOO_COMPLEX)
+    payload = [_record(root, "T201", 6), complex_method, _record(root, "T201", 1)]
 
     assert keys(json.dumps(payload), root) == [
         "apps/x/mod.py::C901::Classe.metodo",
@@ -51,6 +55,22 @@ def test_chave_usa_caminho_relativo_codigo_e_funcao_envolvente(tmp_path: Path) -
 
 def test_saida_vazia_do_ruff_nao_gera_chave(tmp_path: Path) -> None:
     assert keys("[]", tmp_path) == []
+
+
+def test_chave_c901_se_repete_uma_vez_por_ponto_de_complexidade_excedente(
+    tmp_path: Path,
+) -> None:
+    root = _root(tmp_path)
+    record = _record(root, "C901", 5, "`metodo` is too complex (13 > 10)")
+
+    assert keys(json.dumps([record]), root) == ["apps/x/mod.py::C901::Classe.metodo"] * 3
+
+
+def test_c901_sem_complexidade_na_mensagem_falha_fechado(tmp_path: Path) -> None:
+    root = _root(tmp_path)
+
+    with pytest.raises(ValueError, match=r"ruff_c901_message path=apps/x/mod\.py"):
+        keys(json.dumps([_record(root, "C901", 5)]), root)
 
 
 @pytest.mark.parametrize("code", [None, "invalid-syntax"])
@@ -82,6 +102,7 @@ def _ruff_keys(tmp_path: Path, source: str) -> list[str]:
 def test_complexidade_dez_passa_e_onze_falha(tmp_path: Path) -> None:
     assert _ruff_keys(tmp_path, _branches(9)) == []
     assert _ruff_keys(tmp_path, _branches(10)) == ["alvo.py::C901::ramos"]
+    assert _ruff_keys(tmp_path, _branches(12)) == ["alvo.py::C901::ramos"] * 3
 
 
 def test_print_e_pprint_falham(tmp_path: Path) -> None:
