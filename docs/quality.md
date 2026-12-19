@@ -115,17 +115,30 @@ calada.
 
 ## Código morto
 
-- `checks.d/40-dead-code.sh` roda o vulture em `packages/*/src` e `apps/*/src`. Código chamado
-  só por teste conta como morto. `quality/vulture_whitelist.py` declara o que o vulture não vê:
-  decoradores de rota FastAPI e de validador pydantic, campos de modelo pydantic, membros de
-  `Protocol`, ganchos de runtime e nomes chamados de fora de `src` (entrypoint, `deploy/`,
-  `scripts/`). Cada nome da whitelist vale para o repo inteiro, então ela só cresce com
-  justificativa no PR.
-- `nightly.d/40-dead-code-web.sh` roda o knip, pinado no `bun.lock`, depois do `bun run codegen`.
-  Os testes contam como uso. Uma supressão vira chave `suppressed-<tipo>`.
-- `nightly.d/41-dead-code-go.sh` roda o deadcode, pinado pela diretiva `tool` do `go.mod`, em
-  `GOOS=linux` e `windows`. Uma função só é morta se todo GOOS que compila o arquivo dela a
-  reporta. Chamador de teste não conta.
+- `checks.d/40-dead-code.sh` roda o vulture e só gera chave em `packages/*/src` e
+  `apps/*/src`. `deploy/` e `scripts/`, sem os testes, entram só como uso. Código chamado só por
+  teste conta como morto.
+- O uso é global por nome, como no vulture. Um nome usado em qualquer arquivo varrido esconde
+  toda definição homônima. Uma string de tipo (`cast("X", ...)`, anotação) conta como uso de `X`
+  só se o módulo dela importa ou define `X`; depois disso vale para o repo inteiro.
+- `quality/vulture_whitelist.py` declara o que o vulture não vê. Bases e decoradores são
+  comparados pelo nome qualificado, resolvido pelo import ou pela definição do próprio módulo:
+  - rota de router atribuído de `fastapi.APIRouter()` ou `FastAPI()`;
+  - membro de `typing.Protocol`;
+  - atributo direto no corpo de dataclass, `Enum`/`StrEnum`, `pandera.DataFrameModel` ou modelo
+    pydantic, lido por valor, por `getattr` ou na serialização. Atributo de classe aninhada
+    (ex.: `Config` do pandera) continua contando.
+- Ganchos pydantic (`@field_validator`, `@computed_field` e afins) e `__getattr__` casam pelo
+  nome. A whitelist só cresce com justificativa no PR.
+- O vulture varre com `# noqa` neutralizado: o item que o noqa esconderia vira chave
+  `suppressed-<regra>` (ex.: `suppressed-unused-function`).
+- `nightly.d/40-dead-code-web.sh` roda o knip, pinado no `bun.lock`, no runtime do bun
+  (`bun --bun`), depois do `bun run codegen`. Os testes contam como uso. Uma supressão vira chave
+  `suppressed-<tipo>`.
+- `nightly.d/41-dead-code-go.sh` roda o deadcode, pinado pela diretiva `tool` de
+  `apps/dump_agent_go/tools.go.mod` (fora do `go.mod` do agente), em `GOOS=linux` e `windows`.
+  Uma função só é morta se todo GOOS que compila o arquivo dela a reporta. Chamador de teste não
+  conta.
 - No nightly, faltar bun, `node_modules` ou Go é falha (rc=2), nunca pulo.
 - Nenhum gate apaga código. Remover legado é proposta para o dono.
 

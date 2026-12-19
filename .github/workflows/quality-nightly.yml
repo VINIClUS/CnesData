@@ -21,8 +21,6 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      pull-requests: write
-      issues: write
     env:
       COMPETENCIA_ANO: "2026"
       COMPETENCIA_MES: "1"
@@ -45,9 +43,11 @@ jobs:
         run: uv sync --locked --all-packages
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: '1.26'
+          go-version: '1.26.12'
           cache: true
-          cache-dependency-path: apps/dump_agent_go/go.sum
+          cache-dependency-path: |
+            apps/dump_agent_go/go.sum
+            apps/dump_agent_go/tools.go.sum
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.3
@@ -58,11 +58,24 @@ jobs:
         env:
           QUALITY_CHECK_TIMEOUT: "2400"
         run: bash scripts/quality/run_checks.sh scripts/quality/nightly.d
+
+  flag-violation:
+    needs: heavy
+    if: failure() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Flag violation
-        if: failure() && github.event_name == 'pull_request'
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: >-
-          uv run --no-build python scripts/flag_quality_violation.py
+          python3 scripts/flag_quality_violation.py
           --kind quality-heavy --details "scripts/quality/nightly.d"

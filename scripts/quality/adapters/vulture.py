@@ -4,19 +4,22 @@ from __future__ import annotations
 
 import ast
 import logging
+import re
 import runpy
 import sys
 from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, cast
 
-from vulture import Vulture
+from vulture import Vulture, noqa
+from vulture.core import ERROR_CODES
 from vulture.utils import ExitCode
 
+from scripts.quality.adapters.framework_facts import Facts, Roots, facts
 from scripts.quality.check_limits import MODULE_SYMBOL, stdin_paths, symbol_at
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator, Sequence
+    from collections.abc import Iterable, Iterator, Mapping, Sequence
 
     from vulture.core import Item
 
@@ -27,28 +30,41 @@ _EXIT_CONFIG = 2
 _DEFINITIONS = frozenset({"class", "function", "method", "property"})
 _UNREACHABLE = "unreachable_code"
 _CAST = "cast"
+_GATED = re.compile(r"(?:apps|packages)/[^/]+/src/")
+_NOQA = re.compile(r"# noqa", re.IGNORECASE)
+_NOQA_OFF = "# ----"
 _WHITELIST_KEYS = (
     "FRAMEWORK_DECORATORS",
-    "PYDANTIC_BASES",
+    "ROUTE_FACTORIES",
     "PROTOCOL_BASES",
+    "FIELD_CLASS_BASES",
+    "FIELD_CLASS_DECORATORS",
     "RUNTIME_HOOKS",
-    "EXTERNAL_ENTRYPOINTS",
 )
 
 
 @dataclass(frozen=True)
 class Whitelist:
     framework_decorators: tuple[str, ...]
-    pydantic_bases: tuple[str, ...]
+    route_factories: tuple[str, ...]
     protocol_bases: tuple[str, ...]
+    field_class_bases: tuple[str, ...]
+    field_class_decorators: tuple[str, ...]
     runtime_hooks: tuple[str, ...]
-    external_entrypoints: tuple[str, ...]
+
+    def roots(self) -> Roots:
+        """Returns: os nomes qualificados que o resolvedor de framework compara."""
+        return Roots(
+            frozenset(self.route_factories),
+            frozenset(self.protocol_bases),
+            frozenset(self.field_class_bases),
+            frozenset(self.field_class_decorators),
+        )
 
 
-@dataclass(frozen=True)
-class _Classes:
-    pydantic: frozenset[str]
-    protocol: frozenset[str]
+class _NoqaBlindVulture(Vulture):
+    def scan(self, code: str, filename: str | Path = "") -> None:
+        super().scan(_NOQA.sub(_NOQA_OFF, code), filename=str(filename))
 
 
 def load_whitelist(path: Path) -> Whitelist:
@@ -64,56 +80,6 @@ def load_whitelist(path: Path) -> Whitelist:
             raise ValueError(f"vulture_whitelist_invalid path={path} key={key}")
         values.append(cast("tuple[str, ...]", value))
     return Whitelist(*values)
-
-
-def _base_names(node: ast.ClassDef) -> Iterator[str]:
-    for base in node.bases:
-        target = base.value if isinstance(base, ast.Subscript) else base
-        if isinstance(target, ast.Name):
-            yield target.id
-        elif isinstance(target, ast.Attribute):
-            yield target.attr
-
-
-def _class_scopes(node: ast.AST, prefix: str = "") -> Iterator[tuple[str, ast.ClassDef]]:
-    for child in ast.iter_child_nodes(node):
-        if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
-            qualname = f"{prefix}{child.name}"
-            if isinstance(child, ast.ClassDef):
-                yield qualname, child
-            yield from _class_scopes(child, f"{qualname}.")
-        else:
-            yield from _class_scopes(child, prefix)
-
-
-def _is_pydantic(name: str, bases: dict[str, set[str]], roots: frozenset[str]) -> bool:
-    seen: set[str] = set()
-    pending = [name]
-    while pending:
-        current = pending.pop()
-        if current in roots:
-            return True
-        if current not in seen:
-            seen.add(current)
-            pending.extend(bases.get(current, ()))
-    return False
-
-
-def _classes(trees: dict[str, ast.Module], whitelist: Whitelist) -> dict[str, _Classes]:
-    scopes = {path: list(_class_scopes(tree)) for path, tree in trees.items()}
-    bases: dict[str, set[str]] = {}
-    for found in scopes.values():
-        for _qualname, node in found:
-            bases.setdefault(node.name, set()).update(_base_names(node))
-    pydantic = frozenset(whitelist.pydantic_bases)
-    protocol = frozenset(whitelist.protocol_bases)
-    return {
-        path: _Classes(
-            frozenset(q for q, n in found if _is_pydantic(n.name, bases, pydantic)),
-            frozenset(q for q, n in found if protocol & set(_base_names(n))),
-        )
-        for path, found in scopes.items()
-    }
 
 
 def _string_names(tree: ast.Module) -> Iterator[str]:
@@ -167,22 +133,26 @@ def _qualname(source: str, item: Item) -> str:
     return item.name if scope == MODULE_SYMBOL else f"{scope}.{item.name}"
 
 
-def _framework_member(qualname: str, typ: str, classes: _Classes) -> bool:
+def _framework_member(qualname: str, typ: str, found: Facts) -> bool:
     parts = qualname.split(".")
     owners = {".".join(parts[:end]) for end in range(1, len(parts))}
-    if owners & classes.protocol:
+    if owners & found.protocols or qualname in found.routes:
         return True
-    return typ == "variable" and ".".join(parts[:-1]) in classes.pydantic
+    return typ == "variable" and ".".join(parts[:-1]) in found.field_classes
 
 
-def _rule(typ: str) -> str:
-    return "unreachable-code" if typ == _UNREACHABLE else f"unused-{typ}"
+def _rule(item: Item, source: str) -> str:
+    rule = "unreachable-code" if item.typ == _UNREACHABLE else f"unused-{item.typ}"
+    honored = noqa.parse_noqa(source.splitlines())
+    if noqa.ignore_line(honored, item.first_lineno, ERROR_CODES[item.typ]):
+        return f"suppressed-{rule}"
+    return rule
 
 
 def _scan(
     root: Path, paths: Sequence[str], ignore_names: Iterable[str], whitelist: Whitelist
 ) -> list[Item]:
-    scanner = Vulture(
+    scanner = _NoqaBlindVulture(
         ignore_names=sorted(ignore_names),
         ignore_decorators=list(whitelist.framework_decorators),
     )
@@ -192,23 +162,27 @@ def _scan(
     return scanner.get_unused_code()
 
 
+def _key(item: Item, root: Path, sources: Mapping[str, str], found: Mapping[str, Facts]) -> str:
+    path = Path(item.filename).resolve().relative_to(root.resolve()).as_posix()
+    if not _GATED.match(path):
+        return ""
+    qualname = _qualname(sources[path], item)
+    if _framework_member(qualname, item.typ, found[path]):
+        return ""
+    return f"{path}::{_rule(item, sources[path])}::{qualname}"
+
+
 def keys(paths: Sequence[str], root: Path, whitelist: Whitelist) -> list[str]:
-    """Args: caminhos relativos a `root` (os scaneados); whitelist de framework e runtime.
-    Returns: chaves `path::unused-<tipo>::qualname` ordenadas.
+    """Args: caminhos relativos a `root` (todos contam como uso); whitelist de framework.
+    Returns: chaves `path::<regra>::qualname` ordenadas, só de `apps/*/src` e `packages/*/src`.
     Raises: SyntaxError se algum arquivo não compila.
     """
     sources = {PurePath(p).as_posix(): (root / p).read_text(encoding="utf-8") for p in paths}
     trees = {path: ast.parse(source, path) for path, source in sources.items()}
     strings = {name for tree in trees.values() for name in _string_usages(tree)}
-    ignored = {*strings, *whitelist.runtime_hooks, *whitelist.external_entrypoints}
-    classes = _classes(trees, whitelist)
-    found: list[str] = []
-    for item in _scan(root, list(sources), ignored, whitelist):
-        path = Path(item.filename).resolve().relative_to(root.resolve()).as_posix()
-        qualname = _qualname(sources[path], item)
-        if not _framework_member(qualname, item.typ, classes[path]):
-            found.append(f"{path}::{_rule(item.typ)}::{qualname}")
-    return sorted(found)
+    found = facts(trees, whitelist.roots())
+    scanned = _scan(root, list(sources), {*strings, *whitelist.runtime_hooks}, whitelist)
+    return sorted(key for item in scanned if (key := _key(item, root, sources, found)))
 
 
 def main(argv: Sequence[str] | None = None) -> int:

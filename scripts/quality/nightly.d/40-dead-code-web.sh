@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Guarantees no new unused file, export, type or dependency in apps/web_dashboard (knip pinned
-# by bun.lock); legacy shrinks. Tests count as usage. Suppressed issues become suppressed-<type>
-# keys. A missing bun or knip install fails the check instead of skipping it.
+# by bun.lock, run on the bun runtime so the runner's Node does not matter); legacy shrinks. Tests
+# count as usage. Suppressed issues become suppressed-<type> keys. A missing bun or knip install
+# fails the check instead of skipping it.
 set -euo pipefail
 # shellcheck source=scripts/quality/lib.sh
 source "$(dirname "$0")/../lib.sh"
@@ -19,7 +20,7 @@ trap 'rm -f "$raw" "$current"' EXIT
 
 (cd "$app" && bun run --silent codegen >&2)
 rc=0
-(cd "$app" && bun run --silent knip --reporter json) >"$raw" || rc=$?
+(cd "$app" && bun --bun run --silent knip --reporter json) >"$raw" || rc=$?
 if [ "$rc" -gt 1 ]; then
   cat "$raw"
   exit "$rc"

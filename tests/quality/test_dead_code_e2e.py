@@ -26,6 +26,7 @@ _TOOLING = [
     "scripts/quality/check_limits.py",
     "scripts/quality/adapters/__init__.py",
     "scripts/quality/adapters/vulture.py",
+    "scripts/quality/adapters/framework_facts.py",
     "scripts/quality/adapters/knip.py",
     "scripts/quality/adapters/go_deadcode.py",
     "scripts/quality/checks.d/40-dead-code.sh",
@@ -38,17 +39,22 @@ _UV_SHIM = (
 )
 _BUN_SHIM = (
     "#!/usr/bin/env bash\n"
+    "runtime=node\n"
+    '[ "$1" = --bun ] && runtime=bun && shift\n'
     '[ "$1" = run ] && shift\n'
     '[ "$1" = --silent ] && shift\n'
     '[ "$1" = codegen ] && exit 0\n'
+    '[ "$runtime" = bun ] || { echo knip_fora_do_runtime_do_bun >&2; exit 3; }\n'
     'cat "$FAKE_TOOL_DIR/knip.json"\n'
     'exit "$(cat "$FAKE_TOOL_DIR/knip.rc")"\n'
 )
 _GO_SHIM = (
     "#!/usr/bin/env bash\n"
     'if [ "$1" = build ]; then\n'
-    '  printf \'#!/usr/bin/env bash\\ncat "$FAKE_TOOL_DIR/$GOOS.json"\\n\' >"$3"\n'
-    '  chmod +x "$3"\n'
+    '  case " $* " in *" -modfile=tools.go.mod "*) ;; *) echo sem_modfile >&2; exit 3 ;; esac\n'
+    '  while [ "$#" -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done\n'
+    '  printf \'#!/usr/bin/env bash\\ncat "$FAKE_TOOL_DIR/$GOOS.json"\\n\' >"$out"\n'
+    '  chmod +x "$out"\n'
     "  exit 0\n"
     "fi\n"
     'cat "$FAKE_TOOL_DIR/$GOOS.files"\n'
@@ -192,6 +198,25 @@ def test_gate_passa_limpo_falha_com_semente_e_falha_com_baseline_encolhivel(
     rc, output = _run(repo, env, gate.script)
     assert rc == 1, output
     assert f"ratchet_stale tool={gate.tool} key={gate.key} baseline=1 current=0" in output
+
+
+def test_gate_python_le_uso_de_deploy_e_scripts_mas_nao_de_testes(tmp_path: Path) -> None:
+    repo, env = _repo(tmp_path)
+    _write_minimal_baseline(repo, "dead-code-py")
+    lidas = ("lida_no_deploy", "lida_em_script", "lida_so_em_teste")
+    _write(repo / "packages/x/src/x/vivo.py", "".join(f"def {n}():\n    pass\n\n\n" for n in lidas))
+    _write(repo / "deploy/publica.py", "from x.vivo import lida_no_deploy\n\nlida_no_deploy()\n")
+    _write(
+        repo / "scripts/ferramenta.py", "from x.vivo import lida_em_script\n\nlida_em_script()\n"
+    )
+    for teste in ("scripts/tests/test_vivo.py", "scripts/vivo_test.py", "deploy/d/conftest.py"):
+        _write(repo / teste, "from x.vivo import lida_so_em_teste\n\nlida_so_em_teste()\n")
+    _git(repo, env, "add", "-A")
+
+    rc, output = _run(repo, env, "checks.d/40-dead-code")
+
+    found = [line.split()[2] for line in output.splitlines() if "ratchet_regression" in line]
+    assert (rc, found) == (1, ["key=packages/x/src/x/vivo.py::unused-function::lida_so_em_teste"])
 
 
 def _bare_path(tmp_path: Path) -> str:
