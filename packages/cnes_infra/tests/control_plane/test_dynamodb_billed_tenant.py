@@ -8,7 +8,7 @@ from typing import Any, cast
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.commands import ConsumeCapacityCommand
+from cnes_domain.billing.commands import ConsumeCapacityCommand, CreateBilledTenantCommand
 from cnes_domain.billing.errors import (
     BillingDependencyError,
     BillingTenantConflict,
@@ -164,22 +164,36 @@ def test_replay_com_mesmo_comando_devolve_tenant(settings: BillingSettings) -> N
         assert len(env.spy.transactions) == 1
 
 
-def test_replay_sem_tenant_gravado_pede_nova_tentativa(disabled_env: Env) -> None:
-    command = disabled_env.command("res-x")
+def _seed_completed_replay(env: Env, resource_id: str) -> CreateBilledTenantCommand:
+    command = env.command("res-x")
     record = IdempotencyRecord(
         tenant_id=NEW,
         scope=TENANT_SCOPE,
         key="bt-01",
         request_hash=billed_tenant_digest(command),
         status="COMPLETED",
-        resource_id=NEW,
+        resource_id=resource_id,
         created_at=NOW,
         expires_at=NOW + timedelta(days=1),
     )
-    disabled_env.client.put_item(TableName=TABLE_NAME, Item=idempotency_item(record))
+    env.client.put_item(TableName=TABLE_NAME, Item=idempotency_item(record))
+    return command
+
+
+def test_replay_sem_tenant_gravado_pede_nova_tentativa(disabled_env: Env) -> None:
+    command = _seed_completed_replay(disabled_env, NEW)
 
     with pytest.raises(RetryableBillingError, match="billing_idempotency_incomplete"):
         disabled_env.plane.create_billed_tenant(command)
+
+
+def test_replay_com_resource_id_corrompido_e_item_corrompido(disabled_env: Env) -> None:
+    command = _seed_completed_replay(disabled_env, "a/b")
+
+    with pytest.raises(PermanentBillingError) as error:
+        disabled_env.plane.create_billed_tenant(command)
+
+    assert str(error.value) == "code=billing_item_corrupt entity=IDEMPOTENCYRECORD"
 
 
 @ALL_MODES
