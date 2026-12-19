@@ -245,6 +245,51 @@ def test_mudanca_de_identidade_do_edge_com_cns_nulo_mantem_a_linha_nova(
     assert _normalizado(store).select("CPF", coluna).rows() == [("11111111111", novo_valor)]
 
 
+def test_falha_quando_delta_repete_identidade_do_edge() -> None:
+    store = _FakeObjectStore()
+    full = _full_manifest(store, [_row("11111111111", None)])
+    repetidas = [{**_row("22222222222", None, CH_TOTAL=total), "_op": "I"} for total in (20, 40)]
+    delta = _delta_manifest(store, "delta-1", 2, repetidas, previous=full)
+
+    with pytest.raises(ValueError, match="delta_identity_repeated") as erro:
+        normalize_cnes_local(_request((full, delta)), store)
+
+    assert str(erro.value) == (
+        "delta_identity_repeated snapshot_id=delta-1 delta_rows=2 state_rows=0"
+    )
+
+
+def test_falha_quando_delta_toca_identidade_repetida_na_base() -> None:
+    store = _FakeObjectStore()
+    repetidas = [_row("11111111111", cns) for cns in ("111111111111111", "333333333333333")]
+    full = _full_manifest(store, [*repetidas, _row("22222222222", None)])
+    atualizada = {**_row("11111111111", "111111111111111", nome="Ana V2"), "_op": "U"}
+    delta = _delta_manifest(store, "delta-1", 2, [atualizada], previous=full)
+
+    with pytest.raises(ValueError, match="delta_identity_repeated") as erro:
+        normalize_cnes_local(_request((full, delta)), store)
+
+    assert str(erro.value) == (
+        "delta_identity_repeated snapshot_id=delta-1 delta_rows=0 state_rows=2"
+    )
+
+
+def test_identidade_repetida_na_base_fora_do_delta_e_preservada() -> None:
+    store = _FakeObjectStore()
+    repetidas = [_row("11111111111", cns) for cns in ("111111111111111", "333333333333333")]
+    full = _full_manifest(store, [*repetidas, _row("22222222222", None)])
+    atualizada = {**_row("22222222222", None, nome="Bruno V2"), "_op": "U"}
+    delta = _delta_manifest(store, "delta-1", 2, [atualizada], previous=full)
+
+    normalize_cnes_local(_request((full, delta)), store)
+
+    assert _normalizado(store).select("CPF", "CNS", "NOME_PROFISSIONAL").rows() == [
+        ("11111111111", "111111111111111", "Ana"),
+        ("11111111111", "333333333333333", "Ana"),
+        ("22222222222", None, "Bruno V2"),
+    ]
+
+
 def test_colunas_de_provenance_nao_mutam_frame_de_entrada() -> None:
     store = _FakeObjectStore()
     rows = [_row("11111111111", "111111111111111")]

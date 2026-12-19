@@ -50,19 +50,48 @@ def normalize_cnes_local(request: NormalizeRequest, store: ObjectStorePort) -> N
         NormalizeResult com um único OutputManifest, schema cnes-normalized-v1.
 
     Raises:
-        ValueError: mais de um target_key, ou objeto não encontrado após put.
+        ValueError: mais de um target_key, delta sobre identidade repetida do Edge
+            ou objeto não encontrado após put.
     """
     if len(request.target_keys) != 1:
         raise ValueError("target_keys_must_be_single")
     manifests = request.raw_manifests
     base_manifest = manifests[0]
     frames = [_canonicalize(_read_frame(store, manifest)) for manifest in manifests]
-    current = reconstruct_from_deltas(frames[0], frames[1:], _DELTA_KEY)
+    current = _replay(frames, manifests)
     normalized = _with_provenance(current, request, base_manifest)
     normalized = normalized.sort(list(_NATURAL_KEY), nulls_last=True, maintain_order=True)
     normalized = normalized.select(list(_NORMALIZED_COLUMNS))
     manifest = _write_and_build_manifest(normalized, request, base_manifest, store)
     return NormalizeResult(manifests=(manifest,))
+
+
+def _replay(frames: list[pl.DataFrame], manifests: tuple[RawManifest, ...]) -> pl.DataFrame:
+    current = frames[0]
+    for manifest, delta in zip(manifests[1:], frames[1:], strict=True):
+        _require_unambiguous_delta(current, delta, manifest.snapshot_id)
+        current = reconstruct_from_deltas(current, [delta], _DELTA_KEY)
+    return current
+
+
+def _edge_identity(frame: pl.DataFrame) -> pl.DataFrame:
+    return frame.select([pl.col(name).fill_null("") for name in _DELTA_KEY])
+
+
+# The Edge delta carries no occurrence index: a repeated identity cannot be replayed.
+def _require_unambiguous_delta(
+    current: pl.DataFrame, delta: pl.DataFrame, snapshot_id: str
+) -> None:
+    touched = _edge_identity(delta)
+    state = _edge_identity(current)
+    delta_rows = int(touched.is_duplicated().sum())
+    repeated = state.filter(state.is_duplicated())
+    state_rows = repeated.join(touched.unique(), on=list(_DELTA_KEY), how="semi").height
+    if delta_rows or state_rows:
+        raise ValueError(
+            f"delta_identity_repeated snapshot_id={snapshot_id} "
+            f"delta_rows={delta_rows} state_rows={state_rows}"
+        )
 
 
 def _read_frame(store: ObjectStorePort, manifest: RawManifest) -> pl.DataFrame:
