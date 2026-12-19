@@ -25,7 +25,7 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 | Estática | fronteiras Python: import-linter (`.importlinter`) | `checks.d`, required `lint-test-coverage` | ativo |
 | Estática | fronteiras Go: depguard + gofmt, inclusive `_windows.go` | "Gate Go" do Jenkins, só no release | ativo; hoje a fronteira Go só é checada no release, não em PR |
 | Estática | fronteiras web: eslint `import-x/no-restricted-paths` | job `ci` do `web-dashboard CI` | ativo, informativo (não é required) |
-| Estática | limites do CLAUDE.md, C901, ast-grep | ratchet em `checks.d` | planejado (WS2) |
+| Estática | limites do CLAUDE.md, C901 + T20, regras ast-grep do repo | ratchets `limits`, `complexity` e `ast-grep` (`checks.d/30`, `31`, `32`), required `lint-test-coverage` | ativo |
 | Estática | vulture, knip, deadcode | ratchet em `checks.d` | planejado (WS3) |
 | Forma | `NewType` de domínio + codemod LibCST | pyright + drift de contratos | planejado (WS4) |
 | Testes | pytest + cobertura (100% branch packages, 90% apps) | required | ativo |
@@ -51,6 +51,9 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 
 - **Violações:** uma chave `path::regra::símbolo` por ocorrência. Número de linha na chave é
   rejeitado, para que editar um arquivo não pareça regressão.
+- **Limites e C901:** em `limits` e no C901 de `complexity`, a chave conta unidades de excesso:
+  uma função de 53 linhas gera 3 ocorrências de `path::function-body::qualname`, e C901 13 gera
+  3 ocorrências. Crescer uma violação legada regride; encolher pede update.
 - **Scores:** linhas `<chave> <0..100>` (ex.: score de mutação por módulo), com `--tolerance`.
 - **Regressão** (contagem sobe ou score cai) falha.
 - **Stale** (baseline poderia encolher ou subir e não foi atualizada) também falha. A mensagem
@@ -70,6 +73,16 @@ mão não basta para crescer. Cada chave nova ou maior precisa de uma linha
 `<tool> <chave> <contagem> <motivo>` **adicionada pelo próprio PR** em
 `quality/accepted-regressions.txt`; linhas herdadas da base não valem. A contagem é o máximo
 aceito para a chave. Em push e localmente, só vale a baseline do próprio checkout.
+
+### Escopo e supressões
+
+- Os gates 30, 31 e 32 varrem a lista de `git ls-files --cached --others --exclude-standard`,
+  não o filesystem; o 31 roda o ruff com `--isolated`, então nem `noqa` nem configuração do
+  ruff escondem C901 ou T20.
+- `ast-grep-ignore` inline vira uma chave `path::ast-grep-ignore::símbolo` por match que ele
+  esconde, então suprimir também passa pelo ratchet.
+- `ast-grep-ignore` de arquivo inteiro (comentário na 1ª linha seguido de linha em branco) é
+  proibido: o `32-ast-grep` falha com `ast_grep_whole_file_ignore path=...`.
 
 ### Execução
 

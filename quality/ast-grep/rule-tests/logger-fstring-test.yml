@@ -1,0 +1,26 @@
+id: logger-fstring
+valid:
+  - logger.info("run_started run_id=%s", run_id)
+  - logger.info("sem argumentos")
+  - logger.log(logging.INFO, "nivel=%s", x)
+  - mensagens.append(f"nao e logger {x}")
+  - logger.info("run_id=%s", f"{prefixo}-{sufixo}")
+  - logger.info(msg="run_id=%s", args=(run_id,))
+  - catalog.info(f"catalogo nao e logger {x}")
+  - blog.info(f"blog nao e logger {x}")
+invalid:
+  - logger.info(f"run_started run_id={run_id}")
+  - logger.error(f"falhou {erro}", exc_info=True)
+  - self._logger.warning(F"aviso {x}")
+  - logging.exception(rf"padrao {x}")
+  - LOGGER.debug("prefixo " f"{x}")
+  - logger.log(logging.INFO, f"nivel primeiro {x}")
+  - cls._logger.info(f"classe {x}")
+  - audit_logger.info(f"auditoria {x}")
+  - logging.getLogger(__name__).info(f"inline {x}")
+  - logger.info(msg=f"keyword {x}")
+  - logger.log(logging.INFO, msg=f"keyword {x}")
+  - |
+    logger.info(  # comentario antes da mensagem
+        f"depois do comentario {x}"
+    )

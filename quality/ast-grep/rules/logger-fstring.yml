@@ -1,0 +1,64 @@
+id: logger-fstring
+language: python
+severity: warning
+message: f-string como mensagem de logger; use `logger.info("acao chave=%s", valor)`
+note: |
+  Receptor: nome terminado em `logger`/`log` (ex.: `self._logger`, `audit_logger`),
+  `logging` ou `logging.getLogger(...)`. Mensagem: 1o argumento, 2o em `.log(nivel, ...)`
+  ou `msg=`.
+utils:
+  fstring:
+    any:
+      - kind: string
+        regex: ^[rRbB]?[fF]
+      - kind: concatenated_string
+        has:
+          kind: string
+          regex: ^[rRbB]?[fF]
+rule:
+  kind: call
+  all:
+    - has:
+        field: function
+        kind: attribute
+        has:
+          field: object
+          regex: (?i)((^|[._])_*(logger|log)|^logging|getlogger\([^)]*\))$
+    - any:
+        - all:
+            - has:
+                field: function
+                has:
+                  field: attribute
+                  regex: ^(debug|info|warning|warn|error|exception|critical)$
+            - has:
+                field: arguments
+                has:
+                  nthChild:
+                    position: 1
+                    ofRule:
+                      not:
+                        kind: comment
+                  matches: fstring
+        - all:
+            - has:
+                field: function
+                has:
+                  field: attribute
+                  regex: ^log$
+            - has:
+                field: arguments
+                has:
+                  nthChild:
+                    position: 2
+                    ofRule:
+                      not:
+                        kind: comment
+                  matches: fstring
+        - has:
+            field: arguments
+            has:
+              kind: keyword_argument
+              all:
+                - has: { field: name, regex: ^msg$ }
+                - has: { field: value, matches: fstring }

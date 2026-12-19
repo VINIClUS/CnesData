@@ -1,0 +1,418 @@
+id: logger-pii
+snapshots:
+  "audit_logger.info(\"x=%s\", cpf)":
+    labels:
+    - source: audit_logger.info("x=%s", cpf)
+      style: primary
+      start: 0
+      end: 30
+    - source: audit_logger
+      style: secondary
+      start: 0
+      end: 12
+    - source: info
+      style: secondary
+      start: 13
+      end: 17
+    - source: audit_logger.info
+      style: secondary
+      start: 0
+      end: 17
+    - source: cpf
+      style: secondary
+      start: 26
+      end: 29
+    - source: cpf
+      style: secondary
+      start: 26
+      end: 29
+  "logger.debug(f\"{nome_profissional}\")":
+    labels:
+    - source: logger.debug(f"{nome_profissional}")
+      style: primary
+      start: 0
+      end: 36
+    - source: logger
+      style: secondary
+      start: 0
+      end: 6
+    - source: debug
+      style: secondary
+      start: 7
+      end: 12
+    - source: logger.debug
+      style: secondary
+      start: 0
+      end: 12
+    - source: nome_profissional
+      style: secondary
+      start: 16
+      end: 33
+    - source: nome_profissional
+      style: secondary
+      start: 16
+      end: 33
+  "logger.error(\"x=%s\", linha[\"nome_mae\"])":
+    labels:
+    - source: logger.error("x=%s", linha["nome_mae"])
+      style: primary
+      start: 0
+      end: 39
+    - source: logger
+      style: secondary
+      start: 0
+      end: 6
+    - source: error
+      style: secondary
+      start: 7
+      end: 12
+    - source: logger.error
+      style: secondary
+      start: 0
+      end: 12
+    - source: nome_mae
+      style: secondary
+      start: 28
+      end: 36
+    - source: nome_mae
+      style: secondary
+      start: 28
+      end: 36
+  "logger.info(\"cns=%s\", row[\"prd_cnsmed\"])":
+    labels:
+    - source: logger.info("cns=%s", row["prd_cnsmed"])
+      style: primary
+      start: 0
+      end: 40
+    - source: logger
+      style: secondary
+      start: 0
+      end: 6
+    - source: info
+      style: secondary
+      start: 7
+      end: 11
+    - source: logger.info
+      style: secondary
+      start: 0
+      end: 11
+    - source: prd_cnsmed
+      style: secondary
+      start: 27
+      end: 37
+    - source: prd_cnsmed
+      style: secondary
+      start: 27
+      end: 37
+  "logger.info(\"lote=%s\", cpfs)":
+    labels:
+    - source: logger.info("lote=%s", cpfs)
+      style: primary
+      start: 0
+      end: 28
+    - source: logger
+      style: secondary
+      start: 0
+      end: 6
+    - source: info
+      style: secondary
+      start: 7
+      end: 11
+    - source: logger.info
+      style: secondary
+      start: 0
+      end: 11
+    - source: cpfs
+      style: secondary
+      start: 23
+      end: 27
+    - source: cpfs
+      style: secondary
+      start: 23
+      end: 27
+  "logger.info(\"profissional cpf=%s\", cpf)":
+    labels:
+    - source: logger.info("profissional cpf=%s", cpf)
+      style: primary
+      start: 0
+      end: 39
+    - source: logger
+      style: secondary
+      start: 0
+      end: 6
+    - source: info
+      style: secondary
+      start: 7
+      end: 11
+    - source: logger.info
+      style: secondary
+      start: 0
+      end: 11
+    - source: cpf
+      style: secondary
+      start: 35
+      end: 38
+    - source: cpf
+      style: secondary
+      start: 35
+      end: 38
+  "logger.info(\"x=%s\", PRD_CNSPAC)":
+    labels:
+    - source: logger.info("x=%s", PRD_CNSPAC)
+      style: primary
+      start: 0
+      end: 31
+    - source: logger
+      style: secondary
+      start: 0
+      end: 6
+    - source: info
+      style: secondary
+      start: 7
+      end: 11
+    - source: logger.info
+      style: secondary
+      start: 0
+      end: 11
+    - source: PRD_CNSPAC
+      style: secondary
+      start: 20
+      end: 30
+    - source: PRD_CNSPAC
+      style: secondary
+      start: 20
+      end: 30
+  "logger.info(\"x=%s\", apa_cnsexe)":
+    labels:
+    - source: logger.info("x=%s", apa_cnsexe)
+      style: primary
+      start: 0
+      end: 31
+    - source: logger
+      style: secondary
+      start: 0
+      end: 6
+    - source: info
+      style: secondary
+      start: 7
+      end: 11
+    - source: logger.info
+      style: secondary
+      start: 0
+      end: 11
+    - source: apa_cnsexe
+      style: secondary
+      start: 20
+      end: 30
+    - source: apa_cnsexe
+      style: secondary
+      start: 20
+      end: 30
+  "logger.info(\"x=%s\", linha[\"PRD_NMPAC\"])":
+    labels:
+    - source: logger.info("x=%s", linha["PRD_NMPAC"])
+      style: primary
+      start: 0
+      end: 39
+    - source: logger
+      style: secondary
+      start: 0
+      end: 6
+    - source: info
+      style: secondary
+      start: 7
+      end: 11
+    - source: logger.info
+      style: secondary
+      start: 0
+      end: 11
+    - source: PRD_NMPAC
+      style: secondary
+      start: 27
+      end: 36
+    - source: PRD_NMPAC
+      style: secondary
+      start: 27
+      end: 36
+  "logger.info(\"x=%s\", linha[\"no_social\"])":
+    labels:
+    - source: logger.info("x=%s", linha["no_social"])
+      style: primary
+      start: 0
+      end: 39
+    - source: logger
+      style: secondary
+      start: 0
+      end: 6
+    - source: info
+      style: secondary
+      start: 7
+      end: 11
+    - source: logger.info
+      style: secondary
+      start: 0
+      end: 11
+    - source: no_social
+      style: secondary
+      start: 27
+      end: 36
+    - source: no_social
+      style: secondary
+      start: 27
+      end: 36
+  "logger.info(\"x=%s\", nomeprof)":
+    labels:
+    - source: logger.info("x=%s", nomeprof)
+      style: primary
+      start: 0
+      end: 29
+    - source: logger
+      style: secondary
+      start: 0
+      end: 6
+    - source: info
+      style: secondary
+      start: 7
+      end: 11
+    - source: logger.info
+      style: secondary
+      start: 0
+      end: 11
+    - source: nomeprof
+      style: secondary
+      start: 20
+      end: 28
+    - source: nomeprof
+      style: secondary
+      start: 20
+      end: 28
+  "logger.info(\"x=%s\", registro.bpi_cnsmed)":
+    labels:
+    - source: logger.info("x=%s", registro.bpi_cnsmed)
+      style: primary
+      start: 0
+      end: 40
+    - source: logger
+      style: secondary
+      start: 0
+      end: 6
+    - source: info
+      style: secondary
+      start: 7
+      end: 11
+    - source: logger.info
+      style: secondary
+      start: 0
+      end: 11
+    - source: bpi_cnsmed
+      style: secondary
+      start: 29
+      end: 39
+    - source: bpi_cnsmed
+      style: secondary
+      start: 29
+      end: 39
+  "logger.log(logging.INFO, \"x=%s\", cpf_paciente)":
+    labels:
+    - source: logger.log(logging.INFO, "x=%s", cpf_paciente)
+      style: primary
+      start: 0
+      end: 46
+    - source: logger
+      style: secondary
+      start: 0
+      end: 6
+    - source: log
+      style: secondary
+      start: 7
+      end: 10
+    - source: logger.log
+      style: secondary
+      start: 0
+      end: 10
+    - source: cpf_paciente
+      style: secondary
+      start: 33
+      end: 45
+    - source: cpf_paciente
+      style: secondary
+      start: 33
+      end: 45
+  "logger.warning(\"x=%s\", profissional.cns)":
+    labels:
+    - source: logger.warning("x=%s", profissional.cns)
+      style: primary
+      start: 0
+      end: 40
+    - source: logger
+      style: secondary
+      start: 0
+      end: 6
+    - source: warning
+      style: secondary
+      start: 7
+      end: 14
+    - source: logger.warning
+      style: secondary
+      start: 0
+      end: 14
+    - source: cns
+      style: secondary
+      start: 36
+      end: 39
+    - source: cns
+      style: secondary
+      start: 36
+      end: 39
+  "logging.getLogger(__name__).warning(\"x=%s\", cns)":
+    labels:
+    - source: logging.getLogger(__name__).warning("x=%s", cns)
+      style: primary
+      start: 0
+      end: 48
+    - source: logging.getLogger(__name__)
+      style: secondary
+      start: 0
+      end: 27
+    - source: warning
+      style: secondary
+      start: 28
+      end: 35
+    - source: logging.getLogger(__name__).warning
+      style: secondary
+      start: 0
+      end: 35
+    - source: cns
+      style: secondary
+      start: 44
+      end: 47
+    - source: cns
+      style: secondary
+      start: 44
+      end: 47
+  "self._logger.info(\"x=%s\", NU_CPF)":
+    labels:
+    - source: self._logger.info("x=%s", NU_CPF)
+      style: primary
+      start: 0
+      end: 33
+    - source: self._logger
+      style: secondary
+      start: 0
+      end: 12
+    - source: info
+      style: secondary
+      start: 13
+      end: 17
+    - source: self._logger.info
+      style: secondary
+      start: 0
+      end: 17
+    - source: NU_CPF
+      style: secondary
+      start: 26
+      end: 32
+    - source: NU_CPF
+      style: secondary
+      start: 26
+      end: 32
