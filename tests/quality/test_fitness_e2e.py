@@ -259,6 +259,29 @@ def test_relatorio_noturno_sem_go_falha_em_vez_de_pular(tmp_path: Path) -> None:
     assert "fitness_toolchain_missing tool=go " in output
 
 
+def test_relatorio_noturno_aprofunda_clone_raso_pela_fronteira(tmp_path: Path) -> None:
+    repo, env = _repo(tmp_path)
+    commit = ("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm")
+    _git(repo, env, *commit, "primeiro")
+    _cycle_state(repo, env, dirty=False)
+    _git(repo, env, *commit, "segundo")
+    shallow = tmp_path / "raso"
+    _git(tmp_path, env, "clone", "-q", "--depth=1", f"file://{repo}", str(shallow))
+    _go_fakes(shallow, env)
+
+    rc, output = _run(shallow, env, "nightly.d/60-fitness-report")
+    count = subprocess.run(
+        ["git", "rev-list", "--count", "HEAD"],  # noqa: S607 - git do PATH
+        cwd=shallow,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert rc == 0, output
+    assert count.stdout.strip() == "2"
+
+
 def test_relatorio_noturno_em_clone_raso_sem_historico_falha(tmp_path: Path) -> None:
     repo, env = _repo(tmp_path)
     _git(repo, env, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "c")
