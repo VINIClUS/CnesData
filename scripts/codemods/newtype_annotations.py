@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 from dataclasses import dataclass, field
@@ -14,8 +15,12 @@ import libcst as cst
 from libcst.codemod import CodemodContext, VisitorBasedCodemodCommand
 from libcst.codemod.visitors import AddImportsVisitor
 
+from scripts.codemods.pyright_literal_sites import sites_from_pyright, wrap_sites
+
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
+
+    from scripts.codemods.pyright_literal_sites import LiteralSite
 
 logger = logging.getLogger(__name__)
 
@@ -154,8 +159,20 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--map", action="append", default=[], metavar="NOME=TIPO")
     parser.add_argument("--module", default=DEFAULT_MODULE)
     parser.add_argument("--wrap-literals", action="store_true")
+    parser.add_argument("--pyright-json", type=Path, metavar="RELATORIO")
     parser.add_argument("--check", action="store_true")
     return parser
+
+
+def _load_sites(report: Path | None, mapping: Mapping[str, str]) -> dict[str, list[LiteralSite]]:
+    if report is None:
+        return {}
+    data = json.loads(report.read_text(encoding="utf-8"))
+    return sites_from_pyright(data, frozenset(mapping.values()))
+
+
+def _rewrite(source: str, config: CodemodConfig, sites: Sequence[LiteralSite]) -> str:
+    return transform_source(wrap_sites(source, sites, config.module), config)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -167,12 +184,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
     mapping = _parse_map(parser, args.map)
+    sites = _load_sites(args.pyright_json, mapping)
     pending = 0
     for path in _python_files(args.paths):
-        wrap = args.wrap_literals and "tests" in path.parts
+        in_tests = "tests" in path.parts
+        wrap = in_tests and args.wrap_literals
         config = CodemodConfig(mapping=mapping, module=args.module, wrap_literals=wrap)
+        file_sites = sites.get(str(path.resolve()), []) if in_tests else []
         source = path.read_text(encoding="utf-8")
-        updated = transform_source(source, config)
+        updated = _rewrite(source, config, file_sites)
         if updated == source:
             continue
         pending += 1
