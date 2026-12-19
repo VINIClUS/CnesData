@@ -12,6 +12,7 @@ from typing import Any, Protocol
 from cnes_domain.control_plane.entities import OutboxEvent
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.ports.audit import AuditSinkPort
+from cnes_domain.types import TenantId
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,7 +57,7 @@ def audit_event(
     created_at: datetime | None = None,
 ) -> OutboxEvent:
     return OutboxEvent(
-        tenant_id="tenant-a",
+        tenant_id=TenantId("tenant-a"),
         event_id=event_id,
         event_type="job.created",
         aggregate_id="job-001",

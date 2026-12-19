@@ -19,6 +19,7 @@ from cnes_domain.control_plane.entities import DatasetVersion, Membership, RunDe
 from cnes_domain.control_plane.enums import AgentState, DispatchOutcome, RunState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost
 from cnes_domain.ports.control_plane import ControlPlanePort, TypedRawQueryPort
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.contracts.clock import (
     _HASH_A,
     _NOW,
@@ -91,7 +92,7 @@ def _case_authorization_jobs(adapter: Any, clock: MutableClock) -> None:
     assert adapter.claim_job(_claim_job("job-a", "worker-a", clock)) is None
     adapter.put_agent(_agent("agent-a"))
     adapter.create_job(_job("job-b"), _event("job-b-created"))
-    for tenant_id, agent_id in ((_TENANT, "agent-z"), ("other", "agent-a")):
+    for tenant_id, agent_id in ((_TENANT, "agent-z"), (TenantId("other"), "agent-a")):
         adapter.put_agent(_agent(agent_id, tenant_id=tenant_id))
         job = _job("job-0", agent_id, tenant_id)
         adapter.create_job(job, _event(f"{tenant_id}-job-created", tenant_id=tenant_id))

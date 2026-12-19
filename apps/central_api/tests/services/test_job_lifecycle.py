@@ -15,12 +15,13 @@ from cnes_domain.control_plane.entities import Agent, Job, OutboxEvent, RawManif
 from cnes_domain.control_plane.enums import AgentState, JobState
 from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost, NotFound
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.ports.control_plane import ControlPlanePort
 
 NOW = datetime(2026, 1, 20, 9, tzinfo=UTC)
-TENANT = "354130"
+TENANT = TenantId("354130")
 COMPETENCIA = "2026-01"
 
 
@@ -161,10 +162,10 @@ class ControlPlane:
         self.fail_error: Exception | None = None
         self.cancel_error: Exception | None = None
 
-    def get_agent(self, tenant_id: str, agent_id: str) -> Agent | None:
+    def get_agent(self, tenant_id: TenantId, agent_id: str) -> Agent | None:
         return self.agents.get((tenant_id, agent_id))
 
-    def get_job(self, tenant_id: str, job_id: str) -> Job | None:
+    def get_job(self, tenant_id: TenantId, job_id: str) -> Job | None:
         return self.jobs.get((tenant_id, job_id))
 
     def claim_job(self, command: ClaimJob) -> Job | None:

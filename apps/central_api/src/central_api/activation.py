@@ -12,12 +12,13 @@ if TYPE_CHECKING:
 
     from central_api.auth.aws_oidc import MembershipAuthorizer
     from central_api.routes.oauth import ActivationGate
+    from cnes_domain.types import TenantId
 
 
 def aws_activation_gate(authorizer: MembershipAuthorizer) -> ActivationGate:
     """Returns: gate que exige principal OIDC com membership no tenant."""
 
-    def _gate(request: Request, tenant_id: str) -> str:
+    def _gate(request: Request, tenant_id: TenantId) -> str:
         principal = getattr(request.state, "principal", None)
         if principal is None:
             raise HTTPException(status_code=401, detail="auth_required")

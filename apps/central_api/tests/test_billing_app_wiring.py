@@ -11,10 +11,12 @@ from unittest.mock import Mock, patch
 
 import pytest
 
+from cnes_domain.types import TenantId
+
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
-AWS_TENANT = "354130"
+AWS_TENANT = TenantId("354130")
 AWS_ISSUER = "https://id.example.test"
 ACCEPTED_BEARER = "valid"
 SECRET_API = "sk_test_SEGREDO_API"  # noqa: S105
@@ -36,7 +38,7 @@ def _make_app():
         return create_app()
 
 
-def _bearer(tenant: str = AWS_TENANT) -> dict[str, str]:
+def _bearer(tenant: TenantId = AWS_TENANT) -> dict[str, str]:
     return {"Authorization": f"Bearer {ACCEPTED_BEARER}", "X-Tenant-Id": tenant}
 
 
@@ -47,7 +49,7 @@ class _Verifier:
         return OidcPrincipal(issuer=AWS_ISSUER, subject="user-1", email=None, display_name=None)
 
 
-def _membership(tenant_id: str, user_id: str):
+def _membership(tenant_id: TenantId, user_id: str):
     from datetime import UTC, datetime
 
     from cnes_domain.control_plane.entities import Membership
@@ -211,7 +213,7 @@ def test_aws_stripe_tenant_sem_membership_retorna_403(monkeypatch) -> None:
     _, (build, verifier, sess, client) = _stripe_client(monkeypatch)
     with build, verifier, sess, client:
         response = client.get(
-            "/api/v1/billing/status?billing_account_id=x", headers=_bearer("999999"),
+            "/api/v1/billing/status?billing_account_id=x", headers=_bearer(TenantId("999999")),
         )
 
     assert response.status_code == 403

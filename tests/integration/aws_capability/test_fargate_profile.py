@@ -91,7 +91,7 @@ def test_services_for_do_fargate_write_devolve_o_conjunto_ampliado() -> None:
 
 def _owner(spec: RunSpec, **changes: object) -> Ownership:
     values = {"account": ACCOUNT, "tags": tags(spec), "region": "us-east-2"}
-    return Ownership(**{**values, **changes})  # type: ignore[arg-type]
+    return Ownership(**{**values, **changes})
 
 
 @pytest.mark.parametrize("service", ["ecr", "ecs", "logs", "ec2"])

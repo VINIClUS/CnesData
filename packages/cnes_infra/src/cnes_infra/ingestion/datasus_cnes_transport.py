@@ -20,6 +20,8 @@ from cnes_domain.pipeline.circuit_breaker import CircuitBreaker, CircuitBreakerA
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping
 
+    from cnes_domain.types import TenantId
+
 _HOST = "ftp.datasus.gov.br"
 _ROOT = "/dissemin/publicos/CNES/200508_/Dados/PF"
 _SUBTYPE = "CNES_VINCULO"
@@ -111,7 +113,7 @@ class DatasusCnesError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class DatasusCnesRequest:
-    tenant_id: str
+    tenant_id: TenantId
     competencia: str
     file_subtype: str
     snapshot_id: str
@@ -357,7 +359,7 @@ class DatasusCnesFtpTransport:
             _close(cast("_Closable", iterator))
 
     @staticmethod
-    def _municipal_rows(table: object, tenant_id: str) -> Iterator[Mapping[str, object]]:
+    def _municipal_rows(table: object, tenant_id: TenantId) -> Iterator[Mapping[str, object]]:
         iterator = _table_iterator(table)
         found = False
         try:

@@ -34,6 +34,7 @@ from cnes_domain.billing.models import (
     SubscriptionStatus,
 )
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
 from .billing_fakes import (
     CLIENT_KEY,
@@ -91,7 +92,7 @@ def test_link_de_conta_divergente_e_negado(client, env):
 
 
 def test_admin_do_tenant_vinculado_pode_administrar_conta(client, env):
-    env.catalog.get_tenant_link.return_value = make_link("tenant-a")
+    env.catalog.get_tenant_link.return_value = make_link(TenantId("tenant-a"))
     response = client.get("/api/v1/billing/status?billing_account_id=ba_01", headers=HEADERS)
     assert response.status_code == 200
 
@@ -213,7 +214,9 @@ def test_papel_diferente_de_gestor_e_negado(client, env, name):
 @pytest.mark.parametrize("name", ["checkout", "portal", "accounts"])
 def test_autorizado_como_outro_usuario_e_negado(client, env, name):
     env.authorizer.authorize.side_effect = None
-    env.authorizer.authorize.return_value = AuthorizedTenant("tenant-a", "user-x", "gestor")
+    env.authorizer.authorize.return_value = AuthorizedTenant(
+        TenantId("tenant-a"), "user-x", "gestor"
+    )
     assert post(client, name).status_code == 403
     assert env.gateway.method_calls == []
 

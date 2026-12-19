@@ -1,0 +1,50 @@
+id: tenant-id-outside-constructor
+valid:
+  - tenant = parse_tenant_id(raw)
+  - from cnes_domain.types import TenantId
+  - |
+    if TYPE_CHECKING:
+        from cnes_domain.types import TenantId
+  - |
+    def carrega(tenant_id: TenantId, outro: "TenantId") -> list[TenantId]:
+        return [tenant_id]
+  - "tenants: list[TenantId | None] = []"
+  - "ctx: ContextVar[TenantId] = ContextVar(\"tenant_id\")"
+  - ctx = ContextVar[TenantId]("tenant_id")
+  - type Identidade = tuple[TenantId, str]
+  - Identidade = tuple[TenantId, str, str]
+  - Opcional = TenantId | None
+  - __all__ = ["TenantId"]
+  - |
+    MAPA = {"tenant_id": "TenantId"}
+  - logger.info("TenantId inválido tenant=%s", raw)
+  - add_needed_import(context, "cnes_domain.types", "TenantId")
+  - texto = cast("str", raw)
+  - erro = TenantIdError("tenant_invalid")
+  - outro = cast("TenantIdLike", raw)
+invalid:
+  - tenant = TenantId("354130")
+  - tenant = types.TenantId(raw)
+  - from cnes_domain.types import TenantId as T
+  - Alias = TenantId
+  - tenant = cast(TenantId, raw)
+  - tenant = cast("TenantId", raw)
+  - tenant = cast('cnes_domain.types.TenantId', raw)
+  - tenant = c("TenantId", raw)
+  - tenant = cast("TenantId | None", raw)
+  - tenant = cast("Optional[TenantId]", raw)
+  - tenant = cast(TenantId | None, raw)
+  - tenant = cast(list[TenantId], raw)
+  - tenant = TypeAdapter(TenantId).validate_python(raw)
+  - tenants = list(map(TenantId, raws))
+  - valor = cache[TenantId(raw)]
+  - valor = cache[types.TenantId(raw)]
+  - chave = "raw/" + TenantId(raw)
+  - chave = TenantId(raw) | outro
+  - |
+    def parse_tenant_id(raw):
+        return TenantId(raw)
+  - |
+    class Fronteira:
+        def tenant(self, raw):
+            return TenantId(raw)

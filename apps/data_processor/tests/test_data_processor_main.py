@@ -6,6 +6,8 @@ from unittest.mock import Mock, patch
 
 import pytest
 
+from cnes_domain.types import TenantId
+
 _NOW = datetime(2026, 9, 27, 12, tzinfo=UTC)
 
 
@@ -26,13 +28,13 @@ def _control_plane_com_run_falho():
 
     def run(run_id: str, state: RunState) -> Run:
         return Run(
-            tenant_id="354130", run_id=run_id, competencia="2026-08", dataset_name="cnes",
+            tenant_id=TenantId("354130"), run_id=run_id, competencia="2026-08", dataset_name="cnes",
             state=state, dependencies=(
                 RunDependency(source_type="CNES_LOCAL", file_subtype="CNES_VINCULO", required=True),
             ), missing_sources=(), created_at=_NOW,
         )
 
-    def get_run(tenant_id: str, run_id: str) -> Run:
+    def get_run(tenant_id: TenantId, run_id: str) -> Run:
         if run_id == "r1":
             raise ConnectionError("control_plane=unavailable")
         return run(run_id, RunState.PUBLISHED)

@@ -29,6 +29,7 @@ from cnes_domain.control_plane.entities import (
 )
 from cnes_domain.control_plane.enums import AgentState, JobState
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from central_api.services.raw_ingestion import _ControlPlane
@@ -70,7 +71,7 @@ def raw_manifest(**updates: Any) -> RawManifest:
 
 def job(mode: SnapshotMode = SnapshotMode.FULL) -> Job:
     return Job(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         job_id="job-1",
         agent_id="agent-1",
         source_type="CNES_LOCAL",
@@ -91,7 +92,7 @@ def job(mode: SnapshotMode = SnapshotMode.FULL) -> Job:
 
 def record(raw: RawManifest) -> RawManifestRecord:
     return RawManifestRecord(
-        tenant_id=raw.tenant_id,
+        tenant_id=TenantId(raw.tenant_id),
         manifest_id=raw.manifest_id,
         manifest_key=raw.object_key.removesuffix("data.parquet") + "manifest.json",
         agent_id=raw.agent_id,
@@ -136,7 +137,7 @@ class ControlPlane:
     def __init__(self, current: Job) -> None:
         self.job = current
         self.agent = Agent(
-            tenant_id="354130",
+            tenant_id=TenantId("354130"),
             agent_id="agent-1",
             state=AgentState.ACTIVE,
             version="1.0",
@@ -149,13 +150,13 @@ class ControlPlane:
         self.chain: tuple[ManifestRef, ...] = ()
         self.records: dict[str, RawManifestRecord] = {}
 
-    def get_agent(self, tenant_id: str, agent_id: str) -> Agent | None:
+    def get_agent(self, tenant_id: TenantId, agent_id: str) -> Agent | None:
         return self.agent
 
     def register_edge_agent(self, tenant_id, agent_id, fingerprint, now):
         return self.agent
 
-    def get_job(self, tenant_id: str, job_id: str) -> Job | None:
+    def get_job(self, tenant_id: TenantId, job_id: str) -> Job | None:
         return self.job if (tenant_id, job_id) == (self.job.tenant_id, self.job.job_id) else None
 
     def query_raw_resync_state(self, _query):
@@ -197,7 +198,7 @@ def api_client(control: ControlPlane, store: ObjectStore) -> TestClient:
     app = FastAPI()
     app.include_router(router)
     identity = EdgeIdentity(
-        tenant_id="354130", agent_id="agent-1", certificate_fingerprint=FINGERPRINT
+        tenant_id=TenantId("354130"), agent_id="agent-1", certificate_fingerprint=FINGERPRINT
     )
     service = RawIngestionService(*ports(control, store), DeltaPolicy())
     app.dependency_overrides[get_edge_identity] = lambda: identity
@@ -288,7 +289,7 @@ def configure_resync(reason: ResyncReason):
     control = ControlPlane(job(SnapshotMode.DELTA))
     if reason is ResyncReason.AGENT_RESYNC_REQUIRED:
         control.marker = RawResyncState(
-            tenant_id="354130", agent_id="agent-1", source_type="CNES_LOCAL",
+            tenant_id=TenantId("354130"), agent_id="agent-1", source_type="CNES_LOCAL",
             file_subtype="CNES_VINCULO", competencia="2026-07", required_since=NOW,
         )
         return current, control, tuple(history)

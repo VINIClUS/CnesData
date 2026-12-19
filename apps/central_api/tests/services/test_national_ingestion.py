@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
@@ -14,6 +14,7 @@ from cnes_domain.control_plane.entities import Agent, Job, RawManifestRecord
 from cnes_domain.control_plane.enums import AgentState, JobState
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.types import TenantId
 from cnes_infra.ingestion import DatasusCnesRequest
 
 if TYPE_CHECKING:
@@ -22,7 +23,7 @@ if TYPE_CHECKING:
     from cnes_infra.ingestion.datasus_cnes_raw import DatasusCnesRawAdapter
 
 NOW = datetime(2026, 1, 20, 9, tzinfo=UTC)
-TENANT = "354130"
+TENANT = TenantId("354130")
 COMPETENCIA = "2026-01"
 DATA = b"parquet"
 
@@ -51,8 +52,8 @@ def manifest(snapshot_id: str = "snap-1") -> RawManifest:
     )
 
 
-def request(**updates: str) -> NationalRefreshRequest:
-    values = {
+def request(**updates: Any) -> NationalRefreshRequest:
+    values: dict[str, Any] = {
         "tenant_id": TENANT,
         "competencia": COMPETENCIA,
         "snapshot_id": "snap-1",
@@ -69,14 +70,14 @@ class ControlPlane:
         self.events = []
         self.records: dict[str, RawManifestRecord] = {}
 
-    def get_agent(self, tenant_id: str, agent_id: str) -> Agent | None:
+    def get_agent(self, tenant_id: TenantId, agent_id: str) -> Agent | None:
         return self.agents.get((tenant_id, agent_id))
 
     def put_agent(self, agent: Agent) -> None:
         self.mutations.append("put_agent")
         self.agents[(agent.tenant_id, agent.agent_id)] = agent
 
-    def get_job(self, tenant_id: str, job_id: str) -> Job | None:
+    def get_job(self, tenant_id: TenantId, job_id: str) -> Job | None:
         return self.jobs.get((tenant_id, job_id))
 
     def query_raw_manifest_by_id(self, query) -> RawManifestRecord | None:
@@ -161,7 +162,7 @@ def _succeed(control: ControlPlane) -> None:
         "result_manifest_key": manifest_key,
     })
     control.records[raw.manifest_id] = RawManifestRecord(
-        tenant_id=raw.tenant_id,
+        tenant_id=TenantId(raw.tenant_id),
         manifest_id=raw.manifest_id,
         manifest_key=manifest_key,
         agent_id=raw.agent_id,

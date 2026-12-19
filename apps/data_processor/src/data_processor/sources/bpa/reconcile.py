@@ -84,7 +84,7 @@ def _normalized_by_leaf(request: ReconcileRequest) -> dict[str, OutputManifest]:
     return by_leaf
 
 
-def _aggregate(data: pl.DataFrame, tenant_id: str) -> pl.DataFrame:
+def _aggregate(data: pl.DataFrame, raw_tenant: str) -> pl.DataFrame:
     quantity = pl.col("quantidade").fill_null(0)
     grouped = data.group_by(list(_GROUP_KEY)).agg(
         pl.len().alias("linhas"),
@@ -94,7 +94,7 @@ def _aggregate(data: pl.DataFrame, tenant_id: str) -> pl.DataFrame:
         pl.col("source_record_id").sort().alias("source_record_ids"),
         pl.col("_source_manifest_id").unique().sort().alias("source_manifest_ids"),
     )
-    grouped = grouped.with_columns(pl.lit(tenant_id).alias("tenant_id"))
+    grouped = grouped.with_columns(pl.lit(raw_tenant).alias("tenant_id"))
     return (
         grouped.select(list(_RECONCILIATION_SCHEMA))
         .cast(cast("_CastSchema", _RECONCILIATION_SCHEMA))

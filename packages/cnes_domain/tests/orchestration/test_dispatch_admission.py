@@ -50,6 +50,7 @@ from cnes_domain.ports.environment_gate import (
     ExecutionPresence,
     UnitAdmission,
 )
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -61,9 +62,9 @@ GRACE = timedelta(seconds=ABSENCE_PROOF_GRACE_SECONDS)
 SECOND = timedelta(seconds=1)
 ENV = "prod"
 LEASE = 3600
-HOLDER = PermitHolder("354130", "run-01", "0123456789abcdef")
-OTHER = PermitHolder("354130", "run-02", "fedcba9876543210")
-RIVAL = PermitHolder("354130", "run-03", "00000000000000ff")
+HOLDER = PermitHolder(TenantId("354130"), "run-01", "0123456789abcdef")
+OTHER = PermitHolder(TenantId("354130"), "run-02", "fedcba9876543210")
+RIVAL = PermitHolder(TenantId("354130"), "run-03", "00000000000000ff")
 
 
 def _ref(dispatch_id: str) -> str:
@@ -470,7 +471,6 @@ def test_holder_do_dispatch_e_a_identidade_da_execucao() -> None:
         dispatch_id=HOLDER.dispatch_id, generation=1, unit_ids=("unit-a",),
         state=DispatchState.RESERVED, lease_until=NOW,
     )
-
     assert dispatch_holder(dispatch) == HOLDER
 
 

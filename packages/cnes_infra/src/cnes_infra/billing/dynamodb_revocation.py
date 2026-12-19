@@ -28,6 +28,7 @@ from cnes_domain.billing.revocation import (
 from cnes_domain.control_plane.entities import OutboxEvent, Run, RunDispatch
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.control_plane.transitions import transition_run
+from cnes_domain.types import TenantId, parse_tenant_id
 from cnes_infra.billing.dynamodb_items import (
     UNAVAILABLE_CODE,
     canonical_json,
@@ -92,10 +93,10 @@ def _partition_query(table: str, partition: str, prefix: str) -> dict[str, Any]:
     }
 
 
-def _decode_lookup(item: Item, billing_account_id: str) -> tuple[str, str]:
+def _decode_lookup(item: Item, billing_account_id: str) -> tuple[TenantId, str]:
     try:
         data = json.loads(item["payload"]["S"])
-        tenant_id, run_id = data["tenant_id"], data["run_id"]
+        tenant_id, run_id = parse_tenant_id(data["tenant_id"]), data["run_id"]
         identity = (
             item["entity"]["S"], data["billing_account_id"], item["pk"]["S"], item["sk"]["S"]
         )
@@ -164,19 +165,19 @@ class DynamoRevocationStore:
         self._cancellation = RunCancellation(client, table_name, self._plane, clock)
         self._denial = PublicationDenial(client, table_name, clock)
 
-    def get_run(self, tenant_id: str, run_id: str) -> Run | None:
+    def get_run(self, tenant_id: TenantId, run_id: str) -> Run | None:
         """Lê o Run canônico."""
         return self._plane.get_run(tenant_id, run_id)
 
-    def get_run_billing_state(self, tenant_id: str, run_id: str) -> RunBillingState | None:
+    def get_run_billing_state(self, tenant_id: TenantId, run_id: str) -> RunBillingState | None:
         """Lê o companion de billing do Run."""
         return self._plane.get_run_billing_state(tenant_id, run_id)
 
-    def get_active_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_active_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         """Lê o dispatch ativo do Run."""
         return self._plane.get_active_run_dispatch(tenant_id, run_id)
 
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         """Lê com consistência forte o dispatch canônico, em qualquer estado ou lease."""
         item = get_item(self._client, self._table, dispatch_key(tenant_id, run_id), True)
         return None if item is None else decode_model(item, RunDispatch)

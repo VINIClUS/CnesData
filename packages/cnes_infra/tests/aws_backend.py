@@ -66,4 +66,4 @@ def open_s3_store(bucket: str = TEST_BUCKET) -> Iterator[S3ObjectStore]:
 
 
 def seed_raw_manifest(plane: DynamoDBControlPlane, record: RawManifestRecord) -> None:
-    plane._transact(plane._raw_actions(record))  # pyright: ignore[reportPrivateUsage]
+    plane._transact(plane._raw_actions(record))

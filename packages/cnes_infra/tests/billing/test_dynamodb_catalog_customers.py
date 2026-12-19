@@ -12,6 +12,7 @@ from cnes_domain.billing.errors import (
     PermanentBillingError,
     RetryableBillingError,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_items import (
     encode_account,
@@ -109,8 +110,8 @@ def test_attach_com_updated_at_desatualizado_falha(env: Any) -> None:
 
 def test_customer_nao_anexa_a_duas_contas_e_nao_deixa_residuo(env: Any) -> None:
     client, _, catalog = env
-    catalog.create_account(make_create_command("ba_01", "tenant-a", "create-01"))
-    catalog.create_account(make_create_command("ba_02", "tenant-b", "create-02"))
+    catalog.create_account(make_create_command("ba_01", TenantId("tenant-a"), "create-01"))
+    catalog.create_account(make_create_command("ba_02", TenantId("tenant-b"), "create-02"))
     catalog.attach_customer(attach("ba_01", "cus_01"))
     before = table_items(client)
 
@@ -175,12 +176,13 @@ def test_conta_por_customer_rejeita_conta_com_outro_customer(env: Any) -> None:
 
 
 def _seed_accounts(catalog: DynamoBillingCatalog, client: Any) -> list[str]:
-    for index, tenant in enumerate(("tenant-a", "tenant-b", "tenant-c"), start=1):
-        put_tenant(client, f"t{index}")
+    tenants = (TenantId("tenant-a"), TenantId("tenant-b"), TenantId("tenant-c"))
+    for index, tenant in enumerate(tenants, start=1):
+        put_tenant(client, TenantId(f"t{index}"))
         catalog.create_account(make_create_command(f"ba_0{index}", tenant, f"create-0{index}"))
         catalog.attach_customer(attach(f"ba_0{index}", f"cus_0{index}"))
-    put_tenant(client, "tenant-d")
-    catalog.create_account(make_create_command("ba_04", "tenant-d", "create-04"))
+    put_tenant(client, TenantId("tenant-d"))
+    catalog.create_account(make_create_command("ba_04", TenantId("tenant-d"), "create-04"))
     return ["ba_01", "ba_02", "ba_03"]
 
 

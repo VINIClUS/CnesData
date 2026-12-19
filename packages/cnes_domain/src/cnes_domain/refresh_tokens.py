@@ -5,6 +5,8 @@ from datetime import datetime, timedelta
 from re import DOTALL, fullmatch
 from typing import Final, cast
 
+from cnes_domain.types import TenantId
+
 _UUID: Final = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 _TENANT: Final = r"[a-z0-9][a-z0-9_-]{0,62}"
 
@@ -12,7 +14,7 @@ _TENANT: Final = r"[a-z0-9][a-z0-9_-]{0,62}"
 @dataclass(frozen=True, slots=True)
 class RefreshTokenInput:
     agent_id: str
-    tenant_id: str
+    tenant_id: TenantId
     machine_fingerprint: str
     issued_at: datetime
     expires_at: datetime
@@ -20,13 +22,13 @@ class RefreshTokenInput:
 
 @dataclass(frozen=True, slots=True)
 class RefreshTokenContext:
-    tenant_id: str
+    tenant_id: TenantId
     now: datetime
 
 
 @dataclass(frozen=True, slots=True)
 class RefreshTokenMutation:
-    tenant_id: str
+    tenant_id: TenantId
     now: datetime
     expected_version: int
 
@@ -35,7 +37,7 @@ class RefreshTokenMutation:
 class RefreshTokenRecord:
     token_sha256: str
     agent_id: str
-    tenant_id: str
+    tenant_id: TenantId
     machine_fingerprint: str
     issued_at: datetime
     expires_at: datetime

@@ -12,6 +12,8 @@ from cnes_infra.control_plane.dynamodb_keys import item_key, unit_key
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
 
+    from cnes_domain.types import TenantId
+
 DESCRIBE_TASKS_LIMIT: Final = 100
 OUTPUT_FIELDS: Final = ("unit_id", "attempt", "dispatch_id", "state", "output_manifests")
 MANIFEST_FIELDS: Final = ("manifest_id", "manifest_key")
@@ -96,7 +98,7 @@ def describe_tasks_request(cluster_arn: str, task_arns: Sequence[str]) -> dict[s
     return {"cluster": cluster_arn, "tasks": tasks}
 
 
-def unit_output_reads(table: str, tenant_id: str, run_id: str,
+def unit_output_reads(table: str, tenant_id: TenantId, run_id: str,
                       unit_ids: Sequence[str]) -> tuple[dict[str, Any], ...]:
     """Returns: GetItem forte do RUNUNIT de cada unit do dispatch, na ordem dos units."""
     return tuple({"TableName": table, "Key": item_key(*unit_key(tenant_id, run_id, unit_id)),
@@ -125,7 +127,7 @@ def _output(item: Mapping[str, Any], key: tuple[str, str]) -> dict[str, Any]:
     return {name: unit[name] for name in OUTPUT_FIELDS} | {"output_manifests": manifests}
 
 
-def unit_outputs(tenant_id: str, run_id: str, unit_ids: Sequence[str],
+def unit_outputs(tenant_id: TenantId, run_id: str, unit_ids: Sequence[str],
                  unit_items: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Returns: Projeção fechada do RUNUNIT de cada unit, na ordem dos units do dispatch.
 

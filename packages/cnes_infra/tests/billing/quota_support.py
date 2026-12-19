@@ -18,6 +18,7 @@ from cnes_domain.billing.commands import (
 )
 from cnes_domain.billing.models import CapacityKind, EntitlementSnapshot, QuotaLimits
 from cnes_domain.control_plane.entities import RunDependency
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import encode_snapshot
 from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
 from cnes_infra.billing.keys import capacity_usage_key
@@ -31,7 +32,7 @@ from packages.cnes_infra.tests.billing.billing_factories import (
 from packages.cnes_infra.tests.contracts.clock import MutableClock
 
 ACCOUNT = "ba_01"
-TENANT = "354130"
+TENANT = TenantId("354130")
 HASH_A = "a" * 64
 HASH_B = "b" * 64
 RESERVATION_TTL = timedelta(minutes=15)

@@ -15,6 +15,7 @@ from cnes_domain.control_plane.environment_gate import PermitHolder
 from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
 from cnes_domain.orchestration.mode_canary import ModeCanaryBinding
 from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
+from cnes_domain.types import TenantId
 from cnes_infra.aws import AwsRuntimeConfigurationError
 from cnes_infra.aws.mode_canary import ModeCanaryContext
 from cnes_infra.aws.processor_settings import AwsRecoverySettings, AwsUnitSettings
@@ -207,7 +208,7 @@ def test_processor_aws_retoma_o_coordinator_apos_persistir_unidade(session: Mock
         lambda: datetime(2026, 10, 12, tzinfo=UTC),
         AwsExecutionPolicy(BillingSettings.from_mapping(values), noop_execution_started),
     )
-    unit = Mock(tenant_id="354130", run_id="run-01")
+    unit = Mock(tenant_id=TenantId("354130"), run_id="run-01")
 
     with patch.object(PipelineCoordinator, "resume") as resume:
         runtime.unit_handler._worker._policy.after_persist(unit)
@@ -367,7 +368,7 @@ def test_main_normaliza_perfil_aws_maiusculo_no_roteamento(
 
 def _canary_binding() -> ModeCanaryBinding:
     return ModeCanaryBinding(
-        tenant_id="prod-canary-0123456789abcdef0123456789abcdef",
+        tenant_id=TenantId("prod-canary-0123456789abcdef0123456789abcdef"),
         run_ids=("unit-aaaaaaaaaaaaaaaa",), owner_sha256="a" * 64, record_sha256="b" * 64,
         phase="recovery", context_kind="promotion",
     )

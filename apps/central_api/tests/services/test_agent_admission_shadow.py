@@ -21,8 +21,9 @@ from cnes_domain.billing.shadow import (
     ShadowObserverDependencies,
 )
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
-TENANT = "354130"
+TENANT = TenantId("354130")
 
 
 class SpyObserver:
@@ -83,7 +84,7 @@ def test_gate_real_negado_nao_chama_observador() -> None:
 
 
 class _BrokenCatalog:
-    def get_tenant_account(self, tenant_id: str, consistency: Any) -> None:
+    def get_tenant_account(self, tenant_id: TenantId, consistency: Any) -> None:
         raise BillingDependencyError("dynamodb_unavailable")
 
     def get_tenant_link(self, *args: Any) -> None:

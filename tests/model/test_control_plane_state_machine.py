@@ -34,12 +34,13 @@ from cnes_domain.control_plane.transitions import (
     transition_run,
     transition_run_unit,
 )
+from cnes_domain.types import TenantId
 
 # _HarnessState is the contract harness in-memory control plane (docs/quality.md); it has no
 # public alias yet, so this suite depends on that name.
 from packages.cnes_infra.tests.contracts.clock import MutableClock, _HarnessState
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 _REQUIRED = ("CNES", "ST")
 _BOOLS = (True, False)

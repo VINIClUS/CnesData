@@ -29,6 +29,7 @@ from cnes_domain.control_plane.queries import (
     RawManifestByIdQuery,
     RawResyncStateQuery,
 )
+from cnes_domain.types import TenantId, parse_tenant_id
 
 if TYPE_CHECKING:
     from typing import Protocol
@@ -66,7 +67,7 @@ class _DeltaDecision:
 
 @dataclass(frozen=True, slots=True)
 class RegisterRawManifest:
-    tenant_id: str
+    tenant_id: TenantId
     agent_id: str
     job_id: str
     owner: str
@@ -345,7 +346,7 @@ def _data_key(manifest: RawManifest) -> str:
 
 def _raw_identity(manifest: RawManifest) -> RawIdentity:
     return RawIdentity(
-        manifest.tenant_id,
+        parse_tenant_id(manifest.tenant_id),
         manifest.source_type.value,
         manifest.file_subtype,
         manifest.competencia,
@@ -354,7 +355,7 @@ def _raw_identity(manifest: RawManifest) -> RawIdentity:
 
 def _record(manifest: RawManifest, key: str, digest: str) -> RawManifestRecord:
     return RawManifestRecord(
-        tenant_id=manifest.tenant_id,
+        tenant_id=parse_tenant_id(manifest.tenant_id),
         manifest_id=manifest.manifest_id,
         manifest_key=key,
         agent_id=manifest.agent_id,

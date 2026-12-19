@@ -45,14 +45,15 @@ from cnes_domain.ports.environment_gate import (
     ExecutionProbePort,
     UnitAdmission,
 )
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 10, 11, 12, tzinfo=UTC)
 LATER = NOW + timedelta(minutes=20)
 ENV = "prod"
 PROMOTION = "release-2026-10-11"
 OTHER_PROMOTION = "release-2026-10-12"
-HOLDER = PermitHolder("354130", "run-01", "0123456789abcdef")
-OTHER = PermitHolder("354130", "run-02", "fedcba9876543210")
+HOLDER = PermitHolder(TenantId("354130"), "run-01", "0123456789abcdef")
+OTHER = PermitHolder(TenantId("354130"), "run-02", "fedcba9876543210")
 NAIVE = datetime(2026, 10, 11, 12)  # noqa: DTZ001
 OFFSET = NOW.astimezone(timezone(timedelta(hours=-3)))
 PORT_SIGNATURES = {
@@ -293,22 +294,36 @@ def test_instantes_sem_utc_sao_rejeitados(
 @pytest.mark.parametrize(
     ("build", "reason"),
     [
-        (lambda: PermitHolder(" ", "run-01", HOLDER.dispatch_id), "blank_value field=tenant_id"),
-        (lambda: PermitHolder("354130", "", HOLDER.dispatch_id), "blank_value field=run_id"),
-        (lambda: PermitHolder("354130", "run-01", "ABCDEF0123456789"), "invalid_hex16"),
+        (
+            lambda: PermitHolder(TenantId(" "), "run-01", HOLDER.dispatch_id),
+            "blank_value field=tenant_id",
+        ),
+        (
+            lambda: PermitHolder(TenantId("354130"), "", HOLDER.dispatch_id),
+            "blank_value field=run_id",
+        ),
+        (lambda: PermitHolder(TenantId("354130"), "run-01", "ABCDEF0123456789"), "invalid_hex16"),
         (lambda: UnitPermit(ENV, 0, HOLDER, None, NOW, NOW, None), "out_of_range field=token"),
         (lambda: UnitPermit(ENV, True, HOLDER, None, NOW, NOW, None), "out_of_range field=token"),
-        (lambda: UnitPermit(ENV, 1, HOLDER, " ", NOW, NOW, None),
-         "blank_value field=execution_ref"),
-        (lambda: UnitPermit(ENV, 1, HOLDER, None, NOW, NOW, ""),
-         "blank_value field=canary_promotion_id"),
-        (lambda: PromotionFence(ENV, FenceState.OPEN, None, -1, None),
-         "out_of_range field=version"),
+        (
+            lambda: UnitPermit(ENV, 1, HOLDER, " ", NOW, NOW, None),
+            "blank_value field=execution_ref",
+        ),
+        (
+            lambda: UnitPermit(ENV, 1, HOLDER, None, NOW, NOW, ""),
+            "blank_value field=canary_promotion_id",
+        ),
+        (
+            lambda: PromotionFence(ENV, FenceState.OPEN, None, -1, None),
+            "out_of_range field=version",
+        ),
         (lambda: PromotionFence(ENV, FenceState.CLOSED, None, 1, NOW), "closed_fence"),
         (lambda: PromotionFence("Prod", FenceState.OPEN, None, 0, None), "invalid_environment"),
         (lambda: AcquireUnitPermit(ENV, HOLDER, NOW, 0), "out_of_range field=lease_seconds"),
-        (lambda: AcquireUnitPermit(ENV, HOLDER, NOW, 300, " "),
-         "blank_value field=canary_promotion_id"),
+        (
+            lambda: AcquireUnitPermit(ENV, HOLDER, NOW, 300, " "),
+            "blank_value field=canary_promotion_id",
+        ),
         (lambda: BindUnitPermit(ENV, 1, "", NOW), "blank_value field=execution_ref"),
         (lambda: RenewUnitPermit(ENV, 0, NOW, 300), "out_of_range field=token"),
         (lambda: RenewUnitPermit(ENV, 1, NOW, 0), "out_of_range field=lease_seconds"),
@@ -317,13 +332,16 @@ def test_instantes_sem_utc_sao_rejeitados(
         (lambda: ClosePromotionFence(ENV, " ", NOW), "blank_value field=promotion_id"),
         (lambda: ReopenPromotionFence(ENV, "", NOW), "blank_value field=promotion_id"),
         (lambda: EnvironmentGateState(ENV, open_fence("dev"), None), "environment_mismatch"),
-        (lambda: _state(permit=replace(issue_permit(_acquire(), 1), environment="dev")),
-         "environment_mismatch"),
+        (
+            lambda: _state(permit=replace(issue_permit(_acquire(), 1), environment="dev")),
+            "environment_mismatch",
+        ),
         (lambda: PermitAcquisition(AcquisitionStatus.HELD, None), "acquisition_requires_permit"),
     ],
 )
 def test_entidades_e_comandos_validam_invariantes(
-    build: Callable[[], object], reason: str,
+    build: Callable[[], object],
+    reason: str,
 ) -> None:
     with pytest.raises(ValueError, match=f"reason={reason}"):
         build()

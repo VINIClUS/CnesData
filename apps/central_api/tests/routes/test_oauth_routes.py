@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
+from cnes_domain.types import TenantId
 from cnes_infra.auth import AccessTokenStore, DeviceCodeStore
 from cnes_infra.auth.errors import OAuthError
 
@@ -123,7 +124,7 @@ async def test_token_retorna_access_token_apos_autorizacao(monkeypatch):
             json={"client_id": "agent", "scope": "agent.provision"},
         ).json()
         await app.state.device_code_store.redeem_user_code(
-            auth["user_code"], tenant_id="presidente-epitacio",
+            auth["user_code"], tenant_id=TenantId("presidente-epitacio"),
         )
         r = client.post(
             "/oauth/token",

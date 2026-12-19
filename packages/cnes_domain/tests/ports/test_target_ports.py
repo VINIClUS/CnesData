@@ -47,36 +47,36 @@ LEGACY_PROTOCOLS = (
     ProfissionalStoragePort, EstabelecimentoStoragePort, VinculoStoragePort, UnitOfWorkPort,
 )
 CONTROL_PLANE_SIGNATURES = {
-    "get_tenant": (("tenant_id", str),), "put_tenant": (("tenant", "Tenant"),),
-    "get_membership": (("tenant_id", str), ("user_id", str)),
+    "get_tenant": (("tenant_id", "TenantId"),), "put_tenant": (("tenant", "Tenant"),),
+    "get_membership": (("tenant_id", "TenantId"), ("user_id", str)),
     "put_membership": (("membership", "Membership"),),
-    "get_agent": (("tenant_id", str), ("agent_id", str)), "put_agent": (("agent", "Agent"),),
+    "get_agent": (("tenant_id", "TenantId"), ("agent_id", str)), "put_agent": (("agent", "Agent"),),
     "create_job": (("job", "Job"), ("event", "OutboxEvent")),
-    "get_job": (("tenant_id", str), ("job_id", str)),
+    "get_job": (("tenant_id", "TenantId"), ("job_id", str)),
     "latest_succeeded_job": (
-        ("tenant_id", str),
+        ("tenant_id", "TenantId"),
         ("agent_id", str),
         ("source_type", str),
         ("file_subtype", str),
         ("competencia", str),
     ),
     "list_raw_manifest_chain": (
-        ("tenant_id", str),
+        ("tenant_id", "TenantId"),
         ("source_type", str),
         ("file_subtype", str),
         ("competencia", str),
         ("limit", int, 31),
     ),
-    "list_claimable_jobs": (("tenant_id", str), ("agent_id", str), ("limit", int),),
+    "list_claimable_jobs": (("tenant_id", "TenantId"), ("agent_id", str), ("limit", int),),
     "claim_job": (("command", "ClaimJob"),),
     "renew_job_lease": (("command", "RenewJobLease"),),
     "complete_job": (("command", "CompleteJob"), ("event", "OutboxEvent")),
     "fail_job": (("command", "FailJob"), ("event", "OutboxEvent")),
     "cancel_job": (("command", "CancelJob"), ("event", "OutboxEvent")),
     "put_run": (("run", "Run"),),
-    "get_run": (("tenant_id", str), ("run_id", str)),
+    "get_run": (("tenant_id", "TenantId"), ("run_id", str)),
     "list_waiting_runs_for_dependency": (
-        ("tenant_id", str),
+        ("tenant_id", "TenantId"),
         ("source_type", str),
         ("file_subtype", str),
         ("competencia", str),
@@ -85,7 +85,7 @@ CONTROL_PLANE_SIGNATURES = {
     "list_recoverable_runs": (("now", datetime), ("limit", int, 100)),
     "transition_run": (("command", "TransitionRun"), ("event", "OutboxEvent")),
     "put_run_units": (("command", "PutRunUnits"),),
-    "list_run_units": (("tenant_id", str), ("run_id", str)),
+    "list_run_units": (("tenant_id", "TenantId"), ("run_id", str)),
     "claim_run_unit": (("command", "ClaimRunUnit"),),
     "commit_run_unit": (("command", "CommitRunUnit"), ("event", "OutboxEvent")),
     "fail_run_unit": (("command", "FailRunUnit"), ("event", "OutboxEvent")),
@@ -95,25 +95,25 @@ CONTROL_PLANE_SIGNATURES = {
     "reserve_run_dispatch": (("command", "ReserveRunDispatch"),),
     "claim_run_dispatch_start": (("command", "ClaimRunDispatchStart"),),
     "cancel_reserved_run_dispatch": (("command", "CancelReservedRunDispatch"),),
-    "get_run_dispatch": (("tenant_id", str), ("run_id", str)),
+    "get_run_dispatch": (("tenant_id", "TenantId"), ("run_id", str)),
     "bind_run_dispatch": (("command", "BindRunDispatch"),),
     "finish_run_dispatch": (("command", "FinishRunDispatch"),),
-    "get_active_run_dispatch": (("tenant_id", str), ("run_id", str)),
+    "get_active_run_dispatch": (("tenant_id", "TenantId"), ("run_id", str)),
     "reserve_and_create_run": (("command", "ReserveRunCommand"),),
     "create_unmetered_run": (("command", "AuthorizedRunCommand"),),
     "consume_reservation": (("command", "ConsumeReservationCommand"),),
     "release_reservation": (("command", "ReleaseReservationCommand"),),
-    "get_run_billing_state": (("tenant_id", str), ("run_id", str)),
+    "get_run_billing_state": (("tenant_id", "TenantId"), ("run_id", str)),
     "bind_run_execution": (("command", "RunExecutionBindingCommand"),),
     "list_revocable_runs": (("billing_account_id", str), ("limit", int), ("cursor", "str | None")),
     "request_run_revocation": (("command", "RevokeRunCommand"), ("event", "OutboxEvent")),
     "create_billed_tenant": (("command", "CreateBilledTenantCommand"),),
     "begin_idempotency": (("command", "BeginIdempotency"),),
     "publish_dataset": (("command", "PublishDataset"),),
-    "get_dataset_pointer": (("tenant_id", str), ("dataset_name", str)),
-    "get_dataset_version": (("tenant_id", str), ("dataset_name", str), ("version_id", str),),
+    "get_dataset_pointer": (("tenant_id", "TenantId"), ("dataset_name", str)),
+    "get_dataset_version": (("tenant_id", "TenantId"), ("dataset_name", str), ("version_id", str),),
     "put_access_request": (("request", "AccessRequest"), ("event", "OutboxEvent")),
-    "get_access_request": (("tenant_id", str), ("request_id", str)),
+    "get_access_request": (("tenant_id", "TenantId"), ("request_id", str)),
     "decide_access_request": (("request", "AccessRequest"), ("event", "OutboxEvent")),
     "read_outbox_page": (("cursor", "OutboxCursor | None"), ("limit", int)),
     "advance_outbox_cursor": (
@@ -487,9 +487,12 @@ def test_serving_grant_preserva_ordem_das_keys():
     assert grant.object_keys == _grant_values()["object_keys"]
 
 
-@pytest.mark.parametrize("field", ["tenant_id", "run_id"])
-def test_serving_grant_rejeita_traversal_na_identidade(field):
+@pytest.mark.parametrize(
+    ("field", "message"),
+    [("tenant_id", "invalid_key_component"), ("run_id", "serving_key_forbidden")],
+)
+def test_serving_grant_rejeita_traversal_na_identidade(field, message):
     values = _grant_values() | {field: ".."}
     values["object_keys"] = (f"serving/{values['tenant_id']}/{values['run_id']}/overview.json",)
-    with pytest.raises(ValidationError, match="serving_key_forbidden"):
+    with pytest.raises(ValidationError, match=message):
         ServingGrant.model_validate(values)

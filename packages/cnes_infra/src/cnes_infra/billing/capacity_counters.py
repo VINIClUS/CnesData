@@ -3,6 +3,7 @@
 import logging
 
 from cnes_domain.billing.models import CapacityKind
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import put_new
 from cnes_infra.billing.dynamodb_quota_items import (
     CAPACITY_COUNTERS,
@@ -46,7 +47,7 @@ def log_not_seeded(billing_account_id: str, kind: str) -> None:
 
 
 def seed_capacity_actions(
-    table: str, billing_account_id: str, tenant_id: str, pending: Item | None
+    table: str, billing_account_id: str, tenant_id: TenantId, pending: Item | None
 ) -> tuple[Action, Action]:
     """Cria a semente CAPACITY da conta e o CAS do contador pendente do tenant inicial.
 
@@ -74,7 +75,7 @@ def _seed_item(billing_account_id: str, tenants: int, agents: int) -> Item:
     }
 
 
-def _pending_cas(table: str, tenant_id: str, pending: Item | None, agents: int) -> Action:
+def _pending_cas(table: str, tenant_id: TenantId, pending: Item | None, agents: int) -> Action:
     key = pending_capacity_key(tenant_id)
     if pending is None:
         return absent_check_action(table, key)
@@ -87,7 +88,7 @@ def _pending_cas(table: str, tenant_id: str, pending: Item | None, agents: int) 
     }}
 
 
-def pending_transfer(table: str, tenant_id: str, pending: Item | None) -> tuple[Action, int]:
+def pending_transfer(table: str, tenant_id: TenantId, pending: Item | None) -> tuple[Action, int]:
     """Prepara a transferência do pendente do tenant que passa a ter conta.
 
     Args: tabela, tenant e item pendente lido (ou None).
@@ -107,7 +108,7 @@ def linked_agent_actions(table: str, account: str, link: Item) -> tuple[Action, 
     return check_action(table, link), settle_usage_update(table, key, {AGENT_COUNTER: 1})
 
 
-def unlinked_agent_actions(table: str, tenant_id: str) -> tuple[Action, Action]:
+def unlinked_agent_actions(table: str, tenant_id: TenantId) -> tuple[Action, Action]:
     """Cria a contagem do agente novo no contador pendente do tenant sem conta.
 
     Args: tabela e tenant sem link reverso.

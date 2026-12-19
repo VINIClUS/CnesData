@@ -24,6 +24,7 @@ from cnes_domain.control_plane.commands import PublicationPermit, PublishDataset
 from cnes_domain.control_plane.entities import DatasetVersion, Membership, OutboxEvent, Run
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.orchestration.source_catalog import build_source_catalog
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.aws_backend import (
     TEST_BUCKET,
     open_dynamodb_plane,
@@ -37,7 +38,7 @@ if TYPE_CHECKING:
     from cnes_domain.ports.serving import ServingGrant, ServingRequest
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
-TENANT = "354130"
+TENANT = TenantId("354130")
 USER = "user-1"
 COMPETENCIA = "2026-07"
 DOCUMENT = "overview"

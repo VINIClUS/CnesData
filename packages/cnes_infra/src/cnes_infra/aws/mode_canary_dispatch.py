@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
     from cnes_domain.orchestration.mode_canary import ModeCanaryBinding
+    from cnes_domain.types import TenantId
 
 DISPATCH_ENTITY: Final = "RUNDISPATCH"
 FIRST_GENERATION: Final = 1
@@ -91,7 +92,7 @@ _TRANSACT: Final = {
 class UnitDispatch:
     """Dispatch da primeira geração do run do unit, como a reserva nativa o grava."""
 
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     wave_id: str
     dispatch_id: str

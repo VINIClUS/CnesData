@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from cnes_domain.billing.models import EntitlementDecision, EntitlementSnapshot
     from cnes_domain.billing.ports import ClockPort
     from cnes_domain.control_plane.entities import Run
+    from cnes_domain.types import TenantId
 
 
 def _require_guard(state: RunBillingState, guard: PublicationGuard) -> None:
@@ -86,7 +87,7 @@ def unit_companion_allows(
 
 @runtime_checkable
 class RunBillingStateReader(Protocol):
-    def get_run_billing_state(self, tenant_id: str, run_id: str) -> RunBillingState | None:
+    def get_run_billing_state(self, tenant_id: TenantId, run_id: str) -> RunBillingState | None:
         raise NotImplementedError
 
 

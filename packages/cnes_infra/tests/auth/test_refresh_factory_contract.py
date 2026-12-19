@@ -16,13 +16,14 @@ from cnes_domain.refresh_tokens import (
     RefreshTokenRecord,
     RefreshTokenUnavailable,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient
 
 _TABLE = "refresh-factory-contract"
-_TENANT = "11111111-1111-4111-8111-111111111111"
+_TENANT = TenantId("11111111-1111-4111-8111-111111111111")
 _AGENT = "33333333-3333-4333-8333-333333333333"
 _DIGEST = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 _INPUT = RefreshTokenInput(

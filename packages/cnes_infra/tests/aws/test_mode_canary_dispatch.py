@@ -15,6 +15,7 @@ from cnes_domain.control_plane.enums import DispatchState, RunUnitState
 from cnes_domain.orchestration.mode_canary import ModeCanaryBinding, SyntheticContextRequired
 from cnes_domain.orchestration.planner import RunPlan, logical_wave_id, ready_units
 from cnes_domain.ports.processing import StartRunExecution
+from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary_dispatch import (
     DISPATCH_ENTITY,
     PRODUCTION_MAX_CONCURRENCY,
@@ -33,7 +34,7 @@ from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
     _create_table,
 )
 
-_TENANT = "prod-canary-" + "c" * 32
+_TENANT = TenantId("prod-canary-" + "c" * 32)
 _RUN = "unit-aaaaaaaaaaaaaaaa"
 _OWNER = "a" * 64
 _LOCATOR = ModeCanaryBinding(_TENANT, (_RUN,), _OWNER, "1" * 64, "unit", "promotion")

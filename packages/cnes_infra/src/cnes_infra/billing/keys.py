@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from typing import cast
 
+from cnes_domain.types import TenantId, parse_tenant_id
 from cnes_infra.control_plane.dynamodb_keys import (
     entity_key,
     key_component,
@@ -14,7 +15,7 @@ type Key = tuple[str, str]
 
 BILLING_ACCOUNT_LIST_PARTITION = "BILLING_ACCOUNTS"
 BILLING_ACCOUNT_LIST_PREFIX = "ACCOUNT#"
-BILLING_AUDIT_TENANT_ID = "_billing"
+BILLING_AUDIT_TENANT_ID = parse_tenant_id("_billing")
 STRIPE_RECOVERY_DUE_INDEX = "gsi1"
 STRIPE_RECOVERY_DUE_PARTITION = "STRIPE_RECOVERY#DUE"
 QUOTA_RESERVATION_DUE_INDEX = "gsi1"
@@ -61,7 +62,7 @@ def capacity_usage_key(billing_account_id: str) -> Key:
     return billing_partition(billing_account_id), "CAPACITY"
 
 
-def pending_capacity_key(tenant_id: str) -> Key:
+def pending_capacity_key(tenant_id: TenantId) -> Key:
     """Cria a chave do contador pendente de capacidade do tenant sem conta."""
     return tenant_partition(tenant_id), "BILLING_PENDING_CAPACITY"
 
@@ -73,17 +74,17 @@ def billing_account_list_key(billing_account_id: str) -> Key:
     )
 
 
-def account_tenant_key(billing_account_id: str, tenant_id: str) -> Key:
+def account_tenant_key(billing_account_id: str, tenant_id: TenantId) -> Key:
     """Cria a chave do link conta-tenant."""
     return billing_partition(billing_account_id), f"TENANT#{key_component(tenant_id)}"
 
 
-def tenant_account_key(tenant_id: str) -> Key:
+def tenant_account_key(tenant_id: TenantId) -> Key:
     """Cria a chave reversa tenant-conta."""
     return tenant_partition(tenant_id), "BILLING_ACCOUNT"
 
 
-def tenant_entity_key(tenant_id: str) -> Key:
+def tenant_entity_key(tenant_id: TenantId) -> Key:
     """Cria a chave canônica do tenant no control plane."""
     return entity_key(tenant_id, "TENANT", tenant_id)
 
@@ -126,7 +127,7 @@ def capacity_reservation_key(billing_account_id: str, reservation_id: str) -> Ke
     return partition, f"CAPACITY_RESERVATION#{key_component(reservation_id)}"
 
 
-def run_billing_key(tenant_id: str, run_id: str) -> Key:
+def run_billing_key(tenant_id: TenantId, run_id: str) -> Key:
     """Cria a chave do companion de billing do run."""
     return entity_key(tenant_id, "RUN_BILLING", run_id)
 
@@ -136,7 +137,7 @@ def run_lookup_partition(billing_account_id: str) -> str:
     return f"{billing_partition(billing_account_id)}#RUNS"
 
 
-def run_lookup_key(billing_account_id: str, tenant_id: str, run_id: str) -> Key:
+def run_lookup_key(billing_account_id: str, tenant_id: TenantId, run_id: str) -> Key:
     """Cria a chave de lookup de um run da conta."""
     identity = f"{key_component(tenant_id)}#{key_component(run_id)}"
     return run_lookup_partition(billing_account_id), f"RUN#{identity}"

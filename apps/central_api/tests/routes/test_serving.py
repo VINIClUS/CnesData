@@ -20,11 +20,12 @@ from central_api.serving import (
     SignedServingRequest,
 )
 from cnes_domain.ports.serving import ServingRequest
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from central_api.serving.aws_signed import S3SignedServingAccess
 
-TENANT = "354130"
+TENANT = TenantId("354130")
 RUN_ID = "run-1"
 DOCUMENT = "overview"
 KEY = f"serving/{TENANT}/{RUN_ID}/{DOCUMENT}.json"

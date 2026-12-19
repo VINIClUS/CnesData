@@ -54,6 +54,7 @@ if TYPE_CHECKING:
         FailRunUnit,
         RenewJobLease,
     )
+    from cnes_domain.types import TenantId
     from cnes_infra.control_plane.dynamodb_billing import ClaimDeferred
 
 
@@ -248,7 +249,7 @@ class DynamoDBClaims(DynamoDBHost):
         partition = raw_partition(
             job.tenant_id, job.source_type, job.file_subtype, job.competencia)
         return raw_resync_key(partition, job.agent_id)
-    def _leased_job(self, tenant_id: str, job_id: str) -> tuple[Item, Job]:
+    def _leased_job(self, tenant_id: TenantId, job_id: str) -> tuple[Item, Job]:
         item = self._get_item(entity_key(tenant_id, "JOB", job_id))
         if item is None:
             raise NotFound(ErrorCode.JOB_MISSING)
@@ -399,9 +400,7 @@ class DynamoDBClaims(DynamoDBHost):
     def _is_transaction_in_progress(error: ClientError) -> bool:
         return error.response.get("Error", {}).get("Code") == "TransactionInProgressException"
 
-    def _commit_run_unit_replay(
-        self, command: CommitRunUnit, event: Any, updated: RunUnit
-    ) -> bool:
+    def _commit_run_unit_replay(self, command: CommitRunUnit, event: Any, updated: RunUnit) -> bool:
         winner = self._get_model(
             unit_key(command.tenant_id, command.run_id, command.unit_id), RunUnit
         )

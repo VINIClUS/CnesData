@@ -34,6 +34,7 @@ if TYPE_CHECKING:
         ProcessorExecutorPort,
         StartRunExecution,
     )
+    from cnes_domain.types import TenantId
     from data_processor.orchestration.publisher import DatasetPublisher
 
 _TERMINAL_RUN_STATES = frozenset(
@@ -194,7 +195,7 @@ class PipelineCoordinator:
         self._dependencies = dependencies
         self._execution = execution
         self._mode_canary = mode_canary
-    def resume(self, tenant_id: str, run_id: str, *, settle: bool = True) -> CoordinatorResult:
+    def resume(self, tenant_id: TenantId, run_id: str, *, settle: bool = True) -> CoordinatorResult:
         """Args: settle: False no after_persist, que roda dentro da própria execução.
 
         Returns: Estado do Run; com settle, o Run que termina liquida o permit dos dispatches.

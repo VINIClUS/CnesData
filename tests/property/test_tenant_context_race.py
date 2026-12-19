@@ -4,10 +4,14 @@ from __future__ import annotations
 import contextvars
 import threading
 import time
+from typing import TYPE_CHECKING
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+
+if TYPE_CHECKING:
+    from cnes_domain.types import TenantId
 
 
 @pytest.mark.race
@@ -22,7 +26,7 @@ def test_context_var_isolada_por_thread(tenants, executor):
     results: dict[int, tuple[str, str | None]] = {}
     lock = threading.Lock()
 
-    def worker(t: str):
+    def worker(t: TenantId):
         ctx = contextvars.copy_context()
 
         def inner():

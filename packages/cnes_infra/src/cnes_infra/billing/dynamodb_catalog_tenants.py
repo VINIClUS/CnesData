@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from cnes_domain.billing.models import BillingAccountTenantLink, ReadConsistency
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import decode_tenant_account, get_item
 from cnes_infra.billing.keys import tenant_account_key
 
@@ -12,10 +13,10 @@ class DynamoTenantAccountMixin:
     _client: Any
     _table: str
 
-    get_tenant_link: Callable[[str, str, ReadConsistency], BillingAccountTenantLink | None]
+    get_tenant_link: Callable[[str, TenantId, ReadConsistency], BillingAccountTenantLink | None]
 
     def get_tenant_account(
-        self, tenant_id: str, consistency: ReadConsistency
+        self, tenant_id: TenantId, consistency: ReadConsistency
     ) -> BillingAccountTenantLink | None:
         """Resolve o link do tenant pelo índice reverso, validado contra o link direto.
 

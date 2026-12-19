@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import pytest
 
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.dynamodb_keys import outbox_key, unit_key
 from tests.integration.floci._dynamodb import create_canonical_table, delete_table
 from tests.integration.floci._floci import ADMIN, http_client, outcome, unique_name
@@ -38,7 +39,7 @@ _OUTBOX = outbox_key("evt-cap")
 _CURSOR = ("OUTBOX#CURSOR", "CURSOR")
 _FENCE = ("FENCE#prod", "FENCE")
 _SEMAPHORE = ("SEMAPHORE#runtime", "SEMAPHORE")
-_RUN = unit_key("354130", "run-cap", "unit-01")
+_RUN = unit_key(TenantId("354130"), "run-cap", "unit-01")
 _SERVING = "serving/relatorio.json"
 _RAW = "raw/arquivo.json"
 _AUDIT = "audit/semente.json"

@@ -8,6 +8,7 @@ from unittest.mock import Mock
 import pytest
 
 from cnes_domain.ports.processing import RunUnitMessage
+from cnes_domain.types import TenantId
 from data_processor.aws_composition import AwsRecoveryRuntime, AwsUnitRuntime
 from data_processor.aws_entrypoint import (
     AwsInvocation,
@@ -31,7 +32,7 @@ ENVELOPE = {
     "LEASE_SECONDS": "300",
 }
 EXPECTED_MESSAGE = RunUnitMessage(
-    tenant_id="354130", run_id="run-01", wave_id="1111111111111111",
+    tenant_id=TenantId("354130"), run_id="run-01", wave_id="1111111111111111",
     dispatch_id="2222222222222222", unit_id="unit-01", owner=EXECUTION_ARN,
     now=NOW, lease_seconds=300,
 )
@@ -91,11 +92,13 @@ def test_entrypoint_propaga_falha_do_handler(runtime: Any) -> None:
         ({"LEASE_SECONDS": "3601"}, "invalid=LEASE_SECONDS"),
         ({"LEASE_SECONDS": "trezentos"}, "invalid=LEASE_SECONDS"),
         ({"TENANT_ID": " "}, "missing=TENANT_ID"),
+        ({"TENANT_ID": "354130/outro"}, "invalid=TENANT_ID"),
         ({"RUN_ID": ""}, "missing=RUN_ID"),
     ],
     ids=[
         "wave-maiusculo", "wave-curto", "dispatch-longo", "owner-ausente", "owner-fora-sfn",
-        "lease-baixo", "lease-alto", "lease-nao-inteiro", "tenant-em-branco", "run-ausente",
+        "lease-baixo", "lease-alto", "lease-nao-inteiro", "tenant-em-branco",
+        "tenant-fora-de-componente", "run-ausente",
     ],
 )
 def test_envelope_invalido_falha_sem_chamar_handler(

@@ -13,6 +13,7 @@ from botocore.exceptions import ClientError
 
 from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
 from cnes_domain.ports.environment_gate import UNGATED_ADMISSION, ExecutionPresence
+from cnes_domain.types import TenantId
 from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
 from cnes_infra.aws.runtime import (
     AwsClients,
@@ -167,7 +168,7 @@ def test_encaminha_tabela_e_bucket_configurados_aos_adapters() -> None:
     )
     components = build_aws_runtime(_settings(), clients, clock=lambda: _NOW)
 
-    assert components.control_plane.get_membership("354130", "user-1") is None
+    assert components.control_plane.get_membership(TenantId("354130"), "user-1") is None
     assert components.object_store.stat("serving/354130/run-1/a.parquet") is None
     assert _mock(clients.dynamodb).get_item.call_args.kwargs["TableName"] == (
         "cnesdata-test-control-plane"

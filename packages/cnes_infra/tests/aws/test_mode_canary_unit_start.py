@@ -11,6 +11,7 @@ from moto import mock_aws
 
 from cnes_domain.control_plane.environment_gate import ClosePromotionFence
 from cnes_domain.orchestration.mode_canary import ModeCanaryBinding, SyntheticContextRequired
+from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary_dispatch import (
     StartPermit,
     UnitStart,
@@ -27,7 +28,7 @@ from cnes_infra.aws.mode_canary_dispatch import (
     step_reads,
     unit_dispatch,
 )
-from cnes_infra.aws.settings import _PRODUCTION_LEASE_SECONDS  # pyright: ignore[reportPrivateUsage]
+from cnes_infra.aws.settings import _PRODUCTION_LEASE_SECONDS
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import run_partition, tenant_partition
 from packages.cnes_infra.tests.aws.mode_canary_native import (
@@ -43,7 +44,7 @@ from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
-TENANT = "prod-canary-" + "c" * 32
+TENANT = TenantId("prod-canary-" + "c" * 32)
 RUN = "unit-aaaaaaaaaaaaaaaa"
 OWNER = "a" * 64
 LOCATOR = {"tenant_id": TENANT, "run_ids": [RUN], "owner_sha256": OWNER,

@@ -3,17 +3,19 @@
 from contextvars import ContextVar
 from typing import cast
 
-tenant_id_ctx: ContextVar[str] = ContextVar("tenant_id")
+from cnes_domain.types import TenantId
+
+tenant_id_ctx: ContextVar[TenantId] = ContextVar("tenant_id")
 
 
-def get_tenant_id() -> str:
+def get_tenant_id() -> TenantId:
     try:
         return tenant_id_ctx.get()
     except LookupError as err:
         raise RuntimeError("tenant_id not set in context") from err
 
 
-def set_tenant_id(tid: str) -> None:
+def set_tenant_id(tid: TenantId) -> None:
     tenant_id_ctx.set(tid)
 
 

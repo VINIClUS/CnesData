@@ -51,6 +51,7 @@ from cnes_domain.billing.models import (
     ReadConsistency,
     RunAuthorization,
 )
+from cnes_domain.types import TenantId
 
 ClockPort = Callable[[], datetime]
 
@@ -74,10 +75,10 @@ class BillingCatalogPort(Protocol):
     def get_account_by_customer(self, stripe_customer_id: str) -> BillingAccount | None: ...
     def list_stripe_accounts(self, limit: int, cursor: str | None) -> BillingAccountPage: ...
     def get_tenant_link(
-        self, billing_account_id: str, tenant_id: str, consistency: ReadConsistency,
+        self, billing_account_id: str, tenant_id: TenantId, consistency: ReadConsistency,
     ) -> BillingAccountTenantLink | None: ...
     def get_tenant_account(
-        self, tenant_id: str, consistency: ReadConsistency,
+        self, tenant_id: TenantId, consistency: ReadConsistency,
     ) -> BillingAccountTenantLink | None: ...
     def attach_customer(self, command: AttachStripeCustomerCommand) -> BillingAccount: ...
     def transfer_owner(self, command: TransferOwnerCommand) -> BillingAccount: ...

@@ -22,6 +22,7 @@ from cnes_domain.billing.models import (
 from cnes_domain.billing.policy import EntitlementPolicy, require_allowed
 from cnes_domain.control_plane.entities import Membership, Tenant
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId, parse_tenant_id
 from cnes_infra.control_plane.billed_tenant import (
     TENANT_SCOPE,
     billed_tenant_digest,
@@ -174,7 +175,7 @@ class DynamoBilledTenantMixin:
             return live
         return None
 
-    def _raise_if_memberships(self, tenant_id: str) -> None:
+    def _raise_if_memberships(self, tenant_id: TenantId) -> None:
         from botocore.exceptions import BotoCoreError, ClientError
 
         from cnes_infra.billing.dynamodb_items import UNAVAILABLE_CODE
@@ -196,10 +197,14 @@ class DynamoBilledTenantMixin:
             raise BillingTenantConflict(f"tenant_id={tenant_id}")
 
     def _replayed_tenant(self, record: IdempotencyRecord) -> Tenant:
-        from cnes_infra.billing.dynamodb_items import get_item
+        from cnes_infra.billing.dynamodb_items import IDEMPOTENCY_ENTITY, corrupt_item, get_item
         from cnes_infra.billing.keys import tenant_entity_key
 
-        key = tenant_entity_key(record.resource_id)
+        try:
+            tenant_id = parse_tenant_id(record.resource_id)
+        except ValueError as error:
+            raise corrupt_item(IDEMPOTENCY_ENTITY) from error
+        key = tenant_entity_key(tenant_id)
         item = get_item(self._client, self._table_name, key, True)
         if item is None:
             raise RetryableBillingError("billing_idempotency_incomplete")

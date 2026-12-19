@@ -13,11 +13,14 @@ from central_api.services.billing_gates import (
 from cnes_domain.billing.errors import BillingDependencyError
 from cnes_domain.billing.models import BillingAccountTenantLink, ReadConsistency
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 9, 1, tzinfo=UTC)
 
 
-def _link(account: str = "ba_01", tenant: str = "tenant-a") -> BillingAccountTenantLink:
+def _link(
+    account: str = "ba_01", tenant: TenantId = TenantId("tenant-a")
+) -> BillingAccountTenantLink:
     return BillingAccountTenantLink(account, tenant, "user-1", "account_created", NOW)
 
 
@@ -27,7 +30,7 @@ class FakeCatalog:
         self.calls: list[tuple[str, ReadConsistency]] = []
 
     def get_tenant_account(
-        self, tenant_id: str, consistency: ReadConsistency,
+        self, tenant_id: TenantId, consistency: ReadConsistency,
     ) -> BillingAccountTenantLink | None:
         self.calls.append((tenant_id, consistency))
         return self.link
@@ -37,7 +40,7 @@ def test_disabled_usa_conta_local_sem_ler_catalogo() -> None:
     catalog = FakeCatalog(_link())
     resolver = TenantAccountResolver(BillingMode.DISABLED, catalog)
 
-    assert resolver.resolve("tenant-a") == "local-tenant-a"
+    assert resolver.resolve(TenantId("tenant-a")) == "local-tenant-a"
     assert catalog.calls == []
 
 
@@ -45,7 +48,7 @@ def test_stripe_le_link_reverso_com_leitura_forte() -> None:
     catalog = FakeCatalog(_link())
     resolver = TenantAccountResolver(BillingMode.STRIPE, catalog)
 
-    assert resolver.resolve("tenant-a") == "ba_01"
+    assert resolver.resolve(TenantId("tenant-a")) == "ba_01"
     assert catalog.calls == [("tenant-a", ReadConsistency.STRONG)]
 
 
@@ -53,21 +56,23 @@ def test_stripe_sem_link_falha_fechado() -> None:
     resolver = TenantAccountResolver(BillingMode.STRIPE, FakeCatalog(None))
 
     with pytest.raises(BillingAccountMissing, match="billing_account_missing"):
-        resolver.resolve("tenant-a")
+        resolver.resolve(TenantId("tenant-a"))
 
 
 def test_stripe_com_link_de_outro_tenant_falha_fechado() -> None:
-    resolver = TenantAccountResolver(BillingMode.STRIPE, FakeCatalog(_link(tenant="tenant-b")))
+    resolver = TenantAccountResolver(
+        BillingMode.STRIPE, FakeCatalog(_link(tenant=TenantId("tenant-b")))
+    )
 
     with pytest.raises(BillingAccountMissing):
-        resolver.resolve("tenant-a")
+        resolver.resolve(TenantId("tenant-a"))
 
 
 def test_stripe_sem_catalogo_falha_fechado() -> None:
     resolver = TenantAccountResolver(BillingMode.STRIPE)
 
     with pytest.raises(BillingAccountMissing):
-        resolver.resolve("tenant-a")
+        resolver.resolve(TenantId("tenant-a"))
 
 
 def test_erro_de_storage_propaga() -> None:
@@ -76,7 +81,7 @@ def test_erro_de_storage_propaga() -> None:
     resolver = TenantAccountResolver(BillingMode.STRIPE, catalog)
 
     with pytest.raises(BillingDependencyError):
-        resolver.resolve("tenant-a")
+        resolver.resolve(TenantId("tenant-a"))
 
 
 def test_bundle_expoe_modo_gate_capacidade_e_contas() -> None:

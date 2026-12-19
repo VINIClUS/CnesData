@@ -14,6 +14,7 @@ from cnes_domain.orchestration.mode_canary import (
     ModeCanaryRecord,
     SyntheticEffectTicket,
 )
+from cnes_domain.types import TenantId
 
 H = "a" * 64
 G = "b" * 64
@@ -275,7 +276,7 @@ def _locator() -> dict[str, Any]:
 def test_locator_de_binding_valido_vira_binding_imutavel() -> None:
     binding = ModeCanaryBinding.from_locator(json.dumps(_locator()))
 
-    assert binding.permits(f"prod-canary-{CANARY_ID}", "unit-aaaaaaaaaaaaaaaa")
+    assert binding.permits(TenantId(f"prod-canary-{CANARY_ID}"), "unit-aaaaaaaaaaaaaaaa")
 
 
 @pytest.mark.parametrize(

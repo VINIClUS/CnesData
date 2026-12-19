@@ -26,6 +26,7 @@ from cnes_domain.orchestration.mode_canary import (
     ModeCanaryRecord,
     SyntheticContextRequired,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary import ModeCanaryContext, require_seeded_control
 from cnes_infra.aws.mode_canary_dispatch import (
     DispatchStep,
@@ -57,7 +58,7 @@ from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-_TENANT = f"prod-canary-{CANARY_ID}"
+_TENANT = TenantId(f"prod-canary-{CANARY_ID}")
 _PK = tenant_partition(_TENANT)
 _OWNER = "a" * 64
 _NOW = datetime(2026, 11, 12, 12, 10, tzinfo=UTC)
@@ -73,7 +74,7 @@ class _Dispatches:
     def __init__(self, dispatch: str, units: tuple[str, ...]) -> None:
         self._dispatch = SimpleNamespace(dispatch_id=dispatch, unit_ids=units)
 
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> Any:
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> Any:
         return self._dispatch
 
 

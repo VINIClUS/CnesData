@@ -348,7 +348,7 @@ def test_delete_do_security_group_tem_limite_e_deixa_o_recurso(seeded: FargateLa
 
 
 def test_delete_do_security_group_so_repete_dependency_violation(seeded: FargateLab) -> None:
-    seeded.aws._ec2_delete_security_group = (  # type: ignore[method-assign]
+    seeded.aws._ec2_delete_security_group = (
         lambda payload, who: denied("UnauthorizedOperation")
     )
     with pytest.raises(ServiceFailure):

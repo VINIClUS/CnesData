@@ -12,6 +12,7 @@ import botocore.session
 import pytest
 
 from cnes_domain.refresh_tokens import RefreshTokenContext
+from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
 from packages.cnes_infra.tests.auth.dynamodb_refresh_cas_support import (
     USE,
@@ -45,7 +46,7 @@ OBSERVATIONS: list[dict[str, Any]] = []
 OTHER_SUFFIX = "#AGENT#34343434343434342d343434342d343434342d383434342d343434343434343434343434"
 
 
-def context(now: datetime = USE, tenant: str = TENANT) -> RefreshTokenContext:
+def context(now: datetime = USE, tenant: TenantId = TENANT) -> RefreshTokenContext:
     return RefreshTokenContext(tenant, now)
 
 

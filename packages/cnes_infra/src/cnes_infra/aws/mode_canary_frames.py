@@ -14,6 +14,7 @@ from cnes_domain.orchestration.mode_canary import (
     ModeCanaryRecord,
     SyntheticContextRequired,
     SyntheticEffectTicket,
+    canary_tenant_id,
 )
 from cnes_infra.control_plane.dynamodb_keys import run_partition, tenant_partition
 
@@ -177,7 +178,7 @@ def record_item(record: ModeCanaryRecord, text: str) -> dict[str, Any]:
         raise refuse("record_invalid") from error
     if parsed != record:
         raise refuse("record_mismatch")
-    pk = tenant_partition(f"{TENANT_PREFIX}{record.canary_id}")
+    pk = tenant_partition(canary_tenant_id(record.canary_id))
     item = _item(pk, record_key(record.owner_sha256, record.phase), RECORD_ENTITY, text)
     return {name: {"S": value} for name, value in item.items()}
 

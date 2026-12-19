@@ -50,6 +50,7 @@ from cnes_domain.control_plane.environment_gate import (
     PermitHolder,
 )
 from cnes_domain.ports.processing import RunUnitMessage
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
 from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
 from packages.cnes_infra.tests.billing.billing_factories import make_snapshot
@@ -60,7 +61,7 @@ from packages.cnes_infra.tests.billing.quota_support import (
 )
 
 __all__ = ["_offline_aws"]
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _RUN = "fixture-cnes-run-v1"
 _FIXTURES = Path(__file__).parents[3] / "docs/fixtures/data-plane"
 _EXECUTION_PREFIX = "arn:aws:states:us-east-2:000000000000:execution:cnesdata-prod:"

@@ -23,6 +23,7 @@ from cnes_domain.control_plane.queries import (
     WaitingRunsForDependencyQuery,
 )
 from cnes_domain.ports.control_plane import ControlPlanePort, TypedRawQueryPort
+from cnes_domain.types import TenantId
 
 
 class _TypedQueries:
@@ -67,7 +68,7 @@ class _IncompleteQueries:
 
 
 def test_identidade_raw_aceita_componentes_canonicos() -> None:
-    identity = RawIdentity("354130", "CNES_LOCAL", "CNES_VINCULO", "2026-07")
+    identity = RawIdentity(TenantId("354130"), "CNES_LOCAL", "CNES_VINCULO", "2026-07")
 
     assert identity.tenant_id == "354130"
     assert identity.source_type == "CNES_LOCAL"
@@ -84,27 +85,29 @@ def test_identidade_raw_aceita_componentes_canonicos() -> None:
         ("354130", "CNES_LOCAL", "CNES_VINCULO", "2026-7"),
     ],
 )
-def test_identidade_raw_rejeita_componentes_invalidos(values: tuple[str, ...]) -> None:
+def test_identidade_raw_rejeita_componentes_invalidos(
+    values: tuple[TenantId, str, str, str],
+) -> None:
     with pytest.raises(ValueError):
         RawIdentity(*values)
 
 
 def test_identidade_raw_e_imutavel_e_sem_dicionario() -> None:
-    identity = RawIdentity("354130", "CNES_LOCAL", "CNES_VINCULO", "2026-07")
+    identity = RawIdentity(TenantId("354130"), "CNES_LOCAL", "CNES_VINCULO", "2026-07")
 
     with pytest.raises(FrozenInstanceError):
-        cast("Any", identity).tenant_id = "outro"
+        cast("Any", identity).tenant_id = TenantId("outro")
     with pytest.raises(TypeError):
         vars(identity)
 
 
 def test_consultas_raw_preservam_identidade_e_limites_padrao() -> None:
-    identity = RawIdentity("354130", "CNES_LOCAL", "CNES_VINCULO", "2026-07")
+    identity = RawIdentity(TenantId("354130"), "CNES_LOCAL", "CNES_VINCULO", "2026-07")
 
     latest = LatestSucceededJobQuery(identity, "agent-01")
     manifests = RawManifestChainQuery(identity)
     waiting = WaitingRunsForDependencyQuery(identity)
-    by_id = RawManifestByIdQuery("354130", "manifest-1")
+    by_id = RawManifestByIdQuery(TenantId("354130"), "manifest-1")
     agent_chain = AgentRawManifestChainQuery(identity, "agent-01")
     resync = RawResyncStateQuery(identity, "agent-01")
 
@@ -118,14 +121,14 @@ def test_consultas_raw_preservam_identidade_e_limites_padrao() -> None:
 
 
 def test_consulta_de_job_rejeita_agente_invalido() -> None:
-    identity = RawIdentity("354130", "CNES_LOCAL", "CNES_VINCULO", "2026-07")
+    identity = RawIdentity(TenantId("354130"), "CNES_LOCAL", "CNES_VINCULO", "2026-07")
 
     with pytest.raises(ValueError, match="invalid_key_component"):
         LatestSucceededJobQuery(identity, "agent#01")
 
 
 def test_consultas_de_lista_aceitam_limite_nao_positivo() -> None:
-    identity = RawIdentity("354130", "CNES_LOCAL", "CNES_VINCULO", "2026-07")
+    identity = RawIdentity(TenantId("354130"), "CNES_LOCAL", "CNES_VINCULO", "2026-07")
 
     assert RawManifestChainQuery(identity, limit=0).limit == 0
     assert WaitingRunsForDependencyQuery(identity, limit=-1).limit == -1
@@ -135,20 +138,20 @@ def test_consultas_de_lista_aceitam_limite_nao_positivo() -> None:
     "query",
     [
         LatestSucceededJobQuery(
-            RawIdentity("354130", "CNES_LOCAL", "CNES_VINCULO", "2026-07"),
+            RawIdentity(TenantId("354130"), "CNES_LOCAL", "CNES_VINCULO", "2026-07"),
             "agent-01",
         ),
         RawManifestChainQuery(
-            RawIdentity("354130", "CNES_LOCAL", "CNES_VINCULO", "2026-07")
+            RawIdentity(TenantId("354130"), "CNES_LOCAL", "CNES_VINCULO", "2026-07")
         ),
         WaitingRunsForDependencyQuery(
-            RawIdentity("354130", "CNES_LOCAL", "CNES_VINCULO", "2026-07")
+            RawIdentity(TenantId("354130"), "CNES_LOCAL", "CNES_VINCULO", "2026-07")
         ),
     ],
 )
 def test_consultas_raw_sao_imutaveis_e_sem_dicionario(query: Any) -> None:
     with pytest.raises(FrozenInstanceError):
-        query.identity = RawIdentity("outro", "CNES_LOCAL", "CNES_VINCULO", "2026-07")
+        query.identity = RawIdentity(TenantId("outro"), "CNES_LOCAL", "CNES_VINCULO", "2026-07")
     with pytest.raises(TypeError):
         vars(query)
 
@@ -181,15 +184,15 @@ def test_porta_tipadas_expoe_assinaturas_de_uma_consulta() -> None:
 
 def test_porta_da_fase_um_preserva_assinaturas_raw() -> None:
     assert str(signature(ControlPlanePort.latest_succeeded_job)) == (
-        "(self, tenant_id: 'str', agent_id: 'str', source_type: 'str', "
+        "(self, tenant_id: 'TenantId', agent_id: 'str', source_type: 'str', "
         "file_subtype: 'str', competencia: 'str') -> 'Job | None'"
     )
     assert str(signature(ControlPlanePort.list_raw_manifest_chain)) == (
-        "(self, tenant_id: 'str', source_type: 'str', file_subtype: 'str', "
+        "(self, tenant_id: 'TenantId', source_type: 'str', file_subtype: 'str', "
         "competencia: 'str', limit: 'int' = 31) -> 'tuple[ManifestRef, ...]'"
     )
     assert str(signature(ControlPlanePort.list_waiting_runs_for_dependency)) == (
-        "(self, tenant_id: 'str', source_type: 'str', file_subtype: 'str', "
+        "(self, tenant_id: 'TenantId', source_type: 'str', file_subtype: 'str', "
         "competencia: 'str', limit: 'int' = 100) -> 'tuple[Run, ...]'"
     )
 

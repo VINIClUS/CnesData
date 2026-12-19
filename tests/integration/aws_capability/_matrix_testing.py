@@ -41,7 +41,7 @@ def record(lab: ProbeLab) -> list[Call]:
         calls.append(Call(who, request, reply.ok, code, start, reply.data))
         return reply
 
-    lab.aws.dispatch = traced  # type: ignore[method-assign]
+    lab.aws.dispatch = traced
     return calls
 
 

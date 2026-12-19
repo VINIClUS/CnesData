@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from cnes_domain.billing.models import SubscriptionStatus
 from cnes_domain.control_plane.entities import Membership
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.billing.billing_factories import NOW
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, TENANT, seed_snapshot
 from tests.integration.billing._api_gates_stack import (
@@ -52,11 +53,13 @@ def _read(client: TestClient, dataset: str = "cnes"):
 
 def test_admin_de_tenant_nao_vinculado_nao_revoga(stack: ApiStack) -> None:
     stack.plane.put_membership(Membership(
-        tenant_id="tenant-b", user_id=MANAGER, role="gestor", created_at=NOW,
+        tenant_id=TenantId("tenant-b"), user_id=MANAGER, role="gestor", created_at=NOW,
     ))
     client = build_client(stack)
 
-    response = client.post(REVOKE_URL, json=BODY, headers=user_headers(MANAGER, "tenant-b"))
+    response = client.post(
+        REVOKE_URL, json=BODY, headers=user_headers(MANAGER, TenantId("tenant-b"))
+    )
 
     assert (response.status_code, response.json()["detail"]) == (403, "billing_owner_required")
     assert read_snapshot(stack).subscription_status is SubscriptionStatus.ACTIVE

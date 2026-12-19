@@ -35,10 +35,11 @@ from cnes_domain.control_plane.queries import (
     RawManifestChainQuery,
 )
 from cnes_domain.control_plane.transitions import transition_run
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.contracts.outbox_memory import MemoryOutbox
 
 _NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _HASH_A = "a" * 64
 _WAVE_A = "a" * 16
 _WAVE_B = "b" * 16
@@ -199,7 +200,7 @@ def _agent(agent_id, state=AgentState.ACTIVE, tenant_id=_TENANT) -> Agent:
     )
 
 
-def _job(job_id: str, agent_id: str = "agent-a", tenant_id: str = _TENANT) -> Job:
+def _job(job_id: str, agent_id: str = "agent-a", tenant_id: TenantId = _TENANT) -> Job:
     return Job(
         tenant_id=tenant_id, job_id=job_id, agent_id=agent_id, source_type="CNES",
         file_subtype="ST", competencia="2026-07", requested_snapshot_mode="FULL",
@@ -380,19 +381,19 @@ class _HarnessState(MemoryOutbox):
     def put_tenant(self, tenant: Any) -> None:
         self.tenants[tenant.tenant_id] = tenant
 
-    def get_tenant(self, tenant_id: str) -> Any | None:
+    def get_tenant(self, tenant_id: TenantId) -> Any | None:
         return self.tenants.get(tenant_id)
 
     def put_membership(self, membership: Any) -> None:
         self.memberships[(membership.tenant_id, membership.user_id)] = membership
 
-    def get_membership(self, tenant_id: str, user_id: str) -> Any | None:
+    def get_membership(self, tenant_id: TenantId, user_id: str) -> Any | None:
         return self.memberships.get((tenant_id, user_id))
 
     def put_agent(self, agent: Any) -> None:
         self.agents[(agent.tenant_id, agent.agent_id)] = agent
 
-    def get_agent(self, tenant_id: str, agent_id: str) -> Any | None:
+    def get_agent(self, tenant_id: TenantId, agent_id: str) -> Any | None:
         return self.agents.get((tenant_id, agent_id))
 
     def create_job(self, job: Any, event: Any) -> Any:
@@ -406,7 +407,7 @@ class _HarnessState(MemoryOutbox):
         self.outbox[event.event_id] = event
         return job
 
-    def get_job(self, tenant_id: str, job_id: str) -> Any | None:
+    def get_job(self, tenant_id: TenantId, job_id: str) -> Any | None:
         return self.jobs.get((tenant_id, job_id))
 
 
@@ -422,7 +423,7 @@ class _HarnessState(MemoryOutbox):
     def put_run(self, run: Any) -> None:
         self.runs[(run.tenant_id, run.run_id)] = run
 
-    def get_run(self, tenant_id: str, run_id: str) -> Any | None:
+    def get_run(self, tenant_id: TenantId, run_id: str) -> Any | None:
         return self.runs.get((tenant_id, run_id))
 
     def transition_run(self, command: Any, event: Any) -> Any:
@@ -436,28 +437,28 @@ class _HarnessState(MemoryOutbox):
         self.outbox[event.event_id] = event
         return updated
 
-    def list_run_units(self, tenant_id: str, run_id: str) -> tuple[Any, ...]:
+    def list_run_units(self, tenant_id: TenantId, run_id: str) -> tuple[Any, ...]:
         values = [unit for key, unit in self.units.items() if key[:2] == (tenant_id, run_id)]
         return tuple(sorted(values, key=lambda item: item.unit_id))
 
     def get_dataset_version(self, *args: str) -> Any | None:
         return self.versions.get(cast("tuple[str, str, str]", tuple(args)))
 
-    def get_dataset_pointer(self, tenant_id: str, dataset_name: str) -> Any | None:
+    def get_dataset_pointer(self, tenant_id: TenantId, dataset_name: str) -> Any | None:
         return self.pointers.get((tenant_id, dataset_name, "current"))
 
     def put_access_request(self, request: Any, event: Any) -> None:
         self.access_requests[(request.tenant_id, request.request_id)] = request
         self.outbox[event.event_id] = event
 
-    def get_access_request(self, tenant_id: str, request_id: str) -> Any | None:
+    def get_access_request(self, tenant_id: TenantId, request_id: str) -> Any | None:
         return self.access_requests.get((tenant_id, request_id))
 
     def decide_access_request(self, request: Any, event: Any) -> Any:
         self.put_access_request(request, event)
         return request
 
-    def get_active_run_dispatch(self, tenant_id: str, run_id: str) -> Any | None:
+    def get_active_run_dispatch(self, tenant_id: TenantId, run_id: str) -> Any | None:
         dispatch = self.dispatches.get((tenant_id, run_id))
         active = dispatch and dispatch.state.value != "TERMINAL"
         return dispatch if active and cast("Any", dispatch).lease_until > self.clock.now() else None

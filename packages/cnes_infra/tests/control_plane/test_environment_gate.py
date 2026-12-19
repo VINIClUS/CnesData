@@ -30,6 +30,7 @@ from cnes_domain.control_plane.environment_gate import (
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.ports.environment_gate import EnvironmentGatePort
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_environment_gate import (
     OUTBOX_CURSOR_KEY,
@@ -45,8 +46,8 @@ LATER = NOW + timedelta(minutes=30)
 ENV = "prod"
 PROMOTION = "release-2026-10-11"
 OTHER_PROMOTION = "release-2026-10-12"
-HOLDER = PermitHolder("354130", "run-01", "0123456789abcdef")
-OTHER = PermitHolder("354130", "run-02", "fedcba9876543210")
+HOLDER = PermitHolder(TenantId("354130"), "run-01", "0123456789abcdef")
+OTHER = PermitHolder(TenantId("354130"), "run-02", "fedcba9876543210")
 _GATE_OPERATIONS = {"get_item", "update_item", "transact_write_items"}
 type _Gate = tuple[DynamoDBControlPlane, "ScriptedClient"]
 
@@ -141,9 +142,7 @@ def test_adapter_implementa_a_porta_do_gate(gate: _Gate) -> None:
 def test_ambiente_sem_itens_e_fence_aberto_sem_permit(gate: _Gate) -> None:
     adapter, client = gate
 
-    assert adapter.observe_environment_gate(ENV) == EnvironmentGateState(
-        ENV, open_fence(ENV), None,
-    )
+    assert adapter.observe_environment_gate(ENV) == EnvironmentGateState(ENV, open_fence(ENV), None)
     assert client.operations() == ["get_item", "get_item"]
     assert [request["Key"] for request in client.requests("get_item")] == [
         item_key(*fence_key(ENV)), item_key(*semaphore_key(ENV)),

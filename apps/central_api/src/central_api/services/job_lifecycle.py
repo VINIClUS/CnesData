@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     )
     from cnes_domain.control_plane.entities import Job, JsonValue
     from cnes_domain.ports.control_plane import ControlPlanePort
+    from cnes_domain.types import TenantId
 
 DEFAULT_MAX_ATTEMPTS = 5
 _ERROR_CODE = re.compile(r"^[A-Z0-9_]{1,64}$")
@@ -102,7 +103,7 @@ class JobLifecycle:
         event = self._event(command, "job.cancel_requested", _cancel_payload(command))
         return self._control_plane.cancel_job(command, event)
 
-    def _require_active_agent(self, tenant_id: str, agent_id: str) -> None:
+    def _require_active_agent(self, tenant_id: TenantId, agent_id: str) -> None:
         agent = self._control_plane.get_agent(tenant_id, agent_id)
         if agent is not None and agent.state is AgentState.REVOKED:
             raise Conflict(ErrorCode.AGENT_REVOKED)
@@ -169,7 +170,9 @@ def _cancel_payload(command: CancelJob) -> dict[str, JsonValue]:
     return {"requested_by": command.requested_by}
 
 
-def _event_id(event_type: str, tenant_id: str, job_id: str, payload: dict[str, JsonValue]) -> str:
+def _event_id(
+    event_type: str, tenant_id: TenantId, job_id: str, payload: dict[str, JsonValue]
+) -> str:
     fields = sorted(f"{key}={value}" for key, value in payload.items())
     identity = "\x1f".join((event_type, tenant_id, job_id, *fields))
     return sha256(identity.encode()).hexdigest()

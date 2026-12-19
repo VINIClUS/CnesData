@@ -181,7 +181,7 @@ def test_falha_de_transporte_nao_vira_observacao(tmp_path: Path) -> None:
     def local_failure(payload: dict, who: str) -> Reply:
         return Reply(False, {}, ApiError("operation_failed", {}, "local"))
 
-    lab.aws._dynamodb_scan = local_failure  # type: ignore[method-assign]
+    lab.aws._dynamodb_scan = local_failure
     with pytest.raises(ServiceFailure) as error:
         run(lab)
     assert error.value.args == ("probe=throughput_call_failed",)
@@ -237,7 +237,7 @@ def test_tabela_ainda_inexistente_na_espera_e_tentada_de_novo(tmp_path: Path) ->
             lab.aws.tables[NAME] = table
         return original(payload, who)
 
-    lab.aws._dynamodb_describe_table = appearing  # type: ignore[method-assign]
+    lab.aws._dynamodb_describe_table = appearing
     assert run(lab)["tx_code"] == "ok"
     assert operations(lab)[:3] == ["describe-table"] * 3
 
@@ -256,7 +256,7 @@ def lagging_gsi(lab: ProbeLab, polls: int) -> None:
         rows = [*indexes[:-1], {**indexes[-1], "IndexStatus": "UPDATING"}]
         return Reply(True, {"Table": {**table, "GlobalSecondaryIndexes": rows}}, None)
 
-    lab.aws._dynamodb_describe_table = lagging  # type: ignore[method-assign]
+    lab.aws._dynamodb_describe_table = lagging
 
 
 def test_gsi_ainda_nao_active_com_tabela_active_adia_a_carga(tmp_path: Path) -> None:

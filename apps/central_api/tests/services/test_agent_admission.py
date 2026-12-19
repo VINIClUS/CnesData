@@ -27,6 +27,7 @@ from cnes_domain.control_plane.enums import AgentState
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.edge_registration import EdgeAgentCreation, EntitlementFence
 
 if TYPE_CHECKING:
@@ -41,7 +42,7 @@ ACCOUNT = "acct-1"
 
 def identity(agent_id: str = "agent-1", fingerprint: str = FINGERPRINT) -> EdgeIdentity:
     return EdgeIdentity(
-        tenant_id="354130", agent_id=agent_id, certificate_fingerprint=fingerprint,
+        tenant_id=TenantId("354130"), agent_id=agent_id, certificate_fingerprint=fingerprint,
     )
 
 
@@ -69,7 +70,7 @@ class Registry:
         self.commands: list = []
         self.lock = Lock()
 
-    def get_agent(self, tenant_id: str, agent_id: str) -> Agent | None:
+    def get_agent(self, tenant_id: TenantId, agent_id: str) -> Agent | None:
         self.calls.append("get_agent")
         if self.hidden_reads > 0:
             self.hidden_reads -= 1
@@ -186,7 +187,7 @@ class Rig:
 
 
 class Resolver:
-    def resolve(self, tenant_id: str) -> str:
+    def resolve(self, tenant_id: TenantId) -> str:
         return ACCOUNT
 
 

@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from cnes_domain.billing.models import EntitlementDecision
     from cnes_domain.control_plane.entities import DatasetVersion
     from cnes_domain.ports.serving import ServingAccessPort, ServingGrant, ServingRequest
+    from cnes_domain.types import TenantId
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +38,7 @@ SERVING_DENIED_EVENT = "serving.denied"
 
 class DatasetVersionReader(Protocol):
     def get_dataset_version(
-        self, tenant_id: str, dataset_name: str, version_id: str
+        self, tenant_id: TenantId, dataset_name: str, version_id: str
     ) -> DatasetVersion | None: ...
 
 

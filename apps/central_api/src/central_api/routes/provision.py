@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Final
+from typing import TYPE_CHECKING, Final
 from uuid import UUID
 
 from cryptography import x509
@@ -29,6 +29,9 @@ from cnes_domain.tenant import set_tenant_id
 from cnes_infra.auth import CertProvisionResponse
 from cnes_infra.auth.errors import OAuthError
 
+if TYPE_CHECKING:
+    from cnes_domain.types import TenantId
+
 router = APIRouter(tags=["provision"])
 
 # Rotation never reissues the refresh token, so it must outlive every rotated certificate.
@@ -53,7 +56,9 @@ def _extract_bearer(request: Request) -> str:
     return header[7:].strip()
 
 
-def _certificate_record(leaf: x509.Certificate, agent_id: str, tenant_id: str) -> CertificateRecord:
+def _certificate_record(
+    leaf: x509.Certificate, agent_id: str, tenant_id: TenantId
+) -> CertificateRecord:
     subject_cn = leaf.subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value
     return CertificateRecord(
         tenant_id=tenant_id,
@@ -67,7 +72,7 @@ def _certificate_record(leaf: x509.Certificate, agent_id: str, tenant_id: str) -
 
 
 def issue_recorded_certificate(
-    request: Request, csr_pem: str, agent_id: str, tenant_id: str,
+    request: Request, csr_pem: str, agent_id: str, tenant_id: TenantId,
 ) -> IssuedCertificate:
     """Returns: certificado assinado e gravado no registro do perfil.
     Raises: OAuthError 400 (CSR inválido) ou 503 (CA ou registro indisponível).

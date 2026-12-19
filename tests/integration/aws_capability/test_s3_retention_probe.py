@@ -238,7 +238,7 @@ def test_head_negado_com_403_ate_propagar_completa_o_ciclo(tmp_path: Path) -> No
             heads.append("ok" if reply.error is None else reply.error.code)
         return reply
 
-    lab.aws._s3api_head_object = recording  # type: ignore[method-assign]
+    lab.aws._s3api_head_object = recording
     observed = run(lab)
     assert heads[:-1]
     assert set(heads[:-1]) == {"403"}

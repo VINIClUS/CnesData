@@ -9,12 +9,14 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
+from cnes_domain.types import TenantId
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from fastapi.testclient import TestClient
 
-TENANT = "354130"
+TENANT = TenantId("354130")
 PROXY_PEER = ("172.20.0.2", 50000)
 UNTRUSTED_PEER = ("203.0.113.7", 50000)
 DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"

@@ -25,6 +25,7 @@ from cnes_domain.control_plane.entities import Run, RunDependency, RunDispatch
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.ports.processing import ExecutionPermit, StartRunExecution
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)
 WAVE = "0123456789abcdef"
@@ -45,16 +46,16 @@ class FakeControlPlane:
         self.bind_error = bind_error
         self.bound: list[RunExecutionBindingCommand] = []
 
-    def get_active_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_active_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         return self.dispatch if self.run.state is RunState.PROCESSING else None
 
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         return self.dispatch
 
-    def get_run(self, tenant_id: str, run_id: str) -> Run | None:
+    def get_run(self, tenant_id: TenantId, run_id: str) -> Run | None:
         return self.run
 
-    def get_run_billing_state(self, tenant_id: str, run_id: str) -> RunBillingState | None:
+    def get_run_billing_state(self, tenant_id: TenantId, run_id: str) -> RunBillingState | None:
         return self.state
 
     def bind_run_execution(self, command: RunExecutionBindingCommand) -> RunBillingState:
@@ -67,7 +68,7 @@ class FakeControlPlane:
 
 def _run() -> Run:
     return Run(
-        tenant_id="tenant-1",
+        tenant_id=TenantId("tenant-1"),
         run_id="run-1",
         competencia="2026-09",
         dataset_name="cnes",
@@ -189,12 +190,12 @@ def test_porta_de_vinculacao_reconhece_fake_com_tres_metodos() -> None:
 
 
 def test_conta_local_usa_prefixo_e_tenant() -> None:
-    assert local_billing_account_id("tenant-1") == "local-tenant-1"
+    assert local_billing_account_id(TenantId("tenant-1")) == "local-tenant-1"
 
 
 def test_conta_local_rejeita_tenant_em_branco() -> None:
     with pytest.raises(ValueError, match="blank_value"):
-        local_billing_account_id(" ")
+        local_billing_account_id(TenantId(" "))
 
 
 def test_politica_desabilitada_sem_companion_devolve_permit_local() -> None:
@@ -380,7 +381,7 @@ def test_vincula_execucao_uma_vez_com_comando_exato() -> None:
 
     assert fake.bound == [
         RunExecutionBindingCommand(
-            tenant_id="tenant-1",
+            tenant_id=TenantId("tenant-1"),
             run_id="run-1",
             wave_id=WAVE,
             dispatch_id=DISPATCH,

@@ -11,11 +11,12 @@ from cnes_domain.processing.row_mapper import (
     mapear_vinculos,
 )
 from cnes_domain.tenant import set_tenant_id
+from cnes_domain.types import TenantId
 
 
 @pytest.fixture(autouse=True)
 def _tenant():
-    set_tenant_id("355030")
+    set_tenant_id(TenantId("355030"))
 
 
 @pytest.fixture

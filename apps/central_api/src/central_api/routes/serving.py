@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from central_api.serving.aws_signed import S3SignedServingAccess
+    from cnes_domain.types import TenantId
 
 router = APIRouter(prefix="/api/v1/dashboard/serving", tags=["dashboard-serving"])
 
@@ -40,7 +41,7 @@ _NO_STORE = "private, no-store"
 
 @dataclass(frozen=True, slots=True)
 class ServingPrincipal:
-    tenant_id: str
+    tenant_id: TenantId
     user_id: str
 
 

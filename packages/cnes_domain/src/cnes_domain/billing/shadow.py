@@ -28,6 +28,7 @@ from cnes_domain.billing.ports import (
     EntitlementProjectionPort,
 )
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
 logger = logging.getLogger(__name__)
 
@@ -48,13 +49,13 @@ RetentionAnchor = Callable[[], datetime | None]
 
 class TenantAccountReader(Protocol):
     def get_tenant_account(
-        self, tenant_id: str, consistency: ReadConsistency,
+        self, tenant_id: TenantId, consistency: ReadConsistency,
     ) -> BillingAccountTenantLink | None: ...
 
 
 class ShadowCatalogReader(TenantAccountReader, Protocol):
     def get_tenant_link(
-        self, billing_account_id: str, tenant_id: str, consistency: ReadConsistency,
+        self, billing_account_id: str, tenant_id: TenantId, consistency: ReadConsistency,
     ) -> BillingAccountTenantLink | None: ...
 
 
@@ -62,7 +63,7 @@ class CapacityCounterReader(Protocol):
     def get_capacity_count(self, billing_account_id: str, kind: CapacityKind) -> int | None: ...
 
 
-def linked_billing_account(reader: TenantAccountReader, tenant_id: str) -> str | None:
+def linked_billing_account(reader: TenantAccountReader, tenant_id: TenantId) -> str | None:
     """Args: reader: Catálogo de links; tenant_id: Tenant autenticado.
     Returns: Conta do link reverso lido com consistência forte; None se ausente ou divergente.
     """
@@ -73,7 +74,7 @@ def linked_billing_account(reader: TenantAccountReader, tenant_id: str) -> str |
 
 
 def shadow_bucket_id(
-    tenant_id: str, action: EntitlementAction, reason: str, at: datetime,
+    tenant_id: TenantId, action: EntitlementAction, reason: str, at: datetime,
 ) -> str:
     """Returns: Id estável de 32 hex por tenant, ação, motivo e hora UTC."""
     parts = [tenant_id, action.value, reason, at.strftime(_HOUR_BUCKET)]
@@ -84,7 +85,7 @@ def shadow_bucket_id(
 @dataclass(frozen=True, slots=True)
 class ShadowObservation:
     action: EntitlementAction
-    tenant_id: str
+    tenant_id: TenantId
     billing_account_id: str | None = None
     retention_anchor: RetentionAnchor | None = None
 

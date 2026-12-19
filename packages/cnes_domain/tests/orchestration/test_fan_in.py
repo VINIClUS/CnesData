@@ -8,9 +8,10 @@ from cnes_domain.control_plane.entities import Run, RunDependency
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
 from cnes_domain.orchestration.fan_in import decide_fan_in
 from cnes_domain.orchestration.planner import PlanRequest, RawManifestRef, RunPlan, plan_run
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
-TENANT = "354130"
+TENANT = TenantId("354130")
 RUN_ID = "run-1"
 DEPENDENCIES = (
     RunDependency(source_type="SRC_A", file_subtype="SUB_1", required=True),

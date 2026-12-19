@@ -12,6 +12,7 @@ from cnes_domain.orchestration.mode_canary import (
     ModeCanaryBinding,
     ModeCanaryGrant,
     SyntheticContextRequired,
+    canary_tenant_id,
     is_canonical_mode_canary_tenant,
     is_mode_canary_namespace,
     require_context,
@@ -23,6 +24,7 @@ from cnes_domain.ports.environment_gate import (
     ExecutionPresence,
     UnitAdmission,
 )
+from cnes_domain.types import TenantId, parse_tenant_id
 from packages.cnes_domain.tests.orchestration.test_dispatch_admission import (
     ENV,
     GRACE,
@@ -36,7 +38,7 @@ from packages.cnes_domain.tests.orchestration.test_dispatch_admission import (
 )
 
 CANARY_ID = "0123456789abcdef0123456789abcdef"
-TENANT = f"prod-canary-{CANARY_ID}"
+TENANT = TenantId(f"prod-canary-{CANARY_ID}")
 OWNER = "a" * 64
 RECORD = "b" * 64
 
@@ -72,6 +74,13 @@ def test_somente_forma_canonica_e_elegivel_ao_contexto() -> None:
         assert not is_canonical_mode_canary_tenant(tenant)
 
 
+def test_tenant_do_canary_e_a_forma_canonica_e_um_componente_de_chave() -> None:
+    assert canary_tenant_id(CANARY_ID) == TENANT == parse_tenant_id(TENANT)
+    for canary_id in (CANARY_ID.upper(), CANARY_ID[:-1], f"{CANARY_ID}0", "a/b", ""):
+        with pytest.raises(ValueError, match="reason=canary_id_invalid field=canary_id"):
+            canary_tenant_id(canary_id)
+
+
 def test_synthetic_context_required_e_value_error() -> None:
     assert issubclass(SyntheticContextRequired, ValueError)
 
@@ -81,7 +90,7 @@ def test_binding_valido_autoriza_apenas_tenant_e_runs_declarados() -> None:
     assert binding.permits(TENANT, "unit-aaaaaaaaaaaaaaaa")
     assert binding.permits(TENANT, "unit-bbbbbbbbbbbbbbbb")
     assert not binding.permits(TENANT, "unit-cccccccccccccccc")
-    assert not binding.permits("prod-canary-" + "f" * 32, "unit-aaaaaaaaaaaaaaaa")
+    assert not binding.permits(TenantId("prod-canary-" + "f" * 32), "unit-aaaaaaaaaaaaaaaa")
 
 
 @pytest.mark.parametrize(
@@ -116,15 +125,15 @@ def test_binding_aceita_contexto_readiness() -> None:
 
 
 def test_require_normal_tenant_recusa_somente_o_namespace_reservado() -> None:
-    require_normal_tenant("354130")
+    require_normal_tenant(TenantId("354130"))
     with pytest.raises(SyntheticContextRequired, match="field=tenant_id"):
-        require_normal_tenant(TENANT.upper())
+        require_normal_tenant(TenantId(TENANT.upper()))
 
 
 def test_require_context_exige_binding_que_permita_o_run_sintetico() -> None:
     binding = _binding()
-    require_context(None, "354130", "run-a")
-    require_context(binding, "354130", "run-a")
+    require_context(None, TenantId("354130"), "run-a")
+    require_context(binding, TenantId("354130"), "run-a")
     require_context(binding, TENANT, "unit-aaaaaaaaaaaaaaaa")
     for installed, run_id in ((None, "unit-aaaaaaaaaaaaaaaa"), (binding, "unit-x")):
         with pytest.raises(SyntheticContextRequired, match="field=tenant_id"):
@@ -132,7 +141,9 @@ def test_require_context_exige_binding_que_permita_o_run_sintetico() -> None:
 
 
 SYNTHETIC = PermitHolder(
-    "prod-canary-0123456789abcdef0123456789abcdef", "unit-aaaaaaaaaaaaaaaa", "0123456789abcdef"
+    TenantId("prod-canary-0123456789abcdef0123456789abcdef"),
+    "unit-aaaaaaaaaaaaaaaa",
+    "0123456789abcdef",
 )
 
 

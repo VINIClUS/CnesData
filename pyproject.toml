@@ -65,6 +65,7 @@ extraPaths = [
     "apps/data_processor/src",
 ]
 reportMissingModuleSource = "none"
+reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.pytest.ini_options]
 markers = [

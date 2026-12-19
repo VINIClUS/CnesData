@@ -17,6 +17,7 @@ from cnes_domain.ports.processing import (
     ExecutionPolicyConfig,
     ProcessorExecutorPort,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.executor.step_functions import ProcessorExecutionUnavailable
 from cnes_infra.observability import JsonLogFormatter
 from data_processor.orchestration.coordinator import (
@@ -43,7 +44,7 @@ EVENTS = (
 
 def _run(run_id: str, state: RunState = RunState.PROCESSING) -> Run:
     return Run(
-        tenant_id="354130", run_id=run_id, competencia="2026-08", dataset_name="cnes",
+        tenant_id=TenantId("354130"), run_id=run_id, competencia="2026-08", dataset_name="cnes",
         state=state,
         dependencies=(
             RunDependency(source_type="CNES_LOCAL", file_subtype="CNES_VINCULO", required=True),
@@ -54,7 +55,7 @@ def _run(run_id: str, state: RunState = RunState.PROCESSING) -> Run:
 
 def _dispatch(state: DispatchState, lease_until: datetime) -> RunDispatch:
     return RunDispatch(
-        tenant_id="354130", run_id="r1", wave_id="1111111111111111",
+        tenant_id=TenantId("354130"), run_id="r1", wave_id="1111111111111111",
         dispatch_id="2222222222222222", generation=1, unit_ids=("unit-01",), state=state,
         lease_until=lease_until, execution_ref=EXECUTION_ARN,
     )
@@ -165,7 +166,7 @@ def _recovery_com_run_falho() -> tuple[ProcessorRecovery, Mock]:
     control_plane.list_recoverable_runs.return_value = (_run("r1"), _run("r2"))
     published = _run("r2", RunState.PUBLISHED)
 
-    def get_run(tenant_id: str, run_id: str) -> Run:
+    def get_run(tenant_id: TenantId, run_id: str) -> Run:
         if run_id == "r1":
             raise ConnectionError("control_plane=unavailable")
         return published

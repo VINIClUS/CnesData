@@ -36,6 +36,7 @@ from cnes_domain.billing.policy import EntitlementPolicy
 from cnes_domain.control_plane.entities import DatasetVersion
 from cnes_domain.ports.serving import ServingAccessPort, ServingGrant, ServingRequest
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.billing.cache import LocalEntitlementCache
 from cnes_infra.billing.disabled import DisabledQuotaReservations, disabled_snapshot
 
@@ -43,7 +44,7 @@ if TYPE_CHECKING:
     from cnes_domain.billing.ports import EntitlementProjectionPort
 
 NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)
-TENANT = "tenant-a"
+TENANT = TenantId("tenant-a")
 USER = "user-secret-1"
 ACCOUNT = "ba_secret_01"
 RUN_ID = "run-01"
@@ -82,7 +83,7 @@ class FakeVersions:
         self.version = version
         self.calls: list[tuple[str, str, str]] = []
 
-    def get_dataset_version(self, tenant_id: str, dataset_name: str, version_id: str):
+    def get_dataset_version(self, tenant_id: TenantId, dataset_name: str, version_id: str):
         self.calls.append((tenant_id, dataset_name, version_id))
         return self.version
 

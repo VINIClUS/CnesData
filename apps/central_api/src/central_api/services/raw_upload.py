@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.entities import Job
     from cnes_domain.ports.control_plane import ControlPlanePort
     from cnes_domain.ports.object_store import ObjectStat, ObjectStorePort
+    from cnes_domain.types import TenantId
 
 RAW_UPLOAD_MAX_BYTES = 1024**3
 RAW_UPLOAD_SPOOL_BYTES = 8 * 1024**2
@@ -69,7 +70,7 @@ class RawUploadConflict(RawUploadError):
 class RawUploadRequest:
     """Comando imutável do upload raw autenticado."""
 
-    tenant_id: str
+    tenant_id: TenantId
     agent_id: str
     job_id: str
     fencing_token: int

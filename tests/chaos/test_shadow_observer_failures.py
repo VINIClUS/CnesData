@@ -2,6 +2,8 @@
 
 import pytest
 
+from cnes_domain.types import TenantId
+
 pytest.importorskip("moto")
 
 import json
@@ -86,9 +88,9 @@ def stack(tmp_path: Path) -> Iterator[ApiStack]:
 
 def _statuses(stack: ApiStack) -> tuple[int, int, int]:
     client = build_client(stack)
-    agent = client.get(NEXT_JOB_URL, headers=edge_headers("agent-1", tenant="sem-link"))
+    agent = client.get(NEXT_JOB_URL, headers=edge_headers("agent-1", tenant=TenantId("sem-link")))
     serving = client.get(SERVING_URL.format(dataset="cnes"), headers=user_headers(VIEWER))
-    tenant = create_tenant(client, "novo-tenant")
+    tenant = create_tenant(client, TenantId("novo-tenant"))
     return agent.status_code, serving.status_code, tenant.status_code
 
 

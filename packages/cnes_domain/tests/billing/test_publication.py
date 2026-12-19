@@ -30,6 +30,7 @@ from cnes_domain.control_plane.commands import PublicationPermit
 from cnes_domain.control_plane.entities import Run, RunDependency
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)
 LATER = datetime(2026, 9, 30, 13, tzinfo=UTC)
@@ -72,7 +73,7 @@ def _bound_state(cancel: bool) -> RunBillingState:
 
 def _run() -> Run:
     return Run(
-        tenant_id="tenant-1",
+        tenant_id=TenantId("tenant-1"),
         run_id="run-1",
         competencia="2026-09",
         dataset_name="cnes",
@@ -120,7 +121,7 @@ class _FakeControlPlane:
         self.state = state
         self.calls: list[tuple[str, str]] = []
 
-    def get_run_billing_state(self, tenant_id: str, run_id: str) -> RunBillingState | None:
+    def get_run_billing_state(self, tenant_id: TenantId, run_id: str) -> RunBillingState | None:
         self.calls.append((tenant_id, run_id))
         return self.state
 
@@ -199,7 +200,7 @@ def test_emite_permit_do_companion_sem_chamar_gate_em_disabled():
 def test_emite_permit_com_guard_em_stripe():
     policy, control_plane, gate = _policy(_state(), STRIPE, _decision(version=4))
     permit = policy(_run())
-    assert gate.requests == [PublishGateRequest("acct-1", "tenant-1", "run-1", 3, 7)]
+    assert gate.requests == [PublishGateRequest("acct-1", TenantId("tenant-1"), "run-1", 3, 7)]
     assert len(control_plane.calls) == 1
     assert (permit.tenant_id, permit.run_id) == ("tenant-1", "run-1")
     assert (permit.policy_version, permit.fencing_token) == (4, 7)
@@ -235,7 +236,7 @@ def test_companion_ausente_respeita_o_modo():
 def test_rejeita_companion_divergente_cancelado_ou_velho():
     cases = [
         (_state(run_id="run-2"), "reason=run_billing_state_mismatch"),
-        (_state(tenant_id="tenant-2"), "reason=run_billing_state_mismatch"),
+        (_state(tenant_id=TenantId("tenant-2")), "reason=run_billing_state_mismatch"),
         (_state(cancel_requested=True), "reason=run_cancel_requested"),
         (_state(fencing_token=8), "reason=stale_fence"),
     ]

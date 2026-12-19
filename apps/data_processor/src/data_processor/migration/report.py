@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
     from cnes_contracts.manifests.outputs import OutputManifest
+    from cnes_domain.types import TenantId
     from data_processor.migration.equivalence import (
         DatasetSpec,
         DocumentSpec,
@@ -23,7 +24,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class SourceEquivalenceReport:
-    tenant_id: str
+    tenant_id: TenantId
     dataset: str
     source_types: tuple[str, ...]
     competencia: str
@@ -56,7 +57,7 @@ class Request:
 
 @dataclass(frozen=True, slots=True)
 class Stamp:
-    tenant_id: str
+    tenant_id: TenantId
     contract_sha256: str
     git_commit: str
 

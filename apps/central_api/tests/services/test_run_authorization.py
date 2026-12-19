@@ -14,13 +14,14 @@ from cnes_domain.billing.errors import EntitlementDenied
 from cnes_domain.billing.models import RunAuthorization
 from cnes_domain.control_plane.entities import Run, RunDependency
 from cnes_domain.control_plane.enums import RunState
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.billing.gate import EntitlementGate
 
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
 _ACCOUNT = "ba_01"
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _RUN_ID = "run-01"
 _LAUNCHING = (RunState.PLANNED, RunState.WAITING_INPUTS)
 _REPLAYED = (

@@ -13,6 +13,7 @@ from cnes_domain.control_plane.entities import Job, ManifestRef, RawManifestReco
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from central_api.services.raw_ingestion import _ControlPlane
@@ -33,7 +34,7 @@ def manifest(mode: SnapshotMode = SnapshotMode.FULL) -> RawManifest:
     return RawManifest(
         manifest_version=1,
         manifest_id=f"manifest-{snapshot_id}",
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         source_type=SourceType.CNES_LOCAL,
         file_subtype="CNES_VINCULO",
         competencia="2026-07",
@@ -55,7 +56,7 @@ def manifest(mode: SnapshotMode = SnapshotMode.FULL) -> RawManifest:
 
 def job(mode: SnapshotMode = SnapshotMode.FULL, state: JobState = JobState.LEASED) -> Job:
     return Job(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         job_id="job-1",
         agent_id="agent-1",
         source_type="CNES_LOCAL",
@@ -76,7 +77,7 @@ def job(mode: SnapshotMode = SnapshotMode.FULL, state: JobState = JobState.LEASE
 
 def record(raw: RawManifest) -> RawManifestRecord:
     return RawManifestRecord(
-        tenant_id=raw.tenant_id,
+        tenant_id=TenantId(raw.tenant_id),
         manifest_id=raw.manifest_id,
         manifest_key=raw.object_key.removesuffix("data.parquet") + "manifest.json",
         agent_id=raw.agent_id,
@@ -129,7 +130,7 @@ class ControlPlane:
         self.events = []
         self.completions = []
 
-    def get_job(self, tenant_id: str, job_id: str) -> Job | None:
+    def get_job(self, tenant_id: TenantId, job_id: str) -> Job | None:
         return self.job if (tenant_id, job_id) == (self.job.tenant_id, self.job.job_id) else None
 
     def query_raw_manifest_by_id(self, query):
@@ -155,8 +156,7 @@ class ControlPlane:
         self.records[command.manifest.manifest_id] = command.manifest
         self.job = self.job.model_copy(update={
             "state": JobState.SUCCEEDED,
-            "lease_owner": None,
-            "lease_until": None,
+            "lease_owner": None, "lease_until": None,
             "result_manifest_id": command.manifest.manifest_id,
             "result_manifest_key": command.manifest.manifest_key,
         })
@@ -455,7 +455,7 @@ def test_marcador_existente_tem_precedencia_sem_consultar_cadeia() -> None:
     raw = manifest(SnapshotMode.DELTA)
     control = ControlPlane(job(SnapshotMode.DELTA))
     control.marker = RawResyncState(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         agent_id="agent-1",
         source_type="CNES_LOCAL",
         file_subtype="CNES_VINCULO",

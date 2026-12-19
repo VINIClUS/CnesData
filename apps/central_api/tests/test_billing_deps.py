@@ -16,13 +16,14 @@ from central_api.services.billing_gates import ApiBillingGates, TenantAccountRes
 from cnes_domain.billing.commands import GateRequest
 from cnes_domain.billing.revocation import ImmediateRevocationService
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.billing import BillingStorage
 from cnes_infra.billing.metrics import CloudWatchBillingMetrics, DiscardBillingMetrics
 
 if TYPE_CHECKING:
     from central_api.composition import RuntimeComponents
 
-TENANT = "354130"
+TENANT = TenantId("354130")
 AGENT = "agent-1"
 FINGERPRINT = "a" * 64
 NEXT_JOB = "/api/v1/edge/jobs/next"

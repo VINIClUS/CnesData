@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from slowapi.errors import RateLimitExceeded
 
 from central_api.ratelimit import rate_limit_handler
+from cnes_domain.types import TenantId
 
 
 def _make_app():
@@ -90,7 +91,7 @@ class TestTenantHeader:
         def probe() -> dict:
             return {"tenant": tenant_id_ctx.get(None)}
 
-        token = tenant_id_ctx.set("000000")
+        token = tenant_id_ctx.set(TenantId("000000"))
         try:
             resp = TestClient(app).get(
                 "/__tenant_probe", headers={"X-Tenant-Id": "354130"},

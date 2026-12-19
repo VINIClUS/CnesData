@@ -14,6 +14,7 @@ from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_domain.control_plane.entities import ManifestRef, OutboxEvent, Run, RunDependency, RunUnit
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
 from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
+from cnes_domain.types import TenantId
 from data_processor.orchestration.attempt_store import attempt_object_key, unit_attempt_prefix
 from data_processor.orchestration.publisher import DatasetPublisher, PublishRequest
 from scripts.memory_object_store import InMemoryObjectStore
@@ -23,7 +24,7 @@ if TYPE_CHECKING:
 
 pytestmark = [pytest.mark.chaos]
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _COMPETENCIA = "2026-01"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
 

@@ -23,6 +23,7 @@ from cnes_domain.billing.shadow import ShadowObservation
 from cnes_domain.control_plane.entities import Run, RunDependency, RunDispatch
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.billing import (
     LOCAL_BILLING_SETTINGS,
     BillingConfigurationError,
@@ -290,7 +291,7 @@ class FakeControlPlane:
 
 def _run() -> Run:
     return Run(
-        tenant_id="tenant-1",
+        tenant_id=TenantId("tenant-1"),
         run_id="run-1",
         competencia="2026-09",
         dataset_name="cnes",
@@ -303,7 +304,7 @@ def _run() -> Run:
 
 def _dispatch() -> RunDispatch:
     return RunDispatch(
-        tenant_id="tenant-1",
+        tenant_id=TenantId("tenant-1"),
         run_id="run-1",
         wave_id="0123456789abcdef",
         dispatch_id="fedcba9876543210",

@@ -16,6 +16,7 @@ import pytest
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import ReconcileRequest
 from cnes_contracts.manifests.raw import SourceType
+from cnes_domain.types import TenantId
 from data_processor.pipeline.reconcile_cnes import _divergence_rows, _rows_by_key, reconcile_cnes
 
 if TYPE_CHECKING:
@@ -61,7 +62,7 @@ class _BlindStatStore(_FakeObjectStore):
         return None
 
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _COMPETENCIA = "2026-01"
 _RUN_ID = "run-1"
 _UNIT_ID = "unit-1"

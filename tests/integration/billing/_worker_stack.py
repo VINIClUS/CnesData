@@ -19,6 +19,7 @@ from cnes_domain.billing.revocation import (
     RevocationPhase,
     RevocationSettings,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
 from cnes_infra.billing.dynamodb_quota_items import (
@@ -103,8 +104,8 @@ class Interrupted:
 def seed_catalog(env: RevEnv) -> DynamoBillingCatalog:
     catalog = DynamoBillingCatalog(env.client, env.table, env.clock.now)
     catalog.publish_plan(make_plan())
-    put_tenant(env.client, "tenant-0")
-    catalog.create_account(make_create_command(ACCOUNT, "tenant-0", "create-0"))
+    put_tenant(env.client, TenantId("tenant-0"))
+    catalog.create_account(make_create_command(ACCOUNT, TenantId("tenant-0"), "create-0"))
     catalog.attach_customer(attach(ACCOUNT, "cus_1"))
     return catalog
 

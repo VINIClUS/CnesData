@@ -5,13 +5,14 @@ import pytest
 
 from central_api.services.raw_ingestion import _valid_chain
 from cnes_contracts import RawManifest, SnapshotMode, SourceType, manifest_sha256
+from cnes_domain.types import TenantId
 
 
 def _manifest(mode: SnapshotMode = SnapshotMode.FULL) -> RawManifest:
     delta = mode is SnapshotMode.DELTA
     snapshot_id = "delta-2" if delta else "base"
     return RawManifest(
-        manifest_version=1, manifest_id=f"manifest-{snapshot_id}", tenant_id="354130",
+        manifest_version=1, manifest_id=f"manifest-{snapshot_id}", tenant_id=TenantId("354130"),
         source_type=SourceType.CNES_LOCAL, file_subtype="CNES_VINCULO",
         competencia="2026-07", agent_id="agent-1", agent_version="1.0",
         schema_version="v1", snapshot_mode=mode, snapshot_id=snapshot_id,

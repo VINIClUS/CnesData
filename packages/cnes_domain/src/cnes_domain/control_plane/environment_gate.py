@@ -6,7 +6,10 @@ import re
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import TypeGuard
+from typing import TYPE_CHECKING, TypeGuard
+
+if TYPE_CHECKING:
+    from cnes_domain.types import TenantId
 
 _ENVIRONMENT = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 _DISPATCH_ID = re.compile(r"^[0-9a-f]{16}$")
@@ -105,7 +108,7 @@ class PromotionFence:
 class PermitHolder:
     """Dispatch dono do permit; o dispatch_id é o nome determinístico da execução."""
 
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     dispatch_id: str
     generation: int | None = field(default=None, compare=False)

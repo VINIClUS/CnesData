@@ -48,6 +48,8 @@ from cnes_domain.billing.models import (
 from cnes_domain.billing.shadow import ShadowObservation
 from cnes_domain.control_plane.entities import Tenant
 from cnes_domain.ports.control_plane import ControlPlanePort
+from cnes_domain.types import TenantId
+from cnes_domain.validators import require_key_component
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +67,7 @@ _NO_COMMIT = (
 class TenantCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    tenant_id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$")
+    tenant_id: TenantId = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$")
     municipality_name: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
     ]
@@ -80,10 +82,12 @@ class TenantCreate(BaseModel):
 
 
 class TenantOut(BaseModel):
-    tenant_id: str
+    tenant_id: TenantId
     municipality_name: str
     created_at: datetime
     billing_account_id: str
+
+    _tenant = field_validator("tenant_id")(require_key_component)
 
 
 @dataclass(frozen=True, slots=True)

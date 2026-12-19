@@ -18,6 +18,7 @@ from cnes_domain.billing.models import ReadConsistency
 from cnes_domain.billing.policy import EntitlementPolicy
 from cnes_domain.control_plane.entities import RunDependency
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.billing.disabled import DisabledEntitlementProjection, DisabledQuotaReservations
 
 if TYPE_CHECKING:
@@ -30,7 +31,7 @@ _REMOTE_MODULES = ("stripe", "boto3", "botocore")
 def _create_run_request() -> CreateRunRequest:
     return CreateRunRequest(
         billing_account_id="local",
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         run_id="run-1",
         competencia="2026-08",
         dataset_name="cnes",
@@ -87,7 +88,7 @@ def test_gate_local_disabled_autoriza_run_sem_rede(monkeypatch: pytest.MonkeyPat
             policy=EntitlementPolicy(BillingMode.DISABLED),
         ))
         run = gate.authorize_create_run(_create_run_request())
-        serving = gate.authorize_serving_access(GateRequest("local", "354130"))
+        serving = gate.authorize_serving_access(GateRequest("local", TenantId("354130")))
     assert run.plan_version_id == "local-unmetered-v1"
     assert run.budget_reservation_id is None
     assert serving.allowed

@@ -20,6 +20,7 @@ from cnes_domain.control_plane.commands import ClaimJob
 from cnes_domain.control_plane.entities import Agent, Job, OutboxEvent, Run
 from cnes_domain.control_plane.enums import AgentState, JobState, RunState
 from cnes_domain.ports.serving import ServingRequest
+from cnes_domain.types import TenantId
 from cnes_infra.aws.processor_settings import AwsRecoverySettings, AwsUnitSettings
 from cnes_infra.billing import BillingSettings
 from data_processor.aws_composition import (
@@ -140,7 +141,7 @@ def raw_manifest(fields: dict[str, Any], frame: pl.DataFrame) -> tuple[RawManife
     return manifest, body
 
 
-def _event(tenant_id: str, event_id: str, runtime: AwsTestRuntime) -> OutboxEvent:
+def _event(tenant_id: TenantId, event_id: str, runtime: AwsTestRuntime) -> OutboxEvent:
     return OutboxEvent(
         tenant_id=tenant_id, event_id=event_id, event_type="mig015.seeded",
         aggregate_id=event_id, payload={}, created_at=runtime.clock.now(), delivered_at=None,
@@ -149,19 +150,20 @@ def _event(tenant_id: str, event_id: str, runtime: AwsTestRuntime) -> OutboxEven
 
 def _create_job(runtime: AwsTestRuntime, manifest: RawManifest) -> Job:
     control_plane, now = runtime.api.control_plane, runtime.clock.now()
+    tenant_id = TenantId(manifest.tenant_id)
     control_plane.put_agent(Agent(
-        tenant_id=manifest.tenant_id, agent_id=manifest.agent_id, state=AgentState.ACTIVE,
+        tenant_id=tenant_id, agent_id=manifest.agent_id, state=AgentState.ACTIVE,
         version=manifest.agent_version, certificate_fingerprint="b" * 64, last_seen_at=None,
         created_at=now,
     ))
     return control_plane.create_job(Job(
-        tenant_id=manifest.tenant_id, job_id=f"job-{manifest.manifest_id}",
+        tenant_id=tenant_id, job_id=f"job-{manifest.manifest_id}",
         agent_id=manifest.agent_id, source_type=manifest.source_type.value,
         file_subtype=manifest.file_subtype, competencia=manifest.competencia,
         requested_snapshot_mode=manifest.snapshot_mode.value, state=JobState.PENDING,
         attempt=0, fencing_token=0, lease_owner=None, lease_until=None,
         result_manifest_id=None, result_manifest_key=None, error_code=None, created_at=now,
-    ), _event(manifest.tenant_id, f"job.created:{manifest.manifest_id}", runtime))
+    ), _event(tenant_id, f"job.created:{manifest.manifest_id}", runtime))
 
 
 def submit_raw(runtime: AwsTestRuntime, manifest: RawManifest, body: bytes) -> RawAcceptance:

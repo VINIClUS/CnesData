@@ -78,6 +78,7 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.entities import Run, RunDispatch, RunUnit
     from cnes_domain.control_plane.environment_gate import PermitHolder
     from cnes_domain.ports.environment_gate import ExecutionObservation
+    from cnes_domain.types import TenantId
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
     from data_processor.orchestration.coordinator import CoordinatorResult
 
@@ -409,7 +410,7 @@ def test_cancelamento_sem_gate_nao_rele_as_unidades(
     reads: list[str] = []
     list_run_units = adapter.list_run_units
 
-    def _list(tenant_id: str, run_id: str) -> tuple[RunUnit, ...]:
+    def _list(tenant_id: TenantId, run_id: str) -> tuple[RunUnit, ...]:
         reads.append(run_id)
         return list_run_units(tenant_id, run_id)
 

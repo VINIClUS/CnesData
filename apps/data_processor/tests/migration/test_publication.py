@@ -14,6 +14,7 @@ import pytest
 from cnes_contracts.manifests.outputs import OutputManifest, RunManifest
 from cnes_domain.control_plane.entities import DatasetPointer, DatasetVersion
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 from data_processor.migration.publication import (
     Expected,
     ShadowRunError,
@@ -29,7 +30,7 @@ if TYPE_CHECKING:
     from cnes_domain.ports.control_plane import ControlPlanePort
 
 _NOW = datetime(2026, 10, 10, 12, tzinfo=UTC)
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _RUN_ID = "r1"
 _KEY = f"serving/{_TENANT}/{_RUN_ID}/overview.json"
 _MANIFEST_KEY = f"reconciliation/{_TENANT}/2026-01/{_RUN_ID}/run-manifest.json"
@@ -69,11 +70,11 @@ class _Reader:
     pointer: DatasetPointer | None
     version: DatasetVersion | None
 
-    def get_dataset_pointer(self, tenant_id: str, dataset_name: str) -> DatasetPointer | None:
+    def get_dataset_pointer(self, tenant_id: TenantId, dataset_name: str) -> DatasetPointer | None:
         return self.pointer
 
     def get_dataset_version(
-        self, tenant_id: str, dataset_name: str, version_id: str
+        self, tenant_id: TenantId, dataset_name: str, version_id: str
     ) -> DatasetVersion | None:
         return self.version
 
@@ -169,7 +170,7 @@ def test_rejeita_manifest_com_identidade_diferente_do_job(
 
 
 def _manifest_sem_stat(store: _FakeStore) -> None:
-    store.stat = lambda key: None  # type: ignore[method-assign]
+    store.stat = lambda key: None
 
 
 def _manifest_com_digest_divergente(store: _FakeStore) -> None:
@@ -221,7 +222,7 @@ def test_rejeita_hash_do_stat_divergente_do_manifest() -> None:
 def test_rejeita_saida_sem_stat_no_object_store() -> None:
     manifest, stored = _manifest()
     store = _FakeStore({_KEY: _BODY})
-    store.stat = lambda key: None  # type: ignore[method-assign]
+    store.stat = lambda key: None
 
     with pytest.raises(ShadowRunError, match=r"output_stat_mismatch key=serving/354130/r1/"):
         read_verified_outputs(store, manifest, stored, ("overview",))

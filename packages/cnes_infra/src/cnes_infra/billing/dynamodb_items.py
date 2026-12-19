@@ -28,6 +28,7 @@ from cnes_domain.billing.validation import require_utc
 from cnes_domain.control_plane.entities import IdempotencyRecord, OutboxEvent
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.types import TenantId
 from cnes_infra.billing.keys import (
     BILLING_ACCOUNT_LIST_PREFIX,
     BILLING_AUDIT_TENANT_ID,
@@ -273,7 +274,9 @@ def encode_link(link: BillingAccountTenantLink) -> Item:
     return _item(ACCOUNT_TENANT_ENTITY, key, link)
 
 
-def decode_link(item: Item, billing_account_id: str, tenant_id: str) -> BillingAccountTenantLink:
+def decode_link(
+    item: Item, billing_account_id: str, tenant_id: TenantId
+) -> BillingAccountTenantLink:
     """Decodifica o link validando conta e tenant solicitados."""
     key = account_tenant_key(billing_account_id, tenant_id)
     link = _decode(item, ACCOUNT_TENANT_ENTITY, key, _link)
@@ -288,7 +291,7 @@ def encode_tenant_account(link: BillingAccountTenantLink) -> Item:
     return _item(TENANT_ACCOUNT_ENTITY, tenant_account_key(link.tenant_id), payload)
 
 
-def decode_tenant_account(item: Item, tenant_id: str) -> str:
+def decode_tenant_account(item: Item, tenant_id: TenantId) -> str:
     """Decodifica a conta associada ao tenant."""
     key = tenant_account_key(tenant_id)
     account_id, stored = _decode(
@@ -342,7 +345,7 @@ def decode_price_map(item: Item, stripe_price_id: str) -> str:
     return plan_id
 
 
-def decode_idempotency_record(item: Item, identity: tuple[str, str, str]) -> IdempotencyRecord:
+def decode_idempotency_record(item: Item, identity: tuple[TenantId, str, str]) -> IdempotencyRecord:
     """Decodifica o registro de idempotência validando tenant, escopo e chave."""
     key = idempotency_key(*identity)
     record = _decode(item, IDEMPOTENCY_ENTITY, key, _idempotency_record)
@@ -375,7 +378,7 @@ def idempotency_digest(command: CreateBillingAccountCommand) -> str:
     return request_hash([type(command).__name__, command.idempotency_key, identity])
 
 
-def create_scope_tenant(command: CreateBillingAccountCommand) -> str:
+def create_scope_tenant(command: CreateBillingAccountCommand) -> TenantId:
     """Escopo de idempotência da criação: tenant inicial ou o escopo de billing."""
     link = command.initial_tenant_link
     return BILLING_AUDIT_TENANT_ID if link is None else link.tenant_id

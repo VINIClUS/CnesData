@@ -17,6 +17,7 @@ from cnes_domain.refresh_tokens import (
     RefreshTokenMutation,
     RefreshTokenRecord,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
     DynamoBoundary,
@@ -26,8 +27,8 @@ from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
 pytest_plugins = ("packages.cnes_infra.tests.auth.dynamodb_refresh_support",)
 PLAINTEXT = "abc"
 DIGEST = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-TENANT = "11111111-1111-4111-8111-111111111111"
-OTHER = "22222222-2222-4222-8222-222222222222"
+TENANT = TenantId("11111111-1111-4111-8111-111111111111")
+OTHER = TenantId("22222222-2222-4222-8222-222222222222")
 AGENT = "33333333-3333-4333-8333-333333333333"
 FINGERPRINT = "synthetic-refresh-ddb-fingerprint"
 ISSUED_RAW = "2026-01-02T03:04:05.123456+00:00"
@@ -126,7 +127,7 @@ def cross_adapter(
             boundary.client.close()
 
 
-def assert_public_state(case: CrossCase, tenant: str, state: str, now: datetime) -> None:
+def assert_public_state(case: CrossCase, tenant: TenantId, state: str, now: datetime) -> None:
     store = case.store()
     context = RefreshTokenContext(tenant, now)
     assert store.validate(PLAINTEXT, context) == PUBLIC[state]

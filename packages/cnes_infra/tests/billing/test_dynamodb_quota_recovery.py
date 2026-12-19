@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.errors import BillingDependencyError
+from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
 from cnes_domain.billing.inbox import ReservationRecoveryRequest, ReservationRecoveryResult
 from cnes_domain.billing.models import (
     CapacityKind,
@@ -18,6 +18,7 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.control_plane.entities import Run
 from cnes_domain.control_plane.enums import RunState
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
 from cnes_infra.billing.dynamodb_quota_items import (
     decode_capacity_reservation,
@@ -183,7 +184,7 @@ def _seed_capacity(env: QuotaEnv, reservation: CapacityReservation) -> None:
 def _proof_key(reservation: CapacityReservation) -> tuple[str, str]:
     if reservation.kind is CapacityKind.TENANT:
         scope = TENANT_CAPACITY_SCOPE
-        return idempotency_key(reservation.resource_id, scope, reservation.reservation_id)
+        return idempotency_key(TenantId(reservation.resource_id), scope, reservation.reservation_id)
     return idempotency_key(TENANT, EDGE_AGENT_SCOPE, reservation.reservation_id)
 
 
@@ -373,6 +374,17 @@ def test_libera_capacidade_quando_recurso_esta_ausente() -> None:
             assert result.released == 1
             assert _stored_capacity(env, capacity).status is ReservationStatus.RELEASED
             assert _capacity_counter(env, counter) == 0
+
+
+def test_capacidade_de_tenant_com_resource_id_corrompido_e_item_corrompido() -> None:
+    with quota_env() as env:
+        _seed_capacity(env, _capacity(CapacityKind.TENANT, "a/b"))
+        _expire(env)
+
+        with pytest.raises(PermanentBillingError) as error:
+            _reconcile(env.repo, env)
+
+        assert str(error.value) == "code=billing_item_corrupt entity=CAPACITYRESERVATION"
 
 
 def test_nao_libera_quando_run_aparece_entre_leitura_e_transacao() -> None:

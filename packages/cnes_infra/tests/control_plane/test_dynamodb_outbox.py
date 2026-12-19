@@ -15,6 +15,7 @@ from cnes_domain.control_plane.entities import AccessRequest
 from cnes_domain.control_plane.enums import AccessRequestState, AgentState, RunState
 from cnes_domain.control_plane.errors import Conflict, LeaseLost, NotFound
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import encode_marker, execute_transaction
 from cnes_infra.control_plane.dynamodb_keys import (
@@ -94,7 +95,8 @@ def _access_request(state: AccessRequestState = AccessRequestState.PENDING) -> A
 
 def _foreign_event(adapter: DynamoDBControlPlane) -> Any:
     adapter.create_job(
-        _job("foreign-job", tenant_id="other"), event := _event("foreign-event", tenant_id="other")
+        _job("foreign-job", tenant_id=TenantId("other")),
+        event := _event("foreign-event", tenant_id=TenantId("other")),
     )
     return event
 

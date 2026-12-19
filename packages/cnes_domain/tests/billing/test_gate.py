@@ -34,6 +34,7 @@ from cnes_domain.billing.policy import EntitlementPolicy
 from cnes_domain.billing.ports import EntitlementProjectionPort, QuotaReservationPort
 from cnes_domain.control_plane.entities import RunDependency
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
 _NOW = datetime(2026, 9, 15, 12, tzinfo=UTC)
 _HOUR = timedelta(hours=1)
@@ -64,10 +65,10 @@ _BASE = EntitlementSnapshot(
     updated_at=_NOW - _HOUR,
     source_event_id="evt_1",
 )
-_GATE_REQUEST = GateRequest(_ACCOUNT, "354130")
+_GATE_REQUEST = GateRequest(_ACCOUNT, TenantId("354130"))
 _RUN_REQUEST = CreateRunRequest(
     billing_account_id=_ACCOUNT,
-    tenant_id="354130",
+    tenant_id=TenantId("354130"),
     run_id="run-1",
     competencia="2026-08",
     dataset_name="cnes",
@@ -79,7 +80,7 @@ _RUN_REQUEST = CreateRunRequest(
 )
 _ANALYTICS_REQUEST = AnalyticsRequest(
     billing_account_id=_ACCOUNT,
-    tenant_id="354130",
+    tenant_id=TenantId("354130"),
     query_id="q-1",
     idempotency_key="req-2",
     request_hash="b" * 64,
@@ -88,7 +89,7 @@ _ANALYTICS_REQUEST = AnalyticsRequest(
 
 
 def _publish_request(expected_version: int = 7) -> PublishGateRequest:
-    return PublishGateRequest(_ACCOUNT, "354130", "run-1", expected_version, 1)
+    return PublishGateRequest(_ACCOUNT, TenantId("354130"), "run-1", expected_version, 1)
 
 
 def _snapshot(status: SubscriptionStatus = _S.ACTIVE, **overrides: Any) -> EntitlementSnapshot:
@@ -329,7 +330,7 @@ def test_create_run_negado_nao_reserva_nem_gera_id() -> None:
 def test_run_authorization_retornada_e_imutavel() -> None:
     authorization = _Harness(_snapshot()).gate.authorize_create_run(_RUN_REQUEST)
     with pytest.raises(FrozenInstanceError):
-        authorization.max_concurrency = 99  # type: ignore[misc]
+        authorization.max_concurrency = 99
 
 
 def test_analytics_autoriza_sem_reserva_com_limite_do_orcamento() -> None:

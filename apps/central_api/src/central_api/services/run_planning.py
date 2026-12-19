@@ -52,6 +52,7 @@ if TYPE_CHECKING:
         ProcessorExecutorPort,
         StartRunExecution,
     )
+    from cnes_domain.types import TenantId
 
     class _ControlPlane(ControlPlanePort, TypedRawQueryPort, Protocol):
         pass
@@ -269,7 +270,7 @@ class RunPlanningService:
         self._clock = clock
         self._dispatch_enabled = dispatch_enabled
 
-    def launch(self, tenant_id: str, run_id: str) -> RunLaunchResult:
+    def launch(self, tenant_id: TenantId, run_id: str) -> RunLaunchResult:
         require_normal_tenant(tenant_id)
         control_plane = self._dependencies.control_plane
         run = control_plane.get_run(tenant_id, run_id)

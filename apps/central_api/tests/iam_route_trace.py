@@ -28,6 +28,7 @@ from apps.central_api.tests.routes.test_pointer_only_cutover import (
 from central_api.ratelimit import limiter
 from cnes_contracts import RawManifest, SnapshotMode, SourceType, manifest_sha256
 from cnes_domain.control_plane.entities import Membership, Tenant
+from cnes_domain.types import TenantId
 from cnes_infra import config
 from cnes_infra.auth import OidcPrincipal
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
@@ -43,7 +44,7 @@ STATE_MACHINE = (
     Path(__file__).parents[3]
     / "packages/cnes_infra/tests/fixtures/step_functions/production_public_ip.json"
 )
-TENANT = "354130"
+TENANT = TenantId("354130")
 SUBJECT = "user-1"
 TOKEN = "valid-token"  # noqa: S105
 ADMIN = "admin-token"

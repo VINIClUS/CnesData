@@ -26,6 +26,7 @@ from cnes_domain.ports.environment_gate import (
     ExecutionPresence,
     UnitAdmission,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_environment_gate import attempts_key
 from cnes_infra.control_plane.dynamodb_keys import item_key
@@ -35,7 +36,7 @@ from packages.cnes_infra.tests.control_plane.test_environment_gate import Script
 NOW = datetime(2026, 10, 13, 12, tzinfo=UTC)
 ENV = "prod"
 DISPATCH = "0123456789abcdef"
-HOLDER = PermitHolder("354130", "run-01", DISPATCH)
+HOLDER = PermitHolder(TenantId("354130"), "run-01", DISPATCH)
 LIMIT = 200
 EXHAUSTING_IDS = tuple(f"{index:016x}" for index in range(LIMIT))
 _UPDATE = "SET #entity = :entity, #expires = :expires ADD #count :one, #ids :idset"

@@ -16,6 +16,7 @@ from cnes_domain.billing.shadow import (
     ShadowObserverDependencies,
 )
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
 
 class SpyObserver:
@@ -54,7 +55,7 @@ def test_shadow_observa_conta_explicita_entre_gate_e_reserva() -> None:
     assert response.json()["billing_account_id"] == "ba_01"
     assert env.events[:3] == ["gate", "observe", "reserve"]
     assert observer.observations == [
-        ShadowObservation(EntitlementAction.TENANT_CREATION, "novo-tenant", "ba_01"),
+        ShadowObservation(EntitlementAction.TENANT_CREATION, TenantId("novo-tenant"), "ba_01"),
     ]
 
 

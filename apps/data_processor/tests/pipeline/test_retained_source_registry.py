@@ -35,6 +35,7 @@ from cnes_domain.orchestration.source_definitions.bpa import BPA_DEPENDENCIES, B
 from cnes_domain.orchestration.source_definitions.sia import SIA_DEPENDENCIES, SIA_LAYOUT
 from cnes_domain.orchestration.source_definitions.sihd import SIHD_DEPENDENCIES, SIHD_LAYOUT
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 from data_processor.orchestration.attempt_store import AttemptObjectStore
 from data_processor.pipeline.source_registry import SourcePipeline, SourceRegistry
 from data_processor.pipeline.stage_processor import StageProcessor
@@ -56,7 +57,7 @@ if TYPE_CHECKING:
     from cnes_domain.orchestration.source_catalog import PipelineDefinition
     from cnes_domain.ports.control_plane import ControlPlanePort
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _Layer = Literal["normalized", "reconciliation", "serving"]
 _RUN_ID = "run-1"
 _COMPETENCIA = "2026-01"
@@ -113,10 +114,10 @@ class _ControlPlane:
     run: Run
     units: tuple[RunUnit, ...] = ()
 
-    def get_run(self, tenant_id: str, run_id: str) -> Run | None:
+    def get_run(self, tenant_id: TenantId, run_id: str) -> Run | None:
         return self.run
 
-    def list_run_units(self, tenant_id: str, run_id: str) -> tuple[RunUnit, ...]:
+    def list_run_units(self, tenant_id: TenantId, run_id: str) -> tuple[RunUnit, ...]:
         return self.units
 
 

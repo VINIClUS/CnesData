@@ -14,6 +14,7 @@ from cryptography import x509
 from cryptography.exceptions import InvalidSignature
 from cryptography.x509.oid import NameOID
 
+from cnes_domain.types import TenantId, parse_tenant_id
 from cnes_infra.auth.cert_extensions import (
     AGENT_ID_OID,
     TENANT_ID_OID,
@@ -72,8 +73,13 @@ def read_agent_id(cert: x509.Certificate) -> str:
     return _read_oid_value(cert, AGENT_ID_OID)
 
 
-def read_tenant_id(cert: x509.Certificate) -> str:
-    return _read_oid_value(cert, TENANT_ID_OID)
+def read_tenant_id(cert: x509.Certificate) -> TenantId:
+    """Raises: OAuthError 401 se o OID faltar ou não for componente de chave válido."""
+    raw = _read_oid_value(cert, TENANT_ID_OID)
+    try:
+        return parse_tenant_id(raw)
+    except ValueError as exc:
+        raise _invalid_token() from exc
 
 
 def read_machine_id(cert: x509.Certificate) -> str:

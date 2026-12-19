@@ -288,7 +288,7 @@ class _SliceContext:
     run_id: str
 
     @property
-    def tenant_id(self) -> str:
+    def raw_tenant(self) -> str:
         return self.manifest["tenant_id"]
 
     @property
@@ -312,13 +312,13 @@ def _load_raw_manifest(
     body = (context.root / source.filename).read_bytes()
     digest = sha256(body).hexdigest()
     key = (
-        f"raw/{context.tenant_id}/{source.source_type.value}/{context.competencia}/"
+        f"raw/{context.raw_tenant}/{source.source_type.value}/{context.competencia}/"
         f"{source.manifest_id}/data.parquet"
     )
     store.put(key, BytesIO(body), digest)
     file_meta = context.manifest["files"][source.filename]
     return RawManifest(
-        manifest_version=1, manifest_id=source.manifest_id, tenant_id=context.tenant_id,
+        manifest_version=1, manifest_id=source.manifest_id, tenant_id=context.raw_tenant,
         source_type=source.source_type, file_subtype="CNES_VINCULO",
         competencia=context.competencia,
         agent_id="compare-cnes-data-plane", agent_version="1.0.0",
@@ -334,11 +334,11 @@ def _normalize_request(
     raw_manifest: RawManifest, context: _SliceContext, unit_id: str
 ) -> NormalizeRequest:
     target = (
-        f"normalized/{context.tenant_id}/{raw_manifest.source_type.value}/"
+        f"normalized/{context.raw_tenant}/{raw_manifest.source_type.value}/"
         f"{context.competencia}/{context.run_id}/data.parquet"
     )
     return NormalizeRequest(
-        tenant_id=context.tenant_id, run_id=context.run_id, unit_id=unit_id, attempt=1,
+        tenant_id=context.raw_tenant, run_id=context.run_id, unit_id=unit_id, attempt=1,
         source_type=raw_manifest.source_type, raw_manifests=(raw_manifest,),
         target_keys=(target,), normalized_at=_SLICE_TIMESTAMP,
     )
@@ -347,9 +347,9 @@ def _normalize_request(
 def _reconcile_request(
     local: NormalizeResult, national: NormalizeResult, context: _SliceContext
 ) -> ReconcileRequest:
-    base = f"reconciliation/{context.tenant_id}/{context.competencia}/{context.run_id}"
+    base = f"reconciliation/{context.raw_tenant}/{context.competencia}/{context.run_id}"
     return ReconcileRequest(
-        tenant_id=context.tenant_id, competencia=context.competencia, run_id=context.run_id,
+        tenant_id=context.raw_tenant, competencia=context.competencia, run_id=context.run_id,
         unit_id="unit-reconcile", attempt=1,
         normalized_manifests=(local.manifests[0], national.manifests[0]),
         reconciliation_key=f"{base}/gold.parquet", divergence_key=f"{base}/divergences.parquet",
@@ -359,11 +359,11 @@ def _reconcile_request(
 
 def _materialize_request(reconciled: ReconcileResult, context: _SliceContext) -> MaterializeRequest:
     return MaterializeRequest(
-        tenant_id=context.tenant_id, competencia=context.competencia, run_id=context.run_id,
+        tenant_id=context.raw_tenant, competencia=context.competencia, run_id=context.run_id,
         unit_id="unit-materialize", attempt=1,
         reconciliation_manifest=reconciled.reconciliation_manifest,
         divergence_manifest=reconciled.divergence_manifest, missing_sources=(),
-        target_keys=(f"serving/{context.tenant_id}/{context.run_id}/overview.json",),
+        target_keys=(f"serving/{context.raw_tenant}/{context.run_id}/overview.json",),
         generated_at=_SLICE_TIMESTAMP,
     )
 

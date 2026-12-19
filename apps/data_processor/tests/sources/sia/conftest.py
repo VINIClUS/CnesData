@@ -22,6 +22,7 @@ from cnes_contracts.manifests.processing import (
 )
 from cnes_contracts.manifests.raw import RawManifest, SourceType
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 from data_processor.sources.sia.contract import SIA_LAYOUT
 from data_processor.sources.sia.normalize import normalize_sia
 from data_processor.sources.sia.reconcile import reconcile_sia
@@ -34,7 +35,7 @@ if TYPE_CHECKING:
     from cnes_contracts.manifests.processing import ReconcileResult
 
 FIXTURES_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "sia"
-TENANT = "354130"
+TENANT = TenantId("354130")
 COMPETENCIA = "2026-01"
 RUN_ID = "run-sia-1"
 NOW = datetime(2026, 2, 1, 4, tzinfo=UTC)

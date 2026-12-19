@@ -187,9 +187,9 @@ def test_falha_depois_da_policy_anexada_ainda_remove_bucket_policy_e_roles(
         policy = lab.aws.buckets[NAME].policy
         if who != "operator" and policy is not None and resource.endswith("/serving/x"):
             return False
-        return original(who, action, resource, keys)  # type: ignore[arg-type]
+        return original(who, action, resource, keys)
 
-    lab.aws.permits = broken  # type: ignore[method-assign]
+    lab.aws.permits = broken
     outcome = lifecycle.run(lab.spec, janitor_ports(lab, supervised=True))
     assert (outcome.status, outcome.reason) == ("failed", "operation_failed")
     assert (lab.aws.buckets, lab.aws.roles) == ({}, {})

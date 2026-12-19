@@ -6,6 +6,7 @@ import boto3
 import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
+from pydantic import ValidationError
 
 from cnes_domain.control_plane.commands import (
     BeginIdempotency,
@@ -25,6 +26,7 @@ from cnes_domain.control_plane.queries import (
     RawManifestChainQuery,
     WaitingRunsForDependencyQuery,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import encode_marker
 from cnes_infra.control_plane.dynamodb_keys import (
@@ -32,6 +34,7 @@ from cnes_infra.control_plane.dynamodb_keys import (
     key_component,
     outbox_key,
     run_entity_key,
+    run_partition,
 )
 from packages.cnes_infra.tests.contracts.clock import (
     _HASH_A,
@@ -279,22 +282,22 @@ def test_colisao_global_de_evento_rejeita_segundo_tenant_sem_mutacao(ctx: _Dynam
     _, _, adapter = ctx
     adapter.create_job(_job("job-a"), _event("shared-event"))
     other_job, other_event = (
-        _job("job-b", tenant_id="other"),
-        _event("shared-event", tenant_id="other"),
+        _job("job-b", tenant_id=TenantId("other")),
+        _event("shared-event", tenant_id=TenantId("other")),
     )
     with pytest.raises(Conflict, match="event_id_conflict"):
         adapter.create_job(other_job, other_event)
-    assert adapter.get_job("other", "job-b") is None
+    assert adapter.get_job(TenantId("other"), "job-b") is None
     assert cast("Any", adapter.get_outbox_event("shared-event")).tenant_id == _TENANT
     with pytest.raises(Conflict, match="event_tenant_conflict"):
-        adapter.create_job(_job("job-c"), _event("fresh-other", tenant_id="other"))
+        adapter.create_job(_job("job-c"), _event("fresh-other", tenant_id=TenantId("other")))
     assert adapter.get_job(_TENANT, "job-c") is None
     assert adapter.get_outbox_event("fresh-other") is None
 
 
-def test_chaves_compostas_isolam_componentes_com_delimitador(ctx: _DynamoContext) -> None:
+def test_chaves_compostas_isolam_run_com_delimitador(ctx: _DynamoContext) -> None:
     _, _, adapter = ctx
-    identities = (("a", "b#RUN#c"), ("a#RUN#b", "c"))
+    identities = ((TenantId("a"), "b#RUN#c"), (TenantId("a"), "b"))
     expected = []
     for tenant_id, run_id in identities:
         run = _run(run_id).model_copy(update={"tenant_id": tenant_id})
@@ -327,6 +330,20 @@ def test_chaves_compostas_isolam_componentes_com_delimitador(ctx: _DynamoContext
         if "gsi5pk" in item
     }
     assert len(partitions) == 2
+
+
+def test_tenant_com_delimitador_e_recusado_antes_da_chave_composta() -> None:
+    assert run_partition(TenantId("a"), "b#RUN#c") != run_partition(TenantId("a#RUN#b"), "c")
+    with pytest.raises(ValidationError, match="invalid_key_component"):
+        PutRunUnits.model_validate({
+            "tenant_id": "a#RUN#b", "run_id": "c", "expected_run_state": RunState.PROCESSING,
+            "units": (_unit("shared"),),
+        })
+    with pytest.raises(ValidationError, match="invalid_key_component"):
+        ReserveRunDispatch.model_validate({
+            "tenant_id": "a#RUN#b", "run_id": "c", "wave_id": "a" * 16, "unit_ids": ("shared",),
+            "now": _NOW, "lease_seconds": 30,
+        })
 
 
 def test_claim_cas_perdedor_nao_desfaz_vencedor_persistido(ctx: _DynamoContext) -> None:
@@ -477,6 +494,7 @@ def _access_request(state: AccessRequestState = AccessRequestState.PENDING) -> A
 
 def _foreign_event(adapter: DynamoDBControlPlane) -> Any:
     adapter.create_job(
-        _job("foreign-job", tenant_id="other"), event := _event("foreign-event", tenant_id="other")
+        _job("foreign-job", tenant_id=TenantId("other")),
+        event := _event("foreign-event", tenant_id=TenantId("other")),
     )
     return event

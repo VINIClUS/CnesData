@@ -71,7 +71,7 @@ def test_competencia_rejeita_nao_int():
 
 def test_competencia_rejeita_bool():
     with pytest.raises(InvalidCompetenciaError):
-        validate_competencia(True)  # type: ignore[arg-type]
+        validate_competencia(True)
 
 
 def test_competencia_rejeita_out_of_range():

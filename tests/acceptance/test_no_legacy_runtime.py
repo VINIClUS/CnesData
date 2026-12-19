@@ -82,8 +82,8 @@ def _loaded_forbidden() -> list[str]:
 
 
 def _probe() -> None:
-    socket.socket.connect = _refuse_network  # type: ignore[method-assign]
-    socket.create_connection = _refuse_network  # type: ignore[assignment]
+    socket.socket.connect = _refuse_network
+    socket.create_connection = _refuse_network
     _compose()
     sys.stdout.write(json.dumps({"forbidden": _loaded_forbidden()}) + "\n")
 

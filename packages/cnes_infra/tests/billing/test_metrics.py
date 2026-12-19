@@ -129,7 +129,7 @@ def test_dimensoes_saem_ordenadas(
 
 def _bad(**changes: object) -> BillingMetric:
     base = billing_metric(BillingMetricName.WEBHOOK_FAILURES, 1, NOW)
-    return replace(base, **changes)  # type: ignore[arg-type]
+    return replace(base, **changes)
 
 
 @pytest.mark.parametrize(

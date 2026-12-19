@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.commands import BindRunDispatch, FinishRunDispatch
     from cnes_domain.control_plane.entities import Run, RunDispatch
     from cnes_domain.ports.processing import StartRunExecution
+    from cnes_domain.types import TenantId
 
 __all__ = ["adapter", "clock", "executor", "race", "store"]
 
@@ -58,7 +59,7 @@ def _inject_bind_conflict(
     read = race.adapter.get_run
     finish = race.adapter.finish_run_dispatch
 
-    def observe_parent(tenant_id: str, run_id: str) -> Run | None:
+    def observe_parent(tenant_id: TenantId, run_id: str) -> Run | None:
         monkeypatch.setattr(race.adapter, "get_run", read)
         sequence.append("parent_absent" if missing_parent else "parent_processing")
         assert (tenant_id, run_id) == (_TENANT, _RUN_ID)

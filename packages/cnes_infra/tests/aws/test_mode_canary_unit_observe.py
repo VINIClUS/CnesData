@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from cnes_domain.orchestration.mode_canary import SyntheticContextRequired
+from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary_dispatch import UnitDispatch, UnitStart, step_reads
 from cnes_infra.aws.mode_canary_unit_observe import (
     describe_tasks_request,
@@ -25,7 +26,7 @@ TASK = f"{ACCOUNT}:task/cnesdata-prod/" + "0f" * 16
 OTHER = f"{ACCOUNT}:task/cnesdata-prod/" + "ab" * 16
 MACHINE = "arn:aws:states:us-east-2:111122223333:stateMachine:cnesdata-prod"
 DISPATCH = "1a2b3c4d5e6f7a8b"
-TENANT = "prod-canary-" + "c" * 32
+TENANT = TenantId("prod-canary-" + "c" * 32)
 RUN = "unit-aaaaaaaaaaaaaaaa"
 TABLE = "cnesdata-prod-control-plane"
 UNITS = ("u1", "u2")

@@ -147,7 +147,7 @@ def test_transicao_atomica_ativa_para_revogada_decide_pelo_snapshot(
         _revoke_pair(boundary)
         return original(**kwargs)
 
-    boundary.transact_get_items = interleave  # type: ignore[method-assign]
+    boundary.transact_get_items = interleave
     assert fresh_store(boundary).validate(TOKEN, _context()) is None
     digest = read_item(boundary, item_key(TENANT, DIGEST, "DIGEST"))
     agent = read_item(boundary, item_key(TENANT, DIGEST, "AGENT"))
@@ -180,6 +180,6 @@ def test_snapshot_chave_de_agente_contraditoria_falha_sem_autorizar(
         )
         return original(**kwargs)
 
-    boundary.transact_get_items = interleave  # type: ignore[method-assign]
+    boundary.transact_get_items = interleave
     with pytest.raises(RefreshTokenUnavailable):
         fresh_store(boundary).validate(TOKEN, _context())

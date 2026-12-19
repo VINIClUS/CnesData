@@ -2,6 +2,8 @@
 
 import pytest
 
+from cnes_domain.types import TenantId
+
 pytest.importorskip("moto")
 
 import logging
@@ -49,7 +51,7 @@ pytestmark = [pytest.mark.chaos]
 
 IDEMPOTENCY_WINDOW = timedelta(hours=24)
 SEARCH_INDEX_LAG = timedelta(minutes=1)
-TENANT = "tenant-a"
+TENANT = TenantId("tenant-a")
 ACCOUNTS = "/api/v1/billing/accounts"
 HEADERS = {"X-Tenant-Id": TENANT}
 BODY = {"idempotency_key": "client-key-0123456789"}
@@ -203,7 +205,7 @@ class FaultyDynamo:
 
 
 class _GestorAuthorizer:
-    def authorize(self, principal: OidcPrincipal, tenant_id: str) -> AuthorizedTenant:
+    def authorize(self, principal: OidcPrincipal, tenant_id: TenantId) -> AuthorizedTenant:
         return AuthorizedTenant(tenant_id, principal.subject, "gestor")
 
 

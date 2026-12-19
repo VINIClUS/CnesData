@@ -2,6 +2,8 @@
 
 import pytest
 
+from cnes_domain.types import TenantId
+
 pytest.importorskip("moto")
 
 from collections.abc import Iterator
@@ -177,7 +179,7 @@ def seed_accounts(env: RevEnv, plan: Any) -> DynamoBillingCatalog:
     catalog = DynamoBillingCatalog(env.client, env.table, env.clock.now)
     catalog.publish_plan(plan)
     for index, account_id in enumerate(ACCOUNT_IDS):
-        tenant = f"tenant-{index}"
+        tenant = TenantId(f"tenant-{index}")
         put_tenant(env.client, tenant)
         catalog.create_account(make_create_command(account_id, tenant, f"create-{index}"))
         catalog.attach_customer(attach(account_id, f"cus_{index + 1}"))

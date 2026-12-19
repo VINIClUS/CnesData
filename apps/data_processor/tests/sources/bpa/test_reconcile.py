@@ -18,6 +18,7 @@ from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import ReconcileRequest, ReconcileResult
 from cnes_contracts.manifests.raw import SourceType
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 from data_processor.adapters.bpa_adapter import NORMALIZED_SCHEMA, QUALITY_SCHEMA
 from data_processor.sources.bpa.contract import PROVENANCE_SCHEMA
 from data_processor.sources.bpa.reconcile import reconcile_bpa
@@ -27,7 +28,7 @@ if TYPE_CHECKING:
     from typing import BinaryIO
 
 _FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "bpa"
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _COMPETENCIA = "2026-08"
 _RUN_ID = "fixture-bpa-run-v1"
 _NOW = datetime(2026, 9, 2, 13, 0, tzinfo=UTC)

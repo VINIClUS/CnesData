@@ -12,6 +12,7 @@ from cnes_domain.billing.shadow import (
     linked_billing_account,
 )
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
 
 class BillingAccountMissing(Exception):
@@ -26,7 +27,7 @@ class TenantAccountResolver:
     mode: BillingMode
     catalog: TenantAccountReader | None = None
 
-    def resolve(self, tenant_id: str) -> str:
+    def resolve(self, tenant_id: TenantId) -> str:
         """Args: tenant_id: Tenant autenticado.
         Returns: Conta de billing do tenant; local quando a execução não é medida.
         Raises: BillingAccountMissing: Link reverso ausente ou divergente em Stripe.

@@ -24,6 +24,7 @@ from central_api.services.raw_ingestion import RawIngestionService
 from cnes_contracts import RawManifest, SnapshotMode, SourceType
 from cnes_domain.control_plane.entities import Job, Membership, OutboxEvent, Tenant
 from cnes_domain.control_plane.enums import JobState
+from cnes_domain.types import TenantId
 from cnes_infra.auth import OidcPrincipal
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
@@ -95,7 +96,7 @@ def _components(control_plane: DynamoDBControlPlane, store: Any, client: Any, ta
     )
 
 
-def _seed_tenant(control_plane: DynamoDBControlPlane, tenant_id: str = TENANT) -> None:
+def _seed_tenant(control_plane: DynamoDBControlPlane, tenant_id: TenantId = TENANT) -> None:
     now = datetime.now(UTC)
     control_plane.put_tenant(
         Tenant(tenant_id=tenant_id, municipality_name="Epitácio", created_at=now),
@@ -138,7 +139,7 @@ def stack(session_root_ca, monkeypatch) -> Iterator[SimpleNamespace]:
             client.delete_table(TableName=table)
 
 
-def _activate(client: TestClient, tenant_id: str = TENANT):
+def _activate(client: TestClient, tenant_id: TenantId = TENANT):
     return lambda user_code: client.post(
         "/api/v1/activate/confirm",
         headers={"Authorization": "Bearer valid-token"},
@@ -220,7 +221,7 @@ def test_header_de_cert_de_cidr_nao_confiavel_e_recusado_no_aws(stack: SimpleNam
 
 
 def test_tenant_slug_ativa_e_provisiona_agente_no_aws(stack: SimpleNamespace) -> None:
-    slug = "consorcio-alta-paulista_2"
+    slug = TenantId("consorcio-alta-paulista_2")
     _seed_tenant(stack.control_plane, slug)
     body = provision(stack.client, access_token(stack.client, _activate(stack.client, slug)))
     identity = whoami(stack.client, body["cert_pem"])

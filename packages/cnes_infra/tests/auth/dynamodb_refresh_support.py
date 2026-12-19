@@ -17,6 +17,7 @@ import pytest
 from moto import mock_aws
 
 from cnes_domain.refresh_tokens import RefreshTokenInput, RefreshTokenRecord
+from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
 
 if TYPE_CHECKING:
@@ -157,12 +158,12 @@ def key_component(value: str) -> str:
 
 
 def item_key(
-    tenant_id: str,
+    tenant_id: TenantId,
     digest: str,
     projection: str,
     agent_id: str = AGENT,
 ) -> dict[str, dict[str, str]]:
-    tenant = f"TENANT#{key_component(tenant_id)}"
+    tenant = TenantId(f"TENANT#{key_component(tenant_id)}")
     digest_key = f"REFRESH_TOKEN#{key_component(digest)}"
     if projection == "DIGEST":
         return {"pk": {"S": tenant}, "sk": {"S": digest_key}}
