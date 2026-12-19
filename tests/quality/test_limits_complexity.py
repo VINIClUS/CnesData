@@ -53,11 +53,14 @@ def test_saida_vazia_do_ruff_nao_gera_chave(tmp_path: Path) -> None:
     assert keys("[]", tmp_path) == []
 
 
-def test_erro_de_sintaxe_reportado_pelo_ruff_falha_fechado(tmp_path: Path) -> None:
+@pytest.mark.parametrize("code", [None, "invalid-syntax"])
+def test_erro_de_sintaxe_reportado_pelo_ruff_falha_fechado(
+    tmp_path: Path, code: str | None
+) -> None:
     root = _root(tmp_path)
 
     with pytest.raises(ValueError, match=r"ruff_syntax_error path=apps/x/mod\.py"):
-        keys(json.dumps([_record(root, None, 1)]), root)
+        keys(json.dumps([_record(root, code, 1)]), root)
 
 
 def _branches(count: int) -> str:

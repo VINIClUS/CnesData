@@ -9,6 +9,8 @@ from typing import cast
 
 from scripts.quality.check_limits import symbol_at
 
+_SYNTAX_CODES = frozenset({None, "invalid-syntax"})
+
 
 def _relative(filename: str, root: Path) -> str:
     path = Path(filename)
@@ -20,13 +22,13 @@ def _relative(filename: str, root: Path) -> str:
 def keys(payload: str, root: Path) -> list[str]:
     """Args: JSON de `ruff check --output-format json`; raiz do repositório.
     Returns: chaves `path::código::qualname` ordenadas (`<module>` fora de função).
-    Raises: ValueError se o ruff reportou erro de sintaxe (código nulo).
+    Raises: ValueError se o ruff reportou erro de sintaxe.
     """
     sources: dict[str, str] = {}
     found: list[str] = []
     for record in cast("list[dict[str, object]]", json.loads(payload)):
         path = _relative(str(record["filename"]), root)
-        if record.get("code") is None:
+        if record.get("code") in _SYNTAX_CODES:
             raise ValueError(f"ruff_syntax_error path={path}")
         if path not in sources:
             sources[path] = (root / path).read_text(encoding="utf-8")
