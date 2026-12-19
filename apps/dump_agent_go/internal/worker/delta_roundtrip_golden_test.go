@@ -3,16 +3,17 @@ package worker_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/cnesdata/dumpagent/internal/delta"
+	"github.com/cnesdata/dumpagent/internal/extractor"
 	"github.com/cnesdata/dumpagent/internal/manifest"
 	"github.com/cnesdata/dumpagent/internal/upload"
 	"github.com/cnesdata/dumpagent/internal/worker"
@@ -21,7 +22,8 @@ import (
 )
 
 // -update-delta-golden regrava tests/fixtures/delta_roundtrip/, lido por
-// tests/differential/test_delta_roundtrip_golden.py (o Python reconstrói S1 a partir de S0+delta).
+// tests/differential/test_delta_roundtrip_golden.py (o Python reconstrói S1 a partir de S0+delta
+// e confere cada snapshot contra as linhas Firebird de origem em *.firebird.json).
 var updateDeltaGolden = flag.Bool("update-delta-golden", false,
 	"regrava o golden delta cross-language")
 
@@ -31,51 +33,66 @@ const deltaGoldenUpdate = "rode go test ./internal/worker -update-delta-golden"
 
 type deltaScenario struct {
 	name   string
-	s0, s1 []delta.Row
+	s0, s1 []extractor.CnesProfissionalRow
 }
 
-//nolint:misspell // NOME_PROFISSIONAL is a frozen CNES field name.
-func goldenProfessional(seq string, vinculo string, total int64) delta.Row {
-	return delta.Row{"CPF": "90000000" + seq, "CNS": "999000000000" + seq,
-		"NOME_PROFISSIONAL": "PROFISSIONAL TESTE " + seq, "NOME_SOCIAL": nil, "SEXO": "F",
-		"CBO": "225125", "CNES": "0000001", "TIPO_VINCULO": vinculo, "SUS": "S",
-		"CH_TOTAL": total, "CH_AMBULATORIAL": total, "CH_OUTRAS": int64(0),
-		"CH_HOSPITALAR": int64(0), "FONTE": "LOCAL"}
+//nolint:misspell // PROFISSIONAL is Portuguese fixture text.
+func goldenProfessional(seq, vinculo string, total int64) extractor.CnesProfissionalRow {
+	return extractor.CnesProfissionalRow{CPFProf: "90000000" + seq, CodCNS: "999000000000" + seq,
+		NomeProf: "PROFISSIONAL TESTE " + seq, Sexo: "F", DataNasc: "1990-01-01",
+		CodCBO: "225125", IndVinc: vinculo, TPSUSNaoSUS: "S", CargaHorariaTotal: total,
+		CGHoraAmb: total, CNES: "0000001", NomeFanta: "UBS TESTE", TPUnidID: "02",
+		CodMunGest: "354130"}
 }
 
-func withoutCNS(row delta.Row) delta.Row {
-	clone := maps.Clone(row)
-	clone["CNS"] = nil
-	return clone
+func withoutCNS(row extractor.CnesProfissionalRow) extractor.CnesProfissionalRow {
+	row.CodCNS = ""
+	return row
 }
 
 func deltaScenarios() []deltaScenario {
-	kept, updated := goldenProfessional("001", "1", 40), goldenProfessional("002", "1", 40)
-	removed, moved := goldenProfessional("003", "1", 40), goldenProfessional("004", "1", 40)
+	kept, updated := goldenProfessional("001", "010101", 40), goldenProfessional("002", "010101", 40)
+	removed, moved := goldenProfessional("003", "010101", 40), goldenProfessional("004", "010101", 40)
 	return []deltaScenario{
-		{name: "upsert", s0: []delta.Row{kept, updated},
-			s1: []delta.Row{kept, goldenProfessional("002", "1", 20),
-				goldenProfessional("005", "1", 30)}},
-		{name: "delete_sem_cns", s0: []delta.Row{kept, withoutCNS(removed)},
-			s1: []delta.Row{kept}},
-		{name: "delete", s0: []delta.Row{kept, removed, moved},
-			s1: []delta.Row{kept, goldenProfessional("004", "2", 40)}},
-		{name: "insert_segunda_ocorrencia", s0: []delta.Row{kept, updated},
-			s1: []delta.Row{kept, goldenProfessional("001", "1", 20), updated}},
-		{name: "multiconjunto_fora_do_delta",
-			s0: []delta.Row{kept, goldenProfessional("001", "1", 20), updated},
-			s1: []delta.Row{kept, goldenProfessional("001", "1", 20),
-				goldenProfessional("002", "1", 20)}},
+		{name: "upsert", s0: []extractor.CnesProfissionalRow{kept, updated},
+			s1: []extractor.CnesProfissionalRow{kept, goldenProfessional("002", "010101", 20),
+				goldenProfessional("005", "010101", 30)}},
+		{name: "delete_sem_cns", s0: []extractor.CnesProfissionalRow{kept, withoutCNS(removed)},
+			s1: []extractor.CnesProfissionalRow{kept}},
+		{name: "delete", s0: []extractor.CnesProfissionalRow{kept, removed, moved},
+			s1: []extractor.CnesProfissionalRow{kept, goldenProfessional("004", "010202", 40)}},
+		{name: "insert_segunda_ocorrencia", s0: []extractor.CnesProfissionalRow{kept, updated},
+			s1: []extractor.CnesProfissionalRow{kept, goldenProfessional("001", "010101", 20),
+				updated}},
+		{name: "multiconjunto_fora_do_delta", s0: []extractor.CnesProfissionalRow{kept,
+			goldenProfessional("001", "010101", 20), updated},
+			s1: []extractor.CnesProfissionalRow{kept, goldenProfessional("001", "010101", 20),
+				goldenProfessional("002", "010101", 20)}},
 	}
 }
 
+func firebirdGolden(t *testing.T, rows []extractor.CnesProfissionalRow) []byte {
+	t.Helper()
+	source := make([]delta.Row, len(rows))
+	for i, row := range rows {
+		source[i] = row.ToRow()
+	}
+	data, err := json.MarshalIndent(source, "", "  ")
+	require.NoError(t, err)
+	return append(data, '\n')
+}
+
 func captureRawPayload(t *testing.T, executor *worker.JobExecutor, job *worker.Job,
-	rows []delta.Row,
+	rows []extractor.CnesProfissionalRow,
 ) []byte {
 	t.Helper()
 	var payload []byte
 	executor.RawExtract = func(context.Context, worker.Job) ([]delta.Row, error) {
-		return rows, nil
+		raw := make([]delta.Row, len(rows))
+		for i, row := range rows {
+			raw[i] = worker.CnesRawRow(row)
+		}
+		return raw, nil
 	}
 	executor.RawUploader = rawUploadFunc(func(_ context.Context,
 		request upload.RawPutRequest,
@@ -100,7 +117,9 @@ func generateDeltaGolden(t *testing.T, scenario deltaScenario) map[string][]byte
 	changes := captureRawPayload(t, executor, &job, scenario.s1)
 	fresh, fullJob := newRawExecutor(t), rawJob()
 	s1 := captureRawPayload(t, fresh, &fullJob, scenario.s1)
-	return map[string][]byte{"s0.parquet": s0, "delta.parquet": changes, "s1.parquet": s1}
+	return map[string][]byte{"s0.parquet": s0, "delta.parquet": changes, "s1.parquet": s1,
+		"s0.firebird.json": firebirdGolden(t, scenario.s0),
+		"s1.firebird.json": firebirdGolden(t, scenario.s1)}
 }
 
 func goldenValue(value pq.Value) string {
@@ -135,6 +154,11 @@ func assertDeltaGolden(t *testing.T, path string, payload []byte) {
 	t.Helper()
 	golden, err := os.ReadFile(path)
 	require.NoError(t, err, deltaGoldenUpdate)
+	if filepath.Ext(path) == ".json" {
+		require.Equal(t, string(golden), string(payload), "%s divergiu do golden; %s",
+			path, deltaGoldenUpdate)
+		return
+	}
 	goldenSchema, goldenRows := decodeGoldenParquet(t, golden)
 	schema, rows := decodeGoldenParquet(t, payload)
 	require.Equal(t, goldenSchema, schema, "schema de %s divergiu do golden; %s",
