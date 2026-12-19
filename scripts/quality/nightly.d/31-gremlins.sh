@@ -4,8 +4,9 @@
 # DBF fixtures, which live in LFS and are pulled here when only the pointers are checked out
 # (inline filter config, so a clone without `git lfs install` still gets the real files).
 # GOTOOLCHAIN defaults to local, so a Go older than go.mod fails instead of downloading another.
-# GREMLINS_BUILD_GOTOOLCHAIN only builds the gremlins binary (v0.9.2 needs Go 1.27); the
-# mutated tests still run on GOTOOLCHAIN.
+# GREMLINS_BUILD_GOTOOLCHAIN only builds the gremlins binary: v0.7.0+ declares go 1.27.0, and
+# CI pins Go 1.26.12 like Jenkins. The mutated tests still run on GOTOOLCHAIN. Drop it once
+# Jenkins and the agent go.mod move to the 1.27 series.
 # QUALITY_SKIP_MUTATION=1 hands it to its own CI job.
 set -euo pipefail
 # shellcheck source=scripts/quality/lib.sh
