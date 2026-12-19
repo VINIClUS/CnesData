@@ -30,7 +30,7 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 | Forma | `NewType` de domínio + codemod LibCST | pyright + drift de contratos | planejado (WS4) |
 | Testes | pytest + cobertura (100% branch packages, 90% apps) | required | ativo |
 | Testes | contratos JSON Schema/OpenAPI | drift em `ci_python_gate.sh` | ativo |
-| Testes | stateful, diferencial, snapshot | suíte rápida | planejado (WS5a) |
+| Testes | stateful, diferencial, golden Go→Python, `inline-snapshot` | `checks.d/45-behavior.sh` (perfil `ci`), `nightly.d/20` (perfil `nightly`); snapshots na fase `apps` | ativo |
 | Testes | mutmut, gremlins, schemathesis | `nightly.d` + ratchet de score | planejado (WS5b) |
 | Testes | ordem aleatória (`pytest-randomly`) | `nightly.d` | ativo |
 | Formal | TLA+/TLC, CrossHair, Lean | `nightly.d` | planejado (WS6, WS7, WS9) |
@@ -118,6 +118,25 @@ calada.
 Em 2026-12-19, 752 arquivos Python estavam fora do `ruff format`. O reformat único ficou
 adiado para não conflitar com worktrees ativas. Até lá, o ratchet impede arquivo novo ou já
 formatado de regredir, e formatar um arquivo legado exige encolher a baseline no mesmo PR.
+
+## Testes de comportamento
+
+- Perfis Hypothesis no `conftest.py` raiz, escolhidos por `HYPOTHESIS_PROFILE`: `dev` (padrão
+  local), `ci` (derandomize; é o padrão quando o Hypothesis detecta CI) e `nightly` (1000
+  exemplos, semente nova a cada noite). O `race` de `tests/property/conftest.py` herda do perfil
+  escolhido.
+- `tests/model/`: `RuleBasedStateMachine` de runs, jobs e unidades contra uma tabela de
+  transições própria do teste, nunca a de `transitions.py`. As runs passam pelo
+  `_HarnessState` de `packages/cnes_infra/tests/contracts/clock.py`, o control plane in-memory
+  do harness de contratos; renomeá-lo exige ajustar a máquina.
+- `tests/differential/`: `reconstruct_from_deltas` contra uma referência em dict, e o golden
+  Go→Python de `tests/fixtures/delta_roundtrip/`. O cenário `delete` fica em
+  `xfail(strict=True)` até o conserto de #751.
+- Golden desatualizado falha e diz como atualizar:
+  - delta: `go test ./internal/worker -update-delta-golden`;
+  - serving: `uv run pytest <arquivo> --inline-snapshot=fix`;
+  - data plane: `UPDATE_GOLDEN=1 uv run python scripts/verify_data_plane_fixtures.py
+    docs/fixtures/data-plane`.
 
 ## Onde investir em testes
 
