@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import polars as pl
 import pytest
+from inline_snapshot import snapshot
 
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import MaterializeRequest
@@ -371,3 +372,32 @@ def test_rejeita_ids_de_origem_ambiguos() -> None:
 
     with pytest.raises(ValueError, match="source_manifest_ids_ambiguous"):
         materialize_cnes(request, store)
+
+
+_SERVING_SNAPSHOT = snapshot(
+    {
+        "schema_version": "cnes-serving-v1",
+        "tenant_id": "354130",
+        "run_id": "fixture-cnes-run-v1",
+        "generated_at": "2026-01-31T23:59:59Z",
+        "competencia": "2026-01",
+        "kpis": {
+            "match_count": 3,
+            "local_only_count": 2,
+            "national_only_count": 2,
+            "conflict_count": 1,
+            "reconciled_row_count": 7,
+            "active_professional_count": 6,
+        },
+        "divergence_counts": {"NOME_PROFISSIONAL": 1, "CH_TOTAL": 1},
+        "missing_sources": [],
+    }
+)
+
+
+def test_documento_serving_confere_com_o_snapshot_inline() -> None:
+    store = _FakeObjectStore()
+
+    materialize_cnes(_fixture_request(store), store)
+
+    assert json.loads(store.objects[_TARGET_KEY]) == _SERVING_SNAPSHOT

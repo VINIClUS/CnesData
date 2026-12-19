@@ -1,0 +1,122 @@
+"""Golden cross-language: normalize_cnes_local reconstrói S1 a partir de S0 + delta do Go."""
+
+from __future__ import annotations
+
+import hashlib
+from contextlib import nullcontext
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from io import BytesIO
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import polars as pl
+import pytest
+
+from cnes_contracts.manifests.processing import NormalizeRequest
+from cnes_contracts.manifests.raw import RawManifest, SnapshotMode, SourceType
+from cnes_contracts.manifests.validation import manifest_sha256
+from cnes_domain.ports.object_store import ObjectStat
+from data_processor.pipeline.normalize_cnes_local import normalize_cnes_local
+
+if TYPE_CHECKING:
+    from contextlib import AbstractContextManager
+    from typing import BinaryIO
+
+_GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "delta_roundtrip"
+_DELETE_ISSUE = "https://github.com/VINIClUS/CnesData/issues/751"
+_TENANT = "354130"
+_COMPETENCIA = "2026-01"
+_NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
+_PROVENANCE = ("_source_manifest_id", "_source_snapshot_id")
+
+
+@dataclass
+class _MemoryStore:
+    objects: dict[str, bytes] = field(default_factory=dict)
+
+    def put(self, key: str, body: BinaryIO, expected_sha256: str) -> ObjectStat:
+        data = body.read()
+        assert hashlib.sha256(data).hexdigest() == expected_sha256
+        self.objects[key] = data
+        return ObjectStat(key=key, size_bytes=len(data), sha256=expected_sha256)
+
+    def open(self, key: str) -> AbstractContextManager[BinaryIO]:
+        return nullcontext(BytesIO(self.objects[key]))
+
+    def stat(self, key: str) -> ObjectStat | None:
+        data = self.objects.get(key)
+        if data is None:
+            return None
+        return ObjectStat(key=key, size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+
+    def delete(self, key: str) -> None:
+        self.objects.pop(key, None)
+
+    def promote(self, source_key: str, destination_key: str, expected_sha256: str) -> ObjectStat:
+        raise NotImplementedError
+
+
+def _manifest(
+    store: _MemoryStore, payload: Path, snapshot_id: str, previous: RawManifest | None
+) -> RawManifest:
+    data = payload.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    key = f"raw/{_TENANT}/CNES_LOCAL/{_COMPETENCIA}/{snapshot_id}/data.parquet"
+    store.put(key, BytesIO(data), digest)
+    return RawManifest(
+        manifest_version=1,
+        manifest_id=f"cnes-local-{snapshot_id}",
+        tenant_id=_TENANT,
+        source_type=SourceType.CNES_LOCAL,
+        file_subtype="CNES_VINCULO",
+        competencia=_COMPETENCIA,
+        agent_id="agent",
+        agent_version="1",
+        schema_version="cnes-local-raw-v1",
+        snapshot_mode=SnapshotMode.FULL if previous is None else SnapshotMode.DELTA,
+        snapshot_id=snapshot_id,
+        base_snapshot_id=None if previous is None else previous.snapshot_id,
+        sequence=1 if previous is None else previous.sequence + 1,
+        previous_manifest_sha256=None if previous is None else manifest_sha256(previous),
+        object_sha256=digest,
+        row_count=pl.read_parquet(BytesIO(data)).height,
+        size_bytes=len(data),
+        object_key=key,
+        created_at=_NOW,
+    )
+
+
+def _normalizado(store: _MemoryStore, chain: tuple[RawManifest, ...]) -> pl.DataFrame:
+    target = f"normalized/{_TENANT}/CNES_LOCAL/{_COMPETENCIA}/run/{chain[-1].snapshot_id}.parquet"
+    request = NormalizeRequest(
+        tenant_id=_TENANT,
+        run_id="run",
+        unit_id="unit",
+        attempt=1,
+        source_type=SourceType.CNES_LOCAL,
+        raw_manifests=chain,
+        target_keys=(target,),
+        normalized_at=_NOW,
+    )
+    normalize_cnes_local(request, store)
+    frame = pl.read_parquet(BytesIO(store.objects[target])).drop(_PROVENANCE)
+    return frame.sort(frame.columns, nulls_last=True)
+
+
+@pytest.mark.parametrize(
+    "cenario",
+    [
+        "upsert",
+        pytest.param("delete", marks=pytest.mark.xfail(strict=True, reason=_DELETE_ISSUE)),
+    ],
+)
+def test_python_reconstroi_s1_a_partir_de_s0_e_delta_do_go(cenario: str) -> None:
+    store, root = _MemoryStore(), _GOLDEN / cenario
+    base = _manifest(store, root / "s0.parquet", "full-job", None)
+    delta = _manifest(store, root / "delta.parquet", "delta-job", base)
+    esperado = _manifest(store, root / "s1.parquet", "s1-job", None)
+
+    reconstruido = _normalizado(store, (base, delta))
+
+    assert reconstruido.to_dicts() == _normalizado(store, (esperado,)).to_dicts()

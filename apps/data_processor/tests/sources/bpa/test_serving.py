@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 import polars as pl
 import pytest
+from inline_snapshot import snapshot
 
 from cnes_contracts.manifests.processing import (
     MaterializeRequest,
@@ -235,3 +236,106 @@ def test_rejeita_reconciliacao_divergente_do_sha256_do_manifesto() -> None:
 
     with pytest.raises(ValueError, match="input_sha256_mismatch"):
         materialize_bpa(_materialize_request(reconciled), store)
+
+
+_SERVING_SNAPSHOT = snapshot(
+    {
+        "serving/354130/fixture-bpa-run-v1/by-establishment.json": {
+            "schema_version": "bpa-serving-v1",
+            "tenant_id": "354130",
+            "run_id": "fixture-bpa-run-v1",
+            "generated_at": "2026-09-02T14:00:00Z",
+            "dataset": "bpa",
+            "competencia": "2026-08",
+            "limite": 500,
+            "total_estabelecimentos": 2,
+            "truncado": False,
+            "estabelecimentos": [
+                {
+                    "cnes": "2269481",
+                    "linhas": 6,
+                    "linhas_aceitas": 5,
+                    "qtd_apresentada": 21,
+                    "qtd_aceita": 20,
+                    "procedimentos": 3,
+                    "divergencias": 1,
+                },
+                {
+                    "cnes": "7654321",
+                    "linhas": 5,
+                    "linhas_aceitas": 0,
+                    "qtd_apresentada": 9,
+                    "qtd_aceita": 0,
+                    "procedimentos": 2,
+                    "divergencias": 9,
+                },
+            ],
+            "sem_cnes_valido": {
+                "linhas": 1,
+                "linhas_aceitas": 0,
+                "qtd_apresentada": 7,
+                "qtd_aceita": 0,
+                "divergencias": 1,
+            },
+        },
+        "serving/354130/fixture-bpa-run-v1/overview.json": {
+            "schema_version": "bpa-serving-v1",
+            "tenant_id": "354130",
+            "run_id": "fixture-bpa-run-v1",
+            "generated_at": "2026-09-02T14:00:00Z",
+            "dataset": "bpa",
+            "competencia": "2026-08",
+            "missing_sources": [],
+            "kpis": {
+                "linhas": 12,
+                "linhas_aceitas": 5,
+                "qtd_apresentada": 37,
+                "qtd_aceita": 20,
+                "estabelecimentos": 2,
+                "procedimentos": 3,
+                "divergencias": 11,
+                "registros_com_divergencia": 7,
+            },
+            "por_subtipo": [
+                {
+                    "file_subtype": "BPA_C",
+                    "linhas": 7,
+                    "linhas_aceitas": 3,
+                    "qtd_apresentada": 31,
+                    "qtd_aceita": 18,
+                },
+                {
+                    "file_subtype": "BPA_I",
+                    "linhas": 5,
+                    "linhas_aceitas": 2,
+                    "qtd_apresentada": 6,
+                    "qtd_aceita": 2,
+                },
+            ],
+            "divergence_counts": {
+                "cbo_invalido": 1,
+                "cid_invalido": 1,
+                "cnes_invalido": 1,
+                "cns_profissional_ausente": 1,
+                "competencia_divergente": 1,
+                "data_atendimento_ausente": 1,
+                "data_atendimento_invalida": 1,
+                "origem_divergente": 1,
+                "quantidade_invalida": 1,
+                "registro_duplicado": 1,
+                "sigtap_invalido": 1,
+            },
+        },
+    }
+)
+
+
+def test_documentos_serving_conferem_com_o_snapshot_inline() -> None:
+    store, result = _materialize()
+
+    documentos = {
+        manifest.object_key: json.loads(store.objects[manifest.object_key])
+        for manifest in result.manifests
+    }
+
+    assert documentos == _SERVING_SNAPSHOT
