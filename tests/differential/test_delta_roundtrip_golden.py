@@ -105,7 +105,8 @@ def _normalizado(store: _MemoryStore, chain: tuple[RawManifest, ...]) -> pl.Data
 
 
 @pytest.mark.parametrize(
-    "cenario", ["upsert", "delete_sem_cns", "delete", "multiconjunto_fora_do_delta"]
+    "cenario",
+    ["upsert", "delete_sem_cns", "identidade_sem_cnes", "delete", "multiconjunto_fora_do_delta"],
 )
 def test_python_reconstroi_s1_a_partir_de_s0_e_delta_do_go(cenario: str) -> None:
     store, root = _MemoryStore(), _GOLDEN / cenario
@@ -137,6 +138,7 @@ def test_python_recusa_delta_do_go_que_cria_segunda_ocorrencia_da_identidade() -
     [
         "upsert",
         "delete_sem_cns",
+        "identidade_sem_cnes",
         "delete",
         "insert_segunda_ocorrencia",
         "multiconjunto_fora_do_delta",

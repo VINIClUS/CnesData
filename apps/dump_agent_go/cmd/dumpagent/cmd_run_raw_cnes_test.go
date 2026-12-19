@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
 	"errors"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -154,6 +156,69 @@ func TestRawCnesDeltaEmiteAlteracaoComIdentidadeDoFirebird(t *testing.T) {
 	defer db.Close()
 	expectCnesFirebird(mock, 30)
 	expectCnesFirebird(mock, 20)
+	var payload []byte
+	exe := cnesRawExecutor(t, db, &payload)
+	full := cnesClaimJob(t, "full-job", 7, "FULL")
+	_, err = exe.RunRaw(context.Background(), full)
+	require.NoError(t, err)
+	confirmCnesRaw(t, exe, full)
+
+	_, err = exe.RunRaw(context.Background(), cnesClaimJob(t, "delta-job", 8, "DELTA"))
+
+	require.NoError(t, err)
+	updated := canonicalCnesRows(20)[1]
+	updated["_op"] = "U"
+	require.Equal(t, []map[string]any{updated}, decodeRawRows(t, payload))
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func anaFirebirdWithNull(column string) []driver.Value {
+	values := []driver.Value{"11111111111", "700000000000001", "ANA", "", "F", "1990-01-01",
+		"225125", "010101", "S", 40, 20, 15, 5, "0000001", "UBS CENTRO", "02", "354130"}
+	values[slices.Index(cnesFirebirdColumns, column)] = nil
+	return values
+}
+
+func TestRawCnesFullMantemLinhaComNuloEmColunaAnulavel(t *testing.T) {
+	canonical := map[string]string{"COD_CNS": "CNS", "SEXO": "SEXO", "CNES": "CNES",
+		"DATA_NASC": "", "TP_UNID_ID": ""}
+	for column, rawColumn := range canonical {
+		t.Run(column, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			defer db.Close()
+			mock.ExpectQuery("SELECT prof.CPF_PROF").WithArgs("354130").WillReturnRows(
+				sqlmock.NewRows(cnesFirebirdColumns).AddRow(anaFirebirdWithNull(column)...))
+			var payload []byte
+			exe := cnesRawExecutor(t, db, &payload)
+
+			_, err = exe.RunRaw(context.Background(), cnesClaimJob(t, "full-job", 7, "FULL"))
+
+			require.NoError(t, err)
+			expected := canonicalCnesRows(30)[0]
+			if rawColumn != "" {
+				expected[rawColumn] = nil
+			}
+			require.Equal(t, []map[string]any{expected}, decodeRawRows(t, payload))
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
+func expectCnesFirebirdAnaSemCnes(mock sqlmock.Sqlmock, brunoTotal int64) {
+	mock.ExpectQuery("SELECT prof.CPF_PROF").WithArgs("354130").WillReturnRows(
+		sqlmock.NewRows(cnesFirebirdColumns).AddRow(anaFirebirdWithNull("CNES")...).
+			AddRow("22222222222", "700000000000002", "BRUNO", "BIA", "M", "1985-02-02",
+				"515105", "010202", "N", brunoTotal, brunoTotal, 0, 0, "0000001",
+				"UBS CENTRO", "02", "354130"))
+}
+
+func TestRawCnesDeltaReconheceIdentidadeComCnesNulo(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer db.Close()
+	expectCnesFirebirdAnaSemCnes(mock, 30)
+	expectCnesFirebirdAnaSemCnes(mock, 20)
 	var payload []byte
 	exe := cnesRawExecutor(t, db, &payload)
 	full := cnesClaimJob(t, "full-job", 7, "FULL")
