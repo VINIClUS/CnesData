@@ -19,7 +19,9 @@ import (
 
 type captureUploader struct{ body []byte }
 
-func (c *captureUploader) Put(_ context.Context, _ string, body io.Reader, _ string) (int64, error) {
+func (c *captureUploader) Put(
+	_ context.Context, _ string, body io.Reader, _ string,
+) (int64, error) {
 	data, err := io.ReadAll(body)
 	c.body = data
 	return int64(len(data)), err

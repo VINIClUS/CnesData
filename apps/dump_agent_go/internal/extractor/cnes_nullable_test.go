@@ -45,6 +45,8 @@ func TestSelectDeProfissionaisTrocaNuloPorPadraoNasColunasNaoPonteiro(t *testing
 	require.NoError(t, err)
 	defer db.Close()
 	mock.ExpectQuery(`COALESCE\(prof\.NO_SOCIAL, ''\) AS NO_SOCIAL[\s\S]*` +
+		`\(COALESCE\(vinc\.CG_HORAAMB, 0\)\s*\+\s*COALESCE\(vinc\.CGHORAOUTR, 0\)\s*\+\s*` +
+		`COALESCE\(vinc\.CGHORAHOSP, 0\)\) AS CARGA_HORARIA_TOTAL[\s\S]*` +
 		`COALESCE\(vinc\.CG_HORAAMB, 0\) AS CG_HORAAMB[\s\S]*` +
 		`COALESCE\(vinc\.CGHORAOUTR, 0\) AS CGHORAOUTR[\s\S]*` +
 		`COALESCE\(vinc\.CGHORAHOSP, 0\) AS CGHORAHOSP`).
