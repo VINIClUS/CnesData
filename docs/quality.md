@@ -31,7 +31,7 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 | Testes | pytest + cobertura (100% branch packages, 90% apps) | required | ativo |
 | Testes | contratos JSON Schema/OpenAPI | drift em `ci_python_gate.sh` | ativo |
 | Testes | stateful, diferencial, golden Go→Python, `inline-snapshot` | `checks.d/45-behavior.sh` (perfil `ci`), `nightly.d/20` (perfil `nightly`); snapshots na fase `apps` | ativo |
-| Testes | mutmut, gremlins, schemathesis | `nightly.d` + ratchet de score | planejado (WS5b) |
+| Testes | mutmut, gremlins, schemathesis | ratchets de score `mutmut` e `gremlins` (job `mutation` do `Quality nightly`); schemathesis em `checks.d/50` (amostra) e `nightly.d/40` | ativo |
 | Testes | ordem aleatória (`pytest-randomly`) | `nightly.d` | ativo |
 | Formal | TLA+/TLC, CrossHair, Lean | `nightly.d` | planejado (WS6, WS7, WS9) |
 | Runtime | simulação determinística, invariantes | suíte rápida + `nightly.d` | planejado (WS8, WS10) |
@@ -141,6 +141,21 @@ calada.
   conta.
 - No nightly, faltar bun, `node_modules` ou Go é falha (rc=2), nunca pulo.
 - Nenhum gate apaga código. Remover legado é proposta para o dono.
+## Mutação e fuzz de API
+
+- `nightly.d/30-mutmut.sh`: score por módulo de `cnes_domain` e dos módulos de transformação de
+  `data_processor/pipeline`, score = (killed + timeout) / (total - skipped). Roda num stage com
+  cada pacote em `src/<pkg>`, porque o install editável faria os testes importarem o código
+  original. Antes do score, um mutante semeado à mão no canário de cada shard precisa morrer.
+  `MUTMUT_SHARD` escolhe o shard, e as chaves dos outros shards passam intactas.
+- `nightly.d/31-gremlins.sh`: score por pacote Go (`extractor`, `writer`, `apiclient`, sem
+  `generated.go`), com gremlins e Go pinados.
+- No CI, os dois rodam no job `mutation` (matriz de shards). O `heavy` exporta
+  `QUALITY_SKIP_MUTATION=1`.
+- `checks.d/50-schemathesis-smoke.sh` e `nightly.d/40-schemathesis.sh`: toda operação do
+  OpenAPI do `central_api` (app aws em processo, sob moto) responde sem 5xx e conforme o
+  schema. O smoke usa 10 exemplos fixos; o nightly usa `API_FUZZ_MAX_EXAMPLES` e registra
+  `api_fuzz_seed`.
 
 ## Formatação
 
