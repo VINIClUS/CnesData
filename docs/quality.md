@@ -95,9 +95,10 @@ Não editar `scripts/ci_python_gate.sh`, `.github/workflows/ci.yml`, `pyproject.
 
 Fronteira de import bloqueia direto, sem ratchet: não tem adapter, baseline nem
 `RATCHET_ACCEPT_REGRESSION`. O primeiro `lint-imports` deu zero violação, então não há legado a
-encolher; `checks.d/20-import-linter.sh` só roda `lint-imports`, e todo contrato do
-`.importlinter` falha o gate. O teste `tests/quality/test_import_linter_gate.py` trava as chaves de
-cada seção, para que `ignore_imports`, `allowed_imports` e afins não abram exceção calada.
+encolher; `checks.d/20-import-linter.sh` só roda `lint-imports`, e qualquer contrato do
+`.importlinter` quebrado falha o gate. O teste `tests/quality/test_import_linter_gate.py` trava
+as chaves de cada seção, para que `ignore_imports`, `allowed_imports` e afins não abram exceção
+calada.
 
 ## Formatação
 
