@@ -24,9 +24,10 @@ from cnes_domain.orchestration.planner import (
     plan_run,
     ready_units,
 )
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
-TENANT = "354130"
+TENANT = TenantId("354130")
 RUN_ID = "run-1"
 DEPENDENCIES = (
     RunDependency(source_type="SRC_A", file_subtype="SUB_1", required=True),
@@ -397,7 +398,7 @@ def test_execution_request_rejeita_dispatch_terminal() -> None:
 def test_execution_request_rejeita_tenant_divergente() -> None:
     plan = _standard_plan()
     ready = ready_units(plan, NOW)
-    dispatch = _reserved_dispatch(plan, ready, tenant_id="other-tenant")
+    dispatch = _reserved_dispatch(plan, ready, tenant_id=TenantId("other-tenant"))
 
     with pytest.raises(ValueError, match="dispatch_identity_mismatch"):
         execution_request(plan, dispatch, max_concurrency=4)

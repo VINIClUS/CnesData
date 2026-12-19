@@ -16,6 +16,7 @@ from cnes_domain.models.api import (
     HeartbeatResponse,
     JobStatusResponse,
 )
+from cnes_domain.types import TenantId
 
 _NOW = datetime(2025, 1, 15, 12, 0, 0, tzinfo=None)  # noqa: DTZ001
 _UUID = uuid.uuid4()
@@ -28,7 +29,7 @@ class TestJobStatusResponse:
             job_id="abc123",
             status="pending",
             source_system="FIREBIRD",
-            tenant_id="355030",
+            tenant_id=TenantId("355030"),
         )
         assert m.job_id == "abc123"
         assert m.created_at is None
@@ -38,7 +39,7 @@ class TestJobStatusResponse:
             job_id="x",
             status="done",
             source_system="HR",
-            tenant_id="t",
+            tenant_id=TenantId("t"),
             error_detail="falha",
         )
         assert m.error_detail == "falha"
@@ -65,7 +66,7 @@ class TestAcquireJobResponse:
         m = AcquireJobResponse(
             job_id=_UUID,
             source_system="FIREBIRD",
-            tenant_id="t",
+            tenant_id=TenantId("t"),
             upload_url="https://s3.example.com/upload",
             object_key="bucket/obj.parquet",
             lease_expires_at=_NOW,

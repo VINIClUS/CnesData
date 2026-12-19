@@ -3,12 +3,13 @@
 from typing import cast
 
 from cnes_domain.tenant import get_tenant_id, set_tenant_id
+from cnes_domain.types import TenantId
 
 
 class TestSetGetTenantId:
 
     def test_set_e_get_retornam_mesmo_valor(self):
-        set_tenant_id("355030")
+        set_tenant_id(TenantId("355030"))
         assert get_tenant_id() == "355030"
 
     def test_get_sem_set_levanta_runtime_error(self):
@@ -19,7 +20,7 @@ class TestSetGetTenantId:
         def _get_sem_set():
             from cnes_domain.tenant import tenant_id_ctx
 
-            tenant_id_ctx.set(cast("str", None))
+            tenant_id_ctx.set(cast("TenantId", None))
             try:
                 token = tenant_id_ctx.get(None)
                 if token is None:
@@ -38,8 +39,8 @@ class TestSetGetTenantId:
             from cnes_domain import tenant as t
 
             var = t.tenant_id_ctx
-            var.set("__cleared__")
-            token = var.set("valid")
+            var.set(TenantId("__cleared__"))
+            token = var.set(TenantId("valid"))
             var.reset(token)
             try:
                 t.get_tenant_id()

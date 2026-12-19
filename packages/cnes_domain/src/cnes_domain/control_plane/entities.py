@@ -27,6 +27,7 @@ from cnes_domain.control_plane.enums import (
     RunState,
     RunUnitState,
 )
+from cnes_domain.types import TenantId  # noqa: TC001
 
 type JsonValue = bool | int | float | str | list[JsonValue] | dict[str, JsonValue] | None
 type UtcDatetime = datetime
@@ -98,13 +99,13 @@ def require_unique_refs(refs: tuple[ManifestRef, ...]) -> None:
 class ControlPlaneModel(BaseModel):
     model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
 class Tenant(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     municipality_name: str
     created_at: datetime
     _strings = field_validator("tenant_id", "municipality_name")(require_non_blank)
     _created_utc = field_validator("created_at")(require_utc)
 class Membership(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     user_id: str
     role: str
     created_at: datetime
@@ -113,7 +114,7 @@ class Membership(ControlPlaneModel):
     _oidc_issuer = field_validator("oidc_issuer")(optional_non_blank)
     _created_utc = field_validator("created_at")(require_utc)
 class Agent(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     agent_id: str
     state: AgentState
     version: str
@@ -124,7 +125,7 @@ class Agent(ControlPlaneModel):
     _fingerprint = field_validator("certificate_fingerprint")(require_sha256)
     _datetimes = field_validator("last_seen_at", "created_at")(_optional_utc)
 class Job(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     job_id: str
     agent_id: str
     source_type: str
@@ -183,7 +184,7 @@ class RunDependency(ControlPlaneModel):
     required: bool
     _components = field_validator("source_type", "file_subtype")(require_key_component)
 class Run(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     competencia: str
     dataset_name: str
@@ -214,7 +215,7 @@ class ManifestRef(ControlPlaneModel):
     _sidecar = field_validator("manifest_key")(_require_sidecar_key)
 
 class RawManifestRecord(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     manifest_id: str
     manifest_key: str
     agent_id: str
@@ -257,7 +258,7 @@ class RawManifestRecord(ControlPlaneModel):
         return self
 
 class RawResyncState(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     agent_id: str
     source_type: str
     file_subtype: str
@@ -269,7 +270,7 @@ class RawResyncState(ControlPlaneModel):
     _required_utc = field_validator("required_since")(require_utc)
 
 class RunUnit(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     unit_id: str
     stage: RunStage
@@ -339,7 +340,7 @@ class RunUnit(ControlPlaneModel):
 
 
 class RunDispatch(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     wave_id: str
     dispatch_id: str
@@ -395,7 +396,7 @@ class RunDispatch(ControlPlaneModel):
 
 
 class DatasetVersion(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     dataset_name: str
     version_id: str
     run_id: str
@@ -419,7 +420,7 @@ class DatasetVersion(ControlPlaneModel):
 
 
 class DatasetPointer(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     dataset_name: str
     pointer_name: str
     version_id: str
@@ -431,7 +432,7 @@ class DatasetPointer(ControlPlaneModel):
 
 
 class AccessRequest(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     request_id: str
     user_id: str
     state: AccessRequestState
@@ -456,7 +457,7 @@ class AccessRequest(ControlPlaneModel):
 
 
 class IdempotencyRecord(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     scope: str
     key: str
     request_hash: str
@@ -478,7 +479,7 @@ class IdempotencyRecord(ControlPlaneModel):
 
 
 class OutboxEvent(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     event_id: str
     event_type: str
     aggregate_id: str

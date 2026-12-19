@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from cnes_domain.control_plane.commands import FailJob
 from cnes_domain.control_plane.entities import Job, RawResyncState
 from cnes_domain.control_plane.enums import JobState
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 HASH = "a" * 64
@@ -25,7 +26,7 @@ def job_values(**updates: object) -> dict[str, object]:
 
 def test_estado_de_resync_exige_identidade_exata_e_instante_utc() -> None:
     state = RawResyncState(
-        tenant_id="354130", agent_id="agent-01", source_type="CNES_LOCAL",
+        tenant_id=TenantId("354130"), agent_id="agent-01", source_type="CNES_LOCAL",
         file_subtype="CNES_VINCULO", competencia="2026-07", required_since=NOW,
     )
     assert state.required_since is NOW

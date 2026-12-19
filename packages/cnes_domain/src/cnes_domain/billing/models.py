@@ -20,6 +20,7 @@ from cnes_domain.billing.validation import (
     require_unique_ids,
     require_utc,
 )
+from cnes_domain.types import TenantId
 
 LOCAL_UNMETERED_PLAN_KEY = "local-unmetered"
 BILLING_ADMIN_ROLE = "gestor"
@@ -115,7 +116,7 @@ class BillingAccount:
 @dataclass(frozen=True, slots=True)
 class BillingAccountTenantLink:
     billing_account_id: str
-    tenant_id: str
+    tenant_id: TenantId
     linked_by_user_id: str
     reason_code: str
     linked_at: datetime

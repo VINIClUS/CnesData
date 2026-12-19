@@ -10,6 +10,7 @@ from cnes_domain.control_plane.entities import (
     require_non_blank,
 )
 from cnes_domain.control_plane.enums import RunStage
+from cnes_domain.types import TenantId
 
 _SEPARATOR = "\x1f"
 
@@ -23,7 +24,7 @@ def _identity_component(value: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class JobIdentity:
-    tenant_id: str
+    tenant_id: TenantId
     agent_id: str
     source_type: str
     file_subtype: str
@@ -91,7 +92,7 @@ def unit_id(identity: RunUnitIdentity) -> str:
 
 
 def run_dependency_key(
-    tenant_id: str,
+    tenant_id: TenantId,
     source_type: str,
     file_subtype: str,
     competencia: str,

@@ -41,6 +41,7 @@ if TYPE_CHECKING:
     )
     from cnes_domain.control_plane.environment_gate import AcquireUnitPermit, ReleaseUnitPermit
     from cnes_domain.ports.control_plane import ControlPlanePort
+    from cnes_domain.types import TenantId
 
 HASH = "a" * 64
 
@@ -74,7 +75,7 @@ class _ControlBoundary:
         self.writes: list[object] = []
         self.cancel_allowed = True
 
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         assert (tenant_id, run_id) == (HOLDER.tenant_id, HOLDER.run_id)
         return self.dispatch
 

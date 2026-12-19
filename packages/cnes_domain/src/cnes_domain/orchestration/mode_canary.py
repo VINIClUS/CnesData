@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from cnes_domain.control_plane.environment_gate import PermitHolder
+    from cnes_domain.types import TenantId
 
 TENANT_PREFIX: Final = "prod-canary-"
 MAX_SELECTED_RUNS: Final = 2
@@ -48,13 +49,13 @@ def is_canonical_mode_canary_tenant(tenant_id: str) -> bool:
     return _CANONICAL_TENANT.fullmatch(tenant_id) is not None
 
 
-def require_normal_tenant(tenant_id: str) -> None:
+def require_normal_tenant(tenant_id: TenantId) -> None:
     """Raises: SyntheticContextRequired: Tenant do namespace reservado, `field=tenant_id`."""
     if is_mode_canary_namespace(tenant_id):
         raise SyntheticContextRequired("reason=synthetic_context_required field=tenant_id")
 
 
-def require_context(binding: ModeCanaryBinding | None, tenant_id: str, run_id: str) -> None:
+def require_context(binding: ModeCanaryBinding | None, tenant_id: TenantId, run_id: str) -> None:
     """Raises: SyntheticContextRequired: Namespace reservado fora do binding instalado."""
     if not is_mode_canary_namespace(tenant_id):
         return
@@ -214,7 +215,7 @@ _LOCATOR_FIELDS: Final[dict[str, _Check]] = {
 class ModeCanaryBinding:
     """Locator validado do contexto sintético; não autoriza efeitos sozinho."""
 
-    tenant_id: str
+    tenant_id: TenantId
     run_ids: tuple[str, ...]
     owner_sha256: str
     record_sha256: str
@@ -254,7 +255,7 @@ class ModeCanaryBinding:
             phase=fields["phase"], context_kind=fields["context_kind"],
         )
 
-    def permits(self, tenant_id: str, run_id: str) -> bool:
+    def permits(self, tenant_id: TenantId, run_id: str) -> bool:
         """Returns: True se o par tenant/run consta do binding."""
         return tenant_id == self.tenant_id and run_id in self.run_ids
 

@@ -5,12 +5,14 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from cnes_domain.types import TenantId
+
 
 class JobStatusResponse(BaseModel):
     job_id: str
     status: str
     source_system: str
-    tenant_id: str
+    tenant_id: TenantId
     created_at: str | None = None
     started_at: str | None = None
     completed_at: str | None = None
@@ -25,7 +27,7 @@ class AcquireJobRequest(BaseModel):
 class AcquireJobResponse(BaseModel):
     job_id: uuid.UUID
     source_system: str
-    tenant_id: str
+    tenant_id: TenantId
     upload_url: str
     object_key: str
     lease_expires_at: datetime

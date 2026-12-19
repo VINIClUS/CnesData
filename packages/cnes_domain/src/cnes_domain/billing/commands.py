@@ -29,6 +29,7 @@ from cnes_domain.billing.validation import (
     require_utc,
 )
 from cnes_domain.control_plane.entities import RunDependency, Tenant
+from cnes_domain.types import TenantId
 
 
 def _check_dependencies(dependencies: tuple[RunDependency, ...]) -> None:
@@ -104,7 +105,7 @@ class CreateBilledTenantCommand:
 @dataclass(frozen=True, slots=True)
 class GateRequest:
     billing_account_id: str
-    tenant_id: str
+    tenant_id: TenantId
 
     def __post_init__(self) -> None:
         require_fields(self, require_id, ("billing_account_id", "tenant_id"))
@@ -113,7 +114,7 @@ class GateRequest:
 @dataclass(frozen=True, slots=True)
 class CreateRunRequest:
     billing_account_id: str
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     competencia: str
     dataset_name: str
@@ -142,7 +143,7 @@ class CreateRunRequest:
 @dataclass(frozen=True, slots=True)
 class AnalyticsRequest:
     billing_account_id: str
-    tenant_id: str
+    tenant_id: TenantId
     query_id: str
     idempotency_key: str
     request_hash: str
@@ -158,7 +159,7 @@ class AnalyticsRequest:
 @dataclass(frozen=True, slots=True)
 class PublishGateRequest:
     billing_account_id: str
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     expected_entitlement_version: int
     expected_fencing_token: int
@@ -226,7 +227,7 @@ class AuthorizedRunCommand:
 @dataclass(frozen=True, slots=True)
 class CapacityReservationCommand:
     billing_account_id: str
-    tenant_id: str
+    tenant_id: TenantId
     resource_id: str
     kind: CapacityKind
     idempotency_key: str

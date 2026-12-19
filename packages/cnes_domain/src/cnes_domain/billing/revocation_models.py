@@ -19,6 +19,7 @@ from cnes_domain.billing.validation import (
 from cnes_domain.control_plane.entities import OutboxEvent, Run, RunDispatch
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.ports.processing import ProcessorExecutorPort
+from cnes_domain.types import TenantId
 
 # Reason codes reach the WORM audit sink, so free text (possible PII) is never accepted.
 REASON_CODE_PATTERN = r"^[a-z][a-z0-9_]{0,63}$"
@@ -62,7 +63,7 @@ class RevocationResult:
 
 @dataclass(frozen=True, slots=True)
 class RevokeRunCommand:
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     expected_state: RunState
     expected_fencing_token: int
@@ -80,7 +81,7 @@ class RevokeRunCommand:
 
 @dataclass(frozen=True, slots=True)
 class FailDeniedPublicationCommand:
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     expected_fencing_token: int
     reason_code: str
@@ -104,7 +105,7 @@ class RevocableRunPage:
 
 @dataclass(frozen=True, slots=True)
 class CancelRunUnitsCommand:
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     expected_run_fencing_token: int
     limit: int
@@ -158,10 +159,10 @@ class RevocationProgress:
 
 @runtime_checkable
 class RevocationStorePort(Protocol):
-    def get_run(self, tenant_id: str, run_id: str) -> Run | None: ...
-    def get_run_billing_state(self, tenant_id: str, run_id: str) -> RunBillingState | None: ...
-    def get_active_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None: ...
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None: ...
+    def get_run(self, tenant_id: TenantId, run_id: str) -> Run | None: ...
+    def get_run_billing_state(self, tenant_id: TenantId, run_id: str) -> RunBillingState | None: ...
+    def get_active_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None: ...
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None: ...
     def list_revocable_runs(
         self, billing_account_id: str, limit: int, cursor: str | None,
     ) -> RevocableRunPage: ...

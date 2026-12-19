@@ -13,6 +13,7 @@ from cnes_domain.control_plane.outbox import (
     validate_outbox_advance,
 )
 from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.ports.control_plane import ControlPlanePort
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
 NOW = datetime(2026, 9, 5, 12, tzinfo=UTC)
 
 
-def make_event(event_id: str, tenant_id: str = "tenant-a") -> OutboxEvent:
+def make_event(event_id: str, tenant_id: TenantId = TenantId("tenant-a")) -> OutboxEvent:
     return OutboxEvent(
         tenant_id=tenant_id,
         event_id=event_id,
@@ -206,8 +207,8 @@ def test_reinicio_posterior_conclui_entrega() -> None:
 
 
 def test_isola_falha_entre_eventos_de_tenants_diferentes() -> None:
-    event_a = make_event("event-a", tenant_id="tenant-a")
-    event_b = make_event("event-b", tenant_id="tenant-b")
+    event_a = make_event("event-a", tenant_id=TenantId("tenant-a"))
+    event_b = make_event("event-b", tenant_id=TenantId("tenant-b"))
     control_plane = FakeControlPlane((event_a, event_b))
     sink = FakeAuditSink()
     sink.append_failures["event-a"] = 1

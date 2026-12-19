@@ -20,6 +20,7 @@ from cnes_domain.billing.models import (
     SubscriptionStatus,
 )
 from cnes_domain.control_plane.entities import RunDependency, Tenant
+from cnes_domain.types import TenantId
 
 _NOW = datetime(2026, 9, 1, 12, tzinfo=UTC)
 _LATER = datetime(2026, 10, 1, 12, tzinfo=UTC)
@@ -58,7 +59,7 @@ def _link(**overrides: Any) -> BillingAccountTenantLink:
     return BillingAccountTenantLink(**{**values, **overrides})
 
 
-def _tenant(tenant_id: str = "354130") -> Tenant:
+def _tenant(tenant_id: TenantId = TenantId("354130")) -> Tenant:
     return Tenant(tenant_id=tenant_id, municipality_name="Presidente Epitácio", created_at=_NOW)
 
 
@@ -267,7 +268,7 @@ def _factory(cls: type, **defaults: Any) -> Any:
     return make
 
 
-_gate = _factory(cmd.GateRequest, billing_account_id="acc_1", tenant_id="354130")
+_gate = _factory(cmd.GateRequest, billing_account_id="acc_1", tenant_id=TenantId("354130"))
 _attach = _factory(
     cmd.AttachStripeCustomerCommand, billing_account_id="acc_1", stripe_customer_id="cus_1",
     expected_updated_at=_NOW,
@@ -353,7 +354,7 @@ def test_criacao_de_conta_aceita_conta_sem_tenant_inicial() -> None:
 
 def test_tenant_faturado_exige_link_do_mesmo_tenant() -> None:
     with pytest.raises(ValueError, match="reason=tenant_link_mismatch"):
-        _billed_tenant(link=_link(tenant_id="999999"))
+        _billed_tenant(link=_link(tenant_id=TenantId("999999")))
 
 
 def test_create_run_request_rejeita_dependencias_duplicadas() -> None:

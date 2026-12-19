@@ -16,6 +16,7 @@ from cnes_domain.control_plane.entities import RunDispatch
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
 from cnes_domain.ports.environment_gate import DeferralReason, DispatchDeferred, UnitAdmission
 from cnes_domain.ports.processing import StartRunExecution
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.ports.control_plane import ControlPlanePort
@@ -37,7 +38,7 @@ def _claim() -> DispatchStartClaim:
 
 def test_claim_model_exposes_starting_state_facts() -> None:
     dispatch = RunDispatch(
-        tenant_id="tenant",
+        tenant_id=TenantId("tenant"),
         run_id="run",
         wave_id="fedcba9876543210",
         dispatch_id="0123456789abcdef",
@@ -54,7 +55,7 @@ def test_claim_model_exposes_starting_state_facts() -> None:
 
 def test_dispatch_start_claim_round_trips_through_json() -> None:
     dispatch = RunDispatch(
-        tenant_id="tenant",
+        tenant_id=TenantId("tenant"),
         run_id="run",
         wave_id="fedcba9876543210",
         dispatch_id="0123456789abcdef",
@@ -167,7 +168,7 @@ def test_dispatch_rejeita_claim_inconsistente(updates: dict[str, object], messag
 
 def _dispatch() -> RunDispatch:
     return RunDispatch(
-        tenant_id="tenant",
+        tenant_id=TenantId("tenant"),
         run_id="run",
         wave_id="fedcba9876543210",
         dispatch_id=_claim().dispatch_id,

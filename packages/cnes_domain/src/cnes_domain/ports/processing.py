@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
 from cnes_domain.ports.execution_status import ExecutionStatus
+from cnes_domain.types import TenantId  # noqa: TC001
 
 if TYPE_CHECKING:
     from cnes_domain.control_plane.entities import Run, RunDispatch
@@ -77,7 +78,7 @@ class _ExecutionModel(BaseModel):
 
 
 class StartRunExecution(_ExecutionModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     wave_id: str
     dispatch_id: str
@@ -92,7 +93,7 @@ class StartRunExecution(_ExecutionModel):
 
 
 class RunUnitMessage(_ExecutionModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     wave_id: str
     dispatch_id: str
@@ -111,7 +112,7 @@ class RunUnitMessage(_ExecutionModel):
 
 
 class CancelRunExecution(_ExecutionModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     execution_ref: str | None
 
@@ -127,7 +128,7 @@ class ProcessorExecutorPort(Protocol):
 
 
 class ExecutionPermit(_ExecutionModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     max_concurrency: int
     policy_version: int

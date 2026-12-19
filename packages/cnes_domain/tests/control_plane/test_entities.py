@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta, timezone
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -32,6 +33,7 @@ from cnes_domain.control_plane.enums import (
     RunState,
     RunUnitState,
 )
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 RAW_KEY = "raw/354130/CNES_LOCAL/2026-07/snapshot-1/manifest.json"
@@ -147,7 +149,7 @@ def dispatch_values(**updates: object) -> dict[str, object]:
 
 def idempotency_record() -> IdempotencyRecord:
     return IdempotencyRecord(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         scope="job",
         key="request-1",
         request_hash=HASH,
@@ -160,7 +162,7 @@ def idempotency_record() -> IdempotencyRecord:
 
 def outbox_event() -> OutboxEvent:
     return OutboxEvent(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         event_id="event-1",
         event_type="run.published",
         aggregate_id="run-1",
@@ -171,10 +173,12 @@ def outbox_event() -> OutboxEvent:
 
 
 def test_modelos_sao_estritos_imutaveis_e_sem_campos_extras() -> None:
-    tenant = Tenant(tenant_id="354130", municipality_name="Presidente Epitácio", created_at=NOW)
+    tenant = Tenant(
+        tenant_id=TenantId("354130"), municipality_name="Presidente Epitácio", created_at=NOW
+    )
 
     with pytest.raises(ValidationError, match="frozen"):
-        tenant.tenant_id = "other"
+        tenant.tenant_id = TenantId("other")
     with pytest.raises(ValidationError, match="Extra inputs"):
         Tenant.model_validate({**tenant.model_dump(), "unknown": "value"})
     with pytest.raises(ValidationError):
@@ -267,13 +271,13 @@ def test_job_rejeita_valores_invalidos(field: str, value: object) -> None:
 def test_datas_exigem_utc_e_lease_coerente() -> None:
     with pytest.raises(ValidationError, match="datetime_not_utc"):
         Tenant(
-            tenant_id="354130",
+            tenant_id=TenantId("354130"),
             municipality_name="Municipality",
             created_at=NOW.replace(tzinfo=None),
         )
     with pytest.raises(ValidationError, match="datetime_not_utc"):
         Tenant(
-            tenant_id="354130",
+            tenant_id=TenantId("354130"),
             municipality_name="Municipality",
             created_at=NOW.astimezone(timezone(timedelta(hours=-3))),
         )
@@ -438,7 +442,7 @@ def test_dataset_version_vincula_run_e_manifesto() -> None:
 
 
 def test_access_request_e_idempotencia_exigem_estado_temporal_coerente() -> None:
-    base = {
+    base: dict[str, Any] = {
         "tenant_id": "354130",
         "request_id": "request-1",
         "user_id": "user-1",
@@ -449,7 +453,7 @@ def test_access_request_e_idempotencia_exigem_estado_temporal_coerente() -> None
         AccessRequest(**base, state=AccessRequestState.REJECTED, decided_by=None, decided_at=None)
     with pytest.raises(ValidationError, match="decision_forbidden"):
         AccessRequest(
-            tenant_id="354130",
+            tenant_id=TenantId("354130"),
             request_id="request-1",
             user_id="user-1",
             state=AccessRequestState.PENDING,
@@ -457,7 +461,7 @@ def test_access_request_e_idempotencia_exigem_estado_temporal_coerente() -> None
             decided_at=NOW,
         )
     approved = AccessRequest(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         request_id="request-1",
         user_id="user-1",
         state=AccessRequestState.APPROVED,

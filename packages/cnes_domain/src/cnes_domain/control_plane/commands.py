@@ -32,6 +32,7 @@ from cnes_domain.control_plane.enums import (
     RunState,
     RunUnitState,
 )
+from cnes_domain.types import TenantId  # noqa: TC001
 
 
 def _require_positive(value: int) -> int:
@@ -68,7 +69,7 @@ def _validate_dispatch_units(values: tuple[str, ...]) -> tuple[str, ...]:
 
 
 class ClaimJob(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     job_id: str
     owner: str
     now: UtcDatetime
@@ -80,7 +81,7 @@ class ClaimJob(ControlPlaneModel):
 
 
 class RenewJobLease(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     job_id: str
     owner: str
     fencing_token: int
@@ -94,7 +95,7 @@ class RenewJobLease(ControlPlaneModel):
 
 
 class CompleteJob(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     job_id: str
     owner: str
     fencing_token: int
@@ -113,7 +114,7 @@ class CompleteJob(ControlPlaneModel):
 
 
 class FailJob(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     job_id: str
     owner: str
     fencing_token: int
@@ -151,7 +152,7 @@ class FailJob(ControlPlaneModel):
 
 
 class CancelJob(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     job_id: str
     requested_by: str
 
@@ -159,7 +160,7 @@ class CancelJob(ControlPlaneModel):
 
 
 class TransitionRun(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     expected_state: RunState
     new_state: RunState
@@ -207,7 +208,7 @@ def _validate_unit_graph(units: tuple[RunUnit, ...]) -> None:
 
 
 class PutRunUnits(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     expected_run_state: RunState
     units: tuple[RunUnit, ...]
@@ -224,7 +225,7 @@ class PutRunUnits(ControlPlaneModel):
 
 
 class ClaimRunUnit(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     unit_id: str
     dispatch_id: str
@@ -239,7 +240,7 @@ class ClaimRunUnit(ControlPlaneModel):
 
 
 class CommitRunUnit(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     unit_id: str
     dispatch_id: str
@@ -261,7 +262,7 @@ class CommitRunUnit(ControlPlaneModel):
 
 
 class FailRunUnit(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     unit_id: str
     dispatch_id: str
@@ -277,7 +278,7 @@ class FailRunUnit(ControlPlaneModel):
 
 
 class FinalizeRunCancellation(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     expected_state: Literal[RunState.CANCEL_REQUESTED]
     canceled_at: UtcDatetime
@@ -287,7 +288,7 @@ class FinalizeRunCancellation(ControlPlaneModel):
 
 
 class ReserveRunDispatch(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     wave_id: str
     unit_ids: tuple[str, ...]
@@ -302,7 +303,7 @@ class ReserveRunDispatch(ControlPlaneModel):
 
 
 class BindRunDispatch(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     dispatch_id: str
     execution_ref: str
@@ -317,7 +318,7 @@ class BindRunDispatch(ControlPlaneModel):
 
 
 class FinishRunDispatch(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     dispatch_id: str
     outcome: DispatchOutcome
@@ -332,7 +333,7 @@ class FinishRunDispatch(ControlPlaneModel):
 class ClaimRunDispatchStart(ControlPlaneModel):
     """Atomically claim the right to cross the AWS start boundary."""
 
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     dispatch_id: str
     claim: DispatchStartClaim
@@ -355,7 +356,7 @@ class ClaimRunDispatchStart(ControlPlaneModel):
 class CancelReservedRunDispatch(ControlPlaneModel):
     """Durably cancel a dispatch only while it remains RESERVED."""
 
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     dispatch_id: str
     claim: DispatchStartClaim
@@ -374,7 +375,7 @@ class CancelReservedRunDispatch(ControlPlaneModel):
 
 
 class BeginIdempotency(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     scope: str
     key: str
     request_hash: str
@@ -399,7 +400,7 @@ class IdempotencyOutcome(ControlPlaneModel):
 
 
 class PublicationPermit(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     policy_version: int
     fencing_token: int

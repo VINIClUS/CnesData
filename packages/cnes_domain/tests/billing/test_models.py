@@ -32,6 +32,7 @@ from cnes_domain.billing.models import (
     RunAuthorization,
     SubscriptionStatus,
 )
+from cnes_domain.types import TenantId
 
 _NOW = datetime(2026, 9, 1, 12, tzinfo=UTC)
 _NAIVE = _NOW.replace(tzinfo=None)
@@ -47,7 +48,7 @@ def _account(**overrides: Any) -> BillingAccount:
     return BillingAccount(**{**fields, **overrides})
 
 
-def _link(tenant_id: str = "tenant-a", **overrides: Any) -> BillingAccountTenantLink:
+def _link(tenant_id: TenantId = TenantId("tenant-a"), **overrides: Any) -> BillingAccountTenantLink:
     fields = {
         "billing_account_id": "ba-1", "tenant_id": tenant_id, "linked_by_user_id": "user-1",
         "reason_code": "onboarding", "linked_at": _NOW,
@@ -130,8 +131,8 @@ def test_snapshot_rejeita_periodo_invertido() -> None:
 
 def test_conta_multi_tenant_usa_links_sem_tenant_singular() -> None:
     account = _account()
-    first = _link("tenant-a", billing_account_id=account.billing_account_id)
-    second = _link("tenant-b", billing_account_id=account.billing_account_id)
+    first = _link(TenantId("tenant-a"), billing_account_id=account.billing_account_id)
+    second = _link(TenantId("tenant-b"), billing_account_id=account.billing_account_id)
     assert first.tenant_id != second.tenant_id
     assert not hasattr(account, "tenant_id")
 
@@ -178,7 +179,7 @@ def test_rejeita_conta_invalida(overrides: dict[str, Any]) -> None:
 
 
 def test_instancia_link_com_todos_os_campos() -> None:
-    link = BillingAccountTenantLink("ba-2", "tenant-z", "admin", "migracao", _LATER)
+    link = BillingAccountTenantLink("ba-2", TenantId("tenant-z"), "admin", "migracao", _LATER)
     assert astuple(link) == ("ba-2", "tenant-z", "admin", "migracao", _LATER)
 
 
