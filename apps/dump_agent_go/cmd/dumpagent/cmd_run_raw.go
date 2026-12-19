@@ -173,7 +173,7 @@ func rawCnesExtractor(db *sql.DB) func(context.Context, worker.Job) ([]delta.Row
 		}, "raw_cnes_extract")
 		var output []delta.Row
 		for row := range rows {
-			output = append(output, row.ToRow())
+			output = append(output, worker.CnesRawRow(row))
 		}
 		return output, <-result
 	}

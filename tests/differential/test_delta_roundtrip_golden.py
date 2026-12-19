@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -128,3 +129,28 @@ def test_python_recusa_delta_do_go_que_cria_segunda_ocorrencia_da_identidade() -
     assert str(erro.value) == (
         "delta_identity_repeated snapshot_id=delta-job delta_rows=0 state_rows=1"
     )
+
+
+@pytest.mark.parametrize("snapshot", ["s0", "s1"])
+@pytest.mark.parametrize(
+    "cenario",
+    [
+        "upsert",
+        "delete_sem_cns",
+        "delete",
+        "insert_segunda_ocorrencia",
+        "multiconjunto_fora_do_delta",
+    ],
+)
+def test_raw_do_go_normaliza_igual_as_linhas_firebird_de_origem(
+    cenario: str, snapshot: str, tmp_path: Path
+) -> None:
+    store, root = _MemoryStore(), _GOLDEN / cenario
+    origem = tmp_path / "firebird.parquet"
+    pl.DataFrame(json.loads((root / f"{snapshot}.firebird.json").read_text())).write_parquet(origem)
+    do_go = _manifest(store, root / f"{snapshot}.parquet", "go-job", None)
+    firebird = _manifest(store, origem, "firebird-job", None)
+
+    normalizado = _normalizado(store, (do_go,))
+
+    assert normalizado.to_dicts() == _normalizado(store, (firebird,)).to_dicts()

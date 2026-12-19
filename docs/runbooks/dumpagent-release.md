@@ -92,6 +92,59 @@ agente deve seguir o runbook manual (`dumpagent-install-windows.md`). Bump delib
 revisado em PR, junto com a mudança que quebra compatibilidade — nunca calculado
 automaticamente pelo job.
 
+## Upgrade de agentes que rodaram a `dumpagent-go-v0.1.3-rc.1` (#764)
+
+A rc.1 gravou o raw CNES_LOCAL (`CNES_VINCULO`) com nomes de coluna Firebird. O raw saiu
+nulo, exceto `SEXO` e `CNES`, e o delta store do agente confirmou a identidade colapsada
+`(null, CNES, null, null, null)`. A primeira release com o conserto (#765) não muda
+`MIN_SUPPORTED_VERSION` nem força FULL no upgrade, porque os agentes `v0.1.2` não têm o
+caminho raw CNES. O que segue vale só para agentes que rodaram a rc.1 com CNES_LOCAL.
+
+O extrator CNES lê o estado **corrente** do CNES.GDB. O SQL só filtra `CODMUNGEST`, e a
+competência do job só rotula o store e o manifest. Por isso:
+
+- **Competência corrente:** refazer pelo procedimento abaixo.
+- **Competências passadas com raw da rc.1:** reextrair não recupera o estado daquele mês. Um
+  FULL enfileirado para elas gravaria o estado de hoje com o rótulo do mês passado, então não
+  enfileire nenhum job CNES_LOCAL para elas. O raw, o normalizado e o serving dessas
+  competências derivados da rc.1 são inválidos: descarte-os ou marque-os como inválidos, e
+  não reprocesse a partir deles.
+  Hoje não há mecanismo nem rota para marcar normalizado e serving como inválidos; até existir,
+  isso é ação manual do operador.
+
+Procedimento para a competência corrente, nesta ordem:
+
+1. Depois do upgrade, conferir que o outbox do agente drenou. O log do boot não pode ter
+   `raw_replay_pending` nem `raw_drain_pending`, e os jobs da rc.1 dessa competência devem
+   estar terminais no control plane (`SUCCEEDED`, `FAILED_FINAL` ou `CANCELED`).
+2. Conferir se há job CNES_LOCAL com `requested_snapshot_mode=DELTA` em `PENDING` ou
+   `LEASED` para a competência. Um DELTA `PENDING` não pode ser cancelado (`cancel_job` só
+   aceita `LEASED`). Esperar que ele fique terminal (`SUCCEEDED`, `FAILED_FINAL` ou
+   `CANCELED`) e só então seguir para o passo 3. O FULL do passo 3 abre uma cadeia nova
+   (`sequence` 1) e substitui o que esse DELTA produziu.
+3. Enfileirar o FULL só de CNES_LOCAL (ver "Enqueue" em `raw-edge-jobs.md`). O FULL
+   substitui o estado confirmado no delta store do agente. Use uma `Idempotency-Key` nova a
+   cada tentativa (`refaz-764-AAAA-MM-<n>`). Repetir a mesma chave dentro de 24 h devolve os
+   jobs já criados e não enfileira nada.
+
+   ```bash
+   curl -fsS -X POST "$CENTRAL_API_URL/api/v1/admin/raw-jobs/enqueue" \
+     -H "X-Admin-Token: $ADMIN_TOKEN" \
+     -H 'Idempotency-Key: refaz-764-AAAA-MM-<n>' \
+     -H 'Content-Type: application/json' \
+     -d '{"tenant_id":"354130","agent_id":"AGENT_ID","competencia":"AAAA-MM",
+          "sources":["CNES_LOCAL"],"cnes_snapshot_mode":"FULL"}'
+   ```
+
+4. Criar o run de reprocessamento da competência, que refaz o normalizado e o serving. Ele
+   não é automático: um manifest aceito só lança os runs que já esperam por ele
+   (`on_raw_manifest_accepted`). Também não há rota admin; a criação passa por
+   `RunAuthorizationService.authorize_and_create`.
+
+**Sintoma:** `delta_identity_repeated` no normalize CNES_LOCAL de uma competência indica que
+um DELTA rodou sobre o estado da rc.1 antes do FULL. Na competência corrente, refazer os
+passos 2 a 4. Numa competência passada, descartar como descrito acima.
+
 ## Verificação pós-release
 
 ```bash
