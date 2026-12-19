@@ -83,7 +83,6 @@
     "packages/cnes_domain/src/cnes_domain/validators.py::unused-function::validate_cpf": 1,
     "packages/cnes_infra/src/cnes_infra/auth/dynamodb_refresh_tokens.py::unused-method::DynamoDBRefreshTokenStore.import_hashed": 1,
     "packages/cnes_infra/src/cnes_infra/auth/dynamodb_refresh_tokens.py::unused-method::DynamoDBRefreshTokenStore.mark_used": 1,
-    "packages/cnes_infra/src/cnes_infra/auth/jwt.py::unused-class::JWKSValidator": 1,
     "packages/cnes_infra/src/cnes_infra/aws/mode_canary.py::unused-method::ModeCanaryContext.admit_effect": 1,
     "packages/cnes_infra/src/cnes_infra/aws/mode_canary.py::unused-method::ModeCanaryContext.mark_unknown": 1,
     "packages/cnes_infra/src/cnes_infra/aws/mode_canary.py::unused-method::ModeCanaryContext.seal": 1,

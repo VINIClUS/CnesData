@@ -122,7 +122,6 @@
     "packages/cnes_infra/src/cnes_infra/control_plane/edge_registration.py::parameters::edge_agent": 1,
     "packages/cnes_infra/src/cnes_infra/ingestion/datasus_cnes_raw.py::nesting::DatasusCnesRawAdapter._project_rows": 1,
     "packages/cnes_infra/src/cnes_infra/object_store/s3.py::nesting::S3ObjectStore._put_staged": 1,
-    "packages/cnes_infra/tests/auth/test_jwt_validator.py::parameters::_make_token": 1,
     "packages/cnes_infra/tests/aws/test_aws_credentials.py::parameters::test_tick_loga_o_tipo_da_falha_na_mandatoria_e_segue": 1,
     "packages/cnes_infra/tests/aws/test_mode_canary_dispatch.py::parameters::_unit": 1,
     "packages/cnes_infra/tests/billing/test_audit_inventory.py::nesting::_module_constants": 1,

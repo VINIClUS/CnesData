@@ -376,7 +376,6 @@
     "packages/cnes_infra/tests/auth/test_device_codes.py::ruff-format::file": 1,
     "packages/cnes_infra/tests/auth/test_dynamodb_memberships.py::ruff-format::file": 1,
     "packages/cnes_infra/tests/auth/test_errors.py::ruff-format::file": 1,
-    "packages/cnes_infra/tests/auth/test_jwt_validator.py::ruff-format::file": 1,
     "packages/cnes_infra/tests/auth/test_models.py::ruff-format::file": 1,
     "packages/cnes_infra/tests/auth/test_oidc.py::ruff-format::file": 1,
     "packages/cnes_infra/tests/auth/test_peer_cert.py::ruff-format::file": 1,
