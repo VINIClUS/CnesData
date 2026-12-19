@@ -11,7 +11,7 @@ pointer nem recurso de ambiente externo, e não verifica endpoint nem IAM de pro
 Código: `scripts/run_acceptance_matrix.py` (runner) e `scripts/acceptance_catalog.py`
 (catálogo caso -> suíte). Suítes novas em `tests/acceptance/`.
 
-> **Arquivada em 2026-12-19 (#757).** A evidência hasheada da MIG-015 fica no PR #724
+> **Arquivada em 2026-12-19 (#757, PR #770).** A evidência hasheada da MIG-015 fica no PR #724
 > (merge `251c30c1`), na #281 e no histórico do git. Saíram a suíte
 > `tests/acceptance/test_retained_sources_aws.py`, o pacote `data_processor.migration` e o
 > contrato `docs/fixtures/migration/equivalence-contract-v1.json`. O catálogo perdeu os casos

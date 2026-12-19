@@ -755,7 +755,7 @@ time.
 
 ### Task 5: `MIG-010` — Produce historical shadow equivalence evidence
 
-> **Archived 2026-12-19 (#757):** `data_processor/migration/*`, its tests and
+> **Archived 2026-12-19 (#757, PR #770):** `data_processor/migration/*`, its tests and
 > `docs/fixtures/migration/equivalence-contract-v1.json` were removed; the MIG-010 aggregate
 > hash stays in #276 and the code stays in git history.
 
@@ -1376,9 +1376,9 @@ the deletion to source specs, migration evidence, or Firebird/DBF Edge extractio
 
 ### Task 10: `MIG-015` — Run and persist the final local/AWS acceptance matrix
 
-> **Archived 2026-12-19 (#757):** the matrix was archived; its hashed evidence stays in PR #724
-> (merge `251c30c1`), #281 and git history. `tests/acceptance/test_retained_sources_aws.py` and
-> the `sources.<source>.three-waves` cases were removed, and `parity.*` keeps only the golden
+> **Archived 2026-12-19 (#757, PR #770):** the matrix was archived; its hashed evidence stays in
+> PR #724 (merge `251c30c1`), #281 and git history. `tests/acceptance/test_retained_sources_aws.py`
+> and the `sources.<source>.three-waves` cases were removed, and `parity.*` keeps only the golden
 > suites; the runner and the remaining cases still run in the `acceptance-matrix` CI job.
 
 **Depends on:** merged `MIG-014`, `AWS-014`, and `BIL-024` whenever the AWS release sets
