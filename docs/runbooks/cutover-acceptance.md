@@ -54,9 +54,10 @@ docker compose -p mig015-floci --profile floci down -v
 - O `--evidence-dir` fica fora do checkout ou num caminho ignorado pelo git (`.artifacts/` está
   no `.gitignore`). Um caminho rastreável dentro do checkout sai com 2
   (`evidence_inside_checkout`), porque sujaria a árvore da execução seguinte.
-- Saída: 0 se a matriz é `releasable`; 1 com algum caso `FAIL`; 2 para catálogo inválido
-  (caso ausente, ID duplicado, suíte ou teste inexistente, GAP sem justificativa, flag Stripe
-  fora de `billing.`), commit divergente, árvore suja ou evidência já existente ou rastreável.
+- Saída: 0 se a matriz é `releasable`; 1 com algum caso `FAIL` ou sem nenhum `PASS`; 2 para
+  catálogo inválido (caso ausente, ID duplicado, suíte ou teste inexistente, GAP sem
+  justificativa, flag Stripe fora de `billing.`), commit divergente, árvore suja ou evidência
+  já existente ou rastreável.
   No exit 2, o stderr traz uma linha `acceptance_matrix=<motivo> chave=valor`.
 - Cada passo pytest roda com `--junitxml` e um `--basetemp` próprio sob `TMPDIR`. O passo só
   passa com exit 0 e um JUnit legível com testes > 0 e zero falha, erro ou skip. Um passo que
@@ -91,8 +92,9 @@ registrar.
 | `SKIP_NOT_RELEASED` | Só caso `billing.*` com a flag Stripe (hoje `billing.stripe`), e só com `--billing disabled`. Catálogo e resultado recusam o status fora de `billing.` |
 | `GAP` | Sem mecanismo no produto; a justificativa é obrigatória no catálogo |
 
-`releasable` exige ao menos um caso e zero `FAIL`. Um `GAP` não bloqueia, mas aparece
-explícito no JSON e no registro da issue.
+`releasable` exige ao menos um caso `PASS` e zero `FAIL`. Um `GAP` não bloqueia, mas aparece
+explícito no JSON e no registro da issue. Uma matriz só com `GAP` e `SKIP_NOT_RELEASED` não é
+`releasable`.
 
 ## Caso -> suíte
 
@@ -191,6 +193,10 @@ check obrigatório: o ruleset não muda. Os testes do runner rodam no `lint-test
 evidência do registro final é a execução local no head final.
 
 ## Registrar na #281
+
+> **Histórico.** A matriz MIG-015 foi arquivada em 2026-12-19 (#757, PR #770), e a evidência da
+> #281 é a do PR #724. Uma execução depois dessa data roda o catálogo reduzido e não é evidência
+> da #281: não comente na #281 com ela, mesmo que o JSON traga `"issue": 281`.
 
 Comentar na #281 com `Refs`, nunca com palavra de fechamento. Não publicar ID de conta, ARN,
 object key de produção nem URL assinada.
