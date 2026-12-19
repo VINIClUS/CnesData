@@ -1,20 +1,42 @@
 id: logger-pii
 language: python
 severity: warning
-message: campo PII (cpf, cns, nome) passado a logger; registre um identificador opaco
+message: campo PII (CPF, CNS, nome de pessoa) passado a logger; registre um identificador opaco
+note: |
+  Casa identificadores e chaves de dicionário com `cpf`/`cns` em qualquer posição
+  (`prd_cnsmed`, `apa_cnsexe`, `cpfs`), `nome` como segmento ou seguido de sufixo de pessoa
+  (`nomeprof`, `nomemae`), `nm` + sufixo de pessoa (`prd_nmpac`) e `no_social`.
+  Falso positivo conhecido: `nome` sozinho também nomeia coisas que não são pessoa
+  (ex.: o benchmark em scripts/perf_compare.py, na baseline). Tirar `nome` sozinho perderia
+  recall para `row["nome"]`/`nome` de pessoa, então ele fica.
+utils:
+  pii-name:
+    any:
+      - regex: (?i)cpf|cns
+      - regex: (?i)(^|_)nome(_|$)|nome(pac|mae|pai|prof|res|re$|sol|dir|social|gestor)
+      - regex: (?i)nm(pac|pcn|dir|res|prof|mae|pai)|(^|_)no_(social|profissional|paciente|mae|pai)
 rule:
-  pattern: $LOGGER.$LEVEL($$$)
-  has:
-    field: arguments
-    has:
-      stopBy: end
-      any:
-        - kind: identifier
-          regex: (?i)(^|_)(cpf|cns|nome)(_|$)
-        - kind: string_content
-          regex: (?i)^(\w*_)?(cpf|cns|nome)(_\w*)?$
-constraints:
-  LOGGER:
-    regex: ^(self\.)?_*(logger|log|logging|LOGGER|LOG)$
-  LEVEL:
-    regex: ^(debug|info|warning|warn|error|exception|critical|log)$
+  kind: call
+  all:
+    - has:
+        field: function
+        kind: attribute
+        all:
+          - has:
+              field: object
+              regex: (?i)((^|[._])_*(logger|log)|^logging|getlogger\([^)]*\))$
+          - has:
+              field: attribute
+              regex: ^(debug|info|warning|warn|error|exception|critical|log)$
+    - has:
+        field: arguments
+        has:
+          stopBy: end
+          any:
+            - all:
+                - kind: identifier
+                - matches: pii-name
+            - all:
+                - kind: string_content
+                - regex: ^\w+$
+                - matches: pii-name

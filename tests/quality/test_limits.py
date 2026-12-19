@@ -70,7 +70,7 @@ def self_fora_de_classe(self, a, b, c, d): ...
 def variadicos_nao_contam(a, b, c, d, *args, **kwargs): ...
 def keyword_only_conta(a, b, c, d, *, e): ...
 def posicional_only_conta(a, b, c, d, e, /): ...
-def dummy_nao_conta(a, b, c, d, _e): ...
+def prefixo_underscore_conta(a, b, c, d, _e): ...
 
 
 class Classe:
@@ -98,9 +98,10 @@ def _parameter_symbols(keys: list[str]) -> set[str]:
     return {key.rsplit("::", 1)[1] for key in keys if "::parameters::" in key}
 
 
-def test_mais_de_quatro_parametros_falha_alinhado_ao_max_args_do_ruff() -> None:
+def test_mais_de_quatro_parametros_falha_e_prefixo_underscore_conta() -> None:
     assert _parameter_symbols(violations(_PATH, _PARAMETER_CASES)) == {
         "cinco",
+        "prefixo_underscore_conta",
         "self_fora_de_classe",
         "keyword_only_conta",
         "posicional_only_conta",
@@ -115,7 +116,8 @@ def test_contagem_de_parametros_coincide_com_ruff_plr0913(tmp_path: Path) -> Non
     source.write_text(_PARAMETER_CASES, encoding="utf-8")
     ruff = Path(sys.executable).parent / "ruff"
     command = [str(ruff), "check", "--isolated", "--select", "PLR0913"]
-    options = ["--config", "lint.pylint.max-args=4", "--output-format", "json", str(source)]
+    config = ["--config", "lint.pylint.max-args=4", "--config", 'lint.dummy-variable-rgx="^$"']
+    options = [*config, "--output-format", "json", str(source)]
     result = subprocess.run(  # noqa: S603 - ruff do próprio venv
         [*command, *options], capture_output=True, text=True, check=False
     )
@@ -282,15 +284,19 @@ def test_cli_emite_chaves_ordenadas_dos_arquivos_recebidos(
     assert capsys.readouterr().out == "a.py::file-length::file\nb.py::function-body::longa\n"
 
 
-def test_cli_sem_argumentos_le_caminhos_da_entrada_padrao(
+def test_cli_sem_argumentos_le_caminhos_separados_por_nul_inclusive_nao_ascii(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "a.py").write_text(_function("longa", 51), encoding="utf-8")
-    monkeypatch.setattr("sys.stdin", io.StringIO("a.py\n\n"))
+    (tmp_path / "validação.py").write_text(_function("longa", 51), encoding="utf-8")
+    (tmp_path / "a b.py").write_text(_function("outra", 51), encoding="utf-8")
+    stdin = io.TextIOWrapper(io.BytesIO("validação.py\0a b.py\0".encode()))
+    monkeypatch.setattr("sys.stdin", stdin)
 
     assert main([]) == 0
-    assert capsys.readouterr().out == "a.py::function-body::longa\n"
+    assert capsys.readouterr().out == (
+        "a b.py::function-body::outra\nvalidação.py::function-body::longa\n"
+    )
 
 
 def test_cli_falha_fechado_em_arquivo_que_nao_compila(

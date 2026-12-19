@@ -10,11 +10,30 @@ valid:
     def get_billing_clock():
         return lambda: datetime.now(UTC)
   - |
+    def clock_utc():
+        return time.time()
+  - |
     def processa(clock):
         return clock()
   - |
     def espera():
         return time.monotonic()
+  - |
+    def converte(instante):
+        return time.localtime(instante), time.gmtime(0)
+  - |
+    from time import monotonic
+
+    def espera():
+        return monotonic()
+  - |
+    def chama(time):
+        return time()
+  - |
+    from datetime import datetime as dt
+
+    def interpreta(texto):
+        return dt.fromisoformat(texto)
 invalid:
   - |
     def processa():
@@ -30,3 +49,30 @@ invalid:
         return time.time()
   - |
     INICIO = datetime.now(UTC)
+  - |
+    def processa():
+        return time.time_ns()
+  - |
+    def processa():
+        return time.gmtime()
+  - |
+    def processa():
+        return time.localtime()
+  - |
+    from time import time
+
+    def processa():
+        return time()
+  - |
+    from time import monotonic, time_ns
+
+    def processa():
+        return time_ns()
+  - |
+    from datetime import UTC, datetime as dt
+
+    def processa():
+        return dt.now(UTC)
+  - |
+    def ok_clockwork_report():
+        return time.time()

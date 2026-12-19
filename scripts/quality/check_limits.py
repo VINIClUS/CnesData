@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 import logging
-import re
+import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path, PurePath
@@ -23,7 +23,6 @@ MODULE_SYMBOL = "<module>"
 
 _EXIT_OK = 0
 _EXIT_CONFIG = 2
-_DUMMY_NAME = re.compile(r"^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$")
 _EXEMPT_DECORATORS = frozenset({"override", "overload"})
 _BLOCKS = (
     ast.If,
@@ -91,9 +90,8 @@ def _parameters(function: FunctionNode, in_class: bool) -> int:
         return 0
     arguments = function.args
     named = (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs)
-    count = sum(not _DUMMY_NAME.match(argument.arg) for argument in named)
     is_bound = in_class and "staticmethod" not in decorators
-    return count - 1 if is_bound else count
+    return len(named) - 1 if is_bound else len(named)
 
 
 def _elif(block: Block) -> ast.If | None:
@@ -168,13 +166,20 @@ def symbol_at(source: str, line: int) -> str:
     return symbol
 
 
-def _paths(argv: Sequence[str]) -> list[str]:
-    listed = argv or [line.strip() for line in sys.stdin.read().splitlines()]
+def stdin_paths() -> list[str]:
+    """Returns: caminhos existentes lidos da entrada padrão, separados por NUL."""
+    listed = map(os.fsdecode, sys.stdin.buffer.read().split(b"\0"))
     return [path for path in listed if path and Path(path).is_file()]
 
 
+def _paths(argv: Sequence[str]) -> list[str]:
+    if not argv:
+        return stdin_paths()
+    return [path for path in argv if Path(path).is_file()]
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    """Args: caminhos dos arquivos (vazio lê da entrada padrão); ausentes são ignorados.
+    """Args: caminhos dos arquivos (vazio lê da entrada padrão, separados por NUL).
     Returns: 0 com as chaves no stdout, 2 se algum arquivo não compila.
     """
     keys: list[str] = []

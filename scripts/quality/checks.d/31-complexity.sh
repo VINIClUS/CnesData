@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Complexidade ciclomática <=10 (ruff C901) e nenhum print/pprint (ruff T20): legado só encolhe.
-# Regras selecionadas aqui, sem mexer em [tool.ruff]; escopo packages/, apps/, scripts/, tests/.
+# Regras selecionadas aqui, sem mexer em [tool.ruff]; --ignore-noqa impede que `# noqa` ou
+# `# ruff: noqa` escondam violações do ratchet. Escopo: todo *.py do repo que o ruff enxerga.
 set -euo pipefail
 # shellcheck source=scripts/quality/lib.sh
 source "$(dirname "$0")/../lib.sh"
@@ -12,7 +13,7 @@ trap 'rm -f "$raw" "$errors" "$current"' EXIT
 
 rc=0
 uv run --no-build ruff check --select C901,T20 --config 'lint.mccabe.max-complexity = 10' \
-  --output-format json --no-fix packages apps scripts tests >"$raw" 2>"$errors" || rc=$?
+  --ignore-noqa --output-format json --no-fix . >"$raw" 2>"$errors" || rc=$?
 if [ "$rc" -gt 1 ]; then
   cat "$errors" "$raw"
   exit "$rc"

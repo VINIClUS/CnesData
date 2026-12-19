@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import subprocess
 import sys
@@ -10,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.quality.adapters.ast_grep import keys
+from scripts.quality.adapters.ast_grep import keys, main, suppressions
 
 _ROOT = Path(__file__).resolve().parents[2]
 _AST_GREP = Path(sys.executable).parent / "ast-grep"
@@ -102,3 +103,58 @@ def test_adapter_usa_funcao_envolvente_e_ignora_linhas_vazias(tmp_path: Path) ->
         "a.py::logger-pii::C.m",
         "a.py::no-direct-clock::<module>",
     ]
+
+
+_SUPPRESSED = """\
+TEXTO = "ast-grep-ignore dentro de string nao conta"
+
+
+def agora():
+    # ast-grep-ignore: no-direct-clock
+    return datetime.now(UTC)  # ast-grep-ignore
+
+
+# ast-grep-ignore
+INICIO = datetime.now(UTC)
+"""
+
+
+def test_cada_comentario_ast_grep_ignore_vira_chave_por_simbolo() -> None:
+    assert suppressions("a.py", _SUPPRESSED) == [
+        "a.py::ast-grep-ignore::<module>",
+        "a.py::ast-grep-ignore::agora",
+        "a.py::ast-grep-ignore::agora",
+    ]
+
+
+def test_arquivo_sem_comentario_de_supressao_nao_gera_chave() -> None:
+    assert suppressions("a.py", 'x = "ast-grep-ignore"\n') == []
+
+
+def test_cli_de_supressoes_le_caminhos_separados_por_nul(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "validação.py").write_text(_SUPPRESSED, encoding="utf-8")
+    (tmp_path / "limpo.py").write_text("x = 1\n", encoding="utf-8")
+    stdin = io.TextIOWrapper(io.BytesIO("validação.py\0limpo.py\0removido.py\0".encode()))
+    monkeypatch.setattr("sys.stdin", stdin)
+
+    assert main(["--suppressions"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "validação.py::ast-grep-ignore::<module>",
+        "validação.py::ast-grep-ignore::agora",
+        "validação.py::ast-grep-ignore::agora",
+    ]
+
+
+def test_cli_padrao_converte_o_stream_do_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "a.py").write_text("def f():\n    pass\n", encoding="utf-8")
+    record = {"file": "./a.py", "ruleId": "logger-pii", "range": {"start": {"line": 1}}}
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(record) + "\n"))
+
+    assert main([]) == 0
+    assert capsys.readouterr().out == "a.py::logger-pii::f\n"

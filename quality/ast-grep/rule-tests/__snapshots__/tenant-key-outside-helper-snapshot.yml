@@ -18,6 +18,38 @@ snapshots:
       style: primary
       start: 12
       end: 48
+  pk = "TENANT" + "#" + tenant_id:
+    labels:
+    - source: "\"TENANT\""
+      style: primary
+      start: 5
+      end: 13
+    - source: +
+      style: secondary
+      start: 14
+      end: 15
+    - source: "\"TENANT\" + \"#\""
+      style: secondary
+      start: 5
+      end: 19
+  "pk = \"TENANT%s%s\" % (SEP, tenant_id)":
+    labels:
+    - source: "\"TENANT%s%s\""
+      style: primary
+      start: 5
+      end: 17
+  "pk = \"TENANT{}{}\".format(SEP, tenant_id)":
+    labels:
+    - source: "\"TENANT{}{}\""
+      style: primary
+      start: 5
+      end: 17
+  "pk = f\"TENANT{SEP}{tenant_id}\"":
+    labels:
+    - source: f"TENANT{SEP}{tenant_id}"
+      style: primary
+      start: 5
+      end: 30
   sk = 'TENANT#_GLOBAL':
     labels:
     - source: "'TENANT#_GLOBAL'"
