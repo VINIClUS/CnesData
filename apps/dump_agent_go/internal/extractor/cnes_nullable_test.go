@@ -39,3 +39,23 @@ func TestExtracaoDeProfissionaisPreservaNuloNasColunasAnulaveis(t *testing.T) {
 		"TP_UNID_ID": nil, "CODMUNGEST": "354130"}, row.ToRow())
 	require.NoError(t, mock.ExpectationsWereMet())
 }
+
+func TestSelectDeProfissionaisTrocaNuloPorPadraoNasColunasNaoPonteiro(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer db.Close()
+	mock.ExpectQuery(`COALESCE\(prof\.NO_SOCIAL, ''\) AS NO_SOCIAL[\s\S]*` +
+		`COALESCE\(vinc\.CG_HORAAMB, 0\) AS CG_HORAAMB[\s\S]*` +
+		`COALESCE\(vinc\.CGHORAOUTR, 0\) AS CGHORAOUTR[\s\S]*` +
+		`COALESCE\(vinc\.CGHORAHOSP, 0\) AS CGHORAHOSP`).
+		WithArgs("354130").WillReturnRows(sqlmock.NewRows(profissionaisColumns))
+	conn, err := db.Conn(context.Background())
+	require.NoError(t, err)
+	defer conn.Close()
+
+	err = extractor.ExtractCnesProfissionais(context.Background(), conn,
+		extractor.ExtractionParams{CodMunGest: "354130"}, make(chan extractor.CnesProfissionalRow))
+
+	require.NoError(t, err)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
