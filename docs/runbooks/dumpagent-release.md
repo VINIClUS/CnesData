@@ -109,22 +109,28 @@ competência do job só rotula o store e o manifest. Por isso:
   enfileire nenhum job CNES_LOCAL para elas. O raw, o normalizado e o serving dessas
   competências derivados da rc.1 são inválidos: descarte-os ou marque-os como inválidos, e
   não reprocesse a partir deles.
+  Hoje não há mecanismo nem rota para marcar normalizado e serving como inválidos; até existir,
+  isso é ação manual do operador.
 
 Procedimento para a competência corrente, nesta ordem:
 
 1. Depois do upgrade, conferir que o outbox do agente drenou. O log do boot não pode ter
    `raw_replay_pending` nem `raw_drain_pending`, e os jobs da rc.1 dessa competência devem
    estar terminais no control plane (`SUCCEEDED`, `FAILED_FINAL` ou `CANCELED`).
-2. Conferir que não há job CNES_LOCAL com `requested_snapshot_mode=DELTA` em `PENDING` para
-   a competência. Se houver, cancelá-lo antes do passo 3. Não existe rota admin para isso; o
-   cancelamento passa por `JobLifecycle.request_cancel`.
+2. Conferir se há job CNES_LOCAL com `requested_snapshot_mode=DELTA` em `PENDING` ou
+   `LEASED` para a competência. Um DELTA `PENDING` não pode ser cancelado (`cancel_job` só
+   aceita `LEASED`). Esperar que ele fique terminal (`SUCCEEDED`, `FAILED_FINAL` ou
+   `CANCELED`) e só então seguir para o passo 3. O FULL do passo 3 abre uma cadeia nova
+   (`sequence` 1) e substitui o que esse DELTA produziu.
 3. Enfileirar o FULL só de CNES_LOCAL (ver "Enqueue" em `raw-edge-jobs.md`). O FULL
-   substitui o estado confirmado no delta store do agente.
+   substitui o estado confirmado no delta store do agente. Use uma `Idempotency-Key` nova a
+   cada tentativa (`refaz-764-AAAA-MM-<n>`). Repetir a mesma chave dentro de 24 h devolve os
+   jobs já criados e não enfileira nada.
 
    ```bash
    curl -fsS -X POST "$CENTRAL_API_URL/api/v1/admin/raw-jobs/enqueue" \
      -H "X-Admin-Token: $ADMIN_TOKEN" \
-     -H 'Idempotency-Key: refaz-764-AAAA-MM' \
+     -H 'Idempotency-Key: refaz-764-AAAA-MM-<n>' \
      -H 'Content-Type: application/json' \
      -d '{"tenant_id":"354130","agent_id":"AGENT_ID","competencia":"AAAA-MM",
           "sources":["CNES_LOCAL"],"cnes_snapshot_mode":"FULL"}'
