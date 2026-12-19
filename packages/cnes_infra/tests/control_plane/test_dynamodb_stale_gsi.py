@@ -34,6 +34,7 @@ from cnes_infra.control_plane.dynamodb_keys import (
     key_component,
     outbox_key,
     run_entity_key,
+    run_partition,
 )
 from packages.cnes_infra.tests.contracts.clock import (
     _HASH_A,
@@ -332,6 +333,7 @@ def test_chaves_compostas_isolam_run_com_delimitador(ctx: _DynamoContext) -> Non
 
 
 def test_tenant_com_delimitador_e_recusado_antes_da_chave_composta() -> None:
+    assert run_partition(TenantId("a"), "b#RUN#c") != run_partition(TenantId("a#RUN#b"), "c")
     with pytest.raises(ValidationError, match="invalid_key_component"):
         PutRunUnits.model_validate({
             "tenant_id": "a#RUN#b", "run_id": "c", "expected_run_state": RunState.PROCESSING,
