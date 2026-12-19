@@ -27,6 +27,7 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 | Estática | fronteiras web: eslint `import-x/no-restricted-paths` | job `ci` do `web-dashboard CI` | ativo, informativo (não é required) |
 | Estática | limites do CLAUDE.md, C901 + T20, regras ast-grep do repo | ratchets `limits`, `complexity` e `ast-grep` (`checks.d/30`, `31`, `32`), required `lint-test-coverage` | ativo |
 | Estática | código morto: vulture (Python), knip (web), deadcode (Go) | ratchet `dead-code-py` (`checks.d/40`, required `lint-test-coverage`); `dead-code-web` e `dead-code-go` (`nightly.d/40` e `41`) | ativo |
+| Arquitetura | fitness functions: ciclos entre componentes, distância da sequência principal (D), profundidade, mixins, hotspots | ratchets `fitness-cycles` e `fitness-main-sequence` (`checks.d/33` e `34`, só Python); relatório completo com Go e hotspots em `nightly.d/60` | ativo |
 | Forma | `NewType` de domínio + codemod LibCST | pyright + drift de contratos | planejado (WS4) |
 | Testes | pytest + cobertura (100% branch packages, 90% apps) | required | ativo |
 | Testes | contratos JSON Schema/OpenAPI | drift em `ci_python_gate.sh` | ativo |
@@ -170,6 +171,61 @@ calada.
   OpenAPI do `central_api` (app aws em processo, sob moto) responde sem 5xx e conforme o
   schema. O smoke usa 10 exemplos fixos; o nightly usa `API_FUZZ_MAX_EXAMPLES` e registra
   `api_fuzz_seed`.
+
+## Fitness de arquitetura
+
+Métricas de Martin por componente, em `scripts/quality/fitness/`. `I = Ce/(Ca+Ce)`,
+`A = abstratos/(abstratos+concretos)`, `D = |A + I - 1|`. Sem acoplamento, I é indefinido;
+sem unidade abstrata nem concreta, A é indefinido; com qualquer um indefinido, não há D.
+
+- **Componente.** Python: cada pacote (diretório com `__init__.py`) de `packages/*/src` e
+  `apps/*/src`; um módulo pertence ao pacote que o contém, e o pacote pai é um componente
+  distinto dos filhos. Go: cada pacote de `apps/dump_agent_go`, com os arquivos de
+  `GOOS=linux` e `windows` unidos (`_windows.go` e `_unix.go` caem no mesmo pacote).
+- **Acoplamento.** Só entre componentes do próprio repo; stdlib e terceiros ficam fora, senão
+  todo pacote seria instável.
+  - Python, como Martin conta classes: Ca = módulos de fora que importam o componente; Ce =
+    módulos dele que importam fora. O grafo é o do grimp (o do import-linter); import tardio
+    dentro de função conta.
+  - O `__init__` que importa o próprio subpacote é fachada, não acoplamento.
+  - Import só de `TYPE_CHECKING` não existe em runtime: fica fora de Ca, Ce e do gate de
+    ciclos e aparece à parte no relatório (coluna e ciclos só de tipo).
+  - Go conta pacotes, porque import em Go só existe entre pacotes. O compilador proíbe ciclo,
+    então não há métrica de ciclo em Go.
+- **Unidades Python.** Contam só classes e funções públicas de topo em módulo público; helper
+  `_x` é implementação, e contá-lo puniria a decomposição que o limite de 50 linhas força.
+  - Abstrato: `Protocol`, base `ABC`, `metaclass=ABCMeta`, método `@abstractmethod` ou classe
+    em que todo método é só `...` ou `raise NotImplementedError`.
+  - Dados, fora de A: pydantic, dataclass, `Enum`/`StrEnum`, `TypedDict`, `NamedTuple`, pandera
+    e exceções, desde que sem método público. Dado não tem comportamento a variar, e o
+    `cnes_contracts` é estável por versionamento de schema, não por abstração. Com método
+    público, a classe é concreta.
+  - `NewType`, `TypeAlias` e `type X = ...` não são unidades: não têm implementação a
+    substituir, e contá-los como abstratos deixaria qualquer pacote subir A com aliases.
+- **Unidades Go.** Interface exportada é abstrata, contada onde é declarada. Tipo exportado
+  com método exportado e função exportada de topo são concretos. Tipo sem método exportado é
+  dado e alias fica fora. `generated.go` (`// Code generated`) e `_test.go` ficam fora.
+  - Pacote `main` (`cmd/*`) fica fora de D: ninguém o importa, então Ca = 0 por construção.
+  - Folha `internal/*` (Ce = 0) fica fora de D: a interface fica no consumidor ("accept
+    interfaces, return structs") e `internal/` zera o Ca de fora do módulo, então D = 1 - A
+    seria quase 1 por idioma, não por defeito.
+- **Gate de ciclos** (`checks.d/33`, violations): uma chave
+  `<pacote>::component-cycle::<pacote importado>` por par de módulos numa aresta de componente
+  dentro de um ciclo de runtime. Ciclo novo falha; os 4 ciclos legados (11 arestas) só encolhem.
+- **Gate de D** (`checks.d/34`, scores): `<pacote>::main-sequence::<nome> <100*(1-D)>`, com
+  tolerância de 5 pontos. Só entram os componentes em que uma mudança (um import de módulo ou
+  uma unidade) não move D além da tolerância: Ca+Ce e unidades >= `ceil(100/5) - 1 = 19`. Os
+  demais ficam só no relatório. Componente que entra ou sai do gate, ou pacote novo com
+  massa, aparece como stale e pede `RATCHET_MODE=update`. Go fica fora do gate: nenhum
+  pacote não-main passa de Ca+Ce = 13.
+- **Profundidade**: statements dentro de funções por ponto de superfície pública, só sobre
+  unidades concretas (função: 1 + parâmetros sem `self`, `*args` e `**kwargs`; classe: 1 +
+  parâmetros do `__init__` + cada método público). Menor é mais raso. Mixins: bases de uma
+  classe que são classes concretas do projeto, casadas pelo nome. Hotspots: commits por
+  arquivo em 180 dias vezes a complexidade aproximada. Os três são só relatório.
+- `nightly.d/60-fitness-report.sh` imprime o relatório (e grava em `FITNESS_REPORT_OUT`, se
+  definido). Em clone raso, ele aprofunda o histórico até a janela; sem Go ou sem histórico,
+  falha com rc=2.
 
 ## Formatação
 
