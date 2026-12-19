@@ -24,6 +24,7 @@ from cnes_domain.types import TenantId, parse_tenant_id
 from cnes_infra.billing.dynamodb_items import (
     UNAVAILABLE_CODE,
     canonical_json,
+    corrupt_item,
     get_item,
     transact,
     utc_attribute,
@@ -95,10 +96,11 @@ def _is_due(reservation: QuotaReservation | CapacityReservation, now: datetime) 
 
 def _capacity_proof_key(reservation: CapacityReservation, tenant_id: TenantId) -> Key:
     if reservation.kind is CapacityKind.TENANT:
-        scope = TENANT_CAPACITY_SCOPE
-        return idempotency_key(
-            parse_tenant_id(reservation.resource_id), scope, reservation.reservation_id
-        )
+        try:
+            resource = parse_tenant_id(reservation.resource_id)
+        except ValueError as error:
+            raise corrupt_item(CAPACITY_RESERVATION_ENTITY) from error
+        return idempotency_key(resource, TENANT_CAPACITY_SCOPE, reservation.reservation_id)
     return idempotency_key(tenant_id, EDGE_AGENT_SCOPE, reservation.reservation_id)
 
 

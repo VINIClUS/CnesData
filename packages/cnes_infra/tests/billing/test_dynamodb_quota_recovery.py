@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.errors import BillingDependencyError
+from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
 from cnes_domain.billing.inbox import ReservationRecoveryRequest, ReservationRecoveryResult
 from cnes_domain.billing.models import (
     CapacityKind,
@@ -374,6 +374,17 @@ def test_libera_capacidade_quando_recurso_esta_ausente() -> None:
             assert result.released == 1
             assert _stored_capacity(env, capacity).status is ReservationStatus.RELEASED
             assert _capacity_counter(env, counter) == 0
+
+
+def test_capacidade_de_tenant_com_resource_id_corrompido_e_item_corrompido() -> None:
+    with quota_env() as env:
+        _seed_capacity(env, _capacity(CapacityKind.TENANT, "a/b"))
+        _expire(env)
+
+        with pytest.raises(PermanentBillingError) as error:
+            _reconcile(env.repo, env)
+
+        assert str(error.value) == "code=billing_item_corrupt entity=CAPACITYRESERVATION"
 
 
 def test_nao_libera_quando_run_aparece_entre_leitura_e_transacao() -> None:
