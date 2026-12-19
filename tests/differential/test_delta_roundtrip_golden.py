@@ -108,7 +108,11 @@ def _normalizado(store: _MemoryStore, chain: tuple[RawManifest, ...]) -> pl.Data
     "cenario",
     [
         "upsert",
-        pytest.param("delete", marks=pytest.mark.xfail(strict=True, reason=_DELETE_ISSUE)),
+        "delete_sem_cns",
+        pytest.param(
+            "delete",
+            marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=_DELETE_ISSUE),
+        ),
     ],
 )
 def test_python_reconstroi_s1_a_partir_de_s0_e_delta_do_go(cenario: str) -> None:

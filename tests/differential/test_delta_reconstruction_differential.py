@@ -17,8 +17,7 @@ _NATURAL_KEY = ("K1", "K2")
 _SCHEMA = {"K1": pl.String, "K2": pl.String, "V": pl.Int64}
 _DELTA_SCHEMA = {**_SCHEMA, "_op": pl.String}
 
-_k1 = st.sampled_from([None, "", "a", "b"])
-_k2 = st.sampled_from(["x", "y"])
+_componente = st.sampled_from([None, "", "a", "ab", "b"])
 _valor = st.one_of(st.none(), st.integers(min_value=-5, max_value=5))
 
 
@@ -27,7 +26,7 @@ def _chave(row: Row) -> Key:
 
 
 _linhas_base = st.lists(
-    st.fixed_dictionaries({"K1": _k1, "K2": _k2, "V": _valor}),
+    st.fixed_dictionaries({"K1": _componente, "K2": _componente, "V": _valor}),
     max_size=6,
     unique_by=_chave,
 )
@@ -37,7 +36,7 @@ _linhas_base = st.lists(
 def _linha_delta(draw: st.DrawFn) -> Row:
     operacao = draw(st.sampled_from(["I", "U", "D"]))
     valor = None if operacao == "D" else draw(_valor)
-    return {"K1": draw(_k1), "K2": draw(_k2), "V": valor, "_op": operacao}
+    return {"K1": draw(_componente), "K2": draw(_componente), "V": valor, "_op": operacao}
 
 
 _deltas = st.lists(st.lists(_linha_delta(), max_size=8), max_size=3)

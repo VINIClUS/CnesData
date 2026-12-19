@@ -126,7 +126,9 @@ formatado de regredir, e formatar um arquivo legado exige encolher a baseline no
   exemplos, semente nova a cada noite). O `race` de `tests/property/conftest.py` herda do perfil
   escolhido.
 - `tests/model/`: `RuleBasedStateMachine` de runs, jobs e unidades contra uma tabela de
-  transições própria do teste, nunca a de `transitions.py`.
+  transições própria do teste, nunca a de `transitions.py`. As runs passam pelo
+  `_HarnessState` de `packages/cnes_infra/tests/contracts/clock.py`, o control plane in-memory
+  do harness de contratos; renomeá-lo exige ajustar a máquina.
 - `tests/differential/`: `reconstruct_from_deltas` contra uma referência em dict, e o golden
   Go→Python de `tests/fixtures/delta_roundtrip/`. O cenário `delete` fica em
   `xfail(strict=True)` até o conserto de #751.

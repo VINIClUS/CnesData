@@ -34,11 +34,15 @@ from cnes_domain.control_plane.transitions import (
     transition_run,
     transition_run_unit,
 )
+
+# _HarnessState is the contract harness in-memory control plane (docs/quality.md); it has no
+# public alias yet, so this suite depends on that name.
 from packages.cnes_infra.tests.contracts.clock import MutableClock, _HarnessState
 
 _TENANT = "354130"
 _NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 _REQUIRED = ("CNES", "ST")
+_BOOLS = (True, False)
 _OPTIONAL = ("SIHD", "AIH")
 
 _RUN_SPEC: dict[RunState, frozenset[RunState]] = {
@@ -225,8 +229,8 @@ class ControlPlaneMachine(RuleBasedStateMachine):
         for parent_state in (RunState.PROCESSING, RunState.CANCEL_REQUESTED):
             run_id = self._nova_run()
             self._levar_run(run_id, parent_state)
-            for degradavel, destino in product((True, False), RunUnitState):
-                unit_id = self._nova_unidade(run_id, opcional=True, com_erro=degradavel)
+            for opcional, com_erro, destino in product(_BOOLS, _BOOLS, RunUnitState):
+                unit_id = self._nova_unidade(run_id, opcional=opcional, com_erro=com_erro)
                 for alvo in _caminho(_UNIT_GRAPH, RunUnitState.PENDING, destino):
                     self._aplicar_unidade(unit_id, alvo)
                 self._conferir_unidade(unit_id)
@@ -388,4 +392,4 @@ class ControlPlaneMachine(RuleBasedStateMachine):
         assert len(self.adapter.outbox) == self.events
 
 
-TestControlPlaneStateMachine = ControlPlaneMachine.TestCase
+TestMaquinaDoControlPlaneSegueATabelaDeTransicoes = ControlPlaneMachine.TestCase
