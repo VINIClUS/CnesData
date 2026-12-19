@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 from scripts.quality.adapters.mutmut import SHARDS
 
@@ -63,6 +64,7 @@ _MUTMUT_KEY = f"{_DOMAIN.repo_root}/competencia.py::mutmut::cnes_domain.competen
 _OTHER_SHARD_KEY = f"{_PIPELINE.repo_root}/pipeline/x.py::mutmut::data_processor.pipeline.x"
 _GO_PACKAGE = "github.com/cnesdata/dumpagent/internal/writer"
 _GREMLINS_KEY = f"apps/dump_agent_go/internal/writer::gremlins::{_GO_PACKAGE}"
+_NIGHTLY = _ROOT / ".github/workflows/quality-nightly.yml"
 _PYPROJECT = '[tool.mutmut]\nsource_paths = ["src/cnes_domain", "src/data_processor"]\n'
 
 
@@ -255,3 +257,24 @@ def test_gremlins_delegado_ao_job_proprio_nao_roda_nada(tmp_path: Path) -> None:
 
     assert rc == 0, output
     assert output == "quality_check_delegated name=31-gremlins reason=QUALITY_SKIP_MUTATION\n"
+
+
+def test_job_mutation_so_le_o_repo_e_mede_no_go_do_release() -> None:
+    jobs = yaml.safe_load(_NIGHTLY.read_text(encoding="utf-8"))["jobs"]
+    mutation, heavy = jobs["mutation"], jobs["heavy"]
+    steps = {step.get("name", step.get("uses", "")): step for step in mutation["steps"]}
+    setup_go = next(step for name, step in steps.items() if name.startswith("actions/setup-go@"))
+
+    assert mutation["permissions"] == {"contents": "read"}
+    assert mutation["strategy"]["matrix"]["shard"] == ["cnes_domain", "data_processor", "gremlins"]
+    assert mutation["strategy"]["fail-fast"] is False
+    assert (setup_go["if"], setup_go["with"]["go-version"]) == (
+        "matrix.shard == 'gremlins'",
+        "1.26.12",
+    )
+    assert steps["Run gremlins"]["env"] == {
+        "GOTOOLCHAIN": "local",
+        "GREMLINS_BUILD_GOTOOLCHAIN": "go1.27.5",
+    }
+    assert steps["Run mutmut shard"]["env"] == {"MUTMUT_SHARD": "${{ matrix.shard }}"}
+    assert heavy["steps"][-1]["env"]["QUALITY_SKIP_MUTATION"] == "1"

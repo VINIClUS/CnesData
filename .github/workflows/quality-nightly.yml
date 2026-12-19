@@ -107,7 +107,7 @@ jobs:
   flag-violation:
     needs: [heavy, mutation]
     if: >-
-      always() && github.event_name == 'pull_request' &&
+      !cancelled() && github.event_name == 'pull_request' &&
       (needs.heavy.result == 'failure' || needs.mutation.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
