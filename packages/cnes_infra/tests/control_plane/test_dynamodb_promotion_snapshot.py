@@ -136,8 +136,10 @@ def test_caller_nativo_nao_envia_apos_close(ddb, caller):
     from cnes_domain.orchestration.planner import RunPlan, logical_wave_id
     from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig
     from cnes_infra.executor.step_functions import StepFunctionsExecutor
-    from data_processor.orchestration.coordinator import _start_and_bind as processor_start
     from data_processor.orchestration.coordinator import allow_execution, noop_execution_started
+    from data_processor.orchestration.coordinator_dispatch_start import (
+        _start_and_bind as processor_start,
+    )
 
     adapter, _ = ddb
     dispatch = _prepare_unit(adapter, MutableClock(NOW))

@@ -82,6 +82,3 @@ class AuthMiddleware(BaseHTTPMiddleware):
 def _deny(status_code: int, detail: str) -> JSONResponse:
     return JSONResponse(status_code=status_code, content={"detail": detail})
 
-
-def increment_query_count() -> None:
-    """No-op: hook de cnes_infra.storage.query_counter até a remoção do storage legado."""

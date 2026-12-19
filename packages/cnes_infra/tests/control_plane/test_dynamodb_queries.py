@@ -1,8 +1,6 @@
 from collections.abc import Iterator
 from datetime import timedelta
-from inspect import currentframe
-from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 from warnings import catch_warnings, simplefilter
 
 import boto3
@@ -40,17 +38,13 @@ from packages.cnes_infra.tests.control_plane.test_dynamodb_completion_retries im
 )
 from packages.cnes_infra.tests.control_plane.test_dynamodb_stale_gsi import OneItemPageClient
 
-if TYPE_CHECKING:
-    from types import FrameType
-
 _IDENTITY = RawIdentity(TenantId("354130"), "CNES", "ST", "2026-07")
-_VALUES = ("354130", "CNES", "ST", "2026-07")
-_FIELDS = ("tenant_id", "source_type", "file_subtype", "competencia")
 _METHODS = (
     ("latest_succeeded_job", "query_latest_succeeded_job"),
     ("list_raw_manifest_chain", "query_raw_manifest_chain"),
     ("list_waiting_runs_for_dependency", "query_waiting_runs_for_dependency"),
 )
+_TYPED = tuple(typed for _legacy, typed in _METHODS)
 type _DynamoContext = tuple[DynamoDBControlPlane, MutableClock]
 
 
@@ -74,19 +68,10 @@ def adapter(ctx: _DynamoContext) -> DynamoDBControlPlane:
     return store
 
 
-def _arguments(legacy: str, form: str) -> tuple[tuple[str, ...], dict[str, Any]]:
-    values, fields = _VALUES, _FIELDS
-    if legacy == "latest_succeeded_job":
-        values = (_VALUES[0], "agent-a", *_VALUES[1:])
-        fields = (_FIELDS[0], "agent_id", *_FIELDS[1:])
-    split = {"posicional": len(values), "nomeado": 0, "misto": 2}[form]
-    return values[:split], dict(zip(fields[split:], values[split:], strict=True))
-
-
-def _query(legacy: str) -> Any:
-    if legacy == "latest_succeeded_job":
+def _query(typed: str) -> Any:
+    if typed == "query_latest_succeeded_job":
         return LatestSucceededJobQuery(_IDENTITY, "agent-a")
-    if legacy == "list_raw_manifest_chain":
+    if typed == "query_raw_manifest_chain":
         return RawManifestChainQuery(_IDENTITY)
     return WaitingRunsForDependencyQuery(_IDENTITY)
 
@@ -96,36 +81,28 @@ def test_dynamodb_cumpre_ambos_protocolos(adapter):
     assert isinstance(adapter, TypedRawQueryPort)
 
 
-@pytest.mark.parametrize(("legacy", "typed"), _METHODS)
-@pytest.mark.parametrize("form", ["posicional", "nomeado", "misto"])
-def test_shim_preserva_resultado_e_avisa_no_chamador(adapter, legacy, typed, form):
-    args, kwargs = _arguments(legacy, form)
+@pytest.mark.parametrize("typed", _TYPED)
+def test_consulta_tipada_retorna_resultado_sem_aviso(adapter, typed):
     with catch_warnings(record=True) as warnings:
         simplefilter("always")
-        line = cast("FrameType", currentframe()).f_lineno + 1
-        result = getattr(adapter, legacy)(*args, **kwargs)
-    assert len(warnings) == 1
-    assert warnings[0].category is DeprecationWarning
-    assert str(warnings[0].message) == f"method={legacy} replacement={typed}"
-    assert Path(warnings[0].filename) == Path(__file__)
-    assert warnings[0].lineno == line
-    with catch_warnings(record=True) as typed_warnings:
-        simplefilter("always")
-        assert result == getattr(adapter, typed)(_query(legacy))
-    assert typed_warnings == []
+        result = getattr(adapter, typed)(_query(typed))
+    assert warnings == []
     assert result is not None
     assert result != ()
 
 
+@pytest.mark.parametrize(("legacy", "typed"), _METHODS)
+def test_dynamodb_expoe_so_a_consulta_raw_tipada(adapter, legacy, typed):
+    assert not hasattr(adapter, legacy)
+    assert callable(getattr(adapter, typed))
+
+
 @pytest.mark.parametrize("limit", [0, -1, -100])
-@pytest.mark.parametrize("methods", _METHODS[1:])
-def test_limite_nao_positivo_retorna_vazio_sem_consultar_dynamodb(adapter, limit, methods):
-    legacy, typed = methods
+@pytest.mark.parametrize("typed", _TYPED[1:])
+def test_limite_nao_positivo_retorna_vazio_sem_consultar_dynamodb(adapter, limit, typed):
     adapter._client = spy = ClientSpy(adapter._client)
-    query = type(_query(legacy))(_IDENTITY, limit=limit)
+    query = type(_query(typed))(_IDENTITY, limit=limit)
     assert getattr(adapter, typed)(query) == ()
-    with pytest.warns(DeprecationWarning, match=f"method={legacy} replacement={typed}"):
-        assert getattr(adapter, legacy)(*_VALUES, limit=limit) == ()
     assert spy.calls == []
 
 
@@ -138,13 +115,13 @@ def test_consultas_preservam_ordem_isolamento_e_persistencia(adapter):
     assert tuple(run.run_id for run in waiting) == ("waiting-a", "waiting-b")
     chain = reopened.query_raw_manifest_chain(RawManifestChainQuery(_IDENTITY))
     assert tuple(ref.manifest_id for ref in chain) == ("manifest-agent-a-base-agent-a",)
-    for legacy, typed in _METHODS:
+    for typed in _TYPED:
         foreign = RawIdentity(TenantId("other"), "CNES", "ST", "2026-07")
-        query = type(_query(legacy))(foreign, "agent-a") if legacy == _METHODS[0][0] else (
-            type(_query(legacy))(foreign)
+        query = type(_query(typed))(foreign, "agent-a") if typed == _TYPED[0] else (
+            type(_query(typed))(foreign)
         )
         result = getattr(reopened, typed)(query)
-        assert result is None if legacy == _METHODS[0][0] else result == ()
+        assert result is None if typed == _TYPED[0] else result == ()
 
 
 def test_consultas_raw_usam_marcadores_com_leitura_forte(adapter):

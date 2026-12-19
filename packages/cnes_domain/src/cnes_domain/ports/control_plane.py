@@ -76,22 +76,6 @@ class ControlPlanePort(Protocol):
     def put_agent(self, agent: Agent) -> None: ...
     def create_job(self, job: Job, event: OutboxEvent) -> Job: ...
     def get_job(self, tenant_id: TenantId, job_id: str) -> Job | None: ...
-    def latest_succeeded_job(
-        self,
-        tenant_id: TenantId,
-        agent_id: str,
-        source_type: str,
-        file_subtype: str,
-        competencia: str,
-    ) -> Job | None: ...
-    def list_raw_manifest_chain(
-        self,
-        tenant_id: TenantId,
-        source_type: str,
-        file_subtype: str,
-        competencia: str,
-        limit: int = 31,
-    ) -> tuple[ManifestRef, ...]: ...
     def list_claimable_jobs(
         self, tenant_id: TenantId, agent_id: str, limit: int
     ) -> tuple[Job, ...]: ...
@@ -102,14 +86,6 @@ class ControlPlanePort(Protocol):
     def cancel_job(self, command: CancelJob, event: OutboxEvent) -> Job: ...
     def put_run(self, run: Run) -> None: ...
     def get_run(self, tenant_id: TenantId, run_id: str) -> Run | None: ...
-    def list_waiting_runs_for_dependency(
-        self,
-        tenant_id: TenantId,
-        source_type: str,
-        file_subtype: str,
-        competencia: str,
-        limit: int = 100,
-    ) -> tuple[Run, ...]: ...
     def list_recoverable_runs(
         self, now: datetime, limit: int = 100
     ) -> tuple[Run, ...]: ...

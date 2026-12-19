@@ -105,7 +105,7 @@ class PublicationPolicyDependencies:
     mode: BillingMode
 
 
-def _legacy_permit(run: Run) -> PublicationPermit:
+def _unbilled_permit(run: Run) -> PublicationPermit:
     return PublicationPermit(
         tenant_id=run.tenant_id, run_id=run.run_id, policy_version=0, fencing_token=0
     )
@@ -128,7 +128,7 @@ class BillingPublicationPolicy:
         if state is None:
             if dependencies.mode is BillingMode.STRIPE:
                 raise PublishDenied("reason=run_billing_state_missing")
-            return _legacy_permit(run)
+            return _unbilled_permit(run)
         _require_publishable(state, run)
         if dependencies.mode is not BillingMode.STRIPE:
             return PublicationPermit(

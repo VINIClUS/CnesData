@@ -17,9 +17,6 @@ from cnes_domain.ports.processing import CancelRunExecution, ExecutionPermit
 from data_processor.orchestration.coordinator_dispatch_start import (
     _dispatch_protocol,
 )
-from data_processor.orchestration.coordinator_dispatch_start import (
-    _start_and_bind as _start_and_bind_compat,
-)
 from data_processor.orchestration.publisher import PublishRequest
 
 if TYPE_CHECKING:
@@ -53,7 +50,6 @@ _RECOVERABLE_RUN_STATES = frozenset(
     }
 )
 logger = logging.getLogger(__name__)
-_start_and_bind = _start_and_bind_compat
 
 
 def _processor_recoverable_runs(

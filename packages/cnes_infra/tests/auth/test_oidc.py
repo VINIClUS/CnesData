@@ -289,6 +289,17 @@ def test_usa_cache_quando_jwks_inacessivel(httpx_mock, client) -> None:
     assert principal.subject == "user-1"
 
 
+def test_kid_desconhecido_com_jwks_fora_mantem_chaves_em_cache(httpx_mock, client) -> None:
+    _mock_provider(httpx_mock)
+    httpx_mock.add_exception(httpx.ConnectError("boom"), url=JWKS, is_reusable=True)
+    verifier = _verifier(client)
+    verifier.verify(_signed_token())
+    with pytest.raises(TokenInvalid, match=r"^unknown_kid$"):
+        verifier.verify(_signed_token(pem=_K2[1], kid="k2"))
+    assert verifier.verify(_signed_token()).subject == "user-1"
+    assert _requests_to(httpx_mock, DISCOVERY) == 1
+
+
 def test_erro_nao_expoe_url_token_nem_causa(httpx_mock, client) -> None:
     _mock_discovery(httpx_mock)
     httpx_mock.add_response(url=JWKS, status_code=500, text="corpo-secreto")
