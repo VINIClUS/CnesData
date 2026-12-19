@@ -81,6 +81,42 @@ markers = [
     "s3_integration: testes que requerem S3 compatível",
 ]
 
+[tool.mutmut]
+# Paths are relative to the stage built by scripts/quality/nightly.d/30-mutmut.sh, not the repo.
+source_paths = ["src/cnes_domain", "src/data_processor"]
+only_mutate = [
+    "src/cnes_domain/*",
+    "src/data_processor/pipeline/delta_reconstruction.py",
+    "src/data_processor/pipeline/materialize_cnes.py",
+    "src/data_processor/pipeline/normalize_cnes_local.py",
+    "src/data_processor/pipeline/normalize_cnes_nacional.py",
+    "src/data_processor/pipeline/reconcile_cnes.py",
+    "src/data_processor/pipeline/source_registry.py",
+]
+also_copy = [
+    "pytest.ini",
+    "conftest.py",
+    "packages",
+    "apps/data_processor",
+    "scripts",
+    "docs/fixtures/data-plane",
+]
+# no:unraisableexception: its 5 gc.collect() per session cost ~0.5 s of each ~0.65 s mutant run.
+# Hypothesis "ci" profile: derandomized, no example database, so scores do not depend on order.
+pytest_add_cli_args = [
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:unraisableexception",
+    "--hypothesis-profile=ci",
+]
+pytest_add_cli_args_test_selection = [
+    "packages/cnes_domain/tests",
+    "apps/data_processor/tests/pipeline",
+]
+# polars thread pools deadlock in fork children: 65 of 74 delta_reconstruction mutants timed out.
+process_isolation = "forkserver"
+
 [tool.ruff]
 line-length = 100
 target-version = "py313"
