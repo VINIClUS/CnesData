@@ -1,4 +1,4 @@
-"""Converte a saída JSON de `ruff check` em chaves de ratchet por função envolvente."""
+"""Converte a saída JSON Lines de `ruff check` em chaves de ratchet por função envolvente."""
 
 from __future__ import annotations
 
@@ -31,13 +31,14 @@ def _occurrences(record: dict[str, object], path: str) -> int:
 
 
 def keys(payload: str, root: Path) -> list[str]:
-    """Args: JSON de `ruff check --output-format json`; raiz do repositório.
+    """Args: `ruff check --output-format json-lines` (uma ou mais invocações); raiz do repo.
     Returns: chaves `path::código::qualname` ordenadas; C901 repete por ponto acima do limite.
     Raises: ValueError se o ruff reportou erro de sintaxe ou C901 sem complexidade.
     """
     sources: dict[str, str] = {}
     found: list[str] = []
-    for record in cast("list[dict[str, object]]", json.loads(payload)):
+    for line in filter(None, (raw.strip() for raw in payload.splitlines())):
+        record = cast("dict[str, object]", json.loads(line))
         path = _relative(str(record["filename"]), root)
         if record.get("code") in _SYNTAX_CODES:
             raise ValueError(f"ruff_syntax_error path={path}")

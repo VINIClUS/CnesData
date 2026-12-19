@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Complexidade ciclomática <=10 (ruff C901) e nenhum print/pprint (ruff T20): legado só encolhe.
-# Regras selecionadas aqui, sem mexer em [tool.ruff]; --ignore-noqa impede que `# noqa` ou
-# `# ruff: noqa` escondam violações do ratchet. Escopo: todo *.py do repo que o ruff enxerga.
+# Guarantees cyclomatic complexity <= 10 (ruff C901) and no print (T20); legacy only shrinks.
+# ruff --isolated runs over every *.py listed by git, so noqa, per-file-ignores, a nested
+# ruff.toml, exclude or .ignore cannot hide a violation. C901 keys repeat per point above 10.
 set -euo pipefail
 # shellcheck source=scripts/quality/lib.sh
 source "$(dirname "$0")/../lib.sh"
@@ -11,12 +11,12 @@ errors="$(mktemp)"
 current="$(mktemp)"
 trap 'rm -f "$raw" "$errors" "$current"' EXIT
 
-rc=0
-uv run --no-build ruff check --select C901,T20 --config 'lint.mccabe.max-complexity = 10' \
-  --ignore-noqa --output-format json --no-fix . >"$raw" 2>"$errors" || rc=$?
-if [ "$rc" -gt 1 ]; then
-  cat "$errors" "$raw"
-  exit "$rc"
+if ! git -c core.quotePath=false ls-files -z --cached --others --exclude-standard -- '*.py' |
+  xargs -0 -r uv run --no-build ruff check --isolated --select C901,T20 \
+    --config 'lint.mccabe.max-complexity = 10' --config 'target-version = "py313"' \
+    --ignore-noqa --exit-zero --no-fix --output-format json-lines >"$raw" 2>"$errors"; then
+  cat "$errors"
+  exit 2
 fi
 uv run --no-build python -m scripts.quality.adapters.ruff_json <"$raw" >"$current"
 ratchet_run violations complexity "$current"

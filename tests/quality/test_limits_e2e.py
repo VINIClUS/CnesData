@@ -208,3 +208,57 @@ def test_violacao_legada_que_cresce_regride_e_que_encolhe_pede_update(
     rc, output = _check_after_resize(repo, env, legacy, legacy.size - 1)
     assert rc == 1, output
     assert f"ratchet_stale tool={legacy.tool} key={legacy.key} baseline=2 current=1" in output
+
+
+_PRINT = "def mostra(x):\n    print(x)\n"
+_CLOCK = "from datetime import UTC, datetime\n\n\ndef agora():\n    return datetime.now(UTC)\n"
+_HIDDEN = ("scripts/.audit/a.py", "apps/y/escondido.py", "apps/z/ignorado.py")
+_SCOPE = [
+    _Gate(
+        "31-complexity",
+        "complexity",
+        {"apps/x/ruff.toml": '[lint.per-file-ignores]\n"*.py" = ["T201"]\n', "apps/x/b.py": _PRINT},
+        (
+            "apps/x/b.py::T201::mostra",
+            "apps/y/escondido.py::T201::mostra",
+            "apps/z/ignorado.py::T201::mostra",
+            "scripts/.audit/a.py::T201::mostra",
+        ),
+    ),
+    _Gate(
+        "32-ast-grep",
+        "ast-grep",
+        {},
+        (
+            "apps/y/escondido.py::no-direct-clock::agora",
+            "apps/z/ignorado.py::no-direct-clock::agora",
+            "scripts/.audit/a.py::no-direct-clock::agora",
+        ),
+    ),
+]
+
+
+def _seed_hidden(repo: Path, env: dict[str, str], gate: _Gate) -> None:
+    source = _PRINT if gate.tool == "complexity" else _CLOCK
+    files = dict.fromkeys(_HIDDEN, source)
+    for name, content in {**files, "apps/y/.ignore": "escondido.py\n", **gate.seed}.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(content, encoding="utf-8")
+    _git(repo, env, "add", "-A")
+    (repo / ".gitignore").write_text("apps/z/ignorado.py\n", encoding="utf-8")
+    _git(repo, env, "add", ".gitignore")
+
+
+@pytest.mark.parametrize("gate", _SCOPE, ids=[gate.script for gate in _SCOPE])
+def test_gate_ve_todo_py_listado_pelo_git_mesmo_escondido_do_scanner(
+    tmp_path: Path, gate: _Gate
+) -> None:
+    repo, env = _repo(tmp_path)
+    _write_minimal_baseline(repo, gate.tool)
+    _seed_hidden(repo, env, gate)
+
+    rc, output = _run(repo, env, gate.script)
+
+    assert rc == 1, output
+    for key in gate.keys:
+        assert f"ratchet_regression tool={gate.tool} key={key} " in output, output

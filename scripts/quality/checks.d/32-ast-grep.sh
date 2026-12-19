@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Regras ast-grep (relógio direto, f-string e PII em logger, chave TENANT# fora do helper):
-# legado só encolhe. Cada comentário `ast-grep-ignore` vira a chave path::ast-grep-ignore::símbolo,
-# então suprimir também regride. Regras e casos em quality/ast-grep/; escopo: todo *.py do repo.
+# Guarantees the ast-grep rules in quality/ast-grep/ on every *.py listed by git; legacy shrinks.
+# Each ast-grep-ignore comment becomes path::ast-grep-ignore::<symbol>, so suppressing regresses.
 set -euo pipefail
 # shellcheck source=scripts/quality/lib.sh
 source "$(dirname "$0")/../lib.sh"
 
+files="$(mktemp)"
 raw="$(mktemp)"
 current="$(mktemp)"
-trap 'rm -f "$raw" "$current"' EXIT
+trap 'rm -f "$files" "$raw" "$current"' EXIT
 
-uv run --no-build ast-grep scan --json=stream . >"$raw"
+git -c core.quotePath=false ls-files -z --cached --others --exclude-standard -- '*.py' >"$files"
+xargs -0 -r uv run --no-build ast-grep scan --json=stream <"$files" >"$raw"
 uv run --no-build python -m scripts.quality.adapters.ast_grep <"$raw" >"$current"
-git -c core.quotePath=false ls-files -z --cached --others --exclude-standard -- '*.py' |
-  uv run --no-build python -m scripts.quality.adapters.ast_grep --suppressions >>"$current"
+uv run --no-build python -m scripts.quality.adapters.ast_grep --suppressions <"$files" >>"$current"
 ratchet_run violations ast-grep "$current"
