@@ -32,6 +32,7 @@ _RUN_ID = "run-1"
 _UNIT_ID = "unit-1"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
 _TARGET_KEY = f"normalized/{_TENANT}/CNES_LOCAL/{_COMPETENCIA}/{_RUN_ID}/cnes_local.parquet"
+_IDENTIDADE_EDGE = ("CPF", "CNES", "CBO", "TIPO_VINCULO", "SUS")
 
 
 @dataclass
@@ -80,6 +81,15 @@ def _row(cpf: str, cns: str | None, cnes: str = "0000001", cbo: str = "000001",
     }
     base.update(overrides)
     return base
+
+
+def _delete_do_edge(row: dict[str, object]) -> dict[str, object]:
+    identidade = {name: row[name] for name in _IDENTIDADE_EDGE}
+    return {**dict.fromkeys(row), **identidade, "_op": "D"}
+
+
+def _normalizado(store: _FakeObjectStore) -> pl.DataFrame:
+    return pl.read_parquet(BytesIO(store.objects[_TARGET_KEY]))
 
 
 def _serialize(rows: list[dict[str, object]]) -> bytes:
@@ -193,6 +203,46 @@ def test_deltas_fora_de_ordem_sao_aplicados_por_sequence() -> None:
     assert updated["NOME_PROFISSIONAL"] == "Bruno V2"
     assert updated["NOME_SOCIAL"] is None
     assert result.manifests[0].row_count == 2
+
+
+def test_delete_do_edge_remove_linha_com_cns_preenchido() -> None:
+    store = _FakeObjectStore()
+    mantida = _row("11111111111", "111111111111111", nome="Ana")
+    removida = _row("22222222222", "222222222222222", nome="Bruno")
+    full = _full_manifest(store, [mantida, removida])
+    delta = _delta_manifest(store, "delta-1", 2, [_delete_do_edge(removida)], previous=full)
+
+    normalize_cnes_local(_request((full, delta)), store)
+
+    assert _normalizado(store)["CPF"].to_list() == ["11111111111"]
+
+
+def test_cns_preenchido_por_update_do_edge_nao_duplica_a_linha() -> None:
+    store = _FakeObjectStore()
+    full = _full_manifest(store, [_row("11111111111", None)])
+    preenchida = {**_row("11111111111", "111111111111111"), "_op": "U"}
+    delta = _delta_manifest(store, "delta-1", 2, [preenchida], previous=full)
+
+    normalize_cnes_local(_request((full, delta)), store)
+
+    assert _normalizado(store).select("CPF", "CNS").rows() == [
+        ("11111111111", "111111111111111"),
+    ]
+
+
+@pytest.mark.parametrize(("coluna", "novo_valor"), [("TIPO_VINCULO", "2"), ("SUS", "N")])
+def test_mudanca_de_identidade_do_edge_com_cns_nulo_mantem_a_linha_nova(
+    coluna: str, novo_valor: str
+) -> None:
+    store = _FakeObjectStore()
+    antiga = _row("11111111111", None)
+    full = _full_manifest(store, [antiga])
+    nova = {**antiga, coluna: novo_valor, "_op": "I"}
+    delta = _delta_manifest(store, "delta-1", 2, [_delete_do_edge(antiga), nova], previous=full)
+
+    normalize_cnes_local(_request((full, delta)), store)
+
+    assert _normalizado(store).select("CPF", coluna).rows() == [("11111111111", novo_valor)]
 
 
 def test_colunas_de_provenance_nao_mutam_frame_de_entrada() -> None:

@@ -28,6 +28,7 @@ _PROVENANCE_COLUMNS = (
 )
 _NORMALIZED_COLUMNS = (*_SOURCE_COLUMNS, *_PROVENANCE_COLUMNS)
 _NATURAL_KEY = ("CPF", "CNS", "CNES", "CBO")
+_DELTA_KEY = ("CPF", "CNES", "CBO", "TIPO_VINCULO", "SUS")
 _SCHEMA_VERSION = "cnes-normalized-v1"
 _FRAME_SCHEMA: dict[str, type[pl.DataType]] = {
     "CPF": pl.String, "CNS": pl.String, "NOME_PROFISSIONAL": pl.String,
@@ -56,7 +57,7 @@ def normalize_cnes_local(request: NormalizeRequest, store: ObjectStorePort) -> N
     manifests = request.raw_manifests
     base_manifest = manifests[0]
     frames = [_canonicalize(_read_frame(store, manifest)) for manifest in manifests]
-    current = reconstruct_from_deltas(frames[0], frames[1:], _NATURAL_KEY)
+    current = reconstruct_from_deltas(frames[0], frames[1:], _DELTA_KEY)
     normalized = _with_provenance(current, request, base_manifest)
     normalized = normalized.sort(list(_NATURAL_KEY), nulls_last=True, maintain_order=True)
     normalized = normalized.select(list(_NORMALIZED_COLUMNS))

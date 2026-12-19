@@ -24,7 +24,6 @@ if TYPE_CHECKING:
     from typing import BinaryIO
 
 _GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "delta_roundtrip"
-_DELETE_ISSUE = "https://github.com/VINIClUS/CnesData/issues/751"
 _TENANT = "354130"
 _COMPETENCIA = "2026-01"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
@@ -104,17 +103,7 @@ def _normalizado(store: _MemoryStore, chain: tuple[RawManifest, ...]) -> pl.Data
     return frame.sort(frame.columns, nulls_last=True)
 
 
-@pytest.mark.parametrize(
-    "cenario",
-    [
-        "upsert",
-        "delete_sem_cns",
-        pytest.param(
-            "delete",
-            marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=_DELETE_ISSUE),
-        ),
-    ],
-)
+@pytest.mark.parametrize("cenario", ["upsert", "delete_sem_cns", "delete"])
 def test_python_reconstroi_s1_a_partir_de_s0_e_delta_do_go(cenario: str) -> None:
     store, root = _MemoryStore(), _GOLDEN / cenario
     base = _manifest(store, root / "s0.parquet", "full-job", None)
