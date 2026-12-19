@@ -23,7 +23,9 @@ MODULE_SYMBOL = "<module>"
 
 _EXIT_OK = 0
 _EXIT_CONFIG = 2
-_EXEMPT_DECORATORS = frozenset({"override", "overload"})
+_OVERLOAD = "overload"
+_OVERRIDE = "override"
+_OVERRIDE_MODULES = frozenset({"typing", "typing_extensions"})
 _BLOCKS = (
     ast.If,
     ast.For,
@@ -58,6 +60,39 @@ class _Scope:
     in_class: bool
 
 
+@dataclass(frozen=True, slots=True)
+class _Overrides:
+    names: frozenset[str]
+    modules: frozenset[str]
+
+    def matches(self, decorator: ast.expr) -> bool:
+        if isinstance(decorator, ast.Name):
+            return decorator.id in self.names
+        return (
+            isinstance(decorator, ast.Attribute)
+            and decorator.attr == _OVERRIDE
+            and isinstance(decorator.value, ast.Name)
+            and decorator.value.id in self.modules
+        )
+
+
+def _overrides(tree: ast.Module) -> _Overrides:
+    names: set[str] = set()
+    modules: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module in _OVERRIDE_MODULES:
+            names.update(
+                alias.asname or _OVERRIDE for alias in node.names if alias.name == _OVERRIDE
+            )
+        elif isinstance(node, ast.Import):
+            modules.update(
+                alias.asname or alias.name
+                for alias in node.names
+                if alias.name in _OVERRIDE_MODULES
+            )
+    return _Overrides(frozenset(names), frozenset(modules))
+
+
 def _scopes(node: ast.AST, prefix: str = "", in_class: bool = False) -> Iterator[_Scope]:
     for child in ast.iter_child_nodes(node):
         if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
@@ -84,9 +119,10 @@ def _decorator_names(function: FunctionNode) -> set[str]:
     return names
 
 
-def _parameters(function: FunctionNode, in_class: bool) -> int:
+def _parameters(function: FunctionNode, in_class: bool, overrides: _Overrides) -> int:
     decorators = _decorator_names(function)
-    if decorators & _EXEMPT_DECORATORS:
+    overridden = in_class and any(map(overrides.matches, function.decorator_list))
+    if _OVERLOAD in decorators or overridden:
         return 0
     arguments = function.args
     named = (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs)
@@ -133,13 +169,13 @@ def _excess(key: str, value: int, limit: int) -> list[str]:
     return [key] * max(0, value - limit)
 
 
-def _function_keys(path: str, scope: _Scope) -> Iterator[str]:
+def _function_keys(path: str, scope: _Scope, overrides: _Overrides) -> Iterator[str]:
     node = scope.node
     if isinstance(node, ast.ClassDef):
         return
     key = f"{path}::{{}}::{scope.qualname}"
     yield from _excess(key.format("function-body"), _body_lines(node), MAX_BODY_LINES)
-    parameters = _parameters(node, scope.in_class)
+    parameters = _parameters(node, scope.in_class, overrides)
     yield from _excess(key.format("parameters"), parameters, MAX_PARAMETERS)
     yield from _excess(key.format("nesting"), _depth(node.body, 0), MAX_NESTING)
 
@@ -151,8 +187,10 @@ def violations(path: str, source: str) -> list[str]:
     """
     file_lines = len(source.splitlines())
     keys = _excess(f"{path}::file-length::file", file_lines, MAX_FILE_LINES)
-    for scope in _scopes(ast.parse(source, path)):
-        keys.extend(_function_keys(path, scope))
+    tree = ast.parse(source, path)
+    overrides = _overrides(tree)
+    for scope in _scopes(tree):
+        keys.extend(_function_keys(path, scope, overrides))
     return sorted(keys)
 
 

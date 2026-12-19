@@ -140,6 +140,50 @@ def test_contagem_de_parametros_coincide_com_ruff_plr0913(tmp_path: Path) -> Non
     assert flagged == {symbol.rsplit(".", 1)[-1] for symbol in expected}
 
 
+_OVERRIDE_CASES = """\
+from typing import override
+import typing
+import typing_extensions as te
+from typing_extensions import override as sobrescreve
+
+
+@override
+def livre(a, b, c, d, e): ...
+
+
+class Classe:
+    @typing.override
+    def por_modulo(self, a, b, c, d, e): ...
+    @te.override
+    def por_alias_de_modulo(self, a, b, c, d, e): ...
+    @sobrescreve
+    def por_alias(self, a, b, c, d, e): ...
+    @algo.override
+    def atributo_de_outro_objeto(self, a, b, c, d, e): ...
+"""
+
+_LOCAL_OVERRIDE = """\
+def override(fn):
+    return fn
+
+
+class Classe:
+    @override
+    def decorador_local(self, a, b, c, d, e): ...
+"""
+
+
+def test_override_de_typing_so_isenta_metodo() -> None:
+    assert _parameter_symbols(violations(_PATH, _OVERRIDE_CASES)) == {
+        "livre",
+        "Classe.atributo_de_outro_objeto",
+    }
+
+
+def test_decorador_local_chamado_override_nao_isenta() -> None:
+    assert _parameter_symbols(violations(_PATH, _LOCAL_OVERRIDE)) == {"Classe.decorador_local"}
+
+
 def test_chave_de_parametros_se_repete_uma_vez_por_parametro_excedente() -> None:
     source = "class C:\n    def seis(self, a, b, c, d, e, f): ...\n"
 
