@@ -103,7 +103,9 @@ def _normalizado(store: _MemoryStore, chain: tuple[RawManifest, ...]) -> pl.Data
     return frame.sort(frame.columns, nulls_last=True)
 
 
-@pytest.mark.parametrize("cenario", ["upsert", "delete_sem_cns", "delete"])
+@pytest.mark.parametrize(
+    "cenario", ["upsert", "delete_sem_cns", "delete", "multiconjunto_fora_do_delta"]
+)
 def test_python_reconstroi_s1_a_partir_de_s0_e_delta_do_go(cenario: str) -> None:
     store, root = _MemoryStore(), _GOLDEN / cenario
     base = _manifest(store, root / "s0.parquet", "full-job", None)

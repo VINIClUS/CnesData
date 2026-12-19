@@ -62,6 +62,10 @@ func deltaScenarios() []deltaScenario {
 			s1: []delta.Row{kept, goldenProfessional("004", "2", 40)}},
 		{name: "insert_segunda_ocorrencia", s0: []delta.Row{kept, updated},
 			s1: []delta.Row{kept, goldenProfessional("001", "1", 20), updated}},
+		{name: "multiconjunto_fora_do_delta",
+			s0: []delta.Row{kept, goldenProfessional("001", "1", 20), updated},
+			s1: []delta.Row{kept, goldenProfessional("001", "1", 20),
+				goldenProfessional("002", "1", 20)}},
 	}
 }
 
