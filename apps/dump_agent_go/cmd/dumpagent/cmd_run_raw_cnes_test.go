@@ -30,7 +30,7 @@ func expectCnesFirebird(mock sqlmock.Sqlmock, brunoTotal int64) {
 	mock.ExpectQuery("SELECT prof.CPF_PROF").WithArgs("354130").WillReturnRows(
 		sqlmock.NewRows(cnesFirebirdColumns).
 			AddRow("11111111111", "700000000000001", "ANA", "", "F", "1990-01-01", "225125",
-				"010101", "S", 40, 20, 10, 10, "0000001", "UBS CENTRO", "02", "354130").
+				"010101", "S", 40, 20, 15, 5, "0000001", "UBS CENTRO", "02", "354130").
 			AddRow("22222222222", "700000000000002", "BRUNO", "BIA", "M", "1985-02-02",
 				"515105", "010202", "N", brunoTotal, brunoTotal, 0, 0, "0000001",
 				"UBS CENTRO", "02", "354130"))
@@ -42,7 +42,7 @@ func canonicalCnesRows(brunoTotal int64) []map[string]any {
 		{"CPF": "11111111111", "CNS": "700000000000001", "NOME_PROFISSIONAL": "ANA",
 			"NOME_SOCIAL": "", "SEXO": "F", "CBO": "225125", "CNES": "0000001",
 			"TIPO_VINCULO": "010101", "SUS": "S", "CH_TOTAL": int64(40),
-			"CH_AMBULATORIAL": int64(20), "CH_OUTRAS": int64(10), "CH_HOSPITALAR": int64(10),
+			"CH_AMBULATORIAL": int64(20), "CH_OUTRAS": int64(15), "CH_HOSPITALAR": int64(5),
 			"FONTE": "LOCAL"},
 		{"CPF": "22222222222", "CNS": "700000000000002", "NOME_PROFISSIONAL": "BRUNO",
 			"NOME_SOCIAL": "BIA", "SEXO": "M", "CBO": "515105", "CNES": "0000001",
