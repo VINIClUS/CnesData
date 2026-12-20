@@ -41,7 +41,7 @@ quarto é contrato canônico. Por isso a lista abaixo também traz os piores do 
 | Componente | D | zona calculada | veredito | por quê |
 |---|---|---|---|---|
 | `central_api.serving` | 1.00 | dor | falso positivo | 1 classe concreta (`S3SignedServingAccess`) e 5 de dados; folha de adapter usada pela composição do app (Ca = 2), churn 5. É o equivalente Python da folha idiomática do Go. |
-| `cnes_contracts.manifests` | 1.00 | dor | falso positivo | Ca = 22, Ce = 0, churn 14. Os 10 modelos pydantic contam como concretos porque têm validador público (`field_validator`/`model_validator`); somam-se 3 funções de validação, e só os 2 `StrEnum` são dados. Invariante no próprio modelo é o desenho certo para contrato, e a estabilidade vem do versionamento de schema (drift em `ci_python_gate.sh`), não de abstração. Mostra um limite da calibração: validador público torna o modelo concreto. |
+| `cnes_contracts.manifests` | 1.00 | dor | falso positivo | Ca = 22, Ce = 0, churn 15 (2 commits são o `__init__.py` posto e tirado neste PR). Os 10 modelos pydantic contam como concretos porque têm validador público (`field_validator`/`model_validator`); somam-se 3 funções de validação, e só os 2 `StrEnum` são dados. Invariante no próprio modelo é o desenho certo para contrato, e a estabilidade vem do versionamento de schema (drift em `ci_python_gate.sh`), não de abstração. Mostra um limite da calibração: validador público torna o modelo concreto. |
 | `cnes_domain.pipeline` | 1.00 | dor | falso positivo | Só `CircuitBreaker`: utilitário estável e sem mudança na janela (churn 0). Zona de dor só dói em componente estável que muda. |
 | `cnes_infra.observability` | 1.00 | dor | falso positivo | `JsonLogFormatter` + `configure_json_stdout`, Ca = 3, churn 4. Mesmo caso: estável e não volátil. |
 | `cnes_domain` (raiz) | 0.95 | dor | dor real, concentrada | Ca = 71. `types.py` e `validators.py` são núcleo de valor e são estáveis por desenho, então nessa parte é falso positivo. Mas a raiz também tem `outbox_dispatcher.py`, que importa `ports`, e `public_leads.py`/`refresh_tokens.py`, importados por `ports`: é isso que fecha o ciclo `cnes_domain <-> ports <-> control_plane`. |
@@ -196,7 +196,7 @@ Saída de `scripts/quality/nightly.d/60-fitness-report.sh`. Definições e calib
 | Componente | Ca | Ce | Ce só TYPE_CHECKING | I | A | D | zona | gate | churn |
 |---|---|---|---|---|---|---|---|---|---|
 | central_api.serving | 2 | 0 | 1 | 0.00 | 0.00 | 1.00 | dor | não | 5 |
-| cnes_contracts.manifests | 22 | 0 | 0 | 0.00 | 0.00 | 1.00 | dor | não | 14 |
+| cnes_contracts.manifests | 22 | 0 | 0 | 0.00 | 0.00 | 1.00 | dor | não | 15 |
 | cnes_domain.pipeline | 2 | 0 | 0 | 0.00 | 0.00 | 1.00 | dor | não | 0 |
 | cnes_infra.observability | 3 | 0 | 0 | 0.00 | 0.00 | 1.00 | dor | não | 4 |
 | cnes_domain | 71 | 1 | 0 | 0.01 | 0.04 | 0.95 | dor | sim | 25 |
