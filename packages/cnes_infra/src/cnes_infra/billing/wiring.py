@@ -149,9 +149,9 @@ def _shadow(
     settings: BillingSettings, resources: BillingGateResources, client: Any, table: str,
 ) -> BillingEnforcement:
     from cnes_infra.billing.audit_outbox import BestEffortBillingAudit, DynamoBillingAudit
-    from cnes_infra.billing.dynamodb_capacity_counters import DynamoCapacityCounters
     from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
     from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
+    from cnes_infra.billing.dynamodb_quota_counters import DynamoCapacityCounters
 
     clock = resources.clock
     metrics = build_billing_metrics(settings.metrics_environment)

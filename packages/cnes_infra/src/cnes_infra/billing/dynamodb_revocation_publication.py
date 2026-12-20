@@ -11,7 +11,7 @@ from cnes_domain.control_plane.transitions import transition_run
 from cnes_infra.billing.dynamodb_items import outbox_item, put_new, transact
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.dynamodb_revocation_units import RunContext, load_context
-from cnes_infra.control_plane.dynamodb_codec import Action, check_action, payload, put_action
+from cnes_infra.control_plane.dynamodb_codec import Action, payload, put_action
 from cnes_infra.control_plane.dynamodb_run_codec import run_item
 
 _STALE = "run_revocation_stale"
@@ -67,7 +67,7 @@ class PublicationDenial:
         failed = transition_run(context.run, RunState.FAILED)
         return (
             put_action(self._table, run_item(failed), payload(context.run_item)),
-            check_action(self._table, context.companion_item),
+            context.companion.guard(self._table),
             put_new(self._table, outbox_item(event)),
             *self._release(context, command),
         )

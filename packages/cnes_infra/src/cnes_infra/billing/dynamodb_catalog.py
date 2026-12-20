@@ -28,7 +28,6 @@ from cnes_domain.billing.models import (
 from cnes_domain.billing.ports import ClockPort
 from cnes_domain.control_plane.entities import IdempotencyRecord
 from cnes_domain.types import TenantId
-from cnes_infra.billing.capacity_counters import empty_capacity_seed, seed_capacity_actions
 from cnes_infra.billing.dynamodb_catalog_checkout import DynamoPendingCheckoutMixin
 from cnes_infra.billing.dynamodb_catalog_plans import DynamoPlanCatalogMixin
 from cnes_infra.billing.dynamodb_catalog_replays import DynamoLateReplayMixin
@@ -58,6 +57,7 @@ from cnes_infra.billing.dynamodb_items import (
     transact,
     utc_attribute,
 )
+from cnes_infra.billing.dynamodb_quota_counters import empty_capacity_seed, seed_capacity_actions
 from cnes_infra.billing.keys import (
     BILLING_ACCOUNT_LIST_PARTITION,
     BILLING_ACCOUNT_LIST_PREFIX,

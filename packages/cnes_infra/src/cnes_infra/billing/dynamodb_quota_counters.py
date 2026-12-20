@@ -1,16 +1,17 @@
-"""Contadores de capacidade: semente da conta e contagem fora do enforce."""
+"""Contadores de capacidade do livro de cota: semente, pendente, contagem e leitura forte."""
 
 import logging
+from typing import Any
 
 from cnes_domain.billing.models import CapacityKind
 from cnes_domain.types import TenantId
-from cnes_infra.billing.dynamodb_items import put_new
-from cnes_infra.billing.dynamodb_quota_items import (
+from cnes_infra.billing._dynamodb_quota_items import (
     CAPACITY_COUNTERS,
     USAGE_ENTITY,
     settle_usage_update,
     usage_counter,
 )
+from cnes_infra.billing.dynamodb_items import get_item, put_new
 from cnes_infra.billing.keys import capacity_usage_key, pending_capacity_key, tenant_account_key
 from cnes_infra.control_plane.dynamodb_codec import (
     Action,
@@ -42,7 +43,9 @@ def log_not_seeded(billing_account_id: str, kind: str) -> None:
     """Registra a conta sem contador de capacidade semeado."""
     logger.warning(
         "capacity_counter_missing reason=%s billing_account_id=%s kind=%s",
-        CAPACITY_NOT_SEEDED, billing_account_id, kind,
+        CAPACITY_NOT_SEEDED,
+        billing_account_id,
+        kind,
     )
 
 
@@ -79,13 +82,15 @@ def _pending_cas(table: str, tenant_id: TenantId, pending: Item | None, agents: 
     key = pending_capacity_key(tenant_id)
     if pending is None:
         return absent_check_action(table, key)
-    return {"Delete": {
-        "TableName": table,
-        "Key": item_key(*key),
-        "ConditionExpression": "#agents = :agents",
-        "ExpressionAttributeNames": {"#agents": AGENT_COUNTER},
-        "ExpressionAttributeValues": {":agents": _number(agents)},
-    }}
+    return {
+        "Delete": {
+            "TableName": table,
+            "Key": item_key(*key),
+            "ConditionExpression": "#agents = :agents",
+            "ExpressionAttributeNames": {"#agents": AGENT_COUNTER},
+            "ExpressionAttributeValues": {":agents": _number(agents)},
+        }
+    }
 
 
 def pending_transfer(table: str, tenant_id: TenantId, pending: Item | None) -> tuple[Action, int]:
@@ -108,19 +113,52 @@ def linked_agent_actions(table: str, account: str, link: Item) -> tuple[Action, 
     return check_action(table, link), settle_usage_update(table, key, {AGENT_COUNTER: 1})
 
 
+def count_update(table: str, account: str, agents: int, tenants: int) -> tuple[Action, ...]:
+    """Returns: ADD dos contadores com delta no CAPACITY da conta; vazio sem delta."""
+    deltas = {
+        name: delta for name, delta in ((AGENT_COUNTER, agents), (TENANT_COUNTER, tenants)) if delta
+    }
+    if not deltas:
+        return ()
+    return (settle_usage_update(table, capacity_usage_key(account), deltas),)
+
+
 def unlinked_agent_actions(table: str, tenant_id: TenantId) -> tuple[Action, Action]:
     """Cria a contagem do agente novo no contador pendente do tenant sem conta.
 
     Args: tabela e tenant sem link reverso.
     Returns: ConditionCheck da ausência do link e ADD agent_count no pendente.
     """
-    update: Action = {"Update": {
-        "TableName": table,
-        "Key": item_key(*pending_capacity_key(tenant_id)),
-        "UpdateExpression": "SET #entity = :entity ADD #agents :one",
-        "ExpressionAttributeNames": {"#entity": "entity", "#agents": AGENT_COUNTER},
-        "ExpressionAttributeValues": {
-            ":entity": {"S": PENDING_CAPACITY_ENTITY}, ":one": _number(1),
-        },
-    }}
+    update: Action = {
+        "Update": {
+            "TableName": table,
+            "Key": item_key(*pending_capacity_key(tenant_id)),
+            "UpdateExpression": "SET #entity = :entity ADD #agents :one",
+            "ExpressionAttributeNames": {"#entity": "entity", "#agents": AGENT_COUNTER},
+            "ExpressionAttributeValues": {
+                ":entity": {"S": PENDING_CAPACITY_ENTITY},
+                ":one": _number(1),
+            },
+        }
+    }
     return absent_check_action(table, tenant_account_key(tenant_id)), update
+
+
+class DynamoCapacityCounters:
+    """Lê `BILLING#<conta>/CAPACITY`; contador ausente significa capacidade não semeada."""
+
+    def __init__(self, client: Any, table_name: str) -> None:
+        self._client = client
+        self._table_name = table_name
+
+    def get_capacity_count(self, billing_account_id: str, kind: CapacityKind) -> int | None:
+        """Args: billing_account_id: Conta; kind: Agente ou tenant.
+        Returns: Contador lido com consistência forte; None quando ausente.
+        Raises: BillingDependencyError, PermanentBillingError.
+        """
+        key = capacity_usage_key(billing_account_id)
+        item = get_item(self._client, self._table_name, key, True)
+        attribute = CAPACITY_COUNTERS[kind]
+        if item is None or attribute not in item:
+            return None
+        return usage_counter(item, attribute)

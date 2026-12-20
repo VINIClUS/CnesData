@@ -33,7 +33,6 @@ from cnes_domain.control_plane.enums import RunState
 from cnes_domain.ports.processing import CancelRunExecution
 from cnes_infra.billing.audit_outbox import DynamoBillingAudit
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.dynamodb_quota_items import decode_reservation
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import reservation_key
 from cnes_infra.billing.wiring import BillingGateResources, build_entitlement_gate
@@ -44,6 +43,7 @@ from data_processor.orchestration.publisher import (
     PublishResult,
 )
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
+from packages.cnes_infra.tests.billing.quota_items_support import reservation_of as decoded
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT
 from packages.cnes_infra.tests.billing.revocation_support import (
     get_raw,
@@ -173,7 +173,7 @@ def reservation_of(stack: Stack) -> QuotaReservation:
         TENANT, RUN_ID
     ).authorization.budget_reservation_id
     key = reservation_key(ACCOUNT, lookup_period(raw, RUN_ID), reservation_id)
-    return decode_reservation(cast("Item", get_raw(raw, key)))[0]
+    return decoded(cast("Item", get_raw(raw, key)))
 
 
 def consumed_runs(stack: Stack) -> int:

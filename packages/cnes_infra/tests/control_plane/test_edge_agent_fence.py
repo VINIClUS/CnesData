@@ -19,6 +19,7 @@ from cnes_infra.control_plane.edge_registration import (
     NewEdgeAgent,
 )
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
+from packages.cnes_infra.tests.billing.quota_items_support import capacity_of
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
     QuotaEnv,
@@ -53,11 +54,10 @@ def _reserve(env: QuotaEnv) -> str:
 
 
 def _reservation_status(env: QuotaEnv) -> ReservationStatus:
-    from cnes_infra.billing.dynamodb_quota_items import decode_capacity_reservation
     from cnes_infra.billing.keys import capacity_reservation_key
 
     item = _stored(env, capacity_reservation_key(ACCOUNT, _RESERVED["id"]))
-    return decode_capacity_reservation(item)[0].status
+    return capacity_of(item).status
 
 
 def _stored(env: QuotaEnv, key: tuple[str, str]) -> Any:
@@ -200,3 +200,15 @@ def test_expiracao_e_checada_no_relogio_do_adapter_no_commit(env: QuotaEnv) -> N
         env.control_plane.create_edge_agent(_command())
 
     assert _nothing_written(env)
+
+
+def test_reserva_de_outro_tenant_nega_nao_consome_e_nao_grava(env: QuotaEnv) -> None:
+    other = TenantId("355030")
+    command = replace(_command(), tenant_id=other)
+
+    with pytest.raises(RetryableBillingError, match="capacity_reservation_expired"):
+        env.control_plane.create_edge_agent(command)
+
+    assert _stored(env, entity_key(other, "AGENT", AGENT)) is None
+    assert _stored(env, idempotency_key(other, EDGE_AGENT_SCOPE, _RESERVED["id"])) is None
+    assert _reservation_status(env) is ReservationStatus.RESERVED

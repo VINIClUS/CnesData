@@ -41,7 +41,6 @@ from cnes_domain.control_plane.enums import (
     RunUnitState,
 )
 from cnes_infra.billing.dynamodb_items import encode_snapshot
-from cnes_infra.billing.dynamodb_quota_items import decode_reservation
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import reservation_key, run_lookup_key, usage_key
@@ -56,6 +55,7 @@ from cnes_infra.control_plane.dynamodb_keys import (
 )
 from cnes_infra.control_plane.dynamodb_run_codec import run_item
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME, create_table
+from packages.cnes_infra.tests.billing.quota_items_support import reservation_of
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
     TENANT,
@@ -371,7 +371,7 @@ def stored_reservation(env: RevEnv, run_id: str = RUN_ID) -> QuotaReservation:
     key = reservation_key(ACCOUNT, lookup_period(env, run_id), f"res-{run_id}")
     item = get_raw(env, key)
     assert item is not None
-    return decode_reservation(item)[0]
+    return reservation_of(item)
 
 
 def usage_counters(env: RevEnv, run_id: str = RUN_ID) -> dict[str, int]:

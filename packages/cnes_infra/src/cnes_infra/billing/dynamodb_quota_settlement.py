@@ -14,20 +14,20 @@ from cnes_domain.billing.errors import (
 )
 from cnes_domain.billing.models import QuotaReservation, ReservationStatus
 from cnes_domain.types import TenantId
-from cnes_infra.billing.dynamodb_items import (
-    UNAVAILABLE_CODE,
-    get_item,
-    outbox_item,
-    put_new,
-    transact,
-)
-from cnes_infra.billing.dynamodb_quota_items import (
+from cnes_infra.billing._dynamodb_quota_items import (
     CONSUMED_RUNS,
     decode_reservation,
     encode_reservation,
     quota_event,
     scan_attributes,
     settle_usage_update,
+)
+from cnes_infra.billing.dynamodb_items import (
+    UNAVAILABLE_CODE,
+    get_item,
+    outbox_item,
+    put_new,
+    transact,
 )
 from cnes_infra.billing.keys import QUOTA_RESERVATION_LOCATOR_INDEX as LOCATOR_INDEX
 from cnes_infra.billing.keys import quota_reservation_locator, usage_key

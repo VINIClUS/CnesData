@@ -16,7 +16,7 @@ from cnes_domain.control_plane.commands import (
     ReserveRunDispatch,
 )
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunState
-from cnes_infra.billing.dynamodb_quota_items import encode_run_billing_state
+from cnes_infra.billing._dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.keys import capacity_usage_key
 from cnes_infra.control_plane.billed_tenant import TENANT_CAPACITY_SCOPE
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key, run_entity_key

@@ -17,15 +17,11 @@ from cnes_domain.control_plane.entities import Membership, Tenant
 from cnes_domain.profiles import BillingMode
 from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_quota_items import (
-    decode_capacity_reservation,
-    usage_counter,
-)
+from cnes_infra.billing.dynamodb_quota_counters import DynamoCapacityCounters
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import (
     account_tenant_key,
     capacity_reservation_key,
-    capacity_usage_key,
     tenant_account_key,
     tenant_entity_key,
 )
@@ -47,6 +43,7 @@ from packages.cnes_infra.tests.billing.billing_factories import (
 from packages.cnes_infra.tests.billing.dynamodb_catalog_support import (
     get_stored,
 )
+from packages.cnes_infra.tests.billing.quota_items_support import capacity_of
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
     make_capacity_command,
@@ -113,10 +110,11 @@ class Env:
 
     def reservation(self, reservation_id: str) -> Any:
         item = self.stored(capacity_reservation_key(ACCOUNT, reservation_id))
-        return decode_capacity_reservation(item)[0]
+        return capacity_of(item)
 
     def counter(self) -> int:
-        return usage_counter(self.stored(capacity_usage_key(ACCOUNT)), "tenant_count")
+        counters = DynamoCapacityCounters(self.client, TABLE_NAME)
+        return counters.get_capacity_count(ACCOUNT, CapacityKind.TENANT) or 0
 
     def outbox_types(self) -> set[str]:
         return {event.event_type for event in self.plane.read_outbox_page(None, 100).events}

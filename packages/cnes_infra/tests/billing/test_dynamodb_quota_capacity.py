@@ -18,17 +18,17 @@ from cnes_domain.billing.errors import (
     RetryableBillingError,
 )
 from cnes_domain.billing.models import CapacityKind, ReservationStatus, SubscriptionStatus
+from cnes_infra.billing._dynamodb_quota_items import (
+    CAPACITY_SCOPE,
+    encode_capacity_reservation,
+    quota_event,
+    usage_counter,
+)
 from cnes_infra.billing.dynamodb_items import deterministic_id, outbox_item
 from cnes_infra.billing.dynamodb_quota_capacity import (
     CAPACITY_RESERVATION_TTL,
     CapacityReservations,
     CapacityTransition,
-)
-from cnes_infra.billing.dynamodb_quota_items import (
-    CAPACITY_SCOPE,
-    encode_capacity_reservation,
-    quota_event,
-    usage_counter,
 )
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import (

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import timedelta
 from hashlib import sha256
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from botocore.exceptions import ClientError
 
@@ -21,11 +21,6 @@ from cnes_infra.control_plane.dynamodb_codec import (
     put_action,
 )
 from cnes_infra.control_plane.dynamodb_keys import entity_key, idempotency_key
-from cnes_infra.control_plane.edge_capacity import (
-    RESERVATION_EXPIRED,
-    consume_reservation_actions,
-    usable_agent_reservation,
-)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -36,6 +31,7 @@ if TYPE_CHECKING:
     from cnes_infra.control_plane.dynamodb_codec import Action
 
 EDGE_AGENT_SCOPE = "edge_agent.register"
+RESERVATION_EXPIRED = "capacity_reservation_expired"
 _IDEMPOTENCY_TTL = timedelta(days=1)
 
 
@@ -136,13 +132,13 @@ class DynamoEdgeRegistrationMixin:
     def _unmetered_agent_actions(self, tenant_id: TenantId) -> tuple[Action, ...]:
         from cnes_domain.billing.models import CapacityKind
         from cnes_domain.profiles import BillingMode
-        from cnes_infra.billing.capacity_counters import (
+        from cnes_infra.billing.dynamodb_items import decode_tenant_account
+        from cnes_infra.billing.dynamodb_quota_counters import (
             capacity_seeded,
             linked_agent_actions,
             log_not_seeded,
             unlinked_agent_actions,
         )
-        from cnes_infra.billing.dynamodb_items import decode_tenant_account
         from cnes_infra.billing.keys import capacity_usage_key, tenant_account_key
 
         if self._billing.mode is not BillingMode.STRIPE or self._billing.enforced:
@@ -175,30 +171,35 @@ class DynamoEdgeRegistrationMixin:
             return self._existing_creation(command, key)
         return EdgeAgentCreation(agent=agent, created=True)
 
-    def _fence_actions(self, command: NewEdgeAgent) -> list[Item]:
-        from cnes_infra.billing.dynamodb_quota_items import SnapshotExpectation, snapshot_check
+    def _fence_actions(self, command: NewEdgeAgent) -> list[Action]:
+        from cnes_infra.billing.dynamodb_quota_actions import entitlement_guard
 
         fence = command.fence
         if fence is None:
             return []
         now = self._clock()
-        item = self._usable_reservation(command, now)
-        expected = SnapshotExpectation(fence.billing_account_id, fence.entitlement_version, None)
-        return [
-            snapshot_check(self._table_name, expected, now),
-            *consume_reservation_actions(self._table_name, item, now),
-        ]
+        consumed = self._claimed_reservation(command, fence, now)
+        account, version = fence.billing_account_id, fence.entitlement_version
+        return [entitlement_guard(self._table_name, account, version, now), *consumed]
 
-    def _usable_reservation(self, command: NewEdgeAgent, now: datetime) -> Item:
+    def _claimed_reservation(
+        self, command: NewEdgeAgent, fence: EntitlementFence, now: datetime
+    ) -> tuple[Action, ...]:
         from cnes_domain.billing.errors import RetryableBillingError
+        from cnes_domain.billing.models import CapacityKind
+        from cnes_infra.billing.dynamodb_quota_actions import (
+            CapacityClaim,
+            claim_capacity_actions,
+        )
         from cnes_infra.billing.keys import capacity_reservation_key
 
-        fence = cast("EntitlementFence", command.fence)
-        item = self._get_item(capacity_reservation_key(fence.billing_account_id,
-                                                       command.reservation_id))
-        if not usable_agent_reservation(item, command, now):
+        account = fence.billing_account_id
+        item = self._get_item(capacity_reservation_key(account, command.reservation_id))
+        claim = CapacityClaim(CapacityKind.AGENT, account, command.agent_id, command.tenant_id)
+        consumed = claim_capacity_actions(self._table_name, item, claim, now)
+        if consumed is None:
             raise RetryableBillingError(RESERVATION_EXPIRED)
-        return cast("Item", item)
+        return consumed
 
     def _creation_item(self, command: NewEdgeAgent) -> Item:
         record = _creation_record(command)
@@ -238,4 +239,4 @@ class DynamoEdgeRegistrationMixin:
             or snapshot.valid_until <= self._clock()
         ):
             raise EntitlementDenied("reason=snapshot_changed")
-        self._usable_reservation(command, self._clock())
+        self._claimed_reservation(command, fence, self._clock())
