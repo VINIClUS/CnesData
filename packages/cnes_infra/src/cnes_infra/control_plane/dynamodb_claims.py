@@ -12,7 +12,6 @@ from botocore.exceptions import ClientError, ConnectionClosedError, ReadTimeoutE
 from cnes_domain.control_plane.entities import Agent, Job, Run, RunDispatch, RunUnit
 from cnes_domain.control_plane.enums import (
     AgentState,
-    DispatchState,
     JobState,
     RunState,
     RunUnitState,
@@ -24,6 +23,7 @@ from cnes_infra.control_plane._claim_actions import (
     accepted_resync_actions,
     commit_request_token,
     delta_resync_guard_actions,
+    dispatch_is_live,
     failed_unit_state,
     job_is_claimable,
     job_item,
@@ -80,7 +80,6 @@ if TYPE_CHECKING:
 
 _TRANSPORT: Final = (ConnectionClosedError, ReadTimeoutError, ClientError)
 _IN_PROGRESS_WAIT_SECONDS: Final = 5
-_LIVE_DISPATCH: Final = {DispatchState.RESERVED, DispatchState.STARTING, DispatchState.STARTED}
 
 
 @dataclass(frozen=True, slots=True)
@@ -367,7 +366,7 @@ class ClaimTransactions:
         claimable = (
             run.state is RunState.PROCESSING
             and dispatch.dispatch_id == command.dispatch_id
-            and dispatch.state in _LIVE_DISPATCH
+            and dispatch_is_live(dispatch)
             and dispatch.lease_until > command.now
             and command.unit_id in dispatch.unit_ids
             and unit_is_claimable(unit, command.now)

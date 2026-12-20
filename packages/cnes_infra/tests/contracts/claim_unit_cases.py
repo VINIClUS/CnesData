@@ -219,6 +219,27 @@ def _dispatch_terminal_recusa_operacoes(adapter: Any, clock: MutableClock, _: Cl
     _unit_rejections(adapter, lease, (LeaseLost, ErrorCode.DISPATCH_TERMINAL))
 
 
+def _claim_de_unidade_recusa_dispatch_terminal(
+    adapter: Any, clock: MutableClock, _: ClaimFaults
+) -> None:
+    adapter.put_run(_run("run-a"))
+    _put_units(adapter, (_unit("unit-a"),))
+    dispatch = _reserve(adapter, clock)
+    finished = adapter.finish_run_dispatch(
+        FinishRunDispatch(
+            tenant_id=_TENANT,
+            run_id="run-a",
+            dispatch_id=dispatch.dispatch_id,
+            outcome=DispatchOutcome.FAILED,
+            finished_at=clock.now(),
+        )
+    )
+    assert finished.lease_until > clock.now()
+    before = _unit_view(adapter)
+    assert _claim_unit(adapter, clock, dispatch.dispatch_id, "worker-a") is None
+    assert _unit_view(adapter) == before
+
+
 def _run_fora_de_processamento_recusa_operacoes(
     adapter: Any, clock: MutableClock, _: ClaimFaults
 ) -> None:
@@ -316,6 +337,9 @@ UNIT_CASES: Final = (
         _dispatch_iniciado_sobrevive_ao_prazo_da_reserva,
     ),
     ClaimCase("dispatch_terminal_recusa_operacoes", _dispatch_terminal_recusa_operacoes),
+    ClaimCase(
+        "claim_de_unidade_recusa_dispatch_terminal", _claim_de_unidade_recusa_dispatch_terminal
+    ),
     ClaimCase(
         "run_fora_de_processamento_recusa_operacoes", _run_fora_de_processamento_recusa_operacoes
     ),

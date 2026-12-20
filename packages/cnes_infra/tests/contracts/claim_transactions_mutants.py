@@ -2,7 +2,8 @@
 
 Casos de regra mutam o fake em memória; casos de transporte mutam o ClaimTransactions do
 adapter de produção sob moto, porque o fake não tem transporte. A guarda da cabeça
-LATEST_JOB também muta produção: o fake deriva a cabeça dos jobs, sem item de cabeça.
+LATEST_JOB e o estado vivo do dispatch no claim de unidade mutam produção (C6 e C21 da
+auditoria do #780): o fake deriva a cabeça dos jobs, sem item de cabeça.
 """
 
 from __future__ import annotations
@@ -172,6 +173,10 @@ def _absent_marker_moves_head(
     return _LATEST_JOB_ACTION(store, job, expected_head, moved)
 
 
+def _every_dispatch_is_live(dispatch: Any) -> bool:
+    return True
+
+
 def _never_replayed(claims: Any, *_: Any) -> bool:
     return False
 
@@ -237,6 +242,9 @@ MUTANTS: Final[dict[str, Mutant]] = {
     ),
     "dispatch_terminal_recusa_operacoes": Mutant(
         "memory", "_check_dispatch", _dispatch_without("terminal")
+    ),
+    "claim_de_unidade_recusa_dispatch_terminal": Mutant(
+        "module", "dispatch_is_live", _every_dispatch_is_live
     ),
     "run_fora_de_processamento_recusa_operacoes": Mutant("memory", "_check_run", _skip),
     "falha_de_unidade_distingue_retentavel_de_final": Mutant(

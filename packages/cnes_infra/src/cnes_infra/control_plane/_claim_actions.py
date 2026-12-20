@@ -90,11 +90,16 @@ def validate_unit_fence(unit: RunUnit, command: CommitRunUnit | FailRunUnit, now
         raise LeaseLost(ErrorCode.UNIT_LEASE_EXPIRED)
 
 
+def dispatch_is_live(dispatch: RunDispatch) -> bool:
+    """Returns: Se o dispatch ainda aceita claim, commit e falha de unidade."""
+    return dispatch.state in _LIVE_DISPATCH
+
+
 def validate_dispatch_lease(dispatch: RunDispatch, dispatch_id: str, now: datetime) -> None:
     """Raises: FenceRejected para dispatch divergente; LeaseLost para terminal ou vencido."""
     if dispatch.dispatch_id != dispatch_id:
         raise FenceRejected(ErrorCode.DISPATCH_FENCE_REJECTED)
-    if dispatch.state not in _LIVE_DISPATCH:
+    if not dispatch_is_live(dispatch):
         raise LeaseLost(ErrorCode.DISPATCH_TERMINAL)
     if dispatch.lease_until <= now and dispatch.start_claim is None:
         raise LeaseLost(ErrorCode.DISPATCH_EXPIRED)
