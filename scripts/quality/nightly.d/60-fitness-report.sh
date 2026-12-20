@@ -2,8 +2,8 @@
 # Prints the full architecture fitness report: Python and Go components by D, cycles (runtime
 # and TYPE_CHECKING), depth, mixins, churn x complexity hotspots and the D-1/D-2/D-3 targets.
 # Report only, no ratchet. Go is measured with GOOS=linux and windows by a stdlib-only extractor
-# whose own go test runs first and fails the check (rc=1); a missing Go toolchain or git history
-# fails it with rc=2 instead of skipping.
+# whose own go test runs first and fails the check (rc=1); a missing Go toolchain or a shallow
+# clone fails it with rc=2 instead of skipping or reporting inflated churn.
 # FITNESS_REPORT_OUT=<file> also writes the report there; FITNESS_CHURN_SINCE sets the window.
 set -euo pipefail
 
@@ -13,12 +13,10 @@ if ! command -v go >/dev/null 2>&1; then
   printf 'fitness_toolchain_missing tool=go fix="instale Go 1.26 (setup-go)"\n' >&2
   exit 2
 fi
-if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
-  mapfile -t boundary <"$(git rev-parse --git-path shallow)"
-  if ! git fetch --quiet --no-tags --shallow-since="$since" origin "${boundary[@]}"; then
-    printf 'fitness_history_unavailable since="%s" fix="git fetch --unshallow"\n' "$since" >&2
-    exit 2
-  fi
+# A shallow clone lists the whole tree of each boundary commit as changed, inflating churn.
+if [ "$(git rev-parse --is-shallow-repository)" != false ]; then
+  printf 'fitness_history_shallow fix="checkout com fetch-depth: 0 ou git fetch --unshallow"\n' >&2
+  exit 2
 fi
 
 extractor=scripts/quality/fitness/go

@@ -46,7 +46,7 @@ class Units:
 
 @dataclass(frozen=True)
 class Coupling:
-    """Ca e Ce de Martin em módulos; type_only conta arestas só de TYPE_CHECKING."""
+    """Ca e Ce de Martin em módulos; type_only conta módulos com import só de TYPE_CHECKING."""
 
     afferent: int = 0
     efferent: int = 0
@@ -147,16 +147,18 @@ def gated(component: Component, tolerance: float) -> bool:
 
 def measure_coupling(graph: Graph) -> dict[str, Coupling]:
     """Returns: Ca (módulos de fora que importam o componente) e Ce (módulos dele que importam
-    fora) por componente, contando só arestas de runtime; type_only à parte.
+    fora) por componente, contando só arestas de runtime; type_only à parte, também em módulos.
     """
     afferent: dict[str, set[str]] = defaultdict(set)
     efferent: dict[str, set[str]] = defaultdict(set)
     for (importer, _), (source, target) in graph.crossing(graph.runtime):
         afferent[target].add(importer)
         efferent[source].add(importer)
-    type_only = Counter(source for _, (source, _) in graph.crossing(graph.type_only))
+    type_only: dict[str, set[str]] = defaultdict(set)
+    for (importer, _), (source, _) in graph.crossing(graph.type_only):
+        type_only[source].add(importer)
     return {
-        name: Coupling(len(afferent[name]), len(efferent[name]), type_only[name])
+        name: Coupling(len(afferent[name]), len(efferent[name]), len(type_only[name]))
         for name in sorted(graph.packages)
     }
 

@@ -12,7 +12,7 @@ from scripts.quality.adapters.framework_facts import Facts, Roots, facts
 from scripts.quality.fitness.metrics import Component, Coupling, Graph, Units, measure_coupling
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Mapping, Sequence
+    from collections.abc import Iterable, Iterator, Mapping, Sequence
 
 type _Function = ast.FunctionDef | ast.AsyncFunctionDef
 
@@ -294,6 +294,21 @@ def components(modules: Mapping[str, ModuleFacts], graph: Graph) -> list[Compone
         Component(name, paths[name], coupling.get(name, Coupling()), totals.get(name, Units()))
         for name in sorted(paths)
     ]
+
+
+def missing_packages(paths: Iterable[str]) -> list[str]:
+    """Returns: diretórios de `src` com `.py` e sem `__init__.py`; o grimp não os enxerga."""
+    listed = {PurePath(path).as_posix() for path in paths}
+    missing: set[str] = set()
+    for path in listed:
+        parts = PurePath(path).parts
+        if _SRC not in parts:
+            continue
+        for end in range(parts.index(_SRC) + 2, len(parts)):
+            directory = PurePath(*parts[:end]).as_posix()
+            if f"{directory}/{_INIT}.py" not in listed:
+                missing.add(directory)
+    return sorted(missing)
 
 
 def with_packages(modules: Mapping[str, ModuleFacts]) -> tuple[list[str], frozenset[str]]:

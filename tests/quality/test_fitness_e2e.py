@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 from scripts.quality.fitness.__main__ import DEFAULT_TOLERANCE
 
@@ -158,6 +159,21 @@ def test_import_a_mais_em_aresta_que_ja_fecha_ciclo_nao_regride(tmp_path: Path) 
         f"{_PKG}/a::component-cycle::qltfit.b": 1,
         f"{_PKG}/b::component-cycle::qltfit.a": 1,
     }
+
+
+@pytest.mark.parametrize("script", ["33-fitness-cycles", "34-fitness-main-sequence"])
+def test_gate_falha_alto_com_diretorio_de_src_sem_init(tmp_path: Path, script: str) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, "fitness-cycles", "violations", {})
+    _baseline(repo, "fitness-main-sequence", "scores", {})
+    _cycle_state(repo, env, dirty=False)
+    _write(repo / f"{_PKG}/solto/fora.py", "from qltfit.a.x import usa\n")
+    _git(repo, env, "add", "-A")
+
+    rc, output = _run(repo, env, f"checks.d/{script}")
+
+    assert rc == 2, output
+    assert f"fitness_namespace_package dir={_PKG}/solto " in output
 
 
 def test_import_so_de_type_checking_nao_fecha_ciclo_no_gate(tmp_path: Path) -> None:
@@ -353,37 +369,44 @@ def test_relatorio_noturno_sem_go_falha_em_vez_de_pular(tmp_path: Path) -> None:
     assert "fitness_toolchain_missing tool=go " in output
 
 
-def test_relatorio_noturno_aprofunda_clone_raso_pela_fronteira(tmp_path: Path) -> None:
+def test_relatorio_noturno_em_clone_raso_falha_em_vez_de_inflar_o_churn(tmp_path: Path) -> None:
     repo, env = _repo(tmp_path)
-    commit = ("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm")
-    _git(repo, env, *commit, "primeiro")
+    _git(repo, env, *_COMMIT, "primeiro")
     _cycle_state(repo, env, dirty=False)
-    _git(repo, env, *commit, "segundo")
+    _git(repo, env, *_COMMIT, "segundo")
     shallow = tmp_path / "raso"
     _git(tmp_path, env, "clone", "-q", "--depth=1", f"file://{repo}", str(shallow))
     _go_fakes(shallow, env)
 
     rc, output = _run(shallow, env, "nightly.d/60-fitness-report")
-    count = subprocess.run(
-        ["git", "rev-list", "--count", "HEAD"],  # noqa: S607 - git do PATH
-        cwd=shallow,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-
-    assert rc == 0, output
-    assert count.stdout.strip() == "2"
-
-
-def test_relatorio_noturno_em_clone_raso_sem_historico_falha(tmp_path: Path) -> None:
-    repo, env = _repo(tmp_path)
-    _git(repo, env, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "c")
-    shallow = tmp_path / "raso"
-    _git(tmp_path, env, "clone", "-q", "--depth=1", f"file://{repo}", str(shallow))
-    _git(shallow, env, "remote", "remove", "origin")
-
-    rc, output = _run(shallow, env, "nightly.d/60-fitness-report")
 
     assert rc == 2, output
-    assert "fitness_history_unavailable" in output
+    assert "fitness_history_shallow " in output
+    assert "# Fitness de arquitetura" not in output
+
+
+def test_churn_do_relatorio_so_conta_commits_da_janela(tmp_path: Path) -> None:
+    repo, env = _repo(tmp_path)
+    _cycle_state(repo, env, dirty=False)
+    old = "2020-01-01T00:00:00"
+    _git(repo, {**env, "GIT_AUTHOR_DATE": old, "GIT_COMMITTER_DATE": old}, *_COMMIT, "antigo")
+    _write(repo / f"{_PKG}/b/z.py", "def nova():\n    return 1\n")
+    _git(repo, env, "add", "-A")
+    _git(repo, env, *_COMMIT, "recente")
+    _go_fakes(repo, env)
+    window = {**env, "FITNESS_CHURN_SINCE": "30 days ago"}
+
+    rc, output = _run(repo, window, "nightly.d/60-fitness-report")
+
+    assert rc == 0, output
+    assert f"| {_PKG}/b/z.py | 1 | 1 | 1 |" in output
+    assert f"| {_PKG}/a/x.py |" not in output
+
+
+def test_job_heavy_busca_o_historico_completo_para_o_churn() -> None:
+    workflow = _ROOT / ".github/workflows/quality-nightly.yml"
+    heavy = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]["heavy"]
+    steps = heavy["steps"]
+    checkout = next(s for s in steps if s.get("uses", "").startswith("actions/checkout@"))
+
+    assert checkout["with"]["fetch-depth"] == 0

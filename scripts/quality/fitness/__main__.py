@@ -16,6 +16,7 @@ from scripts.quality.fitness.python import (
     components,
     load_graph,
     measure_modules,
+    missing_packages,
     mixins,
     with_packages,
 )
@@ -27,6 +28,7 @@ if TYPE_CHECKING:
     from scripts.quality.fitness.golang import Run
 
 DEFAULT_TOLERANCE = 5.0
+_EXIT_CONFIG = 2
 _HOTSPOTS = 20
 _SRC = "src"
 
@@ -52,7 +54,14 @@ def _import_roots(paths: Sequence[str]) -> None:
     sys.path[:0] = sorted(roots - set(sys.path))
 
 
+class NamespacePackageError(Exception):
+    """Diretório de `src` sem `__init__.py`: fica fora do grafo e daria falso verde."""
+
+
 def _python(paths: Sequence[str]) -> _Python:
+    missing = missing_packages(paths)
+    if missing:
+        raise NamespacePackageError(missing)
     sources = {path: Path(path).read_text(encoding="utf-8") for path in paths}
     modules = measure_modules(sources)
     roots, packages = with_packages(modules)
@@ -120,10 +129,15 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Args: subcomando e opções; caminhos `.py` separados por NUL no stdin.
-    Returns: 0 com o resultado no stdout.
+    Returns: 0 com o resultado no stdout; 2 se um diretório de `src` não tem `__init__.py`.
     """
     args = _parser().parse_args(sys.argv[1:] if argv is None else argv)
-    found = _python(_paths(sys.stdin.read()))
+    try:
+        found = _python(_paths(sys.stdin.read()))
+    except NamespacePackageError as error:
+        for directory in error.args[0]:
+            sys.stderr.write(f'fitness_namespace_package dir={directory} fix="crie __init__.py"\n')
+        return _EXIT_CONFIG
     if args.command == "cycles":
         lines = cycle_keys(found)
     elif args.command == "main-sequence":

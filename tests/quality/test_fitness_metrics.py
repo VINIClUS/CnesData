@@ -144,3 +144,10 @@ def test_import_so_de_type_checking_conta_a_parte_e_nao_fecha_ciclo() -> None:
     assert cycle_edges(graph) == {}
     assert measure_coupling(graph)["c"] == Coupling(afferent=1, efferent=0, type_only=1)
     assert cycle_edges(graph, include_type_only=True) == {("a", "c"): 1, ("c", "a"): 1}
+
+
+def test_ce_so_de_type_checking_conta_modulos_distintos_como_ce() -> None:
+    type_only = frozenset({("c.y", "a.x"), ("c.y", "a.w"), ("c.z", "a.x")})
+    graph = Graph(_PACKAGES, frozenset(), type_only)
+
+    assert measure_coupling(graph)["c"] == Coupling(type_only=2)

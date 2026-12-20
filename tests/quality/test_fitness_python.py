@@ -7,7 +7,7 @@ from textwrap import dedent
 import pytest
 
 from scripts.quality.fitness.metrics import Units
-from scripts.quality.fitness.python import measure_modules, mixins
+from scripts.quality.fitness.python import measure_modules, missing_packages, mixins
 
 _MOD = "packages/x/src/x/mod.py"
 
@@ -181,4 +181,23 @@ def test_mixins_contam_bases_concretas_do_projeto() -> None:
 
     assert [(m.path, m.qualname, m.bases) for m in found] == [
         (_MOD, "Composto", ("LerMixin", "GravarMixin"))
+    ]
+
+
+def test_diretorio_de_src_sem_init_e_acusado_porque_fica_fora_do_grafo() -> None:
+    paths = [
+        "packages/x/src/x/__init__.py",
+        "packages/x/src/x/mod.py",
+        "packages/x/src/x/ok/__init__.py",
+        "packages/x/src/x/ok/a.py",
+        "packages/x/src/x/solto/b.py",
+        "packages/x/src/x/solto/fundo/__init__.py",
+        "packages/x/src/x/solto/fundo/c.py",
+        "packages/y/src/y/d.py",
+        "scripts/sem_src.py",
+    ]
+
+    assert missing_packages(paths) == [
+        "packages/x/src/x/solto",
+        "packages/y/src/y",
     ]

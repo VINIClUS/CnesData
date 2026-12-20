@@ -182,6 +182,10 @@ sem unidade abstrata nem concreta, A é indefinido; com qualquer um indefinido, 
   `apps/*/src`; um módulo pertence ao pacote que o contém, e o pacote pai é um componente
   distinto dos filhos. Go: cada pacote de `apps/dump_agent_go`, com os arquivos de
   `GOOS=linux` e `windows` unidos (`_windows.go` e `_unix.go` caem no mesmo pacote).
+  - O grimp não enxerga namespace package (diretório sem `__init__.py`), e um ciclo por ele
+    passaria calado. Por isso `checks.d/33`, `34` e o `nightly.d/60` falham com rc=2 e
+    `fitness_namespace_package dir=...` quando um diretório de `src` tem `.py` e não tem
+    `__init__.py`.
 - **Acoplamento.** Só entre componentes do próprio repo; stdlib e terceiros ficam fora, senão
   todo pacote seria instável.
   - Python, como Martin conta classes: Ca = módulos de fora que importam o componente; Ce =
@@ -189,7 +193,8 @@ sem unidade abstrata nem concreta, A é indefinido; com qualquer um indefinido, 
     dentro de função conta.
   - O `__init__` que importa o próprio subpacote é fachada, não acoplamento.
   - Import só de `TYPE_CHECKING` não existe em runtime: fica fora de Ca, Ce e do gate de
-    ciclos e aparece à parte no relatório (coluna e ciclos só de tipo).
+    ciclos e aparece à parte no relatório. A coluna conta módulos distintos, como Ce, e os
+    ciclos só de tipo contam pares.
   - Go conta pacotes, porque import em Go só existe entre pacotes. O compilador proíbe ciclo,
     então não há métrica de ciclo em Go.
 - **Unidades Python.** Contam só classes e funções públicas de topo em módulo público; helper
@@ -239,8 +244,9 @@ sem unidade abstrata nem concreta, A é indefinido; com qualquer um indefinido, 
 - `nightly.d/60-fitness-report.sh` imprime o relatório (e grava em `FITNESS_REPORT_OUT`, se
   definido).
   - Antes, roda o `go test` do extrator e falha (rc=1) se o teste falhar.
-  - Em clone raso, aprofunda o histórico até a janela.
-  - Sem Go ou sem histórico, falha com rc=2.
+  - Sem Go ou em clone raso, falha com rc=2. Em clone raso, o `git log` lista a árvore
+    inteira de cada commit de fronteira como alteração e inflaria o churn. Por isso o job
+    `heavy` do `Quality nightly` faz checkout com `fetch-depth: 0`.
 
 ## Formatação
 
