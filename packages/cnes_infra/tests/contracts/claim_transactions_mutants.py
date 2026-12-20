@@ -1,7 +1,8 @@
 """Um mutante por caso do contrato de claims: um defeito plausível que só aquele caso mata.
 
 Casos de regra mutam o fake em memória; casos de transporte mutam o ClaimTransactions do
-adapter de produção sob moto, porque o fake não tem transporte.
+adapter de produção sob moto, porque o fake não tem transporte. A guarda da cabeça
+LATEST_JOB também muta produção: o fake deriva a cabeça dos jobs, sem item de cabeça.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
 
 _BASE: Final = MemoryClaims
 _RETRYABLE: Final = dynamodb_claims._is_retryable
+_LATEST_JOB_ACTION: Final = dynamodb_claims.latest_job_action
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,6 +164,14 @@ def _timeout_is_fatal(error: Exception) -> bool:
     return not timeout and _RETRYABLE(error)
 
 
+def _absent_marker_moves_head(
+    store: Any, job: Any, expected_head: str | None, marker_present: bool | None
+) -> Any:
+    # Audit mutant C6: "marker_present is not True" became "marker_present is None".
+    moved = True if marker_present is False else marker_present
+    return _LATEST_JOB_ACTION(store, job, expected_head, moved)
+
+
 def _never_replayed(claims: Any, *_: Any) -> bool:
     return False
 
@@ -193,6 +203,9 @@ MUTANTS: Final[dict[str, Mutant]] = {
     ),
     "conclusao_recusa_manifesto_de_outra_identidade": Mutant(
         "memory", "_check_manifest_identity", _skip
+    ),
+    "full_antigo_sem_marcador_nao_regride_a_cabeca": Mutant(
+        "module", "latest_job_action", _absent_marker_moves_head
     ),
     "conclusao_reconhece_transacao_ja_aplicada": Mutant(
         "claims", "_complete_job_replay", _never_replayed

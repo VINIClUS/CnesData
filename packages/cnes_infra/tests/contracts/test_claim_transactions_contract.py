@@ -105,9 +105,10 @@ def test_todo_caso_tem_um_mutante() -> None:
     assert set(MUTANTS) == {case.name for case in _CATALOG}
 
 
-def test_mutantes_de_transporte_trocam_passos_do_claim_transactions() -> None:
-    transport = {name for name, mutant in MUTANTS.items() if mutant.target != "memory"}
-    assert transport == {
+def test_mutantes_de_producao_trocam_passos_do_claim_transactions() -> None:
+    production = {name for name, mutant in MUTANTS.items() if mutant.target != "memory"}
+    assert production == {
+        "full_antigo_sem_marcador_nao_regride_a_cabeca",
         "conclusao_reconhece_transacao_ja_aplicada",
         "commit_repete_apos_transacao_em_progresso",
         "commit_reconhece_resposta_perdida",

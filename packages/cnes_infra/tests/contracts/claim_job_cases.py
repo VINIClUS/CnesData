@@ -272,6 +272,32 @@ def _conclusao_reconhece_transacao_ja_aplicada(
     assert outbox(adapter).count(event) == 1
 
 
+def _full_antigo_sem_marcador_nao_regride_a_cabeca(
+    adapter: Any, clock: MutableClock, _: ClaimFaults
+) -> None:
+    adapter.put_agent(_agent("agent-a"))
+    new = _job("job-new")
+    old = _job("job-old").model_copy(update={"created_at": new.created_at - timedelta(hours=1)})
+    fences: dict[str, int] = {}
+    for job in (old, new):
+        adapter.create_job(job, _event(f"created-{job.job_id}"))
+        claimed = adapter.claim_job(_claim_job(job.job_id, "worker-a", clock))
+        fences[job.job_id] = claimed.fencing_token
+    for job in (new, old):
+        command = CompleteJob(
+            tenant_id=_TENANT,
+            job_id=job.job_id,
+            owner="worker-a",
+            fencing_token=fences[job.job_id],
+            manifest=_raw_record(f"snap-{job.job_id}", "agent-a", 1, job.created_at),
+        )
+        adapter.complete_job(command, _event(f"done-{job.job_id}"))
+    assert adapter.get_job(_TENANT, "job-old").state is JobState.SUCCEEDED
+    latest = adapter.query_latest_succeeded_job(LatestSucceededJobQuery(IDENTITY, "agent-a"))
+    assert latest is not None
+    assert latest.job_id == "job-new"
+
+
 def _falha_de_job_distingue_retentavel_de_final(
     adapter: Any, clock: MutableClock, _: ClaimFaults
 ) -> None:
@@ -318,6 +344,10 @@ JOB_CASES: Final = (
     ClaimCase(
         "conclusao_recusa_manifesto_de_outra_identidade",
         _conclusao_recusa_manifesto_de_outra_identidade,
+    ),
+    ClaimCase(
+        "full_antigo_sem_marcador_nao_regride_a_cabeca",
+        _full_antigo_sem_marcador_nao_regride_a_cabeca,
     ),
     ClaimCase(
         "conclusao_reconhece_transacao_ja_aplicada", _conclusao_reconhece_transacao_ja_aplicada
