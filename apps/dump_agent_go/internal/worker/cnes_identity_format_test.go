@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/cnesdata/dumpagent/internal/delta"
 	"github.com/cnesdata/dumpagent/internal/extractor"
 	"github.com/cnesdata/dumpagent/internal/manifest"
+	"github.com/cnesdata/dumpagent/internal/worker"
 	"github.com/stretchr/testify/require"
 )
 
@@ -71,19 +73,57 @@ func identityFormatScenario() deltaScenario {
 	return scenario
 }
 
+func withCNES(row extractor.CnesProfissionalRow, cnes *string) extractor.CnesProfissionalRow {
+	row.CNES = cnes
+	return row
+}
+
+func nullBlankChanges() []formatChange {
+	row := func(seq string) extractor.CnesProfissionalRow {
+		return goldenProfessional(seq, "010101", 40)
+	}
+	return []formatChange{
+		{"cnes_nulo_para_vazio", withCNES(row("101"), nil), withCNES(row("101"), new(""))},
+		{"cnes_nulo_para_espaco", withCNES(row("102"), nil), withCNES(row("102"), new("  "))},
+		{"cnes_vazio_para_nulo", withCNES(row("103"), new("")), withCNES(row("103"), nil)},
+	}
+}
+
+func nullBlankScenario() deltaScenario {
+	scenario := deltaScenario{name: "nulo_e_vazio_na_identidade"}
+	for _, change := range nullBlankChanges() {
+		scenario.s0, scenario.s1 = append(scenario.s0, change.s0), append(scenario.s1, change.s1)
+	}
+	return scenario
+}
+
+func deltaOperations(t *testing.T, change formatChange) []delta.Row {
+	t.Helper()
+	executor, job := newRawExecutor(t), rawJob()
+	captureRawPayload(t, executor, &job, []extractor.CnesProfissionalRow{change.s0})
+	confirmRawExecutor(t, executor, job)
+	job.ID, job.FencingToken = "delta-job", 8
+	job.RawRequest.SnapshotMode = manifest.SnapshotModeDelta
+	payload := captureRawPayload(t, executor, &job, []extractor.CnesProfissionalRow{change.s1})
+	return readRawOperations(t, payload)
+}
+
 func TestDeltaCnesComSoFormatacaoDiferenteNaoEmiteOperacao(t *testing.T) {
 	for _, change := range identityFormatChanges() {
 		t.Run(change.name, func(t *testing.T) {
-			executor, job := newRawExecutor(t), rawJob()
-			captureRawPayload(t, executor, &job, []extractor.CnesProfissionalRow{change.s0})
-			confirmRawExecutor(t, executor, job)
-			job.ID, job.FencingToken = "delta-job", 8
-			job.RawRequest.SnapshotMode = manifest.SnapshotModeDelta
+			require.Empty(t, deltaOperations(t, change))
+		})
+	}
+}
 
-			payload := captureRawPayload(t, executor, &job,
-				[]extractor.CnesProfissionalRow{change.s1})
+func TestDeltaCnesComCnesNuloOuVazioMantemAIdentidadeEEmiteSoUpdate(t *testing.T) {
+	for _, change := range nullBlankChanges() {
+		t.Run(change.name, func(t *testing.T) {
+			operations := deltaOperations(t, change)
 
-			require.Empty(t, readRawOperations(t, payload))
+			require.Len(t, operations, 1)
+			require.Equal(t, "U", operations[0]["_op"])
+			require.Equal(t, worker.CnesRawRow(change.s1)["CNES"], operations[0]["CNES"])
 		})
 	}
 }

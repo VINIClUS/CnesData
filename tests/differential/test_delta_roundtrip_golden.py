@@ -37,6 +37,7 @@ _RECONSTRUIDOS = (
     "delete",
     "multiconjunto_fora_do_delta",
     "formatacao_da_identidade",
+    "nulo_e_vazio_na_identidade",
 )
 _CENARIOS = (*_RECONSTRUIDOS, "insert_segunda_ocorrencia")
 
