@@ -335,9 +335,10 @@ formatado de regredir, e formatar um arquivo legado exige encolher a baseline no
 - `packages/cnes_infra/tests/contracts/quota_ledger_contract.py`: cenários de reserve, consume,
   release, settle (na transação do chamador), reconcile_expired e guardas do `QuotaLedger`,
   sob moto, pelas entradas reais (ledger, control plane, revogação e catálogo).
-- `quota_ledger_wire.json` guarda o sha256 das escritas e leituras DynamoDB de cada caso. Mudar
-  item, atributo, condição ou ordem das ações quebra o teste; o dump completo sai com
-  `QUOTA_LEDGER_WIRE_DUMP=<dir>`.
+- `quota_ledger_wire.json` guarda o sha256 das escritas e leituras DynamoDB de cada caso. Cobre
+  só as requisições emitidas pelos casos do contrato: mudar item, atributo, condição ou ordem das
+  ações exercidas por eles quebra o teste, e caminho fora dos casos não é visto. O dump completo
+  sai com `QUOTA_LEDGER_WIRE_DUMP=<dir>`.
 - Cada caso tem em `quota_ledger_mutants.py` um mutante (edição do wire ou de uma função do
   ledger) que só ele mata. A suíte rápida confere o caso e os 2 seguintes do catálogo;
   `nightly.d/72-quota-ledger-mutants.sh` roda a matriz inteira.

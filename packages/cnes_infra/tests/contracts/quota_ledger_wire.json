@@ -51,6 +51,10 @@
   "writes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "reads": "05d1bc3612a0b2450cea7aecc89971eb7e2605db8b2e7675b9718138dfd411b0"
  },
+ "claim_de_run_com_cancelamento_solicitado_e_negado": {
+  "writes": "2370bf64214cefc94cafef322b588ad001910d3611e45204e6cc6f430c34d4aa",
+  "reads": "4dd8bfbbd0f10f380b97d5f2aaf33c3109810ecbe92527c9dba9afb26e574d99"
+ },
  "colisao_de_reserva_e_conflito_permanente": {
   "writes": "953f2b8a932e575aff111ee5e3e507f053c8a1de08eaef2519c68aa871ea5766",
   "reads": "b77b5da8bde90a72dd23648fdfd5c78ece87cb2f3b2debf04371f21219f44c52"
@@ -71,13 +75,17 @@
   "writes": "ffbdd21b3b07bba0976a3b7dc2e42eb2042a68e070e7f28b373adbb1a3b94a91",
   "reads": "11f85a4fce23461370afe97079af6be89312c62d8326a842556714baa930604c"
  },
+ "leitura_de_capacidade_devolve_o_contador_com_leitura_forte": {
+  "writes": "71614a52a0773ee3c32d71437c15d0b9d273694b06760a98be06ac70183f2239",
+  "reads": "4d9f0d3b54ec5071b3a9bd6fb11c57a0a06da8cd0e0627808b78b30bff1ab41c"
+ },
  "liberacao_devolve_o_scan_e_mantem_o_run_consumido": {
   "writes": "03c9e021cad2e4736bcd81c017a75b21ee88fd43e8689f67eff623ca954ab7a8",
   "reads": "99313861e631dd3993711c276818447ca42f1afcbc6bef10f752e60ed802345d"
  },
  "limite_de_runs_do_periodo_recusa_a_reserva": {
-  "writes": "0c3f027ad4689eab77db5d02f56e0484b87eec11ad114428ddd13b97e0ff5d1f",
-  "reads": "e221fc1023938ceceda5f67f9395a771f1ea3dc19b7d338239d2e29bb605bb75"
+  "writes": "1024961ecd65d0a7a9dc41e05e59e751f46295d4e7ca1dcd25341046bfe9302f",
+  "reads": "bd6a15f98ba097283f187d9807f1f672c16a02365b342267eb339eefe527cea8"
  },
  "publicacao_consome_a_reserva_na_mesma_transacao": {
   "writes": "f387805d43902ef9fef357f5d3c06d32347a8add07979b06ed21ed42abd22123",
@@ -112,8 +120,8 @@
   "reads": "baeab3c6b23ef25a0ecb05057d24197cbb2ddccc914048cd14c434f451d981b2"
  },
  "reserva_analitica_respeita_o_budget_de_scan": {
-  "writes": "63aed647fe2058e88c08bcd2d1a5171e883d32e7d8b07c4723d3ac21a204265f",
-  "reads": "a7021d7d36bb2288119ecf3559a9fa0eeabe5431e96b60e4044e1ad30569ad5f"
+  "writes": "19203e90acb993597b85f46d1e74592206b0124b9be91d85d0ae7ba72b64f8c4",
+  "reads": "4f464b6d30355abfc3980fb5a668f1c2dd450690964d918e70d1e439892b78a0"
  },
  "reserva_analitica_vencida_e_liberada": {
   "writes": "a862b1afd7743bbf0d7146d2c5517afd9053d874b30ba52290045e6e9dbb422f",
@@ -123,9 +131,17 @@
   "writes": "350c15006ec24bfa3bfa197146ffacf417034ec94ba61444c1f942fe9312cff5",
   "reads": "ed657dce2f1776d4cbc7f932caafdbf5c056c1a3656ec75ef0479bed021c9ecf"
  },
+ "reserva_de_tenant_vencida_com_prova_e_consumida": {
+  "writes": "f800b2b3b9b5baf7ad1e008b6a1d08cc5f13c9e2bfa932e0bf760f7a3511b9ce",
+  "reads": "0ccf556a0bb3e4318e1aa086a8e34deda1dbaa5bce4c1df971169ce0598e7e0d"
+ },
  "revogacao_cerca_o_companion": {
   "writes": "0aef3cf9b1ca49aaf13bbfdbdbd6e9d19cc5eaefeb841001dcfd6fc855a10bf0",
   "reads": "d0889ebcdb633bfc250d1c03b9854a674c21d2653037754fc3c03831ed647b16"
+ },
+ "revogacao_espelha_o_dispatch_no_companion_por_cas": {
+  "writes": "d329178ea8374cc1977393eebc81dcf575b84a2436e80c394d410043f33f3765",
+  "reads": "996232e6b451160aeff3057966f4b54c772ecb7ef1c40f7c337e5b8ec8e5316b"
  },
  "run_sem_medicao_cria_run_e_companion": {
   "writes": "8a3b4fc49ba42e2e8f8bdc0e4161dcb19b152a6189e6902cdf740e8a63102d27",

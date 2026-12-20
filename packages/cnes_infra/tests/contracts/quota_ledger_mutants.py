@@ -9,7 +9,10 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
 from cnes_domain.billing.errors import IdempotencyConflict
-from cnes_domain.billing.models import ReservationStatus
+from cnes_domain.billing.models import CapacityKind, ReservationStatus
+from cnes_infra.billing.keys import run_billing_key
+from cnes_infra.control_plane.dynamodb_keys import key_component
+from cnes_infra.control_plane.edge_registration import EDGE_AGENT_SCOPE
 from packages.cnes_infra.tests.contracts.quota_ledger_mutants_wire import (
     drop,
     fail_check,
@@ -35,6 +38,9 @@ RUN: Final = "cnes_infra.billing.dynamodb_quota"
 CAPACITY: Final = "cnes_infra.billing.dynamodb_quota_capacity"
 SETTLEMENT: Final = "cnes_infra.billing.dynamodb_quota_settlement"
 RECOVERY: Final = "cnes_infra.billing.dynamodb_quota_recovery"
+BILLING: Final = "cnes_infra.control_plane.dynamodb_billing"
+REVOCATION_UNITS: Final = "cnes_infra.billing.dynamodb_revocation_units"
+CAPACITY_COUNTERS: Final = "cnes_infra.billing.dynamodb_capacity_counters"
 RUNS_CLASS: Final = "RunReservations"
 CAPACITY_CLASS: Final = "CapacityReservations"
 SETTLEMENT_CLASS: Final = "ReservationSettlement"
@@ -42,6 +48,7 @@ _RUN_SCOPE: Final = "billing.quota.run"
 _FAR: Final = datetime.max.replace(tzinfo=UTC)
 _RESERVE_RUN: Final = frozenset({"Put:RUN", "Put:QUOTARESERVATION", "Put:IDEMPOTENCYRECORD"})
 _ENTITLEMENT: Final = "ConditionCheck:ENTITLEMENT"
+_AGENT_PROOF: Final = f"IDEMPOTENCY#{key_component(EDGE_AGENT_SCOPE)}#"
 
 
 def _patch(module: str, attribute: str, factory: Factory) -> Apply:
@@ -194,6 +201,33 @@ def _renewal_doubled(_subject: QuotaSubject, patch: pytest.MonkeyPatch) -> None:
     patch.setattr(recovery, "RESERVATION_LEASE_RENEWAL", timedelta(minutes=30))
 
 
+def _cancel_ignored(_subject: QuotaSubject, _original: Any) -> Any:
+    codec = importlib.import_module("cnes_infra.control_plane.dynamodb_codec")
+    billing = importlib.import_module(BILLING)
+
+    def checks(self: Any, dispatch_item: Any) -> Any:
+        dispatch = codec.decode_model(dispatch_item, billing.RunDispatch)
+        item = self._get_item(run_billing_key(dispatch.tenant_id, dispatch.run_id))
+        return [codec.check_action(self._table_name, item)]
+
+    return checks
+
+
+def _mirror_without_cas(_subject: QuotaSubject, original: Any) -> Any:
+    return lambda table, item, _expected: original(table, item, None)
+
+
+def _tenant_proof_as_agent(_subject: QuotaSubject, original: Any) -> Any:
+    def key(reservation: Any, tenant_id: Any) -> Any:
+        return original(replace(reservation, kind=CapacityKind.AGENT), tenant_id)
+
+    return key
+
+
+def _weak_capacity_read(_subject: QuotaSubject, original: Any) -> Any:
+    return lambda client, table, key, _strong: original(client, table, key, False)
+
+
 _RESERVATIONS = frozenset({"Put:IDEMPOTENCYRECORD", "Put:DATASETVERSION"})
 _CONSUME = drop("Put:QUOTARESERVATION", "Update:USAGE")
 
@@ -270,7 +304,7 @@ MUTANTS: Final[dict[str, Apply]] = {
     ),
     "capacidade_vencida_com_recurso_e_consumida": _tx(
         {"Put:CAPACITYRESERVATION", "ConditionCheck:IDEMPOTENCY"},
-        fail_check("ConditionCheck:IDEMPOTENCY"),
+        fail_check("ConditionCheck:IDEMPOTENCY", _AGENT_PROOF),
     ),
     "capacidade_vencida_sem_recurso_e_liberada": _tx(
         {"Put:OUTBOXEVENT"}, rename_reason("resource_absent")
@@ -317,6 +351,18 @@ MUTANTS: Final[dict[str, Apply]] = {
     "agente_edge_recusa_snapshot_alterado": _tx({"Put:AGENT"}, drop(_ENTITLEMENT)),
     "tenant_faturado_recusa_snapshot_alterado_na_transacao": _tx(
         {"Put:TENANT"}, drop(_ENTITLEMENT)
+    ),
+    "claim_de_run_com_cancelamento_solicitado_e_negado": _patch(
+        BILLING, "DynamoBillingMixin._claim_billing_checks", _cancel_ignored
+    ),
+    "revogacao_espelha_o_dispatch_no_companion_por_cas": _patch(
+        REVOCATION_UNITS, "put_action", _mirror_without_cas
+    ),
+    "reserva_de_tenant_vencida_com_prova_e_consumida": _patch(
+        RECOVERY, "_capacity_proof_key", _tenant_proof_as_agent
+    ),
+    "leitura_de_capacidade_devolve_o_contador_com_leitura_forte": _patch(
+        CAPACITY_COUNTERS, "get_item", _weak_capacity_read
     ),
 }
 

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
+from packages.cnes_infra.tests.contracts.quota_ledger_cases_edges import EDGE_RUNNERS
 from packages.cnes_infra.tests.contracts.quota_ledger_cases_flows import FLOW_RUNNERS
 from packages.cnes_infra.tests.contracts.quota_ledger_cases_guards import GUARD_RUNNERS
 from packages.cnes_infra.tests.contracts.quota_ledger_cases_reserve import RESERVE_RUNNERS
@@ -36,9 +37,10 @@ def quota_ledger_cases() -> tuple[QuotaLedgerCase, ...]:
     transições avulsas; settle = transição composta na transação do chamador (publicação,
     negação, agente Edge, tenant faturado); reconcile_expired = reservas vencidas; companion
     do Run e contagem de capacidade são ações de domínio do ledger; guardas = snapshot na
-    transação, acesso de commit e idempotência.
+    transação, acesso de commit e idempotência; bordas = claim negado, espelho do dispatch,
+    prova de tenant e leitura forte da capacidade.
     """
-    runners = (*RESERVE_RUNNERS, *FLOW_RUNNERS, *GUARD_RUNNERS)
+    runners = (*RESERVE_RUNNERS, *FLOW_RUNNERS, *GUARD_RUNNERS, *EDGE_RUNNERS)
     return tuple(
         QuotaLedgerCase(runner.__name__.removeprefix("_case_"), runner) for runner in runners
     )

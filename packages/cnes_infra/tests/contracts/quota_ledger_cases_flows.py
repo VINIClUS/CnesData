@@ -49,7 +49,7 @@ RUN_ID = "run-01"
 PENDING = "BILLING_PENDING_CAPACITY"
 
 
-def _event(event_type: str) -> OutboxEvent:
+def event_of(event_type: str) -> OutboxEvent:
     return OutboxEvent(
         tenant_id=TENANT,
         event_id=f"{event_type}:{RUN_ID}",
@@ -61,7 +61,7 @@ def _event(event_type: str) -> OutboxEvent:
     )
 
 
-def _advance(plane: DynamoDBControlPlane, *states: RunState) -> None:
+def advance(plane: DynamoDBControlPlane, *states: RunState) -> None:
     for expected, new in pairwise(states):
         command = TransitionRun(
             tenant_id=TENANT,
@@ -70,13 +70,13 @@ def _advance(plane: DynamoDBControlPlane, *states: RunState) -> None:
             new_state=new,
             missing_sources=(),
         )
-        plane.transition_run(command, _event(f"run.{new.value.lower()}"))
+        plane.transition_run(command, event_of(f"run.{new.value.lower()}"))
 
 
 def publishing(subject: QuotaSubject) -> DynamoDBControlPlane:
     reserve_run(subject)
     plane = subject.plane()
-    _advance(plane, RunState.WAITING_INPUTS, RunState.PROCESSING, RunState.PUBLISHING)
+    advance(plane, RunState.WAITING_INPUTS, RunState.PROCESSING, RunState.PUBLISHING)
     return plane
 
 
@@ -109,7 +109,7 @@ def publish_command() -> PublishDataset:
         final_state=RunState.PUBLISHED,
         missing_sources=(),
         publication_permit=permit,
-        event=_event("dataset.published"),
+        event=event_of("dataset.published"),
     )
 
 
@@ -141,7 +141,7 @@ def _reconcile(subject: QuotaSubject, cursor: str | None = None) -> ReservationR
     return subject.quota.reconcile_expired_reservations(request)
 
 
-def _reconcile_all(subject: QuotaSubject) -> ReservationRecoveryResult:
+def reconcile_all(subject: QuotaSubject) -> ReservationRecoveryResult:
     request = ReservationRecoveryRequest(subject.clock.now(), 10, None)
     return subject.quota.reconcile_expired_reservations(request)
 
@@ -157,7 +157,7 @@ def _case_publicacao_consome_a_reserva_na_mesma_transacao(subject: QuotaSubject)
 def _case_publicacao_negada_libera_a_reserva_na_mesma_transacao(subject: QuotaSubject) -> None:
     publishing(subject)
     command = FailDeniedPublicationCommand(TENANT, RUN_ID, 0, "revoked", NOW)
-    assert subject.store.fail_denied_publication(command, _event("run.failed")) is True
+    assert subject.store.fail_denied_publication(command, event_of("run.failed")) is True
     assert status_of(subject, RUN) == "released"
     assert counters(subject, ("consumed_runs", *SETTLED_SCAN)) == (1, 0, 0, 0)
     assert subject.observe().event("quota.released")["reason_code"] == "revoked"
@@ -201,7 +201,7 @@ def _case_run_vencido_ausente_libera_e_devolve_o_run(subject: QuotaSubject) -> N
     reserve_run(subject)
     subject.delete(run_entity_key(TENANT, RUN_ID))
     subject.clock.advance(LATER)
-    assert _reconcile_all(subject) == ReservationRecoveryResult(1, 1, None)
+    assert reconcile_all(subject) == ReservationRecoveryResult(1, 1, None)
     assert status_of(subject, RUN) == "released"
     assert counters(subject, ("consumed_runs", *SETTLED_SCAN)) == (0, 0, 0, 0)
     assert subject.observe().event("quota.released")["reason_code"] == "run_absent"
@@ -209,9 +209,9 @@ def _case_run_vencido_ausente_libera_e_devolve_o_run(subject: QuotaSubject) -> N
 
 def _case_run_vencido_terminal_e_consumido(subject: QuotaSubject) -> None:
     reserve_run(subject)
-    _advance(subject.plane(), RunState.WAITING_INPUTS, RunState.FAILED)
+    advance(subject.plane(), RunState.WAITING_INPUTS, RunState.FAILED)
     subject.clock.advance(LATER)
-    assert _reconcile_all(subject) == ReservationRecoveryResult(1, 0, None)
+    assert reconcile_all(subject) == ReservationRecoveryResult(1, 0, None)
     assert status_of(subject, RUN) == "consumed"
     assert counters(subject, ("consumed_runs", *SETTLED_SCAN)) == (1, 0, 1_000, 1_000)
 
@@ -219,17 +219,17 @@ def _case_run_vencido_terminal_e_consumido(subject: QuotaSubject) -> None:
 def _case_run_vencido_ativo_renova_a_reserva(subject: QuotaSubject) -> None:
     reserve_run(subject)
     subject.clock.advance(LATER)
-    assert _reconcile_all(subject) == ReservationRecoveryResult(1, 0, None)
+    assert reconcile_all(subject) == ReservationRecoveryResult(1, 0, None)
     reservation = subject.observe().reservation(RUN)
     renewed = (subject.clock.now() + timedelta(minutes=15)).isoformat()
     assert (reservation["status"], reservation["expires_at"]) == ("reserved", renewed)
-    assert _reconcile_all(subject) == ReservationRecoveryResult(0, 0, None)
+    assert reconcile_all(subject) == ReservationRecoveryResult(0, 0, None)
 
 
 def _case_reserva_analitica_vencida_e_liberada(subject: QuotaSubject) -> None:
     subject.quota.reserve_analytics(make_analytics_command())
     subject.clock.advance(LATER)
-    assert _reconcile_all(subject) == ReservationRecoveryResult(1, 1, None)
+    assert reconcile_all(subject) == ReservationRecoveryResult(1, 1, None)
     assert status_of(subject, "res-query-01") == "released"
     names = ("analytics_reserved_scan_bytes", "analytics_committed_scan_bytes")
     assert counters(subject, names) == (0, 0)
@@ -241,7 +241,7 @@ def _case_capacidade_vencida_com_recurso_e_consumida(subject: QuotaSubject) -> N
     unfenced = NewEdgeAgent(TENANT, "agent-01", "a" * 64, NOW, reservation.reservation_id)
     subject.plane().create_edge_agent(unfenced)
     subject.clock.advance(LATER)
-    assert _reconcile_all(subject) == ReservationRecoveryResult(1, 0, None)
+    assert reconcile_all(subject) == ReservationRecoveryResult(1, 0, None)
     assert status_of(subject, reservation.reservation_id) == "consumed"
     assert counters(subject, ("agent_count",), CAPACITY) == (1,)
 
@@ -249,7 +249,7 @@ def _case_capacidade_vencida_com_recurso_e_consumida(subject: QuotaSubject) -> N
 def _case_capacidade_vencida_sem_recurso_e_liberada(subject: QuotaSubject) -> None:
     reservation = subject.quota.reserve_capacity(make_capacity_command())
     subject.clock.advance(LATER)
-    assert _reconcile_all(subject) == ReservationRecoveryResult(1, 1, None)
+    assert reconcile_all(subject) == ReservationRecoveryResult(1, 1, None)
     assert status_of(subject, reservation.reservation_id) == "released"
     assert counters(subject, ("agent_count",), CAPACITY) == (0,)
     assert subject.observe().event("quota.released")["reason_code"] == "resource_absent"
@@ -304,7 +304,7 @@ def _case_vinculo_de_execucao_regrava_o_companion(subject: QuotaSubject) -> None
 def _case_revogacao_cerca_o_companion(subject: QuotaSubject) -> None:
     reserve_run(subject)
     command = RevokeRunCommand(TENANT, RUN_ID, RunState.WAITING_INPUTS, 0, "revoked", NOW)
-    fenced = subject.store.request_run_revocation(command, _event("run.revocation_requested"))
+    fenced = subject.store.request_run_revocation(command, event_of("run.revocation_requested"))
     assert (fenced.cancel_requested, fenced.fencing_token) == (True, 1)
     companion = subject.observe().companions[RUN_ID]
     assert (companion["cancel_requested"], companion["fencing_token"]) == (True, 1)

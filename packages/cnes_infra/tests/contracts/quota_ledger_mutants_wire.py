@@ -67,10 +67,13 @@ def drop(*targets: str) -> Edit:
     return lambda items: [action for action in items if label(action) not in targets]
 
 
-def fail_check(target: str) -> Edit:
-    """Returns: Edição que troca a condição do ConditionCheck por ausência do item."""
+def fail_check(target: str, sk_prefix: str = "") -> Edit:
+    """Returns: Edição que troca a condição do ConditionCheck (do sk com o prefixo) por
+    ausência do item."""
 
     def change(body: dict[str, Any]) -> None:
+        if not body["Key"]["sk"]["S"].startswith(sk_prefix):
+            return
         body["ConditionExpression"] = _ABSENT
         body.pop("ExpressionAttributeNames", None)
         body.pop("ExpressionAttributeValues", None)

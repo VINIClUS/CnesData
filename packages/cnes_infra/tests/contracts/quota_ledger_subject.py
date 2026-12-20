@@ -15,6 +15,7 @@ from moto import mock_aws
 from cnes_domain.billing.models import BillingEnforcementMode
 from cnes_domain.profiles import BillingMode
 from cnes_domain.types import TenantId
+from cnes_infra.billing.dynamodb_capacity_counters import DynamoCapacityCounters
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_items import encode_snapshot
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
@@ -188,6 +189,10 @@ class QuotaSubject:
     @property
     def store(self) -> DynamoRevocationStore:
         return DynamoRevocationStore(self.wire, TABLE_NAME, self.clock.now)
+
+    @property
+    def capacity(self) -> DynamoCapacityCounters:
+        return DynamoCapacityCounters(self.wire, TABLE_NAME)
 
     @property
     def catalog(self) -> DynamoBillingCatalog:

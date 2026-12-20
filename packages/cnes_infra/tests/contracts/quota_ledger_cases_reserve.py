@@ -114,12 +114,14 @@ def _case_replay_de_reserva_liberada_e_recusado(subject: QuotaSubject) -> None:
 
 
 def _case_limite_de_runs_do_periodo_recusa_a_reserva(subject: QuotaSubject) -> None:
-    snapshot = make_quota_snapshot(max_runs_per_period=1)
+    snapshot = make_quota_snapshot(max_runs_per_period=2)
     reserve_run(subject, snapshot=snapshot)
-    with pytest.raises(QuotaExceeded, match="reason=max_runs_per_period_exceeded limit=1"):
-        reserve_run(subject, snapshot=snapshot, run_id="run-02", idempotency_key="req-02")
-    assert counters(subject, ("consumed_runs",)) == (1,)
-    assert list(subject.observe().reservations) == [RUN]
+    reserve_run(subject, snapshot=snapshot, run_id="run-02", idempotency_key="req-02")
+    assert counters(subject, ("consumed_runs",)) == (2,)
+    with pytest.raises(QuotaExceeded, match="reason=max_runs_per_period_exceeded limit=2"):
+        reserve_run(subject, snapshot=snapshot, run_id="run-03", idempotency_key="req-03")
+    assert counters(subject, ("consumed_runs",)) == (2,)
+    assert list(subject.observe().reservations) == [RUN, "res-run-02"]
 
 
 def _case_versao_do_snapshot_alterada_recusa_a_reserva(subject: QuotaSubject) -> None:
@@ -145,18 +147,21 @@ def _case_colisao_de_reserva_e_conflito_permanente(subject: QuotaSubject) -> Non
 
 
 def _case_reserva_analitica_respeita_o_budget_de_scan(subject: QuotaSubject) -> None:
-    snapshot = make_quota_snapshot(athena_scan_budget_bytes=1_500)
+    snapshot = make_quota_snapshot(athena_scan_budget_bytes=2_000)
     authorization = subject.quota.reserve_analytics(make_analytics_command(snapshot))
     assert (authorization.max_scan_bytes, authorization.budget_reservation_id) == (
         1_000,
         "res-query-01",
     )
     second = make_analytics_command(snapshot, query_id="query-02", idempotency_key="aq-02")
-    with pytest.raises(QuotaExceeded, match="reason=athena_scan_budget_exceeded limit=1500"):
-        subject.quota.reserve_analytics(second)
+    subject.quota.reserve_analytics(second)
     names = ("analytics_reserved_scan_bytes", "analytics_committed_scan_bytes")
-    assert counters(subject, names) == (1_000, 1_000)
-    assert list(subject.observe().reservations) == ["res-query-01"]
+    assert counters(subject, names) == (2_000, 2_000)
+    third = make_analytics_command(snapshot, query_id="query-03", idempotency_key="aq-03")
+    with pytest.raises(QuotaExceeded, match="reason=athena_scan_budget_exceeded limit=2000"):
+        subject.quota.reserve_analytics(third)
+    assert counters(subject, names) == (2_000, 2_000)
+    assert list(subject.observe().reservations) == ["res-query-01", "res-query-02"]
 
 
 def _case_capacidade_ocupa_um_slot_e_o_replay_le_a_reserva_atual(subject: QuotaSubject) -> None:
