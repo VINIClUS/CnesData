@@ -22,6 +22,7 @@ def _load_hypothesis_profile() -> None:
     settings.register_profile("dev", parent=settings.get_profile("default"))
     settings.register_profile("ci", parent=builtin_ci, derandomize=True)
     settings.register_profile("nightly", parent=builtin_ci, derandomize=False, max_examples=1000)
+    settings.register_profile("crosshair", backend="crosshair", deadline=None)
     settings.load_profile(os.environ.get(_PROFILE_ENV) or detected)
 
 

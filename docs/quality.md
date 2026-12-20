@@ -259,6 +259,25 @@ sem unidade abstrata nem concreta, A é indefinido; com qualquer um indefinido, 
     inteira de cada commit de fronteira como alteração e inflaria o churn. Por isso o job
     `heavy` do `Quality nightly` faz checkout com `fetch-depth: 0`.
 
+## Contratos e CrossHair
+
+- Pós-condições `icontract` nas funções puras escalares de `competencia`, `validators`,
+  `control_plane/ids`, `control_plane/transitions` e `control_plane/dispatch_identity`. Valem
+  em runtime, então a suíte também as exercita.
+- `nightly.d/70-crosshair.sh` roda `crosshair check` em cada alvo de `TARGETS`
+  (`scripts/quality/adapters/crosshair.py`), com `CROSSHAIR_BUDGET` segundos de CPU por
+  condição (padrão 20). Chave `path::crosshair::função`, uma ocorrência por contraexemplo;
+  baseline vazia.
+- Antes, o CrossHair precisa achar um contrato violado semeado. Quebra, estouro do tempo de
+  parede ou alvo listado que deixou de ser analisável dá rc=2. O teste
+  `tests/quality/test_crosshair_contracts.py` confere no `checks.d/00` que todo alvo segue
+  analisável.
+- As property tests escalares rodam no backend `hypothesis-crosshair`
+  (`HYPOTHESIS_PROFILE=crosshair`).
+- Limite: no orçamento, o CrossHair não acha violação que dependa de regex com repetição longa
+  ou de vários argumentos de texto (ex.: hex16 com maiúscula, `#` num componente de chave).
+  Nesses casos o contrato só pega em runtime.
+
 ## Formatação
 
 Em 2026-12-19, 752 arquivos Python estavam fora do `ruff format`. O reformat único ficou

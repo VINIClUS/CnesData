@@ -31,6 +31,10 @@ os apps deployáveis.
 - 100% branch coverage é gate de CI para este pacote
 - `_LAZY_ATTRS` em `cnes_infra.config` não tem equivalente aqui — domínio
   não lê env vars diretamente (receber via parâmetro)
+- Contratos `icontract` só em função pura escalar, com condição nomeada e tipada (lambda
+  quebra o pyright strict). Função viva recebe o contrato por chamada
+  (`f = icontract.ensure(cond)(_f)`), porque o mutmut pula função decorada. Todo alvo
+  entra em `TARGETS` de `scripts/quality/adapters/crosshair.py` (`nightly.d/70`).
 
 ## Module Map
 

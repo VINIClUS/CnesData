@@ -1,5 +1,9 @@
 """Legal control-plane state transitions."""
 
+from enum import StrEnum
+
+import icontract
+
 from cnes_domain.control_plane.entities import Job, Run, RunUnit
 from cnes_domain.control_plane.enums import JobState, RunStage, RunState, RunUnitState
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
@@ -63,14 +67,62 @@ def _transition_error(old_state: object, new_state: object) -> InvalidTransition
     return InvalidTransition(f"transition={old_state}->{new_state}")
 
 
+def _changes_state(old: StrEnum, new: StrEnum, result: bool) -> bool:
+    return not result or old is not new
+
+
+def _job_never_back_to_pending(new: JobState, result: bool) -> bool:
+    return not result or new is not JobState.PENDING
+
+
+def _run_never_back_to_planned(new: RunState, result: bool) -> bool:
+    return not result or new is not RunState.PLANNED
+
+
+def _unit_never_back_to_pending(new: RunUnitState, result: bool) -> bool:
+    return not result or new is not RunUnitState.PENDING
+
+
+def _unit_terminal_is_final(old: RunUnitState, result: bool) -> bool:
+    return not result or old in _UNIT_NONTERMINAL
+
+
+def _job_edge(old: JobState, new: JobState) -> bool:
+    return new in _JOB_TRANSITIONS.get(old, set())
+
+
+def _run_edge(old: RunState, new: RunState) -> bool:
+    return new in _RUN_TRANSITIONS.get(old, set())
+
+
+def _unit_edge(old: RunUnitState, new: RunUnitState) -> bool:
+    if new is RunUnitState.CANCELED:
+        return old in _UNIT_NONTERMINAL
+    return new in _UNIT_TRANSITIONS.get(old, set())
+
+
+# Contracts applied by call, not as decorators: mutmut skips decorated functions.
+_legal_job_edge = icontract.ensure(_changes_state)(
+    icontract.ensure(_job_never_back_to_pending)(_job_edge)
+)
+_legal_run_edge = icontract.ensure(_changes_state)(
+    icontract.ensure(_run_never_back_to_planned)(_run_edge)
+)
+_legal_unit_edge = icontract.ensure(_changes_state)(
+    icontract.ensure(_unit_terminal_is_final)(
+        icontract.ensure(_unit_never_back_to_pending)(_unit_edge)
+    )
+)
+
+
 def transition_job(job: Job, new_state: JobState) -> Job:
-    if new_state not in _JOB_TRANSITIONS.get(job.state, set()):
+    if not _legal_job_edge(job.state, new_state):
         raise _transition_error(job.state.value, new_state.value)
     return Job.model_validate(job.model_dump() | {"state": new_state})
 
 
 def transition_run(run: Run, new_state: RunState) -> Run:
-    if new_state not in _RUN_TRANSITIONS.get(run.state, set()):
+    if not _legal_run_edge(run.state, new_state):
         raise _transition_error(run.state.value, new_state.value)
     return Run.model_validate(run.model_dump() | {"state": new_state})
 
@@ -113,11 +165,10 @@ def transition_run_unit(
     new_state: RunUnitState,
     parent_run: Run | None = None,
 ) -> RunUnit:
-    if new_state is RunUnitState.CANCELED and unit.state in _UNIT_NONTERMINAL:
-        _validate_cancellation(unit, parent_run)
-    elif new_state in _UNIT_TRANSITIONS.get(unit.state, set()):
-        if new_state is RunUnitState.SUCCEEDED_DEGRADED:
-            _validate_degradation(unit, parent_run)
-    else:
+    if not _legal_unit_edge(unit.state, new_state):
         raise _transition_error(unit.state.value, new_state.value)
+    if new_state is RunUnitState.CANCELED:
+        _validate_cancellation(unit, parent_run)
+    elif new_state is RunUnitState.SUCCEEDED_DEGRADED:
+        _validate_degradation(unit, parent_run)
     return RunUnit.model_validate(unit.model_dump() | {"state": new_state})

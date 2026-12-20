@@ -2,7 +2,12 @@
 from datetime import date
 from unittest.mock import patch
 
+import icontract
+import pytest
+
 from cnes_domain.competencia import (
+    _depois_do_quinto,
+    _dia_de_semana,
     janela_valida,
     periodo_atual,
     quinto_dia_util,
@@ -94,3 +99,16 @@ class TestPeriodoAtual:
             mock_dt.now.return_value.date.return_value = date(2026, 4, 9)
 
             assert periodo_atual() == "2026-04"
+
+
+class TestContratosDoDiaUtil:
+    @pytest.mark.parametrize(("ano", "mes"), [(2026, 13), (2026, 0), (1999, 6), (2101, 1)])
+    def test_recusa_ano_ou_mes_fora_do_dominio(self, ano: int, mes: int) -> None:
+        with pytest.raises(icontract.ViolationError):
+            quinto_dia_util(ano, mes)
+
+    def test_dia_util_nunca_cai_no_sabado(self) -> None:
+        assert not _dia_de_semana(date(2026, 6, 6))
+
+    def test_sexto_dia_util_vem_depois_do_quinto(self) -> None:
+        assert not _depois_do_quinto(2026, 6, quinto_dia_util(2026, 6))

@@ -223,7 +223,6 @@
     "packages/cnes_domain/src/cnes_domain/billing/revocation_models.py::ruff-format::file": 1,
     "packages/cnes_domain/src/cnes_domain/billing/shadow.py::ruff-format::file": 1,
     "packages/cnes_domain/src/cnes_domain/billing/validation.py::ruff-format::file": 1,
-    "packages/cnes_domain/src/cnes_domain/competencia.py::ruff-format::file": 1,
     "packages/cnes_domain/src/cnes_domain/contracts/columns.py::ruff-format::file": 1,
     "packages/cnes_domain/src/cnes_domain/contracts/schemas.py::ruff-format::file": 1,
     "packages/cnes_domain/src/cnes_domain/control_plane/commands.py::ruff-format::file": 1,
