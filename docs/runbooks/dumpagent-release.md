@@ -145,20 +145,29 @@ Procedimento para a competência corrente, nesta ordem:
 um DELTA rodou sobre o estado da rc.1 antes do FULL. Na competência corrente, refazer os
 passos 2 a 4. Numa competência passada, descartar como descrito acima.
 
-## Upgrade sobre identidade CNES_LOCAL fora da forma canônica (#771)
+## Upgrade sobre identidade CNES_LOCAL fora da forma canônica (PR #773)
 
-Desde o #771, o agente grava CPF, CNES, CBO, TIPO_VINCULO, SUS e CNS do raw CNES_LOCAL na
-forma canônica (RQ-012 em `docs/data-dictionary-firebird-bigquery.md`). Um delta store
-confirmado por um build anterior guarda a identidade como veio do Firebird. Para cada linha
-com código fora da forma canônica (CPF com 10 dígitos, CNES com 6, espaço no fim), o primeiro
-DELTA depois do upgrade emite `D` da identidade antiga e `I` da canônica, e o normalize recusa
-o delta com `delta_identity_repeated`. Não é uma recusa só: o store do agente já fica canônico,
-mas todo normalize seguinte reaplica a cadeia por esse delta e é recusado até um FULL abrir a
-`sequence` 1. Por isso, o primeiro CNES_LOCAL de cada competência
-depois do upgrade é FULL (o padrão do enqueue); não enfileire DELTA antes dele. Os agentes
-`v0.1.2` não têm o caminho raw CNES, e os da rc.1 já refazem o FULL pela seção anterior; o caso
-existe só para builds do `develop` entre o #765 e o #771. Se o sintoma aparecer, seguir os
-passos 2 a 4 da seção anterior na competência corrente.
+O agente com o PR #773 grava o raw CNES_LOCAL na forma canônica (RQ-012 em
+`docs/data-dictionary-firebird-bigquery.md`) e trata vazio e nulo como o mesmo valor na chave da
+identidade. Um delta store confirmado por um build anterior guarda a identidade como veio do
+Firebird. A chave muda em cada linha com um campo da identidade (CPF, CNES, CBO, TIPO_VINCULO,
+SUS) fora da forma canônica (CPF com 10 dígitos, CNES com 6, espaço no fim) ou vazio (`''`).
+Campo nulo não muda a chave. O CNS não é identidade e só tem trim: uma linha com só o CNS fora
+da forma sai como `U` e não é recusada. Onde a chave muda, o primeiro DELTA depois do upgrade
+emite `D` da identidade antiga e `I` da nova, e o normalize recusa o delta com
+`delta_identity_repeated`. Não é uma recusa só: o store do agente já fica canônico, mas todo
+normalize seguinte reaplica a cadeia por esse delta e é recusado até um FULL abrir a
+`sequence` 1. Por isso, o primeiro CNES_LOCAL da competência corrente depois do upgrade é FULL
+(o padrão do enqueue); não enfileire DELTA antes dele.
+
+Só builds do `develop` são afetados: versão `dev` (sem `-X main.Version`), feitos de um commit
+que contém o `b2e2daf1` (#765) e não contém o squash do PR #773. Os agentes `v0.1.2` não têm o
+caminho raw CNES, os da `v0.1.3-rc.1` já refazem o FULL pela seção anterior, e nenhuma tag
+`dumpagent-go-*` contém o `b2e2daf1`.
+
+Se o sintoma aparecer na competência corrente, seguir os passos 2 a 4 da seção anterior. Numa
+competência passada, vale a regra da rc.1 na seção anterior: não se reextrai nem se enfileira
+job CNES_LOCAL para ela, e o normalize dela continua recusado.
 
 ## Verificação pós-release
 
