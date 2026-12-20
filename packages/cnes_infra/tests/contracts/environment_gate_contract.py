@@ -236,6 +236,10 @@ def _case_reanchor_so_avanca_o_permit_sem_bind(gate: Any, seed: Seed) -> None:
     _expect(gate, replace(_issued(1), acquired_at=later))
     assert gate.bind_unit_permit(_bind(1, now=later)) is True
     assert gate.reanchor_unit_permit(ReanchorUnitPermit(ENV, 1, later)) is False
+    legacy_bound = replace(_issued(1), execution_ref="exec-1")
+    seed(legacy_bound)
+    assert gate.reanchor_unit_permit(ReanchorUnitPermit(ENV, 1, later)) is False
+    _expect(gate, legacy_bound)
 
 
 def _case_reanchor_recusa_permit_em_start(gate: Any, seed: Seed) -> None:
@@ -287,10 +291,14 @@ def _case_release_sem_prova_recusa_permit_em_start(gate: Any, seed: Seed) -> Non
     assert gate.release_unit_permit(ReleaseUnitPermit(ENV, 1, LATER)) is False
     _expect(gate, _starting(1))
     assert gate.release_unit_permit(ReleaseUnitPermit(ENV, 1, LATER, proof=PROOF)) is True
+    gate.acquire_unit_permit(_acquire(NATIVE))
+    _expect(gate, _reserved(2))
 
 
-def _cancel(token: int, anchor: datetime | None = NOW) -> ReleaseUnitPermit:
-    return ReleaseUnitPermit(ENV, token, LATER, anchor, 1, "CANCEL_BEFORE_SEND", PROOF)
+def _cancel(
+    token: int, anchor: datetime | None = NOW, generation: int | None = 1
+) -> ReleaseUnitPermit:
+    return ReleaseUnitPermit(ENV, token, LATER, anchor, generation, "CANCEL_BEFORE_SEND", PROOF)
 
 
 def _case_cancelamento_exige_permit_reservado_sem_bind(gate: Any, seed: Seed) -> None:
@@ -300,6 +308,8 @@ def _case_cancelamento_exige_permit_reservado_sem_bind(gate: Any, seed: Seed) ->
     assert gate.release_unit_permit(_cancel(1, None)) is False
     seed(replace(_reserved(1), execution_ref="exec-1"))
     assert gate.release_unit_permit(_cancel(1, None)) is False
+    seed(_issued(1))
+    assert gate.release_unit_permit(_cancel(1, NOW, None)) is False
     seed(_reserved(2))
 
     assert gate.release_unit_permit(_cancel(2)) is True
