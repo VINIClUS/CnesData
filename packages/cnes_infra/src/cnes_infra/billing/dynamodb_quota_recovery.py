@@ -1,10 +1,10 @@
-"""Quota reservation recovery mixin."""
+"""Reconciliação das reservas vencidas do livro de cota."""
 
 import base64
 import json
 from dataclasses import replace
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -17,7 +17,6 @@ from cnes_domain.billing.models import (
     ReservationKind,
     ReservationStatus,
 )
-from cnes_domain.billing.ports import ClockPort
 from cnes_domain.control_plane.entities import Run
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.types import TenantId, parse_tenant_id
@@ -29,7 +28,7 @@ from cnes_infra.billing.dynamodb_items import (
     transact,
     utc_attribute,
 )
-from cnes_infra.billing.dynamodb_quota_capacity import CapacityTransition
+from cnes_infra.billing.dynamodb_quota_capacity import CapacityReservations, CapacityTransition
 from cnes_infra.billing.dynamodb_quota_items import (
     CAPACITY_RESERVATION_ENTITY,
     RESERVATION_ENTITY,
@@ -37,7 +36,10 @@ from cnes_infra.billing.dynamodb_quota_items import (
     decode_reservation,
     encode_reservation,
 )
-from cnes_infra.billing.dynamodb_quota_settlement import ReservationTransition
+from cnes_infra.billing.dynamodb_quota_settlement import (
+    ReservationSettlement,
+    ReservationTransition,
+)
 from cnes_infra.billing.keys import (
     QUOTA_RESERVATION_DUE_INDEX,
     QUOTA_RESERVATION_DUE_PARTITION,
@@ -104,14 +106,20 @@ def _capacity_proof_key(reservation: CapacityReservation, tenant_id: TenantId) -
     return idempotency_key(tenant_id, EDGE_AGENT_SCOPE, reservation.reservation_id)
 
 
-class DynamoQuotaRecoveryMixin:
-    _client: Any
-    _table: str
-    _clock: ClockPort
+class ReservationRecovery:
+    """Libera, consome ou renova as reservas vencidas conforme a prova do recurso."""
 
-    if TYPE_CHECKING:
-        def _transition_reservation(self, item: Item, change: ReservationTransition) -> bool: ...
-        def _transition_capacity(self, item: Item, change: CapacityTransition) -> bool: ...
+    def __init__(
+        self,
+        client: Any,
+        table_name: str,
+        settlement: ReservationSettlement,
+        capacity: CapacityReservations,
+    ) -> None:
+        self._client = client
+        self._table = table_name
+        self._settlement = settlement
+        self._capacity = capacity
 
     def reconcile_expired_reservations(
         self, request: ReservationRecoveryRequest
@@ -173,7 +181,7 @@ class DynamoQuotaRecoveryMixin:
         change = ReservationTransition(
             ReservationStatus.RELEASED, context[1], reason_code="reservation_expired"
         )
-        return self._transition_reservation(item, change)
+        return self._settlement.transition(item, change)
 
     def _recover_run(
         self, item: Item, reservation: QuotaReservation, context: tuple[TenantId, datetime]
@@ -189,7 +197,7 @@ class DynamoQuotaRecoveryMixin:
                 reason_code="run_absent",
                 guards=(absent_check_action(self._table, run_key),),
             )
-            return self._transition_reservation(item, change)
+            return self._settlement.transition(item, change)
         if decode_model(stored, Run).state in _TERMINAL_RUN_STATES:
             change = ReservationTransition(
                 ReservationStatus.CONSUMED,
@@ -197,7 +205,7 @@ class DynamoQuotaRecoveryMixin:
                 actual_scan_bytes=reservation.reserved_scan_bytes,
                 guards=(check_action(self._table, stored),),
             )
-            self._transition_reservation(item, change)
+            self._settlement.transition(item, change)
             return False
         self._renew_lease(item, stored, context)
         return False
@@ -218,8 +226,8 @@ class DynamoQuotaRecoveryMixin:
         if resource is not None:
             guards = (check_action(self._table, resource),)
             change = CapacityTransition(ReservationStatus.CONSUMED, now, None, guards)
-            self._transition_capacity(item, change)
+            self._capacity.transition(item, change)
             return False
         guards = (absent_check_action(self._table, resource_key),)
         change = CapacityTransition(ReservationStatus.RELEASED, now, "resource_absent", guards)
-        return self._transition_capacity(item, change)
+        return self._capacity.transition(item, change)

@@ -31,7 +31,7 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 | Forma | `NewType` de domínio + codemod LibCST | pyright + drift de contratos | planejado (WS4) |
 | Testes | pytest + cobertura (100% branch packages, 90% apps) | required | ativo |
 | Testes | contratos JSON Schema/OpenAPI | drift em `ci_python_gate.sh` | ativo |
-| Testes | stateful, diferencial, golden Go→Python, `inline-snapshot`; contrato e diferencial do gate de ambiente | `checks.d/45-behavior.sh` (perfil `ci`), `nightly.d/20` (perfil `nightly`), `nightly.d/71` (gate); snapshots na fase `apps` | ativo |
+| Testes | stateful, diferencial, golden Go→Python, `inline-snapshot`; contrato e diferencial do gate de ambiente; contrato do livro de cota | `checks.d/45-behavior.sh` (perfil `ci`), `nightly.d/20` (perfil `nightly`), `nightly.d/71` (gate), `nightly.d/72` (cota); snapshots na fase `apps` | ativo |
 | Testes | mutmut, gremlins, schemathesis | ratchets de score `mutmut` e `gremlins` (job `mutation` do `Quality nightly`); schemathesis em `checks.d/50` (amostra) e `nightly.d/45` | ativo |
 | Testes | ordem aleatória (`pytest-randomly`) | `nightly.d` | ativo |
 | Formal | TLA+/TLC, CrossHair, Lean | `nightly.d` | planejado (WS6, WS7, WS9) |
@@ -329,6 +329,19 @@ formatado de regredir, e formatar um arquivo legado exige encolher a baseline no
   - O check registra `gate_differential_seed=<n>`. Para reproduzir:
     `GATE_DIFFERENTIAL_SEED=<n> bash scripts/quality/nightly.d/71-gate-differential.sh`.
   - Na suíte rápida, o mesmo teste roda 2 sequências da semente 0.
+
+## Contrato do livro de cota
+
+- `packages/cnes_infra/tests/contracts/quota_ledger_contract.py`: cenários de reserve, consume,
+  release, settle (na transação do chamador), reconcile_expired e guardas do `QuotaLedger`,
+  sob moto, pelas entradas reais (ledger, control plane, revogação e catálogo).
+- `quota_ledger_wire.json` guarda o sha256 das escritas e leituras DynamoDB de cada caso. Cobre
+  só as requisições emitidas pelos casos do contrato: mudar item, atributo, condição ou ordem das
+  ações exercidas por eles quebra o teste, e caminho fora dos casos não é visto. O dump completo
+  sai com `QUOTA_LEDGER_WIRE_DUMP=<dir>`.
+- Cada caso tem em `quota_ledger_mutants.py` um mutante (edição do wire ou de uma função do
+  ledger) que só ele mata. A suíte rápida confere o caso e os 2 seguintes do catálogo;
+  `nightly.d/72-quota-ledger-mutants.sh` roda a matriz inteira.
 
 ## Onde investir em testes
 

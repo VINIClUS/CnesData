@@ -41,8 +41,8 @@ from cnes_domain.control_plane.enums import (
     RunUnitState,
 )
 from cnes_infra.billing.dynamodb_items import encode_snapshot
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
 from cnes_infra.billing.dynamodb_quota_items import decode_reservation
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import reservation_key, run_lookup_key, usage_key
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
@@ -81,7 +81,7 @@ class RevEnv:
     table: str
     store: DynamoRevocationStore
     plane: DynamoDBControlPlane
-    quota: DynamoQuotaReservations
+    quota: QuotaLedger
 
 
 def build_env(client: Any, table: str) -> RevEnv:
@@ -95,7 +95,7 @@ def build_env(client: Any, table: str) -> RevEnv:
         table=table,
         store=DynamoRevocationStore(spy, table, clock.now),
         plane=DynamoDBControlPlane(spy, table, clock.now),
-        quota=DynamoQuotaReservations(spy, table, clock.now),
+        quota=QuotaLedger(spy, table, clock.now),
     )
 
 

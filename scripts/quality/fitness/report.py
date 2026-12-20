@@ -59,7 +59,7 @@ _TARGETS = (
         "cnes_infra.billing",
         tuple(
             f"{_INFRA}/billing/dynamodb_quota{suffix}.py"
-            for suffix in ("", "_items", "_capacity", "_settlement", "_recovery")
+            for suffix in ("_ledger", "", "_items", "_capacity", "_settlement", "_recovery")
         ),
     ),
 )

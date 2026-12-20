@@ -52,7 +52,7 @@ from cnes_domain.control_plane.environment_gate import (
 from cnes_domain.ports.processing import RunUnitMessage
 from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from packages.cnes_infra.tests.billing.billing_factories import make_snapshot
 from packages.cnes_infra.tests.billing.quota_support import (
     make_reserve_command,
@@ -156,7 +156,7 @@ def _authorized_run(aws: _OfflineAws, request: Any, companion: str) -> None:
     seed_capacity(aws.dynamodb)
     command = make_reserve_command(snapshot, 1)
     command = replace(command, request=request, expires_at=_NOW + timedelta(minutes=15))
-    DynamoQuotaReservations(aws.dynamodb, _TABLE_NAME, lambda: _NOW).reserve_and_create_run(command)
+    QuotaLedger(aws.dynamodb, _TABLE_NAME, lambda: _NOW).reserve_and_create_run(command)
 
 
 def _dispatch(aws: _OfflineAws, unit_id: str, wave: int) -> RunDispatch:

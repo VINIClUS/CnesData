@@ -41,7 +41,7 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.commands import ClaimRunUnit
     from cnes_domain.control_plane.entities import IdempotencyRecord, Run, RunUnit
     from cnes_domain.types import TenantId
-    from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+    from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
     from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 
 RUN_FIXED_ACTIONS = 4
@@ -99,10 +99,10 @@ def authorized_run_records(command: AuthorizedRunCommand, now: datetime) -> Auth
 
 # billing.keys imports control_plane.dynamodb_keys: billing imports stay lazy (cycle).
 class DynamoBillingMixin(DynamoBillingFencesMixin):
-    def _quota(self) -> DynamoQuotaReservations:
-        from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+    def _quota(self) -> QuotaLedger:
+        from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 
-        return DynamoQuotaReservations(self._client, self._table_name, self._clock)
+        return QuotaLedger(self._client, self._table_name, self._clock)
 
     def reserve_and_create_run(self, command: ReserveRunCommand) -> RunAuthorization:
         """Reserva quota e cria o Run e o companion atomicamente."""

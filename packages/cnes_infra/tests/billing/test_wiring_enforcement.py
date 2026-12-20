@@ -19,7 +19,7 @@ from cnes_infra.billing import (
     wiring,
 )
 from cnes_infra.billing.disabled import DisabledQuotaReservations
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.wiring import ShadowEntitlementGate
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import quota_env
@@ -83,7 +83,7 @@ def test_enforce_compartilha_a_capacidade_dynamodb_do_gate():
             _resources(env.client, TABLE_NAME),
         )
 
-    assert isinstance(result.capacity, DynamoQuotaReservations)
+    assert isinstance(result.capacity, QuotaLedger)
     assert result.capacity is result.gate._quotas
 
 

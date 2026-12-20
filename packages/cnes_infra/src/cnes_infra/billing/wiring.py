@@ -118,14 +118,14 @@ def _enforced(
     from cnes_infra.billing.audit_outbox import BestEffortBillingAudit, DynamoBillingAudit
     from cnes_infra.billing.cache import LocalEntitlementCache
     from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-    from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+    from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 
     clock = resources.clock
     metrics = build_billing_metrics(settings.metrics_environment)
     audit = BestEffortBillingAudit(DynamoBillingAudit(client, table), metrics, clock)
     ttl = settings.cache_ttl_seconds
     cache = LocalEntitlementCache(ttl, clock) if ttl > 0 else None
-    quotas = DynamoQuotaReservations(client, table, clock)
+    quotas = QuotaLedger(client, table, clock)
     gate = EntitlementGate(
         EntitlementGateDependencies(
             DynamoEntitlementProjection(client, table, clock),

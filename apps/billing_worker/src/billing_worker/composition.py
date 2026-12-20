@@ -133,7 +133,7 @@ def _revocations(runtime: _Runtime, parts: _Parts) -> Any:
 
 
 def _jobs(runtime: _Runtime, parts: _Parts) -> WorkerJobs:
-    from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+    from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 
     storage = runtime.storage
     return WorkerJobs(
@@ -141,7 +141,7 @@ def _jobs(runtime: _Runtime, parts: _Parts) -> WorkerJobs:
         request=parts.settings.recovery,
         reconciler=_reconciler(runtime, parts),
         revocations=_revocations(runtime, parts),
-        reservations=DynamoQuotaReservations(storage.client, storage.table_name, _utc_now),
+        reservations=QuotaLedger(storage.client, storage.table_name, _utc_now),
         metrics=parts.metrics,
         clock=_utc_now,
     )

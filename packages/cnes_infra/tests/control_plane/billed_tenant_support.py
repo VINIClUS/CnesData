@@ -17,11 +17,11 @@ from cnes_domain.control_plane.entities import Membership, Tenant
 from cnes_domain.profiles import BillingMode
 from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
 from cnes_infra.billing.dynamodb_quota_items import (
     decode_capacity_reservation,
     usage_counter,
 )
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import (
     account_tenant_key,
     capacity_reservation_key,
@@ -74,7 +74,7 @@ class Env:
     clock: MutableClock
     spy: ClientSpy
     plane: DynamoDBControlPlane
-    repo: DynamoQuotaReservations
+    repo: QuotaLedger
 
     def reserve(
         self, resource_id: str = NEW, kind: CapacityKind = CapacityKind.TENANT, key: str = "cap"
@@ -135,7 +135,7 @@ def open_env(settings: BillingSettings) -> Iterator[Env]:
         seed_snapshot(client, make_quota_snapshot())
         spy = ClientSpy(client)
         plane = DynamoDBControlPlane(spy, TABLE_NAME, clock.now, settings)
-        yield Env(client, clock, spy, plane, DynamoQuotaReservations(client, TABLE_NAME, clock.now))
+        yield Env(client, clock, spy, plane, QuotaLedger(client, TABLE_NAME, clock.now))
 
 
 def before_transaction(env: Env, action: Callable[[], object]) -> None:

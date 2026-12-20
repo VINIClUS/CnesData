@@ -1,4 +1,4 @@
-"""Quota reservation settlement mixin."""
+"""Liquidação das reservas de quota: consumo, liberação e ações na transação do chamador."""
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -13,7 +13,6 @@ from cnes_domain.billing.errors import (
     RetryableBillingError,
 )
 from cnes_domain.billing.models import QuotaReservation, ReservationStatus
-from cnes_domain.billing.ports import ClockPort
 from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import (
     UNAVAILABLE_CODE,
@@ -94,10 +93,12 @@ def _event(
     return outbox_item(quota_event("quota.released", tenant_id, data, change.at))
 
 
-class DynamoQuotaSettlementMixin:
-    _client: Any
-    _table: str
-    _clock: ClockPort
+class ReservationSettlement:
+    """Transições RESERVED→CONSUMED/RELEASED das reservas de quota do livro."""
+
+    def __init__(self, client: Any, table_name: str) -> None:
+        self._client = client
+        self._table = table_name
 
     def consume(self, command: ConsumeReservationCommand) -> QuotaReservation:
         """Liquida o scan real; uma reserva já liberada ainda contabiliza o medido.
@@ -142,18 +143,19 @@ class DynamoQuotaSettlementMixin:
         decide: Callable[[QuotaReservation], ReservationTransition | None],
     ) -> QuotaReservation:
         for _ in range(_MAX_ATTEMPTS):
-            item = self._locate_reservation(billing_account_id, reservation_id)
+            item = self.locate(billing_account_id, reservation_id)
             if item is None:
                 raise RetryableBillingError(_NOT_FOUND)
             reservation, _tenant = decode_reservation(item)
             change = decide(reservation)
             if change is None:
                 return reservation
-            if self._transition_reservation(item, change):
+            if self.transition(item, change):
                 return _settled(reservation, change)
         raise RetryableBillingError(_CONTENDED)
 
-    def _locate_reservation(self, billing_account_id: str, reservation_id: str) -> Item | None:
+    def locate(self, billing_account_id: str, reservation_id: str) -> Item | None:
+        """Returns: Item da reserva pelo localizador, relido com leitura forte; None se ausente."""
         locator = quota_reservation_locator(billing_account_id, reservation_id)
         try:
             response = self._client.query(
@@ -184,7 +186,7 @@ class DynamoQuotaSettlementMixin:
         Returns: Ações de liquidação; vazio fora de RESERVED.
         Raises: RetryableBillingError: quota_reservation_not_found.
         """
-        item = self._locate_reservation(billing_account_id, reservation_id)
+        item = self.locate(billing_account_id, reservation_id)
         if item is None:
             raise RetryableBillingError(_NOT_FOUND)
         reservation, _tenant = decode_reservation(item)
@@ -203,7 +205,7 @@ class DynamoQuotaSettlementMixin:
         Returns: Ações de liberação; vazio fora de RESERVED. O Run segue consumido.
         Raises: RetryableBillingError: quota_reservation_not_found.
         """
-        item = self._locate_reservation(billing_account_id, reservation_id)
+        item = self.locate(billing_account_id, reservation_id)
         if item is None:
             raise RetryableBillingError(_NOT_FOUND)
         reservation, _tenant = decode_reservation(item)
@@ -223,5 +225,6 @@ class DynamoQuotaSettlementMixin:
             *change.guards,
         )
 
-    def _transition_reservation(self, item: Item, change: ReservationTransition) -> bool:
+    def transition(self, item: Item, change: ReservationTransition) -> bool:
+        """Returns: True se a transição da reserva gravou; False se uma condição falhou."""
         return transact(self._client, self._transition_actions(item, change))

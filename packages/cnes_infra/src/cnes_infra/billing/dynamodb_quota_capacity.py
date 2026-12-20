@@ -1,4 +1,4 @@
-"""Quota reservation capacity mixin."""
+"""Reservas de capacidade (tenant e agente) do livro de cota."""
 
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -121,10 +121,13 @@ def _decided(current: CapacityReservation, target: ReservationStatus) -> bool:
     return current.status is target
 
 
-class DynamoQuotaCapacityMixin:
-    _client: Any
-    _table: str
-    _clock: ClockPort
+class CapacityReservations:
+    """Reserva, consumo e liberação dos slots de tenant e agente da conta."""
+
+    def __init__(self, client: Any, table_name: str, clock: ClockPort) -> None:
+        self._client = client
+        self._table = table_name
+        self._clock = clock
 
     def reserve_capacity(self, command: CapacityReservationCommand) -> CapacityReservation:
         """Reserva um slot de tenant ou agente de forma idempotente.
@@ -259,11 +262,12 @@ class DynamoQuotaCapacityMixin:
             current, _tenant = decode_capacity_reservation(item)
             if _decided(current, change.target):
                 return current
-            if self._transition_capacity(item, change):
+            if self.transition(item, change):
                 return replace(current, status=change.target)
         raise RetryableBillingError(_CONTENDED)
 
-    def _transition_capacity(self, item: Item, change: CapacityTransition) -> bool:
+    def transition(self, item: Item, change: CapacityTransition) -> bool:
+        """Returns: True se a transição da reserva de capacidade gravou; False se falhou."""
         current, tenant = decode_capacity_reservation(item)
         updated = replace(current, status=change.target)
         account = current.billing_account_id

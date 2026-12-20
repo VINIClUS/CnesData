@@ -20,7 +20,7 @@ from cnes_domain.billing.models import CapacityKind, EntitlementSnapshot, QuotaL
 from cnes_domain.control_plane.entities import RunDependency
 from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import encode_snapshot
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import capacity_usage_key
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import (
@@ -45,7 +45,7 @@ DEPENDENCIES = (
 @dataclass(frozen=True, slots=True)
 class QuotaEnv:
     client: Any
-    repo: DynamoQuotaReservations
+    repo: QuotaLedger
     control_plane: DynamoDBControlPlane
     clock: MutableClock
 
@@ -92,7 +92,7 @@ def quota_env(
         if seeded:
             seed_capacity(client)
         clock = MutableClock(NOW)
-        repo = DynamoQuotaReservations(client, TABLE_NAME, clock.now)
+        repo = QuotaLedger(client, TABLE_NAME, clock.now)
         control_plane = DynamoDBControlPlane(client, TABLE_NAME, clock.now)
         yield QuotaEnv(client, repo, control_plane, clock)
 
