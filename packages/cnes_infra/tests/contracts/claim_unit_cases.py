@@ -7,9 +7,11 @@ from typing import TYPE_CHECKING, Any, Final
 
 from cnes_domain.control_plane.commands import (
     BindRunDispatch,
+    ClaimRunDispatchStart,
     FailRunUnit,
     FinishRunDispatch,
 )
+from cnes_domain.control_plane.dispatch_start import DispatchStartClaim
 from cnes_domain.control_plane.entities import RunDependency
 from cnes_domain.control_plane.enums import DispatchOutcome, RunState, RunUnitState
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
@@ -24,6 +26,7 @@ from packages.cnes_infra.tests.contracts.clock import (
     _TENANT,
     _WAVE_B,
     _claim_unit,
+    _claim_unit_command,
     _commit_command,
     _event,
     _put_units,
@@ -64,6 +67,24 @@ def fail_unit_command(lease: tuple[str, str, int], retryable: bool = True) -> Fa
         fencing_token=fence,
         error_code=error_code,
         retryable=retryable,
+    )
+
+
+def _start_command(dispatch: Any, clock: MutableClock) -> ClaimRunDispatchStart:
+    claim = DispatchStartClaim(
+        dispatch_id=dispatch.dispatch_id,
+        generation=dispatch.generation,
+        permit_token=1,
+        fence_version=0,
+        request_sha256="a" * 64,
+    )
+    return ClaimRunDispatchStart(
+        tenant_id=_TENANT,
+        run_id="run-a",
+        dispatch_id=dispatch.dispatch_id,
+        claim=claim,
+        now=clock.now(),
+        lease_seconds=60,
     )
 
 
@@ -164,6 +185,23 @@ def _dispatch_expirado_recusa_operacoes(adapter: Any, clock: MutableClock, _: Cl
     clock.advance(EXPIRED)
     lease = (dispatch.dispatch_id, "worker-a", claimed.fencing_token)
     _unit_rejections(adapter, lease, (LeaseLost, ErrorCode.DISPATCH_EXPIRED))
+
+
+def _dispatch_iniciado_sobrevive_ao_prazo_da_reserva(
+    adapter: Any, clock: MutableClock, faults: ClaimFaults
+) -> None:
+    adapter.put_run(_run("run-a"))
+    _put_units(adapter, (_unit("unit-a"),))
+    dispatch = _reserve(adapter, clock)
+    unit = _claim_unit_command(dispatch.dispatch_id, "worker-a", clock)
+    claimed = adapter.claim_run_unit(unit.model_copy(update={"lease_seconds": 60}))
+    start = _start_command(dispatch, clock)
+    faults.hold_start_permit(start)
+    assert adapter.claim_run_dispatch_start(start) is not None
+    clock.advance(EXPIRED)
+    command = _commit_command(dispatch.dispatch_id, "worker-a", claimed.fencing_token)
+    committed = adapter.commit_run_unit(command, _event("unit-committed"))
+    assert committed.state is RunUnitState.SUCCEEDED
 
 
 def _dispatch_terminal_recusa_operacoes(adapter: Any, clock: MutableClock, _: ClaimFaults) -> None:
@@ -273,6 +311,10 @@ UNIT_CASES: Final = (
         "lease_expirado_da_unidade_recusa_operacoes", _lease_expirado_da_unidade_recusa_operacoes
     ),
     ClaimCase("dispatch_expirado_recusa_operacoes", _dispatch_expirado_recusa_operacoes),
+    ClaimCase(
+        "dispatch_iniciado_sobrevive_ao_prazo_da_reserva",
+        _dispatch_iniciado_sobrevive_ao_prazo_da_reserva,
+    ),
     ClaimCase("dispatch_terminal_recusa_operacoes", _dispatch_terminal_recusa_operacoes),
     ClaimCase(
         "run_fora_de_processamento_recusa_operacoes", _run_fora_de_processamento_recusa_operacoes

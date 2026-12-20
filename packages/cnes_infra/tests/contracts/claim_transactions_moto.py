@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final, cast
 
 import boto3
 from botocore.exceptions import ClientError, ReadTimeoutError
 from moto import mock_aws
 
+from cnes_domain.control_plane.environment_gate import PermitHolder, UnitPermit
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.contracts.clock import _NOW, MutableClock
+from packages.cnes_infra.tests.contracts.environment_gate_moto import semaphore_item
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
     _TABLE_NAME,
     _create_table,
@@ -18,6 +21,8 @@ from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+    from cnes_domain.control_plane.commands import ClaimRunDispatchStart
 
     type MotoSubject = tuple[DynamoDBControlPlane, MutableClock, MotoFaults]
 
@@ -96,6 +101,20 @@ class MotoFaults:
     def conflict_after_apply(self) -> None:
         """A próxima transação é aplicada e responde como conflito condicional."""
         self._client.armed.append("conflict")
+
+    def hold_start_permit(self, command: ClaimRunDispatchStart) -> None:
+        """Semeia o semáforo do ambiente detido pelo dispatch, fora do registro de escritas."""
+        holder = PermitHolder(command.tenant_id, command.run_id, command.dispatch_id)
+        permit = UnitPermit(
+            environment=command.environment,
+            token=command.claim.permit_token,
+            holder=holder,
+            execution_ref=None,
+            acquired_at=command.now,
+            lease_until=command.now + timedelta(seconds=command.lease_seconds),
+            canary_promotion_id=None,
+        )
+        self._client.client.put_item(TableName=_TABLE_NAME, Item=semaphore_item(permit))
 
     @property
     def client(self) -> FaultyClient:

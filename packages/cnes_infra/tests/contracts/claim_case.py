@@ -14,6 +14,7 @@ from packages.cnes_infra.tests.contracts.clock import _TENANT
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from cnes_domain.control_plane.commands import ClaimRunDispatchStart
     from cnes_domain.control_plane.errors import ControlPlaneErrorCode
     from packages.cnes_infra.tests.contracts.clock import MutableClock
 
@@ -26,7 +27,7 @@ EXPIRED: Final = timedelta(seconds=31)
 
 @runtime_checkable
 class ClaimFaults(Protocol):
-    """Arma uma falha de transporte para a próxima transação do adapter."""
+    """Arma faltas de transporte e o permit do gate que o start do dispatch exige."""
 
     def transaction_in_progress(self) -> None:
         """A próxima transação é recusada com TransactionInProgress, sem efeito."""
@@ -38,6 +39,10 @@ class ClaimFaults(Protocol):
 
     def conflict_after_apply(self) -> None:
         """A próxima transação é aplicada e a resposta chega como conflito condicional."""
+        ...
+
+    def hold_start_permit(self, command: ClaimRunDispatchStart) -> None:
+        """O dispatch do comando passa a deter o permit do ambiente."""
         ...
 
 
@@ -52,6 +57,9 @@ class NoFaults:
 
     def conflict_after_apply(self) -> None:
         """Não arma nada."""
+
+    def hold_start_permit(self, command: ClaimRunDispatchStart) -> None:
+        """O fake não exige permit para o start."""
 
 
 @dataclass(frozen=True, slots=True)
