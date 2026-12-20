@@ -31,9 +31,6 @@ TARGETS = frozenset(
     {
         "cnes_domain.competencia.quinto_dia_util",
         "cnes_domain.competencia.sexto_dia_util",
-        "cnes_domain.competencia.janela_valida",
-        "cnes_domain.validators.validate_cpf",
-        "cnes_domain.validators.validate_cns",
         "cnes_domain.validators.validate_competencia",
         "cnes_domain.validators.require_competencia",
         "cnes_domain.control_plane.transitions._legal_job_edge",
@@ -41,9 +38,12 @@ TARGETS = frozenset(
         "cnes_domain.control_plane.transitions._legal_unit_edge",
     }
 )
-# CrossHair never found their seeded bugs (not even at 120 s); the contracts only act at runtime.
+# CrossHair missed their seeded bugs within the nightly budget; the contracts only act at runtime.
 RUNTIME_ONLY = frozenset(
     {
+        "cnes_domain.competencia.janela_valida",
+        "cnes_domain.validators.validate_cpf",
+        "cnes_domain.validators.validate_cns",
         "cnes_domain.control_plane.dispatch_identity.require_dispatch_id",
         "cnes_domain.control_plane.ids.run_dependency_key",
     }
@@ -57,8 +57,12 @@ def semeada(n: int) -> int:
     return n % 11
 """
 _CHECK = ("check", "--analysis_kind=icontract")
-_COUNTEREXAMPLE = re.compile(r"^.+:\d+: error: ", re.MULTILINE)
+_REPORT_ALL = "--report_all"
+# lru_cache-wrapped functions report ":0: error:" with no file before the line number.
+_COUNTEREXAMPLE = re.compile(r"^.*:\d+: error: ", re.MULTILINE)
 _NO_TARGETS = "contain no checkable functions"
+# Only printed with --report_all; rc=0 even though no path reached the postconditions.
+_PRE_UNSAT = "Unable to meet precondition"
 _WALL_FACTOR = 10
 _BUDGET_SECONDS = range(1, 601)
 _WALL_SLACK = 60.0
@@ -89,7 +93,7 @@ class Target:
 
 
 def counterexamples(output: str) -> int:
-    """Returns: número de linhas `<arquivo>:<linha>: error:` na saída do CrossHair."""
+    """Returns: número de linhas `[arquivo]:<linha>: error:` na saída do CrossHair."""
     return len(_COUNTEREXAMPLE.findall(output))
 
 
@@ -183,11 +187,14 @@ def list_targets(modules: Sequence[str] = MODULES) -> str:
 def check_target(target: Target, budget: int) -> list[str]:
     """Args: alvo e orçamento em segundos de CPU por condição.
     Returns: uma ocorrência da chave do alvo por contraexemplo.
-    Raises: CrosshairError se o CrossHair quebra ou estoura o tempo de parede.
+    Raises: CrosshairError se o CrossHair quebra, estoura o tempo de parede ou não satisfaz
+    a pré-condição do alvo.
     """
     started = time.monotonic()
-    args = [*_CHECK, f"--per_condition_timeout={budget}", target.name]
-    found, _ = _run(args, target.name, _wall(budget))
+    args = [*_CHECK, _REPORT_ALL, f"--per_condition_timeout={budget}", target.name]
+    found, output = _run(args, target.name, _wall(budget))
+    if _PRE_UNSAT in output:
+        raise CrosshairError(f"crosshair_precondition_unmet target={target.name}")
     elapsed = time.monotonic() - started
     logger.info("crosshair_target target=%s found=%d elapsed=%.1f", target.name, found, elapsed)
     return [target.key] * found
@@ -198,7 +205,7 @@ def check_seed(budget: int) -> None:
     with tempfile.TemporaryDirectory() as workdir:
         seed = Path(workdir) / "crosshair_seed.py"
         seed.write_text(_SEED, encoding="utf-8")
-        args = [*_CHECK, f"--per_condition_timeout={budget}", str(seed)]
+        args = [*_CHECK, _REPORT_ALL, f"--per_condition_timeout={budget}", str(seed)]
         found, _ = _run(args, str(seed), _wall(budget))
     if not found:
         raise CrosshairError("crosshair_seed_not_found")

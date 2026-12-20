@@ -55,7 +55,6 @@ def _competencia_int_tem_forma_texto(c: int) -> bool:
 
 @icontract.ensure(_cpf_ascii)
 def validate_cpf(cpf: str) -> None:
-    """:raises InvalidCPFError: CPF fora de 11 dígitos ASCII ou sequencial."""
     if not _ascii_digits(cpf, 11):
         raise InvalidCPFError(f"cpf_invalid cpf={cpf!r}")
     if cpf in _CPF_SEQUENTIAL_INVALID:
@@ -64,7 +63,6 @@ def validate_cpf(cpf: str) -> None:
 
 @icontract.ensure(_cns_ascii)
 def validate_cns(cns: str) -> None:
-    """:raises InvalidCNSError: CNS fora de 15 dígitos ASCII."""
     if not _ascii_digits(cns, 15):
         raise InvalidCNSError(f"cns_invalid cns={cns!r}")
 

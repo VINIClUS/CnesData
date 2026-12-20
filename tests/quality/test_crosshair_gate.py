@@ -53,9 +53,15 @@ case "$target" in
     exit 1 ;;
 esac
 if [ "$target" = "${FAKE_COUNTEREXAMPLE:-}" ]; then
-  printf '/x/validators.py:9: error: false when calling f(1)\\n'
+  printf '%s\\n' "${FAKE_COUNTEREXAMPLE_LINE:-/x/validators.py:9: error: false when calling f(1)}"
   exit 1
 fi
+if [ "$target" = "${FAKE_PRE_UNSAT:-}" ]; then
+  case " $* " in *" --report_all "*) ;; *) exit 0 ;; esac
+  printf '/x/validators.py:6: info: Unable to meet precondition.\\n'
+  exit 0
+fi
+case " $* " in *" --report_all "*) printf '/x/m.py:3: info: Confirmed over all paths.\\n' ;; esac
 exit 0
 """
 _FAKE_PYTEST = """#!/usr/bin/env bash
@@ -64,6 +70,13 @@ exit "${FAKE_PYTEST_RC:-0}"
 """
 _COMPETENCIA = "cnes_domain.validators.require_competencia"
 _KEY = "packages/cnes_domain/src/cnes_domain/validators.py::crosshair::require_competencia"
+_SEXTO = "cnes_domain.competencia.sexto_dia_util"
+_SEXTO_KEY = "packages/cnes_domain/src/cnes_domain/competencia.py::crosshair::sexto_dia_util"
+# Real CrossHair output for a function wrapped by lru_cache: no file before ":0:".
+_LRU_COUNTEREXAMPLE = (
+    ':0: error: "def _depois_do_quinto(ano: int, mes: int, result: date) -> bool:" yields false'
+    " when calling sexto_dia_util(2072, 1) (which returns datetime.date(2072, 1, 8))"
+)
 
 
 def _write(path: Path, text: str, mode: int = 0o644) -> None:
@@ -154,6 +167,30 @@ def test_crosshair_passa_na_baseline_e_falha_com_regressao_ou_baseline_encolhive
     assert f"ratchet_stale tool=crosshair key={_KEY} baseline=1 current=0" in output
 
 
+def test_contraexemplo_sem_arquivo_de_funcao_com_cache_vira_regressao(tmp_path: Path) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, {})
+
+    rc, output = _run(
+        repo, env, FAKE_COUNTEREXAMPLE=_SEXTO, FAKE_COUNTEREXAMPLE_LINE=_LRU_COUNTEREXAMPLE
+    )
+
+    assert rc == 1, output
+    assert f"ratchet_regression tool=crosshair key={_SEXTO_KEY} baseline=0 current=1" in output
+    assert "crosshair_crashed" not in output
+
+
+def test_crosshair_falha_se_nao_satisfaz_a_precondicao_do_alvo(tmp_path: Path) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, {})
+
+    rc, output = _run(repo, env, FAKE_PRE_UNSAT=_COMPETENCIA)
+
+    assert rc == 2, output
+    assert f"crosshair_precondition_unmet target={_COMPETENCIA}" in output
+    assert "ratchet_" not in output
+
+
 def test_crosshair_sem_achar_o_contrato_semeado_nao_gera_chave(tmp_path: Path) -> None:
     repo, env = _repo(tmp_path)
     _baseline(repo, {})
@@ -234,6 +271,12 @@ def test_contraexemplo_vira_uma_ocorrencia_da_chave_do_alvo() -> None:
     assert target.key == _KEY
 
 
+def test_contraexemplo_sem_arquivo_conta_e_linha_de_info_nao() -> None:
+    output = f"{_LRU_COUNTEREXAMPLE}\n/x/m.py:3: info: Not confirmed.\n"
+
+    assert counterexamples(output) == 1
+
+
 def test_listagem_mantem_so_alvos_analisados_e_caminho_relativo(tmp_path: Path) -> None:
     listing = _listing(tmp_path, TARGETS, frozenset({_COMPETENCIA}))
 
@@ -279,6 +322,9 @@ def test_contrato_so_de_runtime_analisavel_nao_conta_como_fora_da_lista() -> Non
 def test_alvo_do_nightly_nao_pode_ser_so_de_runtime() -> None:
     assert not TARGETS & RUNTIME_ONLY
     assert {
+        "cnes_domain.competencia.janela_valida",
+        "cnes_domain.validators.validate_cpf",
+        "cnes_domain.validators.validate_cns",
         "cnes_domain.control_plane.dispatch_identity.require_dispatch_id",
         "cnes_domain.control_plane.ids.run_dependency_key",
     } == RUNTIME_ONLY

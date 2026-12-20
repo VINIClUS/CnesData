@@ -264,20 +264,27 @@ sem unidade abstrata nem concreta, A é indefinido; com qualquer um indefinido, 
 - Pós-condições `icontract` nas funções puras escalares de `competencia`, `validators`,
   `control_plane/ids`, `control_plane/transitions` e `control_plane/dispatch_identity`. Valem
   em runtime, então a suíte também as exercita.
-- `nightly.d/70-crosshair.sh` roda `crosshair check` em cada alvo de `TARGETS`
+- `nightly.d/70-crosshair.sh` roda `crosshair check --report_all` em cada alvo de `TARGETS`
   (`scripts/quality/adapters/crosshair.py`), com `CROSSHAIR_BUDGET` segundos de CPU por
-  condição (inteiro de 1 a 600, padrão 20). Chave `path::crosshair::função`, uma ocorrência por contraexemplo;
-  baseline vazia.
-- Antes, o CrossHair precisa achar um contrato violado semeado. Quebra, estouro do tempo de
-  parede ou alvo listado que deixou de ser analisável dá rc=2. O teste
-  `tests/quality/test_crosshair_contracts.py` confere no `checks.d/00` que todo alvo segue
-  analisável.
+  condição (inteiro de 1 a 600, padrão 20). Chave `path::crosshair::função`, uma ocorrência
+  por contraexemplo, inclusive a linha `:0: error:` de função com `lru_cache`; baseline vazia.
+- Antes, o CrossHair precisa achar um contrato violado semeado. Dá rc=2: quebra, estouro do
+  tempo de parede, alvo listado que deixou de ser analisável e `Unable to meet precondition`
+  (nenhum caminho chegou às pós-condições). O teste `tests/quality/test_crosshair_contracts.py`
+  confere no `checks.d/00` que todo alvo segue analisável.
 - As property tests escalares rodam no backend `hypothesis-crosshair`
   (`HYPOTHESIS_PROFILE=crosshair`).
-- Limite: no orçamento, o CrossHair não acha violação que dependa de regex com repetição longa
-  ou de vários argumentos de texto (ex.: hex16 com maiúscula, `#` num componente de chave).
-- `require_dispatch_id` e `run_dependency_key` ficam em `RUNTIME_ONLY`, fora do nightly: o
-  CrossHair não achou as sementes deles nem com 120 s. Os contratos seguem ativos em runtime.
+- O CrossHair verifica de fato (`TARGETS`; cada um acha uma semente própria a 20 s de CPU
+  por condição):
+  `quinto_dia_util`, `sexto_dia_util`, `validate_competencia`, `require_competencia`,
+  `_legal_job_edge`, `_legal_run_edge` e `_legal_unit_edge`.
+- Só em runtime (`RUNTIME_ONLY`, fora do nightly; o CrossHair não acha a semente no
+  orçamento): `validate_cpf`, `validate_cns`, `janela_valida`, `require_dispatch_id` e
+  `run_dependency_key`. Os contratos seguem ativos em runtime.
+- Custo do contrato ativo (melhor de 5, auditoria do #775): `require_competencia` 0,29→4,74 µs,
+  `require_dispatch_id` 0,42→6,47 µs, `run_dependency_key` 2,90→14,17 µs, `Run.model_validate`
+  10,2→17,2 µs, `transition_run` 16,3→29,8 µs, `transition_job` 18,7→34,5 µs, import +33 ms;
+  fica ativo, pequeno diante do I/O do DynamoDB.
 - Exceção à regra de função privada sem docstring: uma linha `:raises X:` (Sphinx) na
   implementação de alvo de `TARGETS` que levanta por desenho. É o único formato de exceção
   esperada que o CrossHair lê; sem ela, toda entrada inválida vira contraexemplo.

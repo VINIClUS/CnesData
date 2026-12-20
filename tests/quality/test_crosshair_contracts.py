@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
 
+import pytest
 from hypothesis import settings
 
 from scripts.quality.adapters.crosshair import (
     RUNTIME_ONLY,
     TARGETS,
+    CrosshairError,
     Target,
     check_seed,
     check_target,
@@ -17,9 +18,6 @@ from scripts.quality.adapters.crosshair import (
     list_targets,
     require_expected,
 )
-
-if TYPE_CHECKING:
-    import pytest
 
 _ROOT = Path(__file__).resolve().parents[2]
 _SEEDED = """
@@ -36,6 +34,26 @@ def correta(n: int) -> int:
     return n % 11
 """
 
+_PRE_UNSAT = """
+from hashlib import sha256
+
+import icontract
+
+
+def _digest_com_prefixo(value: str) -> bool:
+    return sha256(value.encode()).hexdigest().startswith("0000")
+
+
+def _sempre_falso(result: str) -> bool:
+    return result != result
+
+
+@icontract.require(_digest_com_prefixo)
+@icontract.ensure(_sempre_falso)
+def violada(value: str) -> str:
+    return value
+"""
+
 
 def test_crosshair_encontra_contrato_violado_semeado(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -48,6 +66,17 @@ def test_crosshair_encontra_contrato_violado_semeado(
 
     assert quebrada == ["semeado_xh.py::crosshair::quebrada"]
     assert correta == []
+
+
+def test_alvo_com_precondicao_que_o_crosshair_nao_satisfaz_nao_passa_verde(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "pre_unsat_xh.py").write_text(_PRE_UNSAT, encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    target = Target("pre_unsat_xh", "violada", "pre_unsat_xh.py")
+
+    with pytest.raises(CrosshairError, match="crosshair_precondition_unmet target=pre_unsat_xh"):
+        check_target(target, budget=1)
 
 
 def test_canario_semeado_do_gate_e_encontrado() -> None:
