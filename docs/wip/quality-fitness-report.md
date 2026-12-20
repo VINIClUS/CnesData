@@ -1,16 +1,18 @@
 # QLT-14: relatório inicial de fitness de arquitetura
 
-Refs #761, #726. Medido em 2026-12-19 sobre `develop` c16aa7f4 (depois do #768) com as
+Refs #761, #726. Medido em 2026-12-19 sobre `develop` 77fc047f (depois do #770) com as
 ferramentas deste PR.
 Definições e calibração: `docs/quality.md`, seção Fitness de arquitetura. A seção "Saída do
 gerador" é a saída de `nightly.d/60-fitness-report.sh` (títulos rebaixados um nível); a janela
-de churn de 180 dias cobre todo o histórico do repo, desde 2026-07-09 (598 commits). O resto é
+de churn de 180 dias cobre todo o histórico do repo, desde 2026-07-09 (604 commits). O resto é
 análise manual.
 
 ## Resumo
 
-- 36 componentes Python, 24 pacotes Go (3 `main`, 6 folhas `internal/*` fora de D).
-- Gate de D (`fitness-main-sequence`, 8 chaves, tolerância 5): `cnes_domain` 5.45,
+- 35 componentes Python (o #770 removeu `data_processor.migration`), 24 pacotes Go (3 `main`,
+  6 folhas `internal/*` fora de D).
+- Gate de D (`fitness-main-sequence`, 8 chaves, tolerância 5): `cnes_domain` 5.45 (medido
+  5.47 depois do #770, dentro da tolerância),
   `cnes_domain.control_plane` 8.06, `cnes_domain.orchestration` 24.17,
   `cnes_infra.control_plane` 38.78, `cnes_domain.billing` 48.48, `cnes_infra.billing` 71.56,
   `central_api.routes` 93.61, `cnes_domain.ports` 98.18 (score = 100*(1-D)).
@@ -33,7 +35,7 @@ a lista abaixo também traz os piores do gate.
 | `cnes_contracts` | 1.00 | dor | falso positivo | 11 modelos pydantic (dados, fora de A) e uma única unidade concreta, `export_all`. A estabilidade vem do versionamento de schema (drift em `ci_python_gate.sh`), não de abstração. |
 | `cnes_domain.pipeline` | 1.00 | dor | falso positivo | Só `CircuitBreaker`: utilitário estável e pouco volátil (churn 4). Zona de dor só dói em componente estável que muda. |
 | `cnes_infra.observability` | 1.00 | dor | falso positivo | `JsonLogFormatter` + `configure_json_stdout`, Ca = 3, churn 4. Mesmo caso: estável e não volátil. |
-| `cnes_domain` (raiz) | 0.95 | dor | dor real, concentrada | Ca = 68. `types.py` e `validators.py` são núcleo de valor e são estáveis por desenho, então nessa parte é falso positivo. Mas a raiz também tem `outbox_dispatcher.py`, que importa `ports`, e `public_leads.py`/`refresh_tokens.py`, importados por `ports`: é isso que fecha o ciclo `cnes_domain <-> ports <-> control_plane`. |
+| `cnes_domain` (raiz) | 0.95 | dor | dor real, concentrada | Ca = 67. `types.py` e `validators.py` são núcleo de valor e são estáveis por desenho, então nessa parte é falso positivo. Mas a raiz também tem `outbox_dispatcher.py`, que importa `ports`, e `public_leads.py`/`refresh_tokens.py`, importados por `ports`: é isso que fecha o ciclo `cnes_domain <-> ports <-> control_plane`. |
 
 Piores do gate (Ca+Ce e unidades >= 19):
 
@@ -136,7 +138,7 @@ calibração.
 Decisões do dono no PR #772:
 - Go fica só no relatório noturno. Com tolerância de 5 pontos, nenhum pacote não-main tem
   Ca+Ce >= 19 (o máximo é 13).
-- Tolerância de 5 pontos e massa >= 19 ficam como estão. Com isso, 28 dos 36 componentes Python
+- Tolerância de 5 pontos e massa >= 19 ficam como estão. Com isso, 27 dos 35 componentes Python
   ficam só no relatório.
 - A calibração Python fica como está: `NewType`/`TypeAlias` fora das unidades e dados fora do
   denominador de A.
@@ -167,7 +169,7 @@ Saída de `scripts/quality/nightly.d/60-fitness-report.sh`. Definições e calib
 | cnes_contracts | 2 | 0 | 0 | 0.00 | 0.00 | 1.00 | dor | não | 33 |
 | cnes_domain.pipeline | 2 | 0 | 0 | 0.00 | 0.00 | 1.00 | dor | não | 4 |
 | cnes_infra.observability | 3 | 0 | 0 | 0.00 | 0.00 | 1.00 | dor | não | 4 |
-| cnes_domain | 68 | 1 | 0 | 0.01 | 0.04 | 0.95 | dor | sim | 37 |
+| cnes_domain | 67 | 1 | 0 | 0.01 | 0.04 | 0.95 | dor | sim | 37 |
 | cnes_domain.control_plane | 57 | 5 | 3 | 0.08 | 0.00 | 0.92 | dor | sim | 44 |
 | cnes_infra | 5 | 1 | 0 | 0.17 | 0.00 | 0.83 | dor | não | 24 |
 | cnes_domain.orchestration | 16 | 4 | 5 | 0.20 | 0.04 | 0.76 | dor | sim | 19 |
@@ -190,7 +192,7 @@ Saída de `scripts/quality/nightly.d/60-fitness-report.sh`. Definições e calib
 | cnes_infra.billing | 19 | 37 | 1 | 0.66 | 0.05 | 0.28 | sequência | sim | 115 |
 | cnes_infra.ingestion | 0 | 3 | 2 | 1.00 | 0.25 | 0.25 | sequência | não | 23 |
 | data_processor.sources.sia | 1 | 3 | 4 | 0.75 | 0.00 | 0.25 | sequência | não | 8 |
-| central_api.routes | 3 | 19 | 4 | 0.86 | 0.07 | 0.06 | sequência | sim | 132 |
+| central_api.routes | 3 | 19 | 4 | 0.86 | 0.07 | 0.06 | sequência | sim | 133 |
 | cnes_domain.ports | 24 | 6 | 12 | 0.20 | 0.82 | 0.02 | sequência | sim | 46 |
 | central_api.repositories | 0 | 0 | 0 | - | - | - | indefinida | não | 16 |
 | cnes_domain.contracts | 2 | 0 | 0 | 0.00 | - | - | indefinida | não | 9 |
@@ -198,7 +200,6 @@ Saída de `scripts/quality/nightly.d/60-fitness-report.sh`. Definições e calib
 | cnes_domain.orchestration.source_definitions | 3 | 3 | 0 | 0.50 | - | - | indefinida | não | 4 |
 | cnes_domain.processing | 0 | 1 | 0 | 1.00 | 0.00 | 0.00 | sequência | não | 7 |
 | data_processor | 0 | 7 | 20 | 1.00 | 0.00 | 0.00 | sequência | não | 77 |
-| data_processor.migration | 0 | 1 | 4 | 1.00 | 0.00 | 0.00 | sequência | não | 8 |
 | data_processor.sources | 0 | 0 | 0 | - | - | - | indefinida | não | 1 |
 
 ### Python: ciclos entre componentes
@@ -252,11 +253,11 @@ Módulos com superfície >= 20, do mais raso:
 | packages/cnes_infra/src/cnes_infra/billing/disabled.py | 0.70 | 33 | 23 |
 | packages/cnes_infra/src/cnes_infra/billing/capacity_counters.py | 0.79 | 24 | 19 |
 | packages/cnes_domain/src/cnes_domain/billing/validation.py | 0.91 | 54 | 49 |
-| apps/data_processor/src/data_processor/migration/report.py | 0.95 | 22 | 21 |
 | apps/data_processor/src/data_processor/orchestration/attempt_store.py | 1.55 | 22 | 34 |
 | packages/cnes_domain/src/cnes_domain/control_plane/dispatch_start.py | 1.58 | 24 | 38 |
 | packages/cnes_infra/src/cnes_infra/aws/mode_canary_frames.py | 1.63 | 67 | 109 |
 | packages/cnes_infra/src/cnes_infra/billing/dynamodb_items.py | 1.69 | 77 | 130 |
+| packages/cnes_infra/src/cnes_infra/billing/dynamodb_quota_items.py | 1.77 | 75 | 133 |
 
 ### Mixins
 
@@ -271,7 +272,7 @@ Módulos com superfície >= 20, do mais raso:
 | Pacote | tipo | Ca | Ce | I | A | D | zona | profundidade |
 |---|---|---|---|---|---|---|---|---|
 | internal/delta | componente | 6 | 2 | 0.25 | 0.00 | 0.75 | dor | 7.20 |
-| internal/extractor | componente | 4 | 1 | 0.20 | 0.07 | 0.73 | dor | 6.60 |
+| internal/extractor | componente | 4 | 1 | 0.20 | 0.07 | 0.73 | dor | 6.67 |
 | internal/audit | componente | 2 | 1 | 0.33 | 0.00 | 0.67 | dor | 5.42 |
 | internal/queue | componente | 4 | 2 | 0.33 | 0.00 | 0.67 | dor | 7.47 |
 | internal/secrets | componente | 2 | 1 | 0.33 | 0.00 | 0.67 | dor | 7.50 |
