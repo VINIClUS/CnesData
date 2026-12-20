@@ -139,5 +139,6 @@ def test_todo_caso_tem_um_mutante() -> None:
 def test_amostra_de_rivais_e_deterministica_e_inclui_o_proprio_caso() -> None:
     first, last = _CATALOG[0], _CATALOG[-1]
     assert _rivals(first)[0] == first
-    assert _rivals(last) == _rivals(last)
+    wrapped = _CATALOG if _SAMPLE == "all" else (last, *_CATALOG[: int(_SAMPLE)])
+    assert _rivals(last) == wrapped
     assert len(_rivals(first)) == (len(_CATALOG) if _SAMPLE == "all" else int(_SAMPLE) + 1)
