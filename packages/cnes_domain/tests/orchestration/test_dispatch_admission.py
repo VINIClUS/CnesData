@@ -37,6 +37,7 @@ from cnes_domain.control_plane.environment_gate import (
 from cnes_domain.control_plane.execution_quota import AttemptStatus, decide_attempt
 from cnes_domain.orchestration.dispatch_admission import (
     ABSENCE_PROOF_GRACE_SECONDS,
+    AdmissionDependencies,
     EnvironmentAdmission,
     UnitPermitLost,
     dispatch_holder,
@@ -194,7 +195,7 @@ def probe() -> _Probe:
 
 
 def _service(gate: _MemoryGate, probe: _Probe) -> EnvironmentAdmission:
-    return EnvironmentAdmission(gate, probe, ENV, LEASE)
+    return EnvironmentAdmission(AdmissionDependencies(gate, probe), ENV, LEASE)
 
 
 def _current(gate: _MemoryGate) -> UnitPermit:
@@ -437,7 +438,7 @@ def test_construtor_valida_ambiente_e_lease(
     gate: _MemoryGate, probe: _Probe, environment: str, lease_seconds: int, message: str,
 ) -> None:
     with pytest.raises(ValueError, match=message):
-        EnvironmentAdmission(gate, probe, environment, lease_seconds)
+        EnvironmentAdmission(AdmissionDependencies(gate, probe), environment, lease_seconds)
 
 
 def test_admissao_do_ambiente_implementa_a_porta(gate: _MemoryGate, probe: _Probe) -> None:

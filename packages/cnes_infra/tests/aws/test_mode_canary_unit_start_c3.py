@@ -16,7 +16,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from moto import mock_aws
 
 from cnes_domain.control_plane.environment_gate import PermitHolder
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_infra.aws.mode_canary import ModeCanaryContext
 from cnes_infra.aws.mode_canary_dispatch import (
     StartPermit,
@@ -191,7 +191,8 @@ def _reconcile(client: Any, keeper: _Keeper, sfn: _StepFunctions) -> list[str]:
     plane = DynamoDBControlPlane(client, _TABLE_NAME, lambda: LATER)
     context = ModeCanaryContext(recorder, _TABLE_NAME, keeper.binding, plane)
     probe = StepFunctionsExecutionProbe(cast("Any", sfn), MACHINE)
-    EnvironmentAdmission(plane, probe, "prod", LEASE, plane, mode_canary=context).reconcile(LATER)
+    dependencies = AdmissionDependencies(plane, probe, plane, context)
+    EnvironmentAdmission(dependencies, "prod", LEASE).reconcile(LATER)
     return recorder.writes
 
 

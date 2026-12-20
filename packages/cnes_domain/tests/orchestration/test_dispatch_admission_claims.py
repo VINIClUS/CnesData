@@ -13,7 +13,11 @@ from cnes_domain.control_plane.dispatch_start import DispatchStartClaim
 from cnes_domain.control_plane.entities import RunDispatch
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
 from cnes_domain.control_plane.execution_quota import execution_period
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission, dispatch_holder
+from cnes_domain.orchestration.dispatch_admission import (
+    AdmissionDependencies,
+    EnvironmentAdmission,
+    dispatch_holder,
+)
 from cnes_domain.ports.environment_gate import (
     DeferralReason,
     DispatchDeferred,
@@ -161,7 +165,9 @@ def native():
         start_state="RESERVED",
         fence_version=0,
     )
-    service = EnvironmentAdmission(gate, probe, ENV, LEASE, cast("ControlPlanePort", control))
+    service = EnvironmentAdmission(
+        AdmissionDependencies(gate, probe, cast("ControlPlanePort", control)), ENV, LEASE
+    )
     return gate, probe, control, service
 
 

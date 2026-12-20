@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import TYPE_CHECKING, Final, cast
 
@@ -116,26 +116,29 @@ def _unbound_reentry(status: AcquisitionStatus, permit: UnitPermit) -> bool:
     return status is AcquisitionStatus.REENTERED and permit.execution_ref is None
 
 
+@dataclass(frozen=True, slots=True)
+class AdmissionDependencies:
+    """Gate do ambiente e probe do executor; control plane e canary só no dispatch nativo."""
+
+    gate: EnvironmentGatePort
+    probe: ExecutionProbePort
+    control_plane: ControlPlanePort | None = None
+    mode_canary: ModeCanaryAdmissionProvider | None = None
+
+
 class EnvironmentAdmission:
     """`DispatchAdmissionPort` sobre o gate do ambiente, sua quota mensal e o probe do executor."""
 
     def __init__(
-        self,
-        gate: EnvironmentGatePort,
-        probe: ExecutionProbePort,
-        environment: str,
-        lease_seconds: int,
-        control_plane: ControlPlanePort | None = None,
-        *,
-        mode_canary: ModeCanaryAdmissionProvider | None = None,
+        self, dependencies: AdmissionDependencies, environment: str, lease_seconds: int,
     ) -> None:
         """Raises: ValueError: Ambiente inválido ou lease menor que 1 segundo."""
-        self._gate = gate
-        self._probe = probe
+        self._gate = dependencies.gate
+        self._probe = dependencies.probe
         self._environment = require_environment(environment)
         self._lease_seconds = _require_lease(lease_seconds)
-        self._control_plane: ControlPlanePort | None = control_plane
-        self._mode_canary = mode_canary
+        self._control_plane = dependencies.control_plane
+        self._mode_canary = dependencies.mode_canary
 
     def admit(self, holder: PermitHolder, now: datetime) -> UnitAdmission | DispatchDeferred:
         """Adquire o permit e só então conta a tentativa do mês; outro holder cede pelo probe.
@@ -484,6 +487,7 @@ class EnvironmentAdmission:
 
 __all__ = [
     "ABSENCE_PROOF_GRACE_SECONDS",
+    "AdmissionDependencies",
     "EnvironmentAdmission",
     "UnitPermitLost",
     "dispatch_holder",

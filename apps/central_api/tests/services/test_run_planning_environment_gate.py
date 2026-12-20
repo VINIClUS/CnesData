@@ -39,6 +39,7 @@ from cnes_domain.control_plane.environment_gate import (
 from cnes_domain.control_plane.errors import FenceRejected
 from cnes_domain.orchestration.dispatch_admission import (
     ABSENCE_PROOF_GRACE_SECONDS,
+    AdmissionDependencies,
     EnvironmentAdmission,
 )
 from cnes_domain.orchestration.source_catalog import build_source_catalog
@@ -133,6 +134,10 @@ def gate(adapter: DynamoDBControlPlane) -> DynamoDBControlPlane:
     return adapter
 
 
+def _admission(gate: DynamoDBControlPlane, executor: _StepFunctions) -> EnvironmentAdmission:
+    return EnvironmentAdmission(AdmissionDependencies(gate, executor), _ENVIRONMENT, _LEASE_SECONDS)
+
+
 @pytest.fixture
 def service(
     adapter: DynamoDBControlPlane, executor: _StepFunctions, store: _FakeObjectStore,
@@ -143,7 +148,7 @@ def service(
         source_catalog=build_source_catalog(),
     )
     callbacks = ExecutionCallbacks(allow_execution, noop_execution_started)
-    admission = EnvironmentAdmission(gate, executor, _ENVIRONMENT, _LEASE_SECONDS)
+    admission = _admission(gate, executor)
     execution = ExecutionPolicyConfig(2, 300, callbacks, admission)
     return RunPlanningService(dependencies, execution, clock.now)
 
@@ -233,7 +238,7 @@ def test_erro_ambiguo_mantem_permit_apos_grace_sem_prova_de_cancelamento(
 
     assert executor.calls == ["start", "probe"]
     assert _held(gate).holder == _holder(_active(adapter))
-    rival = EnvironmentAdmission(gate, executor, _ENVIRONMENT, _LEASE_SECONDS)
+    rival = _admission(gate, executor)
     clock.advance(_GRACE - timedelta(seconds=1))
     assert rival.admit(_NEXT, clock.now()) == DispatchDeferred(DeferralReason.PERMIT_HELD)
     clock.advance(timedelta(seconds=1))

@@ -170,7 +170,10 @@ def test_billing_seguido_de_ausencia_retem_permit_ate_terminal_real(env, bound):
     from botocore.exceptions import ClientError
 
     from cnes_domain.control_plane.environment_gate import ClosePromotionFence
-    from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
+    from cnes_domain.orchestration.dispatch_admission import (
+        AdmissionDependencies,
+        EnvironmentAdmission,
+    )
     from cnes_infra.executor.step_functions import StepFunctionsExecutionProbe
 
     test_revogacao_preserva_claim_e_permit_ate_reconciliacao_nativa(env, bound)
@@ -199,7 +202,9 @@ def test_billing_seguido_de_ausencia_retem_permit_ate_terminal_real(env, bound):
     probe = StepFunctionsExecutionProbe(
         cast("Any", client), "arn:aws:states:us-east-1:123456789012:stateMachine:processor"
     )
-    admission = EnvironmentAdmission(env.plane, probe, "prod", 300, env.plane)
+    admission = EnvironmentAdmission(
+        AdmissionDependencies(env.plane, probe, env.plane), "prod", 300
+    )
     env.clock.advance(timedelta(hours=2))
     admission.reconcile(env.clock.now())
     after = env.plane.observe_environment_gate("prod")

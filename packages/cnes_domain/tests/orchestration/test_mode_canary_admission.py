@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from cnes_domain.control_plane.environment_gate import PermitHolder
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_domain.orchestration.mode_canary import (
     ModeCanaryBinding,
     ModeCanaryGrant,
@@ -171,7 +171,9 @@ def probe() -> _Probe:
 
 
 def _service(gate: _MemoryGate, probe: _Probe, provider: _Provider | None) -> EnvironmentAdmission:
-    return EnvironmentAdmission(gate, probe, ENV, LEASE, mode_canary=provider)
+    return EnvironmentAdmission(
+        AdmissionDependencies(gate, probe, mode_canary=provider), ENV, LEASE
+    )
 
 
 def test_mesma_flag_sem_registro_nao_admite(gate: _MemoryGate, probe: _Probe) -> None:

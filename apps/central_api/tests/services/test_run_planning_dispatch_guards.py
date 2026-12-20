@@ -20,11 +20,11 @@ from apps.central_api.tests.services.test_run_planning_environment_gate import (
     _ENDPOINT,
     _ENVIRONMENT,
     _GRACE,
-    _LEASE_SECONDS,
     _NEXT,
     _ORPHAN,
     _ORPHAN_REF,
     _active,
+    _admission,
     _claim,
     _held,
     _hold,
@@ -45,7 +45,6 @@ from cnes_domain.control_plane.entities import RawManifestRecord
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.control_plane.environment_gate import AcquisitionStatus, ClosePromotionFence
 from cnes_domain.control_plane.execution_quota import execution_period
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
 from cnes_domain.ports.environment_gate import (
     UNGATED_ADMISSION,
     DeferralReason,
@@ -242,7 +241,7 @@ def test_erro_ambiguo_na_reentrada_tardia_nao_libera(
     assert executor.calls == ["start", "probe"]
     assert (_held(gate).holder, _held(gate).acquired_at) == (_holder(dispatch), anchor)
     executor.statuses[f"exec-{dispatch.dispatch_id}"] = ExecutionStatus.RUNNING
-    rival = EnvironmentAdmission(gate, executor, _ENVIRONMENT, _LEASE_SECONDS)
+    rival = _admission(gate, executor)
     assert rival.admit(_NEXT, clock.now()) == DispatchDeferred(DeferralReason.PERMIT_HELD)
 
 

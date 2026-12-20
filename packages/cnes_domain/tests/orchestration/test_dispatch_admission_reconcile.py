@@ -351,7 +351,7 @@ def test_reconcile_propaga_erro_do_probe_sem_liberar(gate: _MemoryGate, probe: _
 
 
 @pytest.mark.parametrize(
-    ("presence", "elapsed", "execution_ref"),
+    "scenario",
     [
         (ExecutionPresence.RUNNING, GRACE * 4, _ref(HOLDER.dispatch_id)),
         (ExecutionPresence.ABSENT, GRACE - SECOND, None),
@@ -359,9 +359,9 @@ def test_reconcile_propaga_erro_do_probe_sem_liberar(gate: _MemoryGate, probe: _
     ids=["execucao-viva", "ausencia-recente"],
 )
 def test_settle_sem_prova_mantem_o_permit(
-    gate: _MemoryGate, probe: _Probe, presence: ExecutionPresence, elapsed: timedelta,
-    execution_ref: str | None,
+    gate: _MemoryGate, probe: _Probe, scenario: tuple[ExecutionPresence, timedelta, str | None],
 ) -> None:
+    presence, elapsed, execution_ref = scenario
     permit = gate.hold(HOLDER)
     probe.presence[HOLDER.dispatch_id] = presence
 

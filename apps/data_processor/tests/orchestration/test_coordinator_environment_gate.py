@@ -37,6 +37,7 @@ from cnes_domain.control_plane.environment_gate import (
 from cnes_domain.control_plane.errors import FenceRejected
 from cnes_domain.orchestration.dispatch_admission import (
     ABSENCE_PROOF_GRACE_SECONDS,
+    AdmissionDependencies,
     EnvironmentAdmission,
     UnitPermitLost,
 )
@@ -151,7 +152,9 @@ def coordinator(
         publisher=DatasetPublisher(store=store, control_plane=adapter), clock=clock.now,
     )
     callbacks = ExecutionCallbacks(allow_execution, noop_execution_started)
-    admission = EnvironmentAdmission(gate, executor, _ENVIRONMENT, _LEASE_SECONDS)
+    admission = EnvironmentAdmission(
+        AdmissionDependencies(gate, executor), _ENVIRONMENT, _LEASE_SECONDS
+    )
     return PipelineCoordinator(dependencies, ExecutionPolicyConfig(2, 300, callbacks, admission))
 
 
@@ -188,7 +191,7 @@ def _next_acquire(gate: DynamoDBControlPlane, clock: _MutableClock) -> Acquisiti
 
 
 def _rival(gate: DynamoDBControlPlane, executor: _StepFunctions) -> EnvironmentAdmission:
-    return EnvironmentAdmission(gate, executor, _ENVIRONMENT, _LEASE_SECONDS)
+    return EnvironmentAdmission(AdmissionDependencies(gate, executor), _ENVIRONMENT, _LEASE_SECONDS)
 
 
 def _claim(dispatch: RunDispatch, clock: _MutableClock) -> ClaimRunUnit:

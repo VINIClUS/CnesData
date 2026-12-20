@@ -18,7 +18,7 @@ from cnes_domain.control_plane.execution_quota import (
     ConsumeExecutionAttempt,
     execution_period,
 )
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_domain.ports.environment_gate import (
     DeferralReason,
     DispatchDeferred,
@@ -123,7 +123,7 @@ def test_tentativa_200_para_201_rejeita(quota: _Quota) -> None:
 
 def test_falha_de_start_conta_como_tentativa(quota: _Quota) -> None:
     adapter, client = quota
-    admission = EnvironmentAdmission(adapter, _AbsentProbe(), ENV, 300)
+    admission = EnvironmentAdmission(AdmissionDependencies(adapter, _AbsentProbe()), ENV, 300)
     assert admission.admit(HOLDER, NOW) == UnitAdmission(ENV, 1)
 
     # StartExecution raised: the caller only settles the permit, nothing refunds the attempt.
@@ -143,7 +143,7 @@ def test_quota_esgotada_nao_libera_o_permit_reancorado_entre_claim_e_leitura(
     later = NOW + timedelta(seconds=1)
     # The rival re-entry re-anchors after this acquire's claim and before its strong read.
     client.inject("get_item", lambda: rival.reanchor_unit_permit(ReanchorUnitPermit(ENV, 1, later)))
-    admission = EnvironmentAdmission(adapter, _AbsentProbe(), ENV, 300)
+    admission = EnvironmentAdmission(AdmissionDependencies(adapter, _AbsentProbe()), ENV, 300)
 
     deferred = admission.admit(HOLDER, NOW)
 
