@@ -11,11 +11,13 @@ from pathlib import Path
 import pytest
 
 from scripts.quality.adapters.crosshair import (
+    RUNTIME_ONLY,
     TARGETS,
     CrosshairError,
     Target,
     checked_targets,
     counterexamples,
+    main,
     require_expected,
 )
 
@@ -101,7 +103,7 @@ def _repo(tmp_path: Path) -> tuple[Path, dict[str, str]]:
     ):
         _write(shim / name, source, 0o755)
     listing = tmp_path / "listing.json"
-    _write(listing, _listing(repo, TARGETS))
+    _write(listing, _listing(repo, TARGETS | RUNTIME_ONLY))
     env = {
         "PATH": os.pathsep.join([str(shim), str(_VENV_BIN), "/usr/bin", "/bin"]),
         "HOME": str(tmp_path),
@@ -166,13 +168,26 @@ def test_crosshair_sem_achar_o_contrato_semeado_nao_gera_chave(tmp_path: Path) -
 def test_crosshair_falha_se_alvo_listado_perde_o_contrato(tmp_path: Path) -> None:
     repo, env = _repo(tmp_path)
     _baseline(repo, {})
-    _write(tmp_path / "listing.json", _listing(repo, TARGETS, frozenset({_COMPETENCIA})))
+    listing = _listing(repo, TARGETS | RUNTIME_ONLY, frozenset({_COMPETENCIA}))
+    _write(tmp_path / "listing.json", listing)
 
     rc, output = _run(repo, env)
 
     assert rc == 2, output
     assert f"crosshair_target_unchecked targets={_COMPETENCIA}" in output
     assert "ratchet_" not in output
+
+
+@pytest.mark.parametrize("target", sorted(RUNTIME_ONLY))
+def test_crosshair_nao_roda_contrato_so_de_runtime(tmp_path: Path, target: str) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, {})
+
+    rc, output = _run(repo, env, FAKE_COUNTEREXAMPLE=target)
+
+    assert rc == 0, output
+    assert f"target={target} " not in output
+    assert "ratchet_ok tool=crosshair entries=0" in output
 
 
 def test_crosshair_falha_se_a_ferramenta_quebra_num_alvo(tmp_path: Path) -> None:
@@ -225,11 +240,11 @@ def test_listagem_mantem_so_alvos_analisados_e_caminho_relativo(tmp_path: Path) 
     found = checked_targets(listing, tmp_path)
 
     assert set(found) == TARGETS - {_COMPETENCIA}
-    ids = "cnes_domain.control_plane.ids.run_dependency_key"
-    assert found[ids] == Target(
-        "cnes_domain.control_plane.ids",
-        "run_dependency_key",
-        "packages/cnes_domain/src/cnes_domain/control_plane/ids.py",
+    edge = "cnes_domain.control_plane.transitions._legal_job_edge"
+    assert found[edge] == Target(
+        "cnes_domain.control_plane.transitions",
+        "_legal_job_edge",
+        "packages/cnes_domain/src/cnes_domain/control_plane/transitions.py",
     )
 
 
@@ -245,6 +260,7 @@ def test_listagem_recusa_alvo_fora_do_repo(tmp_path: Path) -> None:
     [
         (TARGETS - {_COMPETENCIA}, f"crosshair_target_unchecked targets={_COMPETENCIA}"),
         (TARGETS | {"cnes_domain.validators.extra"}, "crosshair_target_unlisted"),
+        ((TARGETS | RUNTIME_ONLY) - {_COMPETENCIA}, "crosshair_target_unchecked"),
     ],
 )
 def test_alvos_analisados_precisam_casar_com_a_lista(found: frozenset[str], message: str) -> None:
@@ -252,3 +268,22 @@ def test_alvos_analisados_precisam_casar_com_a_lista(found: frozenset[str], mess
 
     with pytest.raises(CrosshairError, match=message):
         require_expected(targets)
+
+
+def test_contrato_so_de_runtime_analisavel_nao_conta_como_fora_da_lista() -> None:
+    targets = {name: Target("m", name, "p.py") for name in TARGETS | RUNTIME_ONLY}
+
+    require_expected(targets)
+
+
+def test_alvo_do_nightly_nao_pode_ser_so_de_runtime() -> None:
+    assert not TARGETS & RUNTIME_ONLY
+    assert {
+        "cnes_domain.control_plane.dispatch_identity.require_dispatch_id",
+        "cnes_domain.control_plane.ids.run_dependency_key",
+    } == RUNTIME_ONLY
+
+
+@pytest.mark.parametrize("budget", ["0", "601", "2.5", "abc", "-1"])
+def test_orcamento_fora_de_inteiro_de_1_a_600_e_recusado(budget: str) -> None:
+    assert main(["--budget", budget]) == 2

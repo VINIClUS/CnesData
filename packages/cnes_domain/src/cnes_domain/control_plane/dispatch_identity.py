@@ -12,7 +12,6 @@ _LOWER_HEX_16 = re.compile(r"^[0-9a-f]{16}$")
 
 
 def _require_dispatch_id(value: str, name: str) -> str:
-    """:raises ValueError: `value` fora de hex16 minúsculo."""
     if not _LOWER_HEX_16.fullmatch(value):
         raise ValueError(f"invalid_{name}")
     return value

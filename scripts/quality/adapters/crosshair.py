@@ -36,11 +36,16 @@ TARGETS = frozenset(
         "cnes_domain.validators.validate_cns",
         "cnes_domain.validators.validate_competencia",
         "cnes_domain.validators.require_competencia",
-        "cnes_domain.control_plane.ids.run_dependency_key",
         "cnes_domain.control_plane.transitions._legal_job_edge",
         "cnes_domain.control_plane.transitions._legal_run_edge",
         "cnes_domain.control_plane.transitions._legal_unit_edge",
+    }
+)
+# CrossHair never found their seeded bugs (not even at 120 s); the contracts only act at runtime.
+RUNTIME_ONLY = frozenset(
+    {
         "cnes_domain.control_plane.dispatch_identity.require_dispatch_id",
+        "cnes_domain.control_plane.ids.run_dependency_key",
     }
 )
 _SEED = """
@@ -55,6 +60,7 @@ _CHECK = ("check", "--analysis_kind=icontract")
 _COUNTEREXAMPLE = re.compile(r"^.+:\d+: error: ", re.MULTILINE)
 _NO_TARGETS = "contain no checkable functions"
 _WALL_FACTOR = 10
+_BUDGET_SECONDS = range(1, 601)
 _WALL_SLACK = 60.0
 _EXIT_OK = 0
 _EXIT_CONFIG = 2
@@ -126,7 +132,7 @@ def require_expected(found: Mapping[str, Target], expected: frozenset[str] = TAR
     missing = sorted(expected - found.keys())
     if missing:
         raise CrosshairError(f"crosshair_target_unchecked targets={','.join(missing)}")
-    unlisted = sorted(found.keys() - expected)
+    unlisted = sorted(found.keys() - expected - RUNTIME_ONLY)
     if unlisted:
         raise CrosshairError(f"crosshair_target_unlisted targets={','.join(unlisted)}")
 
@@ -156,37 +162,43 @@ def _clean_exit(result: subprocess.CompletedProcess[str], found: int) -> bool:
     return result.returncode == (_FOUND if found else _EXIT_OK)
 
 
-def _wall(budget: float) -> float:
+def _wall(budget: int) -> float:
     return budget * _WALL_FACTOR + _WALL_SLACK
+
+
+def _budget(raw: str) -> int:
+    if not (raw.isascii() and raw.isdecimal()) or int(raw) not in _BUDGET_SECONDS:
+        raise CrosshairError(f"crosshair_budget_invalid budget={raw!r} expected=1..600")
+    return int(raw)
 
 
 def list_targets(modules: Sequence[str] = MODULES) -> str:
     """Returns: JSON de `crosshair check --list_targets --json` dos módulos (sem resolver).
     Raises: CrosshairError se o CrossHair quebra.
     """
-    _, listing = _run([*_CHECK, "--list_targets", "--json", *modules], "list_targets", _wall(1.0))
+    _, listing = _run([*_CHECK, "--list_targets", "--json", *modules], "list_targets", _wall(1))
     return listing
 
 
-def check_target(target: Target, budget: float) -> list[str]:
+def check_target(target: Target, budget: int) -> list[str]:
     """Args: alvo e orçamento em segundos de CPU por condição.
     Returns: uma ocorrência da chave do alvo por contraexemplo.
     Raises: CrosshairError se o CrossHair quebra ou estoura o tempo de parede.
     """
     started = time.monotonic()
-    args = [*_CHECK, f"--per_condition_timeout={budget:g}", target.name]
+    args = [*_CHECK, f"--per_condition_timeout={budget}", target.name]
     found, _ = _run(args, target.name, _wall(budget))
     elapsed = time.monotonic() - started
     logger.info("crosshair_target target=%s found=%d elapsed=%.1f", target.name, found, elapsed)
     return [target.key] * found
 
 
-def check_seed(budget: float) -> None:
+def check_seed(budget: int) -> None:
     """Raises: CrosshairError se o CrossHair não acha o contrato violado semeado."""
     with tempfile.TemporaryDirectory() as workdir:
         seed = Path(workdir) / "crosshair_seed.py"
         seed.write_text(_SEED, encoding="utf-8")
-        args = [*_CHECK, f"--per_condition_timeout={budget:g}", str(seed)]
+        args = [*_CHECK, f"--per_condition_timeout={budget}", str(seed)]
         found, _ = _run(args, str(seed), _wall(budget))
     if not found:
         raise CrosshairError("crosshair_seed_not_found")
@@ -194,17 +206,18 @@ def check_seed(budget: float) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Args: argv da CLI (`--budget` em segundos de CPU por condição de cada alvo).
-    Returns: 0 com as chaves no stdout, 2 se o CrossHair não pôde decidir.
+    """Args: argv da CLI (`--budget`: inteiro de 1 a 600 s de CPU por condição de cada alvo).
+    Returns: 0 com as chaves no stdout, 2 se o orçamento é inválido ou o CrossHair não decidiu.
     """
     parser = argparse.ArgumentParser(description="CrossHair por função contratada.")
-    parser.add_argument("--budget", type=float, required=True)
-    budget = parser.parse_args(sys.argv[1:] if argv is None else argv).budget
+    parser.add_argument("--budget", required=True)
+    raw = str(parser.parse_args(sys.argv[1:] if argv is None else argv).budget)
     try:
+        budget = _budget(raw)
         check_seed(budget)
         found = checked_targets(list_targets(), Path.cwd())
         require_expected(found)
-        keys = [key for name in sorted(found) for key in check_target(found[name], budget)]
+        keys = [key for name in sorted(TARGETS) for key in check_target(found[name], budget)]
     except CrosshairError as exc:
         logger.error("crosshair_failed %s", exc)
         return _EXIT_CONFIG

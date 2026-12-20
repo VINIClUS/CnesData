@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from hypothesis import settings
 
 from scripts.quality.adapters.crosshair import (
+    RUNTIME_ONLY,
     TARGETS,
     Target,
     check_seed,
@@ -57,7 +58,7 @@ def test_todo_alvo_listado_tem_contrato_analisavel_pelo_crosshair() -> None:
     found = checked_targets(list_targets(), _ROOT)
 
     require_expected(found)
-    assert set(found) == TARGETS
+    assert set(found) == TARGETS | RUNTIME_ONLY
 
 
 def test_perfil_crosshair_do_hypothesis_usa_o_backend_crosshair() -> None:

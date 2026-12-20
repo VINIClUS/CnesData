@@ -95,7 +95,6 @@ def _run_dependency_key(
     file_subtype: str,
     competencia: str,
 ) -> str:
-    """:raises ValueError: componente vazio, com separador ou competência fora de YYYY-MM."""
     components = (tenant_id, source_type, file_subtype)
     for component in components:
         require_key_component(component)

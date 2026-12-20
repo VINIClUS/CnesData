@@ -26,5 +26,5 @@ properties_rc=0
 HYPOTHESIS_PROFILE=crosshair uv run --no-build pytest -q -p no:cacheprovider "${properties[@]}" ||
   properties_rc=$?
 printf 'crosshair_done contracts_rc=%s properties_rc=%s\n' "$contracts_rc" "$properties_rc"
-[ "$contracts_rc" -eq 0 ] || exit "$contracts_rc"
+[[ "$contracts_rc" -eq 0 ]] || exit "$contracts_rc"
 exit "$properties_rc"
