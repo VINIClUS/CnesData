@@ -173,7 +173,7 @@ class MemoryClaims:
             raise FenceRejected(ErrorCode.DISPATCH_FENCE_REJECTED)
         if dispatch.state not in _LIVE_DISPATCH:
             raise LeaseLost(ErrorCode.DISPATCH_TERMINAL)
-        if dispatch.lease_until <= self.clock.now():
+        if dispatch.lease_until <= self.clock.now() and dispatch.start_claim is None:
             raise LeaseLost(ErrorCode.DISPATCH_EXPIRED)
 
     def _check_unit_lease(self, unit: Any, command: Any) -> None:

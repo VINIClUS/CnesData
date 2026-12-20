@@ -140,7 +140,9 @@ def _dispatch_without(rule: str) -> Callable[[Any, Any, Any], None]:
             raise FenceRejected(ErrorCode.DISPATCH_FENCE_REJECTED)
         if rule != "terminal" and dispatch.state.value == "TERMINAL":
             raise LeaseLost(ErrorCode.DISPATCH_TERMINAL)
-        if rule != "expiry" and dispatch.lease_until <= fake.clock.now():
+        started = rule != "start_claim" and dispatch.start_claim is not None
+        expired = dispatch.lease_until <= fake.clock.now() and not started
+        if rule != "expiry" and expired:
             raise LeaseLost(ErrorCode.DISPATCH_EXPIRED)
 
     return mutated
@@ -216,6 +218,9 @@ MUTANTS: Final[dict[str, Mutant]] = {
     ),
     "dispatch_expirado_recusa_operacoes": Mutant(
         "memory", "_check_dispatch", _dispatch_without("expiry")
+    ),
+    "dispatch_iniciado_sobrevive_ao_prazo_da_reserva": Mutant(
+        "memory", "_check_dispatch", _dispatch_without("start_claim")
     ),
     "dispatch_terminal_recusa_operacoes": Mutant(
         "memory", "_check_dispatch", _dispatch_without("terminal")
