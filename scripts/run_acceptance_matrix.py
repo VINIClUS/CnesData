@@ -70,7 +70,8 @@ class AcceptanceMatrixResult:
 
     @property
     def releasable(self) -> bool:
-        return bool(self.cases) and all(case.status != "FAIL" for case in self.cases)
+        statuses = {case.status for case in self.cases}
+        return "PASS" in statuses and "FAIL" not in statuses
 
 
 @dataclass(frozen=True, slots=True)
@@ -357,7 +358,7 @@ def main(
     execute: Executor = execute_step, git: GitReader = git_state,
 ) -> int:
     """Args: argv da CLI; catálogo; executor de passos; leitor do estado do git.
-    Returns: 0 releasable; 1 algum caso FAIL; 2 catálogo, árvore, commit ou evidência inválidos.
+    Returns: 0 releasable; 1 algum FAIL ou nenhum PASS; 2 catálogo, árvore, commit ou evidência.
     """
     args = _parser().parse_args(argv)
     try:
