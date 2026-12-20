@@ -21,7 +21,7 @@ from apps.data_processor.tests.orchestration.test_coordinator_environment_gate i
 from cnes_domain.control_plane.commands import BindRunDispatch
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_domain.ports.processing import CancelRunExecution
 from data_processor.orchestration.coordinator import PipelineCoordinator
 
@@ -92,7 +92,9 @@ def test_bind_conflict_claim_generation_divergente_preserva_row_sem_cancelar(
             race.adapter, "get_run_dispatch", lambda tenant_id, run_id: visible,
         )
 
-    admission = EnvironmentAdmission(gate, race.executor, _ENVIRONMENT, _LEASE_SECONDS)
+    admission = EnvironmentAdmission(
+        AdmissionDependencies(gate, race.executor), _ENVIRONMENT, _LEASE_SECONDS
+    )
     coordinator = PipelineCoordinator(
         _dependencies(race.adapter, race.executor, race.store, race.clock),
         replace(_execution(), admission=admission),

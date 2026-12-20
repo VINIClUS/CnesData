@@ -17,7 +17,11 @@ from cnes_domain.control_plane.dispatch_start import (
     request_sha256,
 )
 from cnes_domain.control_plane.enums import RunStage, RunState
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission, dispatch_holder
+from cnes_domain.orchestration.dispatch_admission import (
+    AdmissionDependencies,
+    EnvironmentAdmission,
+    dispatch_holder,
+)
 from cnes_domain.orchestration.planner import (
     RunPlan,
     execution_request,
@@ -153,8 +157,8 @@ def native_start(client: Any, table: str, case: NativeCase) -> dict[str, Any]:
     reserved = _reserve(plane, case, plan)
     request = execution_request(plan, reserved, min(len(reserved.unit_ids),
                                                     plan.deployment_limit))
-    gate = EnvironmentAdmission(plane, _AbsentProbe(), "prod", case.lease_seconds, plane,
-                                mode_canary=_Canary(case.promotion_id))
+    dependencies = AdmissionDependencies(plane, _AbsentProbe(), plane, _Canary(case.promotion_id))
+    gate = EnvironmentAdmission(dependencies, "prod", case.lease_seconds)
     recorder.step = "admit"
     admission = gate.admit(dispatch_holder(reserved, request), case.now)
     assert isinstance(admission, UnitAdmission)

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, cast
 
 from botocore.config import Config
 
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_domain.ports.environment_gate import UNGATED_ADMISSION, EnvironmentGatePort
 from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
 from cnes_infra.aws.settings import AwsRuntimeConfigurationError
@@ -142,13 +142,9 @@ def build_dispatch_admission(
     if not isinstance(control_plane, EnvironmentGatePort):
         raise AwsRuntimeConfigurationError("environment_gate_unsupported")
     probe = StepFunctionsExecutionProbe(clients.step_functions, settings.state_machine_arn)
+    dependencies = AdmissionDependencies(control_plane, probe, control_plane, mode_canary)
     return EnvironmentAdmission(
-        control_plane,
-        probe,
-        settings.environment,
-        settings.processor_lease_seconds,
-        control_plane,
-        mode_canary=mode_canary,
+        dependencies, settings.environment, settings.processor_lease_seconds,
     )
 
 

@@ -27,7 +27,7 @@ from cnes_domain.control_plane.execution_quota import (
     ConsumeExecutionAttempt,
     execution_period,
 )
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_domain.ports.environment_gate import (
     DeferralReason,
     DispatchDeferred,
@@ -128,7 +128,7 @@ def _reanchors_out_of_order(
 
 def _late_reentry_against_rival(gate: DynamoDBControlPlane, environment: str) -> list[object]:
     gate.acquire_unit_permit(_acquire(environment, 1))
-    admission = EnvironmentAdmission(gate, _AbsentProbe(), environment, 300)
+    admission = EnvironmentAdmission(AdmissionDependencies(gate, _AbsentProbe()), environment, 300)
     return _race(
         lambda: admission.admit(_holder(1), LATE), lambda: admission.admit(_holder(2), LATE),
     )

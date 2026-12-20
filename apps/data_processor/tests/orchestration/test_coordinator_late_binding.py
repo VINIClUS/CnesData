@@ -42,7 +42,7 @@ from cnes_domain.control_plane.enums import (
     RunUnitState,
 )
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_domain.ports.processing import CancelRunExecution, ExecutionPermit, ExecutionStatus
 from data_processor.orchestration.coordinator import PipelineCoordinator
 from data_processor.orchestration.unit_worker import (
@@ -234,7 +234,9 @@ def test_bind_tardio_liquida_admissao_apos_executor_concluido(
             race.worker().execute(race.claim(request, unit_id))
         race.executor.set_status(f"exec-{request.dispatch_id}", ExecutionStatus.SUCCEEDED)
 
-    admission = EnvironmentAdmission(gate, race.executor, _ENVIRONMENT, _LEASE_SECONDS)
+    admission = EnvironmentAdmission(
+        AdmissionDependencies(gate, race.executor), _ENVIRONMENT, _LEASE_SECONDS
+    )
     coordinator = PipelineCoordinator(
         _dependencies(race.adapter, race.executor, race.store, race.clock),
         replace(_execution(), admission=admission),
@@ -267,7 +269,9 @@ def test_callback_falho_apos_conclusao_liquida_a_mesma_admissao(
         race.executor.set_status(execution_ref, ExecutionStatus.SUCCEEDED)
         raise RuntimeError("callback=after-complete")
 
-    admission = EnvironmentAdmission(gate, race.executor, _ENVIRONMENT, _LEASE_SECONDS)
+    admission = EnvironmentAdmission(
+        AdmissionDependencies(gate, race.executor), _ENVIRONMENT, _LEASE_SECONDS
+    )
     coordinator = PipelineCoordinator(
         _dependencies(race.adapter, race.executor, race.store, race.clock),
         replace(_execution(started=started), admission=admission),
