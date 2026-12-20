@@ -40,6 +40,10 @@ PROOF: Final = b'{"resolution":"TERMINAL"}\n'
 HOLDER: Final = PermitHolder(TenantId("354130"), "run-01", "0123456789abcdef")
 OTHER: Final = PermitHolder(TenantId("354130"), "run-02", "fedcba9876543210")
 NATIVE: Final = PermitHolder(TenantId("354130"), "run-03", "00000000000000ff", 1, REQUEST)
+# The request_sha256 the product frame derives for this holder's dispatch: its acquire goes
+# through aws/mode_canary_dispatch.py in the frame adapter (environment_gate_moto.py).
+CANARY_REQUEST: Final = "be2894f7e88b9cee216702d61bce04923ab65ffd6326220e14a6b1b320a98642"
+CANARY: Final = PermitHolder(TenantId("354130"), "run-04", "00000000000000aa", 1, CANARY_REQUEST)
 # Audit evidence the adapter writes beside the rules; no rule reads it back (see the PR).
 EVIDENCE_FIELDS: Final = frozenset(
     {"closed_membership", "closed_membership_sha256", "close_receipt", "confirmed_at", "settlement"}
@@ -88,6 +92,11 @@ def _reserved(token: int, holder: PermitHolder = NATIVE) -> UnitPermit:
 
 def _starting(token: int) -> UnitPermit:
     return replace(_reserved(token), start_state="STARTING", fence_version=1)
+
+
+def _canary_reserved(token: int, canary: str) -> UnitPermit:
+    issued = _issued(token, CANARY, canary)
+    return replace(issued, generation=1, request_sha256=CANARY_REQUEST, start_state="RESERVED")
 
 
 def _holder_view(holder: PermitHolder) -> tuple[object, ...]:
@@ -308,6 +317,9 @@ def _case_release_com_geracao_divergente_e_recusado(gate: Any, seed: Seed) -> No
     _expect(gate, _issued(2))
 
 
+# Not covered, accepted as unreachable: replaying a close on a CLOSED fence without
+# closed_membership_sha256 is False in the adapter and True in close_fence. Only a legacy fence
+# item written before the membership snapshot (#497) has that shape; no port operation makes one.
 def _case_close_fecha_e_o_replay_e_idempotente(gate: Any, seed: Seed) -> None:
     assert gate.close_promotion_fence(_close()) is True
     assert gate.close_promotion_fence(_close(now=LATER)) is True
@@ -357,6 +369,35 @@ def _case_close_preserva_o_permit_ocupado(gate: Any, seed: Seed) -> None:
     _expect(gate, bound, (FenceState.CLOSED, PROMOTION, 1, NOW))
 
 
+def _case_acquire_nativo_do_canary_com_fence_fechado(gate: Any, seed: Seed) -> None:
+    gate.close_promotion_fence(_close())
+    reserved = _canary_reserved(1, PROMOTION)
+
+    acquisition = gate.acquire_unit_permit(_acquire(CANARY, canary=PROMOTION))
+    again = gate.acquire_unit_permit(_acquire(CANARY, canary=PROMOTION, now=LATER))
+
+    assert acquisition == PermitAcquisition(AcquisitionStatus.ACQUIRED, reserved)
+    assert again == PermitAcquisition(AcquisitionStatus.REENTERED, reserved)
+    assert gate.bind_unit_permit(_bind(1)) is True
+    assert gate.renew_unit_permit(RenewUnitPermit(ENV, 1, LATER, 600)) is True
+    lease_until = LATER + timedelta(seconds=600)
+    started = replace(reserved, execution_ref="exec-1", start_state="STARTED")
+    _expect(gate, replace(started, lease_until=lease_until), (FenceState.CLOSED, PROMOTION, 1, NOW))
+
+
+def _case_acquire_nativo_do_canary_segue_o_fence(gate: Any, seed: Seed) -> None:
+    gate.close_promotion_fence(_close())
+
+    blocked = gate.acquire_unit_permit(_acquire(CANARY, canary=OTHER_PROMOTION))
+    assert gate.reopen_promotion_fence(_reopen()) is True
+    admitted = gate.acquire_unit_permit(_acquire(CANARY, canary=OTHER_PROMOTION))
+
+    assert blocked == PermitAcquisition(AcquisitionStatus.FENCE_CLOSED, None)
+    reserved = _canary_reserved(1, OTHER_PROMOTION)
+    assert admitted == PermitAcquisition(AcquisitionStatus.ACQUIRED, reserved)
+    _expect(gate, reserved, (FenceState.OPEN, PROMOTION, 2, LATER))
+
+
 def environment_gate_cases() -> tuple[EnvironmentGateCase, ...]:
     """Retorna o catálogo estável de cenários do permit e do fence."""
     runners = (
@@ -383,6 +424,8 @@ def environment_gate_cases() -> tuple[EnvironmentGateCase, ...]:
         _case_close_atrasado_apos_reopen_nao_refecha,
         _case_reopen_de_fence_nunca_fechado_e_recusado,
         _case_close_preserva_o_permit_ocupado,
+        _case_acquire_nativo_do_canary_com_fence_fechado,
+        _case_acquire_nativo_do_canary_segue_o_fence,
     )
     return tuple(
         EnvironmentGateCase(runner.__name__.removeprefix("_case_"), runner) for runner in runners
@@ -390,6 +433,7 @@ def environment_gate_cases() -> tuple[EnvironmentGateCase, ...]:
 
 
 __all__ = [
+    "CANARY",
     "ENV",
     "EVIDENCE_FIELDS",
     "NOW",
