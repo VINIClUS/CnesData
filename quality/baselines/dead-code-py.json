@@ -25,7 +25,6 @@
     "packages/cnes_domain/src/cnes_domain/billing/validation.py::unused-variable::FrozenMapping.popitem": 1,
     "packages/cnes_domain/src/cnes_domain/competencia.py::unused-function::janela_valida": 1,
     "packages/cnes_domain/src/cnes_domain/competencia.py::unused-function::periodo_atual": 1,
-    "packages/cnes_domain/src/cnes_domain/competencia.py::unused-function::quinto_dia_util": 1,
     "packages/cnes_domain/src/cnes_domain/config.py::unused-class::Settings": 1,
     "packages/cnes_domain/src/cnes_domain/config.py::unused-function::exigir_inteiro": 1,
     "packages/cnes_domain/src/cnes_domain/contracts/schemas.py::unused-class::EstabelecimentoContract": 1,
