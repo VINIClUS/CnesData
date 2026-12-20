@@ -31,7 +31,7 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 | Testes | pytest + cobertura (100% branch packages, 90% apps) | required | ativo |
 | Testes | contratos JSON Schema/OpenAPI | drift em `ci_python_gate.sh` | ativo |
 | Testes | stateful, diferencial, golden Go→Python, `inline-snapshot` | `checks.d/45-behavior.sh` (perfil `ci`), `nightly.d/20` (perfil `nightly`); snapshots na fase `apps` | ativo |
-| Testes | mutmut, gremlins, schemathesis | `nightly.d` + ratchet de score | planejado (WS5b) |
+| Testes | mutmut, gremlins, schemathesis | ratchets de score `mutmut` e `gremlins` (job `mutation` do `Quality nightly`); schemathesis em `checks.d/50` (amostra) e `nightly.d/45` | ativo |
 | Testes | ordem aleatória (`pytest-randomly`) | `nightly.d` | ativo |
 | Formal | TLA+/TLC, CrossHair, Lean | `nightly.d` | planejado (WS6, WS7, WS9) |
 | Runtime | simulação determinística, invariantes | suíte rápida + `nightly.d` | planejado (WS8, WS10) |
@@ -72,7 +72,10 @@ primeiro pai do merge ref testado, e não a ponta atual da branch. Editar o JSON
 mão não basta para crescer. Cada chave nova ou maior precisa de uma linha
 `<tool> <chave> <contagem> <motivo>` **adicionada pelo próprio PR** em
 `quality/accepted-regressions.txt`; linhas herdadas da base não valem. A contagem é o máximo
-aceito para a chave. Em push e localmente, só vale a baseline do próprio checkout.
+aceito para a chave. Em ratchet de score (`--kind scores`), o terceiro campo é um piso decimal
+entre 0 e 100: a queda contra a base só passa se o score atual for maior ou igual ao piso, e
+uma chave sem linha nunca passa, nem caindo a 0. Em push e localmente, só vale a baseline do
+próprio checkout.
 
 ### Escopo e supressões
 
@@ -141,6 +144,32 @@ calada.
   conta.
 - No nightly, faltar bun, `node_modules` ou Go é falha (rc=2), nunca pulo.
 - Nenhum gate apaga código. Remover legado é proposta para o dono.
+
+## Mutação e fuzz de API
+
+- `nightly.d/30-mutmut.sh`: score por módulo de `cnes_domain` e dos módulos de transformação de
+  `data_processor/pipeline`, score = (killed + timeout) / (total - skipped). Roda num stage com
+  cada pacote em `src/<pkg>`, porque o install editável faria os testes importarem o código
+  original. Antes do score, um mutante semeado à mão no canário de cada shard precisa morrer.
+  `MUTMUT_SHARD` escolhe o shard, e as chaves dos outros shards passam intactas.
+- `nightly.d/31-gremlins.sh`: score por pacote Go (`extractor`, `writer`, `apiclient`, sem
+  `generated.go`), com gremlins e Go pinados. O gremlins v0.9.2 só compila com Go 1.27
+  (`GREMLINS_BUILD_GOTOOLCHAIN`); os testes mutados rodam no `GOTOOLCHAIN` do CI (1.26.12).
+- No CI, os dois rodam no job `mutation` (matriz de shards). O `heavy` exporta
+  `QUALITY_SKIP_MUTATION=1`.
+- Os dois ratchets de score usam tolerância de 1,0 ponto percentual
+  (`ratchet_run scores ... --tolerance 1.0`). Uma queda maior que 1 ponto é regressão; uma
+  subida maior que 1 ponto é stale e pede `RATCHET_MODE=update`. Editar um módulo muda a
+  contagem de mutantes e mexe alguns centésimos no score, e isso não deve reprovar o PR.
+- O `update` de score só sobe um valor, grava chave nova e remove chave que sumiu. Uma queda,
+  mesmo dentro da tolerância, só entra na baseline com `RATCHET_ACCEPT_REGRESSION=1`. Assim a
+  tolerância absorve ruído no `check`, mas não abaixa o piso a cada update.
+- Limite aceito: a medição é por módulo, então apagar um único teste pode ficar dentro de 1
+  ponto (até cerca de N/100 sobreviventes novos num módulo de N mutantes, por PR).
+- `checks.d/50-schemathesis-smoke.sh` e `nightly.d/45-schemathesis.sh`: toda operação do
+  OpenAPI do `central_api` (app aws em processo, sob moto) responde sem 5xx e conforme o
+  schema. O smoke usa 10 exemplos fixos; o nightly usa `API_FUZZ_MAX_EXAMPLES` e registra
+  `api_fuzz_seed`.
 
 ## Formatação
 

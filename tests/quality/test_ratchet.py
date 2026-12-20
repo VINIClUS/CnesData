@@ -398,3 +398,71 @@ def test_rejeita_contagem_invalida_no_aceite(tmp_path: Path, count: str) -> None
     rc = _check_com_aceite(tmp_path, f"{_KEY_A}\n{_KEY_B}\n", f"demo {_KEY_B} {count} m\n", "")
 
     assert rc == 2
+
+
+def _check_score_contra_a_base(tmp_path: Path, current: float, base: float, accepted: str) -> int:
+    _run(tmp_path, "init", f"m {current}\n", "scores")
+    payload = {"tool": "demo", "kind": "scores", "entries": {"m": base}}
+    base_path = _write(tmp_path / "base.json", json.dumps(payload))
+    novo = _write(tmp_path / "accepted.txt", accepted)
+    return _run(
+        tmp_path,
+        "check",
+        f"m {current}\n",
+        "scores",
+        "--base-baseline",
+        str(base_path),
+        "--accepted",
+        str(novo),
+    )
+
+
+def test_score_que_cai_a_zero_contra_a_base_falha_sem_aceite(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert _check_score_contra_a_base(tmp_path, current=0, base=79.63, accepted="") == 1
+    assert "ratchet_regression tool=demo key=m baseline=79.63 current=0" in caplog.text
+
+
+@pytest.mark.parametrize(("current", "rc"), [(60.0, 0), (50.0, 0), (30.0, 1)])
+def test_aceite_de_score_e_um_piso(tmp_path: Path, current: float, rc: int) -> None:
+    aceite = "demo m 50 testes do modulo reescritos\n"
+
+    assert _check_score_contra_a_base(tmp_path, current=current, base=80, accepted=aceite) == rc
+
+
+def test_aceite_de_score_aceita_piso_decimal(tmp_path: Path) -> None:
+    aceite = "demo m 84.49 queda do QLT-04\n"
+
+    assert _check_score_contra_a_base(tmp_path, current=84.49, base=84.51, accepted=aceite) == 0
+
+
+@pytest.mark.parametrize("floor", ["x", "-1", "100.5", "nan"])
+def test_rejeita_piso_de_score_invalido_no_aceite(tmp_path: Path, floor: str) -> None:
+    aceite = f"demo m {floor} motivo\n"
+
+    assert _check_score_contra_a_base(tmp_path, current=70, base=80, accepted=aceite) == 2
+
+
+def test_update_de_score_nao_grava_queda_dentro_da_tolerancia(tmp_path: Path) -> None:
+    _run(tmp_path, "init", "m 87.59\n", "scores")
+
+    assert _run(tmp_path, "check", "m 87.09\n", "scores", "--tolerance", "1") == 0
+    assert _run(tmp_path, "update", "m 87.09\n", "scores", "--tolerance", "1") == 0
+    assert _baseline(tmp_path)["entries"] == {"m": 87.59}
+
+
+def test_update_de_score_grava_subida_chave_nova_e_remove_chave_sumida(tmp_path: Path) -> None:
+    _run(tmp_path, "init", "m 80\nn 50\n", "scores")
+
+    assert _run(tmp_path, "update", "m 85\no 30\n", "scores", "--tolerance", "1") == 0
+    assert _baseline(tmp_path)["entries"] == {"m": 85.0, "o": 30.0}
+
+
+@pytest.mark.parametrize("current", [79.5, 70.0])
+def test_update_de_score_com_aceite_explicito_grava_a_queda(tmp_path: Path, current: float) -> None:
+    _run(tmp_path, "init", "m 80\n", "scores")
+
+    args = ("scores", "--tolerance", "1", "--accept-regression")
+    assert _run(tmp_path, "update", f"m {current}\n", *args) == 0
+    assert _baseline(tmp_path)["entries"] == {"m": current}

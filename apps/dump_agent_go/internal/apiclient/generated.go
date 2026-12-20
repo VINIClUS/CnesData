@@ -3821,7 +3821,9 @@ type ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse 
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *interface{}
 	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
+	JSON422 *struct {
+		Detail string `json:"detail"`
+	}
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -3830,7 +3832,9 @@ func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetRespon
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse) GetJSON422() *HTTPValidationError {
+func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse) GetJSON422() *struct {
+	Detail string `json:"detail"`
+} {
 	return r.JSON422
 }
 
@@ -5323,7 +5327,9 @@ func ParseReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResp
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
+		var dest struct {
+			Detail string `json:"detail"`
+		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

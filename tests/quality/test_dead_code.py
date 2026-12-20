@@ -133,8 +133,11 @@ def test_nightly_pina_o_go_do_release_e_so_o_job_de_flag_escreve_no_pr() -> None
     assert [step["with"]["go-version"] for step in _steps_using(heavy, "actions/setup-go")] == [
         "1.26.12"
     ]
-    assert flag["needs"] == "heavy"
-    assert flag["if"] == "failure() && github.event_name == 'pull_request'"
+    assert flag["needs"] == ["heavy", "mutation"]
+    assert " ".join(flag["if"].split()) == (
+        "!cancelled() && github.event_name == 'pull_request' && "
+        "(needs.heavy.result == 'failure' || needs.mutation.result == 'failure')"
+    )
     assert flag["permissions"] == {
         "contents": "read",
         "pull-requests": "write",
