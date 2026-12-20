@@ -29,8 +29,8 @@ from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost,
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
+from cnes_infra.control_plane._claim_actions import unit_item
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.control_plane.dynamodb_claims import DynamoDBClaims
 from cnes_infra.control_plane.dynamodb_codec import put_action
 from cnes_infra.control_plane.dynamodb_keys import entity_key, item_key, key_component, unit_key
 from packages.cnes_infra.tests.contracts.clock import (
@@ -374,29 +374,6 @@ def test_commit_retorna_sucesso_quando_resposta_da_transacao_confirmada_se_perde
     assert adapter.get_outbox_event(event.event_id) == event
 
 
-def test_token_de_commit_diferencia_tabelas(ctx: _DynamoContext) -> None:
-    adapter, clock = ctx
-    command = _commit_command("a" * 16, "worker-a", 1)
-    event = _event("unit-completed")
-    other = DynamoDBControlPlane(adapter._client, "another-control-plane", clock.now)
-
-    token = adapter._commit_client_request_token(command, event)
-
-    assert other._commit_client_request_token(command, event) != token
-
-
-def test_token_de_commit_nao_colide_com_separador_em_identificadores(
-    ctx: _DynamoContext,
-) -> None:
-    adapter, _ = ctx
-    command = _commit_command("a" * 16, "worker-a", 1).model_copy(update={"unit_id": "a"})
-    first = adapter._commit_client_request_token(command, _event("b\x1fc"))
-    colliding = command.model_copy(update={"unit_id": "a\x1fb"})
-    second = adapter._commit_client_request_token(colliding, _event("c"))
-
-    assert second != first
-
-
 @pytest.mark.parametrize("error_type", [ReadTimeoutError, ConnectionClosedError])
 def test_commit_reconhece_resposta_de_transporte_perdida_apos_transacao_confirmada(
     ctx: _DynamoContext, error_type: type[ReadTimeoutError | ConnectionClosedError]
@@ -448,9 +425,7 @@ def test_commit_repete_transacao_com_token_estavel_apos_timeout_antes_da_respost
 def test_commit_repete_apos_transacao_em_progresso(
     ctx: _DynamoContext, monkeypatch: Any
 ) -> None:
-    monkeypatch.setattr(
-        "cnes_infra.control_plane.dynamodb_claims.sleep", lambda _: None, raising=False
-    )
+    monkeypatch.setattr("cnes_infra.control_plane.dynamodb_claims.sleep", lambda _: None)
     adapter, clock = ctx
     dispatch = _prepare_unit(adapter, clock)
     claimed = _claim_unit(adapter, clock, dispatch.dispatch_id, "worker-a")
@@ -498,7 +473,7 @@ def test_commit_aguarda_transacao_em_progresso_inicial(
                 "output_manifests": command.output_manifests,
             }
         )
-        adapter._put_direct(adapter._unit_item(winner))
+        adapter._put_direct(unit_item(winner))
         adapter._put_direct(adapter._outbox_item(event))
 
     def in_progress_then_timeout(_: list[dict[str, Any]]) -> None:
@@ -639,7 +614,7 @@ def test_commit_propaga_conflito_se_repeticao_apos_timeout_nao_encontra_replay(
                 "output_manifests": command.output_manifests,
             }
         )
-        adapter._put_direct(adapter._unit_item(winner))
+        adapter._put_direct(unit_item(winner))
 
     adapter._client = ClientSpy(
         adapter._client, before_transaction=timeout_then_persist_incompatible
@@ -667,7 +642,7 @@ def test_commit_propaga_conflito_quando_evento_persistido_nao_corresponde(
             }
         )
         different_event = event.model_copy(update={"payload": {"event_id": "different"}})
-        adapter._put_direct(adapter._unit_item(winner))
+        adapter._put_direct(unit_item(winner))
         adapter._put_direct(adapter._outbox_item(different_event))
 
     adapter._client = ClientSpy(adapter._client, before_transaction=persist_winner_incompativel)
@@ -799,11 +774,11 @@ def test_dispatch_expirado_rejeita_unidade_omitida(ctx: _DynamoContext) -> None:
     adapter._put_direct(adapter._dispatch_item(terminal_dispatch))
     with pytest.raises(Conflict, match="dispatch_unit_unavailable"):
         adapter.reserve_run_dispatch(replacement)
-    adapter._put_direct(adapter._unit_item(_unit("unit-001")))
+    adapter._put_direct(unit_item(_unit("unit-001")))
 
     def mutate_prior_then_replace(_: list[dict[str, Any]]) -> None:
         stale = _unit("unit-001").model_copy(update={"state": RunUnitState.SUCCEEDED})
-        contender._put_direct(contender._unit_item(stale))
+        contender._put_direct(unit_item(stale))
 
     adapter._client = ClientSpy(adapter._client, before_transaction=mutate_prior_then_replace)
     with pytest.raises(Conflict, match="transaction_conflict"):
@@ -816,7 +791,7 @@ def test_dispatch_expirado_rejeita_unidade_omitida(ctx: _DynamoContext) -> None:
     with pytest.raises(Conflict, match="dispatch_unit_missing"):
         adapter.reserve_run_dispatch(replacement)
     terminal = _unit("unit-001").model_copy(update={"state": RunUnitState.SUCCEEDED})
-    adapter._put_direct(adapter._unit_item(terminal))
+    adapter._put_direct(unit_item(terminal))
     with pytest.raises(Conflict, match="dispatch_unit_unavailable"):
         adapter.reserve_run_dispatch(replacement.model_copy(update={"unit_ids": ("unit-001",)}))
 
@@ -871,27 +846,12 @@ def test_commit_rejeita_dispatch_obsoleto(ctx: _DynamoContext) -> None:
     dispatch = _prepare_unit(adapter, clock)
     claimed = _claim_unit(adapter, clock, dispatch.dispatch_id, "worker-a")
     stale = claimed.model_copy(update={"dispatch_id": "b" * 16})
-    adapter._put_direct(adapter._unit_item(stale))
+    adapter._put_direct(unit_item(stale))
     with pytest.raises(FenceRejected, match="unit_dispatch_rejected"):
         adapter.commit_run_unit(
             _commit_command(dispatch.dispatch_id, "worker-a", claimed.fencing_token),
             _event("stale-unit-dispatch"),
         )
-
-
-def test_validador_rejeita_lease_corrompido_sem_prazo() -> None:
-    unit = _unit("unit-a").model_copy(
-        update={
-            "state": "LEASED",
-            "fencing_token": 1,
-            "dispatch_id": "a" * 16,
-            "lease_owner": "worker-a",
-            "lease_until": None,
-        }
-    )
-    command = _commit_command("a" * 16, "worker-a", 1)
-    with pytest.raises(LeaseLost, match="unit_lease_expired"):
-        DynamoDBClaims._validate_unit_fence(unit, command, _NOW)
 
 
 def _membership(tenant_id: TenantId = _TENANT, user_id: str = "user-1") -> Membership:

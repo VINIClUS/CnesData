@@ -27,8 +27,17 @@ from cnes_domain.control_plane.transitions import (
 )
 from cnes_domain.orchestration.mode_canary import is_mode_canary_namespace
 from cnes_infra.billing.settings import LOCAL_BILLING_SETTINGS, BillingSettings
+from cnes_infra.control_plane._claim_actions import (
+    job_is_claimable,
+    job_item,
+    unit_item,
+)
 from cnes_infra.control_plane.dynamodb_billing import DynamoBillingMixin
-from cnes_infra.control_plane.dynamodb_claims import DynamoDBClaims
+from cnes_infra.control_plane.dynamodb_claims import (
+    ClaimFences,
+    ClaimStore,
+    ClaimTransactions,
+)
 from cnes_infra.control_plane.dynamodb_codec import (
     Action,
     CandidateQuery,
@@ -54,11 +63,9 @@ from cnes_infra.control_plane.dynamodb_keys import (
     membership_key,
     raw_manifest_lookup_key,
     raw_partition,
-    raw_resync_key,
     run_entity_key,
     run_partition,
     timestamp,
-    unit_key,
 )
 from cnes_infra.control_plane.dynamodb_publication import DynamoDBPublication
 from cnes_infra.control_plane.dynamodb_queries import DynamoDBQueries
@@ -73,11 +80,19 @@ if TYPE_CHECKING:
 
     from cnes_domain.control_plane.commands import (
         CancelJob,
+        ClaimJob,
+        ClaimRunUnit,
+        CommitRunUnit,
+        CompleteJob,
+        FailJob,
+        FailRunUnit,
         FinalizeRunCancellation,
         PutRunUnits,
+        RenewJobLease,
         TransitionRun,
     )
     from cnes_domain.types import TenantId
+    from cnes_infra.control_plane.dynamodb_billing import ClaimDeferred
 
 _NONTERMINAL_UNITS = {RunUnitState.PENDING, RunUnitState.LEASED, RunUnitState.FAILED_RETRYABLE}
 
@@ -92,7 +107,7 @@ def _recoverable(run: Run, now: datetime) -> bool:
 
 class DynamoDBControlPlane(
     DynamoBillingMixin, DynamoBilledTenantMixin, DynamoEdgeRegistrationMixin,
-    DynamoDBQueries, DynamoDBClaims, DynamoDBDispatch,
+    DynamoDBQueries, DynamoDBDispatch,
     DynamoDBPublication, DynamoDBEnvironmentGate, DynamoDBExecutionQuota
 ):
     """Persiste o plano de controle em uma tabela DynamoDB."""
@@ -104,6 +119,12 @@ class DynamoDBControlPlane(
         self._table_name = table_name
         self._clock = clock
         self._billing = billing
+        store = ClaimStore(
+            table_name, clock, self._get_item, self._transact, self._raw_actions,
+            self._event_action, self._event_replayed,
+        )
+        fences = ClaimFences(self._claim_billing_checks, self._unit_billing_checks)
+        self._claims = ClaimTransactions(store, fences)
     def _get_item(self, key: tuple[str, str]) -> Item | None:
         response = self._client.get_item(
             TableName=self._table_name,
@@ -120,25 +141,6 @@ class DynamoDBControlPlane(
         execute_transaction(self._client, actions, client_request_token)
     def _put_direct(self, item: Item) -> None:
         self._client.put_item(TableName=self._table_name, Item=item)
-    def _job_item(self, job: Job) -> Item:
-        values = (job.tenant_id, job.source_type, job.file_subtype, job.competencia)
-        identity = "RAW#" + "#".join(key_component(value) for value in values)
-        attributes = {
-            "gsi2pk": identity,
-            "gsi2sk": (
-                f"JOB#{timestamp(job.created_at)}#{key_component(job.agent_id)}#"
-                f"{key_component(job.job_id)}"
-            ),
-        }
-        if job.state in {JobState.PENDING, JobState.LEASED, JobState.FAILED_RETRYABLE}:
-            attributes |= {
-                "gsi1pk": (
-                    f"JOB_CLAIM#{key_component(job.tenant_id)}#{key_component(job.agent_id)}"
-                ),
-                "gsi1sk": f"{timestamp(job.created_at)}#{key_component(job.job_id)}",
-            }
-        key = entity_key(job.tenant_id, "JOB", job.job_id)
-        return encode_model(job, "JOB", key, attributes)
     def _raw_item(self, record: RawManifestRecord) -> Item:
         values = (record.tenant_id, record.source_type, record.file_subtype, record.competencia)
         identity = "RAW#" + "#".join(key_component(value) for value in values)
@@ -167,17 +169,6 @@ class DynamoDBControlPlane(
         return tuple(actions)
     def _run_item(self, run: Run) -> Item:
         return run_item(run)
-    def _unit_item(self, unit: RunUnit) -> Item:
-        attributes = {
-            "gsi5pk": (f"RUN_ITEMS#{key_component(unit.tenant_id)}#{key_component(unit.run_id)}"),
-            "gsi5sk": f"UNIT#{key_component(unit.unit_id)}",
-        }
-        return encode_model(
-            unit,
-            "RUNUNIT",
-            unit_key(unit.tenant_id, unit.run_id, unit.unit_id),
-            attributes,
-        )
     def get_tenant(self, tenant_id: TenantId) -> Tenant | None:
         """Retorna o tenant solicitado."""
         return self._get_model(entity_key(tenant_id, "TENANT", tenant_id), Tenant)
@@ -210,7 +201,7 @@ class DynamoDBControlPlane(
             self._require_event_replay(job.tenant_id, event)
             return existing
         actions = (
-            put_action(self._table_name, self._job_item(job), None),
+            put_action(self._table_name, job_item(job), None),
             self._event_action(job.tenant_id, event),
         )
         try:
@@ -227,51 +218,29 @@ class DynamoDBControlPlane(
     def get_job(self, tenant_id: TenantId, job_id: str) -> Job | None:
         """Retorna o job solicitado."""
         return self._get_model(entity_key(tenant_id, "JOB", job_id), Job)
-    def _latest_job_action(
-        self, job: Job, expected_head_manifest_id: str | None = None,
-        resync_marker_present: bool | None = None,
-    ) -> Action:
-        partition = raw_partition(job.tenant_id, job.source_type, job.file_subtype, job.competencia)
-        key = partition, f"LATEST_JOB#{key_component(job.agent_id)}"
-        current_item = self._get_item(key)
-        marker = encode_model(job, "JOB", key)
-        if current_item is None:
-            if expected_head_manifest_id is not None:
-                raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
-            return put_action(self._table_name, marker, None)
-        current = decode_model(current_item, Job)
-        if (
-            expected_head_manifest_id is not None
-            and current.result_manifest_id != expected_head_manifest_id
-        ):
-            raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
-        if expected_head_manifest_id is not None:
-            return put_action(self._table_name, marker, payload(current_item))
-        if resync_marker_present is not True and (current.created_at, current.job_id) >= (
-            job.created_at, job.job_id
-        ):
-            return check_action(self._table_name, current_item)
-        return put_action(self._table_name, marker, payload(current_item))
-    def _raw_resync_marker_present(self, manifest: Any) -> bool | None:
-        if manifest.snapshot_mode != "FULL":
-            return None
-        partition = raw_partition(
-            manifest.tenant_id, manifest.source_type, manifest.file_subtype, manifest.competencia)
-        return self._get_item(raw_resync_key(partition, manifest.agent_id)) is not None
-    def _accepted_resync_actions(
-        self, manifest: Any, marker_present: bool | None
-    ) -> tuple[Action, ...]:
-        if marker_present is None:
-            return ()
-        partition = raw_partition(
-            manifest.tenant_id, manifest.source_type, manifest.file_subtype, manifest.competencia)
-        key = raw_resync_key(partition, manifest.agent_id)
-        existence = "exists" if marker_present else "not_exists"
-        return ({"Delete": {"TableName": self._table_name,
-            "Key": {"pk": {"S": key[0]}, "sk": {"S": key[1]}},
-            "ConditionExpression": f"attribute_{existence}(pk)",
-        }},)
 
+    def claim_job(self, command: ClaimJob) -> Job | None:
+        """Reivindica um job elegível com novo fence."""
+        return self._claims.claim_job(command)
+    def renew_job_lease(self, command: RenewJobLease) -> Job:
+        """Renova o lease de um job fenced."""
+        return self._claims.renew_job_lease(command)
+    def complete_job(self, command: CompleteJob, event: OutboxEvent) -> Job:
+        """Conclui job, manifesto e evento atomicamente."""
+        return self._claims.complete_job(command, event)
+    def fail_job(self, command: FailJob, event: OutboxEvent) -> Job:
+        """Falha um job leased e grava seu evento."""
+        return self._claims.fail_job(command, event)
+    def commit_run_unit(self, command: CommitRunUnit, event: OutboxEvent) -> RunUnit:
+        """Confirma a saída de uma unidade fenced."""
+        return self._claims.commit_run_unit(command, event)
+    def fail_run_unit(self, command: FailRunUnit, event: OutboxEvent) -> RunUnit:
+        """Falha ou degrada uma unidade fenced."""
+        return self._claims.fail_run_unit(command, event)
+    def _claim_run_unit_once(self, command: ClaimRunUnit) -> RunUnit | ClaimDeferred | None:
+        return self._claims.claim_run_unit(command)
+    def _event_replayed(self, event: OutboxEvent) -> bool:
+        return self._event_replay_matches(self._get_outbox_event(event.event_id), event)
     def list_claimable_jobs(
         self, tenant_id: TenantId, agent_id: str, limit: int
     ) -> tuple[Job, ...]:
@@ -282,16 +251,9 @@ class DynamoDBControlPlane(
         partition = f"JOB_CLAIM#{key_component(tenant_id)}#{key_component(agent_id)}"
         eligible = self._query(
             "gsi1", partition,
-            CandidateQuery(Job, lambda job: self._job_is_claimable(job, self._clock()), limit),
+            CandidateQuery(Job, lambda job: job_is_claimable(job, self._clock()), limit),
         )
         return tuple(sorted(eligible, key=lambda job: (job.created_at, job.job_id))[:limit])
-    @staticmethod
-    def _job_is_claimable(job: Job, now: datetime) -> bool:
-        if job.state in {JobState.PENDING, JobState.FAILED_RETRYABLE}:
-            return True
-        return (
-            job.state is JobState.LEASED and job.lease_until is not None and job.lease_until <= now
-        )
     def _dependency_actions(self, run: Run, reserved_actions: int) -> tuple[Action, ...]:
         return run_dependency_actions(self._table_name, run, reserved_actions)
     def put_run(self, run: Run) -> None:
@@ -368,7 +330,7 @@ class DynamoDBControlPlane(
                 return units
             raise Conflict(ErrorCode.RUN_UNITS_CONFLICT)
         actions = (check_action(self._table_name, run_item),) + tuple(
-            put_action(self._table_name, self._unit_item(unit), None) for unit in units
+            put_action(self._table_name, unit_item(unit), None) for unit in units
         )
         self._transact(actions)
         return units
@@ -393,7 +355,7 @@ class DynamoDBControlPlane(
         updated = transition_job(job, JobState.CANCEL_REQUESTED)
         self._transact(
             (
-                put_action(self._table_name, self._job_item(updated), payload(item)),
+                put_action(self._table_name, job_item(updated), payload(item)),
                 self._event_action(command.tenant_id, event),
             )
         )
@@ -432,8 +394,8 @@ class DynamoDBControlPlane(
         canceled = transition_run_unit(unit, RunUnitState.CANCELED, run).model_copy(
             update={"lease_owner": None, "lease_until": None}
         )
-        expected = payload(self._unit_item(unit))
-        return put_action(self._table_name, self._unit_item(canceled), expected)
+        expected = payload(unit_item(unit))
+        return put_action(self._table_name, unit_item(canceled), expected)
     def put_access_request(self, request: AccessRequest, event: OutboxEvent) -> None:
         """Cria uma solicitação de acesso atomicamente."""
         key = entity_key(request.tenant_id, "ACCESS", request.request_id)

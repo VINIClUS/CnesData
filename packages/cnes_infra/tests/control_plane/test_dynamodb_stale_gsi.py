@@ -27,6 +27,7 @@ from cnes_domain.control_plane.queries import (
     WaitingRunsForDependencyQuery,
 )
 from cnes_domain.types import TenantId
+from cnes_infra.control_plane._claim_actions import job_item
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import encode_marker
 from cnes_infra.control_plane.dynamodb_keys import (
@@ -156,7 +157,6 @@ def test_cadeia_raw_serializa_corrida(ctx: _DynamoContext) -> None:
 
     def linked(record: Any, **updates: Any) -> Any:
         return record.model_copy(update={"base_snapshot_id": "base", **updates})
-
     sibling_a = linked(sibling_a, manifest_sha256=_HASH_B)
     sibling_b = linked(sibling_b, manifest_sha256="c" * 64)
     sibling_c = linked(sibling_c, manifest_sha256="d" * 64)
@@ -225,7 +225,7 @@ def test_candidato_gsi_obsoleto_nao_reivindica_job_ou_run_terminal(ctx: _DynamoC
     client, clock, adapter = ctx
     adapter.put_agent(_agent("agent-a"))
     job = _job("job-a").model_copy(update={"state": JobState.FAILED_FINAL})
-    adapter._put_direct(adapter._job_item(job))
+    adapter._put_direct(job_item(job))
     base_key = entity_key(_TENANT, "JOB", "job-a")
     attrs = {
         "gsi1pk": f"JOB_CLAIM#{key_component(_TENANT)}#{key_component('agent-a')}",
@@ -400,7 +400,7 @@ def test_create_job_retorna_replay_e_rejeita_divergencia(ctx: _DynamoContext) ->
     candidate = _job("divergent-winner")
 
     def divergent_wins(_: list[dict[str, Any]]) -> None:
-        adapter._put_direct(adapter._job_item(candidate.model_copy(update={"agent_id": "agent-b"})))
+        adapter._put_direct(job_item(candidate.model_copy(update={"agent_id": "agent-b"})))
         raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
 
     adapter._client = ClientSpy(spy, before_transaction=divergent_wins)
