@@ -149,7 +149,7 @@ def _claim_job_nao_toma_lease_vivo(adapter: Any, clock: MutableClock, _: ClaimFa
     clock.advance(EXPIRED)
     retried = adapter.claim_job(_claim_job("job-a", "worker-b", clock))
     assert retried is not None
-    assert (retried.fencing_token, retried.lease_owner) == (2, "worker-b")
+    assert (retried.attempt, retried.fencing_token, retried.lease_owner) == (2, 2, "worker-b")
 
 
 def _claim_job_limpa_erro_da_tentativa_anterior(

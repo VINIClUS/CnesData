@@ -7,6 +7,7 @@ adapter de produção sob moto, porque o fake não tem transporte.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any, Final, Literal
 from unittest.mock import patch
@@ -59,6 +60,13 @@ def _lease_keeps(field: str) -> Callable[[Any, Any, Any], Any]:
         return claimed
 
     return mutated
+
+
+def _lease_by_reported_clock(fake: Any, job: Any, command: Any) -> Any:
+    lease_until = command.now + timedelta(seconds=command.lease_seconds)
+    claimed = _BASE._lease_job(fake, job, command).model_copy(update={"lease_until": lease_until})
+    fake.jobs[(job.tenant_id, job.job_id)] = claimed
+    return claimed
 
 
 def _claim_by_reported_clock(fake: Any, command: Any) -> Any:
@@ -159,7 +167,7 @@ def _never_replayed(claims: Any, *_: Any) -> bool:
 MUTANTS: Final[dict[str, Mutant]] = {
     "claim_job_exige_agente_ativo": Mutant("memory", "_agent_can_claim", _revoked_agent_claims),
     "claim_job_concede_lease_com_novo_fence": Mutant(
-        "memory", "_lease_job", _lease_keeps("attempt")
+        "memory", "_lease_job", _lease_by_reported_clock
     ),
     "claim_job_nao_toma_lease_vivo": Mutant("memory", "claim_job", _claim_by_reported_clock),
     "claim_job_limpa_erro_da_tentativa_anterior": Mutant(
