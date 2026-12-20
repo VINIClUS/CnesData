@@ -39,7 +39,7 @@ SETTLEMENT: Final = "cnes_infra.billing.dynamodb_quota_settlement"
 RECOVERY: Final = "cnes_infra.billing.dynamodb_quota_recovery"
 BILLING: Final = "cnes_infra.control_plane.dynamodb_billing"
 REVOCATION_UNITS: Final = "cnes_infra.billing.dynamodb_revocation_units"
-CAPACITY_COUNTERS: Final = "cnes_infra.billing.dynamodb_capacity_counters"
+CAPACITY_COUNTERS: Final = "cnes_infra.billing.dynamodb_quota_counters"
 ACTIONS: Final = "cnes_infra.billing.dynamodb_quota_actions"
 RUNS_CLASS: Final = "RunReservations"
 CAPACITY_CLASS: Final = "CapacityReservations"
@@ -217,7 +217,22 @@ def _cancel_ignored(_subject: QuotaSubject, _original: Any) -> Any:
 
 
 def _mirror_without_cas(_subject: QuotaSubject, original: Any) -> Any:
-    return lambda table, item, _expected: original(table, item, None)
+    actions: Any = importlib.import_module(ACTIONS)
+
+    class _WithoutCas:
+        def __init__(self, stored: Any) -> None:
+            self._stored = stored
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self._stored, name)
+
+        def replace(self, table_name: str, updated: Any) -> Any:
+            if updated.execution_status == self._stored.state.execution_status:
+                return self._stored.replace(table_name, updated)
+            encoded = actions.encode_run_billing_state(updated)
+            return actions.put_action(table_name, encoded, None)
+
+    return lambda item: _WithoutCas(original(item))
 
 
 def _tenant_proof_as_agent(_subject: QuotaSubject, original: Any) -> Any:
@@ -355,7 +370,7 @@ MUTANTS: Final[dict[str, Apply]] = {
         BILLING, "DynamoBillingMixin._claim_billing_checks", _cancel_ignored
     ),
     "revogacao_espelha_o_dispatch_no_companion_por_cas": _patch(
-        REVOCATION_UNITS, "put_action", _mirror_without_cas
+        REVOCATION_UNITS, "stored_companion", _mirror_without_cas
     ),
     "reserva_de_tenant_vencida_com_prova_e_consumida": _patch(
         RECOVERY, "_capacity_proof_key", _tenant_proof_as_agent
