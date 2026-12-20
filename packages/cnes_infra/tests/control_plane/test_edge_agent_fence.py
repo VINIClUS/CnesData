@@ -200,3 +200,15 @@ def test_expiracao_e_checada_no_relogio_do_adapter_no_commit(env: QuotaEnv) -> N
         env.control_plane.create_edge_agent(_command())
 
     assert _nothing_written(env)
+
+
+def test_reserva_de_outro_tenant_nega_nao_consome_e_nao_grava(env: QuotaEnv) -> None:
+    other = TenantId("355030")
+    command = replace(_command(), tenant_id=other)
+
+    with pytest.raises(RetryableBillingError, match="capacity_reservation_expired"):
+        env.control_plane.create_edge_agent(command)
+
+    assert _stored(env, entity_key(other, "AGENT", AGENT)) is None
+    assert _stored(env, idempotency_key(other, EDGE_AGENT_SCOPE, _RESERVED["id"])) is None
+    assert _reservation_status(env) is ReservationStatus.RESERVED

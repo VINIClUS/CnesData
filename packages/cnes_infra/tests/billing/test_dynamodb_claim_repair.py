@@ -10,7 +10,7 @@ import pytest
 from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingError
 from cnes_domain.billing.models import BillingEnforcementMode
 from cnes_domain.control_plane.commands import BindRunDispatch, ClaimRunUnit
-from cnes_domain.control_plane.enums import RunStage
+from cnes_domain.control_plane.enums import RunStage, RunUnitState
 from cnes_domain.profiles import BillingMode
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings
@@ -139,6 +139,21 @@ def test_cancelamento_apos_reparo_e_antes_do_claim_nega_claim(
 
     assert claim(plane, dispatch) is None
     assert cast("Any", plane.get_run_billing_state(TENANT, "run-01")).cancel_requested is True
+
+
+def test_cancelamento_entre_o_reparo_e_a_transacao_do_claim_aborta_o_claim(env: Env) -> None:
+    plane = plane_for(env, STRIPE)
+    dispatch = processing_run(plane)
+    start_dispatch(plane, dispatch)
+    once(env, lambda: once(env, lambda: set_cancel(env, plane)))
+
+    assert claim(plane, dispatch) is None
+    state = plane.get_run_billing_state(TENANT, "run-01")
+    assert state is not None
+    assert state.cancel_requested is True
+    (stored,) = plane.list_run_units(TENANT, "run-01")
+    assert stored.state is RunUnitState.PENDING
+    assert stored.lease_owner is None
 
 
 def test_reparo_concorrente_com_bind_legitimo_ainda_reivindica(env: Env) -> None:
