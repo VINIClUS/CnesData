@@ -77,6 +77,7 @@ func deltaScenarios() []deltaScenario {
 			goldenProfessional("001", "010101", 20), updated},
 			s1: []extractor.CnesProfissionalRow{kept, goldenProfessional("001", "010101", 20),
 				goldenProfessional("002", "010101", 20)}},
+		identityFormatScenario(),
 	}
 }
 

@@ -29,6 +29,16 @@ _TENANT = "354130"
 _COMPETENCIA = "2026-01"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
 _PROVENANCE = ("_source_manifest_id", "_source_snapshot_id")
+_IDENTIDADE_CANONICA = ("CPF", "CNS", "CNES", "CBO", "TIPO_VINCULO", "SUS")
+_RECONSTRUIDOS = (
+    "upsert",
+    "delete_sem_cns",
+    "identidade_sem_cnes",
+    "delete",
+    "multiconjunto_fora_do_delta",
+    "formatacao_da_identidade",
+)
+_CENARIOS = (*_RECONSTRUIDOS, "insert_segunda_ocorrencia")
 
 
 @dataclass
@@ -104,10 +114,7 @@ def _normalizado(store: _MemoryStore, chain: tuple[RawManifest, ...]) -> pl.Data
     return frame.sort(frame.columns, nulls_last=True)
 
 
-@pytest.mark.parametrize(
-    "cenario",
-    ["upsert", "delete_sem_cns", "identidade_sem_cnes", "delete", "multiconjunto_fora_do_delta"],
-)
+@pytest.mark.parametrize("cenario", _RECONSTRUIDOS)
 def test_python_reconstroi_s1_a_partir_de_s0_e_delta_do_go(cenario: str) -> None:
     store, root = _MemoryStore(), _GOLDEN / cenario
     base = _manifest(store, root / "s0.parquet", "full-job", None)
@@ -132,27 +139,36 @@ def test_python_recusa_delta_do_go_que_cria_segunda_ocorrencia_da_identidade() -
     )
 
 
+def _firebird(store: _MemoryStore, root: Path, snapshot: str, tmp_path: Path) -> RawManifest:
+    origem = tmp_path / "firebird.parquet"
+    pl.DataFrame(json.loads((root / f"{snapshot}.firebird.json").read_text())).write_parquet(origem)
+    return _manifest(store, origem, "firebird-job", None)
+
+
 @pytest.mark.parametrize("snapshot", ["s0", "s1"])
-@pytest.mark.parametrize(
-    "cenario",
-    [
-        "upsert",
-        "delete_sem_cns",
-        "identidade_sem_cnes",
-        "delete",
-        "insert_segunda_ocorrencia",
-        "multiconjunto_fora_do_delta",
-    ],
-)
+@pytest.mark.parametrize("cenario", _CENARIOS)
 def test_raw_do_go_normaliza_igual_as_linhas_firebird_de_origem(
     cenario: str, snapshot: str, tmp_path: Path
 ) -> None:
     store, root = _MemoryStore(), _GOLDEN / cenario
-    origem = tmp_path / "firebird.parquet"
-    pl.DataFrame(json.loads((root / f"{snapshot}.firebird.json").read_text())).write_parquet(origem)
     do_go = _manifest(store, root / f"{snapshot}.parquet", "go-job", None)
-    firebird = _manifest(store, origem, "firebird-job", None)
+    firebird = _firebird(store, root, snapshot, tmp_path)
 
     normalizado = _normalizado(store, (do_go,))
 
     assert normalizado.to_dicts() == _normalizado(store, (firebird,)).to_dicts()
+
+
+@pytest.mark.parametrize("snapshot", ["s0", "s1"])
+@pytest.mark.parametrize("cenario", _CENARIOS)
+def test_raw_do_go_grava_a_identidade_na_forma_canonica_do_python(
+    cenario: str, snapshot: str, tmp_path: Path
+) -> None:
+    store, root = _MemoryStore(), _GOLDEN / cenario
+    colunas = list(_IDENTIDADE_CANONICA)
+    firebird = _firebird(store, root, snapshot, tmp_path)
+
+    do_go = pl.read_parquet(root / f"{snapshot}.parquet").select(colunas)
+
+    canonica = _normalizado(store, (firebird,)).select(colunas).sort(colunas, nulls_last=True)
+    assert do_go.sort(colunas, nulls_last=True).to_dicts() == canonica.to_dicts()
