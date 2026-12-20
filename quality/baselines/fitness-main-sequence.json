@@ -1,0 +1,14 @@
+{
+  "tool": "fitness-main-sequence",
+  "kind": "scores",
+  "entries": {
+    "apps/central_api/src/central_api/routes::main-sequence::central_api.routes": 93.61,
+    "packages/cnes_domain/src/cnes_domain/billing::main-sequence::cnes_domain.billing": 47.62,
+    "packages/cnes_domain/src/cnes_domain/control_plane::main-sequence::cnes_domain.control_plane": 7.04,
+    "packages/cnes_domain/src/cnes_domain/orchestration::main-sequence::cnes_domain.orchestration": 23.21,
+    "packages/cnes_domain/src/cnes_domain/ports::main-sequence::cnes_domain.ports": 99.43,
+    "packages/cnes_domain/src/cnes_domain::main-sequence::cnes_domain": 5.39,
+    "packages/cnes_infra/src/cnes_infra/billing::main-sequence::cnes_infra.billing": 70.4,
+    "packages/cnes_infra/src/cnes_infra/control_plane::main-sequence::cnes_infra.control_plane": 38.0
+  }
+}
