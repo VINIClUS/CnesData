@@ -39,7 +39,6 @@ from cnes_domain.billing.revocation import (
 from cnes_domain.control_plane.entities import DatasetPointer, DatasetVersion
 from cnes_domain.types import TenantId
 from cnes_infra.auth.oidc import OidcPrincipal
-from cnes_infra.billing._dynamodb_quota_items import decode_capacity_reservation
 from cnes_infra.billing.audit_outbox import DynamoBillingAudit
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
@@ -58,6 +57,7 @@ from packages.cnes_infra.tests.billing.billing_factories import (
     put_tenant,
     table_items,
 )
+from packages.cnes_infra.tests.billing.quota_items_support import capacity_of
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
     TENANT,
@@ -313,7 +313,7 @@ def capacity_counter(stack: ApiStack, name: str, account: str = ACCOUNT) -> int:
 
 def capacity_reservations(stack: ApiStack) -> list[CapacityReservation]:
     items = [i for i in table_items(stack.client) if i["sk"]["S"].startswith("CAPACITY_RESERV")]
-    return [decode_capacity_reservation(item)[0] for item in items]
+    return [capacity_of(item) for item in items]
 
 
 def stored_keys(stack: ApiStack) -> set[tuple[str, str]]:

@@ -19,7 +19,6 @@ from cnes_domain.billing.revocation import (
     RevocationStorePort,
 )
 from cnes_domain.control_plane.enums import RunState
-from cnes_infra.billing._dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.dynamodb_items import canonical_json
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import (
@@ -29,6 +28,7 @@ from cnes_infra.billing.keys import (
 )
 from cnes_infra.control_plane.dynamodb_keys import item_key, run_entity_key
 from cnes_infra.control_plane.dynamodb_run_codec import run_item
+from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, NOW, TENANT
 from packages.cnes_infra.tests.billing.revocation_support import (
     RUN_ID,
@@ -280,7 +280,7 @@ def test_mudanca_concorrente_antes_da_transacao_e_retentavel(env: RevEnv) -> Non
         state = env.store.get_run_billing_state(TENANT, RUN_ID)
         assert state is not None
         changed = replace(state, updated_at=state.updated_at + timedelta(seconds=1))
-        env.client.put_item(TableName=env.table, Item=encode_run_billing_state(changed))
+        put_companion(env.client, env.table, changed)
 
     before_transaction(env, "OUTBOXEVENT", mutate)
 

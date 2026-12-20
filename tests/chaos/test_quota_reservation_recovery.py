@@ -18,12 +18,12 @@ from cnes_domain.billing.inbox import (
 )
 from cnes_domain.billing.models import ReservationStatus
 from cnes_domain.control_plane.enums import RunState
-from cnes_infra.billing._dynamodb_quota_items import decode_reservation
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import usage_key
 from cnes_infra.control_plane.dynamodb_codec import item_key
 from cnes_infra.control_plane.dynamodb_keys import run_entity_key
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
+from packages.cnes_infra.tests.billing.quota_items_support import reservation_of
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
     RESERVATION_TTL,
@@ -71,7 +71,7 @@ def _snapshot(env: QuotaEnv) -> list[dict[str, Any]]:
 
 def _reservation(env: QuotaEnv) -> Any:
     item = next(i for i in _snapshot(env) if i.get("entity", {}).get("S") == "QUOTARESERVATION")
-    return decode_reservation(item)[0]
+    return reservation_of(item)
 
 
 def _counters(env: QuotaEnv) -> dict[str, int]:

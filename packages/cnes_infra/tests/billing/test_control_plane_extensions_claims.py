@@ -20,7 +20,6 @@ from cnes_domain.control_plane.entities import ManifestRef, OutboxEvent, RunDisp
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
 from cnes_domain.profiles import BillingMode
 from cnes_infra.aws.runtime import AwsClients, build_aws_runtime
-from cnes_infra.billing._dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
@@ -28,6 +27,7 @@ from cnes_infra.control_plane.dynamodb_billing import CLAIM_BIND_BACKOFF_SECONDS
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from packages.cnes_infra.tests.aws.test_runtime import _LOCKED, _settings
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
+from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import TENANT
 from packages.cnes_infra.tests.billing.test_control_plane_extensions import (
     WAVE,
@@ -236,9 +236,7 @@ def test_modo_stripe_nega_claim_com_cancelamento_solicitado(
     bind_companion(plane, dispatch)
     state = plane.get_run_billing_state(TENANT, "run-01")
     assert state is not None
-    env.client.put_item(
-        TableName=TABLE_NAME, Item=encode_run_billing_state(replace(state, cancel_requested=True))
-    )
+    put_companion(env.client, TABLE_NAME, replace(state, cancel_requested=True))
 
     assert claim(plane, dispatch) is None
     assert sleeper.delays == []
@@ -332,9 +330,7 @@ def test_modo_stripe_aborta_claim_se_companion_muda_antes_da_transacao(env: Env)
     state = plane.get_run_billing_state(TENANT, "run-01")
     assert state is not None
     changed = replace(state, updated_at=NOW + timedelta(seconds=5))
-    env.spy.before_transact = lambda: env.client.put_item(
-        TableName=TABLE_NAME, Item=encode_run_billing_state(changed)
-    )
+    env.spy.before_transact = lambda: put_companion(env.client, TABLE_NAME, changed)
 
     assert claim(plane, dispatch) is None
 

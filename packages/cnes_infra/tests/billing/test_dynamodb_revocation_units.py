@@ -17,12 +17,12 @@ from cnes_domain.billing.models import BillingEnforcementMode, ReservationStatus
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunState, RunUnitState
 from cnes_domain.profiles import BillingMode
 from cnes_infra.billing import dynamodb_revocation_units as revocation_units
-from cnes_infra.billing._dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane import dynamodb_adapter
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import dispatch_key, item_key, run_entity_key
+from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import TENANT
 from packages.cnes_infra.tests.billing.revocation_support import (
     RUN_ID,
@@ -214,7 +214,7 @@ def test_perda_de_cas_no_lote_e_retentavel_e_nao_cancela_nada(env: RevEnv) -> No
         state = env.store.get_run_billing_state(TENANT, RUN_ID)
         assert state is not None
         changed = replace(state, updated_at=state.updated_at + timedelta(seconds=1))
-        env.client.put_item(TableName=env.table, Item=encode_run_billing_state(changed))
+        put_companion(env.client, env.table, changed)
 
     before_transaction(env, "RUNUNIT", mutate)
 
@@ -262,7 +262,7 @@ def test_run_fora_de_cancel_requested_e_permanente(env: RevEnv) -> None:
     state = env.store.get_run_billing_state(TENANT, RUN_ID)
     assert state is not None
     fenced = replace(state, cancel_requested=True, fencing_token=1)
-    env.client.put_item(TableName=env.table, Item=encode_run_billing_state(fenced))
+    put_companion(env.client, env.table, fenced)
 
     with pytest.raises(PermanentBillingError, match="run_not_cancel_requested"):
         env.store.cancel_run_units(cancel_command(env, fenced))
@@ -366,7 +366,7 @@ def test_perda_de_cas_no_espelho_do_companion_e_retentavel(env: RevEnv) -> None:
         state = env.store.get_run_billing_state(TENANT, RUN_ID)
         assert state is not None
         changed = replace(state, updated_at=state.updated_at + timedelta(seconds=1))
-        env.client.put_item(TableName=env.table, Item=encode_run_billing_state(changed))
+        put_companion(env.client, env.table, changed)
 
     before_transaction(env, "RUNBILLINGSTATE", mutate)
 

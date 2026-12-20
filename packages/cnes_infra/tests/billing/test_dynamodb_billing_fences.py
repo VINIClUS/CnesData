@@ -12,10 +12,10 @@ from cnes_domain.control_plane.entities import ManifestRef, OutboxEvent, RunUnit
 from cnes_domain.control_plane.enums import RunState, RunUnitState
 from cnes_domain.control_plane.errors import FenceRejected
 from cnes_domain.profiles import BillingMode
-from cnes_infra.billing._dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
+from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import TENANT
 from packages.cnes_infra.tests.billing.test_control_plane_extensions import (
     OTHER_DISPATCH,
@@ -50,9 +50,7 @@ def env() -> Iterator[Env]:
 def overwrite(env: Env, plane: DynamoDBControlPlane, **changes: Any) -> None:
     state = plane.get_run_billing_state(TENANT, "run-01")
     assert state is not None
-    env.client.put_item(
-        TableName=TABLE_NAME, Item=encode_run_billing_state(replace(state, **changes))
-    )
+    put_companion(env.client, TABLE_NAME, replace(state, **changes))
 
 
 def bind_other_dispatch(env: Env, plane: DynamoDBControlPlane) -> None:

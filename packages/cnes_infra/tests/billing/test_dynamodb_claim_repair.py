@@ -12,12 +12,12 @@ from cnes_domain.billing.models import BillingEnforcementMode
 from cnes_domain.control_plane.commands import BindRunDispatch, ClaimRunUnit
 from cnes_domain.control_plane.enums import RunStage
 from cnes_domain.profiles import BillingMode
-from cnes_infra.billing._dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_billing import ClaimDeferred
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
+from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import TENANT
 from packages.cnes_infra.tests.billing.revocation_support import (
     RevEnv,
@@ -70,9 +70,7 @@ def once(env: Env, hook: Any) -> None:
 def set_cancel(env: Env, plane: DynamoDBControlPlane) -> None:
     state = plane.get_run_billing_state(TENANT, "run-01")
     assert state is not None
-    env.client.put_item(
-        TableName=TABLE_NAME, Item=encode_run_billing_state(replace(state, cancel_requested=True))
-    )
+    put_companion(env.client, TABLE_NAME, replace(state, cancel_requested=True))
 
 
 def claim_command(dispatch: Any) -> ClaimRunUnit:
@@ -262,9 +260,7 @@ def test_disabled_nega_claim_se_companion_muda_antes_da_transacao(env: Env) -> N
     state = plane.get_run_billing_state(TENANT, "run-01")
     assert state is not None
     changed = replace(state, updated_at=NOW + timedelta(seconds=5))
-    once(env, lambda: env.client.put_item(
-        TableName=TABLE_NAME, Item=encode_run_billing_state(changed)
-    ))
+    once(env, lambda: put_companion(env.client, TABLE_NAME, changed))
 
     assert claim(plane, dispatch) is None
 

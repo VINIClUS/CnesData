@@ -29,7 +29,6 @@ from cnes_domain.ports.processing import (
     StartRunExecution,
 )
 from cnes_domain.profiles import BillingMode
-from cnes_infra.billing._dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.billing.wiring import (
     BillingGateResources,
@@ -42,6 +41,7 @@ from data_processor.orchestration.coordinator import CoordinatorDependencies, Pi
 from data_processor.orchestration.publisher import DatasetPublisher
 from data_processor.orchestration.unit_worker import UnitWorker, UnitWorkerDependencies
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME, create_table
+from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
     TENANT,
@@ -234,8 +234,7 @@ def complete_wave(stack: Stack) -> RunDispatch:
 
 
 def overwrite_companion(stack: Stack, **changes: Any) -> None:
-    changed = encode_run_billing_state(replace(billing_state(stack), **changes))
-    stack.client.put_item(TableName=TABLE_NAME, Item=changed)
+    put_companion(stack.client, TABLE_NAME, replace(billing_state(stack), **changes))
 
 
 def has_outbox_event(stack: Stack, event_id: str) -> bool:

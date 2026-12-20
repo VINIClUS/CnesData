@@ -19,7 +19,6 @@ from cnes_domain.control_plane.entities import DatasetPointer, DatasetVersion
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.profiles import BillingMode
-from cnes_infra.billing._dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.dynamodb_items import encode_snapshot
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import run_billing_key
@@ -27,6 +26,7 @@ from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
+from packages.cnes_infra.tests.billing.quota_items_support import put_companion as seed_companion
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, TENANT, make_quota_snapshot
 from packages.cnes_infra.tests.billing.revocation_support import (
     RevEnv,
@@ -93,9 +93,7 @@ def publish_command(binding_context: object | None = None, token: int = 0) -> Pu
 def put_companion(env: RevEnv, **changes: Any) -> None:
     state = env.store.get_run_billing_state(TENANT, "run-01")
     assert state is not None
-    env.client.put_item(
-        TableName=TABLE_NAME, Item=encode_run_billing_state(replace(state, **changes))
-    )
+    seed_companion(env.client, TABLE_NAME, replace(state, **changes))
 
 
 def put_snapshot(env: RevEnv, **changes: Any) -> None:

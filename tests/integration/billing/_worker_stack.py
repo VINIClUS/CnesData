@@ -20,10 +20,6 @@ from cnes_domain.billing.revocation import (
     RevocationSettings,
 )
 from cnes_domain.types import TenantId
-from cnes_infra.billing._dynamodb_quota_items import (
-    decode_capacity_reservation,
-    encode_capacity_reservation,
-)
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
 from cnes_infra.billing.keys import (
@@ -43,6 +39,7 @@ from packages.cnes_infra.tests.billing.billing_factories import (
     put_tenant,
 )
 from packages.cnes_infra.tests.billing.dynamodb_catalog_support import attach
+from packages.cnes_infra.tests.billing.quota_items_support import capacity_item, capacity_of
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
     RESERVATION_TTL,
@@ -189,7 +186,7 @@ def seed_agent_capacity(
     env.client.put_item(TableName=env.table, Item=usage)
     reservations = {name: capacity_reservation(name) for name in (*owned, *orphans)}
     for reservation in reservations.values():
-        item = encode_capacity_reservation(reservation, TENANT)
+        item = capacity_item(reservation, TENANT)
         env.client.put_item(TableName=env.table, Item=item)
     for name in owned:
         pk, sk = idempotency_key(TENANT, EDGE_AGENT_SCOPE, reservations[name].reservation_id)
@@ -201,7 +198,7 @@ def seed_agent_capacity(
 def stored_capacity(env: RevEnv, reservation: CapacityReservation) -> CapacityReservation:
     key = capacity_reservation_key(ACCOUNT, reservation.reservation_id)
     item = env.client.get_item(TableName=env.table, Key=item_key(*key), ConsistentRead=True)
-    return decode_capacity_reservation(item["Item"])[0]
+    return capacity_of(item["Item"])
 
 
 def agent_count(env: RevEnv) -> int:

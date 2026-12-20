@@ -10,8 +10,8 @@ from cnes_domain.billing.errors import RetryableBillingError
 from cnes_domain.billing.models import ReservationStatus
 from cnes_domain.billing.revocation import FailDeniedPublicationCommand
 from cnes_domain.control_plane.enums import RunState
-from cnes_infra.billing._dynamodb_quota_items import encode_reservation, encode_run_billing_state
 from cnes_infra.control_plane.dynamodb_run_codec import run_item
+from packages.cnes_infra.tests.billing.quota_items_support import put_companion, put_reservation
 from packages.cnes_infra.tests.billing.quota_support import NOW, TENANT
 from packages.cnes_infra.tests.billing.revocation_support import (
     RUN_ID,
@@ -119,7 +119,7 @@ def test_sem_reserva_no_companion_a_transacao_nao_tem_acoes_de_liberacao(env: Re
     state = env.store.get_run_billing_state(TENANT, RUN_ID)
     assert state is not None
     cleared = replace(state, authorization=replace(state.authorization, budget_reservation_id=None))
-    env.client.put_item(TableName=env.table, Item=encode_run_billing_state(cleared))
+    put_companion(env.client, env.table, cleared)
     env.spy.transactions.clear()
 
     assert env.store.fail_denied_publication(command(), failed_event()) is True
@@ -134,7 +134,7 @@ def test_reserva_ja_liquidada_falha_o_run_sem_acoes_de_liberacao(
 ) -> None:
     publishing(env)
     settled = replace(stored_reservation(env), status=status)
-    env.client.put_item(TableName=env.table, Item=encode_reservation(settled, TENANT))
+    put_reservation(env.client, env.table, settled, TENANT)
     counters = usage_counters(env)
     env.spy.transactions.clear()
 
@@ -207,7 +207,7 @@ def test_reserva_inexistente_e_retentavel(env: RevEnv) -> None:
     unknown = replace(
         state, authorization=replace(state.authorization, budget_reservation_id="res-ghost")
     )
-    env.client.put_item(TableName=env.table, Item=encode_run_billing_state(unknown))
+    put_companion(env.client, env.table, unknown)
 
     with pytest.raises(RetryableBillingError, match="quota_reservation_not_found"):
         env.store.fail_denied_publication(command(), failed_event())
