@@ -142,8 +142,8 @@ Decisões do dono no PR #772:
   denominador de A.
 - O gate de ciclos conta uma ocorrência por aresta de componente. A contagem por par de módulos
   fica no relatório como medida da dívida.
-- O #762 (aceite como piso no ratchet de score) entra antes deste PR, que depois é rebaseado
-  para usar o piso decimal e o update que só sobe.
+- O #762 (aceite como piso no ratchet de score) entrou antes. Este PR foi rebaseado sobre ele, e
+  o gate de D usa o piso decimal e o update que só sobe.
 
 Limitações:
 - **Aproximações.**

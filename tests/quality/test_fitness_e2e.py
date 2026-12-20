@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from scripts.quality.fitness.__main__ import DEFAULT_TOLERANCE
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -84,7 +86,7 @@ def _repo(tmp_path: Path) -> tuple[Path, dict[str, str]]:
 
 
 def _run(repo: Path, env: dict[str, str], script: str, mode: str = "check") -> tuple[int, str]:
-    accept = "1" if mode == "update" else "0"
+    accept = env.get("RATCHET_ACCEPT_REGRESSION", "1" if mode == "update" else "0")
     result = subprocess.run(  # noqa: S603 - check versionado sob teste
         ["bash", f"scripts/quality/{script}.sh"],  # noqa: S607 - bash do PATH
         cwd=repo,
@@ -212,6 +214,60 @@ def test_gate_de_d_passa_na_tolerancia_falha_com_regressao_e_falha_com_baseline_
     rc, output = _run(repo, env, script)
     assert rc == 1, output
     assert f"ratchet_stale tool=fitness-main-sequence key={_CORE} baseline=50 current=100" in output
+
+
+def test_update_do_gate_de_d_so_sobe_sem_aceite_explicito(tmp_path: Path) -> None:
+    repo, env = _repo(tmp_path)
+    script = "checks.d/34-fitness-main-sequence"
+    _core_state(repo, env, concrete=1)
+    _baseline(repo, "fitness-main-sequence", "scores", {_CORE: 100.0})
+    assert _run(repo, env, script)[0] == 0
+
+    rc, output = _run(repo, {**env, "RATCHET_ACCEPT_REGRESSION": "0"}, script, "update")
+    assert rc == 0, output
+    assert _entries(repo, "fitness-main-sequence") == {_CORE: 100.0}
+
+    assert _run(repo, env, script, "update")[0] == 0
+    assert _entries(repo, "fitness-main-sequence") == {_CORE: 95.0}
+
+
+_COMMIT = ("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm")
+_ACCEPTED = "quality/accepted-regressions.txt"
+
+
+def _merge_ref_com_queda(repo: Path, env: dict[str, str], floor: str | None) -> None:
+    _core_state(repo, env, concrete=0)
+    _baseline(repo, "fitness-main-sequence", "scores", {_CORE: 100.0})
+    _write(repo / _ACCEPTED, "# <tool> <key> <count or score floor> <reason>\n")
+    _git(repo, env, "add", "-A")
+    _git(repo, env, *_COMMIT, "base")
+    _git(repo, env, "checkout", "-q", "-b", "pr")
+    _core_state(repo, env, concrete=19)
+    _baseline(repo, "fitness-main-sequence", "scores", {_CORE: 50.0})
+    if floor is not None:
+        line = f"fitness-main-sequence {_CORE} {floor} queda aceita no PR\n"
+        _write(repo / _ACCEPTED, (repo / _ACCEPTED).read_text(encoding="utf-8") + line)
+    _git(repo, env, "add", "-A")
+    _git(repo, env, *_COMMIT, "pr")
+    _git(repo, env, "checkout", "-q", "HEAD~1")
+    _git(repo, env, *_COMMIT[:4], "merge", "-q", "--no-ff", "-m", "merge ref", "pr")
+
+
+@pytest.mark.parametrize(("floor", "expected"), [("49.5", 0), ("50", 0), ("60", 1), (None, 1)])
+def test_queda_de_d_contra_a_base_do_pr_so_passa_acima_do_piso_aceito(
+    tmp_path: Path, floor: str | None, expected: int
+) -> None:
+    repo, env = _repo(tmp_path)
+    _merge_ref_com_queda(repo, env, floor)
+
+    rc, output = _run(
+        repo, {**env, "GITHUB_BASE_REF": "develop"}, "checks.d/34-fitness-main-sequence"
+    )
+
+    assert rc == expected, output
+    if expected:
+        assert f"ratchet_regression tool=fitness-main-sequence key={_CORE} baseline=100" in output
+        assert "ratchet_base_regression tool=fitness-main-sequence" in output
 
 
 def test_componente_abaixo_do_minimo_fica_fora_do_gate_de_d(tmp_path: Path) -> None:

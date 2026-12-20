@@ -224,6 +224,11 @@ sem unidade abstrata nem concreta, A é indefinido; com qualquer um indefinido, 
   demais ficam só no relatório. Componente que entra ou sai do gate, ou pacote novo com
   massa, aparece como stale e pede `RATCHET_MODE=update`. Go fica fora do gate: nenhum
   pacote não-main passa de Ca+Ce = 13.
+  - Como nos ratchets de mutação, o `update` só sobe um score. Para gravar uma queda, mesmo
+    dentro da tolerância, é preciso `RATCHET_ACCEPT_REGRESSION=1`.
+  - Contra a base do PR, uma queda além da tolerância só passa com a linha
+    `fitness-main-sequence <chave> <piso decimal> <motivo>` adicionada pelo PR em
+    `quality/accepted-regressions.txt`, e se o score atual for >= o piso.
 - **Profundidade**: statements dentro de funções por ponto de superfície pública, só sobre
   unidades concretas (função: 1 + parâmetros sem `self`, `*args` e `**kwargs`; classe: 1 +
   parâmetros do `__init__` + cada método público). Menor é mais raso. Mixins: bases de uma
