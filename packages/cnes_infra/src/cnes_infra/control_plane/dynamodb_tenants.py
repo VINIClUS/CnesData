@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from cnes_domain.billing.errors import (
@@ -17,7 +16,6 @@ from cnes_domain.billing.models import (
     BillingAccountStatus,
     CapacityKind,
     EntitlementAction,
-    ReservationStatus,
 )
 from cnes_domain.billing.policy import EntitlementPolicy, require_allowed
 from cnes_domain.control_plane.entities import Membership, Tenant
@@ -54,8 +52,9 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from cnes_domain.billing.commands import CreateBilledTenantCommand
-    from cnes_domain.billing.models import CapacityReservation, EntitlementSnapshot
+    from cnes_domain.billing.models import EntitlementSnapshot
     from cnes_domain.control_plane.entities import IdempotencyRecord
+    from cnes_infra.billing.dynamodb_quota_actions import CapacityClaim
     from cnes_infra.billing.settings import BillingSettings
 
 type _Prior = tuple[Item | None, IdempotencyRecord | None]
@@ -90,37 +89,15 @@ def _account_active_check(table: str, billing_account_id: str) -> Action:
     }
 
 
-def _consumed_event_payload(reservation: CapacityReservation) -> dict[str, str | int]:
-    return {
-        "billing_account_id": reservation.billing_account_id,
-        "reservation_id": reservation.reservation_id,
-        "kind": reservation.kind.value,
-        "resource_id": reservation.resource_id,
-    }
-
-
 def _snapshot_unchanged(snapshot: EntitlementSnapshot, version: int, now: datetime) -> bool:
     return snapshot.entitlement_version == version and snapshot.valid_until > now
 
 
-def _reservation_usable(
-    reservation: CapacityReservation, command: CreateBilledTenantCommand, now: datetime
-) -> bool:
-    return all(
-        (
-            reservation.status is ReservationStatus.RESERVED,
-            reservation.kind is CapacityKind.TENANT,
-            reservation.resource_id == command.tenant.tenant_id,
-            reservation.billing_account_id == command.link.billing_account_id,
-            reservation.expires_at > now,
-        )
-    )
+def _tenant_claim(command: CreateBilledTenantCommand) -> CapacityClaim:
+    from cnes_infra.billing.dynamodb_quota_actions import CapacityClaim
 
-
-def _usable_item(item: Item, command: CreateBilledTenantCommand, now: datetime) -> bool:
-    from cnes_infra.billing.dynamodb_quota_items import decode_capacity_reservation
-
-    return _reservation_usable(decode_capacity_reservation(item)[0], command, now)
+    account, tenant_id = command.link.billing_account_id, command.tenant.tenant_id
+    return CapacityClaim(CapacityKind.TENANT, account, tenant_id, None)
 
 
 class DynamoBilledTenantMixin:
@@ -254,15 +231,13 @@ class DynamoBilledTenantMixin:
         return tuple(actions)
 
     def _capacity_count_actions(self, command: CreateBilledTenantCommand) -> tuple[Action, ...]:
-        from cnes_infra.billing.capacity_counters import (
-            AGENT_COUNTER,
-            TENANT_COUNTER,
+        from cnes_infra.billing.dynamodb_items import get_item
+        from cnes_infra.billing.dynamodb_quota_counters import (
             capacity_seeded,
+            count_update,
             log_not_seeded,
             pending_transfer,
         )
-        from cnes_infra.billing.dynamodb_items import get_item
-        from cnes_infra.billing.dynamodb_quota_items import settle_usage_update
         from cnes_infra.billing.keys import capacity_usage_key, pending_capacity_key
 
         table, account = self._table_name, command.link.billing_account_id
@@ -273,14 +248,7 @@ class DynamoBilledTenantMixin:
             log_not_seeded(account, CapacityKind.TENANT.value)
             return (cas,)
         tenants = 0 if self._billing.enforced else 1
-        deltas = {
-            name: delta
-            for name, delta in ((AGENT_COUNTER, agents), (TENANT_COUNTER, tenants))
-            if delta
-        }
-        if not deltas:
-            return (cas,)
-        return cas, settle_usage_update(table, key, deltas)
+        return (cas, *count_update(table, account, agents, tenants))
 
     def _billed_link_actions(self, command: CreateBilledTenantCommand) -> tuple[Action, ...]:
         from cnes_infra.billing.dynamodb_items import encode_link, encode_tenant_account, put_new
@@ -295,40 +263,34 @@ class DynamoBilledTenantMixin:
     def _billed_capacity_actions(
         self, command: CreateBilledTenantCommand, now: datetime, version: int
     ) -> tuple[Action, ...]:
-        from cnes_infra.billing.dynamodb_items import outbox_item, put_new
-        from cnes_infra.billing.dynamodb_quota_items import (
-            SnapshotExpectation,
-            decode_capacity_reservation,
-            encode_capacity_reservation,
-            quota_event,
-            snapshot_check,
-        )
+        from cnes_infra.billing.dynamodb_items import put_new
+        from cnes_infra.billing.dynamodb_quota_actions import entitlement_guard
 
         table, account = self._table_name, command.link.billing_account_id
-        item = self._billed_reservation_item(command, now)
-        current, owner = decode_capacity_reservation(item)
-        consumed = replace(current, status=ReservationStatus.CONSUMED)
-        event = quota_event("quota.consumed", owner, _consumed_event_payload(current), now)
+        consumed = self._billed_reservation_actions(command, now)
         marker = capacity_marker(command, now)
         marker_key = idempotency_key(marker.tenant_id, marker.scope, marker.key)
         return (
-            snapshot_check(table, SnapshotExpectation(account, version, None), now),
-            put_action(table, encode_capacity_reservation(consumed, owner), payload(item)),
-            put_new(table, outbox_item(event)),
+            entitlement_guard(table, account, version, now),
+            *consumed,
             put_new(table, encode_model(marker, "IDEMPOTENCYRECORD", marker_key)),
         )
 
-    def _billed_reservation_item(self, command: CreateBilledTenantCommand, now: datetime) -> Item:
+    def _billed_reservation_actions(
+        self, command: CreateBilledTenantCommand, now: datetime
+    ) -> tuple[Action, ...]:
         from cnes_infra.billing.dynamodb_items import get_item
+        from cnes_infra.billing.dynamodb_quota_actions import claim_capacity_actions
         from cnes_infra.billing.keys import capacity_reservation_key
 
         key = capacity_reservation_key(command.link.billing_account_id, command.reservation_id)
         item = get_item(self._client, self._table_name, key, True)
         if item is None:
             raise PermanentBillingError("capacity_reservation_missing")
-        if not _usable_item(item, command, now):
+        consumed = claim_capacity_actions(self._table_name, item, _tenant_claim(command), now)
+        if consumed is None:
             raise PermanentBillingError("capacity_reservation_invalid")
-        return item
+        return consumed
 
     def _classify_billed_failure(self, command: CreateBilledTenantCommand, version: int) -> Tenant:
         now = self._clock()
@@ -370,6 +332,7 @@ class DynamoBilledTenantMixin:
         self, command: CreateBilledTenantCommand, version: int, now: datetime
     ) -> None:
         from cnes_infra.billing.dynamodb_items import decode_snapshot, get_item
+        from cnes_infra.billing.dynamodb_quota_actions import claim_capacity_actions
         from cnes_infra.billing.keys import capacity_reservation_key, entitlement_snapshot_key
 
         account = command.link.billing_account_id
@@ -380,5 +343,5 @@ class DynamoBilledTenantMixin:
             raise EntitlementDenied("reason=snapshot_changed")
         key = capacity_reservation_key(account, command.reservation_id)
         item = get_item(self._client, self._table_name, key, True)
-        if item is None or not _usable_item(item, command, now):
+        if claim_capacity_actions(self._table_name, item, _tenant_claim(command), now) is None:
             raise PermanentBillingError("capacity_reservation_invalid")

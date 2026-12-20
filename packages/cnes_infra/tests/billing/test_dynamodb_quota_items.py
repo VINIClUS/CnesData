@@ -23,8 +23,8 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.control_plane.entities import IdempotencyRecord
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
-from cnes_infra.billing import dynamodb_quota_items as codec
-from cnes_infra.billing.dynamodb_quota_items import (
+from cnes_infra.billing import _dynamodb_quota_items as codec
+from cnes_infra.billing._dynamodb_quota_items import (
     SnapshotExpectation,
     UsageGuard,
 )

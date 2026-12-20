@@ -53,7 +53,7 @@ def _reserve(env: QuotaEnv) -> str:
 
 
 def _reservation_status(env: QuotaEnv) -> ReservationStatus:
-    from cnes_infra.billing.dynamodb_quota_items import decode_capacity_reservation
+    from cnes_infra.billing._dynamodb_quota_items import decode_capacity_reservation
     from cnes_infra.billing.keys import capacity_reservation_key
 
     item = _stored(env, capacity_reservation_key(ACCOUNT, _RESERVED["id"]))

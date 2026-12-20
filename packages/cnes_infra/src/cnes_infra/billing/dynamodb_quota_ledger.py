@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from cnes_domain.billing.commands import (
+    AuthorizedRunCommand,
     CapacityReservationCommand,
     ConsumeCapacityCommand,
     ConsumeReservationCommand,
@@ -24,8 +25,11 @@ from cnes_infra.billing.dynamodb_quota import RunReservations
 from cnes_infra.billing.dynamodb_quota_capacity import CapacityReservations
 from cnes_infra.billing.dynamodb_quota_recovery import ReservationRecovery
 from cnes_infra.billing.dynamodb_quota_settlement import ReservationSettlement
+from cnes_infra.billing.dynamodb_quota_unmetered import UnmeteredRuns
 
 if TYPE_CHECKING:
+    from cnes_domain.control_plane.entities import Run
+    from cnes_infra.billing.dynamodb_quota_unmetered import StoredRun
     from cnes_infra.control_plane.dynamodb_codec import Action
 
 
@@ -39,6 +43,7 @@ class QuotaLedger:
         self._capacity = capacity
         self._settlement = settlement
         self._recovery = ReservationRecovery(client, table_name, settlement, capacity)
+        self._unmetered = UnmeteredRuns(client, table_name, clock)
 
     def reserve_and_create_run(self, command: ReserveRunCommand) -> RunAuthorization:
         """Reserva o run, cria o Run canônico e o companion em uma transação.
@@ -48,6 +53,17 @@ class QuotaLedger:
             Conflict(TRANSACTION_LIMIT) com mais de 92 dependências.
         """
         return self._runs.reserve_and_create_run(command)
+
+    def create_unmetered_run(
+        self, command: AuthorizedRunCommand, stored_run: "StoredRun"
+    ) -> "Run":
+        """Cria Run e companion sem reserva em uma transação.
+
+        Args: command: pedido e autorização já decididas; stored_run: leitura do Run no replay.
+        Returns: Run persistido (o mesmo em replays).
+        Raises: IdempotencyConflict, PermanentBillingError, RetryableBillingError.
+        """
+        return self._unmetered.create(command, stored_run)
 
     def reserve_analytics(self, command: ReserveAnalyticsCommand) -> AnalyticsAuthorization:
         """Reserva o budget de scan analítico em uma transação.

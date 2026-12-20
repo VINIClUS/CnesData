@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib
-import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
@@ -41,6 +40,7 @@ RECOVERY: Final = "cnes_infra.billing.dynamodb_quota_recovery"
 BILLING: Final = "cnes_infra.control_plane.dynamodb_billing"
 REVOCATION_UNITS: Final = "cnes_infra.billing.dynamodb_revocation_units"
 CAPACITY_COUNTERS: Final = "cnes_infra.billing.dynamodb_capacity_counters"
+ACTIONS: Final = "cnes_infra.billing.dynamodb_quota_actions"
 RUNS_CLASS: Final = "RunReservations"
 CAPACITY_CLASS: Final = "CapacityReservations"
 SETTLEMENT_CLASS: Final = "ReservationSettlement"
@@ -162,17 +162,20 @@ def _released_consumable(_subject: QuotaSubject, _original: Any) -> Any:
 
 
 def _any_agent(_subject: QuotaSubject, original: Any) -> Any:
-    def usable(item: Any, command: Any, now: datetime) -> bool:
-        if item is None:
-            return original(item, command, now)
-        owner = json.loads(item["payload"]["S"])["resource_id"]
-        return original(item, replace(command, agent_id=owner), now)
+    def claimable(reservation: Any, owner: Any, claim: Any, at: datetime) -> bool:
+        if claim.kind is CapacityKind.AGENT:
+            claim = replace(claim, resource_id=reservation.resource_id)
+        return original(reservation, owner, claim, at)
 
-    return usable
+    return claimable
 
 
 def _never_expires(_subject: QuotaSubject, original: Any) -> Any:
-    return lambda reservation, command, _now: original(reservation, command, reservation.created_at)
+    def claimable(reservation: Any, owner: Any, claim: Any, at: datetime) -> bool:
+        moment = reservation.created_at if claim.kind is CapacityKind.TENANT else at
+        return original(reservation, owner, claim, moment)
+
+    return claimable
 
 
 def _binding_ignored(_subject: QuotaSubject, _original: Any) -> Any:
@@ -283,15 +286,11 @@ MUTANTS: Final[dict[str, Apply]] = {
     "agente_edge_consome_a_reserva_de_capacidade": _tx(
         {"Put:AGENT", "Put:CAPACITYRESERVATION"}, drop("Put:OUTBOXEVENT")
     ),
-    "agente_edge_recusa_reserva_de_outro_agente": _patch(
-        "cnes_infra.control_plane.edge_registration", "usable_agent_reservation", _any_agent
-    ),
+    "agente_edge_recusa_reserva_de_outro_agente": _patch(ACTIONS, "_claimable", _any_agent),
     "tenant_faturado_consome_a_reserva_de_tenant": _tx(
         {"Put:TENANT"}, drop("Put:CAPACITYRESERVATION")
     ),
-    "tenant_faturado_recusa_reserva_vencida": _patch(
-        "cnes_infra.control_plane.dynamodb_tenants", "_reservation_usable", _never_expires
-    ),
+    "tenant_faturado_recusa_reserva_vencida": _patch(ACTIONS, "_claimable", _never_expires),
     "run_vencido_ausente_libera_e_devolve_o_run": _tx(
         {"ConditionCheck:RUN", "Update:USAGE"}, zero_delta("Update:USAGE", "consumed_runs")
     ),

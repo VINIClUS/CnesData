@@ -57,9 +57,12 @@ _TARGETS = (
     Target(
         "D-3 (#760)",
         "cnes_infra.billing",
-        tuple(
-            f"{_INFRA}/billing/dynamodb_quota{suffix}.py"
-            for suffix in ("_ledger", "", "_items", "_capacity", "_settlement", "_recovery")
+        (
+            f"{_INFRA}/billing/_dynamodb_quota_items.py",
+            *(
+                f"{_INFRA}/billing/dynamodb_quota{suffix}.py"
+                for suffix in ("_ledger", "", "_capacity", "_settlement", "_recovery")
+            ),
         ),
     ),
 )

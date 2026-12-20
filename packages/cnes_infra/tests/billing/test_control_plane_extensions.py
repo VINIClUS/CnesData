@@ -28,7 +28,7 @@ from cnes_domain.control_plane.entities import Run
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.ports.control_plane import ControlPlanePort
 from cnes_domain.profiles import BillingMode
-from cnes_infra.billing.dynamodb_quota_items import (
+from cnes_infra.billing._dynamodb_quota_items import (
     decode_run_billing_state,
     encode_run_billing_state,
 )

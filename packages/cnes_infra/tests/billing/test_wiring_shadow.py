@@ -23,9 +23,9 @@ from cnes_infra.billing import (
     BillingSettings,
     build_billing_enforcement,
 )
-from cnes_infra.billing.dynamodb_capacity_counters import DynamoCapacityCounters
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_items import deterministic_id
+from cnes_infra.billing.dynamodb_quota_counters import DynamoCapacityCounters
 from cnes_infra.billing.keys import capacity_usage_key
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,

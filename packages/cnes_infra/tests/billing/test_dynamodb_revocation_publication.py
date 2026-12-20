@@ -10,7 +10,7 @@ from cnes_domain.billing.errors import RetryableBillingError
 from cnes_domain.billing.models import ReservationStatus
 from cnes_domain.billing.revocation import FailDeniedPublicationCommand
 from cnes_domain.control_plane.enums import RunState
-from cnes_infra.billing.dynamodb_quota_items import encode_reservation, encode_run_billing_state
+from cnes_infra.billing._dynamodb_quota_items import encode_reservation, encode_run_billing_state
 from cnes_infra.control_plane.dynamodb_run_codec import run_item
 from packages.cnes_infra.tests.billing.quota_support import NOW, TENANT
 from packages.cnes_infra.tests.billing.revocation_support import (

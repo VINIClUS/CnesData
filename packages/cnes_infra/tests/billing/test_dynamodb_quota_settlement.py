@@ -13,8 +13,8 @@ from cnes_domain.billing.errors import (
     RetryableBillingError,
 )
 from cnes_domain.billing.models import QuotaReservation, ReservationKind, ReservationStatus
+from cnes_infra.billing._dynamodb_quota_items import decode_reservation, encode_reservation
 from cnes_infra.billing.dynamodb_items import transact
-from cnes_infra.billing.dynamodb_quota_items import decode_reservation, encode_reservation
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.dynamodb_quota_settlement import (
     ReservationSettlement,

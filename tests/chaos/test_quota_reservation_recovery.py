@@ -18,7 +18,7 @@ from cnes_domain.billing.inbox import (
 )
 from cnes_domain.billing.models import ReservationStatus
 from cnes_domain.control_plane.enums import RunState
-from cnes_infra.billing.dynamodb_quota_items import decode_reservation
+from cnes_infra.billing._dynamodb_quota_items import decode_reservation
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import usage_key
 from cnes_infra.control_plane.dynamodb_codec import item_key

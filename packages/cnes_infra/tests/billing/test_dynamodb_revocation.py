@@ -19,8 +19,8 @@ from cnes_domain.billing.revocation import (
     RevocationStorePort,
 )
 from cnes_domain.control_plane.enums import RunState
+from cnes_infra.billing._dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.dynamodb_items import canonical_json
-from cnes_infra.billing.dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import (
     revocation_progress_key,

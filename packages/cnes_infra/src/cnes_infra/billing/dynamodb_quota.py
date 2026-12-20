@@ -29,14 +29,7 @@ from cnes_domain.billing.ports import ClockPort
 from cnes_domain.control_plane.entities import IdempotencyRecord, Run
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.types import TenantId
-from cnes_infra.billing.dynamodb_items import (
-    decode_snapshot,
-    get_item,
-    outbox_item,
-    put_new,
-    transact,
-)
-from cnes_infra.billing.dynamodb_quota_items import (
+from cnes_infra.billing._dynamodb_quota_items import (
     ANALYTICS_SCOPE,
     CONSUMED_RUNS,
     IDEMPOTENCY_TTL,
@@ -60,6 +53,13 @@ from cnes_infra.billing.dynamodb_quota_items import (
     snapshot_check,
     usage_counter,
     usage_update,
+)
+from cnes_infra.billing.dynamodb_items import (
+    decode_snapshot,
+    get_item,
+    outbox_item,
+    put_new,
+    transact,
 )
 from cnes_infra.billing.dynamodb_quota_settlement import ReservationSettlement
 from cnes_infra.billing.keys import Key, entitlement_snapshot_key, usage_key

@@ -25,7 +25,7 @@ _RAW, _GENERATED = _INFRA + "aws/raw_aws_runtime.py", _WEB + "generated.ts"
 _CLONES = {_RAW: _INFRA + "aws/runtime.py", _GENERATED: _CLIENT}
 _FAMILIES = {
     "control_plane_vazio": _INFRA + "control_plane/dynamodb*.py",
-    "billing_vazio": _INFRA + "billing/dynamodb*.py",
+    "billing_vazio": _INFRA + "billing/*dynamodb*.py",
     "auth_vazio": _INFRA + "auth/dynamodb*.py",
     "leads_vazio": _INFRA + "public_leads/dynamodb*.py",
     "executor_ausente": _EXECUTOR,

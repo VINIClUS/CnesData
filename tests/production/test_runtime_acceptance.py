@@ -267,7 +267,7 @@ def static_aws_key_violations(root: Path) -> tuple[SourceViolation, ...]:
     patterns = (
         _INFRA + "aws/**/*.py",
         _INFRA + "control_plane/dynamodb*.py",
-        _INFRA + "billing/dynamodb*.py",
+        _INFRA + "billing/*dynamodb*.py",
         _INFRA + "auth/dynamodb*.py",
         _INFRA + "public_leads/dynamodb*.py",
     )
@@ -293,7 +293,7 @@ def static_aws_key_violations(root: Path) -> tuple[SourceViolation, ...]:
 def adapter_scan_violations(root: Path) -> tuple[SourceViolation, ...]:
     patterns = (
         _INFRA + "control_plane/dynamodb*.py",
-        _INFRA + "billing/dynamodb*.py",
+        _INFRA + "billing/*dynamodb*.py",
         _INFRA + "auth/dynamodb*.py",
         _INFRA + "public_leads/dynamodb*.py",
         _INFRA + "aws/**/*.py",

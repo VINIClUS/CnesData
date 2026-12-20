@@ -286,9 +286,7 @@ def decode_capacity_result(item: Item) -> CapacityReservation:
     return _result(item, _capacity_reservation)
 
 
-def snapshot_check(
-    table_name: str, expected: SnapshotExpectation, now: datetime
-) -> Action:
+def snapshot_check(table_name: str, expected: SnapshotExpectation, now: datetime) -> Action:
     """Cria o ConditionCheck do snapshot: versão, status opcional e validade."""
     condition = "entitlement_version = :version AND valid_until > :now"
     values = {
@@ -299,12 +297,14 @@ def snapshot_check(
         condition += " AND subscription_status = :status"
         values[":status"] = _text(expected.subscription_status.value)
     pk, sk = entitlement_snapshot_key(expected.billing_account_id)
-    return {"ConditionCheck": {
-        "TableName": table_name,
-        "Key": {"pk": _text(pk), "sk": _text(sk)},
-        "ConditionExpression": condition,
-        "ExpressionAttributeValues": values,
-    }}
+    return {
+        "ConditionCheck": {
+            "TableName": table_name,
+            "Key": {"pk": _text(pk), "sk": _text(sk)},
+            "ConditionExpression": condition,
+            "ExpressionAttributeValues": values,
+        }
+    }
 
 
 def _add_expression(deltas: Mapping[str, int]) -> tuple[str, dict[str, str], Item]:

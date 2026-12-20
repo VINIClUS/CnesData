@@ -29,7 +29,7 @@ from cnes_domain.ports.processing import (
     StartRunExecution,
 )
 from cnes_domain.profiles import BillingMode
-from cnes_infra.billing.dynamodb_quota_items import encode_run_billing_state
+from cnes_infra.billing._dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.billing.wiring import (
     BillingGateResources,

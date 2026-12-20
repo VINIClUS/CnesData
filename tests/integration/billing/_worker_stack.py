@@ -20,12 +20,12 @@ from cnes_domain.billing.revocation import (
     RevocationSettings,
 )
 from cnes_domain.types import TenantId
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.dynamodb_quota_items import (
+from cnes_infra.billing._dynamodb_quota_items import (
     decode_capacity_reservation,
     encode_capacity_reservation,
 )
+from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
 from cnes_infra.billing.keys import (
     capacity_reservation_key,
     capacity_usage_key,

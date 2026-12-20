@@ -39,10 +39,10 @@ from cnes_domain.billing.revocation import (
 from cnes_domain.control_plane.entities import DatasetPointer, DatasetVersion
 from cnes_domain.types import TenantId
 from cnes_infra.auth.oidc import OidcPrincipal
+from cnes_infra.billing._dynamodb_quota_items import decode_capacity_reservation
 from cnes_infra.billing.audit_outbox import DynamoBillingAudit
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.dynamodb_quota_items import decode_capacity_reservation
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import capacity_usage_key
 from cnes_infra.billing.wiring import BillingGateResources

@@ -20,6 +20,13 @@ from cnes_domain.billing.models import (
 from cnes_domain.control_plane.entities import Run
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.types import TenantId, parse_tenant_id
+from cnes_infra.billing._dynamodb_quota_items import (
+    CAPACITY_RESERVATION_ENTITY,
+    RESERVATION_ENTITY,
+    decode_capacity_reservation,
+    decode_reservation,
+    encode_reservation,
+)
 from cnes_infra.billing.dynamodb_items import (
     UNAVAILABLE_CODE,
     canonical_json,
@@ -29,13 +36,6 @@ from cnes_infra.billing.dynamodb_items import (
     utc_attribute,
 )
 from cnes_infra.billing.dynamodb_quota_capacity import CapacityReservations, CapacityTransition
-from cnes_infra.billing.dynamodb_quota_items import (
-    CAPACITY_RESERVATION_ENTITY,
-    RESERVATION_ENTITY,
-    decode_capacity_reservation,
-    decode_reservation,
-    encode_reservation,
-)
 from cnes_infra.billing.dynamodb_quota_settlement import (
     ReservationSettlement,
     ReservationTransition,

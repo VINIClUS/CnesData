@@ -16,11 +16,11 @@ from cnes_domain.billing.models import (
 from cnes_domain.control_plane.entities import Membership, Tenant
 from cnes_domain.profiles import BillingMode
 from cnes_domain.types import TenantId
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_quota_items import (
+from cnes_infra.billing._dynamodb_quota_items import (
     decode_capacity_reservation,
     usage_counter,
 )
+from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import (
     account_tenant_key,

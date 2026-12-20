@@ -31,9 +31,9 @@ from cnes_domain.control_plane.entities import (
 )
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.ports.processing import CancelRunExecution
+from cnes_infra.billing._dynamodb_quota_items import decode_reservation
 from cnes_infra.billing.audit_outbox import DynamoBillingAudit
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.dynamodb_quota_items import decode_reservation
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import reservation_key
 from cnes_infra.billing.wiring import BillingGateResources, build_entitlement_gate

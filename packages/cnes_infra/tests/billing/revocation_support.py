@@ -40,8 +40,8 @@ from cnes_domain.control_plane.enums import (
     RunState,
     RunUnitState,
 )
+from cnes_infra.billing._dynamodb_quota_items import decode_reservation
 from cnes_infra.billing.dynamodb_items import encode_snapshot
-from cnes_infra.billing.dynamodb_quota_items import decode_reservation
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import reservation_key, run_lookup_key, usage_key

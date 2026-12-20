@@ -20,7 +20,7 @@ from cnes_domain.control_plane.entities import ManifestRef, OutboxEvent, RunDisp
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
 from cnes_domain.profiles import BillingMode
 from cnes_infra.aws.runtime import AwsClients, build_aws_runtime
-from cnes_infra.billing.dynamodb_quota_items import encode_run_billing_state
+from cnes_infra.billing._dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane

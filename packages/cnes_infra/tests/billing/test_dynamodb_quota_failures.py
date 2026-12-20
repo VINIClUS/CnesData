@@ -20,8 +20,8 @@ from cnes_domain.billing.errors import (
 )
 from cnes_domain.billing.inbox import ReservationRecoveryRequest
 from cnes_domain.billing.models import ReservationStatus, SubscriptionStatus
-from cnes_infra.billing import dynamodb_quota_items as codec
-from cnes_infra.billing.dynamodb_quota_items import IDEMPOTENCY_TTL
+from cnes_infra.billing import _dynamodb_quota_items as codec
+from cnes_infra.billing._dynamodb_quota_items import IDEMPOTENCY_TTL
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import capacity_reservation_key
 from cnes_infra.control_plane.dynamodb_codec import item_key

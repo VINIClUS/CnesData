@@ -23,16 +23,7 @@ from cnes_domain.billing.models import (
 from cnes_domain.billing.ports import ClockPort
 from cnes_domain.control_plane.entities import IdempotencyRecord
 from cnes_domain.types import TenantId
-from cnes_infra.billing.capacity_counters import CAPACITY_NOT_SEEDED, log_not_seeded
-from cnes_infra.billing.dynamodb_items import (
-    decode_snapshot,
-    deterministic_id,
-    get_item,
-    outbox_item,
-    put_new,
-    transact,
-)
-from cnes_infra.billing.dynamodb_quota_items import (
+from cnes_infra.billing._dynamodb_quota_items import (
     CAPACITY_COUNTERS,
     CAPACITY_SCOPE,
     IDEMPOTENCY_TTL,
@@ -52,6 +43,15 @@ from cnes_infra.billing.dynamodb_quota_items import (
     snapshot_check,
     usage_counter,
 )
+from cnes_infra.billing.dynamodb_items import (
+    decode_snapshot,
+    deterministic_id,
+    get_item,
+    outbox_item,
+    put_new,
+    transact,
+)
+from cnes_infra.billing.dynamodb_quota_counters import CAPACITY_NOT_SEEDED, log_not_seeded
 from cnes_infra.billing.keys import (
     Key,
     capacity_reservation_key,
@@ -268,24 +268,23 @@ class CapacityReservations:
 
     def transition(self, item: Item, change: CapacityTransition) -> bool:
         """Returns: True se a transição da reserva de capacidade gravou; False se falhou."""
-        current, tenant = decode_capacity_reservation(item)
-        updated = replace(current, status=change.target)
-        account = current.billing_account_id
-        actions = [
-            put_action(
-                self._table, encode_capacity_reservation(updated, tenant), payload(item)
-            )
-        ]
-        if change.target is ReservationStatus.RELEASED:
-            counter = CAPACITY_COUNTERS[current.kind]
-            actions.append(
-                settle_usage_update(self._table, capacity_usage_key(account), {counter: -1})
-            )
-        event = quota_event(
-            _EVENT_TYPES[change.target],
-            tenant,
-            _event_payload(current, change.reason_code),
-            change.at,
-        )
-        actions.append(put_new(self._table, outbox_item(event)))
-        return transact(self._client, (*actions, *change.guards))
+        return transact(self._client, transition_actions(self._table, item, change))
+
+
+def transition_actions(table: str, item: Item, change: CapacityTransition) -> tuple[Action, ...]:
+    """Returns: Put condicionado da reserva, contador se RELEASED, evento e guardas."""
+    current, tenant = decode_capacity_reservation(item)
+    updated = replace(current, status=change.target)
+    account = current.billing_account_id
+    actions = [put_action(table, encode_capacity_reservation(updated, tenant), payload(item))]
+    if change.target is ReservationStatus.RELEASED:
+        counter = CAPACITY_COUNTERS[current.kind]
+        actions.append(settle_usage_update(table, capacity_usage_key(account), {counter: -1}))
+    event = quota_event(
+        _EVENT_TYPES[change.target],
+        tenant,
+        _event_payload(current, change.reason_code),
+        change.at,
+    )
+    actions.append(put_new(table, outbox_item(event)))
+    return (*actions, *change.guards)

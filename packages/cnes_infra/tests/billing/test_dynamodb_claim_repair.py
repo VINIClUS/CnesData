@@ -12,7 +12,7 @@ from cnes_domain.billing.models import BillingEnforcementMode
 from cnes_domain.control_plane.commands import BindRunDispatch, ClaimRunUnit
 from cnes_domain.control_plane.enums import RunStage
 from cnes_domain.profiles import BillingMode
-from cnes_infra.billing.dynamodb_quota_items import encode_run_billing_state
+from cnes_infra.billing._dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane

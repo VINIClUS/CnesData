@@ -50,7 +50,7 @@ importam classes concretas diretamente (exceto factories no bootstrap).
 | `billing/keys.py`, `dynamodb_items.py` | Chaves e codec DynamoDB de billing; mapeiam botocore para `BillingDependencyError` |
 | `billing/dynamodb_projection.py`, `dynamodb_catalog*.py`, `cache.py` | Snapshot, catálogo de contas/planos, cache local ≤ 60 s |
 | `billing/dynamodb_quota*.py` | Reservas transacionais de quota/budget (`QuotaLedger` em `dynamodb_quota_ledger.py`) |
-| `billing/capacity_counters.py` | Semente `CAPACITY` na criação da conta, pendente de tenant sem conta e contagem em off/shadow |
+| `billing/dynamodb_quota_counters.py` | Semente `CAPACITY` na criação da conta, pendente de tenant sem conta, contagem em off/shadow e leitura forte |
 | `billing/disabled.py` | Adapters sem medição de `BILLING_MODE=disabled` (sem rede nem secrets) |
 | `billing/composition.py` | `build_secret_provider` (cliente `secretsmanager` só em `stripe`), `StripeRuntimeSettings`, `build_stripe_billing` (API e `billing_worker`) |
 | `billing/audit_outbox.py` | `DynamoBillingAudit`: `BillingAuditPort` no outbox canônico (tenant `_billing`) |

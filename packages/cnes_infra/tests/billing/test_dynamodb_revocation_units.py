@@ -17,7 +17,7 @@ from cnes_domain.billing.models import BillingEnforcementMode, ReservationStatus
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunState, RunUnitState
 from cnes_domain.profiles import BillingMode
 from cnes_infra.billing import dynamodb_revocation_units as revocation_units
-from cnes_infra.billing.dynamodb_quota_items import encode_run_billing_state
+from cnes_infra.billing._dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane import dynamodb_adapter
