@@ -14,6 +14,7 @@ from packages.cnes_infra.tests.contracts.quota_ledger_contract import (
     QuotaLedgerCase,
     quota_ledger_cases,
 )
+from packages.cnes_infra.tests.contracts.quota_ledger_mutants import MUTANTS, apply_mutant
 from packages.cnes_infra.tests.contracts.quota_ledger_subject import QuotaSubject, open_subject
 
 if TYPE_CHECKING:
@@ -21,7 +22,10 @@ if TYPE_CHECKING:
 
 _CATALOG = quota_ledger_cases()
 _GOLDEN = Path(__file__).with_name("quota_ledger_wire.json")
-_UPDATE = "QUOTA_LEDGER_WIRE=update uv run pytest " + _GOLDEN.with_name(Path(__file__).name).name
+_UPDATE = "QUOTA_LEDGER_WIRE=update uv run pytest packages/cnes_infra/tests/contracts/" + (
+    Path(__file__).name
+)
+_SAMPLE = os.environ.get("QUOTA_LEDGER_MUTANT_SAMPLE", "2")
 
 
 @pytest.fixture
@@ -78,3 +82,39 @@ def test_catalogo_e_estavel_e_congelado() -> None:
     assert len({case.name for case in _CATALOG}) == len(_CATALOG)
     with pytest.raises(FrozenInstanceError):
         _CATALOG[0].name = "alterado"  # type: ignore[misc]
+
+
+def _rivals(case: QuotaLedgerCase) -> tuple[QuotaLedgerCase, ...]:
+    if _SAMPLE == "all":
+        return _CATALOG
+    index = _CATALOG.index(case)
+    picked = (index + step for step in range(int(_SAMPLE) + 1))
+    return tuple(_CATALOG[item % len(_CATALOG)] for item in picked)
+
+
+def _killed_by(mutant: str, cases: tuple[QuotaLedgerCase, ...]) -> set[str]:
+    killed: set[str] = set()
+    for case in cases:
+        with open_subject() as subject, pytest.MonkeyPatch.context() as patch:
+            apply_mutant(mutant, subject, patch)
+            try:
+                case.run(subject)
+            except AssertionError:
+                killed.add(case.name)
+    return killed
+
+
+@pytest.mark.parametrize("case", _CATALOG, ids=lambda case: case.name)
+def test_mutante_do_caso_so_e_morto_por_ele(case: QuotaLedgerCase) -> None:
+    assert _killed_by(case.name, _rivals(case)) == {case.name}
+
+
+def test_todo_caso_tem_um_mutante() -> None:
+    assert set(MUTANTS) == {case.name for case in _CATALOG}
+
+
+def test_amostra_de_rivais_e_deterministica_e_inclui_o_proprio_caso() -> None:
+    first, last = _CATALOG[0], _CATALOG[-1]
+    assert _rivals(first)[0] == first
+    assert _rivals(last) == _rivals(last)
+    assert len(_rivals(first)) == (len(_CATALOG) if _SAMPLE == "all" else int(_SAMPLE) + 1)

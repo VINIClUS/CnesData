@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+import pytest
+
 from packages.cnes_infra.tests.contracts.quota_ledger_cases_flows import FLOW_RUNNERS
 from packages.cnes_infra.tests.contracts.quota_ledger_cases_guards import GUARD_RUNNERS
 from packages.cnes_infra.tests.contracts.quota_ledger_cases_reserve import RESERVE_RUNNERS
@@ -25,7 +27,7 @@ class QuotaLedgerCase:
         assert isinstance(subject, QuotaSubject), f"case={self.name}"
         try:
             self._runner(subject)
-        except Exception as error:
+        except (Exception, pytest.fail.Exception) as error:
             raise AssertionError(f"case={self.name}") from error
 
 
