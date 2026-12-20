@@ -17,6 +17,7 @@ from cnes_domain.control_plane.queries import (
 )
 from cnes_domain.ports.control_plane import ControlPlanePort, TypedRawQueryPort
 from cnes_domain.types import TenantId
+from cnes_infra.control_plane._claim_actions import job_item
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import item_key, run_entity_key
 from packages.cnes_infra.tests.contracts.clock import (
@@ -196,7 +197,7 @@ def test_latest_succeeded_ignora_omissao_do_gsi_e_historico(ctx: _DynamoContext)
     assert head["ConditionExpression"] == "payload = :expected"
     completed = adapter.get_job(_TENANT, "job-agent-a-zeta")
     adapter._client = stale = OneItemPageClient(spy.client)
-    stale.hidden_gsi2sk = adapter._job_item(cast("Any", completed))["gsi2sk"]
+    stale.hidden_gsi2sk = job_item(cast("Any", completed))["gsi2sk"]
     result = adapter.query_latest_succeeded_job(LatestSucceededJobQuery(_IDENTITY, "agent-a"))
     assert (result, stale.query_requests) == (completed, [])
     adapter._client = spy.client

@@ -8,8 +8,12 @@ from typing import TYPE_CHECKING, Any
 
 from cnes_domain.control_plane.entities import Run, RunDispatch, RunUnit
 from cnes_domain.control_plane.enums import DispatchState, RunState, RunUnitState
-from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost, NotFound
+from cnes_domain.control_plane.errors import Conflict, NotFound
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_infra.control_plane._claim_actions import (
+    unit_is_claimable,
+    validate_dispatch_lease,
+)
 from cnes_infra.control_plane.dynamodb_codec import (
     Item,
     check_action,
@@ -49,19 +53,6 @@ class DynamoDBDispatch(DynamoDBHost):
         }
         key = dispatch_key(dispatch.tenant_id, dispatch.run_id)
         return encode_model(dispatch, "RUNDISPATCH", key, attributes)
-
-    @staticmethod
-    def _validate_dispatch_lease(dispatch: RunDispatch, dispatch_id: str, now: Any) -> None:
-        if dispatch.dispatch_id != dispatch_id:
-            raise FenceRejected(ErrorCode.DISPATCH_FENCE_REJECTED)
-        if dispatch.state not in {
-            DispatchState.RESERVED,
-            DispatchState.STARTING,
-            DispatchState.STARTED,
-        }:
-            raise LeaseLost(ErrorCode.DISPATCH_TERMINAL)
-        if dispatch.lease_until <= now and dispatch.start_claim is None:
-            raise LeaseLost(ErrorCode.DISPATCH_EXPIRED)
 
     def _late_bind_units(
         self, run: Run, dispatch: RunDispatch, command: BindRunDispatch
@@ -164,7 +155,7 @@ class DynamoDBDispatch(DynamoDBHost):
             if item is None:
                 raise Conflict(ErrorCode.DISPATCH_UNIT_MISSING)
             unit = decode_model(item, RunUnit)
-            if not self._unit_is_claimable(unit, command.now):
+            if not unit_is_claimable(unit, command.now):
                 raise Conflict(ErrorCode.DISPATCH_UNIT_UNAVAILABLE)
             items.append(item)
         return tuple(items)
@@ -183,7 +174,7 @@ class DynamoDBDispatch(DynamoDBHost):
         }:
             raise Conflict(ErrorCode.RUN_NOT_PROCESSING)
         item, dispatch = self._required_dispatch(command.tenant_id, command.run_id)
-        self._validate_dispatch_lease(dispatch, command.dispatch_id, command.now)
+        validate_dispatch_lease(dispatch, command.dispatch_id, command.now)
         if dispatch.state in {DispatchState.STARTING, DispatchState.STARTED}:
             if (
                 dispatch.execution_ref == command.execution_ref

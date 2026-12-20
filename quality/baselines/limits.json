@@ -126,7 +126,7 @@
     "packages/cnes_infra/tests/billing/test_dynamodb_billing_fences.py::parameters::test_unidade_respeita_o_companion_ao_finalizar": 1,
     "packages/cnes_infra/tests/billing/test_dynamodb_catalog_checkout.py::parameters::FaultyClient.__init__": 1,
     "packages/cnes_infra/tests/contracts/control_plane_contract.py::function-body::_case_authorization_jobs": 5,
-    "packages/cnes_infra/tests/control_plane/test_dynamodb_adapter.py::file-length::file": 439,
+    "packages/cnes_infra/tests/control_plane/test_dynamodb_adapter.py::file-length::file": 399,
     "packages/cnes_infra/tests/control_plane/test_dynamodb_adapter.py::function-body::test_dispatch_expirado_rejeita_unidade_omitida": 12,
     "packages/cnes_infra/tests/ingestion/test_datasus_cnes_raw.py::file-length::file": 11,
     "packages/cnes_infra/tests/ingestion/test_datasus_cnes_transport.py::file-length::file": 3,

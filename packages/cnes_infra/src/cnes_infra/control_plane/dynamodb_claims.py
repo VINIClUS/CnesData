@@ -1,16 +1,15 @@
-"""Transações de jobs e unidades protegidas por lease e fencing."""
+"""Transações de jobs e unidades protegidas por lease, fencing, retry e replay."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import timedelta
-from hashlib import sha256
-from json import dumps
 from time import sleep
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Final
 
 from botocore.exceptions import ClientError, ConnectionClosedError, ReadTimeoutError
 
-from cnes_domain.control_plane.entities import Agent, Job, RawResyncState, Run, RunDispatch, RunUnit
+from cnes_domain.control_plane.entities import Agent, Job, Run, RunDispatch, RunUnit
 from cnes_domain.control_plane.enums import (
     AgentState,
     DispatchState,
@@ -18,33 +17,49 @@ from cnes_domain.control_plane.enums import (
     RunState,
     RunUnitState,
 )
-from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost, NotFound
+from cnes_domain.control_plane.errors import Conflict, LeaseLost, NotFound
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_domain.control_plane.queries import LatestSucceededJobQuery, RawIdentity
 from cnes_domain.control_plane.transitions import transition_job, transition_run_unit
+from cnes_infra.control_plane._claim_actions import (
+    accepted_resync_actions,
+    commit_request_token,
+    delta_resync_guard_actions,
+    failed_unit_state,
+    job_is_claimable,
+    job_item,
+    latest_job_action,
+    raw_resync_marker_present,
+    rejection_head_guard_actions,
+    resync_action,
+    unit_is_claimable,
+    unit_item,
+    validate_dispatch_lease,
+    validate_job_fence,
+    validate_unit_fence,
+)
 from cnes_infra.control_plane.dynamodb_codec import (
-    Action,
-    Item,
-    absent_check_action,
     check_action,
     decode_model,
-    encode_model,
     payload,
     put_action,
 )
-from cnes_infra.control_plane.dynamodb_host import DynamoDBHost
 from cnes_infra.control_plane.dynamodb_keys import (
     dispatch_key,
     entity_key,
     key_component,
     raw_manifest_lookup_key,
     raw_partition,
-    raw_resync_key,
     run_entity_key,
     unit_key,
 )
+from cnes_infra.control_plane.dynamodb_run_codec import run_item
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+    from datetime import datetime
+
+    from pydantic import BaseModel
+
     from cnes_domain.control_plane.commands import (
         ClaimJob,
         ClaimRunUnit,
@@ -54,24 +69,72 @@ if TYPE_CHECKING:
         FailRunUnit,
         RenewJobLease,
     )
+    from cnes_domain.control_plane.entities import OutboxEvent, RawManifestRecord
     from cnes_domain.types import TenantId
     from cnes_infra.control_plane.dynamodb_billing import ClaimDeferred
+    from cnes_infra.control_plane.dynamodb_codec import Action, Item
+
+    type Key = tuple[str, str]
+    type UnitCommand = CommitRunUnit | FailRunUnit
+    type UnitContext = tuple[Item, Item, Item, Run, RunUnit]
+
+_TRANSPORT: Final = (ConnectionClosedError, ReadTimeoutError, ClientError)
+_IN_PROGRESS_WAIT_SECONDS: Final = 5
+_LIVE_DISPATCH: Final = {DispatchState.RESERVED, DispatchState.STARTING, DispatchState.STARTED}
 
 
-class DynamoDBClaims(DynamoDBHost):
-    """Implementa decisões protegidas por lease e fencing token."""
+@dataclass(frozen=True, slots=True)
+class ClaimStore:
+    """Leitura forte, transação e itens compartilhados da tabela do plano de controle."""
+
+    table_name: str
+    clock: Callable[[], datetime]
+    read: Callable[[Key], Item | None]
+    transact: Callable[[tuple[Action, ...], str | None], None]
+    raw_actions: Callable[[RawManifestRecord], tuple[Action, ...]]
+    event_action: Callable[[TenantId, OutboxEvent], Action]
+    event_replayed: Callable[[OutboxEvent], bool]
+
+
+@dataclass(frozen=True, slots=True)
+class ClaimFences:
+    """Fences de billing que o claim e a saída de uma unidade exigem."""
+
+    claim: Callable[[Item], list[Action] | ClaimDeferred | None]
+    unit: Callable[[UnitCommand], list[Action]]
+
+
+def _is_in_progress(error: Exception) -> bool:
+    code = error.response.get("Error", {}).get("Code") if isinstance(error, ClientError) else None
+    return code == "TransactionInProgressException"
+
+
+def _is_retryable(error: Exception) -> bool:
+    if not isinstance(error, ClientError):
+        return True
+    status = error.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+    server_error = isinstance(status, int) and 500 <= status < 600
+    return server_error or _is_in_progress(error)
+
+
+class ClaimTransactions:
+    """Claim, renovação, conclusão e falha de jobs e unidades sob lease e fencing token."""
+
+    def __init__(self, store: ClaimStore, fences: ClaimFences) -> None:
+        self._store = store
+        self._fences = fences
+
     def claim_job(self, command: ClaimJob) -> Job | None:
-        """Reivindica um job elegível com novo fence."""
-        now = self._clock()
-        key = entity_key(command.tenant_id, "JOB", command.job_id)
-        item = self._get_item(key)
+        """Returns: Job com novo lease e fence, ou None se inelegível ou perdido na corrida."""
+        now = self._store.clock()
+        item = self._store.read(entity_key(command.tenant_id, "JOB", command.job_id))
         if item is None:
             return None
         job = decode_model(item, Job)
-        agent_item = self._get_item(entity_key(command.tenant_id, "AGENT", job.agent_id))
+        agent_item = self._store.read(entity_key(command.tenant_id, "AGENT", job.agent_id))
         if agent_item is None or decode_model(agent_item, Agent).state is not AgentState.ACTIVE:
             return None
-        if not self._job_is_claimable(job, now):
+        if not job_is_claimable(job, now):
             return None
         leased = transition_job(job, JobState.LEASED) if job.state is not JobState.LEASED else job
         updated = leased.model_copy(
@@ -83,100 +146,31 @@ class DynamoDBClaims(DynamoDBHost):
                 "error_code": None,
             }
         )
-        actions = (
-            check_action(self._table_name, agent_item),
-            put_action(self._table_name, self._job_item(updated), payload(item)),
-        )
         try:
-            self._transact(actions)
+            self._transact(check_action(self._table, agent_item), self._job_put(updated, item))
         except Conflict:
             return None
         return updated
+
     def renew_job_lease(self, command: RenewJobLease) -> Job:
-        """Renova o lease de um job fenced."""
-        now = self._clock()
+        """Raises: NotFound, FenceRejected ou LeaseLost se o lease não pertence ao comando."""
+        now = self._store.clock()
         item, job = self._leased_job(command.tenant_id, command.job_id)
-        self._validate_job_fence(job, command.owner, command.fencing_token, now)
+        validate_job_fence(job, command.owner, command.fencing_token, now)
         agent_item = self._active_agent_item(job)
         updated = job.model_copy(
             update={"lease_until": now + timedelta(seconds=command.lease_seconds)}
         )
-        self._transact(
-            (
-                check_action(self._table_name, agent_item),
-                put_action(self._table_name, self._job_item(updated), payload(item)),
-            )
-        )
+        self._transact(check_action(self._table, agent_item), self._job_put(updated, item))
         return updated
-    def _complete_job_actions(
-        self, command: CompleteJob, event: Any
-    ) -> tuple[Job, tuple[Action, ...]]:
-        item, job = self._leased_job(command.tenant_id, command.job_id)
-        self._validate_job_fence(job, command.owner, command.fencing_token, self._clock())
-        agent_item = self._active_agent_item(job)
-        identity = (job.tenant_id, job.agent_id, job.source_type, job.file_subtype, job.competencia)
-        manifest_identity = (command.manifest.tenant_id, command.manifest.agent_id,
-                             command.manifest.source_type, command.manifest.file_subtype,
-                             command.manifest.competencia)
-        if identity != manifest_identity:
-            raise Conflict(ErrorCode.MANIFEST_IDENTITY_CONFLICT)
-        updated = Job.model_validate(
-            job.model_dump() | {
-                "state": JobState.SUCCEEDED,
-                "lease_owner": None,
-                "lease_until": None,
-                "result_manifest_id": command.manifest.manifest_id,
-                "result_manifest_key": command.manifest.manifest_key,
-            }
-        )
-        resync_marker = self._raw_resync_marker_present(command.manifest)
-        actions = (check_action(self._table_name, agent_item),
-            put_action(self._table_name, self._job_item(updated), payload(item)),
-            *self._raw_actions(command.manifest),
-            self._latest_job_action(
-                updated, command.expected_head_manifest_id, resync_marker),
-            *self._delta_resync_guard_actions(command),
-            *self._accepted_resync_actions(command.manifest, resync_marker),
-            self._event_action(job.tenant_id, event),
-        )
-        return updated, actions
 
-    def _delta_resync_guard_actions(self, command: CompleteJob) -> tuple[Action, ...]:
-        if command.expected_head_manifest_id is None:
-            return ()
-        manifest = command.manifest
-        partition = raw_partition(
-            manifest.tenant_id, manifest.source_type,
-            manifest.file_subtype, manifest.competencia,
-        )
-        key = raw_resync_key(partition, manifest.agent_id)
-        if self._get_item(key) is not None:
-            raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
-        return (absent_check_action(self._table_name, key),)
-
-    def _complete_job_replay(self, command: CompleteJob, event: Any, updated: Job) -> bool:
-        manifest = command.manifest
-        identity = RawIdentity(
-            command.tenant_id, manifest.source_type, manifest.file_subtype, manifest.competencia
-        )
-        return (
-            self.get_job(command.tenant_id, command.job_id) == updated
-            and self._get_model(
-                raw_manifest_lookup_key(manifest.tenant_id, manifest.manifest_id),
-                type(command.manifest),
-            ) == command.manifest
-            and self.query_latest_succeeded_job(
-                LatestSucceededJobQuery(identity, manifest.agent_id)
-            ) == updated
-            and self._event_replay_matches(self._get_outbox_event(event.event_id), event)
-        )
-    def complete_job(self, command: CompleteJob, event: Any) -> Job:
-        """Conclui job, manifesto e evento atomicamente."""
+    def complete_job(self, command: CompleteJob, event: OutboxEvent) -> Job:
+        """Raises: TimeoutError após três conflitos sem replay da conclusão."""
         conflict = None
         for _ in range(3):
             updated, actions = self._complete_job_actions(command, event)
             try:
-                self._transact(actions)
+                self._transact(*actions)
             except Conflict as error:
                 conflict = error
                 if self._complete_job_replay(command, event, updated):
@@ -184,98 +178,37 @@ class DynamoDBClaims(DynamoDBHost):
                 continue
             return updated
         raise TimeoutError("transaction_contention") from conflict
-    def fail_job(self, command: FailJob, event: Any) -> Job:
-        """Falha um job leased e grava seu evento."""
+
+    def fail_job(self, command: FailJob, event: OutboxEvent) -> Job:
+        """Raises: NotFound, FenceRejected, LeaseLost ou Conflict de guarda de resync."""
         item, job = self._leased_job(command.tenant_id, command.job_id)
-        self._validate_job_fence(job, command.owner, command.fencing_token, self._clock())
+        validate_job_fence(job, command.owner, command.fencing_token, self._store.clock())
         agent_item = self._active_agent_item(job)
         state = JobState.FAILED_RETRYABLE if command.retryable else JobState.FAILED_FINAL
-        updated = transition_job(job, state).model_copy(update={
-            "lease_owner": None,
-            "lease_until": None,
-            "error_code": command.error_code,
-            "rejected_manifest_sha256": command.rejected_manifest_sha256,
-        })
-        actions = [
-            check_action(self._table_name, agent_item),
-            put_action(self._table_name, self._job_item(updated), payload(item)),
-        ]
+        updated = transition_job(job, state).model_copy(
+            update={
+                "lease_owner": None,
+                "lease_until": None,
+                "error_code": command.error_code,
+                "rejected_manifest_sha256": command.rejected_manifest_sha256,
+            }
+        )
+        actions = [check_action(self._table, agent_item), self._job_put(updated, item)]
         if command.rejected_manifest_sha256 is not None:
-            actions.extend(self._rejection_head_guard_actions(job, command))
-            actions.append(self._resync_action(job, command.expected_resync_marker))
-        actions.append(self._event_action(job.tenant_id, event))
-        self._transact(tuple(actions))
+            actions.extend(rejection_head_guard_actions(self._store, job, command))
+            now = self._store.clock()
+            actions.append(resync_action(self._table, job, command.expected_resync_marker, now))
+        actions.append(self._store.event_action(job.tenant_id, event))
+        self._transact(*actions)
         return updated
-    def _rejection_head_guard_actions(self, job: Job, command: FailJob) -> tuple[Action, ...]:
-        if command.expected_resync_marker is not False:
-            return ()
-        partition = raw_partition(
-            job.tenant_id, job.source_type, job.file_subtype, job.competencia
-        )
-        key = partition, f"LATEST_JOB#{key_component(job.agent_id)}"
-        item = self._get_item(key)
-        expected = command.expected_head_manifest_id
-        if item is None:
-            if expected is not None:
-                raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
-            return (absent_check_action(self._table_name, key),)
-        if expected is None or decode_model(item, Job).result_manifest_id != expected:
-            raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
-        return (check_action(self._table_name, item),)
-    def _resync_action(self, job: Job, expected_marker: bool | None = None) -> Action:
-        key = self._resync_key(job)
-        state = RawResyncState(
-            tenant_id=job.tenant_id, agent_id=job.agent_id,
-            source_type=job.source_type, file_subtype=job.file_subtype,
-            competencia=job.competencia, required_since=self._clock(),
-        )
-        item = encode_model(state, "RAWRESYNCSTATE", key)
-        update: dict[str, Any] = {
-            "TableName": self._table_name,
-            "Key": {"pk": item["pk"], "sk": item["sk"]},
-            "UpdateExpression": (
-                "SET #entity = if_not_exists(#entity, :entity), "
-                "#payload = if_not_exists(#payload, :payload)"
-            ),
-            "ExpressionAttributeNames": {"#entity": "entity", "#payload": "payload"},
-            "ExpressionAttributeValues": {":entity": item["entity"], ":payload": item["payload"]},
-        }
-        if expected_marker is not None:
-            existence = "exists" if expected_marker else "not_exists"
-            update["ConditionExpression"] = f"attribute_{existence}(pk)"
-        return {"Update": update}
-    @staticmethod
-    def _resync_key(job: Job) -> tuple[str, str]:
-        partition = raw_partition(
-            job.tenant_id, job.source_type, job.file_subtype, job.competencia)
-        return raw_resync_key(partition, job.agent_id)
-    def _leased_job(self, tenant_id: TenantId, job_id: str) -> tuple[Item, Job]:
-        item = self._get_item(entity_key(tenant_id, "JOB", job_id))
-        if item is None:
-            raise NotFound(ErrorCode.JOB_MISSING)
-        job = decode_model(item, Job)
-        if job.state is not JobState.LEASED:
-            raise LeaseLost(ErrorCode.JOB_NOT_LEASED)
-        return item, job
-    @staticmethod
-    def _validate_job_fence(job: Job, owner: str, fence: int, now: Any) -> None:
-        if job.fencing_token != fence:
-            raise FenceRejected(ErrorCode.JOB_FENCE_REJECTED)
-        if job.lease_owner != owner:
-            raise LeaseLost(ErrorCode.JOB_OWNER_LOST)
-        if job.lease_until is None or job.lease_until <= now:
-            raise LeaseLost(ErrorCode.JOB_LEASE_EXPIRED)
-    def _active_agent_item(self, job: Job) -> Item:
-        item = self._get_item(entity_key(job.tenant_id, "AGENT", job.agent_id))
-        if item is None or decode_model(item, Agent).state is not AgentState.ACTIVE:
-            raise LeaseLost(ErrorCode.AGENT_REVOKED)
-        return item
-    def _claim_run_unit_once(self, command: ClaimRunUnit) -> RunUnit | ClaimDeferred | None:
+
+    def claim_run_unit(self, command: ClaimRunUnit) -> RunUnit | ClaimDeferred | None:
+        """Returns: Unidade com novo lease, adiamento de billing ou None se inelegível."""
         context = self._unit_claim_context(command)
         if context is None:
             return None
-        run_item, dispatch_item, unit_item, unit = context
-        billing = self._claim_billing_checks(dispatch_item)
+        parent_item, dispatch_item, item, unit = context
+        billing = self._fences.claim(dispatch_item)
         if not isinstance(billing, list):
             return billing
         leased = (
@@ -293,42 +226,16 @@ class DynamoDBClaims(DynamoDBHost):
                 "error_code": None,
             }
         )
-        actions = (
-            check_action(self._table_name, run_item),
-            check_action(self._table_name, dispatch_item),
-            put_action(self._table_name, self._unit_item(updated), payload(unit_item)),
-            *billing,
-        )
+        checks = (check_action(self._table, parent_item), check_action(self._table, dispatch_item))
         try:
-            self._transact(actions)
+            self._transact(*checks, self._unit_put(updated, item), *billing)
         except Conflict:
             return None
         return updated
-    def _unit_claim_context(self, command: ClaimRunUnit) -> tuple[Any, ...] | None:
-        run_item = self._get_item(run_entity_key(command.tenant_id, command.run_id))
-        dispatch_item = self._get_item(dispatch_key(command.tenant_id, command.run_id))
-        unit_item = self._get_item(unit_key(command.tenant_id, command.run_id, command.unit_id))
-        if run_item is None or dispatch_item is None or unit_item is None:
-            return None
-        run = decode_model(run_item, Run)
-        dispatch = decode_model(dispatch_item, RunDispatch)
-        unit = decode_model(unit_item, RunUnit)
-        if (
-            run.state is not RunState.PROCESSING
-            or dispatch.dispatch_id != command.dispatch_id
-            or dispatch.state not in {
-                DispatchState.RESERVED, DispatchState.STARTING, DispatchState.STARTED
-            }
-            or dispatch.lease_until <= command.now
-            or command.unit_id not in dispatch.unit_ids
-            or not self._unit_is_claimable(unit, command.now)
-        ):
-            return None
-        return run_item, dispatch_item, unit_item, unit
-    def commit_run_unit(self, command: CommitRunUnit, event: Any) -> RunUnit:
-        """Confirma a saída de uma unidade fenced."""
-        context = self._leased_unit_context(command)
-        run_item, dispatch_item, unit_item, run, unit = context
+
+    def commit_run_unit(self, command: CommitRunUnit, event: OutboxEvent) -> RunUnit:
+        """Raises: Conflict, ClientError ou erro de transporte sem replay do commit."""
+        parent_item, dispatch_item, item, run, unit = self._leased_unit_context(command)
         candidate = unit.model_copy(
             update={
                 "output_manifests": command.output_manifests,
@@ -338,162 +245,195 @@ class DynamoDBClaims(DynamoDBHost):
         )
         updated = transition_run_unit(candidate, RunUnitState.SUCCEEDED, run)
         actions = (
-            check_action(self._table_name, run_item),
-            check_action(self._table_name, dispatch_item),
-            put_action(self._table_name, self._unit_item(updated), payload(unit_item)),
-            self._event_action(command.tenant_id, event),
-            *self._unit_billing_checks(command),
+            check_action(self._table, parent_item),
+            check_action(self._table, dispatch_item),
+            self._unit_put(updated, item),
+            self._store.event_action(command.tenant_id, event),
+            *self._fences.unit(command),
         )
-        token = self._commit_client_request_token(command, event)
+        token = commit_request_token(self._table, command, event)
         try:
-            self._transact(actions, token)
-        except (ConnectionClosedError, ReadTimeoutError, ClientError) as error:
-            if isinstance(error, ClientError) and not self._is_retryable_client_error(error):
+            self._commit_with_retry(actions, token)
+        except (Conflict, *_TRANSPORT) as error:
+            if not _is_retryable(error) or not self._commit_replayed(command, event, updated):
                 raise
-            if isinstance(error, ClientError) and self._is_transaction_in_progress(error):
-                sleep(5)
-            try:
-                self._retry_commit_transaction(actions, token)
-            except (ConnectionClosedError, ReadTimeoutError, ClientError) as retry_error:
-                if isinstance(retry_error, ClientError) and not self._is_retryable_client_error(
-                    retry_error
-                ):
-                    raise
-                if self._commit_run_unit_replay(command, event, updated):
-                    return updated
-                raise
-            except Conflict:
-                if self._commit_run_unit_replay(command, event, updated):
-                    return updated
-                raise
-        except Conflict:
-            if self._commit_run_unit_replay(command, event, updated):
-                return updated
-            raise
         return updated
 
-    def _commit_client_request_token(self, command: CommitRunUnit, event: Any) -> str:
-        values = (
-            self._table_name, command.tenant_id, command.run_id, command.unit_id, event.event_id,
-        )
-        return sha256(dumps(values, separators=(",", ":")).encode()).hexdigest()[:36]
-
-    @staticmethod
-    def _is_server_error(error: ClientError) -> bool:
-        status = error.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-        return isinstance(status, int) and 500 <= status < 600
-
-    def _retry_commit_transaction(self, actions: tuple[Action, ...], token: str) -> None:
+    def fail_run_unit(self, command: FailRunUnit, event: OutboxEvent) -> RunUnit:
+        """Raises: NotFound, FenceRejected, LeaseLost ou Conflict persistente."""
+        updated, actions = self._fail_run_unit_actions(command, event)
         try:
-            self._transact(actions, token)
-        except ClientError as error:
-            if not self._is_transaction_in_progress(error):
-                raise
-            sleep(5)
-            self._transact(actions, token)
+            self._transact(*actions)
+        except Conflict:
+            self._fences.unit(command)
+            updated, actions = self._fail_run_unit_actions(command, event)
+            self._transact(*actions)
+        return updated
 
-    @classmethod
-    def _is_retryable_client_error(cls, error: ClientError) -> bool:
-        return cls._is_server_error(error) or cls._is_transaction_in_progress(error)
+    @property
+    def _table(self) -> str:
+        return self._store.table_name
 
-    @staticmethod
-    def _is_transaction_in_progress(error: ClientError) -> bool:
-        return error.response.get("Error", {}).get("Code") == "TransactionInProgressException"
+    def _transact(self, *actions: Action) -> None:
+        self._store.transact(actions, None)
 
-    def _commit_run_unit_replay(self, command: CommitRunUnit, event: Any, updated: RunUnit) -> bool:
-        winner = self._get_model(
-            unit_key(command.tenant_id, command.run_id, command.unit_id), RunUnit
+    def _job_put(self, job: Job, expected: Item) -> Action:
+        return put_action(self._table, job_item(job), payload(expected))
+
+    def _unit_put(self, unit: RunUnit, expected: Item) -> Action:
+        return put_action(self._table, unit_item(unit), payload(expected))
+
+    def _leased_job(self, tenant_id: TenantId, job_id: str) -> tuple[Item, Job]:
+        item = self._store.read(entity_key(tenant_id, "JOB", job_id))
+        if item is None:
+            raise NotFound(ErrorCode.JOB_MISSING)
+        job = decode_model(item, Job)
+        if job.state is not JobState.LEASED:
+            raise LeaseLost(ErrorCode.JOB_NOT_LEASED)
+        return item, job
+
+    def _active_agent_item(self, job: Job) -> Item:
+        item = self._store.read(entity_key(job.tenant_id, "AGENT", job.agent_id))
+        if item is None or decode_model(item, Agent).state is not AgentState.ACTIVE:
+            raise LeaseLost(ErrorCode.AGENT_REVOKED)
+        return item
+
+    def _complete_job_actions(
+        self, command: CompleteJob, event: OutboxEvent
+    ) -> tuple[Job, tuple[Action, ...]]:
+        item, job = self._leased_job(command.tenant_id, command.job_id)
+        validate_job_fence(job, command.owner, command.fencing_token, self._store.clock())
+        agent_item = self._active_agent_item(job)
+        manifest = command.manifest
+        identity = (job.tenant_id, job.agent_id, job.source_type, job.file_subtype, job.competencia)
+        manifest_identity = (
+            manifest.tenant_id,
+            manifest.agent_id,
+            manifest.source_type,
+            manifest.file_subtype,
+            manifest.competencia,
         )
-        replayed = winner == updated and self._event_replay_matches(
-            self._get_outbox_event(event.event_id), event
-        )
-        if not replayed:
-            self._unit_billing_checks(command)
-        return replayed
-    def _fail_run_unit_actions(
-        self, command: FailRunUnit, event: Any
-    ) -> tuple[RunUnit, tuple[Action, ...]]:
-        context = self._leased_unit_context(command)
-        run_item, dispatch_item, unit_item, run, unit = context
-        state = self._failed_unit_state(run, unit, command.retryable)
-        candidate = unit.model_copy(
-            update={
-                "error_code": command.error_code,
+        if identity != manifest_identity:
+            raise Conflict(ErrorCode.MANIFEST_IDENTITY_CONFLICT)
+        updated = Job.model_validate(
+            job.model_dump()
+            | {
+                "state": JobState.SUCCEEDED,
                 "lease_owner": None,
                 "lease_until": None,
+                "result_manifest_id": manifest.manifest_id,
+                "result_manifest_key": manifest.manifest_key,
             }
         )
+        marker = raw_resync_marker_present(self._store, manifest)
+        actions = (
+            check_action(self._table, agent_item),
+            self._job_put(updated, item),
+            *self._store.raw_actions(manifest),
+            latest_job_action(self._store, updated, command.expected_head_manifest_id, marker),
+            *delta_resync_guard_actions(self._store, command),
+            *accepted_resync_actions(self._table, manifest, marker),
+            self._store.event_action(job.tenant_id, event),
+        )
+        return updated, actions
+
+    def _complete_job_replay(self, command: CompleteJob, event: OutboxEvent, updated: Job) -> bool:
+        manifest = command.manifest
+        partition = raw_partition(
+            command.tenant_id, manifest.source_type, manifest.file_subtype, manifest.competencia
+        )
+        latest_key = partition, f"LATEST_JOB#{key_component(manifest.agent_id)}"
+        lookup_key = raw_manifest_lookup_key(manifest.tenant_id, manifest.manifest_id)
+        return (
+            self._model(entity_key(command.tenant_id, "JOB", command.job_id), Job) == updated
+            and self._model(lookup_key, type(manifest)) == manifest
+            and self._model(latest_key, Job) == updated
+            and self._store.event_replayed(event)
+        )
+
+    def _model[T: BaseModel](self, key: Key, model_type: type[T]) -> T | None:
+        item = self._store.read(key)
+        return decode_model(item, model_type) if item is not None else None
+
+    def _unit_claim_context(self, command: ClaimRunUnit) -> tuple[Item, Item, Item, RunUnit] | None:
+        parent_item = self._store.read(run_entity_key(command.tenant_id, command.run_id))
+        dispatch_item = self._store.read(dispatch_key(command.tenant_id, command.run_id))
+        item = self._store.read(unit_key(command.tenant_id, command.run_id, command.unit_id))
+        if parent_item is None or dispatch_item is None or item is None:
+            return None
+        run = decode_model(parent_item, Run)
+        dispatch = decode_model(dispatch_item, RunDispatch)
+        unit = decode_model(item, RunUnit)
+        claimable = (
+            run.state is RunState.PROCESSING
+            and dispatch.dispatch_id == command.dispatch_id
+            and dispatch.state in _LIVE_DISPATCH
+            and dispatch.lease_until > command.now
+            and command.unit_id in dispatch.unit_ids
+            and unit_is_claimable(unit, command.now)
+        )
+        return (parent_item, dispatch_item, item, unit) if claimable else None
+
+    def _leased_unit_context(self, command: UnitCommand) -> UnitContext:
+        parent_item = self._store.read(run_entity_key(command.tenant_id, command.run_id))
+        dispatch_item = self._store.read(dispatch_key(command.tenant_id, command.run_id))
+        item = self._store.read(unit_key(command.tenant_id, command.run_id, command.unit_id))
+        if parent_item is None or dispatch_item is None or item is None:
+            raise NotFound(ErrorCode.UNIT_CONTEXT_MISSING)
+        run = decode_model(parent_item, Run)
+        dispatch = decode_model(dispatch_item, RunDispatch)
+        unit = decode_model(item, RunUnit)
+        if run.state is not RunState.PROCESSING:
+            raise LeaseLost(ErrorCode.RUN_NOT_PROCESSING)
+        validate_dispatch_lease(dispatch, command.dispatch_id, self._store.clock())
+        validate_unit_fence(unit, command, self._store.clock())
+        return parent_item, dispatch_item, item, run, unit
+
+    def _commit_with_retry(self, actions: tuple[Action, ...], token: str) -> None:
+        try:
+            self._store.transact(actions, token)
+        except _TRANSPORT as error:
+            if not _is_retryable(error):
+                raise
+            if _is_in_progress(error):
+                sleep(_IN_PROGRESS_WAIT_SECONDS)
+            self._retry_in_progress(actions, token)
+
+    def _retry_in_progress(self, actions: tuple[Action, ...], token: str) -> None:
+        try:
+            self._store.transact(actions, token)
+        except ClientError as error:
+            if not _is_in_progress(error):
+                raise
+            sleep(_IN_PROGRESS_WAIT_SECONDS)
+            self._store.transact(actions, token)
+
+    def _commit_replayed(
+        self, command: CommitRunUnit, event: OutboxEvent, updated: RunUnit
+    ) -> bool:
+        winner = self._model(unit_key(command.tenant_id, command.run_id, command.unit_id), RunUnit)
+        replayed = winner == updated and self._store.event_replayed(event)
+        if not replayed:
+            self._fences.unit(command)
+        return replayed
+
+    def _fail_run_unit_actions(
+        self, command: FailRunUnit, event: OutboxEvent
+    ) -> tuple[RunUnit, tuple[Action, ...]]:
+        parent_item, dispatch_item, item, run, unit = self._leased_unit_context(command)
+        state = failed_unit_state(run, unit, command.retryable)
+        candidate = unit.model_copy(
+            update={"error_code": command.error_code, "lease_owner": None, "lease_until": None}
+        )
         updated = transition_run_unit(candidate, state, run)
-        actions: list[Action] = [
-            check_action(self._table_name, dispatch_item),
-            put_action(self._table_name, self._unit_item(updated), payload(unit_item)),
-        ]
+        actions = [check_action(self._table, dispatch_item), self._unit_put(updated, item)]
         if state is RunUnitState.SUCCEEDED_DEGRADED:
             source = f"{unit.source_type}/{unit.file_subtype}"
             missing = tuple(sorted({*run.missing_sources, source}))
             updated_run = run.model_copy(update={"missing_sources": missing})
-            actions.append(
-                put_action(self._table_name, self._run_item(updated_run), payload(run_item))
-            )
+            actions.append(put_action(self._table, run_item(updated_run), payload(parent_item)))
         else:
-            actions.append(check_action(self._table_name, run_item))
-        actions.append(self._event_action(command.tenant_id, event))
-        actions.extend(self._unit_billing_checks(command))
+            actions.append(check_action(self._table, parent_item))
+        actions.append(self._store.event_action(command.tenant_id, event))
+        actions.extend(self._fences.unit(command))
         return updated, tuple(actions)
-    def fail_run_unit(self, command: FailRunUnit, event: Any) -> RunUnit:
-        """Falha ou degrada uma unidade fenced."""
-        updated, actions = self._fail_run_unit_actions(command, event)
-        try:
-            self._transact(actions)
-        except Conflict:
-            self._unit_billing_checks(command)
-            updated, actions = self._fail_run_unit_actions(command, event)
-            self._transact(actions)
-        return updated
-    def _leased_unit_context(self, command: Any) -> tuple[Any, ...]:
-        run_item = self._get_item(run_entity_key(command.tenant_id, command.run_id))
-        dispatch_item = self._get_item(dispatch_key(command.tenant_id, command.run_id))
-        unit_item = self._get_item(unit_key(command.tenant_id, command.run_id, command.unit_id))
-        if run_item is None or dispatch_item is None or unit_item is None:
-            raise NotFound(ErrorCode.UNIT_CONTEXT_MISSING)
-        run = decode_model(run_item, Run)
-        dispatch = decode_model(dispatch_item, RunDispatch)
-        unit = decode_model(unit_item, RunUnit)
-        if run.state is not RunState.PROCESSING:
-            raise LeaseLost(ErrorCode.RUN_NOT_PROCESSING)
-        self._validate_dispatch_lease(dispatch, command.dispatch_id, self._clock())
-        self._validate_unit_fence(unit, command, self._clock())
-        return run_item, dispatch_item, unit_item, run, unit
-    @staticmethod
-    def _validate_unit_fence(unit: RunUnit, command: Any, now: Any) -> None:
-        if unit.fencing_token != command.fencing_token:
-            raise FenceRejected(ErrorCode.UNIT_FENCE_REJECTED)
-        if unit.dispatch_id != command.dispatch_id:
-            raise FenceRejected(ErrorCode.UNIT_DISPATCH_REJECTED)
-        if unit.lease_owner != command.owner:
-            raise LeaseLost(ErrorCode.UNIT_OWNER_LOST)
-        if unit.lease_until is None or unit.lease_until <= now:
-            raise LeaseLost(ErrorCode.UNIT_LEASE_EXPIRED)
-
-    @staticmethod
-    def _failed_unit_state(run: Run, unit: RunUnit, retryable: bool) -> RunUnitState:
-        if retryable:
-            return RunUnitState.FAILED_RETRYABLE
-        dependency = next(
-            (
-                item
-                for item in run.dependencies
-                if (item.source_type, item.file_subtype) == (unit.source_type, unit.file_subtype)
-            ),
-            None,
-        )
-        if dependency is not None and not dependency.required:
-            return RunUnitState.SUCCEEDED_DEGRADED
-        return RunUnitState.FAILED_FINAL
-    @staticmethod
-    def _unit_is_claimable(unit: RunUnit, now: Any) -> bool:
-        return unit.state in {RunUnitState.PENDING, RunUnitState.FAILED_RETRYABLE} or (
-            unit.state is RunUnitState.LEASED
-            and unit.lease_until is not None
-            and unit.lease_until <= now
-        )

@@ -340,7 +340,6 @@
     "packages/cnes_infra/src/cnes_infra/config.py::ruff-format::file": 1,
     "packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_adapter.py::ruff-format::file": 1,
     "packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_billing.py::ruff-format::file": 1,
-    "packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_claims.py::ruff-format::file": 1,
     "packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_codec.py::ruff-format::file": 1,
     "packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_environment_gate.py::ruff-format::file": 1,
     "packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_execution_quota.py::ruff-format::file": 1,

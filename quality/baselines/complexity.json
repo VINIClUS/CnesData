@@ -3,7 +3,6 @@
   "kind": "violations",
   "entries": {
     "packages/cnes_domain/src/cnes_domain/control_plane/entities.py::C901::RunDispatch._validate_dispatch": 2,
-    "packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_claims.py::C901::DynamoDBClaims.commit_run_unit": 1,
     "scripts/baseline_matrix.py::T201::run_suite": 3,
     "scripts/bench_gate.py::T201::main": 3,
     "scripts/explore_cnes.py::T201::find_columns": 6,
