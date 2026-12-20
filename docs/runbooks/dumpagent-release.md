@@ -160,8 +160,10 @@ normalize seguinte reaplica a cadeia por esse delta e é recusado até um FULL a
 `sequence` 1. Por isso, o primeiro CNES_LOCAL da competência corrente depois do upgrade é FULL
 (o padrão do enqueue); não enfileire DELTA antes dele.
 
-Só builds do `develop` são afetados: versão `dev` (sem `-X main.Version`), feitos de um commit
-que contém o `b2e2daf1` (#765) e não contém o squash do PR #773. Os agentes `v0.1.2` não têm o
+Só builds de desenvolvimento são afetados: os feitos de um commit que contém o `b2e2daf1`
+(#765) e não contém o `714db1c5` (squash do PR #773). O `agent_version` deles é `dev` (build
+sem `-X main.Version`) ou `v0.1.2-<n>-g<sha>` (`make build`, via `git describe`). Os agentes
+`v0.1.2` não têm o
 caminho raw CNES, os da `v0.1.3-rc.1` já refazem o FULL pela seção anterior, e nenhuma tag
 `dumpagent-go-*` contém o `b2e2daf1`.
 
