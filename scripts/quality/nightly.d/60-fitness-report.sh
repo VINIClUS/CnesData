@@ -39,7 +39,7 @@ done
 git log --since="$since" --format= --name-only --no-renames >"$scratch/churn.txt"
 
 git -c core.quotePath=false ls-files -z --cached --others --exclude-standard -- \
-  'packages/*/src/*.py' 'apps/*/src/*.py' |
+  ':(glob)packages/*/src/**/*.py' ':(glob)apps/*/src/**/*.py' |
   uv run --no-build python -m scripts.quality.fitness report --churn "$scratch/churn.txt" \
     "${go_args[@]}" >"$scratch/report.md"
 cat "$scratch/report.md"

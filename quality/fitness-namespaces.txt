@@ -1,0 +1,6 @@
+# Intentional namespace packages (src directories without __init__.py), one per line:
+# <directory> <reason>. Fitness adds each one as a grimp root and as a component, so cycles and
+# D still see it. Any other src directory without __init__.py, an entry without a reason, and an
+# entry whose directory gained __init__.py or no longer exists fail checks.d/33, checks.d/34 and
+# nightly.d/60 with rc=2.
+packages/cnes_contracts/src/cnes_contracts/manifests tests/production/infra/test_processing_origins.py exige namespace genuíno

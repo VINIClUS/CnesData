@@ -280,11 +280,17 @@ def load_graph(roots: Sequence[str], packages: frozenset[str]) -> Graph:
     return Graph(packages, found, edges(full) - found)
 
 
-def components(modules: Mapping[str, ModuleFacts], graph: Graph) -> list[Component]:
-    """Returns: um componente por pacote, com caminho do diretório, acoplamento e unidades."""
+def components(
+    modules: Mapping[str, ModuleFacts],
+    graph: Graph,
+    namespaces: Mapping[str, str] | None = None,
+) -> list[Component]:
+    """Args: módulos medidos, grafo e namespaces declarados (nome -> diretório).
+    Returns: um componente por pacote, com caminho do diretório, acoplamento e unidades.
+    """
     coupling = measure_coupling(graph)
     totals: dict[str, Units] = {}
-    paths: dict[str, str] = {}
+    paths: dict[str, str] = dict(namespaces or {})
     for found in modules.values():
         name = graph.component(found.module)
         totals[name] = totals.get(name, Units()) + found.units
@@ -297,7 +303,9 @@ def components(modules: Mapping[str, ModuleFacts], graph: Graph) -> list[Compone
 
 
 def missing_packages(paths: Iterable[str]) -> list[str]:
-    """Returns: diretórios de `src` com `.py` e sem `__init__.py`; o grimp não os enxerga."""
+    """Returns: diretórios de `src` com `.py` e sem `__init__.py`; o grimp só os enxerga como
+    raiz declarada.
+    """
     listed = {PurePath(path).as_posix() for path in paths}
     missing: set[str] = set()
     for path in listed:
@@ -311,8 +319,30 @@ def missing_packages(paths: Iterable[str]) -> list[str]:
     return sorted(missing)
 
 
-def with_packages(modules: Mapping[str, ModuleFacts]) -> tuple[list[str], frozenset[str]]:
-    """Returns: pacotes raiz e todos os pacotes (`__init__`) entre os módulos."""
+def declared_namespaces(text: str) -> dict[str, str]:
+    """Args: lista `<diretório> <motivo>` por linha; `#` comenta.
+    Returns: diretório -> motivo.
+    Raises: ValueError `line=<n>` para entrada sem motivo.
+    """
+    declared: dict[str, str] = {}
+    for number, line in enumerate(text.splitlines(), start=1):
+        entry = line.strip()
+        if not entry or entry.startswith("#"):
+            continue
+        directory, _, reason = entry.partition(" ")
+        if not reason.strip():
+            raise ValueError(f"line={number}")
+        declared[directory] = reason.strip()
+    return declared
+
+
+def with_packages(
+    modules: Mapping[str, ModuleFacts], namespaces: Mapping[str, str] | None = None
+) -> tuple[list[str], frozenset[str]]:
+    """Args: módulos medidos e namespaces declarados (nome -> diretório).
+    Returns: raízes do grimp (pacotes de topo e namespaces) e todos os pacotes.
+    """
+    declared = frozenset(namespaces or {})
     packages = frozenset(found.module for found in modules.values() if found.package)
-    roots = sorted(name for name in packages if "." not in name)
-    return roots, packages
+    roots = {name for name in packages if "." not in name} | declared
+    return sorted(roots), packages | declared

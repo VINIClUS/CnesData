@@ -14,7 +14,7 @@ current="$(mktemp)"
 trap 'rm -f "$current"' EXIT
 
 git -c core.quotePath=false ls-files -z --cached --others --exclude-standard -- \
-  'packages/*/src/*.py' 'apps/*/src/*.py' |
+  ':(glob)packages/*/src/**/*.py' ':(glob)apps/*/src/**/*.py' |
   uv run --no-build python -m scripts.quality.fitness main-sequence --tolerance "$tolerance" \
     >"$current"
 ratchet_run scores fitness-main-sequence "$current" --tolerance "$tolerance"

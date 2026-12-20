@@ -179,13 +179,24 @@ Métricas de Martin por componente, em `scripts/quality/fitness/`. `I = Ce/(Ca+C
 sem unidade abstrata nem concreta, A é indefinido; com qualquer um indefinido, não há D.
 
 - **Componente.** Python: cada pacote (diretório com `__init__.py`) de `packages/*/src` e
-  `apps/*/src`; um módulo pertence ao pacote que o contém, e o pacote pai é um componente
-  distinto dos filhos. Go: cada pacote de `apps/dump_agent_go`, com os arquivos de
-  `GOOS=linux` e `windows` unidos (`_windows.go` e `_unix.go` caem no mesmo pacote).
-  - O grimp não enxerga namespace package (diretório sem `__init__.py`), e um ciclo por ele
-    passaria calado. Por isso `checks.d/33`, `34` e o `nightly.d/60` falham com rc=2 e
-    `fitness_namespace_package dir=...` quando um diretório de `src` tem `.py` e não tem
-    `__init__.py`.
+  `apps/*/src`, e cada namespace declarado; um módulo pertence ao pacote que o contém, e o
+  pacote pai é um componente distinto dos filhos. Go: cada pacote de `apps/dump_agent_go`, com
+  os arquivos de `GOOS=linux` e `windows` unidos (`_windows.go` e `_unix.go` caem no mesmo
+  pacote).
+  - O grimp só enxerga namespace package (diretório sem `__init__.py`) passado como raiz; sem
+    isso, um ciclo por ele passaria calado. Namespace intencional vai em
+    `quality/fitness-namespaces.txt`, com o motivo, e o fitness o soma como raiz e componente.
+    Hoje a lista tem só `cnes_contracts.manifests`, que o
+    `tests/production/infra/test_processing_origins.py` exige como namespace.
+  - Para achar um namespace aninhado, o grimp importa o pacote pai: um erro de import nele
+    derruba o gate com rc=1.
+  - `checks.d/33`, `34` e o `nightly.d/60` falham com rc=2 nestes casos:
+    - diretório de `src` com `.py` e sem `__init__.py` fora da lista
+      (`fitness_namespace_package`);
+    - entrada sem motivo (`fitness_namespace_entry`);
+    - entrada cujo diretório ganhou `__init__.py` ou sumiu (`fitness_namespace_stale`).
+  - Só entram arquivos de `packages/<pacote>/src` e `apps/<app>/src`, pelo pathspec
+    `:(glob)`; um `src` mais fundo, como `packages/x/tests/src`, fica fora.
 - **Acoplamento.** Só entre componentes do próprio repo; stdlib e terceiros ficam fora, senão
   todo pacote seria instável.
   - Python, como Martin conta classes: Ca = módulos de fora que importam o componente; Ce =

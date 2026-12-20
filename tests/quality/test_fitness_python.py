@@ -6,8 +6,15 @@ from textwrap import dedent
 
 import pytest
 
-from scripts.quality.fitness.metrics import Units
-from scripts.quality.fitness.python import measure_modules, missing_packages, mixins
+from scripts.quality.fitness.metrics import Graph, Units
+from scripts.quality.fitness.python import (
+    components,
+    declared_namespaces,
+    measure_modules,
+    missing_packages,
+    mixins,
+    with_packages,
+)
 
 _MOD = "packages/x/src/x/mod.py"
 
@@ -200,4 +207,34 @@ def test_diretorio_de_src_sem_init_e_acusado_porque_fica_fora_do_grafo() -> None
     assert missing_packages(paths) == [
         "packages/x/src/x/solto",
         "packages/y/src/y",
+    ]
+
+
+def test_lista_de_namespaces_le_diretorio_e_motivo_e_ignora_comentario() -> None:
+    text = "# cabeçalho\n\npackages/x/src/x/solto  exigido por tests/p.py\n"
+
+    assert declared_namespaces(text) == {"packages/x/src/x/solto": "exigido por tests/p.py"}
+
+
+def test_entrada_de_namespace_sem_motivo_e_recusada_com_a_linha() -> None:
+    with pytest.raises(ValueError, match=r"^line=2$"):
+        declared_namespaces("# cabeçalho\npackages/x/src/x/solto\n")
+
+
+def test_namespace_declarado_vira_raiz_do_grimp_pacote_e_componente() -> None:
+    sources = {
+        "packages/x/src/x/__init__.py": "",
+        "packages/x/src/x/solto/b.py": "def f():\n    return 1\n",
+    }
+    modules = measure_modules(sources)
+    namespaces = {"x.solto": "packages/x/src/x/solto"}
+
+    roots, packages = with_packages(modules, namespaces)
+    found = components(modules, Graph(packages, frozenset()), namespaces)
+
+    assert roots == ["x", "x.solto"]
+    assert packages == {"x", "x.solto"}
+    assert [(c.name, c.path, c.units.concrete) for c in found] == [
+        ("x", "packages/x/src/x", 0),
+        ("x.solto", "packages/x/src/x/solto", 1),
     ]

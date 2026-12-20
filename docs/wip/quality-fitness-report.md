@@ -1,7 +1,8 @@
 # QLT-14: relatório inicial de fitness de arquitetura
 
 Refs #761, #726. Medido em 2026-12-19 sobre `develop` 77fc047f (depois do #770) com as
-ferramentas deste PR, já com os 4 `__init__.py` do achado 1 da auditoria.
+ferramentas deste PR, já com o achado 1 da auditoria resolvido: 3 `__init__.py` novos e
+`cnes_contracts.manifests` como namespace declarado.
 Definições e calibração: `docs/quality.md`, seção Fitness de arquitetura. A seção "Saída do
 gerador" é a saída de `nightly.d/60-fitness-report.sh` (títulos rebaixados um nível). O churn
 foi medido num clone completo: o histórico começa em 2026-03-10, e a janela de 180 dias, de
@@ -11,8 +12,12 @@ foi medido num clone completo: o histórico começa em 2026-03-10, e a janela de
 
 - 40 componentes Python, 24 pacotes Go (3 `main`, 6 folhas `internal/*` fora de D).
   - O #770 removeu `data_processor.migration`.
-  - Entraram `central_api.services`, `central_api.schemas`, `data_processor.sources.sihd` e
-    `cnes_contracts.manifests`, que eram namespace packages invisíveis ao grimp.
+  - Entraram 4 componentes que eram namespace packages invisíveis ao grimp:
+    - `central_api.services`, `central_api.schemas` e `data_processor.sources.sihd`, que
+      ganharam `__init__.py`;
+    - `cnes_contracts.manifests`, que a produção exige como namespace
+      (`tests/production/infra/test_processing_origins.py`). Ele está declarado em
+      `quality/fitness-namespaces.txt` e entra no grafo como raiz do grimp.
 - Gate de D (`fitness-main-sequence`, 8 chaves, tolerância 5): `cnes_domain` 5.39,
   `cnes_domain.control_plane` 7.04, `cnes_domain.orchestration` 23.21,
   `cnes_infra.control_plane` 38.0, `cnes_domain.billing` 47.62, `cnes_infra.billing` 70.4,
@@ -172,8 +177,10 @@ Limitações:
   - A complexidade dos hotspots é aproximada (não é o C901).
   - TS/web ficou fora: era opcional na primeira versão.
 - **Pré-condições do grafo e do churn** (achados 1 e 2 da auditoria).
-  - O grimp não enxerga diretório de `src` sem `__init__.py`. Os gates 33 e 34 e o nightly
-    falham com rc=2 e `fitness_namespace_package dir=...` em vez de medir sem ele.
+  - O grimp só enxerga diretório de `src` sem `__init__.py` passado como raiz. Namespace
+    intencional vai em `quality/fitness-namespaces.txt`, com o motivo. Fora da lista, os
+    gates 33 e 34 e o nightly falham com rc=2 e `fitness_namespace_package dir=...` em vez
+    de medir sem ele. Entrada sem motivo ou obsoleta também dá rc=2.
   - Em clone raso, o `git log` conta a árvore inteira de cada commit de fronteira como
     alteração. O nightly falha com rc=2, e o job `heavy` faz checkout com `fetch-depth: 0`.
 - **Gate de profundidade, mixins ou hotspots.** Só depois de D-1 (#758) e D-3 (#760), com a

@@ -176,6 +176,82 @@ def test_gate_falha_alto_com_diretorio_de_src_sem_init(tmp_path: Path, script: s
     assert f"fitness_namespace_package dir={_PKG}/solto " in output
 
 
+@pytest.mark.parametrize("script", ["33-fitness-cycles", "34-fitness-main-sequence"])
+def test_gate_so_le_o_src_de_primeiro_nivel_do_pacote(tmp_path: Path, script: str) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, "fitness-cycles", "violations", {})
+    _baseline(repo, "fitness-main-sequence", "scores", {})
+    _cycle_state(repo, env, dirty=False)
+    _write(repo / "packages/fit/tests/src/solto/fora.py", "from qltfit.a.x import usa\n")
+    _git(repo, env, "add", "-A")
+
+    rc, output = _run(repo, env, f"checks.d/{script}")
+
+    assert rc == 0, output
+
+
+_NAMESPACES = "quality/fitness-namespaces.txt"
+
+
+def _namespace_state(
+    repo: Path, env: dict[str, str], entry: str = " exigido por tests/p.py"
+) -> None:
+    _write(repo / _NAMESPACES, f"# cabeçalho\n{_PKG}/solto{entry}\n")
+    _write(repo / f"{_PKG}/solto/fora.py", "from qltfit.a.x import usa\n")
+    _git(repo, env, "add", "-A")
+
+
+def test_namespace_declarado_entra_no_grafo_e_ciclo_por_ele_falha(tmp_path: Path) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, "fitness-cycles", "violations", {})
+    _baseline(repo, "fitness-main-sequence", "scores", {})
+    _cycle_state(repo, env, dirty=False)
+    _namespace_state(repo, env)
+    for script in ("33-fitness-cycles", "34-fitness-main-sequence"):
+        assert _run(repo, env, f"checks.d/{script}")[0] == 0, script
+    _write(repo / f"{_PKG}/a/w.py", "from qltfit.solto.fora import usa\n")
+    _git(repo, env, "add", "-A")
+
+    rc, output = _run(repo, env, "checks.d/33-fitness-cycles")
+
+    assert rc == 1, output
+    for key in (
+        f"{_PKG}/solto::component-cycle::qltfit.a",
+        f"{_PKG}/a::component-cycle::qltfit.solto",
+    ):
+        assert f"ratchet_regression tool=fitness-cycles key={key} baseline=0 current=1" in output
+
+
+@pytest.mark.parametrize("change", ["ganha-init", "some"])
+def test_namespace_declarado_obsoleto_falha_alto(tmp_path: Path, change: str) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, "fitness-cycles", "violations", {})
+    _cycle_state(repo, env, dirty=False)
+    _namespace_state(repo, env)
+    if change == "ganha-init":
+        _write(repo / f"{_PKG}/solto/__init__.py", "")
+    else:
+        shutil.rmtree(repo / f"{_PKG}/solto")
+    _git(repo, env, "add", "-A")
+
+    rc, output = _run(repo, env, "checks.d/33-fitness-cycles")
+
+    assert rc == 2, output
+    assert f"fitness_namespace_stale dir={_PKG}/solto " in output
+
+
+def test_namespace_declarado_sem_motivo_falha_alto(tmp_path: Path) -> None:
+    repo, env = _repo(tmp_path)
+    _baseline(repo, "fitness-cycles", "violations", {})
+    _cycle_state(repo, env, dirty=False)
+    _namespace_state(repo, env, entry="")
+
+    rc, output = _run(repo, env, "checks.d/33-fitness-cycles")
+
+    assert rc == 2, output
+    assert "fitness_namespace_entry line=2 " in output
+
+
 def test_import_so_de_type_checking_nao_fecha_ciclo_no_gate(tmp_path: Path) -> None:
     repo, env = _repo(tmp_path)
     _baseline(repo, "fitness-cycles", "violations", {})

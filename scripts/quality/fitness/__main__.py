@@ -14,10 +14,12 @@ from scripts.quality.fitness.metrics import Component, Graph, cycle_edges, gated
 from scripts.quality.fitness.python import (
     ModuleFacts,
     components,
+    declared_namespaces,
     load_graph,
     measure_modules,
     missing_packages,
     mixins,
+    module_name,
     with_packages,
 )
 from scripts.quality.fitness.report import Snapshot, render
@@ -31,6 +33,8 @@ DEFAULT_TOLERANCE = 5.0
 _EXIT_CONFIG = 2
 _HOTSPOTS = 20
 _SRC = "src"
+_INIT = "__init__"
+NAMESPACES = Path("quality/fitness-namespaces.txt")
 
 
 @dataclass(frozen=True)
@@ -55,19 +59,41 @@ def _import_roots(paths: Sequence[str]) -> None:
 
 
 class NamespacePackageError(Exception):
-    """Diretório de `src` sem `__init__.py`: fica fora do grafo e daria falso verde."""
+    """Namespace não declarado, entrada sem motivo ou obsoleta: o grafo daria falso verde."""
+
+
+def _namespaces(paths: Sequence[str]) -> dict[str, str]:
+    text = NAMESPACES.read_text(encoding="utf-8") if NAMESPACES.is_file() else ""
+    try:
+        declared = declared_namespaces(text)
+    except ValueError as error:
+        fix = 'fix="<diretório> <motivo>"'
+        raise NamespacePackageError([f"fitness_namespace_entry {error} {fix}"]) from error
+    missing = missing_packages(paths)
+    undeclared = f'fix="crie __init__.py ou declare em {NAMESPACES}"'
+    stale = f'fix="remova de {NAMESPACES}"'
+    problems = [
+        f"fitness_namespace_package dir={directory} {undeclared}"
+        for directory in missing
+        if directory not in declared
+    ] + [
+        f"fitness_namespace_stale dir={directory} {stale}"
+        for directory in sorted(declared)
+        if directory not in missing
+    ]
+    if problems:
+        raise NamespacePackageError(problems)
+    return {module_name(f"{directory}/{_INIT}.py")[0]: directory for directory in declared}
 
 
 def _python(paths: Sequence[str]) -> _Python:
-    missing = missing_packages(paths)
-    if missing:
-        raise NamespacePackageError(missing)
+    namespaces = _namespaces(paths)
     sources = {path: Path(path).read_text(encoding="utf-8") for path in paths}
     modules = measure_modules(sources)
-    roots, packages = with_packages(modules)
+    roots, packages = with_packages(modules, namespaces)
     _import_roots(paths)
     graph = load_graph(roots, packages)
-    return _Python(sources, modules, graph, components(modules, graph))
+    return _Python(sources, modules, graph, components(modules, graph, namespaces))
 
 
 def cycle_keys(found: _Python) -> list[str]:
@@ -129,14 +155,14 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Args: subcomando e opções; caminhos `.py` separados por NUL no stdin.
-    Returns: 0 com o resultado no stdout; 2 se um diretório de `src` não tem `__init__.py`.
+    Returns: 0 com o resultado no stdout; 2 com diretório de `src` sem `__init__.py` fora de
+    `quality/fitness-namespaces.txt`, ou com entrada dessa lista sem motivo ou obsoleta.
     """
     args = _parser().parse_args(sys.argv[1:] if argv is None else argv)
     try:
         found = _python(_paths(sys.stdin.read()))
     except NamespacePackageError as error:
-        for directory in error.args[0]:
-            sys.stderr.write(f'fitness_namespace_package dir={directory} fix="crie __init__.py"\n')
+        sys.stderr.write("".join(f"{problem}\n" for problem in error.args[0]))
         return _EXIT_CONFIG
     if args.command == "cycles":
         lines = cycle_keys(found)
