@@ -36,12 +36,17 @@ def _client_error(code: str, reasons: list[dict[str, str]] | None = None) -> Cli
 
 
 class FaultyClient:
-    """Cliente moto que aplica a falta armada na próxima transação e registra as escritas."""
+    """Cliente moto com a falta armada, o registro das escritas e o ClientRequestToken.
+
+    Como o DynamoDB, repetir uma transação aplicada com o mesmo token e os mesmos itens
+    devolve sucesso sem reaplicar; o moto não implementa essa idempotência.
+    """
 
     def __init__(self, client: Any) -> None:
         self.client = client
         self.armed: list[str] = []
         self.writes: list[dict[str, Any]] = []
+        self._tokens: dict[str, Any] = {}
 
     def transact_write_items(self, **request: Any) -> Any:
         """Executa a transação sob a falta armada, se houver."""
@@ -49,7 +54,12 @@ class FaultyClient:
         fault = self.armed.pop(0) if self.armed else None
         if fault == "in_progress":
             raise _client_error("TransactionInProgressException")
+        token = request.get("ClientRequestToken")
+        if token is not None and self._tokens.get(token) == request["TransactItems"]:
+            return {}
         response = self.client.transact_write_items(**request)
+        if token is not None:
+            self._tokens[token] = request["TransactItems"]
         if fault == "lost":
             raise ReadTimeoutError(endpoint_url=_ENDPOINT)
         if fault == "conflict":

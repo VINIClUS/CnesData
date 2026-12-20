@@ -55,11 +55,15 @@ class MemoryClaims:
 
     def claim_job(self, command: Any) -> Any | None:
         job = self.get_job(command.tenant_id, command.job_id)
-        agent = None if job is None else self.get_agent(command.tenant_id, job.agent_id)
-        if job is None or agent is None or agent.state is AgentState.REVOKED:
+        if job is None or not self._agent_can_claim(job) or not self._job_claimable(job):
             return None
-        if not self._job_claimable(job):
-            return None
+        return self._lease_job(job, command)
+
+    def _agent_can_claim(self, job: Any) -> bool:
+        agent = self.get_agent(job.tenant_id, job.agent_id)
+        return agent is not None and agent.state is AgentState.ACTIVE
+
+    def _lease_job(self, job: Any, command: Any) -> Any:
         claimed = job.model_copy(
             update={
                 "state": JobState.LEASED,
@@ -80,10 +84,13 @@ class MemoryClaims:
         if job.state is not JobState.LEASED:
             raise LeaseLost(ErrorCode.JOB_NOT_LEASED)
         self._check_job_lease(job, command)
-        agent = self.get_agent(command.tenant_id, job.agent_id)
-        if agent is None or agent.state is AgentState.REVOKED:
-            raise LeaseLost(ErrorCode.AGENT_REVOKED)
+        self._check_job_agent(job)
         return job
+
+    def _check_job_agent(self, job: Any) -> None:
+        agent = self.get_agent(job.tenant_id, job.agent_id)
+        if agent is None or agent.state is not AgentState.ACTIVE:
+            raise LeaseLost(ErrorCode.AGENT_REVOKED)
 
     def _check_job_lease(self, job: Any, command: Any) -> None:
         if job.fencing_token != command.fencing_token:
@@ -122,14 +129,7 @@ class MemoryClaims:
             self.outbox[event.event_id] = event
         job = self._leased_job(command)
         manifest = command.manifest
-        identity = (job.agent_id, job.source_type, job.file_subtype, job.competencia)
-        if identity != (
-            manifest.agent_id,
-            manifest.source_type,
-            manifest.file_subtype,
-            manifest.competencia,
-        ):
-            raise Conflict(ErrorCode.MANIFEST_IDENTITY_CONFLICT)
+        self._check_manifest_identity(job, manifest)
         completed = job.model_copy(
             update={
                 "state": JobState.SUCCEEDED,
@@ -144,6 +144,12 @@ class MemoryClaims:
         self.outbox[event.event_id] = event
         return completed
 
+    def _check_manifest_identity(self, job: Any, manifest: Any) -> None:
+        identity = (job.agent_id, job.source_type, job.file_subtype, job.competencia)
+        source = (manifest.agent_id, manifest.source_type, manifest.file_subtype)
+        if identity != (*source, manifest.competencia):
+            raise Conflict(ErrorCode.MANIFEST_IDENTITY_CONFLICT)
+
     def _leased_unit(self, command: Any) -> tuple[Any, Any]:
         unit = self.units.get((command.tenant_id, command.run_id, command.unit_id))
         run = self.get_run(command.tenant_id, command.run_id)
@@ -151,13 +157,16 @@ class MemoryClaims:
         if self.mutation != "unit_fences":
             if run is None or dispatch is None or unit is None:
                 raise NotFound(ErrorCode.UNIT_CONTEXT_MISSING)
-            if run.state is not RunState.PROCESSING:
-                raise LeaseLost(ErrorCode.RUN_NOT_PROCESSING)
+            self._check_run(run)
             self._check_dispatch(dispatch, command)
             self._check_unit_lease(unit, command)
         if unit is None:
             raise LeaseLost(ErrorCode.UNIT_MISSING)
         return unit, run
+
+    def _check_run(self, run: Any) -> None:
+        if run.state is not RunState.PROCESSING:
+            raise LeaseLost(ErrorCode.RUN_NOT_PROCESSING)
 
     def _check_dispatch(self, dispatch: Any, command: Any) -> None:
         if dispatch.dispatch_id != command.dispatch_id:
@@ -211,8 +220,11 @@ class MemoryClaims:
         failed = transition_run_unit(failed, state, run)
         self.units[(unit.tenant_id, unit.run_id, unit.unit_id)] = failed
         if state is UnitState.SUCCEEDED_DEGRADED:
-            source = f"{unit.source_type}/{unit.file_subtype}"
-            missing = tuple(sorted({*run.missing_sources, source}))
-            self.put_run(run.model_copy(update={"missing_sources": missing}))
+            self._record_missing_source(run, unit)
         self.outbox[event.event_id] = event
         return failed
+
+    def _record_missing_source(self, run: Any, unit: Any) -> None:
+        source = f"{unit.source_type}/{unit.file_subtype}"
+        missing = tuple(sorted({*run.missing_sources, source}))
+        self.put_run(run.model_copy(update={"missing_sources": missing}))

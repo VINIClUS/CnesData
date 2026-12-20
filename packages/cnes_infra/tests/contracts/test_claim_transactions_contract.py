@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import FrozenInstanceError
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
 import pytest
 
@@ -12,13 +14,16 @@ from packages.cnes_infra.tests.contracts.claim_transactions_contract import (
     claim_transactions_cases,
 )
 from packages.cnes_infra.tests.contracts.claim_transactions_moto import moto_subject
+from packages.cnes_infra.tests.contracts.claim_transactions_mutants import MUTANTS
 from packages.cnes_infra.tests.contracts.clock import _NOW, MutableClock
 from packages.cnes_infra.tests.contracts.test_contract_harness import FakeControlPlane
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
+    from packages.cnes_infra.tests.contracts.claim_case import ClaimFaults
     from packages.cnes_infra.tests.contracts.claim_transactions_moto import MotoSubject
+    from packages.cnes_infra.tests.contracts.claim_transactions_mutants import Mutant
 
 _CATALOG = claim_transactions_cases()
 
@@ -68,3 +73,43 @@ def test_rejeita_adapter_sem_a_porta() -> None:
     clock = MutableClock(_NOW)
     with pytest.raises(AssertionError, match=f"case={_CATALOG[0].name}"):
         _CATALOG[0].run(object(), clock, NoFaults())
+
+
+@contextmanager
+def _subject(target: str) -> Iterator[tuple[Any, MutableClock, ClaimFaults]]:
+    if target == "memory":
+        clock = MutableClock(_NOW)
+        yield FakeControlPlane(clock), clock, NoFaults()
+        return
+    with patch("cnes_infra.control_plane.dynamodb_claims.sleep"), moto_subject() as subject:
+        yield subject
+
+
+def _killed_by(mutant: Mutant) -> set[str]:
+    killed: set[str] = set()
+    for case in _CATALOG:
+        with _subject(mutant.target) as (adapter, clock, faults), mutant.install(adapter):
+            try:
+                case.run(adapter, clock, faults)
+            except AssertionError:
+                killed.add(case.name)
+    return killed
+
+
+@pytest.mark.parametrize("case", _CATALOG, ids=lambda case: case.name)
+def test_mutante_do_caso_so_e_morto_por_ele(case: ClaimCase) -> None:
+    assert _killed_by(MUTANTS[case.name]) == {case.name}
+
+
+def test_todo_caso_tem_um_mutante() -> None:
+    assert set(MUTANTS) == {case.name for case in _CATALOG}
+
+
+def test_mutantes_de_transporte_trocam_passos_do_claim_transactions() -> None:
+    transport = {name for name, mutant in MUTANTS.items() if mutant.target != "memory"}
+    assert transport == {
+        "conclusao_reconhece_transacao_ja_aplicada",
+        "commit_repete_apos_transacao_em_progresso",
+        "commit_reconhece_resposta_perdida",
+        "commit_reconhece_transacao_ja_aplicada",
+    }
