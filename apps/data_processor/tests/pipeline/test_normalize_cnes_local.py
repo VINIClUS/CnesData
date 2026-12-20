@@ -246,6 +246,41 @@ def test_mudanca_de_identidade_do_edge_com_cns_nulo_mantem_a_linha_nova(
     assert _normalizado(store).select("CPF", coluna).rows() == [("11111111111", novo_valor)]
 
 
+def test_identidade_do_raw_sai_na_forma_canonica_do_edge() -> None:
+    store = _FakeObjectStore()
+    nao_canonica = _row(
+        " 1234567890 ", " 700000000000001 ", cnes="123456 ", cbo="10105",
+        TIPO_VINCULO=" 10101 ", SUS="S ",
+    )
+    vazia = _row("", "", cnes="", cbo="", TIPO_VINCULO="", SUS="")
+    full = _full_manifest(store, [nao_canonica, vazia])
+
+    normalize_cnes_local(_request((full,)), store)
+
+    colunas = ["CPF", "CNS", "CNES", "CBO", "TIPO_VINCULO", "SUS"]
+    assert _normalizado(store).select(colunas).rows() == [
+        ("", "", "", "", "", ""),
+        ("01234567890", "700000000000001", "0123456", "010105", "10101", "S"),
+    ]
+
+
+def test_delta_de_upgrade_sobre_identidade_confirmada_fora_da_forma_canonica_e_recusado() -> None:
+    store = _FakeObjectStore()
+    confirmada = _row("11111111111", None, cnes="123456")
+    full = _full_manifest(store, [confirmada])
+    canonica = {**confirmada, "CNES": "0123456", "_op": "I"}
+    delta = _delta_manifest(
+        store, "delta-1", 2, [_delete_do_edge(confirmada), canonica], previous=full
+    )
+
+    with pytest.raises(ValueError, match="delta_identity_repeated") as erro:
+        normalize_cnes_local(_request((full, delta)), store)
+
+    assert str(erro.value) == (
+        "delta_identity_repeated snapshot_id=delta-1 delta_rows=2 state_rows=1"
+    )
+
+
 def test_falha_quando_delta_repete_identidade_do_edge() -> None:
     store = _FakeObjectStore()
     full = _full_manifest(store, [_row("11111111111", None)])

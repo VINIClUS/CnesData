@@ -30,6 +30,8 @@ _NORMALIZED_COLUMNS = (*_SOURCE_COLUMNS, *_PROVENANCE_COLUMNS)
 _NATURAL_KEY = ("CPF", "CNS", "CNES", "CBO")
 _DELTA_KEY = ("CPF", "CNES", "CBO", "TIPO_VINCULO", "SUS")
 _SCHEMA_VERSION = "cnes-normalized-v1"
+# Canonical form of the Edge identity codes, mirrored by CnesRawRow in dump_agent_go (RQ-012).
+_CANONICAL_WIDTHS = {"CPF": 11, "CNS": 0, "CNES": 7, "CBO": 6, "TIPO_VINCULO": 0, "SUS": 0}
 _FRAME_SCHEMA: dict[str, type[pl.DataType]] = {
     "CPF": pl.String, "CNS": pl.String, "NOME_PROFISSIONAL": pl.String,
     "NOME_SOCIAL": pl.String, "SEXO": pl.String, "CBO": pl.String, "CNES": pl.String,
@@ -112,6 +114,12 @@ def _materialize_missing_columns(frame: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+def _canonical_code(name: str, width: int) -> pl.Expr:
+    text = pl.col(name).str.strip_chars()
+    padded = text.str.pad_start(width, "0")
+    return pl.when(text.str.len_chars() > 0).then(padded).otherwise(text).alias(name)
+
+
 def _canonicalize(frame: pl.DataFrame) -> pl.DataFrame:
     frame = frame.rename({k: v for k, v in MAP_PROFISSIONAL_RAW.items() if k in frame.columns})
     frame = _materialize_missing_columns(frame)
@@ -119,13 +127,8 @@ def _canonicalize(frame: pl.DataFrame) -> pl.DataFrame:
         [pl.col(name).cast(dtype) for name, dtype in _FRAME_SCHEMA.items()]
     )
     frame = frame.with_columns(
-        pl.col("CPF").str.strip_chars(),
-        pl.col("CNS").str.strip_chars(),
+        *(_canonical_code(name, width) for name, width in _CANONICAL_WIDTHS.items()),
         pl.col("SEXO").str.strip_chars(),
-        pl.col("SUS").str.strip_chars(),
-        pl.col("TIPO_VINCULO").str.strip_chars(),
-        pl.col("CNES").str.strip_chars().str.pad_start(7, "0"),
-        pl.col("CBO").str.strip_chars().str.pad_start(6, "0"),
         normalizar_nfkd(pl.col("NOME_PROFISSIONAL")).alias("NOME_PROFISSIONAL"),
         normalizar_nfkd(pl.col("NOME_SOCIAL")).alias("NOME_SOCIAL"),
         pl.lit("LOCAL").alias("FONTE"),

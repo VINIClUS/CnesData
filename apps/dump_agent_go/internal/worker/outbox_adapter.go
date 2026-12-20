@@ -204,15 +204,24 @@ func (e *JobExecutor) rawReplayConfigured(job *Job) bool {
 //nolint:misspell // NOME_PROFISSIONAL is a frozen CNES field name.
 func rawProfile() delta.Profile {
 	return delta.Profile{Source: "cnes", Intent: "profissionais",
-		PKExtractor: func(row delta.Row) string {
-			key, _ := json.Marshal([5]any{row["CPF"], row["CNES"], row["CBO"],
-				row["TIPO_VINCULO"], row["SUS"]})
-			return string(key)
-		}, FingerprintColumns: []string{
+		PKExtractor: rawIdentityKey, FingerprintColumns: []string{
 			"CPF", "CNS", "NOME_PROFISSIONAL", "NOME_SOCIAL", "SEXO", "CBO", "CNES",
 			"TIPO_VINCULO", "SUS", "CH_TOTAL", "CH_AMBULATORIAL", "CH_OUTRAS",
 			"CH_HOSPITALAR", "FONTE",
 		}}
+}
+
+// Empty and null are one identity value, as fill_null("") makes them in normalize_cnes_local;
+// empty maps to null so deletes keep null keys and confirmed null identities do not move.
+func rawIdentityKey(row delta.Row) string {
+	identity := [5]any{row["CPF"], row["CNES"], row["CBO"], row["TIPO_VINCULO"], row["SUS"]}
+	for i, value := range identity {
+		if value == "" {
+			identity[i] = nil
+		}
+	}
+	key, _ := json.Marshal(identity)
+	return string(key)
 }
 
 func (cycle *rawCycle) computeChanges(committed map[string][32]byte) error {
