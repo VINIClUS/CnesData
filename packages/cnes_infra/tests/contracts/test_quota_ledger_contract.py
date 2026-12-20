@@ -15,10 +15,13 @@ from packages.cnes_infra.tests.contracts.quota_ledger_contract import (
     quota_ledger_cases,
 )
 from packages.cnes_infra.tests.contracts.quota_ledger_mutants import MUTANTS, apply_mutant
+from packages.cnes_infra.tests.contracts.quota_ledger_mutants_wire import drop, on_transaction
 from packages.cnes_infra.tests.contracts.quota_ledger_subject import QuotaSubject, open_subject
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
+
+    type Apply = Callable[[QuotaSubject, pytest.MonkeyPatch], None]
 
 _CATALOG = quota_ledger_cases()
 _GOLDEN = Path(__file__).with_name("quota_ledger_wire.json")
@@ -26,6 +29,13 @@ _UPDATE = "QUOTA_LEDGER_WIRE=update uv run pytest packages/cnes_infra/tests/cont
     Path(__file__).name
 )
 _SAMPLE = os.environ.get("QUOTA_LEDGER_MUTANT_SAMPLE", "2")
+_SNAPSHOT_GUARDS = frozenset(
+    {
+        "versao_do_snapshot_alterada_recusa_a_reserva",
+        "agente_edge_recusa_snapshot_alterado",
+        "tenant_faturado_recusa_snapshot_alterado_na_transacao",
+    }
+)
 
 
 @pytest.fixture
@@ -93,10 +103,14 @@ def _rivals(case: QuotaLedgerCase) -> tuple[QuotaLedgerCase, ...]:
 
 
 def _killed_by(mutant: str, cases: tuple[QuotaLedgerCase, ...]) -> set[str]:
+    return _killed(lambda subject, patch: apply_mutant(mutant, subject, patch), cases)
+
+
+def _killed(apply: Apply, cases: tuple[QuotaLedgerCase, ...]) -> set[str]:
     killed: set[str] = set()
     for case in cases:
         with open_subject() as subject, pytest.MonkeyPatch.context() as patch:
-            apply_mutant(mutant, subject, patch)
+            apply(subject, patch)
             try:
                 case.run(subject)
             except AssertionError:
@@ -107,6 +121,15 @@ def _killed_by(mutant: str, cases: tuple[QuotaLedgerCase, ...]) -> set[str]:
 @pytest.mark.parametrize("case", _CATALOG, ids=lambda case: case.name)
 def test_mutante_do_caso_so_e_morto_por_ele(case: QuotaLedgerCase) -> None:
     assert _killed_by(case.name, _rivals(case)) == {case.name}
+
+
+def test_mutante_largo_e_morto_por_mais_de_um_caso_e_reprova_a_exclusividade() -> None:
+    entitlement = "ConditionCheck:ENTITLEMENT"
+    broad = on_transaction(frozenset({entitlement}), frozenset(), drop(entitlement))
+    guards = tuple(case for case in _CATALOG if case.name in _SNAPSHOT_GUARDS)
+    killed = _killed(broad, guards)
+    assert killed == _SNAPSHOT_GUARDS
+    assert killed != {guards[0].name}
 
 
 def test_todo_caso_tem_um_mutante() -> None:
