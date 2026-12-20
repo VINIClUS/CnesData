@@ -24,7 +24,7 @@ from cnes_infra.aws import AwsRuntimeSettings
 from cnes_infra.aws.runtime import AwsProcessorCore
 from cnes_infra.billing import BillingGateResources, BillingSettings
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 
 if TYPE_CHECKING:
 
@@ -66,7 +66,7 @@ def test_api_billing_gates_enforce_usa_catalogo_e_capacidade_dynamodb() -> None:
 
     assert gates.mode is BillingMode.STRIPE
     assert isinstance(gates.accounts.catalog, DynamoBillingCatalog)
-    assert isinstance(gates.capacity, DynamoQuotaReservations)
+    assert isinstance(gates.capacity, QuotaLedger)
     assert gates.capacity is gates.gate._quotas
 
 

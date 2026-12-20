@@ -20,8 +20,8 @@ from cnes_domain.control_plane.enums import RunState
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.profiles import BillingMode
 from cnes_infra.billing.dynamodb_items import encode_snapshot
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
 from cnes_infra.billing.dynamodb_quota_items import encode_run_billing_state
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
@@ -255,7 +255,7 @@ def test_conflito_original_nao_e_mascarado_pela_leitura_da_reserva(
 ) -> None:
     plane = plane_of(env, STRIPE)
     publishing(env)
-    original = DynamoQuotaReservations.consume_reserved_actions
+    original = QuotaLedger.consume_reserved_actions
     calls: list[int] = []
 
     def flaky(self: Any, *args: Any) -> Any:
@@ -264,7 +264,7 @@ def test_conflito_original_nao_e_mascarado_pela_leitura_da_reserva(
             raise RetryableBillingError("quota_reservation_not_found")
         return original(self, *args)
 
-    monkeypatch.setattr(DynamoQuotaReservations, "consume_reserved_actions", flaky)
+    monkeypatch.setattr(QuotaLedger, "consume_reserved_actions", flaky)
     once(env, lambda: put_companion(env, updated_at=NOW.replace(minute=5)))
 
     with pytest.raises(Conflict):

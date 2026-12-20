@@ -9,7 +9,7 @@ from botocore.exceptions import EndpointConnectionError
 from cnes_domain.billing.commands import ConsumeReservationCommand
 from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
 from cnes_domain.billing.inbox import ReservationRecoveryRequest
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from packages.cnes_infra.tests.billing.billing_factories import TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import (
     make_capacity_command,
@@ -61,7 +61,7 @@ class _Unreachable:
 
 def test_falha_de_rede_na_descoberta_vira_dependencia_indisponivel() -> None:
     with quota_env() as env:
-        repo = DynamoQuotaReservations(_Unreachable(env.client), TABLE_NAME, env.clock.now)
+        repo = QuotaLedger(_Unreachable(env.client), TABLE_NAME, env.clock.now)
         request = ReservationRecoveryRequest(now=env.clock.now(), limit=10, cursor=None)
         with pytest.raises(BillingDependencyError):
             repo.reconcile_expired_reservations(request)
@@ -69,7 +69,7 @@ def test_falha_de_rede_na_descoberta_vira_dependencia_indisponivel() -> None:
 
 def test_falha_de_rede_no_localizador_vira_dependencia_indisponivel() -> None:
     with quota_env() as env:
-        repo = DynamoQuotaReservations(_Unreachable(env.client), TABLE_NAME, env.clock.now)
+        repo = QuotaLedger(_Unreachable(env.client), TABLE_NAME, env.clock.now)
         command = ConsumeReservationCommand("ba_01", "res-01", 10, env.clock.now())
         with pytest.raises(BillingDependencyError):
             repo.consume(command)
@@ -93,7 +93,7 @@ class _Offline(_Unreachable):
 def test_falha_de_rede_na_reserva_vira_dependencia_indisponivel(operation: str) -> None:
     with quota_env() as env:
         client = _Offline(env.client, operation)
-        repo = DynamoQuotaReservations(client, TABLE_NAME, env.clock.now)
+        repo = QuotaLedger(client, TABLE_NAME, env.clock.now)
         with pytest.raises(BillingDependencyError):
             repo.reserve_and_create_run(make_reserve_command())
         with pytest.raises(BillingDependencyError):

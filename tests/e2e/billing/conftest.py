@@ -27,7 +27,7 @@ from cnes_infra.billing.audit_outbox import DynamoBillingAudit
 from cnes_infra.billing.composition import BillingStorage, build_webhook_recovery
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import usage_key
 from cnes_infra.billing.projector import ProjectorDependencies
@@ -278,7 +278,7 @@ class ClockRuntime:
             table=table,
             store=DynamoRevocationStore(client, table, now),
             plane=DynamoDBControlPlane(client, table, now),
-            quota=DynamoQuotaReservations(client, table, now),
+            quota=QuotaLedger(client, table, now),
         )
         self.plan = make_plan(
             PLAN_VERSION_ID,

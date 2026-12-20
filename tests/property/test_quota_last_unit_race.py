@@ -22,7 +22,7 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.profiles import BillingMode
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import pending_capacity_key
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
@@ -69,7 +69,7 @@ class _AtomicClient:
 @dataclass(frozen=True, slots=True)
 class _Env:
     client: Any
-    repo: DynamoQuotaReservations
+    repo: QuotaLedger
 
 
 @contextmanager
@@ -79,7 +79,7 @@ def _env(snapshot: Any) -> Iterator[_Env]:
         create_table(client)
         seed_snapshot(client, snapshot)
         seed_capacity(client)
-        yield _Env(client, DynamoQuotaReservations(client, TABLE_NAME, MutableClock(NOW).now))
+        yield _Env(client, QuotaLedger(client, TABLE_NAME, MutableClock(NOW).now))
 
 
 def _race(executor: Any, calls: list[Callable[[], Any]]) -> list[Future]:
@@ -242,7 +242,7 @@ def _account_env(linked: bool) -> Iterator[_Env]:
         create_table(client)
         seed_snapshot(client, make_quota_snapshot())
         put_tenant(client, TENANT)
-        env = _Env(client, DynamoQuotaReservations(client, TABLE_NAME, MutableClock(NOW).now))
+        env = _Env(client, QuotaLedger(client, TABLE_NAME, MutableClock(NOW).now))
         if linked:
             _create_account(env)
         yield env

@@ -17,7 +17,7 @@ from cnes_domain.profiles import BillingMode
 from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_items import encode_snapshot
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
@@ -182,8 +182,8 @@ class QuotaSubject:
     setup: frozenset[tuple[str, str]]
 
     @property
-    def quota(self) -> DynamoQuotaReservations:
-        return DynamoQuotaReservations(self.wire, TABLE_NAME, self.clock.now)
+    def quota(self) -> QuotaLedger:
+        return QuotaLedger(self.wire, TABLE_NAME, self.clock.now)
 
     @property
     def store(self) -> DynamoRevocationStore:

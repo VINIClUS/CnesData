@@ -35,9 +35,9 @@ RUN: Final = "cnes_infra.billing.dynamodb_quota"
 CAPACITY: Final = "cnes_infra.billing.dynamodb_quota_capacity"
 SETTLEMENT: Final = "cnes_infra.billing.dynamodb_quota_settlement"
 RECOVERY: Final = "cnes_infra.billing.dynamodb_quota_recovery"
-RUNS_CLASS: Final = "DynamoQuotaReservations"
-CAPACITY_CLASS: Final = "DynamoQuotaCapacityMixin"
-SETTLEMENT_CLASS: Final = "DynamoQuotaSettlementMixin"
+RUNS_CLASS: Final = "RunReservations"
+CAPACITY_CLASS: Final = "CapacityReservations"
+SETTLEMENT_CLASS: Final = "ReservationSettlement"
 _RUN_SCOPE: Final = "billing.quota.run"
 _FAR: Final = datetime.max.replace(tzinfo=UTC)
 _RESERVE_RUN: Final = frozenset({"Put:RUN", "Put:QUOTARESERVATION", "Put:IDEMPOTENCYRECORD"})

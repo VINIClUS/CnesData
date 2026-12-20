@@ -1,4 +1,4 @@
-"""DynamoDB transactional quota and budget reservations."""
+"""Reservas de run e de budget analítico do livro de cota, em transações DynamoDB únicas."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -36,7 +36,6 @@ from cnes_infra.billing.dynamodb_items import (
     put_new,
     transact,
 )
-from cnes_infra.billing.dynamodb_quota_capacity import DynamoQuotaCapacityMixin
 from cnes_infra.billing.dynamodb_quota_items import (
     ANALYTICS_SCOPE,
     CONSUMED_RUNS,
@@ -62,8 +61,7 @@ from cnes_infra.billing.dynamodb_quota_items import (
     usage_counter,
     usage_update,
 )
-from cnes_infra.billing.dynamodb_quota_recovery import DynamoQuotaRecoveryMixin
-from cnes_infra.billing.dynamodb_quota_settlement import DynamoQuotaSettlementMixin
+from cnes_infra.billing.dynamodb_quota_settlement import ReservationSettlement
 from cnes_infra.billing.keys import Key, entitlement_snapshot_key, usage_key
 from cnes_infra.control_plane.dynamodb_codec import Action, Item
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key
@@ -354,15 +352,16 @@ def _snapshot_drifted(
     )
 
 
-class DynamoQuotaReservations(
-    DynamoQuotaCapacityMixin, DynamoQuotaSettlementMixin, DynamoQuotaRecoveryMixin
-):
-    """Reservas de quota e budget em transações DynamoDB únicas."""
+class RunReservations:
+    """Reserva o run (com Run, companion e lookup) e o budget analítico do período."""
 
-    def __init__(self, client: Any, table_name: str, clock: ClockPort) -> None:
+    def __init__(
+        self, client: Any, table_name: str, clock: ClockPort, settlement: ReservationSettlement
+    ) -> None:
         self._client = client
         self._table = table_name
         self._clock = clock
+        self._settlement = settlement
 
     def reserve_and_create_run(self, command: ReserveRunCommand) -> RunAuthorization:
         """Reserva o run, cria o Run canônico e o companion em uma transação.
@@ -427,7 +426,7 @@ class DynamoQuotaReservations(
         return authorization
 
     def _reject_released(self, billing_account_id: str, reservation_id: str | None) -> None:
-        located = self._locate_reservation(billing_account_id, str(reservation_id))
+        located = self._settlement.locate(billing_account_id, str(reservation_id))
         if located is not None and decode_reservation(located)[0].status is RELEASED:
             raise PermanentBillingError(RELEASED_CODE)
 

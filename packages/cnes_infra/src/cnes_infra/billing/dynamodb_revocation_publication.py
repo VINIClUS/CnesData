@@ -9,7 +9,7 @@ from cnes_domain.control_plane.entities import OutboxEvent
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.control_plane.transitions import transition_run
 from cnes_infra.billing.dynamodb_items import outbox_item, put_new, transact
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.dynamodb_revocation_units import RunContext, load_context
 from cnes_infra.control_plane.dynamodb_codec import Action, check_action, payload, put_action
 from cnes_infra.control_plane.dynamodb_run_codec import run_item
@@ -41,7 +41,7 @@ class PublicationDenial:
     def __init__(self, client: Any, table_name: str, clock: ClockPort) -> None:
         self._client = client
         self._table = table_name
-        self._quota = DynamoQuotaReservations(client, table_name, clock)
+        self._quota = QuotaLedger(client, table_name, clock)
 
     def fail(self, command: FailDeniedPublicationCommand, event: OutboxEvent) -> bool:
         """Falha o Run com publicação negada.
