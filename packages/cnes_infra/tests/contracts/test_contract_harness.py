@@ -1,24 +1,23 @@
 from dataclasses import FrozenInstanceError
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
 from cnes_domain.control_plane.commands import IdempotencyOutcome
 from cnes_domain.control_plane.entities import DatasetPointer, IdempotencyRecord, RunDispatch
 from cnes_domain.control_plane.enums import (
-    AgentState,
     DispatchOutcome,
     DispatchState,
-    JobState,
     RunState,
     RunUnitState,
 )
-from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost
+from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_domain.control_plane.transitions import transition_run, transition_run_unit
+from cnes_domain.control_plane.transitions import transition_run
 from cnes_domain.types import TenantId
+from packages.cnes_infra.tests.contracts.claims_memory import MemoryClaims
 from packages.cnes_infra.tests.contracts.clock import MutableClock, _HarnessState
 from packages.cnes_infra.tests.contracts.control_plane_contract import (
     ControlPlaneCase,
@@ -33,7 +32,7 @@ from packages.cnes_infra.tests.contracts.object_store_contract import (
 
 _NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 
-class FakeControlPlane(HarnessRawQueries, _HarnessState):
+class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
     def reserve_and_create_run(self, command: Any) -> Any:
         raise NotImplementedError
     def create_unmetered_run(self, command: Any) -> Any:
@@ -52,97 +51,6 @@ class FakeControlPlane(HarnessRawQueries, _HarnessState):
         raise NotImplementedError
     def create_billed_tenant(self, command: Any) -> Any:
         raise NotImplementedError
-    def list_claimable_jobs(
-            self, tenant_id: TenantId, agent_id: str, limit: int) -> tuple[Any, ...]:
-        agent = self.get_agent(tenant_id, agent_id)
-        if agent is None or agent.state is AgentState.REVOKED:
-            return ()
-        values = [
-            job
-            for job in self.jobs.values()
-            if job.tenant_id == tenant_id
-            and job.agent_id == agent_id
-            and self._job_claimable(job)
-        ]
-        return tuple(sorted(values, key=lambda item: (item.created_at, item.job_id))[:limit])
-    def _job_claimable(self, job: Any) -> bool:
-        retryable = job.state in {JobState.PENDING, JobState.FAILED_RETRYABLE}
-        expired = job.state is JobState.LEASED and job.lease_until <= self.clock.now()
-        return retryable or expired
-    def claim_job(self, command: Any) -> Any | None:
-        job = self.get_job(command.tenant_id, command.job_id)
-        agent = None if job is None else self.get_agent(command.tenant_id, job.agent_id)
-        if job is None or agent is None or agent.state is AgentState.REVOKED:
-            return None
-        if not self._job_claimable(job):
-            return None
-        claimed = job.model_copy(
-            update={
-                "state": JobState.LEASED,
-                "attempt": job.attempt + 1,
-                "fencing_token": job.fencing_token + 1,
-                "lease_owner": command.owner,
-                "lease_until": command.now + timedelta(seconds=command.lease_seconds),
-            }
-        )
-        self.jobs[(job.tenant_id, job.job_id)] = claimed
-        return claimed
-    def _validate_job_fence(self, command: Any) -> Any:
-        job = self.get_job(command.tenant_id, command.job_id)
-        agent = None if job is None else self.get_agent(command.tenant_id, job.agent_id)
-        invalid = job is None or job.state is not JobState.LEASED
-        if invalid or agent is None or agent.state is AgentState.REVOKED:
-            raise LeaseLost(ErrorCode.JOB_NOT_LEASED)
-        assert job is not None
-        if job.lease_owner != command.owner:
-            raise LeaseLost(ErrorCode.OWNER_MISMATCH)
-        if job.fencing_token != command.fencing_token:
-            raise FenceRejected(ErrorCode.FENCE_MISMATCH)
-        if job.lease_until <= self.clock.now():
-            raise LeaseLost(ErrorCode.LEASE_EXPIRED)
-        return job
-    def renew_job_lease(self, command: Any) -> Any:
-        job = self._validate_job_fence(command)
-        renewed = job.model_copy(
-            update={"lease_until": command.now + timedelta(seconds=command.lease_seconds)}
-        )
-        self.jobs[(job.tenant_id, job.job_id)] = renewed
-        return renewed
-    def fail_job(self, command: Any, event: Any) -> Any:
-        job = self._validate_job_fence(command)
-        state = JobState.FAILED_RETRYABLE if command.retryable else JobState.FAILED_FINAL
-        failed = job.model_copy(
-            update={
-                "state": state,
-                "lease_owner": None,
-                "lease_until": None,
-                "error_code": command.error_code,
-            }
-        )
-        self.jobs[(job.tenant_id, job.job_id)] = failed
-        self.outbox[event.event_id] = event
-        return failed
-    def complete_job(self, command: Any, event: Any) -> Any:
-        current = cast("Any", self.get_job(command.tenant_id, command.job_id))
-        if self.mutation == "authorization_jobs" and current.lease_until <= self.clock.now():
-            self.raw_records.append(command.manifest)
-            self.outbox[event.event_id] = event
-        job = self._validate_job_fence(command)
-        manifest = command.manifest
-        completed = job.model_copy(
-            update={
-                "state": JobState.SUCCEEDED,
-                "lease_owner": None,
-                "lease_until": None,
-                "result_manifest_id": manifest.manifest_id,
-                "result_manifest_key": manifest.manifest_key,
-            }
-        )
-        self.jobs[(job.tenant_id, job.job_id)] = completed
-        self.raw_records.append(manifest)
-        self.outbox[event.event_id] = event
-        return completed
-
     def list_recoverable_runs(self, now: datetime, limit: int = 100) -> tuple[Any, ...]:
         states = {
             RunState.WAITING_INPUTS,
@@ -203,61 +111,6 @@ class FakeControlPlane(HarnessRawQueries, _HarnessState):
         )
         self.units[key] = claimed
         return claimed
-    def _validate_unit_fence(self, command: Any) -> tuple[Any, Any]:
-        unit = self.units.get((command.tenant_id, command.run_id, command.unit_id))
-        run = self.get_run(command.tenant_id, command.run_id)
-        dispatch = self.dispatches.get((command.tenant_id, command.run_id))
-        if self.mutation != "unit_fences":
-            if run is None or run.state is not RunState.PROCESSING:
-                raise LeaseLost(ErrorCode.PARENT_NOT_PROCESSING)
-            if dispatch is None or dispatch.dispatch_id != command.dispatch_id:
-                raise LeaseLost(ErrorCode.DISPATCH_MISMATCH)
-            if dispatch.lease_until <= self.clock.now():
-                raise LeaseLost(ErrorCode.DISPATCH_EXPIRED)
-            if unit is None or unit.lease_owner != command.owner:
-                raise LeaseLost(ErrorCode.OWNER_MISMATCH)
-            if unit.fencing_token != command.fencing_token:
-                raise FenceRejected(ErrorCode.FENCE_MISMATCH)
-            if unit.lease_until <= self.clock.now():
-                raise LeaseLost(ErrorCode.LEASE_EXPIRED)
-        if unit is None:
-            raise LeaseLost(ErrorCode.UNIT_MISSING)
-        return unit, run
-    def commit_run_unit(self, command: Any, event: Any) -> Any:
-        unit, run = self._validate_unit_fence(command)
-        completed = transition_run_unit(unit, RunUnitState.SUCCEEDED, run).model_copy(
-            update={
-                "lease_owner": None,
-                "lease_until": None,
-                "output_manifests": command.output_manifests,
-            }
-        )
-        self.units[(unit.tenant_id, unit.run_id, unit.unit_id)] = completed
-        self.outbox[event.event_id] = event
-        return completed
-    def fail_run_unit(self, command: Any, event: Any) -> Any:
-        unit, run = self._validate_unit_fence(command)
-        optional = any(
-            (dep.source_type, dep.file_subtype) == (unit.source_type, unit.file_subtype)
-            and not dep.required
-            for dep in run.dependencies
-        )
-        if command.retryable:
-            state = RunUnitState.FAILED_RETRYABLE
-        elif optional and self.mutation != "degraded_unit":
-            state = RunUnitState.SUCCEEDED_DEGRADED
-        else:
-            state = RunUnitState.FAILED_FINAL
-        failed = unit.model_copy(
-            update={"error_code": command.error_code, "lease_owner": None, "lease_until": None}
-        )
-        failed = transition_run_unit(failed, state, run)
-        self.units[(unit.tenant_id, unit.run_id, unit.unit_id)] = failed
-        if state is RunUnitState.SUCCEEDED_DEGRADED:
-            source = f"{unit.source_type}/{unit.file_subtype}"
-            self.put_run(run.model_copy(update={"missing_sources": (*run.missing_sources, source)}))
-        self.outbox[event.event_id] = event
-        return failed
     def finalize_run_cancellation(self, command: Any, event: Any) -> Any:
         run = self.get_run(command.tenant_id, command.run_id)
         if run is not None and run.state is RunState.CANCELED:
