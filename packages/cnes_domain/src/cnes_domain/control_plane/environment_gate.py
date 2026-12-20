@@ -8,11 +8,15 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING, TypeGuard
 
+from cnes_domain.control_plane.enums import DispatchState
+
 if TYPE_CHECKING:
     from cnes_domain.types import TenantId
 
 _ENVIRONMENT = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 _DISPATCH_ID = re.compile(r"^[0-9a-f]{16}$")
+_UNSTARTED = frozenset({None, DispatchState.RESERVED.value})
+_CANCEL_BEFORE_SEND = "CANCEL_BEFORE_SEND"
 
 
 class FenceState(StrEnum):
@@ -312,11 +316,22 @@ def decide_acquisition(
 
 
 def issue_permit(command: AcquireUnitPermit, token: int) -> UnitPermit:
-    """Emite o permit do acquire admitido com o token gerado pelo armazenamento."""
-    return UnitPermit(
-        environment=command.environment, token=token, holder=command.holder,
+    """Emite o permit do acquire admitido com o token gerado pelo armazenamento.
+
+    Returns: Permit do holder; com geração e request, já RESERVED para o start nativo.
+    """
+    holder = command.holder
+    permit = UnitPermit(
+        environment=command.environment, token=token,
+        holder=PermitHolder(holder.tenant_id, holder.run_id, holder.dispatch_id),
         execution_ref=None, acquired_at=command.now, lease_until=command.lease_until,
         canary_promotion_id=command.canary_promotion_id,
+    )
+    if holder.generation is None or holder.request_sha256 is None:
+        return permit
+    return replace(
+        permit, generation=holder.generation, request_sha256=holder.request_sha256,
+        start_state=DispatchState.RESERVED.value,
     )
 
 
@@ -328,7 +343,7 @@ def _holds(permit: UnitPermit | None, environment: str, token: int) -> TypeGuard
 
 
 def bind_permit(permit: UnitPermit | None, command: BindUnitPermit) -> UnitPermit | None:
-    """Vincula a execução ao permit do token; replay com a mesma referência é idempotente.
+    """Vincula a execução ao permit do token e o marca STARTED; replay é idempotente.
 
     Returns: Permit vinculado, ou None com token divergente ou outra execução já vinculada.
     Raises: ValueError: Permit de outro ambiente.
@@ -337,7 +352,8 @@ def bind_permit(permit: UnitPermit | None, command: BindUnitPermit) -> UnitPermi
         return None
     if permit.execution_ref not in {None, command.execution_ref}:
         return None
-    return replace(permit, execution_ref=command.execution_ref)
+    started = DispatchState.STARTED.value
+    return replace(permit, execution_ref=command.execution_ref, start_state=started)
 
 
 def renew_permit(permit: UnitPermit | None, command: RenewUnitPermit) -> UnitPermit | None:
@@ -354,28 +370,37 @@ def renew_permit(permit: UnitPermit | None, command: RenewUnitPermit) -> UnitPer
 def reanchor_permit(permit: UnitPermit | None, command: ReanchorUnitPermit) -> UnitPermit | None:
     """Reancora no instante do comando a carência do permit do token ainda sem bind.
 
-    Returns: Permit reancorado, ou None com token divergente, execução já vinculada ou
-        instante anterior ao anchor atual.
+    Returns: Permit reancorado, ou None com token divergente, execução já vinculada, start
+        além de RESERVED ou instante anterior ao anchor atual.
     Raises: ValueError: Permit de outro ambiente.
     """
     if not _holds(permit, command.environment, command.token):
         return None
+    if permit.execution_ref is not None or permit.start_state not in _UNSTARTED:
+        return None
     # The anchor only advances: a stale clock must never shorten the absence grace.
-    if permit.execution_ref is not None or command.now < permit.acquired_at:
+    if command.now < permit.acquired_at:
         return None
     return replace(permit, acquired_at=command.now)
 
 
 def release_permit(permit: UnitPermit | None, command: ReleaseUnitPermit) -> bool:
-    """Indica se o token detém o permit e pode liberá-lo; o anchor exige o permit sem bind.
+    """Indica se o token detém o permit e o comando cumpre as guardas da liberação.
 
+    Returns: True se anchor (sem bind), prova (sem ela, permit legado ou RESERVED),
+        cancelamento (RESERVED sem bind) e geração conferem com o permit.
     Raises: ValueError: Permit de outro ambiente.
     """
     if not _holds(permit, command.environment, command.token):
         return False
-    if command.anchor is None:
-        return True
-    return permit.execution_ref is None and permit.acquired_at == command.anchor
+    unbound = permit.execution_ref is None
+    unstarted = permit.start_state == DispatchState.RESERVED
+    return (
+        (command.anchor is None or (unbound and permit.acquired_at == command.anchor))
+        and (command.proof is not None or permit.generation is None or unstarted)
+        and (command.resolution != _CANCEL_BEFORE_SEND or (unbound and unstarted))
+        and (command.generation is None or permit.generation == command.generation)
+    )
 
 
 def close_fence(fence: PromotionFence, command: ClosePromotionFence) -> PromotionFence | None:

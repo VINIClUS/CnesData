@@ -285,7 +285,8 @@ def test_execucao_viva_sem_bind_e_vinculada_ao_permit(gate: _MemoryGate, probe: 
     admission = _service(gate, probe).admit(HOLDER, NOW + GRACE * 4)
 
     assert admission == DispatchDeferred(DeferralReason.PERMIT_HELD)
-    assert gate.permit == replace(permit, execution_ref=_ref(OTHER.dispatch_id))
+    bound = replace(permit, execution_ref=_ref(OTHER.dispatch_id), start_state="STARTED")
+    assert gate.permit == bound
     assert gate.calls == ["acquire", "bind"]
 
 
@@ -411,27 +412,6 @@ def test_settle_libera_com_prova_do_probe(
     assert gate.permit is None
     assert gate.calls == ["observe", "release"]
     assert probe.calls == [HOLDER.dispatch_id]
-
-
-@pytest.mark.parametrize(
-    ("presence", "elapsed", "execution_ref"),
-    [
-        (ExecutionPresence.RUNNING, GRACE * 4, _ref(HOLDER.dispatch_id)),
-        (ExecutionPresence.ABSENT, GRACE - SECOND, None),
-    ],
-    ids=["execucao-viva", "ausencia-recente"],
-)
-def test_settle_sem_prova_mantem_o_permit(
-    gate: _MemoryGate, probe: _Probe, presence: ExecutionPresence, elapsed: timedelta,
-    execution_ref: str | None,
-) -> None:
-    permit = gate.hold(HOLDER)
-    probe.presence[HOLDER.dispatch_id] = presence
-
-    _service(gate, probe).settle(HOLDER, NOW + elapsed)
-
-    assert gate.permit == replace(permit, execution_ref=execution_ref)
-    assert "release" not in gate.calls
 
 
 def test_settle_propaga_erro_do_probe_sem_liberar(gate: _MemoryGate, probe: _Probe) -> None:

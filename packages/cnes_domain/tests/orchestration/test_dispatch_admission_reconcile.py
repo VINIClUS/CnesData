@@ -324,7 +324,8 @@ def test_reconcile_vincula_execucao_viva_sem_bind(gate: _MemoryGate, probe: _Pro
 
     _service(gate, probe).reconcile(LATE)
 
-    assert gate.permit == replace(permit, execution_ref=_ref(OTHER.dispatch_id))
+    bound = replace(permit, execution_ref=_ref(OTHER.dispatch_id), start_state="STARTED")
+    assert gate.permit == bound
     assert gate.calls == ["observe", "bind"]
 
 
@@ -347,3 +348,25 @@ def test_reconcile_propaga_erro_do_probe_sem_liberar(gate: _MemoryGate, probe: _
 
     assert gate.permit == permit
     assert gate.calls == ["observe"]
+
+
+@pytest.mark.parametrize(
+    ("presence", "elapsed", "execution_ref"),
+    [
+        (ExecutionPresence.RUNNING, GRACE * 4, _ref(HOLDER.dispatch_id)),
+        (ExecutionPresence.ABSENT, GRACE - SECOND, None),
+    ],
+    ids=["execucao-viva", "ausencia-recente"],
+)
+def test_settle_sem_prova_mantem_o_permit(
+    gate: _MemoryGate, probe: _Probe, presence: ExecutionPresence, elapsed: timedelta,
+    execution_ref: str | None,
+) -> None:
+    permit = gate.hold(HOLDER)
+    probe.presence[HOLDER.dispatch_id] = presence
+
+    _service(gate, probe).settle(HOLDER, NOW + elapsed)
+
+    started = None if execution_ref is None else "STARTED"
+    assert gate.permit == replace(permit, execution_ref=execution_ref, start_state=started)
+    assert "release" not in gate.calls

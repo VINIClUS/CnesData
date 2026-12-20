@@ -136,7 +136,7 @@ def test_acquire_bind_renew_release() -> None:
     permit = issue_permit(command, 1)
     assert permit == UnitPermit(ENV, 1, HOLDER, None, NOW, NOW + timedelta(seconds=300), None)
     bound = _bound(permit)
-    assert bound == replace(permit, execution_ref="exec-1")
+    assert bound == replace(permit, execution_ref="exec-1", start_state="STARTED")
     assert bind_permit(bound, BindUnitPermit(ENV, 1, "exec-1", LATER)) == bound
     renewed = renew_permit(bound, RenewUnitPermit(ENV, 1, renewal, 600))
     assert renewed == replace(bound, lease_until=renewal + timedelta(seconds=600))
