@@ -78,9 +78,7 @@ def _records(command: AuthorizedRunCommand, now: datetime) -> _Records:
     )
 
 
-def _replayed_run(
-    stored: Item, identity: tuple[TenantId, str, str], stored_run: StoredRun
-) -> Run:
+def _replayed_run(stored: Item, identity: tuple[TenantId, str, str], stored_run: StoredRun) -> Run:
     record = decode_idempotency_record(stored, identity)
     run = stored_run(record.tenant_id, record.resource_id)
     if run is None:

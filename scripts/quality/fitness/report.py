@@ -61,7 +61,16 @@ _TARGETS = (
             f"{_INFRA}/billing/_dynamodb_quota_items.py",
             *(
                 f"{_INFRA}/billing/dynamodb_quota{suffix}.py"
-                for suffix in ("_ledger", "", "_capacity", "_settlement", "_recovery")
+                for suffix in (
+                    "_ledger",
+                    "",
+                    "_capacity",
+                    "_settlement",
+                    "_recovery",
+                    "_actions",
+                    "_counters",
+                    "_unmetered",
+                )
             ),
         ),
     ),

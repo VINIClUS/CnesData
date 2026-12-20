@@ -112,7 +112,10 @@ def run_of_lookup(item: Item, billing_account_id: str) -> tuple[TenantId, str]:
         data = json.loads(item["payload"]["S"])
         tenant_id, run_id = parse_tenant_id(data["tenant_id"]), data["run_id"]
         identity = (
-            item["entity"]["S"], data["billing_account_id"], item["pk"]["S"], item["sk"]["S"]
+            item["entity"]["S"],
+            data["billing_account_id"],
+            item["pk"]["S"],
+            item["sk"]["S"],
         )
         key = run_lookup_key(billing_account_id, tenant_id, run_id)
         if identity == (RUN_LOOKUP_ENTITY, billing_account_id, *key):

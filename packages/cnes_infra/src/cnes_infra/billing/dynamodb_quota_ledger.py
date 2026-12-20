@@ -54,9 +54,7 @@ class QuotaLedger:
         """
         return self._runs.reserve_and_create_run(command)
 
-    def create_unmetered_run(
-        self, command: AuthorizedRunCommand, stored_run: "StoredRun"
-    ) -> "Run":
+    def create_unmetered_run(self, command: AuthorizedRunCommand, stored_run: "StoredRun") -> "Run":
         """Cria Run e companion sem reserva em uma transação.
 
         Args: command: pedido e autorização já decididas; stored_run: leitura do Run no replay.

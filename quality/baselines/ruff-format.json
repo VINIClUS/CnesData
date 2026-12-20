@@ -347,7 +347,6 @@
     "packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_queries.py::ruff-format::file": 1,
     "packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_run_codec.py::ruff-format::file": 1,
     "packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_tenants.py::ruff-format::file": 1,
-    "packages/cnes_infra/src/cnes_infra/control_plane/edge_capacity.py::ruff-format::file": 1,
     "packages/cnes_infra/src/cnes_infra/control_plane/edge_registration.py::ruff-format::file": 1,
     "packages/cnes_infra/src/cnes_infra/executor/step_functions.py::ruff-format::file": 1,
     "packages/cnes_infra/src/cnes_infra/ingestion/cnes_oficial_web_adapter.py::ruff-format::file": 1,
