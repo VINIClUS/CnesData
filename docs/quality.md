@@ -31,7 +31,7 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 | Forma | `NewType` de domínio + codemod LibCST | pyright + drift de contratos | planejado (WS4) |
 | Testes | pytest + cobertura (100% branch packages, 90% apps) | required | ativo |
 | Testes | contratos JSON Schema/OpenAPI | drift em `ci_python_gate.sh` | ativo |
-| Testes | stateful, diferencial, golden Go→Python, `inline-snapshot` | `checks.d/45-behavior.sh` (perfil `ci`), `nightly.d/20` (perfil `nightly`); snapshots na fase `apps` | ativo |
+| Testes | stateful, diferencial, golden Go→Python, `inline-snapshot`; contrato e diferencial do gate de ambiente | `checks.d/45-behavior.sh` (perfil `ci`), `nightly.d/20` (perfil `nightly`), `nightly.d/71` (gate); snapshots na fase `apps` | ativo |
 | Testes | mutmut, gremlins, schemathesis | ratchets de score `mutmut` e `gremlins` (job `mutation` do `Quality nightly`); schemathesis em `checks.d/50` (amostra) e `nightly.d/45` | ativo |
 | Testes | ordem aleatória (`pytest-randomly`) | `nightly.d` | ativo |
 | Formal | TLA+/TLC, CrossHair, Lean | `nightly.d` | planejado (WS6, WS7, WS9) |
@@ -313,6 +313,22 @@ formatado de regredir, e formatar um arquivo legado exige encolher a baseline no
   - serving: `uv run pytest <arquivo> --inline-snapshot=fix`;
   - data plane: `UPDATE_GOLDEN=1 uv run python scripts/verify_data_plane_fixtures.py
     docs/fixtures/data-plane`.
+
+## Contrato e diferencial do gate de ambiente
+
+- `packages/cnes_infra/tests/contracts/environment_gate_contract.py`: um catálogo de cenários do
+  permit e do fence contra três adapters. São eles as transições puras de
+  `cnes_domain/control_plane/environment_gate.py`, o adapter DynamoDB e as requests do product
+  frame `aws/mode_canary_dispatch.py`, os dois últimos sob moto.
+- Campo do estado observado fora da comparação precisa estar em `EVIDENCE_FIELDS`.
+- Cada caso tem um mutante em `environment_gate_mutants.py` que só ele mata. Um caso novo
+  precisa de mutante novo.
+- `nightly.d/71-gate-differential.sh` roda sequências aleatórias de comandos nos três adapters e
+  compara retorno e estado a cada passo.
+  - A divergência é reduzida a uma sequência mínima e vira um caso do catálogo.
+  - O check registra `gate_differential_seed=<n>`. Para reproduzir:
+    `GATE_DIFFERENTIAL_SEED=<n> bash scripts/quality/nightly.d/71-gate-differential.sh`.
+  - Na suíte rápida, o mesmo teste roda 2 sequências da semente 0.
 
 ## Onde investir em testes
 
