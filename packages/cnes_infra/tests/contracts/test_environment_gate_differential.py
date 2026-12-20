@@ -58,8 +58,11 @@ def test_puro_adapter_e_frame_nao_divergem(subjects: DifferentialSubjects) -> No
 
 
 def test_sequencia_e_deterministica_pela_semente_e_indice() -> None:
-    assert sequence(7, 3, LENGTH) == sequence(7, 3, LENGTH)
-    assert sequence(7, 3, LENGTH) != sequence(7, 4, LENGTH)
+    primeira = sequence(7, 3, LENGTH)
+    segunda = sequence(7, 3, LENGTH)
+
+    assert primeira == segunda
+    assert primeira != sequence(7, 4, LENGTH)
 
 
 def test_divergencia_de_um_mutante_e_reduzida_ao_minimo(subjects: DifferentialSubjects) -> None:
