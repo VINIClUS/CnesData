@@ -84,7 +84,10 @@ _IN_PROGRESS_WAIT_SECONDS: Final = 5
 
 @dataclass(frozen=True, slots=True)
 class ClaimStore:
-    """Leitura forte, transação e itens compartilhados da tabela do plano de controle."""
+    """Leitura forte, transação e itens compartilhados da tabela do plano de controle.
+
+    Os passos se resolvem na construção do adapter: injete falhas no cliente, não nele.
+    """
 
     table_name: str
     clock: Callable[[], datetime]
