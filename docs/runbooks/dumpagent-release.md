@@ -145,6 +145,21 @@ Procedimento para a competência corrente, nesta ordem:
 um DELTA rodou sobre o estado da rc.1 antes do FULL. Na competência corrente, refazer os
 passos 2 a 4. Numa competência passada, descartar como descrito acima.
 
+## Upgrade sobre identidade CNES_LOCAL fora da forma canônica (#771)
+
+Desde o #771, o agente grava CPF, CNES, CBO, TIPO_VINCULO, SUS e CNS do raw CNES_LOCAL na
+forma canônica (RQ-012 em `docs/data-dictionary-firebird-bigquery.md`). Um delta store
+confirmado por um build anterior guarda a identidade como veio do Firebird. Para cada linha
+com código fora da forma canônica (CPF com 10 dígitos, CNES com 6, espaço no fim), o primeiro
+DELTA depois do upgrade emite `D` da identidade antiga e `I` da canônica, e o normalize recusa
+o delta com `delta_identity_repeated`. Não é uma recusa só: o store do agente já fica canônico,
+mas todo normalize seguinte reaplica a cadeia por esse delta e é recusado até um FULL abrir a
+`sequence` 1. Por isso, o primeiro CNES_LOCAL de cada competência
+depois do upgrade é FULL (o padrão do enqueue); não enfileire DELTA antes dele. Os agentes
+`v0.1.2` não têm o caminho raw CNES, e os da rc.1 já refazem o FULL pela seção anterior; o caso
+existe só para builds do `develop` entre o #765 e o #771. Se o sintoma aparecer, seguir os
+passos 2 a 4 da seção anterior na competência corrente.
+
 ## Verificação pós-release
 
 ```bash
