@@ -173,10 +173,17 @@ def test_enforce_e_disabled_nao_contam_no_registro(env: _Env, settings: BillingS
 def test_agente_sintetico_via_put_agent_nao_conta(env: _Env) -> None:
     plane = env.plane(SHADOW)
 
-    plane.put_agent(Agent(
-        tenant_id=LINKED, agent_id="system-datasus", state=AgentState.ACTIVE, version="1",
-        certificate_fingerprint=FINGERPRINT, last_seen_at=None, created_at=NOW,
-    ))
+    plane.put_agent(
+        Agent(
+            tenant_id=LINKED,
+            agent_id="system-datasus",
+            state=AgentState.ACTIVE,
+            version="1",
+            certificate_fingerprint=FINGERPRINT,
+            last_seen_at=None,
+            created_at=NOW,
+        )
+    )
 
     assert env.agents() == 0
 
@@ -228,10 +235,15 @@ def test_capacidade_parcial_sem_agent_count_nao_e_tratada_como_semeada(
     env: _Env, caplog: pytest.LogCaptureFixture
 ) -> None:
     pk, sk = capacity_usage_key("ba_01")
-    env.client.put_item(TableName=TABLE_NAME, Item={
-        "pk": {"S": pk}, "sk": {"S": sk}, "entity": {"S": "BILLINGUSAGE"},
-        "tenant_count": {"N": "1"},
-    })
+    env.client.put_item(
+        TableName=TABLE_NAME,
+        Item={
+            "pk": {"S": pk},
+            "sk": {"S": sk},
+            "entity": {"S": "BILLINGUSAGE"},
+            "tenant_count": {"N": "1"},
+        },
+    )
     plane = env.plane(SHADOW)
 
     with caplog.at_level(logging.WARNING):

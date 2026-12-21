@@ -203,7 +203,9 @@ def test_serving_read_only_exatamente_no_limite_da_retencao_nao_registra():
 def test_serving_full_nao_le_ancora_de_retencao():
     reads: list[int] = []
     observation = ShadowObservation(
-        _A.SERVING_ACCESS, TENANT, retention_anchor=lambda: reads.append(1) or NOW,
+        _A.SERVING_ACCESS,
+        TENANT,
+        retention_anchor=lambda: reads.append(1) or NOW,
     )
     harness = Harness()
 
@@ -282,8 +284,10 @@ def test_id_estavel_na_mesma_hora_e_muda_com_hora_acao_ou_motivo():
     base = shadow_bucket_id(TENANT, _A.REGISTER_AGENT, "admin_revoked", NOW)
 
     assert shadow_bucket_id(TENANT, _A.REGISTER_AGENT, "admin_revoked", later) == base
-    assert shadow_bucket_id(TENANT, _A.REGISTER_AGENT, "admin_revoked",
-                            NOW + timedelta(hours=1)) != base
+    assert (
+        shadow_bucket_id(TENANT, _A.REGISTER_AGENT, "admin_revoked", NOW + timedelta(hours=1))
+        != base
+    )
     assert shadow_bucket_id(TENANT, _A.SERVING_ACCESS, "admin_revoked", NOW) != base
     assert shadow_bucket_id(TENANT, _A.REGISTER_AGENT, "status_unpaid", NOW) != base
     assert shadow_bucket_id(TenantId("outro"), _A.REGISTER_AGENT, "admin_revoked", NOW) != base

@@ -1,4 +1,5 @@
 """C3: frames do keeper seguidos da admissão do container no mesmo DynamoDB, sem disputa."""
+
 from __future__ import annotations
 
 import json
@@ -65,9 +66,16 @@ _NOW = datetime(2026, 11, 12, 12, 10, tzinfo=UTC)
 _RECOVERY_RUNS = ["recovery-a-aaaaaaaaaaaaaaaa", "recovery-b-aaaaaaaaaaaaaaaa"]
 _UNIT_RUN = "unit-aaaaaaaaaaaaaaaa"
 _SEEDED_UNITS = [
-    {"tenant_id": _TENANT, "run_id": _UNIT_RUN, "unit_id": unit_id, "state": "PENDING",
-     "depends_on_unit_ids": depends, "lease_until": None}
-    for unit_id, depends in (("n-a", []), ("n-b", []), ("rec", ["n-a", "n-b"]))]
+    {
+        "tenant_id": _TENANT,
+        "run_id": _UNIT_RUN,
+        "unit_id": unit_id,
+        "state": "PENDING",
+        "depends_on_unit_ids": depends,
+        "lease_until": None,
+    }
+    for unit_id, depends in (("n-a", []), ("n-b", []), ("rec", ["n-a", "n-b"]))
+]
 
 
 class _Dispatches:
@@ -106,29 +114,48 @@ def client() -> Iterator[Any]:
 def _seed(client: Any, phase: str) -> tuple[ModeCanaryBinding, ModeCanaryRecord]:
     record = _promotion() | {"owner_sha256": _OWNER}
     if phase == "recovery":
-        record |= {"phase": "recovery", "mode": "recovery", "scenario": "recovery_resume",
-                   "run_ids": _RECOVERY_RUNS}
+        record |= {
+            "phase": "recovery",
+            "mode": "recovery",
+            "scenario": "recovery_resume",
+            "run_ids": _RECOVERY_RUNS,
+        }
     text = canonical_text(record)
     control = canonical_text(_control() | {"owner_sha256": _OWNER})
     for sort_key, entity, payload in (
-            (f"PROD_CANARY#{_OWNER}#{phase}", "MODECANARYRECORD", text),
-            (f"PROD_CANARY_CONTROL#{_OWNER}", "MODECANARYCONTROL", control)):
-        client.put_item(TableName=_TABLE_NAME, Item={
-            "pk": {"S": _PK}, "sk": {"S": sort_key}, "entity": {"S": entity},
-            "payload": {"S": payload}})
-    binding = ModeCanaryBinding(_TENANT, tuple(record["run_ids"]), _OWNER,
-                                sha256(text.encode()).hexdigest(), phase, "promotion")
+        (f"PROD_CANARY#{_OWNER}#{phase}", "MODECANARYRECORD", text),
+        (f"PROD_CANARY_CONTROL#{_OWNER}", "MODECANARYCONTROL", control),
+    ):
+        client.put_item(
+            TableName=_TABLE_NAME,
+            Item={
+                "pk": {"S": _PK},
+                "sk": {"S": sort_key},
+                "entity": {"S": entity},
+                "payload": {"S": payload},
+            },
+        )
+    binding = ModeCanaryBinding(
+        _TENANT,
+        tuple(record["run_ids"]),
+        _OWNER,
+        sha256(text.encode()).hexdigest(),
+        phase,
+        "promotion",
+    )
     return binding, ModeCanaryRecord.from_mapping(record)
 
 
 def _payload(client: Any, sort_key: str, pk: str = _PK) -> str | None:
-    item = client.get_item(TableName=_TABLE_NAME, Key={"pk": {"S": pk}, "sk": {"S": sort_key}},
-                           ConsistentRead=True).get("Item")
+    item = client.get_item(
+        TableName=_TABLE_NAME, Key={"pk": {"S": pk}, "sk": {"S": sort_key}}, ConsistentRead=True
+    ).get("Item")
     return None if item is None else item["payload"]["S"]
 
 
-def _state(client: Any, binding: ModeCanaryBinding, record: ModeCanaryRecord,
-           effect: str) -> LedgerState:
+def _state(
+    client: Any, binding: ModeCanaryBinding, record: ModeCanaryRecord, effect: str
+) -> LedgerState:
     control = _payload(client, f"PROD_CANARY_CONTROL#{_OWNER}")
     assert control is not None
     ticket = _payload(client, f"PROD_CANARY_EFFECT#{_OWNER}#{effect}")
@@ -136,10 +163,16 @@ def _state(client: Any, binding: ModeCanaryBinding, record: ModeCanaryRecord,
 
 
 def _tickets(client: Any) -> list[dict[str, Any]]:
-    items = client.query(TableName=_TABLE_NAME, KeyConditionExpression="pk = :pk",
-                         ExpressionAttributeValues={":pk": {"S": _PK}})["Items"]
-    return [json.loads(item["payload"]["S"]) for item in items
-            if item["sk"]["S"].startswith("PROD_CANARY_EFFECT#")]
+    items = client.query(
+        TableName=_TABLE_NAME,
+        KeyConditionExpression="pk = :pk",
+        ExpressionAttributeValues={":pk": {"S": _PK}},
+    )["Items"]
+    return [
+        json.loads(item["payload"]["S"])
+        for item in items
+        if item["sk"]["S"].startswith("PROD_CANARY_EFFECT#")
+    ]
 
 
 def _counts(client: Any) -> dict[str, int]:
@@ -148,15 +181,17 @@ def _counts(client: Any) -> dict[str, int]:
     return json.loads(control)["admitted_counts"]
 
 
-def _context(client: Any, binding: ModeCanaryBinding, dispatch: str,
-             units: tuple[str, ...]) -> tuple[ModeCanaryContext, _Recorder]:
+def _context(
+    client: Any, binding: ModeCanaryBinding, dispatch: str, units: tuple[str, ...]
+) -> tuple[ModeCanaryContext, _Recorder]:
     recorder = _Recorder(client)
     dispatches = _Dispatches(dispatch, units)
     return ModeCanaryContext(recorder, _TABLE_NAME, binding, dispatches), recorder
 
 
-def _keeper_admit(client: Any, binding: ModeCanaryBinding, record: ModeCanaryRecord,
-                  effect: Any) -> str:
+def _keeper_admit(
+    client: Any, binding: ModeCanaryBinding, record: ModeCanaryRecord, effect: Any
+) -> str:
     request = effect.request_sha256
     expected = effect_id(binding.record_sha256, effect.kind, request)
     plan = admission(_TABLE_NAME, _state(client, binding, record, expected), effect, _NOW)
@@ -165,13 +200,13 @@ def _keeper_admit(client: Any, binding: ModeCanaryBinding, record: ModeCanaryRec
     return plan.effect_id
 
 
-def test_dispatch_unit_do_keeper_e_binding_for_do_container_admitem_um_ticket(
-        client: Any) -> None:
+def test_dispatch_unit_do_keeper_e_binding_for_do_container_admitem_um_ticket(client: Any) -> None:
     binding, record = _seed(client, "unit")
     holder = PermitHolder(_TENANT, "unit-aaaaaaaaaaaaaaaa", "0123456789abcdef")
     units = ("u1", "u2")
-    keeper_effect = _keeper_admit(client, binding, record,
-                                  dispatch_effect(binding, record, holder, units))
+    keeper_effect = _keeper_admit(
+        client, binding, record, dispatch_effect(binding, record, holder, units)
+    )
     binding_sk = "PROD_CANARY#0123456789abcdef"
     binding_pk = run_partition(_TENANT, holder.run_id)
     stored = _payload(client, binding_sk, binding_pk)
@@ -194,8 +229,7 @@ def test_dispatch_unit_repetido_pelo_keeper_nao_gera_frames(client: Any) -> None
     assert _counts(client)["unit_tasks"] == 2
 
 
-def test_frames_do_ledger_do_recovery_e_admissao_do_container_nao_disputam(
-        client: Any) -> None:
+def test_frames_do_ledger_do_recovery_e_admissao_do_container_nao_disputam(client: Any) -> None:
     binding, record = _seed(client, "recovery")
     resume = ledger_effect("run-recovery", "1" * 64, "2" * 64)
     effect = _keeper_admit(client, binding, record, resume)
@@ -219,8 +253,9 @@ def test_frames_do_ledger_do_recovery_e_admissao_do_container_nao_disputam(
 
 def test_transicao_repetida_pelo_keeper_nao_gera_frame(client: Any) -> None:
     binding, record = _seed(client, "recovery")
-    effect = _keeper_admit(client, binding, record,
-                           ledger_effect("run-recovery", "1" * 64, "2" * 64))
+    effect = _keeper_admit(
+        client, binding, record, ledger_effect("run-recovery", "1" * 64, "2" * 64)
+    )
     ticket = _payload(client, f"PROD_CANARY_EFFECT#{_OWNER}#{effect}")
     put = transition(_TABLE_NAME, binding, (effect, ticket), ("UNKNOWN", None))
     assert put is not None
@@ -245,19 +280,23 @@ def _native_step(dispatch: Any, state: str, promotion_id: str | None) -> Dispatc
     lease = _NOW + timedelta(seconds=90)
     claim = start_claim(dispatch, 1, 0, promotion_id)
     execution = f"arn:aws:states:us-east-2:111122223333:execution:m:{dispatch.dispatch_id}"
-    return {"RESERVED": DispatchStep("RESERVED", lease),
-            "STARTING": DispatchStep("STARTING", lease, claim),
-            "STARTED": DispatchStep("STARTED", lease, claim, execution)}[state]
+    return {
+        "RESERVED": DispatchStep("RESERVED", lease),
+        "STARTING": DispatchStep("STARTING", lease, claim),
+        "STARTED": DispatchStep("STARTED", lease, claim, execution),
+    }[state]
 
 
 @pytest.mark.parametrize("state", ["RESERVED", "STARTING", "STARTED"])
 def test_dispatch_nativo_do_keeper_e_binding_for_pelo_get_run_dispatch_real_nao_disputam(
-        client: Any, state: str) -> None:
+    client: Any, state: str
+) -> None:
     binding, record = _seed(client, "unit")
     dispatch = unit_dispatch(binding, _SEEDED_UNITS, _NOW)
     holder = PermitHolder(dispatch.tenant_id, dispatch.run_id, dispatch.dispatch_id)
-    keeper_effect = _keeper_admit(client, binding, record,
-                                  dispatch_effect(binding, record, holder, dispatch.unit_ids))
+    keeper_effect = _keeper_admit(
+        client, binding, record, dispatch_effect(binding, record, holder, dispatch.unit_ids)
+    )
     step = _native_step(dispatch, state, record.promotion_id)
     client.put_item(TableName=_TABLE_NAME, Item=run_dispatch_item(dispatch, step))
     binding_sk = f"PROD_CANARY#{dispatch.dispatch_id}"
@@ -281,8 +320,11 @@ def _under_closed_fence(client: Any, closer: str) -> tuple[Any, Any, PermitAcqui
     reserved = DispatchStep("RESERVED", _NOW + timedelta(seconds=90))
     client.put_item(TableName=_TABLE_NAME, Item=run_dispatch_item(plan, reserved))
     holder = PermitHolder(plan.tenant_id, plan.run_id, plan.dispatch_id)
-    return plan, plane, plane.acquire_unit_permit(
-        AcquireUnitPermit("prod", holder, _NOW, 90, _OWNER))
+    return (
+        plan,
+        plane,
+        plane.acquire_unit_permit(AcquireUnitPermit("prod", holder, _NOW, 90, _OWNER)),
+    )
 
 
 def test_dispatch_nativo_do_unit_passa_com_o_fence_fechado_pelo_owner(client: Any) -> None:
@@ -292,15 +334,21 @@ def test_dispatch_nativo_do_unit_passa_com_o_fence_fechado_pelo_owner(client: An
     fence = plane.observe_environment_gate("prod").fence
     assert (fence.state.value, fence.promotion_id) == ("CLOSED", _OWNER)
     claim = DispatchStartClaim(**start_claim(plan, acquired.permit.token, fence.version, _OWNER))
-    claimed = plane.claim_run_dispatch_start(ClaimRunDispatchStart(
-        tenant_id=plan.tenant_id, run_id=plan.run_id, dispatch_id=plan.dispatch_id, claim=claim,
-        now=_NOW, lease_seconds=90))
+    claimed = plane.claim_run_dispatch_start(
+        ClaimRunDispatchStart(
+            tenant_id=plan.tenant_id,
+            run_id=plan.run_id,
+            dispatch_id=plan.dispatch_id,
+            claim=claim,
+            now=_NOW,
+            lease_seconds=90,
+        )
+    )
     assert claimed is not None
     assert (claimed.state, claimed.start_claim) == (DispatchState.STARTING, claim)
 
 
-def test_fence_fechado_por_outra_promocao_recusa_o_permit_do_dispatch_nativo(
-        client: Any) -> None:
+def test_fence_fechado_por_outra_promocao_recusa_o_permit_do_dispatch_nativo(client: Any) -> None:
     _, plane, acquired = _under_closed_fence(client, "b" * 64)
     assert (acquired.status, acquired.permit) == (AcquisitionStatus.FENCE_CLOSED, None)
     assert plane.observe_environment_gate("prod").fence.promotion_id == "b" * 64

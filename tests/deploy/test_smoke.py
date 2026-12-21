@@ -38,11 +38,18 @@ def _no_sleep(_: float) -> None:
 
 def test_api_saudavel_responde_200_nas_duas_rotas() -> None:
     base = "https://api.cnesdata.com.br"
-    http = FakeHttp({f"{base}/health/ready": [(503, b""), (200, b"")],
-                     f"{base}/api/v1/system/health": [(200, b"{}")]})
+    http = FakeHttp(
+        {
+            f"{base}/health/ready": [(503, b""), (200, b"")],
+            f"{base}/api/v1/system/health": [(200, b"{}")],
+        }
+    )
     check_api(http, base, _no_sleep)
-    assert http.calls == [f"{base}/health/ready", f"{base}/health/ready",
-                          f"{base}/api/v1/system/health"]
+    assert http.calls == [
+        f"{base}/health/ready",
+        f"{base}/health/ready",
+        f"{base}/api/v1/system/health",
+    ]
 
 
 def test_api_que_nao_responde_200_falha_depois_das_tentativas() -> None:
@@ -67,8 +74,9 @@ def test_task_definitions_precisam_usar_a_imagem_do_ecr_por_digest() -> None:
         image = IMAGE if arn.endswith("cnes:3") else IMAGE.replace("2" * 64, "9" * 64)
         return {"taskDefinition": {"containerDefinitions": [{"image": image}]}}
 
-    check_task_images(lambda arn: {"taskDefinition": {"containerDefinitions": [
-        {"image": IMAGE}]}}, ARNS, IMAGE)
+    check_task_images(
+        lambda arn: {"taskDefinition": {"containerDefinitions": [{"image": IMAGE}]}}, ARNS, IMAGE
+    )
     with pytest.raises(SmokeError, match="recovery"):
         check_task_images(describe, ARNS, IMAGE)
     with pytest.raises(SmokeError, match="empty"):
@@ -108,8 +116,19 @@ def test_cli_release_confere_index_do_dist_tar(
     arns.write_text(json.dumps(ARNS))
     url = "https://d1.cloudfront.net/index.html"
     monkeypatch.setattr("deploy.smoke.http_get", FakeHttp({url: [(200, files["index.html"])]}))
-    monkeypatch.setattr("deploy.smoke.ecs_describe", lambda arn: {
-        "taskDefinition": {"containerDefinitions": [{"image": IMAGE}]}})
-    arguments = ["release", "--task-arns", str(arns), "--image", IMAGE,
-                 "--domain", "d1.cloudfront.net", "--dist-tar", str(dist)]
+    monkeypatch.setattr(
+        "deploy.smoke.ecs_describe",
+        lambda arn: {"taskDefinition": {"containerDefinitions": [{"image": IMAGE}]}},
+    )
+    arguments = [
+        "release",
+        "--task-arns",
+        str(arns),
+        "--image",
+        IMAGE,
+        "--domain",
+        "d1.cloudfront.net",
+        "--dist-tar",
+        str(dist),
+    ]
     assert main(arguments, _no_sleep) == 0

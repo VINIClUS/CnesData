@@ -1,4 +1,5 @@
 """ContextVar tenant isolation under concurrent access."""
+
 from __future__ import annotations
 
 import contextvars
@@ -15,10 +16,14 @@ if TYPE_CHECKING:
 
 
 @pytest.mark.race
-@given(tenants=st.lists(
-    st.text(alphabet="0123456789", min_size=6, max_size=6),
-    min_size=2, max_size=5, unique=True,
-))
+@given(
+    tenants=st.lists(
+        st.text(alphabet="0123456789", min_size=6, max_size=6),
+        min_size=2,
+        max_size=5,
+        unique=True,
+    )
+)
 def test_context_var_isolada_por_thread(tenants, executor):
     """Cada thread deve ver seu proprio tenant — nunca vazamento."""
     from cnes_domain.tenant import get_tenant_id, set_tenant_id

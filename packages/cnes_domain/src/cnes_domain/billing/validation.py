@@ -51,11 +51,7 @@ def require_utc(value: object, name: str) -> None:
     """Args: value: Instante; name: Campo validado.
     Raises: ValueError: Instante sem timezone UTC.
     """
-    if (
-        not isinstance(value, datetime)
-        or value.tzinfo is None
-        or value.utcoffset() != timedelta(0)
-    ):
+    if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() != timedelta(0):
         raise ValueError(f"reason=datetime_not_utc field={name}")
 
 
@@ -135,7 +131,8 @@ def require_not_before(later: datetime, earlier: datetime, reason: str) -> None:
 
 
 def freeze_attributes(
-    values: Mapping[str, str | int | bool | None], name: str,
+    values: Mapping[str, str | int | bool | None],
+    name: str,
 ) -> Mapping[str, str | int | bool | None]:
     """Args: values: Atributos escalares; name: Campo validado.
     Returns: Cópia imutável dos atributos.
@@ -170,7 +167,9 @@ def require_finite(value: object, name: str) -> None:
 
 
 def require_fields(
-    owner: object, check: Callable[[object, str], None], names: Iterable[str],
+    owner: object,
+    check: Callable[[object, str], None],
+    names: Iterable[str],
 ) -> None:
     """Args: owner: Objeto validado; check: Validador; names: Campos a validar.
     Raises: ValueError: Algum campo viola o validador.

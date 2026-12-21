@@ -81,9 +81,12 @@ def test_bpihst_nao_e_descartado_nem_preferido_sobre_bpi(sia: SiaHarness) -> Non
     result = sia.reconcile_all()
 
     reconciled = _frame(sia, result.reconciliation_manifest.object_key)
-    by_fonte = reconciled.filter(pl.col("cnes") == "2077485").group_by("fonte").agg(
-        pl.col("quantidade").sum()
-    ).sort("fonte")
+    by_fonte = (
+        reconciled.filter(pl.col("cnes") == "2077485")
+        .group_by("fonte")
+        .agg(pl.col("quantidade").sum())
+        .sort("fonte")
+    )
     assert by_fonte.rows() == [("SIA_APA", 2), ("SIA_BPI", 3), ("SIA_BPIHST", 5)]
     divergences = _frame(sia, result.divergence_manifest.object_key)
     candidates = divergences.filter(pl.col("tipo") == "candidato_duplicado_bpi_bpihst")
@@ -148,7 +151,8 @@ def test_bytes_reconciliados_sao_idempotentes(sia: SiaHarness) -> None:
 
 def test_exige_os_dez_manifests_normalizados(sia: SiaHarness) -> None:
     manifests = tuple(
-        item for item in sia.normalize_all()
+        item
+        for item in sia.normalize_all()
         if not item.object_key.endswith("quality_issues_dim_municipio.parquet")
     )
 

@@ -40,7 +40,9 @@ def test_whoami_rejeita_requisicao_sem_certificado(client: TestClient) -> None:
 
 def test_whoami_retorna_identidade_do_certificado(app: FastAPI, client: TestClient) -> None:
     app.dependency_overrides[require_agent_cert] = lambda: AgentCertIdentity(
-        tenant_id=TenantId("354130"), agent_id="agent-1", machine_id="a1b2c3d4",
+        tenant_id=TenantId("354130"),
+        agent_id="agent-1",
+        machine_id="a1b2c3d4",
     )
     resp = client.get("/api/v1/agents/whoami")
     assert resp.status_code == 200

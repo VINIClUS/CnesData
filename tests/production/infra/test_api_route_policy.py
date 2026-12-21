@@ -38,8 +38,11 @@ def _request(row: Row, resources: Node) -> tuple[str, str, Context]:
 
 
 def _data_rows() -> list[Row]:
-    return [row for row in _rows() if row[2] in {"table", "bucket", "object"}
-            or row[2].startswith("index/")]
+    return [
+        row
+        for row in _rows()
+        if row[2] in {"table", "bucket", "object"} or row[2].startswith("index/")
+    ]
 
 
 @pytest.fixture
@@ -50,20 +53,28 @@ def api_plan(processing_native: NativePlans) -> Node:
 def test_fixture_cobre_todas_as_rotas_de_agente_e_dashboard() -> None:
     routes = {row[0] for row in _rows()}
     assert {
-        "POST /provision/cert", "POST /provision/cert/rotate", "GET /api/v1/agents/whoami",
-        "GET /api/v1/edge/jobs/next", "POST /api/v1/edge/jobs/{job_id}/heartbeat",
-        "PUT /api/v1/edge/jobs/{job_id}/raw-object", "POST /api/v1/edge/raw-manifests",
-        "POST /api/v1/public/leads", "GET /api/v1/dashboard/memberships",
-        "GET /api/v1/dashboard/serving/{dataset}/{document}", "startup",
+        "POST /provision/cert",
+        "POST /provision/cert/rotate",
+        "GET /api/v1/agents/whoami",
+        "GET /api/v1/edge/jobs/next",
+        "POST /api/v1/edge/jobs/{job_id}/heartbeat",
+        "PUT /api/v1/edge/jobs/{job_id}/raw-object",
+        "POST /api/v1/edge/raw-manifests",
+        "POST /api/v1/public/leads",
+        "GET /api/v1/dashboard/memberships",
+        "GET /api/v1/dashboard/serving/{dataset}/{document}",
+        "startup",
     } <= routes
     assert {row[2] for row in _rows()} - {"table", "bucket", "object", "state_machine", "-"} == {
-        "index/gsi1", "index/gsi3",
+        "index/gsi1",
+        "index/gsi3",
     }
 
 
 @pytest.mark.parametrize("row", _data_rows(), ids=lambda row: " ".join(row))
 def test_chamada_de_dados_da_rota_e_permitida_pela_policy_da_api(
-    api_plan: Node, row: Row,
+    api_plan: Node,
+    row: Row,
 ) -> None:
     action, arn, context = _request(row, _runtime_resources(api_plan))
 
@@ -87,30 +98,37 @@ def test_toda_statement_de_dados_da_api_serve_alguma_rota(api_plan: Node) -> Non
     resources = _runtime_resources(api_plan)
     requests = [_request(row, resources) for row in _data_rows()]
     unused = [
-        statement for statement in _statements(api_plan)
+        statement
+        for statement in _statements(api_plan)
         if not any(allowed([statement], *request) for request in requests)
     ]
 
     assert unused == []
 
 
-@pytest.mark.parametrize(("action", "resource", "key"), [
-    ("dynamodb:PutItem", "table", "ENV#prod#FENCE"),
-    ("dynamodb:UpdateItem", "table", "ENV#prod#ATTEMPTS"),
-    ("dynamodb:UpdateItem", "table", "TENANT#{hex}"),
-    ("dynamodb:DeleteItem", "table", "TENANT#{hex}#AGENT#{hex}"),
-    ("dynamodb:Query", "table", "TENANT#{hex}"),
-    ("dynamodb:Query", "index/gsi4", "RUN_RECOVERABLE"),
-    ("dynamodb:Query", "index/gsi6", "OUTBOX#PENDING"),
-    ("dynamodb:GetItem", "table", "PUBLIC_LEADS"),
-    ("dynamodb:Scan", "table", "TENANT#{hex}"),
-    ("s3:PutObject", "object", "serving/{key}"),
-    ("s3:PutObject", "object", "reconciliation/{key}"),
-    ("s3:GetObject", "object", "normalized/{key}"),
-    ("s3:ListBucket", "bucket", "tmp/{key}"),
-])
+@pytest.mark.parametrize(
+    ("action", "resource", "key"),
+    [
+        ("dynamodb:PutItem", "table", "ENV#prod#FENCE"),
+        ("dynamodb:UpdateItem", "table", "ENV#prod#ATTEMPTS"),
+        ("dynamodb:UpdateItem", "table", "TENANT#{hex}"),
+        ("dynamodb:DeleteItem", "table", "TENANT#{hex}#AGENT#{hex}"),
+        ("dynamodb:Query", "table", "TENANT#{hex}"),
+        ("dynamodb:Query", "index/gsi4", "RUN_RECOVERABLE"),
+        ("dynamodb:Query", "index/gsi6", "OUTBOX#PENDING"),
+        ("dynamodb:GetItem", "table", "PUBLIC_LEADS"),
+        ("dynamodb:Scan", "table", "TENANT#{hex}"),
+        ("s3:PutObject", "object", "serving/{key}"),
+        ("s3:PutObject", "object", "reconciliation/{key}"),
+        ("s3:GetObject", "object", "normalized/{key}"),
+        ("s3:ListBucket", "bucket", "tmp/{key}"),
+    ],
+)
 def test_policy_da_api_nega_o_que_nenhuma_rota_usa(
-    api_plan: Node, action: str, resource: str, key: str,
+    api_plan: Node,
+    action: str,
+    resource: str,
+    key: str,
 ) -> None:
     request = _request(["-", action, resource, key], _runtime_resources(api_plan))
 

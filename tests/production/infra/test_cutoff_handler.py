@@ -140,17 +140,37 @@ def test_handler_tem_cobertura_total_de_branch(tmp_path: Path) -> None:
     for key in [name for name in environment if name.startswith("PYTEST_")]:
         del environment[key]
     run = [
-        sys.executable, "-P", "-m", "coverage", "run", "--branch", f"--data-file={data_file}",
-        f"--include={HANDLER}", "--rcfile=/dev/null", "-m", "pytest", "-q", "-p",
-        "no:cacheprovider", str(Path(__file__).resolve()),
+        sys.executable,
+        "-P",
+        "-m",
+        "coverage",
+        "run",
+        "--branch",
+        f"--data-file={data_file}",
+        f"--include={HANDLER}",
+        "--rcfile=/dev/null",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        str(Path(__file__).resolve()),
     ]
     executed = subprocess.run(  # noqa: S603
         run, check=False, capture_output=True, cwd=tmp_path, env=environment, text=True
     )
     assert executed.returncode == 0, f"child_failed stdout={executed.stdout!r}"
     report = [
-        sys.executable, "-P", "-m", "coverage", "report", f"--data-file={data_file}",
-        "--rcfile=/dev/null", "--fail-under=100", "--show-missing", f"--include={HANDLER}",
+        sys.executable,
+        "-P",
+        "-m",
+        "coverage",
+        "report",
+        f"--data-file={data_file}",
+        "--rcfile=/dev/null",
+        "--fail-under=100",
+        "--show-missing",
+        f"--include={HANDLER}",
     ]
     reported = subprocess.run(  # noqa: S603
         report, check=False, capture_output=True, cwd=tmp_path, env=environment, text=True

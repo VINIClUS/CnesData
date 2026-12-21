@@ -78,8 +78,12 @@ class SihdLocalAdapter:
             {k: v for k, v in _MAP_AIH_RAW.items() if k in df.columns},
         )
         df = df.with_columns(
-            pl.col("CNES").cast(pl.Utf8).str.strip_chars().str.pad_start(
-                7, "0",
+            pl.col("CNES")
+            .cast(pl.Utf8)
+            .str.strip_chars()
+            .str.pad_start(
+                7,
+                "0",
             ),
             pl.col("NUM_AIH").cast(pl.Utf8).str.strip_chars(),
             pl.col("PACIENTE_CNS").cast(pl.Utf8).str.strip_chars(),

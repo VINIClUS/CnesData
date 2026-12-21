@@ -55,7 +55,9 @@ def _applies(statement: Statement, action: str, resource: str, context: Context)
 
 
 def allowed(
-    statements: Sequence[Statement], action: str, resource: str,
+    statements: Sequence[Statement],
+    action: str,
+    resource: str,
     context: Context | None = None,
 ) -> bool:
     """Args: Statements, ação, ARN do recurso e chaves de condição do pedido (listas em

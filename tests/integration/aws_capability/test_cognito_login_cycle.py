@@ -25,11 +25,16 @@ SCENARIOS = {
     "pior_caso": {"ready_after": 34, "human_seconds": 592.0, "silent_seconds": 2.0},
     "dns_tardio": {"ready_after": 3, "human_seconds": 45.0, "dns_delay": 150.0},
     "dns_com_perda": {
-        "ready_after": 3, "human_seconds": 45.0, "dns_delay": {"192.0.2.4": 60.0},
+        "ready_after": 3,
+        "human_seconds": 45.0,
+        "dns_delay": {"192.0.2.4": 60.0},
         "dns_drop_every": 2,
     },
     "pior_caso_dns": {
-        "ready_after": 1, "human_seconds": 592.0, "silent_seconds": 2.0, "dns_delay": 200.0,
+        "ready_after": 1,
+        "human_seconds": 592.0,
+        "silent_seconds": 2.0,
+        "dns_delay": 200.0,
         "dns_drop_every": 2,
     },
 }
@@ -75,7 +80,10 @@ def test_run_completo_remove_tudo_dentro_do_orcamento_e_da_janela(
     assert work_seconds(lab) * 1.2 <= PROFILE.window
     assert cleanup_seconds(lab) * 1.2 <= limits.cleanup_seconds
     assert outcome.evidence["final_counts_all_cap"] == {
-        "cognito": 0, "dynamodb": 0, "s3": 0, "iam": 0,
+        "cognito": 0,
+        "dynamodb": 0,
+        "s3": 0,
+        "iam": 0,
     }
     assert not handoff_path(lab.spec).exists()
 

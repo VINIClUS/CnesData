@@ -35,7 +35,10 @@ def ports(control: object, store: object) -> "tuple[ControlPlanePort, ObjectStor
 
 def membership(**updates: Any) -> Membership:
     values: dict[str, Any] = {
-        "tenant_id": TENANT, "user_id": USER, "role": "viewer", "created_at": NOW,
+        "tenant_id": TENANT,
+        "user_id": USER,
+        "role": "viewer",
+        "created_at": NOW,
     }
     return Membership(**(values | updates))
 
@@ -464,12 +467,14 @@ def test_authorize_carrega_manifesto_e_concede_so_serving() -> None:
     store = ObjectStore()
     zzz_key = f"serving/{TENANT}/{RUN_ID}/zzz.json"
     aaa_key = f"serving/{TENANT}/{RUN_ID}/aaa.json"
-    manifest = run_manifest((
-        output("normalized", "cnes"),
-        output("reconciliation", "reconciled"),
-        output("serving", "zzz"),
-        output("serving", "aaa"),
-    ))
+    manifest = run_manifest(
+        (
+            output("normalized", "cnes"),
+            output("reconciliation", "reconciled"),
+            output("serving", "zzz"),
+            output("serving", "aaa"),
+        )
+    )
     store_manifest(store, manifest)
     store.objects[zzz_key] = b'{"a": 1}'
     store.objects[aaa_key] = b'{"b": 2}'

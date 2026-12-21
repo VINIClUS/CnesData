@@ -302,13 +302,18 @@ def test_snapshot_vencido_nega(enforce_env: Env) -> None:
     assert_nothing_written(enforce_env)
 
 
-@pytest.mark.parametrize(("changes", "reason"), [
-    ({"subscription_status": SubscriptionStatus.ADMIN_REVOKED}, "admin_revoked"),
-    ({"subscription_status": SubscriptionStatus.CANCELED}, "status_canceled"),
-    ({"quotas": make_limits(max_tenants=0)}, "quota_not_granted"),
-])
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        ({"subscription_status": SubscriptionStatus.ADMIN_REVOKED}, "admin_revoked"),
+        ({"subscription_status": SubscriptionStatus.CANCELED}, "status_canceled"),
+        ({"quotas": make_limits(max_tenants=0)}, "quota_not_granted"),
+    ],
+)
 def test_snapshot_que_perde_direito_apos_a_reserva_nega(
-    enforce_env: Env, changes: dict[str, Any], reason: str,
+    enforce_env: Env,
+    changes: dict[str, Any],
+    reason: str,
 ) -> None:
     reservation_id = enforce_env.reserve()
     current = make_quota_snapshot()

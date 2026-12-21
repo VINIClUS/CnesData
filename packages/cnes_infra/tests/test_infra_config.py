@@ -7,47 +7,51 @@ import pytest
 
 
 class TestExigir:
-
     def test_variavel_presente_retorna_valor(self, monkeypatch):
         from cnes_infra.config import _exigir
+
         monkeypatch.setenv("_TEST_VAR_INFRA", "valor_teste")
         assert _exigir("_TEST_VAR_INFRA") == "valor_teste"
 
     def test_variavel_ausente_levanta_os_error(self, monkeypatch):
         from cnes_infra.config import _exigir
+
         monkeypatch.delenv("_TEST_VAR_INFRA", raising=False)
         with pytest.raises(OSError, match="_TEST_VAR_INFRA"):
             _exigir("_TEST_VAR_INFRA")
 
 
 class TestExigirInteiro:
-
     def test_valor_inteiro_valido(self, monkeypatch):
         from cnes_infra.config import _exigir_inteiro
+
         monkeypatch.setenv("_TEST_INT_INFRA", "42")
         assert _exigir_inteiro("_TEST_INT_INFRA", 0) == 42
 
     def test_valor_padrao_quando_ausente(self, monkeypatch):
         from cnes_infra.config import _exigir_inteiro
+
         monkeypatch.delenv("_TEST_INT_INFRA", raising=False)
         assert _exigir_inteiro("_TEST_INT_INFRA", 99) == 99
 
     def test_valor_nao_inteiro_levanta_os_error(self, monkeypatch):
         from cnes_infra.config import _exigir_inteiro
+
         monkeypatch.setenv("_TEST_INT_INFRA", "nao_inteiro")
         with pytest.raises(OSError, match="tipo_esperado=int"):
             _exigir_inteiro("_TEST_INT_INFRA", 0)
 
 
 class TestLazyAttrs:
-
     def test_atributo_inexistente_levanta_attribute_error(self):
         import cnes_infra.config as cfg
+
         with pytest.raises(AttributeError, match="nao_existe"):
             _ = cfg.nao_existe
 
     def test_db_path_levanta_os_error_sem_env(self, monkeypatch):
         import cnes_infra.config as cfg
+
         cfg._firebird_db_path.cache_clear()
         monkeypatch.delenv("DB_PATH", raising=False)
         with pytest.raises(OSError):
@@ -55,6 +59,7 @@ class TestLazyAttrs:
 
     def test_db_password_levanta_os_error_sem_env(self, monkeypatch):
         import cnes_infra.config as cfg
+
         cfg._firebird_db_password.cache_clear()
         monkeypatch.delenv("DB_PASSWORD", raising=False)
         with pytest.raises(OSError):
@@ -62,6 +67,7 @@ class TestLazyAttrs:
 
     def test_firebird_dll_levanta_os_error_sem_env(self, monkeypatch):
         import cnes_infra.config as cfg
+
         cfg._firebird_dll.cache_clear()
         monkeypatch.delenv("FIREBIRD_DLL", raising=False)
         with pytest.raises(OSError):
@@ -75,6 +81,7 @@ def reload_config(monkeypatch):
     yield
     monkeypatch.undo()
     from cnes_infra import config
+
     importlib.reload(config)
 
 
@@ -91,16 +98,19 @@ class TestSemPostgresNoBoot:
             monkeypatch.setenv("PROFILE", perfil)
         monkeypatch.delenv("DB_URL", raising=False)
         from cnes_infra import config
+
         importlib.reload(config)
         assert not hasattr(config, "DB_URL")
 
     def test_s3_bucket_sem_default_legado(self, monkeypatch, reload_config):
         monkeypatch.delenv("S3_BUCKET", raising=False)
         from cnes_infra import config
+
         importlib.reload(config)
         assert config.S3_BUCKET == ""
 
     def test_gcp_project_id_nao_e_mais_exposto(self):
         import cnes_infra.config as cfg
+
         with pytest.raises(AttributeError, match="GCP_PROJECT_ID"):
             _ = cfg.GCP_PROJECT_ID

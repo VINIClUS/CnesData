@@ -1,4 +1,5 @@
 """Negação cross-tenant do serving AWS composto: membership antes de qualquer assinatura."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
@@ -39,7 +40,8 @@ def _get_overview(client: TestClient, user_id: str, tenant_id: TenantId) -> http
 
 
 def test_tenant_b_nao_le_pointer_ou_serving_do_tenant_a(
-    aws_runtime: AwsTestRuntime, serving_client: TestClient,
+    aws_runtime: AwsTestRuntime,
+    serving_client: TestClient,
 ) -> None:
     seed_membership(aws_runtime, TenantId("tenant-a"), "user-a")
     seed_membership(aws_runtime, TenantId("tenant-b"), "user-b")
@@ -61,7 +63,8 @@ def test_tenant_b_nao_le_pointer_ou_serving_do_tenant_a(
 
 
 def test_url_do_envelope_entrega_o_documento_sem_cache(
-    aws_runtime: AwsTestRuntime, serving_client: TestClient,
+    aws_runtime: AwsTestRuntime,
+    serving_client: TestClient,
 ) -> None:
     seed_membership(aws_runtime, TenantId("tenant-a"), "user-a")
     publish_version(aws_runtime, "run-a", tenant_id=TenantId("tenant-a"))

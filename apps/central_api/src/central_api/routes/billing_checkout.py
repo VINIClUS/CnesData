@@ -34,7 +34,9 @@ def reservation_expiry(now: datetime, ttl: timedelta) -> datetime:
 
 def _release_quietly(catalog: BillingCatalogPort, reservation: PendingCheckout) -> None:
     command = ReleasePendingCheckoutCommand(
-        reservation.billing_account_id, reservation.request_key, reservation.reserved_at,
+        reservation.billing_account_id,
+        reservation.request_key,
+        reservation.reserved_at,
     )
     try:
         catalog.release_pending_checkout(command)
@@ -44,7 +46,10 @@ def _release_quietly(catalog: BillingCatalogPort, reservation: PendingCheckout) 
 
 @contextmanager
 def pending_checkout(
-    catalog: BillingCatalogPort, account_id: str, request_key: str, expires_at: datetime,
+    catalog: BillingCatalogPort,
+    account_id: str,
+    request_key: str,
+    expires_at: datetime,
 ) -> Generator[PendingCheckout]:
     """Reserva o checkout da conta; libera só a reserva criada aqui, antes da sessão."""
     command = ReservePendingCheckoutCommand(account_id, request_key, expires_at)

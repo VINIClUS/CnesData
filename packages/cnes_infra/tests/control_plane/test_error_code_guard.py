@@ -108,10 +108,12 @@ def test_guarda_detecta_literal_em_construtores_importados(source: str) -> None:
         ("control_plane/__init__.py", 'from .errors import Conflict as C\nC("new_code")'),
         ("control_plane/check.py", 'from . import errors as e\ne.LeaseLost("new_code")'),
         ("control_plane/check.py", 'from .. import NotFound\nNotFound("new_code")'),
-        ("ports/check.py", "from ..control_plane.errors import InvalidTransition\n"
-         'InvalidTransition(code="new_code")'),
-        ("ports/check.py", "from ..control_plane import errors as e\n"
-         'e.FenceRejected("new_code")'),
+        (
+            "ports/check.py",
+            "from ..control_plane.errors import InvalidTransition\n"
+            'InvalidTransition(code="new_code")',
+        ),
+        ("ports/check.py", 'from ..control_plane import errors as e\ne.FenceRejected("new_code")'),
     ],
 )
 def test_guarda_detecta_importacoes_relativas_no_contexto_do_pacote(module, source) -> None:

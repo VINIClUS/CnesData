@@ -65,7 +65,9 @@ def client(control: ControlPlane, resolver: Resolver, gate: Gate) -> TestClient:
     app = FastAPI()
     app.include_router(router)
     identity = EdgeIdentity(
-        tenant_id=TenantId("354130"), agent_id="agent-1", certificate_fingerprint=FINGERPRINT,
+        tenant_id=TenantId("354130"),
+        agent_id="agent-1",
+        certificate_fingerprint=FINGERPRINT,
     )
     gates = ApiBillingGates(
         BillingMode.STRIPE,
@@ -176,7 +178,9 @@ def test_agente_revogado_continua_403_pelo_codigo() -> None:
 
 def test_idempotencia_conflitante_409() -> None:
     response = client(
-        ControlPlane(None), Resolver(), Gate(IdempotencyConflict("key=x")),
+        ControlPlane(None),
+        Resolver(),
+        Gate(IdempotencyConflict("key=x")),
     ).get("/api/v1/edge/jobs/next")
 
     assert response.status_code == 409
@@ -185,7 +189,9 @@ def test_idempotencia_conflitante_409() -> None:
 
 def test_erro_de_billing_generico_503() -> None:
     response = client(
-        ControlPlane(None), Resolver(), Gate(PublishDenied("reason=x")),
+        ControlPlane(None),
+        Resolver(),
+        Gate(PublishDenied("reason=x")),
     ).get("/api/v1/edge/jobs/next")
 
     assert response.status_code == 503

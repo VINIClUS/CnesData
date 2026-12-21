@@ -1,4 +1,5 @@
 """Regressões determinísticas da conclusão síncrona antes do bind do dispatch."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
@@ -78,7 +79,8 @@ class _Race:
 
     def coordinator(self) -> PipelineCoordinator:
         return PipelineCoordinator(
-            _dependencies(self.adapter, self.executor, self.store, self.clock), _execution(),
+            _dependencies(self.adapter, self.executor, self.store, self.clock),
+            _execution(),
         )
 
     def prepare_last_wave(self, missing: tuple[str, ...] = ()) -> None:
@@ -90,18 +92,29 @@ class _Race:
 
     def worker(self, *, fail: bool = False, notify: bool = True) -> UnitWorker:
         after_persist = (
-            lambda unit: self.coordinator().resume(unit.tenant_id, unit.run_id, settle=False)
-        ) if notify else lambda unit: None
-        return UnitWorker(UnitWorkerDependencies(
-            control_plane=self.adapter, store=self.store,
-            processor=_fails_always if fail else _processor, clock=self.clock.now,
-        ), UnitWorkerPolicy(max_attempts=1, after_persist=after_persist))
+            (lambda unit: self.coordinator().resume(unit.tenant_id, unit.run_id, settle=False))
+            if notify
+            else lambda unit: None
+        )
+        return UnitWorker(
+            UnitWorkerDependencies(
+                control_plane=self.adapter,
+                store=self.store,
+                processor=_fails_always if fail else _processor,
+                clock=self.clock.now,
+            ),
+            UnitWorkerPolicy(max_attempts=1, after_persist=after_persist),
+        )
 
     def claim(self, request: StartRunExecution, unit_id: str) -> ClaimRunUnit:
         return ClaimRunUnit(
-            tenant_id=_TENANT, run_id=_RUN_ID, unit_id=unit_id,
-            dispatch_id=request.dispatch_id, owner="synchronous-worker",
-            now=self.clock.now(), lease_seconds=300,
+            tenant_id=_TENANT,
+            run_id=_RUN_ID,
+            unit_id=unit_id,
+            dispatch_id=request.dispatch_id,
+            owner="synchronous-worker",
+            now=self.clock.now(),
+            lease_seconds=300,
         )
 
     def inside_start(self, action: Callable[[StartRunExecution], None]) -> None:
@@ -126,12 +139,17 @@ def race(adapter, executor, store, clock) -> _Race:
     return _Race(adapter, executor, store, clock)
 
 
-@pytest.mark.parametrize(("missing", "terminal"), [
-    ((), RunState.PUBLISHED),
-    ((_OPTIONAL,), RunState.PUBLISHED_DEGRADED),
-])
+@pytest.mark.parametrize(
+    ("missing", "terminal"),
+    [
+        ((), RunState.PUBLISHED),
+        ((_OPTIONAL,), RunState.PUBLISHED_DEGRADED),
+    ],
+)
 def test_publicacao_dentro_do_start_preserva_resultado_sem_compensar(
-    race: _Race, missing: tuple[str, ...], terminal: RunState,
+    race: _Race,
+    missing: tuple[str, ...],
+    terminal: RunState,
 ) -> None:
     race.prepare_last_wave(missing)
 
@@ -221,7 +239,8 @@ def test_onda_completa_falha_aceita_bind_tardio_com_ondas_futuras_pendentes(
 
 
 def test_bind_tardio_liquida_admissao_apos_executor_concluido(
-    race: _Race, gate: DynamoDBControlPlane,
+    race: _Race,
+    gate: DynamoDBControlPlane,
 ) -> None:
     race.prepare_last_wave()
 
@@ -252,16 +271,22 @@ def test_bind_tardio_liquida_admissao_apos_executor_concluido(
 
 
 @pytest.mark.parametrize(
-    "complete_before_bind", [True, False],
+    "complete_before_bind",
+    [True, False],
     ids=["conclusao-antes-do-bind", "conclusao-apos-o-bind"],
 )
 def test_callback_falho_apos_conclusao_liquida_a_mesma_admissao(
-    race: _Race, gate: DynamoDBControlPlane, complete_before_bind: bool,
+    race: _Race,
+    gate: DynamoDBControlPlane,
+    complete_before_bind: bool,
 ) -> None:
     race.prepare_last_wave()
 
     def started(
-        _run: Run, request: StartRunExecution, execution_ref: str, _permit: ExecutionPermit,
+        _run: Run,
+        request: StartRunExecution,
+        execution_ref: str,
+        _permit: ExecutionPermit,
     ) -> None:
         if not complete_before_bind:
             for unit_id in request.unit_ids:
@@ -278,6 +303,7 @@ def test_callback_falho_apos_conclusao_liquida_a_mesma_admissao(
     )
 
     if complete_before_bind:
+
         def complete(request: StartRunExecution) -> None:
             for unit_id in request.unit_ids:
                 race.worker().execute(race.claim(request, unit_id))
@@ -333,7 +359,8 @@ def test_run_falho_com_onda_parcial_nao_e_aceito_como_conclusao(race: _Race) -> 
 
 @pytest.mark.parametrize("claim", [False, True], ids=["pendente", "leased"])
 def test_run_terminal_com_unidade_incompativel_nao_suprime_conflito(
-    race: _Race, claim: bool,
+    race: _Race,
+    claim: bool,
 ) -> None:
     race.prepare_last_wave()
 
@@ -358,14 +385,25 @@ def test_conclusao_por_outro_dispatch_nao_e_atribuida_ao_start_antigo(race: _Rac
     replacements: list[str] = []
 
     def replaced(request: StartRunExecution) -> None:
-        race.adapter.finish_run_dispatch(FinishRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, dispatch_id=request.dispatch_id,
-            outcome=DispatchOutcome.FAILED, finished_at=race.clock.now(),
-        ))
-        replacement = race.adapter.reserve_run_dispatch(ReserveRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, wave_id=request.wave_id,
-            unit_ids=request.unit_ids, now=race.clock.now(), lease_seconds=300,
-        ))
+        race.adapter.finish_run_dispatch(
+            FinishRunDispatch(
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                dispatch_id=request.dispatch_id,
+                outcome=DispatchOutcome.FAILED,
+                finished_at=race.clock.now(),
+            )
+        )
+        replacement = race.adapter.reserve_run_dispatch(
+            ReserveRunDispatch(
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                wave_id=request.wave_id,
+                unit_ids=request.unit_ids,
+                now=race.clock.now(),
+                lease_seconds=300,
+            )
+        )
         replacements.append(replacement.dispatch_id)
         newer = request.model_copy(update={"dispatch_id": replacement.dispatch_id})
         for unit_id in newer.unit_ids:
@@ -394,21 +432,38 @@ def test_ack_antigo_compensa_execucao_quando_nova_geracao_ja_iniciou(race: _Race
 
     def replaced_and_started(request: StartRunExecution) -> None:
         stale = _stored_dispatch(race.adapter)
-        race.adapter.finish_run_dispatch(FinishRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, dispatch_id=stale.dispatch_id,
-            outcome=DispatchOutcome.FAILED, finished_at=race.clock.now(),
-        ))
-        replacement = race.adapter.reserve_run_dispatch(ReserveRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, wave_id=request.wave_id,
-            unit_ids=request.unit_ids, now=race.clock.now(), lease_seconds=300,
-        ))
+        race.adapter.finish_run_dispatch(
+            FinishRunDispatch(
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                dispatch_id=stale.dispatch_id,
+                outcome=DispatchOutcome.FAILED,
+                finished_at=race.clock.now(),
+            )
+        )
+        replacement = race.adapter.reserve_run_dispatch(
+            ReserveRunDispatch(
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                wave_id=request.wave_id,
+                unit_ids=request.unit_ids,
+                now=race.clock.now(),
+                lease_seconds=300,
+            )
+        )
         newer.append(replacement.dispatch_id)
         replacement_request = request.model_copy(update={"dispatch_id": replacement.dispatch_id})
         execution_ref = start_real(replacement_request)
-        race.adapter.bind_run_dispatch(BindRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, dispatch_id=replacement.dispatch_id,
-            execution_ref=execution_ref, now=race.clock.now(), lease_seconds=300,
-        ))
+        race.adapter.bind_run_dispatch(
+            BindRunDispatch(
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                dispatch_id=replacement.dispatch_id,
+                execution_ref=execution_ref,
+                now=race.clock.now(),
+                lease_seconds=300,
+            )
+        )
 
     race.inside_start(replaced_and_started)
 
@@ -419,7 +474,9 @@ def test_ack_antigo_compensa_execucao_quando_nova_geracao_ja_iniciou(race: _Race
     assert newer != [old.dispatch_id]
     assert race.executor.canceled == [
         CancelRunExecution(
-            tenant_id=_TENANT, run_id=_RUN_ID, execution_ref=f"exec-{old.dispatch_id}",
+            tenant_id=_TENANT,
+            run_id=_RUN_ID,
+            execution_ref=f"exec-{old.dispatch_id}",
         ),
     ]
     assert _stored_dispatch(race.adapter).dispatch_id == newer[0]

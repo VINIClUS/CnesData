@@ -66,8 +66,20 @@ def make_plan():
 
 def make_snapshot(status=SubscriptionStatus.PAST_DUE):
     return EntitlementSnapshot(
-        "ba_01", "sub_1", status, False, "plan-1", frozenset({"b", "a"}), QUOTAS,
-        NOW, NOW, NOW, NOW, 3, NOW, "evt_1",
+        "ba_01",
+        "sub_1",
+        status,
+        False,
+        "plan-1",
+        frozenset({"b", "a"}),
+        QUOTAS,
+        NOW,
+        NOW,
+        NOW,
+        NOW,
+        3,
+        NOW,
+        "evt_1",
     )
 
 
@@ -77,7 +89,11 @@ def make_membership(tenant=TenantId("tenant-a"), user="user-2", role="gestor"):
 
 def echo_reservation(command, replayed=False):
     return PendingCheckout(
-        command.billing_account_id, command.request_key, NOW, command.expires_at, replayed,
+        command.billing_account_id,
+        command.request_key,
+        NOW,
+        command.expires_at,
+        replayed,
     )
 
 
@@ -118,7 +134,7 @@ class Env:
             get_stripe_gateway: lambda: self.gateway,
             get_entitlement_projection: lambda: self.projection,
             get_billing_audit: lambda: self.audit,
-            get_billing_clock: lambda: (lambda: NOW),
+            get_billing_clock: lambda: lambda: NOW,
             get_control_plane: lambda: self.control_plane,
         }
         app.dependency_overrides.update(overrides)
@@ -127,8 +143,10 @@ class Env:
 
 def checkout_body(**extra):
     return {
-        "billing_account_id": "ba_01", "plan_version_id": "plan-1",
-        "idempotency_key": CLIENT_KEY, **extra,
+        "billing_account_id": "ba_01",
+        "plan_version_id": "plan-1",
+        "idempotency_key": CLIENT_KEY,
+        **extra,
     }
 
 

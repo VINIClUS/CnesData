@@ -256,8 +256,15 @@ class DynamoDBPublication(DynamoDBHost):
             return None
         event = decode_model(item, OutboxEvent)
         canonical = self._outbox_item(event)
-        fields = ("pk", "sk") if event.delivered_at is not None else (
-            "pk", "sk", "gsi6pk", "gsi6sk",
+        fields = (
+            ("pk", "sk")
+            if event.delivered_at is not None
+            else (
+                "pk",
+                "sk",
+                "gsi6pk",
+                "gsi6sk",
+            )
         )
         return event if all(item.get(name) == canonical[name] for name in fields) else None
 
@@ -306,7 +313,9 @@ class DynamoDBPublication(DynamoDBHost):
         return OutboxPage(tuple(events.values()), expected, next_outbox_cursor(expected, position))
 
     def advance_outbox_cursor(
-        self, expected: OutboxCursor | None, next_cursor: OutboxCursor | None,
+        self,
+        expected: OutboxCursor | None,
+        next_cursor: OutboxCursor | None,
     ) -> bool:
         """Args: Token esperado e próxima geração ou volta ao início.
         Returns: True para avanço; False para perda do CAS.
@@ -331,12 +340,14 @@ class DynamoDBPublication(DynamoDBHost):
         encoded = self._outbox_item(updated)
         try:
             self._client.update_item(
-                TableName=self._table_name, Key=item_key(*outbox_key(event_id)),
+                TableName=self._table_name,
+                Key=item_key(*outbox_key(event_id)),
                 UpdateExpression="SET payload = :next REMOVE gsi6pk, gsi6sk",
                 ConditionExpression="#entity = :entity AND payload = :expected",
                 ExpressionAttributeNames={"#entity": "entity"},
                 ExpressionAttributeValues={
-                    ":entity": {"S": "OUTBOXEVENT"}, ":expected": item["payload"],
+                    ":entity": {"S": "OUTBOXEVENT"},
+                    ":expected": item["payload"],
                     ":next": encoded["payload"],
                 },
             )

@@ -44,28 +44,67 @@ FREE_PLAN_EVIDENCE = re.compile(
     r"https://github\.com/VINIClUS/CnesData/issues/476#issuecomment-[0-9]+"
 )
 PROD_MAIN = REPO_ROOT / "infra" / "opentofu" / "env" / "prod" / "main.tf"
-AMENDMENT = (
-    REPO_ROOT / "docs/superpowers/specs/2026-11-01-athena-observability-cost-amendment.md"
+AMENDMENT = REPO_ROOT / "docs/superpowers/specs/2026-11-01-athena-observability-cost-amendment.md"
+PRODUCT_IDS = frozenset(
+    {
+        "fargate_vcpu_hours",
+        "fargate_memory_gb_hours",
+        "public_ipv4_hours",
+        "cloudwatch_alarm_metrics",
+        "cloudwatch_custom_metrics",
+        "cloudwatch_logs_ingestion",
+        "cloudwatch_logs_storage",
+        "lambda_requests",
+        "lambda_compute",
+        "sns_requests",
+        "ecr_storage",
+        "step_functions_transitions",
+        "dynamodb_read_units",
+        "dynamodb_write_units",
+        "dynamodb_pitr_storage",
+        "dynamodb_storage",
+        "s3_web_storage",
+        "s3_data_storage",
+        "s3_audit_storage",
+        "s3_athena_results_storage",
+        "s3_requests",
+        "athena_scanned",
+        "cognito_essentials_mau",
+        "cognito_allowance",
+        "cloudfront_free_plan",
+        "waf_dedicated",
+        "data_transfer_out",
+        "secrets_manager",
+        "github_actions",
+    }
 )
-PRODUCT_IDS = frozenset({
-    "fargate_vcpu_hours", "fargate_memory_gb_hours", "public_ipv4_hours",
-    "cloudwatch_alarm_metrics", "cloudwatch_custom_metrics", "cloudwatch_logs_ingestion",
-    "cloudwatch_logs_storage", "lambda_requests", "lambda_compute", "sns_requests",
-    "ecr_storage", "step_functions_transitions", "dynamodb_read_units", "dynamodb_write_units",
-    "dynamodb_pitr_storage", "dynamodb_storage", "s3_web_storage", "s3_data_storage",
-    "s3_audit_storage", "s3_athena_results_storage", "s3_requests", "athena_scanned",
-    "cognito_essentials_mau", "cognito_allowance", "cloudfront_free_plan", "waf_dedicated",
-    "data_transfer_out", "secrets_manager", "github_actions",
-})
-CAP_IDS = frozenset({
-    "fargate_vcpu_hours", "fargate_memory_gb_hours", "public_ipv4_hours",
-    "cloudwatch_alarm_metrics", "cloudwatch_custom_metrics", "athena_scanned",
-    "cognito_essentials_mau", "ecr_storage", "s3_web_storage", "secrets_manager",
-    "cloudfront_free_plan", "waf_dedicated", "kms_envelope", "kms_signing",
-})
-SHARED_IDS = frozenset({
-    "kms_envelope", "kms_signing", "state_backend", "budget_actions", "other_projects_spend",
-})
+CAP_IDS = frozenset(
+    {
+        "fargate_vcpu_hours",
+        "fargate_memory_gb_hours",
+        "public_ipv4_hours",
+        "cloudwatch_alarm_metrics",
+        "cloudwatch_custom_metrics",
+        "athena_scanned",
+        "cognito_essentials_mau",
+        "ecr_storage",
+        "s3_web_storage",
+        "secrets_manager",
+        "cloudfront_free_plan",
+        "waf_dedicated",
+        "kms_envelope",
+        "kms_signing",
+    }
+)
+SHARED_IDS = frozenset(
+    {
+        "kms_envelope",
+        "kms_signing",
+        "state_backend",
+        "budget_actions",
+        "other_projects_spend",
+    }
+)
 STANDARD_RUNNERS = frozenset({"ubuntu-latest", "ubuntu-24.04", "windows-latest"})
 UNVERIFIED_IDS = frozenset({"cognito_allowance"})
 KMS_PRICE_LIST = (
@@ -82,22 +121,22 @@ OTHER_SPEND_MEASUREMENT = {
 }
 UNMEASURED_SPEND = {
     "sem_medicao": (lambda line: line.pop("measurement", None), "oneOf=0"),
-    "sem_mes": (
-        lambda line: line.get("measurement", {}).pop("month", None), "required=month"
-    ),
+    "sem_mes": (lambda line: line.get("measurement", {}).pop("month", None), "required=month"),
     "sem_data_da_medicao": (
         lambda line: line.get("measurement", {}).pop("measured_on", None),
         "required=measured_on",
     ),
     "sem_total": (
-        lambda line: line.get("measurement", {}).pop("total_usd", None), "required=total_usd"
+        lambda line: line.get("measurement", {}).pop("total_usd", None),
+        "required=total_usd",
     ),
     "mes_invalido": (
         lambda line: line.setdefault("measurement", {}).update(month="2026-13"),
         "month pattern=",
     ),
     "quantidade_nula": (
-        lambda line: line.update(quantity={"min": None, "base": None, "max": None}), "oneOf=0"
+        lambda line: line.update(quantity={"min": None, "base": None, "max": None}),
+        "oneOf=0",
     ),
     "preco_nulo": (lambda line: line.update(unit_price_usd=None), "oneOf=0"),
     "nao_verificada": (lambda line: line.update(status="unverified"), "oneOf=0"),
@@ -125,8 +164,11 @@ def _synthetic(product: str, shared: str = "0") -> Node:
     def line(identifier: str, scope: str, price: str) -> Node:
         quantity = {"min": 1, "base": 1, "max": 1}
         return {
-            "id": identifier, "scope": scope, "unit_price_usd": float(price),
-            "quantity": quantity, "free_allowance": zero,
+            "id": identifier,
+            "scope": scope,
+            "unit_price_usd": float(price),
+            "quantity": quantity,
+            "free_allowance": zero,
         }
 
     return {"lines": [line("p", "product", product), line("s", "shared", shared)]}
@@ -188,7 +230,9 @@ def test_gasto_de_outros_projetos_traz_valor_medido_e_datado() -> None:
     line = _lines(_manifest())["other_projects_spend"]
     assert line.get("measurement") == OTHER_SPEND_MEASUREMENT
     assert (line["scope"], line["status"], line["max_basis"]) == (
-        "shared", "verified", "hypothesis",
+        "shared",
+        "verified",
+        "hypothesis",
     )
     assert (line["unit"], line["unit_price_usd"]) == ("USD", 1)
     assert set(line["quantity"].values()) == {OTHER_SPEND_MEASUREMENT["total_usd"]}
@@ -240,11 +284,23 @@ def test_schema_do_manifesto_e_fechado_e_usa_so_palavras_suportadas() -> None:
     ("product", "shared", "expected"),
     [
         ("8.00", "0", []),
-        ("8.01", "0", [f"cost_over_limit scope=product scenario={s} total_usd=8.01 "
-                       "limit_usd=8.00" for s in SCENARIOS]),
+        (
+            "8.01",
+            "0",
+            [
+                f"cost_over_limit scope=product scenario={s} total_usd=8.01 limit_usd=8.00"
+                for s in SCENARIOS
+            ],
+        ),
         ("7.99", "7.01", []),
-        ("7.99", "7.02", [f"cost_over_limit scope=aggregate scenario={s} total_usd=15.01 "
-                          "limit_usd=15.00" for s in SCENARIOS]),
+        (
+            "7.99",
+            "7.02",
+            [
+                f"cost_over_limit scope=aggregate scenario={s} total_usd=15.01 limit_usd=15.00"
+                for s in SCENARIOS
+            ],
+        ),
     ],
     ids=["produto_8_00", "produto_8_01", "agregado_15_00", "agregado_15_01"],
 )
@@ -283,9 +339,7 @@ def test_contagem_de_metricas_de_alarme_e_filtros_vem_do_plano(scheduled_plan: N
 def test_athena_no_manifesto_chega_ao_teto_do_cutoff() -> None:
     in_flight = OVERSHOOT_QUERIES + CROSSING_QUERIES
     overhead = BILLED_QUERIES_PER_MONTH * PER_QUERY_OVERHEAD_BYTES
-    ceiling = (
-        WINDOWS_PER_MONTH * WINDOW_BYTES + in_flight * PER_QUERY_CUTOFF_BYTES + overhead
-    )
+    ceiling = WINDOWS_PER_MONTH * WINDOW_BYTES + in_flight * PER_QUERY_CUTOFF_BYTES + overhead
     assert ceiling <= MONTH_LIMIT_BYTES
     line = _lines(_manifest())["athena_scanned"]
     assert line["unit_price_usd"] == 5
@@ -313,7 +367,9 @@ def test_limites_fixos_do_produto_cognito_e_waf() -> None:
 def test_actions_pagas_custam_zero_com_repositorio_publico_e_runners_padrao() -> None:
     line = _lines(_manifest())["github_actions"]
     assert (line["scope"], line["status"], line["max_basis"]) == (
-        "product", "verified", "hypothesis",
+        "product",
+        "verified",
+        "hypothesis",
     )
     assert line["binding"] == "repository_visibility=public runners=standard,self-hosted"
     assert (line["unit_price_usd"], line["quantity"]) == (0, {"min": 0, "base": 0, "max": 0})
@@ -326,6 +382,7 @@ def test_actions_pagas_custam_zero_com_repositorio_publico_e_runners_padrao() ->
     }
     paid = {label for label in labels if not label.startswith("[self-hosted,")}
     assert paid <= STANDARD_RUNNERS, f"paid_runner_labels={sorted(paid - STANDARD_RUNNERS)}"
+
 
 def test_toda_precondicao_declara_bloqueio_e_exposicao_acima_do_limite_bloqueia_ativacao() -> None:
     manifest = _manifest()

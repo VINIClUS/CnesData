@@ -87,14 +87,17 @@ def test_unidade_de_run_liberada_entre_cancelamento_e_releitura_e_retentavel() -
     with quota_env(snapshot, seeded=False) as env:
         env.repo.reserve_and_create_run(make_reserve_command(snapshot))
         usage_key_item = next(
-            item for item in env.client.scan(TableName=TABLE_NAME)["Items"]
+            item
+            for item in env.client.scan(TableName=TABLE_NAME)["Items"]
             if item["entity"]["S"] == "BILLINGUSAGE"
         )
         key = {"pk": usage_key_item["pk"], "sk": usage_key_item["sk"]}
 
         def free_unit() -> None:
             env.client.update_item(
-                TableName=TABLE_NAME, Key=key, UpdateExpression="SET consumed_runs = :zero",
+                TableName=TABLE_NAME,
+                Key=key,
+                UpdateExpression="SET consumed_runs = :zero",
                 ExpressionAttributeValues={":zero": {"N": "0"}},
             )
 

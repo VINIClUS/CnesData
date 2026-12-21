@@ -102,13 +102,9 @@ def test_client_espelha_fluxos_escopos_provedores_e_revogacao(tmp_path: Path) ->
     assert payload["AllowedOAuthFlowsUserPoolClient"] is scalar(
         CLIENT, "allowed_oauth_flows_user_pool_client"
     )
-    assert payload["SupportedIdentityProviders"] == scalar(
-        CLIENT, "supported_identity_providers"
-    )
+    assert payload["SupportedIdentityProviders"] == scalar(CLIENT, "supported_identity_providers")
     assert payload["ExplicitAuthFlows"] == scalar(CLIENT, "explicit_auth_flows")
-    assert payload["PreventUserExistenceErrors"] == scalar(
-        CLIENT, "prevent_user_existence_errors"
-    )
+    assert payload["PreventUserExistenceErrors"] == scalar(CLIENT, "prevent_user_existence_errors")
     assert payload["EnableTokenRevocation"] is scalar(CLIENT, "enable_token_revocation")
     oidc = scalar(LOCALS, "oidc_scopes")
     assert isinstance(oidc, list)

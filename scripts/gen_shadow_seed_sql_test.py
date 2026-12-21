@@ -1,4 +1,5 @@
 """Teste do gen_shadow_seed_sql — gera SQL seed FB compatível."""
+
 from pathlib import Path
 
 from scripts.gen_shadow_seed_sql import (

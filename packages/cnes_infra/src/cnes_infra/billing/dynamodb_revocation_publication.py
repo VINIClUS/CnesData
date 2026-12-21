@@ -79,7 +79,9 @@ class PublicationDenial:
         if reservation_id is None:
             return ()
         return self._quota.release_reserved_actions(
-            context.state.billing_account_id, reservation_id, command.failed_at,
+            context.state.billing_account_id,
+            reservation_id,
+            command.failed_at,
             command.reason_code,
         )
 

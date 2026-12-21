@@ -56,7 +56,7 @@ class AdminEnv(Env):
             get_billing_principal: lambda: PRINCIPAL,
             get_membership_authorizer: lambda: self.authorizer,
             get_billing_catalog: lambda: self.catalog,
-            get_billing_clock: lambda: (lambda: NOW),
+            get_billing_clock: lambda: lambda: NOW,
         }
         if configured:
             overrides[get_revocation_service] = lambda: self.service

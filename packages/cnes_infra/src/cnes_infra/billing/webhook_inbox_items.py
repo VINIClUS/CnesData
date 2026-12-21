@@ -17,18 +17,20 @@ from cnes_infra.control_plane.dynamodb_codec import Item
 if TYPE_CHECKING:
     from collections.abc import Set as AbstractSet
 
-STRIPE_WEBHOOK_EVENT_TYPES = frozenset({
-    "checkout.session.completed",
-    "customer.subscription.created",
-    "customer.subscription.updated",
-    "customer.subscription.deleted",
-    "customer.subscription.paused",
-    "customer.subscription.resumed",
-    "invoice.paid",
-    "invoice.payment_failed",
-    "invoice.payment_action_required",
-    "entitlements.active_entitlement_summary.updated",
-})
+STRIPE_WEBHOOK_EVENT_TYPES = frozenset(
+    {
+        "checkout.session.completed",
+        "customer.subscription.created",
+        "customer.subscription.updated",
+        "customer.subscription.deleted",
+        "customer.subscription.paused",
+        "customer.subscription.resumed",
+        "invoice.paid",
+        "invoice.payment_failed",
+        "invoice.payment_action_required",
+        "entitlements.active_entitlement_summary.updated",
+    }
+)
 STRIPE_INBOX_RETRY_BASE_SECONDS = 30
 STRIPE_INBOX_RETRY_MAX_SECONDS = 3600
 STRIPE_PROCESSING_LEASE_SECONDS = 300

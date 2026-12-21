@@ -29,13 +29,15 @@ def _assert_native_runs(report: NativeRootReport, names: set[str]) -> None:
     counts = report.observations["summary"]["test_summary"]
     expected = {"passed": len(names), "failed": 0, "errored": 0, "skipped": 0, "status": "pass"}
     assert {key: counts[key] for key in expected} == expected
-    assert not any(e["diagnostic"].get("severity") == "error"
-                   for e in report.observations["diagnostics"])
+    assert not any(
+        e["diagnostic"].get("severity") == "error" for e in report.observations["diagnostics"]
+    )
 
 
 def _native_errors(report: NativeRootReport, run: str) -> str:
-    events = [e for e in report.observations["diagnostics"]
-              if e["diagnostic"].get("severity") == "error"]
+    events = [
+        e for e in report.observations["diagnostics"] if e["diagnostic"].get("severity") == "error"
+    ]
     assert all(e.get("@testrun") in {None, run} for e in events)
     return report.result.stderr + "\n".join(
         e["diagnostic"].get("summary", "") + " " + e["diagnostic"].get("detail", "") for e in events
@@ -356,13 +358,19 @@ def test_inventario_de_outputs_publica_interfaces_do_static_web(
     root_module = cast("dict[str, object]", tofu_artifacts["configuration"]["root_module"])
     outputs = cast("dict[str, dict[str, object]]", root_module["outputs"])
     static = {
-        "acm_dns_validation_records", "api_loopback_contract", "dashboard_runtime_env",
-        "cloudfront_distribution_id", "cloudfront_domain_name",
+        "acm_dns_validation_records",
+        "api_loopback_contract",
+        "dashboard_runtime_env",
+        "cloudfront_distribution_id",
+        "cloudfront_domain_name",
     }
     names = ["repository_uri", "task_definition_arns", "container_name"]
     names += ["task_role_arns", "task_role_names", "execution_role_arn", "execution_role_name"]
     names += [
-        "cluster_arn", "state_machine_arn", "step_functions_role_id", "step_functions_role_arn",
+        "cluster_arn",
+        "state_machine_arn",
+        "step_functions_role_id",
+        "step_functions_role_arn",
     ]
     expected = static | OPERATIONS_OUTPUTS | {f"processor_{name}" for name in names}
     expected |= {"demo_seed_iam_contract"}

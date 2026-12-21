@@ -76,7 +76,8 @@ class SpyObserver:
 
 def _shadow_gate(observer: SpyObserver) -> ShadowEntitlementGate:
     gate = build_entitlement_gate(
-        _settings(BillingMode.STRIPE, SHADOW), _resources(Mock(), "tabela"),
+        _settings(BillingMode.STRIPE, SHADOW),
+        _resources(Mock(), "tabela"),
     )
     assert isinstance(gate, ShadowEntitlementGate)
     cast("Any", gate)._observer = observer
@@ -143,7 +144,8 @@ def test_stripe_sem_cliente_ou_tabela_exige_dynamodb(enforcement, resources):
 def test_enforce_reserva_cota_sobre_dynamodb():
     with quota_env() as env:
         gate = build_entitlement_gate(
-            _settings(BillingMode.STRIPE, ENFORCE), _resources(env.client, TABLE_NAME),
+            _settings(BillingMode.STRIPE, ENFORCE),
+            _resources(env.client, TABLE_NAME),
         )
 
         authorization = gate.authorize_create_run(make_run_request())
@@ -155,7 +157,8 @@ def test_enforce_reserva_cota_sobre_dynamodb():
 def test_enforce_nega_quando_snapshot_ausente():
     with quota_env() as env:
         gate = build_entitlement_gate(
-            _settings(BillingMode.STRIPE, ENFORCE), _resources(env.client, TABLE_NAME),
+            _settings(BillingMode.STRIPE, ENFORCE),
+            _resources(env.client, TABLE_NAME),
         )
 
         with pytest.raises(EntitlementDenied):
@@ -164,7 +167,8 @@ def test_enforce_nega_quando_snapshot_ausente():
 
 def test_enforce_usa_cache_local_quando_ttl_positivo():
     gate = build_entitlement_gate(
-        _settings(BillingMode.STRIPE, ENFORCE, 30), _resources(Mock(), TABLE_NAME),
+        _settings(BillingMode.STRIPE, ENFORCE, 30),
+        _resources(Mock(), TABLE_NAME),
     )
 
     assert isinstance(gate._cache, LocalEntitlementCache)
@@ -172,7 +176,8 @@ def test_enforce_usa_cache_local_quando_ttl_positivo():
 
 def test_enforce_sem_cache_quando_ttl_zero():
     gate = build_entitlement_gate(
-        _settings(BillingMode.STRIPE, ENFORCE, 0), _resources(Mock(), TABLE_NAME),
+        _settings(BillingMode.STRIPE, ENFORCE, 0),
+        _resources(Mock(), TABLE_NAME),
     )
 
     assert gate._cache is None
@@ -194,7 +199,8 @@ def test_shadow_delega_create_run_ao_observador_e_libera():
 def test_shadow_sem_snapshot_libera_e_registra_snapshot_missing(caplog):
     with quota_env() as env:
         gate = build_entitlement_gate(
-            _settings(BillingMode.STRIPE, SHADOW), _resources(env.client, TABLE_NAME),
+            _settings(BillingMode.STRIPE, SHADOW),
+            _resources(env.client, TABLE_NAME),
         )
 
         with caplog.at_level(logging.WARNING, logger=SHADOW_LOGGER):
@@ -212,11 +218,13 @@ def test_shadow_sem_snapshot_libera_e_registra_snapshot_missing(caplog):
 
 def test_shadow_com_snapshot_revogado_libera_e_registra_motivo():
     snapshot = replace(
-        make_quota_snapshot(), subscription_status=SubscriptionStatus.ADMIN_REVOKED,
+        make_quota_snapshot(),
+        subscription_status=SubscriptionStatus.ADMIN_REVOKED,
     )
     with quota_env(snapshot) as env:
         gate = build_entitlement_gate(
-            _settings(BillingMode.STRIPE, SHADOW), _resources(env.client, TABLE_NAME),
+            _settings(BillingMode.STRIPE, SHADOW),
+            _resources(env.client, TABLE_NAME),
         )
 
         authorization = gate.authorize_create_run(make_run_request())
@@ -229,10 +237,12 @@ def test_shadow_com_snapshot_revogado_libera_e_registra_motivo():
 def test_shadow_com_projecao_indisponivel_libera_sem_audit(caplog):
     client = Mock()
     client.get_item.side_effect = ClientError(
-        {"Error": {"Code": "InternalServerError", "Message": "boom"}}, "GetItem",
+        {"Error": {"Code": "InternalServerError", "Message": "boom"}},
+        "GetItem",
     )
     gate = build_entitlement_gate(
-        _settings(BillingMode.STRIPE, SHADOW), _resources(client, TABLE_NAME),
+        _settings(BillingMode.STRIPE, SHADOW),
+        _resources(client, TABLE_NAME),
     )
 
     with caplog.at_level(logging.WARNING, logger=SHADOW_LOGGER):
@@ -248,7 +258,8 @@ def test_shadow_com_projecao_indisponivel_libera_sem_audit(caplog):
 def test_shadow_nao_grava_reserva_no_dynamodb():
     with quota_env() as env:
         gate = build_entitlement_gate(
-            _settings(BillingMode.STRIPE, SHADOW), _resources(env.client, TABLE_NAME),
+            _settings(BillingMode.STRIPE, SHADOW),
+            _resources(env.client, TABLE_NAME),
         )
         before = env.client.scan(TableName=TABLE_NAME)["Items"]
 
@@ -263,7 +274,8 @@ def test_shadow_le_snapshot_real_do_dynamodb_sem_registrar_quando_permitido(capl
     with quota_env() as env:
         seed_snapshot(env.client, make_snapshot(ACCOUNT))
         gate = build_entitlement_gate(
-            _settings(BillingMode.STRIPE, SHADOW), _resources(env.client, TABLE_NAME),
+            _settings(BillingMode.STRIPE, SHADOW),
+            _resources(env.client, TABLE_NAME),
         )
 
         with caplog.at_level(logging.WARNING, logger=SHADOW_LOGGER):
@@ -319,7 +331,10 @@ def test_callbacks_compoem_politica_e_started_encadeado():
     downstream = Mock()
 
     callbacks = build_execution_callbacks(
-        _settings(BillingMode.STRIPE, ENFORCE), FakeControlPlane(), _resources(), downstream,
+        _settings(BillingMode.STRIPE, ENFORCE),
+        FakeControlPlane(),
+        _resources(),
+        downstream,
     )
 
     assert isinstance(callbacks.policy, BillingConcurrencyPolicy)
@@ -330,7 +345,10 @@ def test_callbacks_compoem_politica_e_started_encadeado():
 
 def test_callbacks_em_stripe_negam_run_sem_companion():
     callbacks = build_execution_callbacks(
-        _settings(BillingMode.STRIPE, ENFORCE), FakeControlPlane(), _resources(), Mock(),
+        _settings(BillingMode.STRIPE, ENFORCE),
+        FakeControlPlane(),
+        _resources(),
+        Mock(),
     )
 
     with pytest.raises(EntitlementDenied):
@@ -340,7 +358,10 @@ def test_callbacks_em_stripe_negam_run_sem_companion():
 @pytest.mark.parametrize("enforcement", [OFF, SHADOW])
 def test_callbacks_em_stripe_sem_enforce_aceitam_run_legado_sem_companion(enforcement):
     callbacks = build_execution_callbacks(
-        _settings(BillingMode.STRIPE, enforcement), FakeControlPlane(), _resources(), Mock(),
+        _settings(BillingMode.STRIPE, enforcement),
+        FakeControlPlane(),
+        _resources(),
+        Mock(),
     )
 
     permit = callbacks.policy(_run(), _dispatch(), 4)
@@ -351,7 +372,10 @@ def test_callbacks_em_stripe_sem_enforce_aceitam_run_legado_sem_companion(enforc
 
 def test_callbacks_em_disabled_devolvem_permit_sem_medicao():
     callbacks = build_execution_callbacks(
-        LOCAL_BILLING_SETTINGS, FakeControlPlane(), _resources(), Mock(),
+        LOCAL_BILLING_SETTINGS,
+        FakeControlPlane(),
+        _resources(),
+        Mock(),
     )
 
     permit = callbacks.policy(_run(), _dispatch(), 4)
@@ -395,8 +419,10 @@ def test_importar_billing_nao_carrega_sdk_remoto():
     )
 
     result = subprocess.run(  # noqa: S603
-        [sys.executable, "-c", code], capture_output=True, text=True, check=True,
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=True,
     )
 
     assert result.stdout.strip() == "[]"
-

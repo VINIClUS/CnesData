@@ -75,10 +75,16 @@ def seed_snapshot(client: Any, snapshot: EntitlementSnapshot) -> None:
 
 def seed_capacity(client: Any, tenants: int = 0, agents: int = 0, account: str = ACCOUNT) -> None:
     pk, sk = capacity_usage_key(account)
-    client.put_item(TableName=TABLE_NAME, Item={
-        "pk": {"S": pk}, "sk": {"S": sk}, "entity": {"S": "BILLINGUSAGE"},
-        "tenant_count": {"N": str(tenants)}, "agent_count": {"N": str(agents)},
-    })
+    client.put_item(
+        TableName=TABLE_NAME,
+        Item={
+            "pk": {"S": pk},
+            "sk": {"S": sk},
+            "entity": {"S": "BILLINGUSAGE"},
+            "tenant_count": {"N": str(tenants)},
+            "agent_count": {"N": str(agents)},
+        },
+    )
 
 
 @contextmanager

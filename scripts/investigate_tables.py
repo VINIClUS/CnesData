@@ -17,12 +17,20 @@ def run():
 
     tables = [
         # Tabelas de equipe prováveis
-        'LFCES048', 'LFCES060', 'LFCES020', 'LFCES044', 'HT_LFCES04', 'LFCES076', 'LFCES043',
+        "LFCES048",
+        "LFCES060",
+        "LFCES020",
+        "LFCES044",
+        "HT_LFCES04",
+        "LFCES076",
+        "LFCES043",
         # Tabelas Base
-        'LFCES004', 'LFCES018', 'NFCES088'
+        "LFCES004",
+        "LFCES018",
+        "NFCES088",
     ]
 
-    with open('invest_out.txt', 'w', encoding='utf-8') as f:
+    with open("invest_out.txt", "w", encoding="utf-8") as f:
         for t in tables:
             try:
                 cur.execute(f"SELECT FIRST 1 * FROM {t}")
@@ -37,5 +45,6 @@ def run():
 
     con.close()
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     run()

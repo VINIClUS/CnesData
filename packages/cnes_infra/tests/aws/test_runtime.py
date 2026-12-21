@@ -93,11 +93,15 @@ def test_cria_clientes_na_regiao_e_endpoint_configurados() -> None:
     )
 
     assert clients == AwsClients(
-        dynamodb=sentinel.dynamodb, s3=sentinel.s3, step_functions=sentinel.sfn,
+        dynamodb=sentinel.dynamodb,
+        s3=sentinel.s3,
+        step_functions=sentinel.sfn,
     )
     dynamodb, s3, sfn = session.client.call_args_list
     assert dynamodb == call(
-        "dynamodb", region_name="us-east-1", endpoint_url="http://dynamodb-local:8000",
+        "dynamodb",
+        region_name="us-east-1",
+        endpoint_url="http://dynamodb-local:8000",
     )
     assert s3.args == ("s3",)
     assert s3.kwargs["region_name"] == "us-east-1"
@@ -106,7 +110,9 @@ def test_cria_clientes_na_regiao_e_endpoint_configurados() -> None:
     assert s3.kwargs["config"].s3 is None
     assert set(s3.kwargs) == {"region_name", "endpoint_url", "config"}
     assert sfn == call(
-        "stepfunctions", region_name="us-east-1", endpoint_url="http://aws-emulator:4566",
+        "stepfunctions",
+        region_name="us-east-1",
+        endpoint_url="http://aws-emulator:4566",
     )
 
 
@@ -129,19 +135,23 @@ def test_url_assinada_de_serving_usa_host_regional_do_bucket(
         monkeypatch.delenv(name, raising=False)
     settings = AwsRuntimeSettings.from_mapping(PRODUCTION_VALUES)
     session = boto3.Session(
-        aws_access_key_id="test", aws_secret_access_key="test",  # noqa: S106
+        aws_access_key_id="test",
+        aws_secret_access_key="test",  # noqa: S106
     )
 
     signer = cast("S3Client", create_aws_clients(settings, session).s3)
 
     url = signer.generate_presigned_url(
-        "get_object", Params={"Bucket": settings.data_bucket, "Key": _SERVING_KEY},
+        "get_object",
+        Params={"Bucket": settings.data_bucket, "Key": _SERVING_KEY},
         ExpiresIn=settings.serving_url_ttl_seconds,
     )
 
     parts = urlsplit(url)
     assert (parts.scheme, parts.netloc, parts.path) == (
-        "https", "cnesdata-prod-data.s3.us-east-2.amazonaws.com", f"/{_SERVING_KEY}",
+        "https",
+        "cnesdata-prod-data.s3.us-east-2.amazonaws.com",
+        f"/{_SERVING_KEY}",
     )
 
 
@@ -164,7 +174,8 @@ def test_encaminha_tabela_e_bucket_configurados_aos_adapters() -> None:
     clients = _clients(_LOCKED)
     _mock(clients.dynamodb).get_item.return_value = {}
     _mock(clients.s3).get_object.side_effect = ClientError(
-        cast("Any", {"Error": {"Code": "NoSuchKey"}}), "GetObject",
+        cast("Any", {"Error": {"Code": "NoSuchKey"}}),
+        "GetObject",
     )
     components = build_aws_runtime(_settings(), clients, clock=lambda: _NOW)
 
@@ -174,7 +185,8 @@ def test_encaminha_tabela_e_bucket_configurados_aos_adapters() -> None:
         "cnesdata-test-control-plane"
     )
     _mock(clients.s3).get_object.assert_called_once_with(
-        Bucket="cnesdata-test-data", Key="serving/354130/run-1/a.parquet",
+        Bucket="cnesdata-test-data",
+        Key="serving/354130/run-1/a.parquet",
     )
 
 
@@ -189,7 +201,9 @@ def test_admissao_fora_da_politica_de_producao_e_sem_gate() -> None:
     clients = _clients(_LOCKED)
 
     admission = build_dispatch_admission(
-        _settings(), clients, cast("ControlPlanePort", object()),
+        _settings(),
+        clients,
+        cast("ControlPlanePort", object()),
     )
 
     assert admission is UNGATED_ADMISSION
@@ -200,7 +214,9 @@ def test_admissao_de_producao_usa_o_gate_e_o_probe_do_executor() -> None:
     settings = AwsRuntimeSettings.from_mapping(PRODUCTION_VALUES)
     clients = _clients(_LOCKED)
     control_plane = DynamoDBControlPlane(
-        clients.dynamodb, settings.control_plane_table, lambda: _NOW,
+        clients.dynamodb,
+        settings.control_plane_table,
+        lambda: _NOW,
     )
     _mock(clients.step_functions).describe_execution.return_value = {"status": "RUNNING"}
 

@@ -1,4 +1,5 @@
 """Bounded processor recovery pass delegated to the canonical coordinator."""
+
 from __future__ import annotations
 
 import logging
@@ -27,7 +28,11 @@ class RecoveryResult:
 
 
 def _log_pass(
-    results: tuple[CoordinatorResult, ...], scanned: int, failed: int, *, reconcile_failed: bool,
+    results: tuple[CoordinatorResult, ...],
+    scanned: int,
+    failed: int,
+    *,
+    reconcile_failed: bool,
 ) -> None:
     for result in results:
         logger.info(
@@ -37,7 +42,9 @@ def _log_pass(
     logger.info(
         "processor_recovery_completed",
         extra={
-            "scanned": scanned, "recovered": len(results), "failed": failed,
+            "scanned": scanned,
+            "recovered": len(results),
+            "failed": failed,
             "reconcile_failed": reconcile_failed,
         },
     )
@@ -45,7 +52,9 @@ def _log_pass(
 
 class ProcessorRecovery:
     def __init__(
-        self, control_plane: ControlPlanePort, coordinator: PipelineCoordinator,
+        self,
+        control_plane: ControlPlanePort,
+        coordinator: PipelineCoordinator,
         clock: Callable[[], datetime],
     ) -> None:
         self._control_plane = control_plane
@@ -64,13 +73,17 @@ class ProcessorRecovery:
         # Structured extras, not key=value text: CloudWatch metric filters read JSON fields.
         states = Counter(str(run.state) for run in runs)
         logger.info(
-            "processor_recovery_scanned", extra={"scanned": len(runs), "run_states": dict(states)},
+            "processor_recovery_scanned",
+            extra={"scanned": len(runs), "run_states": dict(states)},
         )
         try:
             results = self._coordinator.recover(limit=limit)
         except RecoveryFailed as error:
             _log_pass(
-                error.results, len(runs), error.failed, reconcile_failed=error.reconcile_failed,
+                error.results,
+                len(runs),
+                error.failed,
+                reconcile_failed=error.reconcile_failed,
             )
             raise
         except Exception as error:

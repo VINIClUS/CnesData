@@ -210,9 +210,7 @@ class CapacityReservations:
             created_at=now,
             expires_at=now + IDEMPOTENCY_TTL,
         )
-        event = quota_event(
-            "quota.reserved", tenant, _event_payload(reservation, None), now
-        )
+        event = quota_event("quota.reserved", tenant, _event_payload(reservation, None), now)
         return (
             snapshot_check(self._table, expected, now),
             capacity_update(self._table, capacity_usage_key(account), counter, ceiling),

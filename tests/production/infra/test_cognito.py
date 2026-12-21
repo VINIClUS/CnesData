@@ -35,7 +35,8 @@ ROOT_INPUTS = {
 POOL_ID, CLIENT_ID = "us-east-2_aBcD3fGh1", "1a2b3c4d5e6f7g8h9i0j1k2l3m"
 OVERRIDES = {
     ("resource", "aws_cognito_user_pool.this"): {
-        "id": POOL_ID, "endpoint": f"cognito-idp.us-east-2.amazonaws.com/{POOL_ID}",
+        "id": POOL_ID,
+        "endpoint": f"cognito-idp.us-east-2.amazonaws.com/{POOL_ID}",
     },
     ("resource", "aws_cognito_user_pool_client.dashboard"): {"id": CLIENT_ID},
     ("data", "data.aws_region.current"): {"region": "us-east-2"},
@@ -43,33 +44,53 @@ OVERRIDES = {
 APP_ORIGIN, API_ORIGIN = "https://cnesdata.com.br", "https://api.cnesdata.com.br"
 SCOPES = sorted(("openid", "email", "profile", f"{API_ORIGIN}/api.access"))
 PUBLIC_CLIENT = {
-    "user_pool_id": POOL_ID, "generate_secret": False, "allowed_oauth_flows": ["code"],
-    "allowed_oauth_flows_user_pool_client": True, "supported_identity_providers": ["COGNITO"],
-    "callback_urls": [f"{APP_ORIGIN}/auth/callback"], "logout_urls": [APP_ORIGIN],
-    "explicit_auth_flows": ["ALLOW_REFRESH_TOKEN_AUTH"], "enable_token_revocation": True,
+    "user_pool_id": POOL_ID,
+    "generate_secret": False,
+    "allowed_oauth_flows": ["code"],
+    "allowed_oauth_flows_user_pool_client": True,
+    "supported_identity_providers": ["COGNITO"],
+    "callback_urls": [f"{APP_ORIGIN}/auth/callback"],
+    "logout_urls": [APP_ORIGIN],
+    "explicit_auth_flows": ["ALLOW_REFRESH_TOKEN_AUTH"],
+    "enable_token_revocation": True,
     "prevent_user_existence_errors": "ENABLED",
 }
 DOMAIN = f"https://cnesdata-{REVIEWED_SUFFIX}.auth.us-east-2.amazoncognito.com"
 EXPECTED_OUTPUTS = {
-    "issuer": f"https://cognito-idp.us-east-2.amazonaws.com/{POOL_ID}", "audience": API_ORIGIN,
-    "user_pool_id": POOL_ID, "client_id": CLIENT_ID, "domain": DOMAIN,
-    "authorize_url": f"{DOMAIN}/oauth2/authorize", "token_url": f"{DOMAIN}/oauth2/token",
+    "issuer": f"https://cognito-idp.us-east-2.amazonaws.com/{POOL_ID}",
+    "audience": API_ORIGIN,
+    "user_pool_id": POOL_ID,
+    "client_id": CLIENT_ID,
+    "domain": DOMAIN,
+    "authorize_url": f"{DOMAIN}/oauth2/authorize",
+    "token_url": f"{DOMAIN}/oauth2/token",
     "logout_url": f"{DOMAIN}/logout",
 }
 STRONG_PASSWORD = {
-    "minimum_length": 14, "require_lowercase": True, "require_numbers": True,
-    "require_symbols": True, "require_uppercase": True,
+    "minimum_length": 14,
+    "require_lowercase": True,
+    "require_numbers": True,
+    "require_symbols": True,
+    "require_uppercase": True,
 }
 MODULE_RESOURCES = {
-    "aws_cognito_user_pool.this", "aws_cognito_resource_server.api",
-    "aws_cognito_user_pool_client.dashboard", "aws_cognito_user_pool_domain.this",
+    "aws_cognito_user_pool.this",
+    "aws_cognito_resource_server.api",
+    "aws_cognito_user_pool_client.dashboard",
+    "aws_cognito_user_pool_domain.this",
     "aws_cognito_managed_login_branding.dashboard",
 }
 TIER_BLOCKS = (
-    "user_pool_add_ons", "email_mfa_configuration", "web_authn_configuration", "sign_in_policy",
+    "user_pool_add_ons",
+    "email_mfa_configuration",
+    "web_authn_configuration",
+    "sign_in_policy",
 )
 FORBIDDEN_POOL_ARGUMENTS = {
-    "sms_configuration", "sms_authentication_message", "sms_verification_message", "lambda_config",
+    "sms_configuration",
+    "sms_authentication_message",
+    "sms_verification_message",
+    "lambda_config",
     *TIER_BLOCKS,
 }
 EMAIL_RECOVERY = [{"recovery_mechanism": [{"name": "verified_email", "priority": 1}]}]
@@ -143,16 +164,21 @@ def _suites(shared_outputs: Mapping[str, object], overrides: Sequence[Node] = ()
     }
 
 
-PROTECTION_SUITE = MOCK_PROVIDERS + "".join((
-    _run(Run("cria_pool", COGNITO, source=ISOLATED_SOURCE, command="apply")),
-    _run(Run("substitui_pool", COGNITO, REPLACE_POOL, ISOLATED_SOURCE)),
-))
+PROTECTION_SUITE = MOCK_PROVIDERS + "".join(
+    (
+        _run(Run("cria_pool", COGNITO, source=ISOLATED_SOURCE, command="apply")),
+        _run(Run("substitui_pool", COGNITO, REPLACE_POOL, ISOLATED_SOURCE)),
+    )
+)
 
 
 def _tofu(tofu: Tofu, root: Path, arguments: Sequence[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(  # noqa: S603
         [tofu[0], f"-chdir={root}", *arguments],
-        check=False, capture_output=True, env=tofu[1], text=True,
+        check=False,
+        capture_output=True,
+        env=tofu[1],
+        text=True,
     )
 
 
@@ -300,14 +326,10 @@ def test_raiz_agenda_cognito_com_sufixo_revisado(
 def test_client_publico_pkce_sem_secret(plan_report: TofuReport) -> None:
     clients = _of_type(_planned(plan_report, MODULE_RUN), "aws_cognito_user_pool_client")
 
-    assert [{key: _sorted(c.get(key)) for key in PUBLIC_CLIENT} for c in clients] == [
-        PUBLIC_CLIENT
-    ]
+    assert [{key: _sorted(c.get(key)) for key in PUBLIC_CLIENT} for c in clients] == [PUBLIC_CLIENT]
 
 
-def test_resource_server_e_scope_da_api(
-    plan_report: TofuReport, tofu_artifacts: Artifacts
-) -> None:
+def test_resource_server_e_scope_da_api(plan_report: TofuReport, tofu_artifacts: Artifacts) -> None:
     planned = _planned(plan_report, MODULE_RUN)
     server = _single(planned, "aws_cognito_resource_server")
     client = _single(planned, "aws_cognito_user_pool_client")
@@ -381,7 +403,9 @@ def test_sem_custom_domain_sms_social_ou_m2m(
     assert owned == {address.split(".")[0] for address in MODULE_RESOURCES}
     assert (domain["domain"], domain["certificate_arn"]) == (f"cnesdata-{REVIEWED_SUFFIX}", None)
     assert (pool["mfa_configuration"], pool["sms_configuration"], pool["lambda_config"]) == (
-        "OFF", [], [],
+        "OFF",
+        [],
+        [],
     )
     assert not FORBIDDEN_POOL_ARGUMENTS & set(_single(configured, "aws_cognito_user_pool"))
     assert {block: pool[block] for block in TIER_BLOCKS} == {block: [] for block in TIER_BLOCKS}
@@ -399,7 +423,8 @@ def test_so_admin_cria_contas_por_email_com_senha_forte(plan_report: TofuReport)
     assert passwords == [STRONG_PASSWORD]
     assert history in ([None], [0])
     assert (pool["username_attributes"], pool["username_configuration"]) == (
-        ["email"], [{"case_sensitive": False}],
+        ["email"],
+        [{"case_sensitive": False}],
     )
 
 
@@ -446,7 +471,9 @@ def test_outputs_batem_com_settings_de_producao(plan_report: TofuReport) -> None
         outputs[output] for output in oidc.values()
     )
     assert (settings.oidc_authorize_url, settings.oidc_token_url, settings.oidc_logout_url) == (
-        outputs["authorize_url"], outputs["token_url"], outputs["logout_url"],
+        outputs["authorize_url"],
+        outputs["token_url"],
+        outputs["logout_url"],
     )
     _assert_dashboard_env(outputs, client)
 
@@ -456,7 +483,8 @@ def test_suites_gerados_mockam_todo_provider_aws_da_raiz(
 ) -> None:
     providers = cast("dict[str, Node]", tofu_artifacts["configuration"]["provider_config"])
     roots = {
-        key for key, provider in providers.items()
+        key
+        for key, provider in providers.items()
         if provider["name"] == "aws" and "module_address" not in provider
     }
     suites = [*_suites(valid_shared_outputs).values(), PROTECTION_SUITE]

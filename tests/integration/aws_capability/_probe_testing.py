@@ -75,9 +75,7 @@ class ProbeLab:
         return [BUCKET, ROLE] if self.spec.probe == "s3-retention" else [BUCKET]
 
 
-def make_probe_lab(
-    tmp_path: Path, probe: str, *, seeded: bool = True, **options: Any
-) -> ProbeLab:
+def make_probe_lab(tmp_path: Path, probe: str, *, seeded: bool = True, **options: Any) -> ProbeLab:
     clock = [START]
     pauses: list[float] = []
 
@@ -93,7 +91,12 @@ def make_probe_lab(
     aws = FakeAws(lambda: clock[0], advance, **options)
     deadline = START + PROFILES[probe].window
     spec = RunSpec(
-        ACCOUNT, "us-east-2", "a1b2c3d4", deadline, tmp_path, allow_governance_bypass=True,
+        ACCOUNT,
+        "us-east-2",
+        "a1b2c3d4",
+        deadline,
+        tmp_path,
+        allow_governance_bypass=True,
         probe=probe,
     )
     if seeded:

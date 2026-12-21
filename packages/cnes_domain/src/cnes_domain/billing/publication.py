@@ -31,7 +31,9 @@ def _require_guard(state: RunBillingState, guard: PublicationGuard) -> None:
 
 
 def require_publication_companion(
-    state: RunBillingState | None, permit: PublicationPermit, mode: BillingMode,
+    state: RunBillingState | None,
+    permit: PublicationPermit,
+    mode: BillingMode,
 ) -> None:
     """Args: state: Companion lido na transação; permit: Permit do publisher; mode: Execução.
     Raises: PublishDenied: Guard inválido, companion ausente, divergente, cancelado ou velho.
@@ -54,7 +56,9 @@ def require_publication_companion(
 
 
 def require_publication_snapshot(
-    snapshot: EntitlementSnapshot | None, guard: PublicationGuard, now: datetime,
+    snapshot: EntitlementSnapshot | None,
+    guard: PublicationGuard,
+    now: datetime,
 ) -> None:
     """Args: snapshot: Snapshot lido na transação; guard: Guard do permit; now: Instante.
     Raises: PublishDenied: Snapshot ausente, de outra versão ou sem acesso em now.
@@ -66,14 +70,18 @@ def require_publication_snapshot(
     if snapshot.entitlement_version != guard.expected_entitlement_version:
         raise PublishDenied("reason=stale_entitlement")
     decision = EntitlementPolicy(BillingMode.STRIPE).evaluate(
-        snapshot, EntitlementAction.PUBLISH_RUN, now,
+        snapshot,
+        EntitlementAction.PUBLISH_RUN,
+        now,
     )
     if not decision.allowed:
         raise PublishDenied(f"reason={decision.reason}")
 
 
 def unit_companion_allows(
-    state: RunBillingState | None, dispatch_id: str, mode: BillingMode,
+    state: RunBillingState | None,
+    dispatch_id: str,
+    mode: BillingMode,
 ) -> bool:
     """Args: state: Companion atual; dispatch_id: Dispatch do comando; mode: Execução.
     Returns: True se commit/fail da unidade pode prosseguir.

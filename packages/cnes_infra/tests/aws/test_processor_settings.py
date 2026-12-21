@@ -27,7 +27,8 @@ _SETTINGS = (AwsUnitSettings, AwsRecoverySettings)
 
 @pytest.mark.parametrize(("kind", "lease"), [(AwsUnitSettings, 300), (AwsRecoverySettings, 3600)])
 def test_configuracao_minima_aplica_politica_do_modo(
-    kind: type[AwsUnitSettings], lease: int,
+    kind: type[AwsUnitSettings],
+    lease: int,
 ) -> None:
     settings = kind.from_mapping(_MINIMUM)
 
@@ -47,17 +48,25 @@ def test_configuracao_minima_aplica_politica_do_modo(
 def test_producao_aceita_somente_recursos_e_politicas_do_worker(
     kind: type[AwsUnitSettings],
 ) -> None:
-    settings = kind.from_mapping(_PRODUCTION | {
-        "OIDC_ISSUER": "invalid", "OIDC_AUDIENCE": "",
-        "AWS_AUDIT_BUCKET": "", "AWS_AUDIT_RETENTION_DAYS": "invalid",
-    })
+    settings = kind.from_mapping(
+        _PRODUCTION
+        | {
+            "OIDC_ISSUER": "invalid",
+            "OIDC_AUDIENCE": "",
+            "AWS_AUDIT_BUCKET": "",
+            "AWS_AUDIT_RETENTION_DAYS": "invalid",
+        }
+    )
 
     assert (settings.region, settings.environment, settings.production_policy) == (
-        "us-east-2", "prod", True,
+        "us-east-2",
+        "prod",
+        True,
     )
     assert (settings.processor_max_concurrency, settings.processor_lease_seconds) == (1, 3600)
     assert settings.public_subnet_ids == (
-        "subnet-00000000000000001", "subnet-00000000000000002",
+        "subnet-00000000000000001",
+        "subnet-00000000000000002",
     )
     assert settings.security_group_id == "sg-00000000000000001"
 
@@ -66,7 +75,9 @@ def test_producao_aceita_somente_recursos_e_politicas_do_worker(
 @pytest.mark.parametrize("value", [None, "", "   "], ids=["ausente", "vazio", "branco"])
 @pytest.mark.parametrize("key", tuple(_MINIMUM))
 def test_rejeita_recurso_obrigatorio_ausente_ou_branco(
-    kind: type[AwsUnitSettings], key: str, value: str | None,
+    kind: type[AwsUnitSettings],
+    key: str,
+    value: str | None,
 ) -> None:
     values = dict(_MINIMUM)
     if value is None:
@@ -95,7 +106,9 @@ def test_rejeita_recurso_obrigatorio_ausente_ou_branco(
     ids=["malformado", "versao", "servico_errado"],
 )
 def test_rejeita_arn_incapaz_de_identificar_state_machine(
-    kind: type[AwsUnitSettings], arn: str, error: str,
+    kind: type[AwsUnitSettings],
+    arn: str,
+    error: str,
 ) -> None:
     with pytest.raises(AwsRuntimeConfigurationError, match=f"^{error}$"):
         kind.from_mapping(_MINIMUM | {"AWS_STATE_MACHINE_ARN": arn})
@@ -133,14 +146,17 @@ def test_unidade_aceita_extremos_do_lease(lease: int) -> None:
     ],
 )
 def test_recovery_rejeita_divergencia_de_batch_ou_lease(
-    key: str, value: str, expected: int,
+    key: str,
+    value: str,
+    expected: int,
 ) -> None:
     with pytest.raises(AwsRuntimeConfigurationError, match=f"^fixed={key} expected={expected}$"):
         AwsRecoverySettings.from_mapping(_MINIMUM | {key: value})
 
 
 @pytest.mark.parametrize(
-    "key", ["AWS_PROCESSOR_RECOVERY_BATCH_SIZE", "AWS_PROCESSOR_LEASE_SECONDS"],
+    "key",
+    ["AWS_PROCESSOR_RECOVERY_BATCH_SIZE", "AWS_PROCESSOR_LEASE_SECONDS"],
 )
 @pytest.mark.parametrize("value", ["", "invalid"])
 def test_recovery_rejeita_knob_malformado(key: str, value: str) -> None:
@@ -149,9 +165,13 @@ def test_recovery_rejeita_knob_malformado(key: str, value: str) -> None:
 
 
 def test_recovery_aceita_batch_e_lease_canonicos_explicitos() -> None:
-    settings = AwsRecoverySettings.from_mapping(_MINIMUM | {
-        "AWS_PROCESSOR_RECOVERY_BATCH_SIZE": "100", "AWS_PROCESSOR_LEASE_SECONDS": "3600",
-    })
+    settings = AwsRecoverySettings.from_mapping(
+        _MINIMUM
+        | {
+            "AWS_PROCESSOR_RECOVERY_BATCH_SIZE": "100",
+            "AWS_PROCESSOR_LEASE_SECONDS": "3600",
+        }
+    )
 
     assert settings.processor_lease_seconds == 3600
 
@@ -167,7 +187,10 @@ def test_recovery_aceita_batch_e_lease_canonicos_explicitos() -> None:
     ],
 )
 def test_producao_rejeita_recursos_fora_da_politica(
-    kind: type[AwsUnitSettings], key: str, value: str, error: str,
+    kind: type[AwsUnitSettings],
+    key: str,
+    value: str,
+    error: str,
 ) -> None:
     with pytest.raises(AwsRuntimeConfigurationError, match=f"^{error}$"):
         kind.from_mapping(_PRODUCTION | {key: value})
@@ -175,17 +198,21 @@ def test_producao_rejeita_recursos_fora_da_politica(
 
 def test_unidade_em_producao_rejeita_lease_generico() -> None:
     with pytest.raises(
-        AwsRuntimeConfigurationError, match=r"^production_processor_lease_seconds=invalid$",
+        AwsRuntimeConfigurationError,
+        match=r"^production_processor_lease_seconds=invalid$",
     ):
         AwsUnitSettings.from_mapping(_PRODUCTION | {"AWS_PROCESSOR_LEASE_SECONDS": "300"})
 
 
 @pytest.mark.parametrize("kind", _SETTINGS)
 def test_endpoints_explicitos_sao_encaminhados_sem_credenciais(kind: type[AwsUnitSettings]) -> None:
-    settings = kind.from_mapping(_MINIMUM | {
-        "DYNAMODB_ENDPOINT_URL": "http://127.0.0.1:18000",
-        "AWS_ENDPOINT_URL": "http://127.0.0.1:4566",
-    })
+    settings = kind.from_mapping(
+        _MINIMUM
+        | {
+            "DYNAMODB_ENDPOINT_URL": "http://127.0.0.1:18000",
+            "AWS_ENDPOINT_URL": "http://127.0.0.1:4566",
+        }
+    )
 
     assert settings.dynamodb_endpoint_url == "http://127.0.0.1:18000"
     assert settings.service_endpoint_url == "http://127.0.0.1:4566"

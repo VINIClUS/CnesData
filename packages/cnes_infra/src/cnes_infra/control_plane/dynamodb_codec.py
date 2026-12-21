@@ -432,11 +432,13 @@ def check_action(table_name: str, item: Item) -> Action:
 
 def absent_check_action(table_name: str, key: tuple[str, str]) -> Action:
     """Cria uma ação ConditionCheck de ausência."""
-    return {"ConditionCheck": {
-        "TableName": table_name,
-        "Key": {"pk": {"S": key[0]}, "sk": {"S": key[1]}},
-        "ConditionExpression": "attribute_not_exists(pk)",
-    }}
+    return {
+        "ConditionCheck": {
+            "TableName": table_name,
+            "Key": {"pk": {"S": key[0]}, "sk": {"S": key[1]}},
+            "ConditionExpression": "attribute_not_exists(pk)",
+        }
+    }
 
 
 __all__ = [

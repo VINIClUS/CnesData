@@ -65,7 +65,8 @@ _PRODUCTION_CORS = CorsPolicy(
 
 
 async def _oauth_error_handler(
-    _request: Request, exc: OAuthError,
+    _request: Request,
+    exc: OAuthError,
 ) -> JSONResponse:
     body: dict[str, object] = {"error": exc.code}
     if exc.description:

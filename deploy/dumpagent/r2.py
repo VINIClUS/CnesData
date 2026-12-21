@@ -38,8 +38,7 @@ def preflight(run: Run, bucket: str, prefix: str, version: str) -> None:
         result = run(["aws", "s3api", "head-object", "--bucket", bucket, "--key", key])
         if result.returncode == 0:
             raise R2Error(
-                f"version_already_published value={version} key={key} "
-                "action=publish_new_version"
+                f"version_already_published value={version} key={key} action=publish_new_version"
             )
         if _NOT_FOUND.search(result.stderr) is None:
             raise R2Error(f"preflight_head_object_error key={key} status={result.returncode}")
@@ -76,14 +75,23 @@ def promote_channel(run: Run, bucket: str, channel: str, version: str) -> bool:
         raise R2Error(f"channel_manifest_read_error channel={channel} status={read.returncode}")
     source = f"s3://{bucket}/{object_prefix(version, None)}/release.json"
     target = f"s3://{bucket}/dumpagent/{channel}/latest.json"
-    _copy(run, [source, target, "--metadata-directive", "REPLACE"], CHANNEL_CACHE,
-          "application/json")
+    _copy(
+        run, [source, target, "--metadata-directive", "REPLACE"], CHANNEL_CACHE, "application/json"
+    )
     return True
 
 
 def _copy(run: Run, paths: list[str], cache_control: str, content_type: str) -> None:
-    command = ["aws", "s3", "cp", *paths, "--cache-control", cache_control,
-               "--content-type", content_type]
+    command = [
+        "aws",
+        "s3",
+        "cp",
+        *paths,
+        "--cache-control",
+        cache_control,
+        "--content-type",
+        content_type,
+    ]
     result = run(command)
     if result.returncode != 0:
         raise R2Error(f"r2_copy_failed target={paths[1]} status={result.returncode}")

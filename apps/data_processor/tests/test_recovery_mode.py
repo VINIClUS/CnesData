@@ -78,8 +78,11 @@ class _Executions:
                 if existing["status"] != "RUNNING" or existing["input"] != request["input"]:
                     raise _error("ExecutionAlreadyExists", "StartExecution")
                 return {"executionArn": self.stored[name]["executionArn"]}
-            execution = {"executionArn": _PREFIX + name, "status": "RUNNING",
-                         "input": request["input"]}
+            execution = {
+                "executionArn": _PREFIX + name,
+                "status": "RUNNING",
+                "input": request["input"],
+            }
             self.stored[name] = execution
             return {"executionArn": execution["executionArn"]}
 
@@ -141,9 +144,13 @@ class _Client:
         return view
 
     def transact_write_items(self, **request: Any) -> dict[str, Any]:
-        claims = [action["Update"] for action in request["TransactItems"]
-                  if "Update" in action and action["Update"].get("ExpressionAttributeValues", {})
-                  .get(":entity") == {"S": "UNITSEMAPHORE"}]
+        claims = [
+            action["Update"]
+            for action in request["TransactItems"]
+            if "Update" in action
+            and action["Update"].get("ExpressionAttributeValues", {}).get(":entity")
+            == {"S": "UNITSEMAPHORE"}
+        ]
         if claims and not self.claimed:
             self.claimed = True
             self.schedule.arrive(self.identity, request)
@@ -156,12 +163,16 @@ class _Client:
 def _runtime(aws: _OfflineAws, client: Any = None) -> Any:
     session = Mock(spec_set=["client"])
     session.client.side_effect = lambda service, **kwargs: (
-        client if service == "dynamodb" and client is not None
+        client
+        if service == "dynamodb" and client is not None
         else aws.session.client(service, **kwargs)
     )
     policy = AwsExecutionPolicy(BillingSettings.from_mapping(_values()), noop_execution_started)
     return build_aws_recovery_runtime(
-        AwsRecoverySettings.from_mapping(_values()), session, lambda: _NOW, policy,
+        AwsRecoverySettings.from_mapping(_values()),
+        session,
+        lambda: _NOW,
+        policy,
     )
 
 
@@ -170,9 +181,14 @@ def _other_graph(aws: _OfflineAws, run_id: str) -> None:
     assert original is not None
     aws.control_plane.put_run(original.model_copy(update={"run_id": run_id}))
     units = tuple(unit.model_copy(update={"run_id": run_id}) for unit in _graph(_raw_input(aws)))
-    aws.control_plane.put_run_units(PutRunUnits(
-        tenant_id=_TENANT, run_id=run_id, expected_run_state=RunState.PROCESSING, units=units,
-    ))
+    aws.control_plane.put_run_units(
+        PutRunUnits(
+            tenant_id=_TENANT,
+            run_id=run_id,
+            expected_run_state=RunState.PROCESSING,
+            units=units,
+        )
+    )
 
 
 def _race(runtimes: list[Any], schedule: _Schedule) -> list[Any]:
@@ -202,7 +218,9 @@ def _snapshot(aws: _OfflineAws, run_id: str = _RUN) -> tuple[Any, Any, Any]:
 def _assert_active(aws: _OfflineAws, executions: _Executions, run_id: str = _RUN) -> None:
     dispatch, units, permit = _snapshot(aws, run_id)
     assert (dispatch.state, dispatch.generation, dispatch.unit_ids) == (
-        DispatchState.STARTED, 1, ("unit-n",),
+        DispatchState.STARTED,
+        1,
+        ("unit-n",),
     )
     assert permit is not None
     assert permit.holder == PermitHolder(_TENANT, run_id, dispatch.dispatch_id)
@@ -211,13 +229,18 @@ def _assert_active(aws: _OfflineAws, executions: _Executions, run_id: str = _RUN
     assert len(units) == 3
     assert all(unit.state is RunUnitState.PENDING and unit.attempt == 0 for unit in units)
     assert {unit.dispatch_id for unit in units} == {None}
-    assert sum(len(json.loads(value["input"])["unit_ids"])
-               for value in executions.stored.values()) == 1
+    assert (
+        sum(len(json.loads(value["input"])["unit_ids"]) for value in executions.stored.values())
+        == 1
+    )
 
 
 @pytest.mark.parametrize("winner", [0, 1])
 def test_recuperacoes_sobrepostas_disputam_um_permit_persistido(
-    offline_aws: _OfflineAws, caplog: pytest.LogCaptureFixture, winner: int, record_property: Any,
+    offline_aws: _OfflineAws,
+    caplog: pytest.LogCaptureFixture,
+    winner: int,
+    record_property: Any,
 ) -> None:
     _seed_graph(offline_aws)
     _other_graph(offline_aws, "rival")
@@ -240,37 +263,63 @@ def test_recuperacoes_sobrepostas_disputam_um_permit_persistido(
     assert json.loads(executions.calls[0]["input"])["run_id"] == runs[winner]
     _assert_active(offline_aws, executions, runs[winner])
     loser = runs[1 - winner]
-    deferred = [record.getMessage() for record in caplog.records
-                if record.getMessage().startswith("dispatch_deferred ")]
+    deferred = [
+        record.getMessage()
+        for record in caplog.records
+        if record.getMessage().startswith("dispatch_deferred ")
+    ]
     assert any(f"run_id={loser} " in line and "reason=permit_held" in line for line in deferred)
     dispatch, units, _ = _snapshot(offline_aws, loser)
     assert (dispatch.state, dispatch.execution_ref, dispatch.generation) == (
-        DispatchState.RESERVED, None, 1,
+        DispatchState.RESERVED,
+        None,
+        1,
     )
     assert all(unit.dispatch_id is None and unit.attempt == 0 for unit in units)
     for client in clients:
         assert client.pages
         assert all(len(page["raw"]["Items"]) == 2 for page in client.pages)
         assert all(len(page["view"]["Items"]) == 1 for page in client.pages)
-    record_property("race", json.dumps({"arrived": schedule.arrived, "claims": schedule.claims,
-                                       "pages": [client.pages for client in clients],
-                                       "wire": executions.calls, "stored": executions.stored}))
+    record_property(
+        "race",
+        json.dumps(
+            {
+                "arrived": schedule.arrived,
+                "claims": schedule.claims,
+                "pages": [client.pages for client in clients],
+                "wire": executions.calls,
+                "stored": executions.stored,
+            }
+        ),
+    )
 
 
 @pytest.mark.parametrize("winner", [0, 1])
 def test_mesmo_dispatch_reservado_concorrente_reutiliza_cas_sem_nova_task(
-    offline_aws: _OfflineAws, record_property: Any, winner: int,
+    offline_aws: _OfflineAws,
+    record_property: Any,
+    winner: int,
 ) -> None:
     _seed_graph(offline_aws)
-    ready = tuple(unit for unit in offline_aws.control_plane.list_run_units(_TENANT, _RUN)
-                  if unit.unit_id == "unit-n")
-    reserved = offline_aws.control_plane.reserve_run_dispatch(ReserveRunDispatch(
-        tenant_id=_TENANT, run_id=_RUN, wave_id=logical_wave_id(ready), unit_ids=("unit-n",),
-        now=_NOW, lease_seconds=3600,
-    ))
+    ready = tuple(
+        unit
+        for unit in offline_aws.control_plane.list_run_units(_TENANT, _RUN)
+        if unit.unit_id == "unit-n"
+    )
+    reserved = offline_aws.control_plane.reserve_run_dispatch(
+        ReserveRunDispatch(
+            tenant_id=_TENANT,
+            run_id=_RUN,
+            wave_id=logical_wave_id(ready),
+            unit_ids=("unit-n",),
+            now=_NOW,
+            lease_seconds=3600,
+        )
+    )
     executions, schedule = _Executions(offline_aws), _Schedule(winner)
-    runtimes = [_runtime(offline_aws, _Client(offline_aws, schedule, identity))
-                for identity in range(2)]
+    runtimes = [
+        _runtime(offline_aws, _Client(offline_aws, schedule, identity)) for identity in range(2)
+    ]
 
     results = _race(runtimes, schedule)
 
@@ -287,9 +336,16 @@ def test_mesmo_dispatch_reservado_concorrente_reutiliza_cas_sem_nova_task(
     assert _runtime(offline_aws).recovery.run_once(100).recovered == 1
     assert _snapshot(offline_aws) == before
     assert len(executions.calls) == 1
-    record_property("wire_and_creation", json.dumps({
-        "wire": executions.calls, "stored": executions.stored, "snapshot": repr(before),
-    }))
+    record_property(
+        "wire_and_creation",
+        json.dumps(
+            {
+                "wire": executions.calls,
+                "stored": executions.stored,
+                "snapshot": repr(before),
+            }
+        ),
+    )
 
 
 def test_permit_livre_inicia_uma_task_e_ocupado_adia_com_exit_zero(
@@ -308,8 +364,10 @@ def test_permit_livre_inicia_uma_task_e_ocupado_adia_com_exit_zero(
     assert rc == 0, events
     assert _snapshot(offline_aws) == before
     assert len(executions.calls) == len(executions.stored) == 1
-    assert any(event["event"].startswith("dispatch_deferred ")
-               and "run_id=rival " in event["event"] for event in events)
+    assert any(
+        event["event"].startswith("dispatch_deferred ") and "run_id=rival " in event["event"]
+        for event in events
+    )
     summary = next(event for event in events if event["event"] == "processor_recovery_completed")
     assert (summary["scanned"], summary["recovered"], summary["failed"]) == (2, 2, 0)
     assert summary["reconcile_failed"] is False
@@ -319,9 +377,14 @@ def _orphan(aws: _OfflineAws) -> None:
     holder = PermitHolder(_TENANT, "orphan", "1111111111111111")
     acquired = aws.control_plane.acquire_unit_permit(AcquireUnitPermit("prod", holder, _NOW, 3600))
     assert acquired.permit is not None
-    assert aws.control_plane.bind_unit_permit(BindUnitPermit(
-        "prod", acquired.permit.token, _PREFIX + holder.dispatch_id, _NOW,
-    ))
+    assert aws.control_plane.bind_unit_permit(
+        BindUnitPermit(
+            "prod",
+            acquired.permit.token,
+            _PREFIX + holder.dispatch_id,
+            _NOW,
+        )
+    )
 
 
 def _fail_run_write(aws: _OfflineAws, monkeypatch: pytest.MonkeyPatch) -> ClientError:
@@ -330,8 +393,10 @@ def _fail_run_write(aws: _OfflineAws, monkeypatch: pytest.MonkeyPatch) -> Client
     key = item_key(*run_entity_key(_TENANT, "aaa-failure"))
 
     def transact_write_items(**request: Any) -> Any:
-        if any(action.get("ConditionCheck", {}).get("Key") == key
-               for action in request["TransactItems"]):
+        if any(
+            action.get("ConditionCheck", {}).get("Key") == key
+            for action in request["TransactItems"]
+        ):
             raise error
         return original(**request)
 
@@ -357,20 +422,37 @@ def _failure_seed(aws: _OfflineAws, monkeypatch: pytest.MonkeyPatch, kind: str) 
 def _assert_failure_summary(events: list[dict[str, Any]], kind: str) -> None:
     summary = next(event for event in events if event["event"] == "processor_recovery_completed")
     failed = int(kind == "run")
-    assert (summary["scanned"], summary["recovered"], summary["failed"],
-            summary["reconcile_failed"]) == (1 + failed, 1, failed, not failed)
-    recovery = [event for event in events if event["event"].startswith("processor_recovery_")
-                or event["event"] == "processor_execution_observed"]
+    assert (
+        summary["scanned"],
+        summary["recovered"],
+        summary["failed"],
+        summary["reconcile_failed"],
+    ) == (1 + failed, 1, failed, not failed)
+    recovery = [
+        event
+        for event in events
+        if event["event"].startswith("processor_recovery_")
+        or event["event"] == "processor_execution_observed"
+    ]
     rendered = json.dumps(recovery)
     for forbidden in ("arn:", "serving/", "raw/", "manifest", "https://", "Bearer"):
         assert forbidden not in rendered
 
 
-@pytest.mark.parametrize("scenario", [
-    ("run", False), ("reconcile", False), ("run", True), ("reconcile", True),
-], ids=["run-factory", "reconcile-factory", "run-main", "reconcile-main"])
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        ("run", False),
+        ("reconcile", False),
+        ("run", True),
+        ("reconcile", True),
+    ],
+    ids=["run-factory", "reconcile-factory", "run-main", "reconcile-main"],
+)
 def test_falha_real_preserva_resumo_e_processa_candidato_restante(
-    offline_aws: _OfflineAws, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+    offline_aws: _OfflineAws,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
     scenario: tuple[str, bool],
 ) -> None:
     kind, public = scenario
@@ -392,17 +474,23 @@ def test_falha_real_preserva_resumo_e_processa_candidato_restante(
     if not public:
         assert failure is not None
         assert (failure.failed, len(failure.results), failure.reconcile_failed) == (
-            int(kind == "run"), 1, kind == "reconcile",
+            int(kind == "run"),
+            1,
+            kind == "reconcile",
         )
         if kind == "reconcile":
             assert isinstance(failure.__cause__, ProcessorExecutionUnavailable)
             assert failure.__cause__.__cause__ is injected
         else:
-            assert any(record.exc_info and record.exc_info[1] is injected
-                       for record in caplog.records)
+            assert any(
+                record.exc_info and record.exc_info[1] is injected for record in caplog.records
+            )
     elif kind == "run":
-        assert any(event["event"].startswith("recover_run_error ")
-                   and event["exception_type"] == "ClientError" for event in events)
+        assert any(
+            event["event"].startswith("recover_run_error ")
+            and event["exception_type"] == "ClientError"
+            for event in events
+        )
     offline_aws.step_functions.start_execution.assert_not_called()
     _assert_failure_summary(events, kind)
 
@@ -414,7 +502,9 @@ def test_permit_running_persistido_adia_sem_start_e_retorna_zero(
     _orphan(offline_aws)
     executions = _Executions(offline_aws)
     executions.stored["1111111111111111"] = {
-        "executionArn": _PREFIX + "1111111111111111", "status": "RUNNING", "input": "{}",
+        "executionArn": _PREFIX + "1111111111111111",
+        "status": "RUNNING",
+        "input": "{}",
     }
     permit = offline_aws.control_plane.observe_environment_gate("prod").permit
 
@@ -427,8 +517,10 @@ def test_permit_running_persistido_adia_sem_start_e_retorna_zero(
     )
     assert len(executions.stored) == 1
     assert offline_aws.control_plane.observe_environment_gate("prod").permit == permit
-    assert any(event["event"].startswith("dispatch_deferred ")
-               and "reason=permit_held" in event["event"] for event in events)
+    assert any(
+        event["event"].startswith("dispatch_deferred ") and "reason=permit_held" in event["event"]
+        for event in events
+    )
     dispatch, units, _ = _snapshot(offline_aws)
     assert (dispatch.state, dispatch.execution_ref) == (DispatchState.RESERVED, None)
     assert all(unit.state is RunUnitState.PENDING and unit.attempt == 0 for unit in units)

@@ -30,7 +30,9 @@ class FakeCatalog:
         self.calls: list[tuple[str, ReadConsistency]] = []
 
     def get_tenant_account(
-        self, tenant_id: TenantId, consistency: ReadConsistency,
+        self,
+        tenant_id: TenantId,
+        consistency: ReadConsistency,
     ) -> BillingAccountTenantLink | None:
         self.calls.append((tenant_id, consistency))
         return self.link
@@ -91,7 +93,10 @@ def test_bundle_expoe_modo_gate_capacidade_e_contas() -> None:
     gates = ApiBillingGates(BillingMode.DISABLED, gate, capacity, accounts)
 
     assert (gates.mode, gates.gate, gates.capacity, gates.accounts) == (
-        BillingMode.DISABLED, gate, capacity, accounts,
+        BillingMode.DISABLED,
+        gate,
+        capacity,
+        accounts,
     )
     assert gates.enforced is False
     assert ApiBillingGates(BillingMode.STRIPE, gate, capacity, accounts).enforced is True

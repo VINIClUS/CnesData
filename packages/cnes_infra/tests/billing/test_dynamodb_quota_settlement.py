@@ -371,7 +371,8 @@ def test_acoes_de_consumo_liquidam_o_reservado_na_transacao_do_chamador() -> Non
 
         stored = decode_reservation(_stored(env))[0]
         assert (stored.status, stored.consumed_scan_bytes) == (
-            ReservationStatus.CONSUMED, RESERVED_BYTES
+            ReservationStatus.CONSUMED,
+            RESERVED_BYTES,
         )
         usage = _usage(env)
         assert usage["consumed_runs"] == 1

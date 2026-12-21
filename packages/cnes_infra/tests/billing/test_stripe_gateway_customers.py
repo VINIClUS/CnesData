@@ -57,11 +57,13 @@ def test_customer_orfao_da_conta_e_reutilizado_sem_criar_outro() -> None:
 def test_customers_duplicados_reutiliza_o_mais_antigo_e_registra_contagem(caplog) -> None:
     caplog.set_level(logging.WARNING)
     gateway, client, _ = make_gateway()
-    client.v1.customers.search.return_value = page([
-        make_customer("cus_c", created=200),
-        make_customer("cus_b", created=100),
-        make_customer("cus_a", created=100),
-    ])
+    client.v1.customers.search.return_value = page(
+        [
+            make_customer("cus_c", created=200),
+            make_customer("cus_b", created=100),
+            make_customer("cus_a", created=100),
+        ]
+    )
 
     assert gateway.create_customer(_command()) == StripeCustomer("cus_a")
 
@@ -74,10 +76,12 @@ def test_customers_duplicados_reutiliza_o_mais_antigo_e_registra_contagem(caplog
 def test_customer_excluido_nao_e_reutilizado_nem_contado_como_duplicata(caplog) -> None:
     caplog.set_level(logging.WARNING)
     gateway, client, _ = make_gateway()
-    client.v1.customers.search.return_value = page([
-        make_customer("cus_live", created=200),
-        make_customer("cus_deleted", created=100, deleted=True),
-    ])
+    client.v1.customers.search.return_value = page(
+        [
+            make_customer("cus_live", created=200),
+            make_customer("cus_deleted", created=100, deleted=True),
+        ]
+    )
 
     assert gateway.create_customer(_command()) == StripeCustomer("cus_live")
 

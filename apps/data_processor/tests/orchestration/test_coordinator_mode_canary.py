@@ -1,4 +1,5 @@
 """PipelineCoordinator.resume recusa o namespace sintético sem contexto instalado."""
+
 from __future__ import annotations
 
 from unittest.mock import MagicMock
@@ -13,8 +14,12 @@ from data_processor.orchestration.coordinator import CoordinatorDependencies, Pi
 _TENANT = TenantId("prod-canary-0123456789abcdef0123456789abcdef")
 _RUN = "unit-aaaaaaaaaaaaaaaa"
 _BINDING = ModeCanaryBinding(
-    tenant_id=_TENANT, run_ids=(_RUN,), owner_sha256="a" * 64, record_sha256="b" * 64,
-    phase="unit", context_kind="promotion",
+    tenant_id=_TENANT,
+    run_ids=(_RUN,),
+    owner_sha256="a" * 64,
+    record_sha256="b" * 64,
+    phase="unit",
+    context_kind="promotion",
 )
 
 
@@ -24,7 +29,10 @@ def _coordinator(
     control_plane = MagicMock()
     executor = MagicMock()
     dependencies = CoordinatorDependencies(
-        control_plane=control_plane, executor=executor, publisher=MagicMock(), clock=MagicMock(),
+        control_plane=control_plane,
+        executor=executor,
+        publisher=MagicMock(),
+        clock=MagicMock(),
     )
     execution = ExecutionPolicyConfig(2, 300, ExecutionCallbacks(MagicMock(), MagicMock()))
     return PipelineCoordinator(dependencies, execution, binding), control_plane, executor

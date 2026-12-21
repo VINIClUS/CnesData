@@ -57,7 +57,9 @@ def test_revogacao_invalida_snapshot_e_fences_antes_de_cancelar_executor() -> No
     assert harness.projection.consistencies[0] is ReadConsistency.STRONG
     audit = harness.projection.writes[0].audit_events[0]
     assert (audit.event_type, audit.reason_code, audit.actor_id) == (
-        "entitlement.revoked", REASON, "admin-1",
+        "entitlement.revoked",
+        REASON,
+        "admin-1",
     )
     assert audit.attributes["previous_status"] == "active"
     assert result == RevocationResult(4, ("run_01", "run_02"), ())
@@ -185,9 +187,7 @@ def test_snapshot_com_versao_maior_por_webhook_retoma_progresso_armazenado() -> 
     harness.projection.snapshot = _snapshot(
         subscription_status=SubscriptionStatus.ADMIN_REVOKED, entitlement_version=6
     )
-    harness.store.progress = RevocationProgress(
-        ACCOUNT, 5, RevocationPhase.FENCING, None, NOW
-    )
+    harness.store.progress = RevocationProgress(ACCOUNT, 5, RevocationPhase.FENCING, None, NOW)
     result = harness.revoke()
     assert result.entitlement_version == 5
     assert result.fenced_run_ids == ("run_01", "run_02")
@@ -196,9 +196,7 @@ def test_snapshot_com_versao_maior_por_webhook_retoma_progresso_armazenado() -> 
 
 def test_nova_revogacao_apos_reativacao_reinicia_progresso_antigo() -> None:
     harness = _two_runs()
-    harness.store.progress = RevocationProgress(
-        ACCOUNT, 2, RevocationPhase.COMPLETE, None, NOW
-    )
+    harness.store.progress = RevocationProgress(ACCOUNT, 2, RevocationPhase.COMPLETE, None, NOW)
     result = harness.revoke()
     assert result.entitlement_version == 4
     assert result.fenced_run_ids == ("run_01", "run_02")
@@ -206,9 +204,7 @@ def test_nova_revogacao_apos_reativacao_reinicia_progresso_antigo() -> None:
 
 def test_conflito_ao_iniciar_progresso_usa_o_vencedor() -> None:
     harness = _two_runs()
-    harness.store.rival = RevocationProgress(
-        ACCOUNT, 4, RevocationPhase.COMPLETE, None, NOW
-    )
+    harness.store.rival = RevocationProgress(ACCOUNT, 4, RevocationPhase.COMPLETE, None, NOW)
     assert harness.revoke() == RevocationResult(4, (), ())
     assert harness.store.fence_requests == 0
 
@@ -315,7 +311,8 @@ def test_finalizacao_processa_a_pagina_inteira_e_salva_progresso_uma_vez() -> No
     ]
     assert harness.store.unit_calls == {"run_01": 2, "run_02": 2}
     assert [e.aggregate_id for e in harness.audit.events if e.event_type == "run.canceled"] == [
-        "run_01", "run_02",
+        "run_01",
+        "run_02",
     ]
 
 

@@ -124,7 +124,6 @@ class FakeAws(
         return good({"Account": ACCOUNT, "Arn": arn, "UserId": "synthetic"})
 
 
-
 @dataclass
 class FakeSession:
     aws: FakeAws

@@ -258,6 +258,7 @@ def test_widening_negado_falha_no_proprio_passo_sem_assumir_depois(tmp_path: Pat
     after = operations[operations.index("update-assume-role-policy") + 1 :]
     assert "assume-role" not in after
 
+
 def test_widening_so_com_tag_session_falha_no_passo_6_pareado(tmp_path: Path) -> None:
     lab = make_probe_lab(tmp_path, "iam-trust")
     original = lab.aws._iam_update_assume_role_policy

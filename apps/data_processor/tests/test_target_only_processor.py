@@ -1,4 +1,5 @@
 """Write-fence MIG-012: o processor só compõe o perfil aws e falha fechado."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -33,9 +34,15 @@ def test_rejeita_perfil_fora_de_aws(
     ]
 
 
-@pytest.mark.parametrize("module", [
-    "data_processor.poll", "data_processor.consumer", "data_processor.processor",
-    "data_processor.cdc_merger", "cnes_infra.storage",
-])
+@pytest.mark.parametrize(
+    "module",
+    [
+        "data_processor.poll",
+        "data_processor.consumer",
+        "data_processor.processor",
+        "data_processor.cdc_merger",
+        "cnes_infra.storage",
+    ],
+)
 def test_modulos_da_fila_legada_nao_existem_mais(module: str) -> None:
     assert importlib.util.find_spec(module) is None

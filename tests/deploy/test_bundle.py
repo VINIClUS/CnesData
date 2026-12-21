@@ -107,14 +107,19 @@ def test_cli_monta_os_tres_arquivos_do_bundle(tmp_path: Path) -> None:
     arguments += ["--compose", str(TEMPLATE), "--config-output", str(output), "--out", str(bundle)]
     assert main(arguments) == 0
     assert sorted(path.name for path in bundle.iterdir()) == [
-        "compose.yaml", "config.json", "release.json"]
+        "compose.yaml",
+        "config.json",
+        "release.json",
+    ]
     release = json.loads((bundle / "release.json").read_text())
     compose = yaml.safe_load((bundle / "compose.yaml").read_text())
     assert compose["services"]["api"]["image"] == release["images"]["central_api"]
     assert release["promotion_id"] == identifier
     config = (bundle / "config.json").read_bytes()
-    assert hashlib.sha256(config).hexdigest() == hashlib.sha256(render_config(
-        json.dumps(CONFIG).encode())).hexdigest()
+    assert (
+        hashlib.sha256(config).hexdigest()
+        == hashlib.sha256(render_config(json.dumps(CONFIG).encode())).hexdigest()
+    )
 
 
 def test_cli_nao_grava_bundle_parcial_quando_config_e_invalido(tmp_path: Path) -> None:
@@ -123,9 +128,20 @@ def test_cli_nao_grava_bundle_parcial_quando_config_e_invalido(tmp_path: Path) -
     output = tmp_path / "tofu-output.json"
     output.write_text("null")
     bundle = tmp_path / "bundle"
-    arguments = ["--record", str(record), "--tree", TREE, "--promotion-id",
-                 "20261215T103005Z-aaaaaaaaaaaa", "--compose", str(TEMPLATE),
-                 "--config-output", str(output), "--out", str(bundle)]
+    arguments = [
+        "--record",
+        str(record),
+        "--tree",
+        TREE,
+        "--promotion-id",
+        "20261215T103005Z-aaaaaaaaaaaa",
+        "--compose",
+        str(TEMPLATE),
+        "--config-output",
+        str(output),
+        "--out",
+        str(bundle),
+    ]
     with pytest.raises(BundleError):
         main(arguments)
     assert not bundle.exists()

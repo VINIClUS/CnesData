@@ -33,8 +33,11 @@ def _digest(text: str) -> str:
 def _cursor(cursor: OutboxCursor | None) -> str:
     if cursor is None:
         return "none"
-    body = json.dumps({"position": cursor.position, "version": cursor.version},
-                      sort_keys=True, separators=(",", ":"))
+    body = json.dumps(
+        {"position": cursor.position, "version": cursor.version},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
     return _digest(body)
 
 
@@ -73,10 +76,13 @@ class _Observation:
             "mode_canary_audit_event event_id=%s tenant_id=%s event_sha256=%s identity_key=%s "
             "object_key=%s configured_retention_mode=COMPLIANCE configured_retain_until=%s "
             "appended=%s delivered=%s",
-            event.event_id, event.tenant_id, _digest(body),
+            event.event_id,
+            event.tenant_id,
+            _digest(body),
             f"audit/.event-id/{event.event_id}.json",
             f"audit/{event.tenant_id}/{created:%Y}/{created:%m}/{created:%d}/{event.event_id}.json",
-            retain, _flag(event.event_id in self.appended),
+            retain,
+            _flag(event.event_id in self.appended),
             _flag(event.event_id in self.delivered),
         )
 
@@ -90,10 +96,13 @@ class _Observation:
             "wrap=%s delivered=%s failed=%s bound=%d missing=%s",
             "none" if locator is None else locator.owner_sha256,
             "none" if locator is None else locator.record_sha256,
-            _cursor(None if page is None else page.expected), _cursor(after), self.cas,
+            _cursor(None if page is None else page.expected),
+            _cursor(after),
+            self.cas,
             _flag(page is not None and page.next_cursor.position is None),
             "none" if result is None else result.delivered,
-            "none" if result is None else result.failed, len(bound),
+            "none" if result is None else result.failed,
+            len(bound),
             ",".join(missing) or "none",
         )
 
@@ -116,7 +125,9 @@ class _ObservedPlane:
         self._observation.delivered.add(event_id)
 
     def advance_outbox_cursor(
-        self, expected: OutboxCursor | None, next_cursor: OutboxCursor | None,
+        self,
+        expected: OutboxCursor | None,
+        next_cursor: OutboxCursor | None,
     ) -> bool:
         applied = self._inner.advance_outbox_cursor(expected, next_cursor)
         self._observation.cas = "applied" if applied else "conflict"
@@ -134,7 +145,8 @@ class _ObservedSink:
 
 
 def run_audit_dispatch_once(
-    runtime: AwsAuditRuntime, observe: AuditObserveLocator | None = None,
+    runtime: AwsAuditRuntime,
+    observe: AuditObserveLocator | None = None,
 ) -> int:
     """Executa uma única página canônica da outbox e observa só eventos sintéticos.
 
@@ -145,7 +157,10 @@ def run_audit_dispatch_once(
     plane = cast("ControlPlanePort", _ObservedPlane(runtime.control_plane, observation))
     try:
         result = dispatch_once(
-            plane, _ObservedSink(runtime.sink, observation), runtime.clock(), limit=100,
+            plane,
+            _ObservedSink(runtime.sink, observation),
+            runtime.clock(),
+            limit=100,
         )
     except BaseException:
         with suppress(Exception):

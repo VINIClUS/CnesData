@@ -1,4 +1,5 @@
 """Montagem, seeding e condução do runtime AWS composto sobre os emuladores (AWS-014)."""
+
 from __future__ import annotations
 
 import json
@@ -126,19 +127,25 @@ class RawSubmission:
 
 
 def runtime_values(
-    resources: EmulatorResources, overrides: dict[str, str] | None = None,
+    resources: EmulatorResources,
+    overrides: dict[str, str] | None = None,
 ) -> dict[str, str]:
     values = {
-        "PROFILE": "aws", "AUTH_MODE": "oidc", "AWS_REGION": RecordingSession.REGION,
+        "PROFILE": "aws",
+        "AUTH_MODE": "oidc",
+        "AWS_REGION": RecordingSession.REGION,
         "AWS_CONTROL_PLANE_TABLE": resources.table_name,
-        "AWS_DATA_BUCKET": resources.data_bucket, "AWS_AUDIT_BUCKET": resources.audit_bucket,
+        "AWS_DATA_BUCKET": resources.data_bucket,
+        "AWS_AUDIT_BUCKET": resources.audit_bucket,
         "AWS_STATE_MACHINE_ARN": resources.state_machine_arn,
         "AWS_PROCESSOR_CONTAINER_NAME": "processor",
         "AWS_PROCESSOR_MAX_CONCURRENCY": str(MAX_CONCURRENCY),
         "AWS_PROCESSOR_LEASE_SECONDS": str(LEASE_SECONDS),
         "AWS_PROCESSOR_RECOVERY_BATCH_SIZE": "10",
-        "AWS_SERVING_URL_TTL_SECONDS": "300", "AWS_AUDIT_RETENTION_DAYS": "1",
-        "OIDC_ISSUER": ISSUER, "OIDC_AUDIENCE": "cnesdata-dashboard",
+        "AWS_SERVING_URL_TTL_SECONDS": "300",
+        "AWS_AUDIT_RETENTION_DAYS": "1",
+        "OIDC_ISSUER": ISSUER,
+        "OIDC_AUDIENCE": "cnesdata-dashboard",
         "DYNAMODB_ENDPOINT_URL": resources.dynamodb_endpoint,
         "AWS_ENDPOINT_URL": resources.service_endpoint,
     }
@@ -146,13 +153,18 @@ def runtime_values(
 
 
 def recovery_runtime_values(
-    resources: EmulatorResources, overrides: dict[str, str] | None = None,
+    resources: EmulatorResources,
+    overrides: dict[str, str] | None = None,
 ) -> dict[str, str]:
-    return runtime_values(resources, {
-        "AWS_STATE_MACHINE_ARN": resources.recovery_state_machine_arn,
-        "AWS_PROCESSOR_LEASE_SECONDS": "3600",
-        "AWS_PROCESSOR_RECOVERY_BATCH_SIZE": "100",
-    } | (overrides or {}))
+    return runtime_values(
+        resources,
+        {
+            "AWS_STATE_MACHINE_ARN": resources.recovery_state_machine_arn,
+            "AWS_PROCESSOR_LEASE_SECONDS": "3600",
+            "AWS_PROCESSOR_RECOVERY_BATCH_SIZE": "100",
+        }
+        | (overrides or {}),
+    )
 
 
 def new_session(resources: EmulatorResources) -> RecordingSession:
@@ -164,10 +176,15 @@ def principal(user_id: str) -> OidcPrincipal:
 
 
 def seed_membership(runtime: AwsTestRuntime, tenant_id: TenantId, user_id: str) -> None:
-    runtime.api.control_plane.put_membership(Membership(
-        tenant_id=tenant_id, user_id=user_id, role="gestor",
-        created_at=runtime.clock.now(), oidc_issuer=ISSUER,
-    ))
+    runtime.api.control_plane.put_membership(
+        Membership(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            role="gestor",
+            created_at=runtime.clock.now(),
+            oidc_issuer=ISSUER,
+        )
+    )
 
 
 def delete_membership(runtime: AwsTestRuntime, tenant_id: TenantId, user_id: str) -> None:
@@ -179,8 +196,13 @@ def delete_membership(runtime: AwsTestRuntime, tenant_id: TenantId, user_id: str
 
 def _event(tenant_id: TenantId, event_id: str, now: datetime) -> OutboxEvent:
     return OutboxEvent(
-        tenant_id=tenant_id, event_id=event_id, event_type="aws014.seeded",
-        aggregate_id=event_id, payload={}, created_at=now, delivered_at=None,
+        tenant_id=tenant_id,
+        event_id=event_id,
+        event_type="aws014.seeded",
+        aggregate_id=event_id,
+        payload={},
+        created_at=now,
+        delivered_at=None,
     )
 
 
@@ -196,49 +218,95 @@ def _raw_manifest(runtime: AwsTestRuntime, source: RawSource, tenant_id: TenantI
     files = json.loads((_FIXTURES / "fixture-manifest.json").read_text())["files"]
     meta = files[f"{source.stem}.parquet"]
     return RawManifest(
-        manifest_version=1, manifest_id=source.manifest_id, tenant_id=tenant_id,
-        source_type=source.source_type, file_subtype=_FILE_SUBTYPE, competencia=COMPETENCIA,
-        agent_id=_AGENT_ID, agent_version="1.0.0", schema_version=meta["schema_version"],
-        snapshot_mode=SnapshotMode.FULL, snapshot_id=source.manifest_id,
-        base_snapshot_id=None, sequence=1, previous_manifest_sha256=None,
-        object_sha256=digest, row_count=meta["row_count"], size_bytes=len(body),
-        object_key=key, created_at=runtime.clock.now(),
+        manifest_version=1,
+        manifest_id=source.manifest_id,
+        tenant_id=tenant_id,
+        source_type=source.source_type,
+        file_subtype=_FILE_SUBTYPE,
+        competencia=COMPETENCIA,
+        agent_id=_AGENT_ID,
+        agent_version="1.0.0",
+        schema_version=meta["schema_version"],
+        snapshot_mode=SnapshotMode.FULL,
+        snapshot_id=source.manifest_id,
+        base_snapshot_id=None,
+        sequence=1,
+        previous_manifest_sha256=None,
+        object_sha256=digest,
+        row_count=meta["row_count"],
+        size_bytes=len(body),
+        object_key=key,
+        created_at=runtime.clock.now(),
     )
 
 
 def create_raw_job(
-    runtime: AwsTestRuntime, source: RawSource, tenant_id: TenantId = TENANT,
+    runtime: AwsTestRuntime,
+    source: RawSource,
+    tenant_id: TenantId = TENANT,
 ) -> RawSubmission:
     control_plane, now = runtime.api.control_plane, runtime.clock.now()
-    control_plane.put_agent(Agent(
-        tenant_id=tenant_id, agent_id=_AGENT_ID, state=AgentState.ACTIVE, version="1.0.0",
-        certificate_fingerprint="a" * 64, last_seen_at=None, created_at=now,
-    ))
+    control_plane.put_agent(
+        Agent(
+            tenant_id=tenant_id,
+            agent_id=_AGENT_ID,
+            state=AgentState.ACTIVE,
+            version="1.0.0",
+            certificate_fingerprint="a" * 64,
+            last_seen_at=None,
+            created_at=now,
+        )
+    )
     manifest = _raw_manifest(runtime, source, tenant_id)
-    job = control_plane.create_job(Job(
-        tenant_id=tenant_id, job_id=f"job-{source.manifest_id}", agent_id=_AGENT_ID,
-        source_type=source.source_type.value, file_subtype=_FILE_SUBTYPE,
-        competencia=COMPETENCIA, requested_snapshot_mode="FULL", state=JobState.PENDING,
-        attempt=0, fencing_token=0, lease_owner=None, lease_until=None,
-        result_manifest_id=None, result_manifest_key=None, error_code=None, created_at=now,
-    ), _event(tenant_id, f"job.created:{source.manifest_id}", now))
+    job = control_plane.create_job(
+        Job(
+            tenant_id=tenant_id,
+            job_id=f"job-{source.manifest_id}",
+            agent_id=_AGENT_ID,
+            source_type=source.source_type.value,
+            file_subtype=_FILE_SUBTYPE,
+            competencia=COMPETENCIA,
+            requested_snapshot_mode="FULL",
+            state=JobState.PENDING,
+            attempt=0,
+            fencing_token=0,
+            lease_owner=None,
+            lease_until=None,
+            result_manifest_id=None,
+            result_manifest_key=None,
+            error_code=None,
+            created_at=now,
+        ),
+        _event(tenant_id, f"job.created:{source.manifest_id}", now),
+    )
     return RawSubmission(job=job, manifest=manifest)
 
 
 def accept_raw_job(runtime: AwsTestRuntime, submission: RawSubmission) -> Job:
     control_plane, now, job = runtime.api.control_plane, runtime.clock.now(), submission.job
-    claimed = control_plane.claim_job(ClaimJob(
-        tenant_id=job.tenant_id, job_id=job.job_id, owner=_AGENT_ID, now=now,
-        lease_seconds=LEASE_SECONDS,
-    ))
+    claimed = control_plane.claim_job(
+        ClaimJob(
+            tenant_id=job.tenant_id,
+            job_id=job.job_id,
+            owner=_AGENT_ID,
+            now=now,
+            lease_seconds=LEASE_SECONDS,
+        )
+    )
     assert claimed is not None, "raw_job_claim=missing"
     manifest = submission.manifest
-    runtime.api.raw_ingestion.register(RegisterRawManifest(
-        tenant_id=job.tenant_id, agent_id=job.agent_id, job_id=job.job_id, owner=_AGENT_ID,
-        fencing_token=claimed.fencing_token, manifest=manifest,
-        manifest_bytes=manifest.model_dump_json(exclude_none=False, by_alias=False).encode(),
-        now=now,
-    ))
+    runtime.api.raw_ingestion.register(
+        RegisterRawManifest(
+            tenant_id=job.tenant_id,
+            agent_id=job.agent_id,
+            job_id=job.job_id,
+            owner=_AGENT_ID,
+            fencing_token=claimed.fencing_token,
+            manifest=manifest,
+            manifest_bytes=manifest.model_dump_json(exclude_none=False, by_alias=False).encode(),
+            now=now,
+        )
+    )
     return cast("Job", control_plane.get_job(job.tenant_id, job.job_id))
 
 
@@ -254,8 +322,13 @@ def break_raw_source(runtime: AwsTestRuntime, source: RawSource) -> None:
 def put_planned_run(runtime: AwsTestRuntime, run_id: str, tenant_id: TenantId = TENANT) -> Run:
     definition = runtime.api.source_catalog.for_pipeline(DATASET)
     run = Run(
-        tenant_id=tenant_id, run_id=run_id, competencia=COMPETENCIA, dataset_name=DATASET,
-        state=RunState.PLANNED, dependencies=definition.dependencies, missing_sources=(),
+        tenant_id=tenant_id,
+        run_id=run_id,
+        competencia=COMPETENCIA,
+        dataset_name=DATASET,
+        state=RunState.PLANNED,
+        dependencies=definition.dependencies,
+        missing_sources=(),
         created_at=runtime.clock.now(),
     )
     runtime.api.control_plane.put_run(run)
@@ -275,21 +348,32 @@ def planned_run(runtime: AwsTestRuntime, run_id: str = RUN_ID) -> Run:
         RawManifestRef(
             manifest_id=source.manifest_id,
             manifest_key=raw_data_key(source).removesuffix("data.parquet") + "manifest.json",
-            source_type=source.source_type.value, file_subtype=_FILE_SUBTYPE,
+            source_type=source.source_type.value,
+            file_subtype=_FILE_SUBTYPE,
             partition=COMPETENCIA,
         )
         for source in (LOCAL, NACIONAL)
     )
     plan = plan_run(PlanRequest(run=run, manifests=manifests, deployment_limit=MAX_CONCURRENCY))
     control_plane = runtime.api.control_plane
-    control_plane.put_run_units(PutRunUnits(
-        tenant_id=run.tenant_id, run_id=run.run_id, expected_run_state=RunState.PLANNED,
-        units=plan.units,
-    ))
-    return control_plane.transition_run(TransitionRun(
-        tenant_id=run.tenant_id, run_id=run.run_id, expected_state=RunState.PLANNED,
-        new_state=RunState.PROCESSING, missing_sources=(),
-    ), _event(run.tenant_id, f"run.processing:{run.run_id}", runtime.clock.now()))
+    control_plane.put_run_units(
+        PutRunUnits(
+            tenant_id=run.tenant_id,
+            run_id=run.run_id,
+            expected_run_state=RunState.PLANNED,
+            units=plan.units,
+        )
+    )
+    return control_plane.transition_run(
+        TransitionRun(
+            tenant_id=run.tenant_id,
+            run_id=run.run_id,
+            expected_state=RunState.PLANNED,
+            new_state=RunState.PROCESSING,
+            missing_sources=(),
+        ),
+        _event(run.tenant_id, f"run.processing:{run.run_id}", runtime.clock.now()),
+    )
 
 
 def active_dispatch(runtime: AwsTestRuntime, run: Run) -> RunDispatch:
@@ -322,15 +406,21 @@ def stages(runtime: AwsTestRuntime, run: Run, unit_ids: tuple[str, ...]) -> tupl
 
 def unit_message(dispatch: RunDispatch, unit_id: str, now: datetime) -> RunUnitMessage:
     return RunUnitMessage(
-        tenant_id=dispatch.tenant_id, run_id=dispatch.run_id, wave_id=dispatch.wave_id,
-        dispatch_id=dispatch.dispatch_id, unit_id=unit_id,
+        tenant_id=dispatch.tenant_id,
+        run_id=dispatch.run_id,
+        wave_id=dispatch.wave_id,
+        dispatch_id=dispatch.dispatch_id,
+        unit_id=unit_id,
         owner=cast("str", dispatch.execution_ref),
-        now=now, lease_seconds=LEASE_SECONDS,
+        now=now,
+        lease_seconds=LEASE_SECONDS,
     )
 
 
 def drive_dispatch_units(
-    runtime: AwsTestRuntime, dispatch: RunDispatch, status: str = "SUCCEEDED",
+    runtime: AwsTestRuntime,
+    dispatch: RunDispatch,
+    status: str = "SUCCEEDED",
 ) -> tuple[RunUnit, ...]:
     handled = tuple(
         runtime.processor.unit_handler.handle(unit_message(dispatch, unit_id, runtime.clock.now()))
@@ -372,13 +462,22 @@ def execution_name(execution_ref: str) -> str:
 
 
 def claim_unit(
-    runtime: AwsTestRuntime, dispatch: RunDispatch, owner: str, lease_seconds: int,
+    runtime: AwsTestRuntime,
+    dispatch: RunDispatch,
+    owner: str,
+    lease_seconds: int,
 ) -> RunUnit:
-    claimed = runtime.processor.control_plane.claim_run_unit(ClaimRunUnit(
-        tenant_id=dispatch.tenant_id, run_id=dispatch.run_id, unit_id=dispatch.unit_ids[0],
-        dispatch_id=dispatch.dispatch_id, owner=owner, now=runtime.clock.now(),
-        lease_seconds=lease_seconds,
-    ))
+    claimed = runtime.processor.control_plane.claim_run_unit(
+        ClaimRunUnit(
+            tenant_id=dispatch.tenant_id,
+            run_id=dispatch.run_id,
+            unit_id=dispatch.unit_ids[0],
+            dispatch_id=dispatch.dispatch_id,
+            owner=owner,
+            now=runtime.clock.now(),
+            lease_seconds=lease_seconds,
+        )
+    )
     assert claimed is not None, "unit_claim=missing"
     return claimed
 
@@ -386,8 +485,11 @@ def claim_unit(
 def commit_unit(runtime: AwsTestRuntime, unit: RunUnit, manifest_id: str) -> RunUnit:
     key = attempt_object_key(unit_attempt_prefix(unit), f"manifests/{manifest_id}/manifest.json")
     command = CommitRunUnit(
-        tenant_id=unit.tenant_id, run_id=unit.run_id, unit_id=unit.unit_id,
-        dispatch_id=cast("str", unit.dispatch_id), owner=cast("str", unit.lease_owner),
+        tenant_id=unit.tenant_id,
+        run_id=unit.run_id,
+        unit_id=unit.unit_id,
+        dispatch_id=cast("str", unit.dispatch_id),
+        owner=cast("str", unit.lease_owner),
         fencing_token=unit.fencing_token,
         output_manifests=(ManifestRef(manifest_id=manifest_id, manifest_key=key),),
     )
@@ -397,15 +499,19 @@ def commit_unit(runtime: AwsTestRuntime, unit: RunUnit, manifest_id: str) -> Run
 
 
 def build_coordinator(
-    runtime: AwsTestRuntime, control_plane: ControlPlanePort,
+    runtime: AwsTestRuntime,
+    control_plane: ControlPlanePort,
 ) -> PipelineCoordinator:
     return PipelineCoordinator(
         CoordinatorDependencies(
-            control_plane=control_plane, executor=runtime.processor.executor,
-            publisher=runtime.processor.publisher, clock=runtime.clock.now,
+            control_plane=control_plane,
+            executor=runtime.processor.executor,
+            publisher=runtime.processor.publisher,
+            clock=runtime.clock.now,
         ),
         ExecutionPolicyConfig(
-            MAX_CONCURRENCY, LEASE_SECONDS,
+            MAX_CONCURRENCY,
+            LEASE_SECONDS,
             ExecutionCallbacks(allow_execution, noop_execution_started),
         ),
     )
@@ -426,14 +532,31 @@ def _materialized_unit(runtime: AwsTestRuntime, run: Run) -> RunUnit:
     body = b'{"schema_version": "cnes-serving-v1"}'
     digest = sha256(body).hexdigest()
     object_key = serving_key(run.tenant_id, run.run_id)
-    prefix = unit_attempt_prefix(cast("RunUnit", SimpleNamespace(
-        tenant_id=run.tenant_id, run_id=run.run_id, unit_id="unit-materialize", attempt=1,
-    )))
+    prefix = unit_attempt_prefix(
+        cast(
+            "RunUnit",
+            SimpleNamespace(
+                tenant_id=run.tenant_id,
+                run_id=run.run_id,
+                unit_id="unit-materialize",
+                attempt=1,
+            ),
+        )
+    )
     manifest = OutputManifest(
-        manifest_version=1, manifest_id=f"serving-{run.run_id}", tenant_id=run.tenant_id,
-        layer="serving", source_type=None, competencia=COMPETENCIA, run_id=run.run_id,
-        unit_id="unit-materialize", attempt=1, schema_version="cnes-serving-v1",
-        object_key=object_key, object_sha256=digest, row_count=1,
+        manifest_version=1,
+        manifest_id=f"serving-{run.run_id}",
+        tenant_id=run.tenant_id,
+        layer="serving",
+        source_type=None,
+        competencia=COMPETENCIA,
+        run_id=run.run_id,
+        unit_id="unit-materialize",
+        attempt=1,
+        schema_version="cnes-serving-v1",
+        object_key=object_key,
+        object_sha256=digest,
+        row_count=1,
         created_at=runtime.clock.now(),
     )
     store = runtime.api.object_store
@@ -442,25 +565,41 @@ def _materialized_unit(runtime: AwsTestRuntime, run: Run) -> RunUnit:
     payload = manifest.model_dump_json(exclude_none=False, by_alias=False).encode()
     store.put(sidecar, BytesIO(payload), sha256(payload).hexdigest())
     return RunUnit(
-        tenant_id=run.tenant_id, run_id=run.run_id, unit_id="unit-materialize",
-        stage=RunStage.MATERIALIZE, source_type=None, file_subtype=None, partition="all",
-        depends_on_unit_ids=("unit-upstream",), input_manifests=(),
-        state=RunUnitState.SUCCEEDED, attempt=1, fencing_token=1, lease_owner=None,
-        lease_until=None, dispatch_id=None,
+        tenant_id=run.tenant_id,
+        run_id=run.run_id,
+        unit_id="unit-materialize",
+        stage=RunStage.MATERIALIZE,
+        source_type=None,
+        file_subtype=None,
+        partition="all",
+        depends_on_unit_ids=("unit-upstream",),
+        input_manifests=(),
+        state=RunUnitState.SUCCEEDED,
+        attempt=1,
+        fencing_token=1,
+        lease_owner=None,
+        lease_until=None,
+        dispatch_id=None,
         output_manifests=(ManifestRef(manifest_id=manifest.manifest_id, manifest_key=sidecar),),
         error_code=None,
     )
 
 
 def prepare_publication(
-    runtime: AwsTestRuntime, run_id: str, tenant_id: TenantId = TENANT,
+    runtime: AwsTestRuntime,
+    run_id: str,
+    tenant_id: TenantId = TENANT,
 ) -> PublishRequest:
     now = runtime.clock.now()
     run = Run(
-        tenant_id=tenant_id, run_id=run_id, competencia=COMPETENCIA, dataset_name=DATASET,
+        tenant_id=tenant_id,
+        run_id=run_id,
+        competencia=COMPETENCIA,
+        dataset_name=DATASET,
         state=RunState.PUBLISHING,
         dependencies=runtime.api.source_catalog.for_pipeline(DATASET).dependencies,
-        missing_sources=(), created_at=now,
+        missing_sources=(),
+        created_at=now,
     )
     unit = _materialized_unit(runtime, run)
     runtime.api.control_plane.put_run(run)
@@ -470,7 +609,9 @@ def prepare_publication(
 
 
 def publish_version(
-    runtime: AwsTestRuntime, run_id: str, tenant_id: TenantId = TENANT,
+    runtime: AwsTestRuntime,
+    run_id: str,
+    tenant_id: TenantId = TENANT,
 ) -> PublishResult:
     return runtime.processor.publisher.publish(prepare_publication(runtime, run_id, tenant_id))
 

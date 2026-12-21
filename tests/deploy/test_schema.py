@@ -83,8 +83,11 @@ def test_pattern_casa_a_string_inteira_sem_newline_final() -> None:
 
 
 def test_pattern_properties_casa_o_nome_inteiro_sem_newline_final() -> None:
-    schema = {"type": "object", "additionalProperties": False,
-              "patternProperties": {"^x-[a-z]+$": {"type": "integer"}}}
+    schema = {
+        "type": "object",
+        "additionalProperties": False,
+        "patternProperties": {"^x-[a-z]+$": {"type": "integer"}},
+    }
     validate(schema, {"x-a": 1})
     with pytest.raises(ValidationError, match="reason=additionalProperties"):
         validate(schema, {"x-a\n": 1})

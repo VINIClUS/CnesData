@@ -68,10 +68,7 @@ def test_ordem_espera_active_transacao_quatro_lotes_e_contagem(tmp_path: Path) -
     lab.aws.tables[NAME].ready_in = 3
     run(lab)
     assert operations(lab) == (
-        ["describe-table"] * 4
-        + ["transact-write-items"]
-        + ["batch-write-item"] * 4
-        + ["scan"]
+        ["describe-table"] * 4 + ["transact-write-items"] + ["batch-write-item"] * 4 + ["scan"]
     )
     assert len(lab.pauses) == 3
     assert set(lab.pauses) == {2.0}
@@ -106,9 +103,7 @@ def test_quatro_lotes_de_25_puts_sem_chaves_repetidas_nem_da_transacao(lab: Prob
 
 def test_contagem_e_scan_fortemente_consistente_so_com_count(lab: ProbeLab) -> None:
     run(lab)
-    assert requests(lab, "scan") == [
-        {"TableName": NAME, "Select": "COUNT", "ConsistentRead": True}
-    ]
+    assert requests(lab, "scan") == [{"TableName": NAME, "Select": "COUNT", "ConsistentRead": True}]
 
 
 def test_contagem_vem_do_scan_e_nao_do_que_foi_enviado(tmp_path: Path) -> None:
@@ -277,6 +272,7 @@ def test_gsi_que_nunca_fica_active_esgota_a_espera_sem_escrever(tmp_path: Path) 
     assert set(operations(lab)) == {"describe-table"}
     assert len(lab.aws.calls) == 30
 
+
 def broken(breakage: str) -> dict[str, object] | None:
     if breakage == "ausente":
         return None
@@ -285,9 +281,7 @@ def broken(breakage: str) -> dict[str, object] | None:
     return {**THROUGHPUT, "MaxWriteRequestUnits": 26}
 
 
-@pytest.mark.parametrize(
-    "target", ["table", *INDEXES], ids=lambda target: f"mismatch-{target}"
-)
+@pytest.mark.parametrize("target", ["table", *INDEXES], ids=lambda target: f"mismatch-{target}")
 @pytest.mark.parametrize("breakage", ["leitura", "escrita", "ausente"])
 def test_divergencia_de_teto_na_leitura_falha_antes_de_qualquer_escrita(
     lab: ProbeLab, target: str, breakage: str

@@ -1,4 +1,5 @@
 """Regressão: transformer remove pontuação antes de validar/pad CPF."""
+
 import polars as pl
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -7,28 +8,30 @@ from cnes_domain.processing.transformer import transformar
 
 
 def _df_minimo(cpf: str | None) -> pl.DataFrame:
-    return pl.DataFrame({
-        "CPF": [cpf],
-        "CNS": ["702002887429583"],
-        "NOME_PROFISSIONAL": ["TESTE"],
-        "NOME_SOCIAL": [None],
-        "SEXO": ["F"],
-        "DATA_NASCIMENTO": ["1990-01-01"],
-        "CBO": ["515105"],
-        "TIPO_VINCULO": ["010101"],
-        "SUS": ["S"],
-        "CH_TOTAL": [40],
-        "CH_AMBULATORIAL": [40],
-        "CH_OUTRAS": [0],
-        "CH_HOSPITALAR": [0],
-        "CNES": ["0985333"],
-        "ESTABELECIMENTO": ["UBS TESTE"],
-        "TIPO_UNIDADE": ["02"],
-        "COD_MUNICIPIO": ["354130"],
-        "INE": [None],
-        "NOME_EQUIPE": [None],
-        "TIPO_EQUIPE": [None],
-    })
+    return pl.DataFrame(
+        {
+            "CPF": [cpf],
+            "CNS": ["702002887429583"],
+            "NOME_PROFISSIONAL": ["TESTE"],
+            "NOME_SOCIAL": [None],
+            "SEXO": ["F"],
+            "DATA_NASCIMENTO": ["1990-01-01"],
+            "CBO": ["515105"],
+            "TIPO_VINCULO": ["010101"],
+            "SUS": ["S"],
+            "CH_TOTAL": [40],
+            "CH_AMBULATORIAL": [40],
+            "CH_OUTRAS": [0],
+            "CH_HOSPITALAR": [0],
+            "CNES": ["0985333"],
+            "ESTABELECIMENTO": ["UBS TESTE"],
+            "TIPO_UNIDADE": ["02"],
+            "COD_MUNICIPIO": ["354130"],
+            "INE": [None],
+            "NOME_EQUIPE": [None],
+            "TIPO_EQUIPE": [None],
+        }
+    )
 
 
 class TestCpfComPontuacao:
@@ -86,7 +89,8 @@ class TestCpfPropertyInvariant:
     )
     @settings(max_examples=200, deadline=None)
     def test_saida_contem_apenas_digitos_quando_preservada(
-        self, entrada: str,
+        self,
+        entrada: str,
     ) -> None:
         resultado = transformar(_df_minimo(entrada))
         if resultado.height == 1:

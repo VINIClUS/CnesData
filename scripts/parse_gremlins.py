@@ -1,4 +1,5 @@
 """Formata report JSON do gremlins em markdown para GITHUB_STEP_SUMMARY."""
+
 from __future__ import annotations
 
 import json

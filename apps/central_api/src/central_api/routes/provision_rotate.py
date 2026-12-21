@@ -1,4 +1,5 @@
 """Cert rotation route — POST /provision/cert/rotate (mTLS-gated)."""
+
 from __future__ import annotations
 
 from typing import Annotated
@@ -22,7 +23,11 @@ async def provision_cert_rotate(
 ) -> CertRotateResponse:
     set_tenant_id(identity.tenant_id)
     issued = await run_in_threadpool(
-        issue_recorded_certificate, request, body.csr_pem, identity.agent_id, identity.tenant_id,
+        issue_recorded_certificate,
+        request,
+        body.csr_pem,
+        identity.agent_id,
+        identity.tenant_id,
     )
     return CertRotateResponse(
         cert_pem=issued.leaf_pem.decode(),

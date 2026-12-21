@@ -102,7 +102,9 @@ class _SpyProjection:
         self.calls: list[tuple[str, ReadConsistency]] = []
 
     def get_snapshot(
-        self, billing_account_id: str, consistency: ReadConsistency,
+        self,
+        billing_account_id: str,
+        consistency: ReadConsistency,
     ) -> EntitlementSnapshot | None:
         self.calls.append((billing_account_id, consistency))
         return self.snapshot
@@ -114,7 +116,10 @@ class _SpyProjection:
         raise AssertionError("write_called")
 
     def complete_claim_unchanged(
-        self, claim: Any, billing_account_id: str, expected_version: int,
+        self,
+        claim: Any,
+        billing_account_id: str,
+        expected_version: int,
     ) -> bool:
         raise AssertionError("write_called")
 
@@ -183,14 +188,16 @@ class _Harness:
         self.quotas = _SpyQuotas()
         self.factory = _Factory()
         self.cache = cache
-        self.gate = EntitlementGate(EntitlementGateDependencies(
-            projection=self.projection,
-            quotas=self.quotas,
-            clock=lambda: _NOW,
-            run_settings=RunReservationSettings(4, self.factory, _TTL),
-            policy=policy or EntitlementPolicy(),
-            cache=cache,
-        ))
+        self.gate = EntitlementGate(
+            EntitlementGateDependencies(
+                projection=self.projection,
+                quotas=self.quotas,
+                clock=lambda: _NOW,
+                run_settings=RunReservationSettings(4, self.factory, _TTL),
+                policy=policy or EntitlementPolicy(),
+                cache=cache,
+            )
+        )
 
 
 _CRITICAL: dict[str, Callable[[EntitlementGate], object]] = {
@@ -444,4 +451,3 @@ def test_analytics_com_orcamento_zero_e_negado() -> None:
     harness = _Harness(_snapshot(quotas=quotas))
     with pytest.raises(EntitlementDenied, match="reason=quota_not_granted"):
         harness.gate.authorize_analytics_query(_ANALYTICS_REQUEST)
-

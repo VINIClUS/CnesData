@@ -133,9 +133,7 @@ class BillingConcurrencyPolicy:
         if (dispatch.tenant_id, dispatch.run_id) != (run.tenant_id, run.run_id):
             raise PermanentBillingError("dispatch_identity_mismatch")
         now = self._dependencies.clock()
-        state = self._dependencies.control_plane.get_run_billing_state(
-            run.tenant_id, run.run_id
-        )
+        state = self._dependencies.control_plane.get_run_billing_state(run.tenant_id, run.run_id)
         if state is None:
             return self._without_companion(run, dispatch, requested_limit, now)
         if state.cancel_requested:

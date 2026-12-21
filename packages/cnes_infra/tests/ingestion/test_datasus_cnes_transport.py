@@ -22,9 +22,7 @@ if TYPE_CHECKING:
     from ftplib import FTP
 
 _PATH = "/dissemin/publicos/CNES/200508_/Dados/PF/PFSP2601.dbc"
-_DBC_HEADER = (
-    b"\x03\x00\x00\x00\x00\x00\x00\x00\x21\x05\xe6\x00" + b"\x00" * 1300 + b"\x0d"
-)
+_DBC_HEADER = b"\x03\x00\x00\x00\x00\x00\x00\x00\x21\x05\xe6\x00" + b"\x00" * 1300 + b"\x0d"
 _LAYOUT = (
     ("CNES", "C", 7, 0),
     ("CODUFMUN", "C", 6, 0),
@@ -266,10 +264,12 @@ def test_resolve_uf_e_yymm_em_url_unica(monkeypatch: pytest.MonkeyPatch):
 )
 def test_rejeita_request_invalido_sem_abrir_ftp(updates: dict[str, str], code: str):
     opened = False
+
     def factory() -> _Ftp:
         nonlocal opened
         opened = True
         return _Ftp()
+
     error = _error_code(
         lambda: list(DatasusCnesFtpTransport(_ftp(factory)).fetch(_request(**updates)))
     )
@@ -281,12 +281,14 @@ def test_ftp_550_retorna_source_not_published_sem_abrir_circuito(
     monkeypatch: pytest.MonkeyPatch,
 ):
     opened: list[_Ftp] = []
+
     def factory() -> _Ftp:
         ftp = _Ftp()
         if len(opened) < 3:
             ftp.retrieval_error = _ftp_error(error_perm, "550 file unavailable")
         opened.append(ftp)
         return ftp
+
     _install_table(monkeypatch, _Table([_record()]))
     adapter = DatasusCnesFtpTransport(_ftp(factory), CircuitBreaker(base_delay=0))
     assert [_error_code(lambda: list(adapter.fetch(_request()))) for _ in range(3)] == [
@@ -311,8 +313,10 @@ def test_falha_de_resposta_ftp_e_retryable(
 ):
     ftp = _Ftp()
     _install_table(monkeypatch, _Table([]))
+
     def fail_connect(*args: object, **kwargs: object) -> None:
         raise _ftp_error(error_type, "sensitive-12345678901")
+
     ftp.connect = fail_connect
     with pytest.raises(Exception) as captured:
         list(DatasusCnesFtpTransport(_ftp(lambda: ftp)).fetch(_request()))
@@ -325,10 +329,12 @@ def test_circuito_aberto_falha_sem_abrir_ftp():
     with pytest.raises(RuntimeError):
         breaker.call(lambda: (_ for _ in ()).throw(RuntimeError("offline")))
     opened = False
+
     def factory() -> _Ftp:
         nonlocal opened
         opened = True
         return _Ftp()
+
     error = _error_code(
         lambda: list(DatasusCnesFtpTransport(_ftp(factory), breaker).fetch(_request()))
     )
@@ -362,14 +368,14 @@ def test_rejeita_metadados_instaveis_ou_invalidos(
 
 
 @pytest.mark.parametrize(("failure", "code"), [("dbc", "dbc_invalid"), ("dbf", "dbf_invalid")])
-def test_rejeita_dbc_ou_dbf_invalido(
-    monkeypatch: pytest.MonkeyPatch, failure: str, code: str
-):
+def test_rejeita_dbc_ou_dbf_invalido(monkeypatch: pytest.MonkeyPatch, failure: str, code: str):
     ftp = _Ftp()
+
     def fail(*args: object, **kwargs: object) -> None:
         raise ValueError("sensitive-data-must-not-leak")
-    converter = fail if failure == "dbc" else lambda _s, d: Path(d).write_bytes(
-        _DBC_HEADER + b"\x1a"
+
+    converter = (
+        fail if failure == "dbc" else lambda _s, d: Path(d).write_bytes(_DBC_HEADER + b"\x1a")
     )
     reader = fail if failure == "dbf" else lambda *_args, **_kwargs: None
     monkeypatch.setattr(transport_module, "decompress", converter)
@@ -425,17 +431,21 @@ def test_factory_padrao_cria_ftp(monkeypatch: pytest.MonkeyPatch):
 
 def test_falha_ao_criar_ftp_e_retryable(monkeypatch: pytest.MonkeyPatch):
     _install_table(monkeypatch, _Table([]))
+
     def factory() -> _Ftp:
         raise OSError("offline")
+
     error = _error_code(lambda: list(DatasusCnesFtpTransport(_ftp(factory)).fetch(_request())))
     assert error == ("source_unavailable", True)
 
 
 def test_limpa_ftp_quando_quit_falha(monkeypatch: pytest.MonkeyPatch):
     ftp = _Ftp()
+
     def broken_quit() -> None:
         ftp.quit_called = True
         raise OSError("offline")
+
     ftp.quit = broken_quit
     ftp.close_error = OSError("close unavailable")
     _install_table(monkeypatch, _Table([_record()]))
@@ -449,12 +459,16 @@ def test_preserva_erro_do_transporte_quando_limpeza_temporaria_falha(
 ):
     class BrokenTemporary:
         name = str(tmp_path)
+
         def __enter__(self) -> str:
             return self.name
+
         def __exit__(self, *args: object) -> None:
             self.cleanup()
+
         def cleanup(self) -> None:
             raise OSError("cleanup-sensitive")
+
     ftp = _Ftp()
     ftp.retrieval_error = _ftp_error(error_temp, "421 unavailable")
     monkeypatch.setattr(transport_module, "TemporaryDirectory", lambda prefix: BrokenTemporary())
@@ -467,6 +481,7 @@ def test_rejeita_layout_dbf_ilegivel(monkeypatch: pytest.MonkeyPatch):
         @property
         def fields(self):
             raise RuntimeError("broken-dbf")
+
     _install_table(monkeypatch, BrokenLayout())
     error = _error_code(lambda: list(DatasusCnesFtpTransport(_ftp(_Ftp)).fetch(_request())))
     assert error == ("dbf_invalid", False)
@@ -493,9 +508,7 @@ def test_rejeita_campo_dbf_invalido_com_falha_final(monkeypatch: pytest.MonkeyPa
 
 
 @pytest.mark.parametrize("field", ["COMPETEN", "CODUFMUN"])
-def test_rejeita_campo_dbf_ausente_com_falha_final(
-    monkeypatch: pytest.MonkeyPatch, field: str
-):
+def test_rejeita_campo_dbf_ausente_com_falha_final(monkeypatch: pytest.MonkeyPatch, field: str):
     row = _record()
     row.pop(field)
     _install_table(monkeypatch, _Table([row]))

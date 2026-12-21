@@ -1,4 +1,5 @@
 """SIA referências: SIGTAP tb_procedimento e CADMUN -> frames canônicos (sem SQL)."""
+
 from __future__ import annotations
 
 import polars as pl
@@ -8,7 +9,11 @@ from data_processor.adapters.sia_adapter import clean_text, require_schema, text
 # SIGTAP Tabela Unificada tb_procedimento layout (DATASUS), lower-cased; S_CDN is a
 # generic 2-char/8-char code domain and carries no 10-digit SIGTAP procedure.
 _SIGTAP_SCHEMA = text_schema(
-    "co_procedimento", "no_procedimento", "tp_complexidade", "co_financiamento", "dt_competencia",
+    "co_procedimento",
+    "no_procedimento",
+    "tp_complexidade",
+    "co_financiamento",
+    "dt_competencia",
 )
 _CADMUN_SCHEMA = text_schema("coduf", "codmunic", "nome")
 
@@ -57,9 +62,12 @@ def build_reference_municipio(frame: pl.DataFrame) -> pl.DataFrame:
     numeric = code.str.contains(r"^\d+$")
     length = code.str.len_chars()
     candidate = (
-        pl.when(numeric & (length == 4) & uf.str.contains(r"^\d{2}$")).then(uf + code)
-        .when(numeric & (length == 6)).then(code)
-        .when(numeric & (length == 7)).then(code.str.slice(0, 6))
+        pl.when(numeric & (length == 4) & uf.str.contains(r"^\d{2}$"))
+        .then(uf + code)
+        .when(numeric & (length == 6))
+        .then(code)
+        .when(numeric & (length == 7))
+        .then(code.str.slice(0, 6))
     )
     ibge7 = candidate + _ibge7_check_digit(candidate)
     valid = candidate.is_not_null() & ((length != 7) | (ibge7 == code))

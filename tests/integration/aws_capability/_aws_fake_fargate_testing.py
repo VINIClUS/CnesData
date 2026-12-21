@@ -17,7 +17,10 @@ STOPPED_CANARY = "STOPPED_REASON_CANARY"
 LOG_CANARY = "LOG_LINE_CANARY"
 ALL_EGRESS = {"IpProtocol": "-1", "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}
 TLS_EGRESS = {
-    "IpProtocol": "tcp", "FromPort": 443, "ToPort": 443, "IpRanges": [{"CidrIp": "0.0.0.0/0"}],
+    "IpProtocol": "tcp",
+    "FromPort": 443,
+    "ToPort": 443,
+    "IpRanges": [{"CidrIp": "0.0.0.0/0"}],
 }
 
 
@@ -324,8 +327,9 @@ class FargateHandlers:
             if any(identifier not in self.fargate.groups for identifier in wanted):
                 return denied("InvalidGroup.NotFound")
             return good({"SecurityGroups": [self._group_row(i) for i in wanted]})
-        names = [v for f in payload.get("Filters", []) if f["Name"] == "group-name"
-                 for v in f["Values"]]
+        names = [
+            v for f in payload.get("Filters", []) if f["Name"] == "group-name" for v in f["Values"]
+        ]
         rows = [
             self._group_row(identifier)
             for identifier, group in self.fargate.groups.items()

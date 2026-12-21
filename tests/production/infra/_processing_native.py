@@ -111,11 +111,17 @@ def _successful_plans(result: subprocess.CompletedProcess[str], expected: set[st
 
 
 def _suite(shared: Node, runs: Mapping[str, Node], identities: list[Node]) -> str:
-    return MOCK_PROVIDERS + _override_hcl(identities) + "".join(
-        f'\nrun "{name}" {{\n  command = plan\n  variables {{\n'
-        + "\n".join(f"    {key} = {json.dumps(value)}" for key, value in (shared | inputs).items())
-        + "\n  }\n}\n"
-        for name, inputs in runs.items()
+    return (
+        MOCK_PROVIDERS
+        + _override_hcl(identities)
+        + "".join(
+            f'\nrun "{name}" {{\n  command = plan\n  variables {{\n'
+            + "\n".join(
+                f"    {key} = {json.dumps(value)}" for key, value in (shared | inputs).items()
+            )
+            + "\n  }\n}\n"
+            for name, inputs in runs.items()
+        )
     )
 
 
@@ -187,9 +193,7 @@ def _identity_overrides(plan: Node, configuration: Node, schema: Node, root: Pat
         for r in _module_resources(plan, configuration, root, "../../modules/network")
         if r["type"] in {"aws_security_group", "aws_subnet"}
     ]
-    network_identities = _network_identity_records(
-        network, configuration, schema, account
-    )
+    network_identities = _network_identity_records(network, configuration, schema, account)
     return (
         [_role_identity(role, configuration, schema, account) for role in roles]
         + [_repository_identity(repositories[0], configuration, schema, account)]

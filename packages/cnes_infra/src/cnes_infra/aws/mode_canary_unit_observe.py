@@ -83,8 +83,15 @@ def unit_task_arns(execution: Mapping[str, Any], cluster_arn: str) -> tuple[str,
         return ()
     prefix = cluster_arn.replace(":cluster/", ":task/", 1)
     pattern = re.compile(re.escape(prefix) + _TASK_ID)
-    return tuple(sorted({value for value in _strings(_parsed(execution.get("output")))
-                         if pattern.fullmatch(value)}))
+    return tuple(
+        sorted(
+            {
+                value
+                for value in _strings(_parsed(execution.get("output")))
+                if pattern.fullmatch(value)
+            }
+        )
+    )
 
 
 def describe_tasks_request(cluster_arn: str, task_arns: Sequence[str]) -> dict[str, Any]:
@@ -98,11 +105,18 @@ def describe_tasks_request(cluster_arn: str, task_arns: Sequence[str]) -> dict[s
     return {"cluster": cluster_arn, "tasks": tasks}
 
 
-def unit_output_reads(table: str, tenant_id: TenantId, run_id: str,
-                      unit_ids: Sequence[str]) -> tuple[dict[str, Any], ...]:
+def unit_output_reads(
+    table: str, tenant_id: TenantId, run_id: str, unit_ids: Sequence[str]
+) -> tuple[dict[str, Any], ...]:
     """Returns: GetItem forte do RUNUNIT de cada unit do dispatch, na ordem dos units."""
-    return tuple({"TableName": table, "Key": item_key(*unit_key(tenant_id, run_id, unit_id)),
-                  "ConsistentRead": True} for unit_id in unit_ids)
+    return tuple(
+        {
+            "TableName": table,
+            "Key": item_key(*unit_key(tenant_id, run_id, unit_id)),
+            "ConsistentRead": True,
+        }
+        for unit_id in unit_ids
+    )
 
 
 def _manifest(value: Any) -> dict[str, Any]:
@@ -127,16 +141,22 @@ def _output(item: Mapping[str, Any], key: tuple[str, str]) -> dict[str, Any]:
     return {name: unit[name] for name in OUTPUT_FIELDS} | {"output_manifests": manifests}
 
 
-def unit_outputs(tenant_id: TenantId, run_id: str, unit_ids: Sequence[str],
-                 unit_items: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+def unit_outputs(
+    tenant_id: TenantId,
+    run_id: str,
+    unit_ids: Sequence[str],
+    unit_items: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
     """Returns: Projeção fechada do RUNUNIT de cada unit, na ordem dos units do dispatch.
 
     Raises: SyntheticContextRequired: unit_outputs (item fora do dispatch ou do formato).
     """
     if len(unit_items) != len(unit_ids):
         raise refuse("unit_outputs")
-    return [_output(item, unit_key(tenant_id, run_id, unit_id))
-            for item, unit_id in zip(unit_items, unit_ids, strict=True)]
+    return [
+        _output(item, unit_key(tenant_id, run_id, unit_id))
+        for item, unit_id in zip(unit_items, unit_ids, strict=True)
+    ]
 
 
 __all__ = [

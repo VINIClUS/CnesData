@@ -22,18 +22,30 @@ ROOT_PREFIXES = (
     "module.runtime_iam.aws_iam_role.",
 )
 TARGETS = (
-    ("module.control_plane.aws_dynamodb_table.control_plane", "control-plane",
-     [PROD_SOURCE, "infra/opentofu/modules/control-plane/main.tf"]),
-    ("module.data_buckets.aws_s3_bucket.data", "data",
-     [PROD_SOURCE, "infra/opentofu/modules/data-buckets/main.tf"]),
-    ("module.data_buckets.aws_s3_bucket.audit", "audit",
-     [PROD_SOURCE, "infra/opentofu/modules/data-buckets/main.tf"]),
+    (
+        "module.control_plane.aws_dynamodb_table.control_plane",
+        "control-plane",
+        [PROD_SOURCE, "infra/opentofu/modules/control-plane/main.tf"],
+    ),
+    (
+        "module.data_buckets.aws_s3_bucket.data",
+        "data",
+        [PROD_SOURCE, "infra/opentofu/modules/data-buckets/main.tf"],
+    ),
+    (
+        "module.data_buckets.aws_s3_bucket.audit",
+        "audit",
+        [PROD_SOURCE, "infra/opentofu/modules/data-buckets/main.tf"],
+    ),
     ("module.runtime_iam.aws_iam_role.execution", "processor-execution", [ROLE_SOURCE]),
     ('module.runtime_iam.aws_iam_role.task["unit"]', "processor-unit", [ROLE_SOURCE]),
     ('module.runtime_iam.aws_iam_role.task["recovery"]', "processor-recovery", [ROLE_SOURCE]),
     ('module.runtime_iam.aws_iam_role.task["audit"]', "processor-audit", [ROLE_SOURCE]),
-    ("module.runtime_iam.aws_iam_role.step_functions[0]", "step-functions",
-     [PROD_SOURCE, "infra/opentofu/modules/runtime-iam/step-functions.tf"]),
+    (
+        "module.runtime_iam.aws_iam_role.step_functions[0]",
+        "step-functions",
+        [PROD_SOURCE, "infra/opentofu/modules/runtime-iam/step-functions.tf"],
+    ),
 )
 
 
@@ -67,8 +79,10 @@ def _assert_seed_scope(configuration: Node, fixture_contract: Node) -> None:
 def _seed_values(kind: str, name: str, contract: Node) -> dict[str, str]:
     if kind == "aws_cloudfront_distribution":
         identidade = contract["distribution_id"]
-        return {"arn": f"arn:aws:cloudfront::{contract['account_id']}:distribution/{identidade}",
-                "id": identidade}
+        return {
+            "arn": f"arn:aws:cloudfront::{contract['account_id']}:distribution/{identidade}",
+            "id": identidade,
+        }
     if kind == "aws_dynamodb_table":
         return {
             "arn": f"arn:aws:dynamodb:{contract['region']}:{contract['account_id']}:table/{name}"
@@ -99,16 +113,28 @@ def _seed_record(
     if any(attributes[field].get("type") != "string" for field in values):
         pytest.fail(f"setup_error root_seed_attribute={address}")
     fields = {
-        field: {"value": value, "source": {
-            "schema_attribute": deepcopy(attributes[field]), "provider_config_key": "aws",
-            "fixture_contract": deepcopy(contract),
-            "fixture_source": "tests/production/infra/conftest.py::VALID_SHARED_OUTPUTS",
-            "producer_address": address, "producer_sources": list(sources),
-            "name": name, "path": "/" if kind == "aws_iam_role" else None,
-        }} for field, value in values.items()
+        field: {
+            "value": value,
+            "source": {
+                "schema_attribute": deepcopy(attributes[field]),
+                "provider_config_key": "aws",
+                "fixture_contract": deepcopy(contract),
+                "fixture_source": "tests/production/infra/conftest.py::VALID_SHARED_OUTPUTS",
+                "producer_address": address,
+                "producer_sources": list(sources),
+                "name": name,
+                "path": "/" if kind == "aws_iam_role" else None,
+            },
+        }
+        for field, value in values.items()
     }
-    return {"address": address, "type": kind, "provider": PROVIDER,
-            "configured_expressions": deepcopy(configured.get("expressions", {})), "fields": fields}
+    return {
+        "address": address,
+        "type": kind,
+        "provider": PROVIDER,
+        "configured_expressions": deepcopy(configured.get("expressions", {})),
+        "fields": fields,
+    }
 
 
 def root_identity_seeds(configuration: Node, schema: Node, fixture_contract: Node) -> list[Node]:
@@ -262,11 +288,14 @@ def preserve_root_mock_defaults(
     Raises: pytest.fail.Exception em setup inválido.
     """
     try:
-        if not all(isinstance(default_context.get(key), str) and default_context[key]
-                   for key in ("value", "source")):
+        if not all(
+            isinstance(default_context.get(key), str) and default_context[key]
+            for key in ("value", "source")
+        ):
             pytest.fail("setup_error reason=root_mock_default_context")
         targets = {
-            "module.data_buckets.aws_s3_bucket.data", "module.data_buckets.aws_s3_bucket.audit",
+            "module.data_buckets.aws_s3_bucket.data",
+            "module.data_buckets.aws_s3_bucket.audit",
         }
         buckets = [record for record in records if record["address"] in targets]
         if {record["address"] for record in buckets} != targets:
@@ -282,16 +311,29 @@ def preserve_root_mock_defaults(
 
 def _mock_default_record(record: Node, configuration: Node, schema: Node, context: Node) -> Node:
     name = "bucket_regional_domain_name"
-    resource = {"address": record["address"], "type": record["type"],
-                "provider_name": record["provider"]}
+    resource = {
+        "address": record["address"],
+        "type": record["type"],
+        "provider_name": record["provider"],
+    }
     configured = _computed_fields(resource, configuration, schema, {name})
     attributes = schema["provider_schemas"][PROVIDER]["resource_schemas"]["aws_s3_bucket"]
     attribute = attributes["block"]["attributes"][name]
     if attribute.get("type") != "string" or configured.get("mode") != "managed":
         pytest.fail(f"setup_error root_mock_default_attribute={record['address']}")
-    fields = {} if name in record["fields"] else {name: {"value": context["value"], "source": {
-        "mock_default_source": context["source"], "producer_address": record["address"],
-        "provider_config_key": configured["provider_config_key"],
-        "schema_attribute": deepcopy(attribute),
-    }}}
+    fields = (
+        {}
+        if name in record["fields"]
+        else {
+            name: {
+                "value": context["value"],
+                "source": {
+                    "mock_default_source": context["source"],
+                    "producer_address": record["address"],
+                    "provider_config_key": configured["provider_config_key"],
+                    "schema_attribute": deepcopy(attribute),
+                },
+            }
+        }
+    )
     return dict(record, fields=fields)

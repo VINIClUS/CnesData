@@ -1,4 +1,5 @@
 """Gold v2 fato contracts."""
+
 from __future__ import annotations
 
 from datetime import date, datetime  # noqa: TC003
@@ -36,7 +37,11 @@ class ProducaoAmbulatorial(BaseModel):
     dt_atendimento: date | None = None
     job_id: UUID
     fonte_sistema: Literal[
-        "SIA_APA", "SIA_BPI", "SIA_BPIHST", "BPA_C", "BPA_I",
+        "SIA_APA",
+        "SIA_BPI",
+        "SIA_BPIHST",
+        "BPA_C",
+        "BPA_I",
     ]
     extracao_ts: datetime
     fontes_reportadas: dict[str, dict[Any, Any]] | None = None

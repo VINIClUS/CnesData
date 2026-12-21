@@ -45,7 +45,8 @@ def check_oidc(contents: Mapping[str, bytes], expected: Mapping[str, str]) -> No
     """
     compiled = compiled_oidc(contents)
     divergent = [
-        name for name, value in sorted(expected.items())
+        name
+        for name, value in sorted(expected.items())
         if not value or compiled.get(name) != {value}
     ]
     if divergent:

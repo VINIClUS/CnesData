@@ -80,7 +80,8 @@ def test_next_none_da_volta_incrementa_versao_e_mantem_token(harness: OutboxHarn
 
 @pytest.mark.parametrize("invalid_version", [-1, True, "1"])
 def test_cursor_rejeita_versao_invalida_sem_afetar_avanco(
-    harness: OutboxHarness, invalid_version: Any,
+    harness: OutboxHarness,
+    invalid_version: Any,
 ) -> None:
     harness.put(evento("first"))
     page = harness.adapter.read_outbox_page(None, 1)
@@ -111,7 +112,8 @@ def test_cursor_e_pagina_imutaveis_preservam_token_do_cas(harness: OutboxHarness
 
 @pytest.mark.parametrize("invalid_position", [1, True, ("position",)])
 def test_cursor_rejeita_posicao_fora_do_contrato(
-    harness: OutboxHarness, invalid_position: Any,
+    harness: OutboxHarness,
+    invalid_position: Any,
 ) -> None:
     page = harness.adapter.read_outbox_page(None, 1)
     with pytest.raises((ValueError, TypeError)):
@@ -122,7 +124,8 @@ def test_cursor_rejeita_posicao_fora_do_contrato(
 
 @pytest.mark.parametrize("limit", [0, -1])
 def test_read_rejeita_limite_nao_positivo_sem_escrever(
-    harness: OutboxHarness, limit: int,
+    harness: OutboxHarness,
+    limit: int,
 ) -> None:
     harness.sdk.calls.clear()
     with pytest.raises(ValueError):

@@ -27,7 +27,8 @@ ALARM_STATE = (
 )
 WORKGROUP_STATE = "aws athena update-work-group --work-group cnesdata-prod-operator --state"
 CUTOFF_PATH_ALARMS = (
-    "cnesdata-prod-cutoff-lambda-errors", "cnesdata-prod-cutoff-sns-delivery-failures",
+    "cnesdata-prod-cutoff-lambda-errors",
+    "cnesdata-prod-cutoff-sns-delivery-failures",
 )
 
 

@@ -1,4 +1,5 @@
 """BPA adapter: transformações Polars puras do raw S_PRD para o schema normalizado."""
+
 from __future__ import annotations
 
 from hashlib import sha256
@@ -15,23 +16,46 @@ if TYPE_CHECKING:
 
 RAW_ROW_KEY = ("prd_uid", "prd_cmp", "prd_flh", "prd_seq")
 RAW_STRING_COLUMNS = (
-    "prd_uid", "prd_cmp", "prd_org", "prd_flh", "prd_seq", "prd_pa", "prd_cbo",
-    "prd_cid", "prd_idade", "prd_dtaten", "prd_cnsmed",
+    "prd_uid",
+    "prd_cmp",
+    "prd_org",
+    "prd_flh",
+    "prd_seq",
+    "prd_pa",
+    "prd_cbo",
+    "prd_cid",
+    "prd_idade",
+    "prd_dtaten",
+    "prd_cnsmed",
 )
 RAW_QUANTITY_COLUMN = "prd_qt_p"
 RAW_SCHEMA: dict[str, type[pl.DataType]] = {
-    **dict.fromkeys(RAW_STRING_COLUMNS, pl.String), RAW_QUANTITY_COLUMN: pl.Float64,
+    **dict.fromkeys(RAW_STRING_COLUMNS, pl.String),
+    RAW_QUANTITY_COLUMN: pl.Float64,
 }
 SUBTYPE_ORIGIN = {"BPA_C": "BPA", "BPA_I": "BPI"}
 NORMALIZED_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
-    "source_record_id": pl.String, "file_subtype": pl.String, "competencia": pl.String,
-    "cnes": pl.String, "folha": pl.String, "sequencia": pl.String, "sigtap": pl.String,
-    "cbo": pl.String, "cid": pl.String, "idade": pl.Int64, "data_atendimento": pl.Date,
-    "quantidade": pl.Int64, "tem_cns_profissional": pl.Boolean, "valido": pl.Boolean,
+    "source_record_id": pl.String,
+    "file_subtype": pl.String,
+    "competencia": pl.String,
+    "cnes": pl.String,
+    "folha": pl.String,
+    "sequencia": pl.String,
+    "sigtap": pl.String,
+    "cbo": pl.String,
+    "cid": pl.String,
+    "idade": pl.Int64,
+    "data_atendimento": pl.Date,
+    "quantidade": pl.Int64,
+    "tem_cns_profissional": pl.Boolean,
+    "valido": pl.Boolean,
 }
 QUALITY_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
-    "source_record_id": pl.String, "file_subtype": pl.String, "field": pl.String,
-    "code": pl.String, "raw_value": pl.String,
+    "source_record_id": pl.String,
+    "file_subtype": pl.String,
+    "field": pl.String,
+    "code": pl.String,
+    "raw_value": pl.String,
 }
 
 _CNES = r"^[0-9]{7}$"
@@ -86,9 +110,7 @@ def with_record_ids(frame: pl.DataFrame, file_subtype: str) -> pl.DataFrame:
         DataFrame ordenado com `_ordinal` (repetição da chave) e `source_record_id`.
     """
     ordered = frame.sort(list(RAW_ROW_KEY), nulls_last=True, maintain_order=True)
-    ordered = ordered.with_columns(
-        pl.int_range(pl.len()).over(list(RAW_ROW_KEY)).alias(_ORDINAL)
-    )
+    ordered = ordered.with_columns(pl.int_range(pl.len()).over(list(RAW_ROW_KEY)).alias(_ORDINAL))
     seed = pl.concat_str(
         [
             pl.lit(file_subtype),
@@ -127,8 +149,9 @@ def quality_issues(frame: pl.DataFrame, file_subtype: str, competencia: str) -> 
     return issues.sort(["source_record_id", "field", "code"])
 
 
-def canonicalize(frame: pl.DataFrame, file_subtype: str, competencia: str,
-                 invalid_ids: pl.Series) -> pl.DataFrame:
+def canonicalize(
+    frame: pl.DataFrame, file_subtype: str, competencia: str, invalid_ids: pl.Series
+) -> pl.DataFrame:
     """Converte o raw preparado nas chaves naturais canônicas do BPA.
 
     Args:
@@ -213,16 +236,28 @@ def _rules(file_subtype: str, competencia: str) -> tuple[QualityRule, ...]:
     compact = competencia.replace("-", "")
     common: tuple[QualityRule, ...] = (
         ("cnes", "cnes_invalido", "prd_uid", ~_matches("prd_uid", _CNES)),
-        ("competencia", "competencia_divergente", "prd_cmp",
-         (pl.col("prd_cmp") != compact).fill_null(True)),
-        ("origem", "origem_divergente", "prd_org",
-         (pl.col("prd_org") != SUBTYPE_ORIGIN[file_subtype]).fill_null(True)),
+        (
+            "competencia",
+            "competencia_divergente",
+            "prd_cmp",
+            (pl.col("prd_cmp") != compact).fill_null(True),
+        ),
+        (
+            "origem",
+            "origem_divergente",
+            "prd_org",
+            (pl.col("prd_org") != SUBTYPE_ORIGIN[file_subtype]).fill_null(True),
+        ),
         ("sigtap", "sigtap_invalido", "prd_pa", ~_matches("prd_pa", _SIGTAP)),
         ("cbo", "cbo_invalido", "prd_cbo", _present_and_invalid("prd_cbo", _CBO)),
         ("idade", "idade_invalida", "prd_idade", _invalid_age(file_subtype)),
         ("quantidade", "quantidade_invalida", RAW_QUANTITY_COLUMN, ~_valid_quantity()),
-        ("folha", "folha_invalida", "prd_flh",
-         ~_matches("prd_flh", _FOLHA) | (pl.col("prd_flh") == "000").fill_null(False)),
+        (
+            "folha",
+            "folha_invalida",
+            "prd_flh",
+            ~_matches("prd_flh", _FOLHA) | (pl.col("prd_flh") == "000").fill_null(False),
+        ),
         ("sequencia", "sequencia_invalida", "prd_seq", ~_valid_sequence(file_subtype)),
         ("chave_registro", "registro_duplicado", None, pl.col(_ORDINAL) > 0),
     )
@@ -231,11 +266,23 @@ def _rules(file_subtype: str, competencia: str) -> tuple[QualityRule, ...]:
     return (
         *common,
         ("cid", "cid_invalido", "prd_cid", _present_and_invalid("prd_cid", _CID)),
-        ("data_atendimento", "data_atendimento_ausente", "prd_dtaten",
-         pl.col("prd_dtaten").is_null()),
-        ("data_atendimento", "data_atendimento_invalida", "prd_dtaten",
-         pl.col("prd_dtaten").is_not_null() & _parsed_date().is_null()),
+        (
+            "data_atendimento",
+            "data_atendimento_ausente",
+            "prd_dtaten",
+            pl.col("prd_dtaten").is_null(),
+        ),
+        (
+            "data_atendimento",
+            "data_atendimento_invalida",
+            "prd_dtaten",
+            pl.col("prd_dtaten").is_not_null() & _parsed_date().is_null(),
+        ),
         ("cns_profissional", "cns_profissional_ausente", None, pl.col("prd_cnsmed").is_null()),
-        ("cns_profissional", "cns_profissional_invalido", None,
-         _present_and_invalid("prd_cnsmed", _CNS)),
+        (
+            "cns_profissional",
+            "cns_profissional_invalido",
+            None,
+            _present_and_invalid("prd_cnsmed", _CNS),
+        ),
     )

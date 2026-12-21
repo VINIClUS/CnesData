@@ -26,11 +26,13 @@ PREFIX_KEY = "s3:prefix"
 
 def _get_prefixes(grants: Grants, data_arn: str) -> tuple[str, ...]:
     head = f"{data_arn}/"
-    return tuple(sorted(
-        resource.removeprefix(head)
-        for action, resource, _ in grants
-        if action == "s3:GetObject" and resource.startswith(head)
-    ))
+    return tuple(
+        sorted(
+            resource.removeprefix(head)
+            for action, resource, _ in grants
+            if action == "s3:GetObject" and resource.startswith(head)
+        )
+    )
 
 
 def _list_patterns(grants: Grants, data_arn: str) -> tuple[str, ...]:
@@ -77,9 +79,7 @@ def _list(bucket: str, values: list[str], operator: str = "StringLike") -> Grant
 
 
 def _get(bucket: str, *prefixes: str) -> Grants:
-    return literal_grants(
-        ("s3:GetObject",), tuple(f"{bucket}/{item}" for item in prefixes), {}
-    )
+    return literal_grants(("s3:GetObject",), tuple(f"{bucket}/{item}" for item in prefixes), {})
 
 
 @pytest.mark.parametrize("mode", ["unit", "recovery", "api"])
@@ -107,11 +107,20 @@ def test_oraculo_aceita_get_mais_estreito_coberto_por_wildcard_final() -> None:
 
 
 def test_oraculo_aceita_valor_unico_como_string() -> None:
-    document = json.dumps({"Version": "2012-10-17", "Statement": [
-        {"Effect": "Allow", "Action": "s3:GetObject", "Resource": f"{DATA}/serving/*"},
-        {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": DATA,
-         "Condition": {"StringLike": {PREFIX_KEY: "serving/*"}}},
-    ]})
+    document = json.dumps(
+        {
+            "Version": "2012-10-17",
+            "Statement": [
+                {"Effect": "Allow", "Action": "s3:GetObject", "Resource": f"{DATA}/serving/*"},
+                {
+                    "Effect": "Allow",
+                    "Action": "s3:ListBucket",
+                    "Resource": DATA,
+                    "Condition": {"StringLike": {PREFIX_KEY: "serving/*"}},
+                },
+            ],
+        }
+    )
     assert uncovered_get_prefixes(policy_grants(document), DATA) == ()
 
 

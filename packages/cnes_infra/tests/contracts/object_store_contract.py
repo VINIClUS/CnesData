@@ -89,7 +89,9 @@ def _case_promote(adapter: Any, clock: MutableClock) -> None:
     source_stat = adapter.put(source, BytesIO(body), expected_hash)
     promoted = adapter.promote(source, destination, expected_hash)
     assert (promoted.key, promoted.size_bytes, promoted.sha256) == (
-        destination, len(body), expected_hash
+        destination,
+        len(body),
+        expected_hash,
     )
     assert adapter.stat(destination) == promoted
     assert adapter.stat(source) == source_stat

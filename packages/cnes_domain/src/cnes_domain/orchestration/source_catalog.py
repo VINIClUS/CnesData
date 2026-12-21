@@ -156,9 +156,7 @@ def build_source_catalog() -> SourceCatalog:
         source_types=("CNES_LOCAL", "CNES_NACIONAL"),
         dependencies=(
             RunDependency(source_type="CNES_LOCAL", file_subtype="CNES_VINCULO", required=True),
-            RunDependency(
-                source_type="CNES_NACIONAL", file_subtype="CNES_VINCULO", required=False
-            ),
+            RunDependency(source_type="CNES_NACIONAL", file_subtype="CNES_VINCULO", required=False),
         ),
         layout=PipelineLayout(
             normalized=(

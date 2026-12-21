@@ -60,9 +60,16 @@ if sys.argv[1] != "0":
 print(json.dumps(document))
 """
 CREDENTIAL_ENVIRONMENT = (
-    "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_SECURITY_TOKEN",
-    "AWS_PROFILE", "AWS_DEFAULT_PROFILE", "AWS_ROLE_ARN", "AWS_WEB_IDENTITY_TOKEN_FILE",
-    "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_SESSION_TOKEN",
+    "AWS_SECURITY_TOKEN",
+    "AWS_PROFILE",
+    "AWS_DEFAULT_PROFILE",
+    "AWS_ROLE_ARN",
+    "AWS_WEB_IDENTITY_TOKEN_FILE",
+    "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI",
+    "AWS_CONTAINER_CREDENTIALS_FULL_URI",
 )
 
 
@@ -88,7 +95,9 @@ class _Host:
     def metadata(self, key: str, seconds: int) -> dict[str, str]:
         expiry = self.clock.start + timedelta(seconds=seconds)
         return {
-            "access_key": key, "secret_key": SECRET, "token": TOKEN,
+            "access_key": key,
+            "secret_key": SECRET,
+            "token": TOKEN,
             "expiry_time": expiry.isoformat(),
         }
 
@@ -122,7 +131,13 @@ def host(clock: _Clock) -> _Host:
 def credentials(host: _Host, clock: _Clock) -> RefreshableCredentials:
     expiry = clock.start + timedelta(seconds=SESSION_SECONDS)
     return RefreshableCredentials(
-        KEY_A, SECRET, TOKEN, expiry, host.refresh, "custom-process", time_fetcher=clock,
+        KEY_A,
+        SECRET,
+        TOKEN,
+        expiry,
+        host.refresh,
+        "custom-process",
+        time_fetcher=clock,
     )
 
 
@@ -197,7 +212,8 @@ def test_exige_credencial_renovavel_do_credential_process(
     ids=["sem-credencial", "env", "arquivo-compartilhado", "process-sem-expiration"],
 )
 def test_recusa_outro_provider_ou_credencial_estatica(
-    resolved: Credentials | None, error: str,
+    resolved: Credentials | None,
+    error: str,
 ) -> None:
     with pytest.raises(AwsRuntimeConfigurationError) as caught:
         require_process_credentials(_session(resolved))
@@ -207,10 +223,15 @@ def test_recusa_outro_provider_ou_credencial_estatica(
 
 
 @pytest.mark.parametrize(
-    ("lifetime", "refreshable"), [("1800", True), ("0", False)], ids=["com-expiration", "sem"],
+    ("lifetime", "refreshable"),
+    [("1800", True), ("0", False)],
+    ids=["com-expiration", "sem"],
 )
 def test_sessao_boto3_real_so_passa_com_expiration(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lifetime: str, refreshable: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    lifetime: str,
+    refreshable: bool,
 ) -> None:
     process = tmp_path / "process.py"
     process.write_text(FAKE_PROCESS, encoding="utf-8")
@@ -232,7 +253,8 @@ def test_sessao_boto3_real_so_passa_com_expiration(
 
 
 def test_primeira_observacao_loga_a_linha_de_boot(
-    adoption: CredentialAdoption, caplog: pytest.LogCaptureFixture,
+    adoption: CredentialAdoption,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO, LOGGER)
 
@@ -246,7 +268,9 @@ def test_primeira_observacao_loga_a_linha_de_boot(
 
 
 def test_observacao_loga_so_quando_a_chave_muda(
-    adoption: CredentialAdoption, clock: _Clock, host: _Host,
+    adoption: CredentialAdoption,
+    clock: _Clock,
+    host: _Host,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO, LOGGER)
@@ -261,13 +285,17 @@ def test_observacao_loga_so_quando_a_chave_muda(
     assert first is not None
     assert second is not None
     assert second.groupdict() == {
-        "fp": key_fingerprint(KEY_B), "previous": key_fingerprint(KEY_A), "pid": str(os.getpid()),
+        "fp": key_fingerprint(KEY_B),
+        "previous": key_fingerprint(KEY_A),
+        "pid": str(os.getpid()),
     }
     assert host.calls == 1
 
 
 def test_tick_renova_na_advisory_sem_logar_falha(
-    adoption: CredentialAdoption, clock: _Clock, caplog: pytest.LogCaptureFixture,
+    adoption: CredentialAdoption,
+    clock: _Clock,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO, LOGGER)
     adoption.tick()
@@ -279,13 +307,16 @@ def test_tick_renova_na_advisory_sem_logar_falha(
 
 
 def test_tick_loga_falha_engolida_pelo_botocore_na_advisory(
-    adoption: CredentialAdoption, clock: _Clock, host: _Host,
+    adoption: CredentialAdoption,
+    clock: _Clock,
+    host: _Host,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO, LOGGER)
     adoption.tick()
     host.failure = CredentialRetrievalError(
-        provider="custom-process", error_msg="credentials_json=expiration_window path=/x",
+        provider="custom-process",
+        error_msg="credentials_json=expiration_window path=/x",
     )
     clock.elapse(SESSION_SECONDS - ADVISORY_SECONDS + 1)
 
@@ -304,8 +335,11 @@ def test_tick_loga_falha_engolida_pelo_botocore_na_advisory(
     ids=["leitor-recusa", "expirada"],
 )
 def test_tick_loga_o_tipo_da_falha_na_mandatoria_e_segue(
-    adoption: CredentialAdoption, clock: _Clock, host: _Host,
-    caplog: pytest.LogCaptureFixture, failure: Exception,
+    adoption: CredentialAdoption,
+    clock: _Clock,
+    host: _Host,
+    caplog: pytest.LogCaptureFixture,
+    failure: Exception,
 ) -> None:
     caplog.set_level(logging.INFO, LOGGER)
     adoption.tick()
@@ -320,7 +354,8 @@ def test_tick_loga_o_tipo_da_falha_na_mandatoria_e_segue(
 
 
 def test_observer_loga_a_chave_que_assina_cada_servico_uma_vez(
-    adoption: CredentialAdoption, caplog: pytest.LogCaptureFixture,
+    adoption: CredentialAdoption,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO, LOGGER)
     pid = os.getpid()
@@ -329,8 +364,12 @@ def test_observer_loga_a_chave_que_assina_cada_servico_uma_vez(
     results = [
         adoption.record_signature(_request(_sigv4(key, service).encode("ascii")))
         for key, service in [
-            (KEY_A, "states"), (KEY_A, "states"), (KEY_A, "dynamodb"),
-            (KEY_B, "states"), (KEY_B, "dynamodb"), (KEY_B, "dynamodb"),
+            (KEY_A, "states"),
+            (KEY_A, "states"),
+            (KEY_A, "dynamodb"),
+            (KEY_B, "states"),
+            (KEY_B, "dynamodb"),
+            (KEY_B, "dynamodb"),
         ]
     ]
 
@@ -344,7 +383,8 @@ def test_observer_loga_a_chave_que_assina_cada_servico_uma_vez(
 
 
 def test_observer_aceita_o_header_em_texto(
-    adoption: CredentialAdoption, caplog: pytest.LogCaptureFixture,
+    adoption: CredentialAdoption,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO, LOGGER)
 
@@ -361,7 +401,8 @@ def test_observer_aceita_o_header_em_texto(
     ids=["sem-header", "outro-esquema", "escopo-invalido", "bytes-outro-esquema", "nao-texto"],
 )
 def test_observer_ignora_request_sem_assinatura_sigv4(
-    adoption: CredentialAdoption, caplog: pytest.LogCaptureFixture,
+    adoption: CredentialAdoption,
+    caplog: pytest.LogCaptureFixture,
     authorization: object,
 ) -> None:
     caplog.set_level(logging.INFO, LOGGER)
@@ -380,11 +421,14 @@ def _respond(request: AWSPreparedRequest, **_: object) -> AWSResponse:
 
 
 def test_observer_registrado_na_sessao_vale_para_clients_criados_depois(
-    adoption: CredentialAdoption, caplog: pytest.LogCaptureFixture,
+    adoption: CredentialAdoption,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO, LOGGER)
     session = boto3.Session(
-        aws_access_key_id=KEY_A, aws_secret_access_key=SECRET, aws_session_token=TOKEN,
+        aws_access_key_id=KEY_A,
+        aws_secret_access_key=SECRET,
+        aws_session_token=TOKEN,
         region_name="us-east-2",
     )
 
@@ -440,7 +484,9 @@ async def test_watcher_repete_o_tick_fora_do_loop_ate_ser_cancelado() -> None:
 
 
 def test_logs_nunca_levam_segredo_token_nem_access_key(
-    adoption: CredentialAdoption, clock: _Clock, host: _Host,
+    adoption: CredentialAdoption,
+    clock: _Clock,
+    host: _Host,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.DEBUG)

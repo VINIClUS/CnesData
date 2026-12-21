@@ -177,9 +177,7 @@ def test_lookup_falha_de_privacidade_nao_publica_arn_ou_canary(
     ],
     ids=["servico_errado", "id_errado"],
 )
-def test_lookup_recurso_invalido_nao_inicia_processo(
-    read_lab: ReadLab, resource: Resource
-) -> None:
+def test_lookup_recurso_invalido_nao_inicia_processo(read_lab: ReadLab, resource: Resource) -> None:
     with pytest.raises(ServiceFailure) as error:
         read_lab.services.lookup(resource, read_lab.context)
     assert error.value.args == ("service=resource_invalid",)

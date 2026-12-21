@@ -3,6 +3,7 @@
 For PROD, swap with Redis-backed implementation. v1 is in-memory; suitable
 for single central_api instance during pilot.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -31,8 +32,11 @@ class DeviceAuthorization:
 @dataclass(frozen=True)
 class DeviceCodeStatus:
     kind: Literal[
-        "authorization_pending", "authorized",
-        "expired_token", "denied", "slow_down",
+        "authorization_pending",
+        "authorized",
+        "expired_token",
+        "denied",
+        "slow_down",
     ]
     tenant_id: TenantId | None = None
     interval: int | None = None
@@ -66,7 +70,11 @@ class DeviceCodeStore:
         self._now: Callable[[], float] = now or time.monotonic
 
     async def issue(
-        self, *, client_id: str, scope: str, ttl_seconds: int = 600,
+        self,
+        *,
+        client_id: str,
+        scope: str,
+        ttl_seconds: int = 600,
     ) -> DeviceAuthorization:
         async with self._lock:
             for _ in range(8):
@@ -78,13 +86,17 @@ class DeviceCodeStore:
             device_code = secrets.token_urlsafe(32)
             expires_at = self._now() + ttl_seconds
             entry = _Entry(
-                device_code=device_code, user_code=user_code,
-                client_id=client_id, scope=scope, expires_at=expires_at,
+                device_code=device_code,
+                user_code=user_code,
+                client_id=client_id,
+                scope=scope,
+                expires_at=expires_at,
             )
             self._by_device[device_code] = entry
             self._by_user[user_code] = device_code
             return DeviceAuthorization(
-                device_code=device_code, user_code=user_code,
+                device_code=device_code,
+                user_code=user_code,
                 expires_at=expires_at,
             )
 
@@ -110,11 +122,14 @@ class DeviceCodeStore:
                 self._evict(entry)
                 return DeviceCodeStatus(kind="expired_token")
             now = self._now()
-            if entry.last_polled_at is not None and \
-                    now - entry.last_polled_at < entry.current_interval:
+            if (
+                entry.last_polled_at is not None
+                and now - entry.last_polled_at < entry.current_interval
+            ):
                 entry.current_interval = min(60, entry.current_interval * 2)
                 return DeviceCodeStatus(
-                    kind="slow_down", interval=entry.current_interval,
+                    kind="slow_down",
+                    interval=entry.current_interval,
                 )
             entry.last_polled_at = now
             if entry.tenant_id is None:

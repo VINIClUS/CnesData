@@ -2,6 +2,7 @@
 
 Uso: pytest -p tests.acceptance._phase2_resources tests/integration/test_aws_adapter_matrix.py
 """
+
 from __future__ import annotations
 
 import os
@@ -21,7 +22,9 @@ _REGION = "us-east-1"
 
 def _client(service: str, endpoint_variable: str) -> Any:
     return boto3.client(
-        cast("Any", service), endpoint_url=os.environ[endpoint_variable], region_name=_REGION,
+        cast("Any", service),
+        endpoint_url=os.environ[endpoint_variable],
+        region_name=_REGION,
         config=Config(retries={"max_attempts": 2}, s3={"addressing_style": "path"}),
     )
 

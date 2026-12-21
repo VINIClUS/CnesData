@@ -58,7 +58,9 @@ _SEAL_ATTEMPTS: Final = 64
 
 
 def start_effect_id(
-    record_sha256: str, holder: PermitHolder | StartRunExecution, unit_ids: Sequence[str],
+    record_sha256: str,
+    holder: PermitHolder | StartRunExecution,
+    unit_ids: Sequence[str],
 ) -> str:
     """Returns: effect_id do start nativo ligado ao record e ao request do dispatch."""
     return effect_id(record_sha256, "start-execution", start_request(holder, unit_ids))
@@ -131,8 +133,11 @@ def initialize_control(client: Any, table_name: str, tenant_id: TenantId, contro
         parsed = ModeCanaryControl.from_mapping(control)
     except ValueError as error:
         raise refuse("control_invalid") from error
-    initial = (parsed.admission_state == "ACTIVE" and not any(parsed.admitted_counts.values())
-               and parsed.ledger_sha256 == GENESIS_LEDGER_SHA256)
+    initial = (
+        parsed.admission_state == "ACTIVE"
+        and not any(parsed.admitted_counts.values())
+        and parsed.ledger_sha256 == GENESIS_LEDGER_SHA256
+    )
     if not initial:
         raise refuse("control_invalid")
     store = _Store(client, table_name, tenant_id)
@@ -145,7 +150,9 @@ def initialize_control(client: Any, table_name: str, tenant_id: TenantId, contro
 
 
 def require_seeded_control(
-    client: Any, table_name: str, record: ModeCanaryRecord,
+    client: Any,
+    table_name: str,
+    record: ModeCanaryRecord,
 ) -> ModeCanaryControl:
     """Returns: Control ACTIVE do owner lido forte, antes de qualquer escrita do recovery-seed.
 
@@ -159,7 +166,11 @@ class ModeCanaryContext:
     """`ModeCanaryAdmissionProvider` e ledger de efeitos sobre record e control do owner."""
 
     def __init__(
-        self, client: Any, table_name: str, binding: ModeCanaryBinding, dispatches: DispatchReader,
+        self,
+        client: Any,
+        table_name: str,
+        binding: ModeCanaryBinding,
+        dispatches: DispatchReader,
     ) -> None:
         self._store = _Store(client, table_name, binding.tenant_id)
         self._binding = binding
@@ -189,7 +200,11 @@ class ModeCanaryContext:
         return ModeCanaryGrant(record.promotion_id)
 
     def admit_effect(
-        self, kind: str, request_sha256: str, target_sha256: str, now: datetime,
+        self,
+        kind: str,
+        request_sha256: str,
+        target_sha256: str,
+        now: datetime,
     ) -> str:
         """Returns: effect_id do ticket admitido (ou reutilizado) antes do efeito sintético.
 
@@ -247,8 +262,10 @@ class ModeCanaryContext:
                 raise refuse("control_mismatch")
             if control.admission_state == "SEALED":
                 return
-            sealed = parse_mapping(text, "control") | {"admission_state": "SEALED",
-                                                      "sealed_at": stamp(now)}
+            sealed = parse_mapping(text, "control") | {
+                "admission_state": "SEALED",
+                "sealed_at": stamp(now),
+            }
             if self._store.write(self._store.control_put(sort_key, canonical_text(sealed), text)):
                 return
         raise refuse("ledger_contended")
@@ -302,8 +319,7 @@ class ModeCanaryContext:
         return record
 
     def _control(self, record: ModeCanaryRecord) -> ModeCanaryControl:
-        return require_control(self._store.payload(control_key(self._binding.owner_sha256)),
-                               record)
+        return require_control(self._store.payload(control_key(self._binding.owner_sha256)), record)
 
 
 __all__ = [

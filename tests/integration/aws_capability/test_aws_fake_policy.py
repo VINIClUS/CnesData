@@ -29,7 +29,8 @@ def lab(tmp_path: Path) -> ProbeLab:
 def grant(lab: ProbeLab, role: str, statements: list) -> None:
     document = json.dumps({"Version": "2012-10-17", "Statement": statements})
     request = Request(
-        "iam", "put-role-policy",
+        "iam",
+        "put-role-policy",
         {"RoleName": role, "PolicyName": "p", "PolicyDocument": document},
     )
     assert lab.aws.call(request, lab.context).ok
@@ -101,8 +102,13 @@ def test_s3_recurso_com_curinga_distingue_prefixos(lab: ProbeLab) -> None:
 
 @pytest.mark.parametrize(
     ("prefixes", "expected"),
-    [(["serving/"], True), (["reconciliation/"], True), (["raw/"], True), (["tmp/"], False),
-     ([], False)],
+    [
+        (["serving/"], True),
+        (["reconciliation/"], True),
+        (["raw/"], True),
+        (["tmp/"], False),
+        ([], False),
+    ],
 )
 def test_string_like_em_s3_prefix_exige_chave_presente_e_casando(
     lab: ProbeLab, prefixes: list[str], expected: bool
@@ -140,7 +146,9 @@ def test_allowed_substituido_continua_valendo_antes_do_avaliador(lab: ProbeLab) 
 
 def test_operador_de_condicao_desconhecido_falha_alto(lab: ProbeLab) -> None:
     statement = {
-        "Effect": "Allow", "Action": "s3:GetObject", "Resource": f"{BUCKET}/*",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": f"{BUCKET}/*",
         "Condition": {"IpAddress": {"aws:SourceIp": "10.0.0.0/8"}},
     }
     grant(lab, AUDIT, [statement])

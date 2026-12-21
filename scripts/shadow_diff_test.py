@@ -1,4 +1,5 @@
 """Teste do shadow diff."""
+
 import logging
 import math
 import re
@@ -158,11 +159,14 @@ def test_diff_frames_sem_chave_aponta_linhas_excedentes() -> None:
     assert diff_frames(a, b) == (Difference("left_only", ("1",), None, None, None),)
 
 
-@pytest.mark.parametrize(("right", "key", "code"), [
-    (pl.DataFrame({"cnes": ["0001"], "outra": [1]}), ["cnes"], "column_mismatch"),
-    (pl.DataFrame({"cnes": ["0001"], "nome": ["A"]}), ["inexistente"], "key_missing"),
-    (pl.DataFrame({"cnes": [["0001"]], "nome": ["A"]}), ["cnes"], "key_not_scalar column=cnes"),
-])
+@pytest.mark.parametrize(
+    ("right", "key", "code"),
+    [
+        (pl.DataFrame({"cnes": ["0001"], "outra": [1]}), ["cnes"], "column_mismatch"),
+        (pl.DataFrame({"cnes": ["0001"], "nome": ["A"]}), ["inexistente"], "key_missing"),
+        (pl.DataFrame({"cnes": [["0001"]], "nome": ["A"]}), ["cnes"], "key_not_scalar column=cnes"),
+    ],
+)
 def test_diff_frames_rejeita_colunas_ou_chave_invalidas(
     right: pl.DataFrame, key: list[str], code: str
 ) -> None:
@@ -227,11 +231,14 @@ def test_main_retorna_um_quando_as_colunas_diferem(tmp_path: Path) -> None:
     assert _run(tmp_path, a, b, "--key", "cnes") == 1
 
 
-@pytest.mark.parametrize(("left", "right"), [
-    (pl.Series("v", [1]), pl.Series("v", [True])),
-    (pl.Series("v", [1]), pl.Series("v", [1.0])),
-    (pl.Series("v", [True]), pl.Series("v", [1.0])),
-])
+@pytest.mark.parametrize(
+    ("left", "right"),
+    [
+        (pl.Series("v", [1]), pl.Series("v", [True])),
+        (pl.Series("v", [1]), pl.Series("v", [1.0])),
+        (pl.Series("v", [True]), pl.Series("v", [1.0])),
+    ],
+)
 def test_diff_frames_com_chave_distingue_inteiro_booleano_e_ponto_flutuante(
     left: pl.Series, right: pl.Series
 ) -> None:
@@ -244,15 +251,18 @@ def test_diff_frames_com_chave_distingue_inteiro_booleano_e_ponto_flutuante(
     assert [type(found[0].left), type(found[0].right)] == [type(left[0]), type(right[0])]
 
 
-@pytest.mark.parametrize(("left", "right", "different"), [
-    ([[1, 2]], [[1, 2]], False),
-    ([[1, 2]], [[1, 3]], True),
-    ([[1]], [[1, 2]], True),
-    ([[1]], [[True]], True),
-    ([{"a": 1}], [{"a": 1}], False),
-    ([{"a": 1}], [{"a": True}], True),
-    ([{"a": 1}], [{"b": 1}], True),
-])
+@pytest.mark.parametrize(
+    ("left", "right", "different"),
+    [
+        ([[1, 2]], [[1, 2]], False),
+        ([[1, 2]], [[1, 3]], True),
+        ([[1]], [[1, 2]], True),
+        ([[1]], [[True]], True),
+        ([{"a": 1}], [{"a": 1}], False),
+        ([{"a": 1}], [{"a": True}], True),
+        ([{"a": 1}], [{"b": 1}], True),
+    ],
+)
 def test_diff_frames_com_chave_compara_listas_e_structs_com_tipos_estritos(
     left: list[Any], right: list[Any], different: bool
 ) -> None:
@@ -288,12 +298,20 @@ _CPF_A, _CPF_B = "12345678901", "99999999999"
 
 
 def _pii_frames() -> tuple[pl.DataFrame, pl.DataFrame]:
-    left = pl.DataFrame({
-        "cpf": [_CPF_A, _CPF_B], "nome": ["Maria Silva", "Joao Souza"], "obs": ["x", "y"],
-    })
-    right = pl.DataFrame({
-        "cpf": [_CPF_A, "88888888888"], "nome": ["Maria Souza", "Joao Souza"], "obs": ["z", "y"],
-    })
+    left = pl.DataFrame(
+        {
+            "cpf": [_CPF_A, _CPF_B],
+            "nome": ["Maria Silva", "Joao Souza"],
+            "obs": ["x", "y"],
+        }
+    )
+    right = pl.DataFrame(
+        {
+            "cpf": [_CPF_A, "88888888888"],
+            "nome": ["Maria Souza", "Joao Souza"],
+            "obs": ["z", "y"],
+        }
+    )
     return left, right
 
 

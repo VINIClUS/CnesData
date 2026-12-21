@@ -1,4 +1,5 @@
 """Candidato stale do GSI é revalidado na chave base do DynamoDB Local antes de autorizar."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
@@ -66,8 +67,11 @@ def test_gsi_job_stale_nao_permite_claim(aws_runtime: AwsTestRuntime) -> None:
 
     assert control_plane.list_claimable_jobs(TENANT, job.agent_id, 10) == ()
     claim = ClaimJob(
-        tenant_id=TENANT, job_id=job.job_id, owner="worker-new",
-        now=aws_runtime.clock.now(), lease_seconds=300,
+        tenant_id=TENANT,
+        job_id=job.job_id,
+        owner="worker-new",
+        now=aws_runtime.clock.now(),
+        lease_seconds=300,
     )
     assert control_plane.claim_job(claim) is None
     served_keys = {(item["pk"]["S"], item["sk"]["S"]) for item in stale.served_items}

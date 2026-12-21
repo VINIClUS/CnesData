@@ -46,15 +46,21 @@ def calls(tmp_path: Path) -> dict[int, str]:
 
 def test_extrator_segue_alias_session_resource_e_import_direto(calls: dict[int, str]) -> None:
     assert {line: calls.get(line) for line in (3, 4, 6, 7, 8, 18)} == {
-        3: "s3.delete_object", 4: "s3.delete_objects", 6: "s3.get_object@version",
-        7: "s3.Object", 8: "ecs.describe_services", 18: "cloudfront.create_invalidation",
+        3: "s3.delete_object",
+        4: "s3.delete_objects",
+        6: "s3.get_object@version",
+        7: "s3.Object",
+        8: "ecs.describe_services",
+        18: "cloudfront.create_invalidation",
     }
 
 
 def test_extrator_le_version_id_em_kwargs_e_copy_source(calls: dict[int, str]) -> None:
     assert {line: calls.get(line) for line in (11, 12, 14, 15)} == {
-        11: "s3.head_object@version", 12: "s3.put_object@unresolved",
-        14: "s3.copy_object@version", 15: "s3.copy_object@unresolved",
+        11: "s3.head_object@version",
+        12: "s3.put_object@unresolved",
+        14: "s3.copy_object@version",
+        15: "s3.copy_object@unresolved",
     }
 
 

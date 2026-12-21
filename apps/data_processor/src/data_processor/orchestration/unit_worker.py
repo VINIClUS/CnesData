@@ -1,4 +1,5 @@
 """Claim -> process -> validate -> fenced commit for a single RunUnit attempt."""
+
 from __future__ import annotations
 
 import logging
@@ -108,12 +109,20 @@ class UnitWorker:
     ) -> RunUnit:
         logger.exception(
             "unit_attempt_failed tenant_id=%s run_id=%s unit_id=%s attempt=%d retryable=%s",
-            unit.tenant_id, unit.run_id, unit.unit_id, unit.attempt, retryable,
+            unit.tenant_id,
+            unit.run_id,
+            unit.unit_id,
+            unit.attempt,
+            retryable,
         )
         fail_command = FailRunUnit(
-            tenant_id=command.tenant_id, run_id=command.run_id, unit_id=command.unit_id,
-            dispatch_id=command.dispatch_id, owner=command.owner,
-            fencing_token=unit.fencing_token, error_code=_sanitize_error_code(exc),
+            tenant_id=command.tenant_id,
+            run_id=command.run_id,
+            unit_id=command.unit_id,
+            dispatch_id=command.dispatch_id,
+            owner=command.owner,
+            fencing_token=unit.fencing_token,
+            error_code=_sanitize_error_code(exc),
             retryable=retryable,
         )
         event = self._build_event(unit, "run_unit.failed")
@@ -131,9 +140,13 @@ class UnitWorker:
         ordered = sorted(manifests, key=lambda manifest: manifest.object_key)
         refs = tuple(self._write_sidecar(prefix, manifest) for manifest in ordered)
         commit_command = CommitRunUnit(
-            tenant_id=command.tenant_id, run_id=command.run_id, unit_id=command.unit_id,
-            dispatch_id=command.dispatch_id, owner=command.owner,
-            fencing_token=unit.fencing_token, output_manifests=refs,
+            tenant_id=command.tenant_id,
+            run_id=command.run_id,
+            unit_id=command.unit_id,
+            dispatch_id=command.dispatch_id,
+            owner=command.owner,
+            fencing_token=unit.fencing_token,
+            output_manifests=refs,
         )
         event = self._build_event(unit, "run_unit.succeeded")
         persisted = self._dependencies.control_plane.commit_run_unit(commit_command, event)
@@ -141,9 +154,7 @@ class UnitWorker:
         return persisted
 
     def _write_sidecar(self, prefix: str, manifest: OutputManifest) -> ManifestRef:
-        sidecar_key = attempt_object_key(
-            prefix, f"manifests/{manifest.manifest_id}/manifest.json"
-        )
+        sidecar_key = attempt_object_key(prefix, f"manifests/{manifest.manifest_id}/manifest.json")
         payload = manifest.model_dump_json(exclude_none=False, by_alias=False).encode()
         self._dependencies.store.put(sidecar_key, BytesIO(payload), manifest_sha256(manifest))
         return ManifestRef(manifest_id=manifest.manifest_id, manifest_key=sidecar_key)
@@ -151,8 +162,11 @@ class UnitWorker:
     def _build_event(self, unit: RunUnit, event_type: str) -> OutboxEvent:
         event_id = f"{event_type}:{unit.tenant_id}:{unit.run_id}:{unit.unit_id}:{unit.attempt}"
         return OutboxEvent(
-            tenant_id=unit.tenant_id, event_id=event_id, event_type=event_type,
+            tenant_id=unit.tenant_id,
+            event_id=event_id,
+            event_type=event_type,
             aggregate_id=unit.unit_id,
             payload={"run_id": unit.run_id, "unit_id": unit.unit_id, "attempt": unit.attempt},
-            created_at=self._dependencies.clock(), delivered_at=None,
+            created_at=self._dependencies.clock(),
+            delivered_at=None,
         )

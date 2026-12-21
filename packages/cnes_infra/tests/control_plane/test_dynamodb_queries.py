@@ -118,8 +118,10 @@ def test_consultas_preservam_ordem_isolamento_e_persistencia(adapter):
     assert tuple(ref.manifest_id for ref in chain) == ("manifest-agent-a-base-agent-a",)
     for typed in _TYPED:
         foreign = RawIdentity(TenantId("other"), "CNES", "ST", "2026-07")
-        query = type(_query(typed))(foreign, "agent-a") if typed == _TYPED[0] else (
-            type(_query(typed))(foreign)
+        query = (
+            type(_query(typed))(foreign, "agent-a")
+            if typed == _TYPED[0]
+            else (type(_query(typed))(foreign))
         )
         result = getattr(reopened, typed)(query)
         assert result is None if typed == _TYPED[0] else result == ()
@@ -145,12 +147,15 @@ def test_consultas_raw_usam_marcadores_com_leitura_forte(adapter):
     ]
 
 
-@pytest.mark.parametrize("updates", [
-    {"state": RunState.PROCESSING},
-    {"tenant_id": "other"},
-    {"competencia": "2026-08"},
-    {"dependencies": (RunDependency(source_type="SIHD", file_subtype="AIH", required=True),)},
-])
+@pytest.mark.parametrize(
+    "updates",
+    [
+        {"state": RunState.PROCESSING},
+        {"tenant_id": "other"},
+        {"competencia": "2026-08"},
+        {"dependencies": (RunDependency(source_type="SIHD", file_subtype="AIH", required=True),)},
+    ],
+)
 def test_rele_candidato_obsoleto_e_pagina_ate_encontrar_run_valido(adapter, updates):
     stale = _run("obsolete", RunState.WAITING_INPUTS)
     adapter.put_run(stale)
@@ -186,7 +191,8 @@ def test_latest_succeeded_ignora_omissao_do_gsi_e_historico(ctx: _DynamoContext)
     items = [request["Item" if "Item" in request else "Key"] for request in requests]
     assert len(requests) == len({(item["pk"]["S"], item["sk"]["S"]) for item in items}) == 10
     raw_records = [
-        request for request in requests
+        request
+        for request in requests
         if request.get("Item", {}).get("entity") == {"S": "RAWMANIFESTRECORD"}
     ]
     assert len(raw_records) == 2

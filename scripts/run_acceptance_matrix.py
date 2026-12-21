@@ -3,6 +3,7 @@
 Uso: uv run python scripts/run_acceptance_matrix.py --commit "$(git rev-parse HEAD)" \
     --profile aws --billing disabled --evidence-dir ~/.cache/acceptance
 """
+
 from __future__ import annotations
 
 import argparse
@@ -157,7 +158,9 @@ def _validate_case(case: Case, root: Path) -> None:
 
 
 def discover_cases(
-    cases: Sequence[Case], required: Sequence[str], root: Path,
+    cases: Sequence[Case],
+    required: Sequence[str],
+    root: Path,
 ) -> tuple[Case, ...]:
     """Args: cases: catálogo; required: IDs obrigatórios; root: raiz do repositório.
     Returns: Casos validados em ordem determinística de case_id.
@@ -225,17 +228,26 @@ def _run_case(case: Case, context: _Context) -> AcceptanceCaseResult:
     log.chmod(0o444)
     sys.stdout.write(f"acceptance_case case_id={case.case_id} status={status}\n")
     return AcceptanceCaseResult(
-        profile="aws", case_id=case.case_id, dependency_commit=context.commit, status=status,
-        evidence_sha256=_sha256(log), duration_ms=int((time.monotonic() - started) * 1000),
+        profile="aws",
+        case_id=case.case_id,
+        dependency_commit=context.commit,
+        status=status,
+        evidence_sha256=_sha256(log),
+        duration_ms=int((time.monotonic() - started) * 1000),
         justification=case.gap,
     )
 
 
 def _write_matrix(result: AcceptanceMatrixResult, context: _Context) -> Path:
     payload = {
-        "schema_version": 1, "issue": 281, "profile": "aws", "billing": context.billing,
-        "commit_sha": result.commit_sha, "source_types": list(result.source_types),
-        "releasable": result.releasable, "generated_at": datetime.now(UTC).isoformat(),
+        "schema_version": 1,
+        "issue": 281,
+        "profile": "aws",
+        "billing": context.billing,
+        "commit_sha": result.commit_sha,
+        "source_types": list(result.source_types),
+        "releasable": result.releasable,
+        "generated_at": datetime.now(UTC).isoformat(),
         "cases": [asdict(case) | {"log": f"cases/{case.case_id}.log"} for case in result.cases],
     }
     path = context.run_dir / MATRIX_FILE
@@ -246,7 +258,9 @@ def _write_matrix(result: AcceptanceMatrixResult, context: _Context) -> Path:
 
 
 def run_matrix(
-    request: MatrixRequest, cases: Sequence[Case], execute: Executor,
+    request: MatrixRequest,
+    cases: Sequence[Case],
+    execute: Executor,
 ) -> AcceptanceMatrixResult:
     """Args: request: commit, billing e diretório de evidência; cases: validados; executor.
     Returns: Resultado da matriz, já gravado em JSON imutável no diretório da execução.
@@ -267,9 +281,15 @@ def run_matrix(
         shutil.rmtree(work_dir, ignore_errors=True)
     result = AcceptanceMatrixResult(commit, SOURCE_TYPES, results)
     path = _write_matrix(result, context)
-    counts = {status: sum(case.status == status for case in results) for status in (
-        "PASS", "FAIL", "GAP", "SKIP_NOT_RELEASED",
-    )}
+    counts = {
+        status: sum(case.status == status for case in results)
+        for status in (
+            "PASS",
+            "FAIL",
+            "GAP",
+            "SKIP_NOT_RELEASED",
+        )
+    }
     summary = " ".join(f"{name.lower()}={value}" for name, value in counts.items())
     sys.stdout.write(
         f"acceptance_matrix path={path} sha256={_sha256(path)} "
@@ -293,7 +313,12 @@ def execute_step(step: Step, junit: Path, basetemp: Path) -> StepOutcome:
     env = os.environ | dict(step.env) | {"TMPDIR": str(tmp)}
     try:
         done = subprocess.run(
-            argv, cwd=REPO_ROOT, env=env, capture_output=True, text=True, check=False,
+            argv,
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
             timeout=STEP_TIMEOUT_SECONDS,
         )
     except subprocess.TimeoutExpired:
@@ -354,8 +379,10 @@ def _require_pristine(state: GitState, args: argparse.Namespace) -> None:
 
 
 def main(
-    argv: list[str] | None = None, catalog: Catalog = DEFAULT_CATALOG,
-    execute: Executor = execute_step, git: GitReader = git_state,
+    argv: list[str] | None = None,
+    catalog: Catalog = DEFAULT_CATALOG,
+    execute: Executor = execute_step,
+    git: GitReader = git_state,
 ) -> int:
     """Args: argv da CLI; catálogo; executor de passos; leitor do estado do git.
     Returns: 0 releasable; 1 algum FAIL ou nenhum PASS; 2 catálogo, árvore, commit ou evidência.

@@ -46,7 +46,9 @@ def test_negacao_de_entitlement_grava_um_evento_duravel() -> None:
     assert event.actor_id == USER
     assert event.occurred_at == NOW
     assert event.attributes == {
-        "tenant_id": TENANT, "dataset_name": "cnes", "access_level": "blocked",
+        "tenant_id": TENANT,
+        "dataset_name": "cnes",
+        "access_level": "blocked",
     }
 
 

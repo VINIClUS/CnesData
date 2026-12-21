@@ -36,7 +36,8 @@ def test_inbox_delega_ao_dreno_exatamente_uma_vez() -> None:
 
 
 @pytest.mark.parametrize(
-    "command", ["inbox", "reconcile", "revoke-pending", "release-expired-reservations"],
+    "command",
+    ["inbox", "reconcile", "revoke-pending", "release-expired-reservations"],
 )
 def test_comandos_limitados_usam_limite_padrao_de_100(command) -> None:
     injection, jobs = _injetar()
@@ -114,8 +115,13 @@ def test_modo_desabilitado_e_noop_com_sucesso(caplog) -> None:
 )
 def test_falha_de_billing_sem_registro_do_retry_retorna_1(command, error, caplog) -> None:
     injection, jobs = _injetar()
-    for runner in (jobs.recovery.drain_inbox, jobs.recovery.run, jobs.reconciler.run,
-                   jobs.revocations.run, jobs.reservations.reconcile_expired_reservations):
+    for runner in (
+        jobs.recovery.drain_inbox,
+        jobs.recovery.run,
+        jobs.reconciler.run,
+        jobs.revocations.run,
+        jobs.reservations.reconcile_expired_reservations,
+    ):
         runner.side_effect = error
     with injection, caplog.at_level(logging.INFO):
         assert main([command]) == 1
@@ -124,8 +130,14 @@ def test_falha_de_billing_sem_registro_do_retry_retorna_1(command, error, caplog
 
 @pytest.mark.parametrize(
     "argv",
-    [[], ["nope"], ["inbox", "--limit", "0"], ["reconcile", "--limit", "101"],
-     ["revoke-pending", "--limit", "x"], ["recover", "--limit", "5"]],
+    [
+        [],
+        ["nope"],
+        ["inbox", "--limit", "0"],
+        ["reconcile", "--limit", "101"],
+        ["revoke-pending", "--limit", "x"],
+        ["recover", "--limit", "5"],
+    ],
 )
 def test_entrada_invalida_retorna_2(argv) -> None:
     injection, _jobs = _injetar()

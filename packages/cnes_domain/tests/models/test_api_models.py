@@ -23,7 +23,6 @@ _UUID = uuid.uuid4()
 
 
 class TestJobStatusResponse:
-
     def test_campos_obrigatorios(self):
         m = JobStatusResponse(
             job_id="abc123",
@@ -46,7 +45,6 @@ class TestJobStatusResponse:
 
 
 class TestAcquireJobRequest:
-
     def test_machine_id_valido(self):
         m = AcquireJobRequest(machine_id="worker-01")
         assert m.machine_id == "worker-01"
@@ -61,7 +59,6 @@ class TestAcquireJobRequest:
 
 
 class TestAcquireJobResponse:
-
     def test_campos_obrigatorios(self):
         m = AcquireJobResponse(
             job_id=_UUID,
@@ -76,7 +73,6 @@ class TestAcquireJobResponse:
 
 
 class TestHeartbeatRequest:
-
     def test_machine_id_valido(self):
         m = HeartbeatRequest(machine_id="worker-02")
         assert m.machine_id == "worker-02"
@@ -87,7 +83,6 @@ class TestHeartbeatRequest:
 
 
 class TestHeartbeatResponse:
-
     def test_renewed_true(self):
         m = HeartbeatResponse(renewed=True)
         assert m.renewed is True
@@ -99,10 +94,11 @@ class TestHeartbeatResponse:
 
 
 class TestCompleteUploadRequest:
-
     def test_campos_validos(self):
         m = CompleteUploadRequest(
-            machine_id="m", object_key="k", size_bytes=1024,
+            machine_id="m",
+            object_key="k",
+            size_bytes=1024,
         )
         assert m.object_key == "k"
         assert m.size_bytes == 1024
@@ -110,18 +106,24 @@ class TestCompleteUploadRequest:
     def test_object_key_vazio_levanta_erro(self):
         with pytest.raises(ValidationError):
             CompleteUploadRequest(
-                machine_id="m", object_key="", size_bytes=1,
+                machine_id="m",
+                object_key="",
+                size_bytes=1,
             )
 
     def test_rejeita_size_bytes_negativo(self):
         with pytest.raises(ValidationError):
             CompleteUploadRequest(
-                machine_id="m", object_key="k", size_bytes=-1,
+                machine_id="m",
+                object_key="k",
+                size_bytes=-1,
             )
 
     def test_aceita_size_bytes_zero(self):
         m = CompleteUploadRequest(
-            machine_id="m", object_key="k", size_bytes=0,
+            machine_id="m",
+            object_key="k",
+            size_bytes=0,
         )
         assert m.size_bytes == 0
 
@@ -131,7 +133,6 @@ class TestCompleteUploadRequest:
 
 
 class TestHealthResponse:
-
     def test_campos_validos(self):
         m = HealthResponse(status="ok", db_connected=True, timestamp=_NOW)
         assert m.status == "ok"

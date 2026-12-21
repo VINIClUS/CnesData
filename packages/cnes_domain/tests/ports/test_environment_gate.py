@@ -67,7 +67,8 @@ PORT_SIGNATURES = {
         "close_promotion_fence": ((("command", "ClosePromotionFence"),), "bool"),
         "reopen_promotion_fence": ((("command", "ReopenPromotionFence"),), "bool"),
         "consume_execution_attempt": (
-            (("command", "ConsumeExecutionAttempt"),), "AttemptOutcome",
+            (("command", "ConsumeExecutionAttempt"),),
+            "AttemptOutcome",
         ),
     },
     ExecutionProbePort: {
@@ -89,13 +90,17 @@ PORT_SIGNATURES = {
 
 
 def _acquire(
-    holder: PermitHolder = HOLDER, *, now: datetime = NOW, canary: str | None = None,
+    holder: PermitHolder = HOLDER,
+    *,
+    now: datetime = NOW,
+    canary: str | None = None,
 ) -> AcquireUnitPermit:
     return AcquireUnitPermit(ENV, holder, now, 300, canary)
 
 
 def _state(
-    fence: PromotionFence | None = None, permit: UnitPermit | None = None,
+    fence: PromotionFence | None = None,
+    permit: UnitPermit | None = None,
 ) -> EnvironmentGateState:
     return EnvironmentGateState(ENV, fence or open_fence(ENV), permit)
 
@@ -214,7 +219,8 @@ def test_reancoragem_nunca_recua_o_anchor() -> None:
     assert reanchor_permit(permit, ReanchorUnitPermit(ENV, 2, NOW)) is None
     assert reanchor_permit(permit, ReanchorUnitPermit(ENV, 2, LATER)) == permit
     assert reanchor_permit(permit, ReanchorUnitPermit(ENV, 2, later)) == replace(
-        permit, acquired_at=later,
+        permit,
+        acquired_at=later,
     )
 
 
@@ -255,7 +261,8 @@ def test_close_atrasado_apos_reabertura_da_mesma_promocao_e_rejeitado() -> None:
 
 
 @pytest.mark.parametrize(
-    "value", ["", "Prod", "1prod", "prod_1", "prod#fence", "prod ", "a" * 33, None, 7],
+    "value",
+    ["", "Prod", "1prod", "prod_1", "prod#fence", "prod ", "a" * 33, None, 7],
 )
 def test_ambiente_fora_do_padrao_e_rejeitado(value: object) -> None:
     with pytest.raises(ValueError, match="reason=invalid_environment"):
@@ -285,7 +292,8 @@ def test_ambiente_no_padrao_e_aceito(value: str) -> None:
     ],
 )
 def test_instantes_sem_utc_sao_rejeitados(
-    build: Callable[[datetime], object], instant: datetime,
+    build: Callable[[datetime], object],
+    instant: datetime,
 ) -> None:
     with pytest.raises(ValueError, match="reason=datetime_not_utc"):
         build(instant)
@@ -395,7 +403,8 @@ def _structural(protocol: type, missing: str | None = None) -> object:
 
 @pytest.mark.parametrize(("protocol", "expected"), PORT_SIGNATURES.items())
 def test_portas_do_gate_expoem_assinaturas_congeladas(
-    protocol: type, expected: dict[str, tuple[tuple[tuple[str, str], ...], str]],
+    protocol: type,
+    expected: dict[str, tuple[tuple[tuple[str, str], ...], str]],
 ) -> None:
     assert set(cast("Any", protocol).__protocol_attrs__) == set(expected)
     for name, (parameters, returns) in expected.items():
@@ -426,7 +435,9 @@ def test_adiamento_e_resultado_imutavel_e_nao_excecao() -> None:
     deferred = DispatchDeferred(DeferralReason.PERMIT_HELD)
 
     assert {reason.value for reason in DeferralReason} == {
-        "fence_closed", "permit_held", "monthly_attempts_exhausted",
+        "fence_closed",
+        "permit_held",
+        "monthly_attempts_exhausted",
     }
     assert not isinstance(deferred, BaseException)
     assert deferred == DispatchDeferred(DeferralReason.PERMIT_HELD)
@@ -435,10 +446,12 @@ def test_adiamento_e_resultado_imutavel_e_nao_excecao() -> None:
 
 
 @pytest.mark.parametrize(
-    ("environment", "token"), [("prod", None), (None, 3), ("prod", 0), ("Prod", 3), ("prod", True)],
+    ("environment", "token"),
+    [("prod", None), (None, 3), ("prod", 0), ("Prod", 3), ("prod", True)],
 )
 def test_admissao_exige_ambiente_e_token_juntos_e_validos(
-    environment: str | None, token: int | None,
+    environment: str | None,
+    token: int | None,
 ) -> None:
     with pytest.raises(ValueError, match="reason="):
         UnitAdmission(environment, token)
@@ -452,11 +465,15 @@ def test_admissao_com_gate_guarda_ambiente_e_token() -> None:
 
 @pytest.mark.parametrize(
     ("presence", "execution_ref"),
-    [(ExecutionPresence.RUNNING, "arn:exec"), (ExecutionPresence.TERMINAL, "arn:exec"),
-     (ExecutionPresence.ABSENT, None)],
+    [
+        (ExecutionPresence.RUNNING, "arn:exec"),
+        (ExecutionPresence.TERMINAL, "arn:exec"),
+        (ExecutionPresence.ABSENT, None),
+    ],
 )
 def test_observacao_de_execucao_coerente_e_aceita(
-    presence: ExecutionPresence, execution_ref: str | None,
+    presence: ExecutionPresence,
+    execution_ref: str | None,
 ) -> None:
     observation = ExecutionObservation(presence, execution_ref)
 
@@ -465,11 +482,15 @@ def test_observacao_de_execucao_coerente_e_aceita(
 
 @pytest.mark.parametrize(
     ("presence", "execution_ref"),
-    [(ExecutionPresence.RUNNING, None), (ExecutionPresence.TERMINAL, None),
-     (ExecutionPresence.ABSENT, "arn:exec")],
+    [
+        (ExecutionPresence.RUNNING, None),
+        (ExecutionPresence.TERMINAL, None),
+        (ExecutionPresence.ABSENT, "arn:exec"),
+    ],
 )
 def test_observacao_de_execucao_incoerente_e_rejeitada(
-    presence: ExecutionPresence, execution_ref: str | None,
+    presence: ExecutionPresence,
+    execution_ref: str | None,
 ) -> None:
     with pytest.raises(ValueError, match="reason=execution_ref_presence_mismatch"):
         ExecutionObservation(presence, execution_ref)

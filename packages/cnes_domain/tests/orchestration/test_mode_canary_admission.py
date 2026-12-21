@@ -1,4 +1,5 @@
 """Namespace reservado, binding imutável e admissão do holder sintético."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -69,7 +70,11 @@ def test_tenant_normal_nao_pertence_ao_namespace_reservado() -> None:
 def test_somente_forma_canonica_e_elegivel_ao_contexto() -> None:
     assert is_canonical_mode_canary_tenant(TENANT)
     for tenant in (
-        TENANT.upper(), f"{TENANT}\n", f"prod-canary-{CANARY_ID[:-1]}", f"{TENANT}0", "354130",
+        TENANT.upper(),
+        f"{TENANT}\n",
+        f"prod-canary-{CANARY_ID[:-1]}",
+        f"{TENANT}0",
+        "354130",
     ):
         assert not is_canonical_mode_canary_tenant(tenant)
 
@@ -198,7 +203,8 @@ def test_fence_closed_admite_so_holder_assinado(gate: _MemoryGate, probe: _Probe
 
 
 def test_reentrada_sem_execucao_exige_binding_ainda_valido(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     gate.fence = _closed_fence()
     provider = _Provider({SYNTHETIC: ModeCanaryGrant("r1")})
@@ -215,7 +221,8 @@ def test_reentrada_sem_execucao_exige_binding_ainda_valido(
 
 
 def test_normal_admission_nao_reconcilia_permit_sintetico(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     held = gate.hold(SYNTHETIC, execution_ref=_ref(SYNTHETIC.dispatch_id))
     probe.presence[SYNTHETIC.dispatch_id] = ExecutionPresence.TERMINAL
@@ -230,7 +237,8 @@ def test_normal_admission_nao_reconcilia_permit_sintetico(
 
 
 def test_reconcile_e_settle_normais_nao_liberam_permit_sintetico(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     held = gate.hold(SYNTHETIC, execution_ref=_ref(SYNTHETIC.dispatch_id))
     probe.presence[SYNTHETIC.dispatch_id] = ExecutionPresence.TERMINAL
@@ -244,7 +252,8 @@ def test_reconcile_e_settle_normais_nao_liberam_permit_sintetico(
 
 
 def test_contexto_autorizado_liquida_permit_sintetico_terminal(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     gate.hold(SYNTHETIC, execution_ref=_ref(SYNTHETIC.dispatch_id))
     probe.presence[SYNTHETIC.dispatch_id] = ExecutionPresence.TERMINAL
@@ -257,7 +266,8 @@ def test_contexto_autorizado_liquida_permit_sintetico_terminal(
 
 
 def test_contexto_canary_reconcilia_permit_de_holder_normal_sem_consultar_binding(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     gate.hold(HOLDER, execution_ref=_ref(HOLDER.dispatch_id))
     probe.presence[HOLDER.dispatch_id] = ExecutionPresence.TERMINAL

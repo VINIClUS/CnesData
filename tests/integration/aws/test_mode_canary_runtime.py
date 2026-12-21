@@ -1,4 +1,5 @@
 """Corridas reais do ledger do canary de modo no DynamoDB Local compartilhado."""
+
 from __future__ import annotations
 
 import json
@@ -38,24 +39,43 @@ _NOW = datetime(2026, 11, 12, 12, 10, tzinfo=UTC)
 _BARRIER_SECONDS = 30
 _CONTENDERS = 8
 _RECORD: dict[str, Any] = {
-    "schema": "cnesdata.mode-canary/v2", "activation_sha256": "a" * 64,
-    "candidate_sha256": "b" * 64, "source_sha": "d" * 40, "release_id": "r-499",
-    "canary_id": _CANARY_ID, "owner_sha256": _OWNER, "promotion_id": "promo-1",
-    "promotion_generation": 3, "phase_receipt_sha256": "b" * 64,
+    "schema": "cnesdata.mode-canary/v2",
+    "activation_sha256": "a" * 64,
+    "candidate_sha256": "b" * 64,
+    "source_sha": "d" * 40,
+    "release_id": "r-499",
+    "canary_id": _CANARY_ID,
+    "owner_sha256": _OWNER,
+    "promotion_id": "promo-1",
+    "promotion_generation": 3,
+    "phase_receipt_sha256": "b" * 64,
     "machine_arn": "arn:aws:states:us-east-1:000000000000:stateMachine:m",
-    "revisions": {"unit": "u:1", "recovery": "r:1", "audit": "a:1"}, "run_ids": list(_RUNS),
-    "fixture_manifest_sha256": "a" * 64, "seed_manifest_sha256": "b" * 64,
-    "fixed_deadline": "2026-11-12T13:00:00Z", "stage_deadline": "2026-11-12T12:30:00Z",
-    "canary_deadline": "2026-11-12T12:30:00Z", "phase": "recovery",
-    "freeze_policy_sha256": "a" * 64, "expires_at": "2026-11-12T13:00:00Z",
-    "context_kind": "promotion", "context_manifest_sha256": "b" * 64,
-    "scenario": "recovery_overlap_a", "fault": "none", "mode": "recovery",
+    "revisions": {"unit": "u:1", "recovery": "r:1", "audit": "a:1"},
+    "run_ids": list(_RUNS),
+    "fixture_manifest_sha256": "a" * 64,
+    "seed_manifest_sha256": "b" * 64,
+    "fixed_deadline": "2026-11-12T13:00:00Z",
+    "stage_deadline": "2026-11-12T12:30:00Z",
+    "canary_deadline": "2026-11-12T12:30:00Z",
+    "phase": "recovery",
+    "freeze_policy_sha256": "a" * 64,
+    "expires_at": "2026-11-12T13:00:00Z",
+    "context_kind": "promotion",
+    "context_manifest_sha256": "b" * 64,
+    "scenario": "recovery_overlap_a",
+    "fault": "none",
+    "mode": "recovery",
 }
 _CONTROL: dict[str, Any] = {
-    "schema": "cnesdata.mode-canary-control/v1", "owner_sha256": _OWNER, "generation": 3,
-    "context_kind": "promotion", "context_manifest_sha256": "b" * 64,
-    "admission_state": "ACTIVE", "admitted_at": "2026-11-12T12:00:00Z",
-    "deadline": "2026-11-12T13:00:00Z", "sealed_at": None,
+    "schema": "cnesdata.mode-canary-control/v1",
+    "owner_sha256": _OWNER,
+    "generation": 3,
+    "context_kind": "promotion",
+    "context_manifest_sha256": "b" * 64,
+    "admission_state": "ACTIVE",
+    "admitted_at": "2026-11-12T12:00:00Z",
+    "deadline": "2026-11-12T13:00:00Z",
+    "sealed_at": None,
     "ledger_sha256": GENESIS_LEDGER_SHA256,
     "admitted_counts": {"unit_tasks": 0, "recovery_resumes": 0, "recovery_hangs": 0},
 }
@@ -73,10 +93,13 @@ class _Canary:
 
     def payloads(self, prefix: str) -> list[dict[str, Any]]:
         response = self.client.query(
-            TableName=self.table, ConsistentRead=True,
+            TableName=self.table,
+            ConsistentRead=True,
             KeyConditionExpression="pk = :pk AND begins_with(sk, :prefix)",
-            ExpressionAttributeValues={":pk": {"S": tenant_partition(_TENANT)},
-                                       ":prefix": {"S": prefix}},
+            ExpressionAttributeValues={
+                ":pk": {"S": tenant_partition(_TENANT)},
+                ":prefix": {"S": prefix},
+            },
         )
         return [json.loads(item["payload"]["S"]) for item in response["Items"]]
 
@@ -92,10 +115,15 @@ def canary(emulator_endpoints: Any) -> Iterator[_Canary]:
     client = _client("dynamodb", emulator_endpoints.dynamodb)
     table = f"prod499-canary-{uuid4().hex[:12]}"
     _create_table(client, table)
-    client.put_item(TableName=table, Item={
-        "pk": {"S": tenant_partition(_TENANT)}, "sk": {"S": f"PROD_CANARY#{_OWNER}#recovery"},
-        "entity": {"S": "MODECANARY"}, "payload": {"S": canonical_text(_RECORD)},
-    })
+    client.put_item(
+        TableName=table,
+        Item={
+            "pk": {"S": tenant_partition(_TENANT)},
+            "sk": {"S": f"PROD_CANARY#{_OWNER}#recovery"},
+            "entity": {"S": "MODECANARY"},
+            "payload": {"S": canonical_text(_RECORD)},
+        },
+    )
     initialize_control(client, table, _TENANT, _CONTROL)
     yield _Canary(client, table)
     client.delete_table(TableName=table)
@@ -123,10 +151,12 @@ def test_tickets_concorrentes_consomem_contador_exato_sem_ticket_orfao(canary: _
     context = canary.context()
     requests = [f"{index:064x}" for index in range(_CONTENDERS)]
 
-    outcomes = _race([
-        (lambda request=request: context.admit_effect("run-recovery", request, "c" * 64, _NOW))
-        for request in requests
-    ])
+    outcomes = _race(
+        [
+            (lambda request=request: context.admit_effect("run-recovery", request, "c" * 64, _NOW))
+            for request in requests
+        ]
+    )
 
     reasons = {_reason(outcome) for outcome in outcomes}
     assert reasons <= {"ok", "reason=ledger_contended"}
@@ -153,9 +183,9 @@ def test_dois_runs_e_recovery_duplicada_disputam_o_mesmo_dispatch_sem_dobrar(
     holder = PermitHolder(_TENANT, _RUNS[0], dispatch.dispatch_id)
     contexts = [canary.context(reader) for _ in range(_CONTENDERS)]
 
-    outcomes = _race([
-        (lambda context=context: context.binding_for(holder, _NOW)) for context in contexts
-    ])
+    outcomes = _race(
+        [(lambda context=context: context.binding_for(holder, _NOW)) for context in contexts]
+    )
 
     assert {_reason(outcome) for outcome in outcomes} <= {"ok", "reason=ledger_contended"}
     assert len(canary.tickets()) == 1
@@ -165,8 +195,11 @@ def test_dois_runs_e_recovery_duplicada_disputam_o_mesmo_dispatch_sem_dobrar(
 def test_seal_concorrente_preserva_ticket_admitido_e_recusa_os_tardios(canary: _Canary) -> None:
     context = canary.context()
     actions: list[Callable[[], object]] = [
-        (lambda request=f"{index:064x}": context.admit_effect(
-            "native-mutation", request, "c" * 64, _NOW))
+        (
+            lambda request=f"{index:064x}": context.admit_effect(
+                "native-mutation", request, "c" * 64, _NOW
+            )
+        )
         for index in range(_CONTENDERS - 1)
     ]
     actions.append(lambda: context.seal(_NOW))

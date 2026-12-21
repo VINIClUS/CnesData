@@ -29,7 +29,12 @@ PAYLOAD = b'{"id":"evt_01","type":"invoice.paid"}'
 SIGNATURE = "t=1,v1=abc"
 SIGNING_KEY = "whsec_route"
 EVENT = StripeEvent(
-    "evt_01", "invoice.paid", datetime(2026, 9, 30, tzinfo=UTC), "cus_1", "sub_1", "a" * 64,
+    "evt_01",
+    "invoice.paid",
+    datetime(2026, 9, 30, tzinfo=UTC),
+    "cus_1",
+    "sub_1",
+    "a" * 64,
 )
 
 
@@ -166,10 +171,14 @@ def real_env(monkeypatch):
 
 
 def _signed_payload() -> bytes:
-    return json.dumps({
-        "id": "evt_real", "type": "invoice.paid", "created": 1_780_000_000,
-        "data": {"object": {"object": "invoice", "customer": "cus_1"}},
-    }).encode()
+    return json.dumps(
+        {
+            "id": "evt_real",
+            "type": "invoice.paid",
+            "created": 1_780_000_000,
+            "data": {"object": {"object": "invoice", "customer": "cus_1"}},
+        }
+    ).encode()
 
 
 def test_webhook_ponta_a_ponta_aceita_assinatura_valida(real_env):
@@ -197,7 +206,7 @@ def _chunks(body: bytes, size: int = 65_536, consumed: list | None = None):
     for start in range(0, len(body), size):
         if consumed is not None:
             consumed.append(start)
-        yield body[start:start + size]
+        yield body[start : start + size]
 
 
 def test_limite_do_body_e_um_mebibyte():
@@ -268,7 +277,9 @@ def test_webhook_sem_assinatura_com_body_acima_do_limite_nao_responde_413(env):
 @pytest.mark.parametrize("length", ["abc", "-1", "1.5", ""])
 def test_webhook_content_length_invalido_responde_400(env, length):
     response = env.client.post(
-        URL, content=PAYLOAD, headers={"Stripe-Signature": SIGNATURE, "Content-Length": length},
+        URL,
+        content=PAYLOAD,
+        headers={"Stripe-Signature": SIGNATURE, "Content-Length": length},
     )
     assert response.status_code == 400
     assert response.json() == {"detail": "invalid_content_length"}

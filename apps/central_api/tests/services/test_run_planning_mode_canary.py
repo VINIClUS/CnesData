@@ -1,4 +1,5 @@
 """RunPlanningService recusa o namespace sintético antes de qualquer leitura ou escrita."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -18,7 +19,9 @@ def _service() -> tuple[RunPlanningService, MagicMock, MagicMock]:
     control_plane = MagicMock()
     executor = MagicMock()
     dependencies = RunPlanningDependencies(
-        control_plane=control_plane, object_store=MagicMock(), executor=executor,
+        control_plane=control_plane,
+        object_store=MagicMock(),
+        executor=executor,
         source_catalog=MagicMock(),
     )
     execution = ExecutionPolicyConfig(2, 300, ExecutionCallbacks(MagicMock(), MagicMock()))

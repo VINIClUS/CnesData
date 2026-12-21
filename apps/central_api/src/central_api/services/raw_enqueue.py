@@ -56,18 +56,29 @@ class RawEnqueueService:
 
     def enqueue(self, request: RawEnqueueRequest, key: str) -> list[str]:
         now = self._clock()
-        canonical = request.model_copy(update={
-            "sources": tuple(sorted(request.sources or RAW_PAIRS)),
-        })
+        canonical = request.model_copy(
+            update={
+                "sources": tuple(sorted(request.sources or RAW_PAIRS)),
+            }
+        )
         digest = sha256(canonical.model_dump_json().encode()).hexdigest()
-        outcome = self._control.begin_idempotency(BeginIdempotency(
-            tenant_id=request.tenant_id, scope="raw-jobs.enqueue", key=key,
-            request_hash=digest, resource_id=uuid4().hex,
-            now=now, expires_at=now + timedelta(hours=24),
-        ))
+        outcome = self._control.begin_idempotency(
+            BeginIdempotency(
+                tenant_id=request.tenant_id,
+                scope="raw-jobs.enqueue",
+                key=key,
+                request_hash=digest,
+                resource_id=uuid4().hex,
+                now=now,
+                expires_at=now + timedelta(hours=24),
+            )
+        )
         return [
             self._ensure_job(
-                request, outcome.record.resource_id, source, subtype,
+                request,
+                outcome.record.resource_id,
+                source,
+                subtype,
                 outcome.record.created_at,
             )
             for source in canonical.sources or ()
@@ -75,28 +86,44 @@ class RawEnqueueService:
         ]
 
     def _ensure_job(
-        self, request: RawEnqueueRequest, batch: str,
-        source: RawSource, subtype: str, now: datetime,
+        self,
+        request: RawEnqueueRequest,
+        batch: str,
+        source: RawSource,
+        subtype: str,
+        now: datetime,
     ) -> str:
         job_id = sha256(f"{batch}\x1f{source}\x1f{subtype}".encode()).hexdigest()
         if self._control.get_job(request.tenant_id, job_id) is not None:
             return job_id
         job = Job(
-            tenant_id=request.tenant_id, job_id=job_id, agent_id=request.agent_id,
-            source_type=source, file_subtype=subtype, competencia=request.competencia,
+            tenant_id=request.tenant_id,
+            job_id=job_id,
+            agent_id=request.agent_id,
+            source_type=source,
+            file_subtype=subtype,
+            competencia=request.competencia,
             requested_snapshot_mode=(
                 request.cnes_snapshot_mode if source == "CNES_LOCAL" else "FULL"
             ),
-            state=JobState.PENDING, attempt=0, fencing_token=0,
-            lease_owner=None, lease_until=None, result_manifest_id=None,
-            result_manifest_key=None, error_code=None, created_at=now,
+            state=JobState.PENDING,
+            attempt=0,
+            fencing_token=0,
+            lease_owner=None,
+            lease_until=None,
+            result_manifest_id=None,
+            result_manifest_key=None,
+            error_code=None,
+            created_at=now,
         )
         event = OutboxEvent(
             tenant_id=request.tenant_id,
             event_id=sha256(f"job.created\x1f{request.tenant_id}\x1f{job_id}".encode()).hexdigest(),
-            event_type="job.created", aggregate_id=job_id,
+            event_type="job.created",
+            aggregate_id=job_id,
             payload={"job_id": job_id, "source_type": source},
-            created_at=now, delivered_at=None,
+            created_at=now,
+            delivered_at=None,
         )
         self._control.create_job(job, event)
         return job_id

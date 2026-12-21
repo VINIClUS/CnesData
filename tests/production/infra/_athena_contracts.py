@@ -32,67 +32,101 @@ WINDOW_SECONDS = 86_400
 MONTH_LIMIT_BYTES = 100_000_000_000
 WINDOWS_PER_MONTH = 31
 DETECTION_LATENCY_SECONDS = 300
-BLOCKING_PRECONDITIONS = sorted({
-    line["precondition"]
-    for line in json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))["lines"]
-    if line.get("blocking") == "activation" and line.get("evidence") == "pending"
-})
+BLOCKING_PRECONDITIONS = sorted(
+    {
+        line["precondition"]
+        for line in json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))["lines"]
+        if line.get("blocking") == "activation" and line.get("evidence") == "pending"
+    }
+)
 OVERSHOOT_QUERIES = 4
 CROSSING_QUERIES = 1
 BILLED_QUERIES_PER_MONTH = 1000
 PER_QUERY_OVERHEAD_BYTES = 10_485_760
 
-ROOT_OUTPUTS = frozenset({
-    "athena_workgroup_name", "athena_cutoff_topic_arn", "operator_alarm_topic_arn",
-    "freeze_target_role_arns", "freeze_excluded_role_arns", "athena_cutoff_contract",
-    "activation_blocking_preconditions", "cognito_issuer", "cognito_client_id", "cognito_domain",
-    "cognito_authorize_url", "cognito_token_url", "cognito_logout_url",
-    "api_runtime_config", "dashboard_bucket_name",
-})
-ATHENA_MODULE_TYPES = frozenset({
-    "aws_athena_workgroup", "aws_cloudwatch_metric_alarm", "aws_iam_role", "aws_iam_role_policy",
-    "aws_lambda_function", "aws_lambda_permission", "aws_s3_bucket",
-    "aws_s3_bucket_lifecycle_configuration", "aws_s3_bucket_ownership_controls",
-    "aws_s3_bucket_policy", "aws_s3_bucket_public_access_block",
-    "aws_s3_bucket_server_side_encryption_configuration", "aws_sns_topic",
-    "aws_sns_topic_policy", "aws_sns_topic_subscription",
-})
-OBSERVABILITY_MODULE_TYPES = frozenset({
-    "aws_cloudwatch_event_rule", "aws_cloudwatch_log_metric_filter",
-    "aws_cloudwatch_metric_alarm", "aws_sns_topic", "aws_sns_topic_policy",
-})
+ROOT_OUTPUTS = frozenset(
+    {
+        "athena_workgroup_name",
+        "athena_cutoff_topic_arn",
+        "operator_alarm_topic_arn",
+        "freeze_target_role_arns",
+        "freeze_excluded_role_arns",
+        "athena_cutoff_contract",
+        "activation_blocking_preconditions",
+        "cognito_issuer",
+        "cognito_client_id",
+        "cognito_domain",
+        "cognito_authorize_url",
+        "cognito_token_url",
+        "cognito_logout_url",
+        "api_runtime_config",
+        "dashboard_bucket_name",
+    }
+)
+ATHENA_MODULE_TYPES = frozenset(
+    {
+        "aws_athena_workgroup",
+        "aws_cloudwatch_metric_alarm",
+        "aws_iam_role",
+        "aws_iam_role_policy",
+        "aws_lambda_function",
+        "aws_lambda_permission",
+        "aws_s3_bucket",
+        "aws_s3_bucket_lifecycle_configuration",
+        "aws_s3_bucket_ownership_controls",
+        "aws_s3_bucket_policy",
+        "aws_s3_bucket_public_access_block",
+        "aws_s3_bucket_server_side_encryption_configuration",
+        "aws_sns_topic",
+        "aws_sns_topic_policy",
+        "aws_sns_topic_subscription",
+    }
+)
+OBSERVABILITY_MODULE_TYPES = frozenset(
+    {
+        "aws_cloudwatch_event_rule",
+        "aws_cloudwatch_log_metric_filter",
+        "aws_cloudwatch_metric_alarm",
+        "aws_sns_topic",
+        "aws_sns_topic_policy",
+    }
+)
 
-MODULE_ADDRESSES = frozenset({
-    "module.athena.aws_s3_bucket.results",
-    "module.athena.aws_s3_bucket_public_access_block.results",
-    "module.athena.aws_s3_bucket_ownership_controls.results",
-    "module.athena.aws_s3_bucket_server_side_encryption_configuration.results",
-    "module.athena.aws_s3_bucket_policy.results",
-    "module.athena.aws_s3_bucket_lifecycle_configuration.results",
-    "module.athena.aws_athena_workgroup.operator",
-    "module.athena.aws_sns_topic.cutoff",
-    "module.athena.aws_sns_topic_policy.cutoff",
-    "module.athena.aws_cloudwatch_metric_alarm.cutoff",
-    "module.athena.aws_iam_role.cutoff",
-    "module.athena.aws_iam_role_policy.cutoff",
-    "module.athena.aws_lambda_function.cutoff",
-    "module.athena.aws_lambda_permission.cutoff",
-    "module.athena.aws_sns_topic_subscription.cutoff",
-})
+MODULE_ADDRESSES = frozenset(
+    {
+        "module.athena.aws_s3_bucket.results",
+        "module.athena.aws_s3_bucket_public_access_block.results",
+        "module.athena.aws_s3_bucket_ownership_controls.results",
+        "module.athena.aws_s3_bucket_server_side_encryption_configuration.results",
+        "module.athena.aws_s3_bucket_policy.results",
+        "module.athena.aws_s3_bucket_lifecycle_configuration.results",
+        "module.athena.aws_athena_workgroup.operator",
+        "module.athena.aws_sns_topic.cutoff",
+        "module.athena.aws_sns_topic_policy.cutoff",
+        "module.athena.aws_cloudwatch_metric_alarm.cutoff",
+        "module.athena.aws_iam_role.cutoff",
+        "module.athena.aws_iam_role_policy.cutoff",
+        "module.athena.aws_lambda_function.cutoff",
+        "module.athena.aws_lambda_permission.cutoff",
+        "module.athena.aws_sns_topic_subscription.cutoff",
+    }
+)
 CUTOFF_POLICY_ADDRESS = "module.athena.aws_iam_role_policy.cutoff"
-ALARM_SUFFIXES = frozenset({
-    "athena-cutoff",
-    "states-execution-failures",
-    "ddb-throttles",
-    "ddb-system-errors",
-    "ddb-sustained-write",
-    "unit-task-failures",
-    "unit-task-hours-proxy",
-    "cutoff-lambda-errors",
-    "cutoff-sns-delivery-failures",
-    "processor-degraded",
-    "execution-attempts-exhausted",
-})
+ALARM_SUFFIXES = frozenset(
+    {
+        "athena-cutoff",
+        "states-execution-failures",
+        "ddb-throttles",
+        "ddb-system-errors",
+        "ddb-sustained-write",
+        "unit-task-failures",
+        "unit-task-hours-proxy",
+        "cutoff-lambda-errors",
+        "cutoff-sns-delivery-failures",
+        "processor-degraded",
+        "execution-attempts-exhausted",
+    }
+)
 ALARM_NAMES = frozenset(f"{PREFIX}-{suffix}" for suffix in ALARM_SUFFIXES)
 
 
@@ -104,7 +138,8 @@ def at(plan: Node, address: str) -> Node:
 
 def of_type(plan: Node, kind: str) -> list[Node]:
     return [
-        item for item in plan["resource_changes"]
+        item
+        for item in plan["resource_changes"]
         if item["mode"] == "managed" and item["type"] == kind
     ]
 

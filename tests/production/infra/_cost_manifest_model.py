@@ -11,13 +11,38 @@ PRODUCT_LIMIT = Decimal("8")
 AGGREGATE_LIMIT = Decimal("15")
 CENTS = Decimal("0.01")
 CREDIT_NOT_APPLIED = "credit not applied"
-SUPPORTED_KEYWORDS = frozenset({
-    "$schema", "$id", "$defs", "$ref", "title", "description", "type", "const", "enum",
-    "required", "properties", "additionalProperties", "items", "minItems", "minLength",
-    "pattern", "minimum", "maximum", "maxLength", "maxItems", "uniqueItems", "oneOf",
-})
+SUPPORTED_KEYWORDS = frozenset(
+    {
+        "$schema",
+        "$id",
+        "$defs",
+        "$ref",
+        "title",
+        "description",
+        "type",
+        "const",
+        "enum",
+        "required",
+        "properties",
+        "additionalProperties",
+        "items",
+        "minItems",
+        "minLength",
+        "pattern",
+        "minimum",
+        "maximum",
+        "maxLength",
+        "maxItems",
+        "uniqueItems",
+        "oneOf",
+    }
+)
 TYPES = {
-    "object": dict, "array": list, "string": str, "null": type(None), "boolean": bool,
+    "object": dict,
+    "array": list,
+    "string": str,
+    "null": type(None),
+    "boolean": bool,
 }
 
 

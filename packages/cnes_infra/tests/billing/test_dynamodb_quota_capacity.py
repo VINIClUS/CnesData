@@ -373,8 +373,6 @@ def test_transicao_liberada_sem_motivo_omite_reason_code() -> None:
         assert "reason_code" not in _events(env)["quota.released"]
 
 
-
-
 def test_carencia_expirada_nega_capacidade_sem_escrever() -> None:
     snapshot = replace(
         make_quota_snapshot(),

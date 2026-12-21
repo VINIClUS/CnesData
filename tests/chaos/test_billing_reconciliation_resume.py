@@ -193,7 +193,9 @@ def seed_snapshots(env: RevEnv) -> None:
 
 
 def build_harness(
-    env: RevEnv, catalog: DynamoBillingCatalog, crash_at: str | None = None,
+    env: RevEnv,
+    catalog: DynamoBillingCatalog,
+    crash_at: str | None = None,
     enforcer: Any = None,
 ) -> Harness:
     stripe = FakeStripe()
@@ -279,7 +281,8 @@ def test_queda_entre_cas_e_fence_retoma_enforcement() -> None:
         harness = build_harness(env, catalog, enforcer=enforcer)
         before = snapshot_of(env)
         harness.stripe.states["cus_1"] = stripe_state(
-            "cus_1", subscription_status=SubscriptionStatus.CANCELED,
+            "cus_1",
+            subscription_status=SubscriptionStatus.CANCELED,
             active_features=before.features,
         )
 
@@ -305,7 +308,8 @@ def test_queda_entre_cas_e_fence_retoma_enforcement() -> None:
         progress = env.store.get_revocation_progress("ba_01")
         assert progress is not None
         assert (progress.entitlement_version, progress.phase) == (
-            resumed.entitlement_version, RevocationPhase.COMPLETE
+            resumed.entitlement_version,
+            RevocationPhase.COMPLETE,
         )
         assert executor.refs() == {("run-01", dispatch.execution_ref)}
         assert stored_cursor(env).position is None
@@ -335,7 +339,8 @@ def test_queda_no_meio_do_fencing_e_acesso_restaurado_liquida_runs_fenceadas() -
         harness = build_harness(env, catalog, enforcer=build_service(env, executor, options))
         before = snapshot_of(env)
         harness.stripe.states["cus_1"] = stripe_state(
-            "cus_1", subscription_status=SubscriptionStatus.CANCELED,
+            "cus_1",
+            subscription_status=SubscriptionStatus.CANCELED,
             active_features=before.features,
         )
 

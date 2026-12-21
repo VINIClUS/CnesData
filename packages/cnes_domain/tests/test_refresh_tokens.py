@@ -25,7 +25,8 @@ def test_aceita_tenant_ibge_ou_slug(tenant: TenantId) -> None:
 
 
 @pytest.mark.parametrize(
-    "tenant", ["", "Pilot", "pilot sp", "pilot/sp", "-pilot", "_pilot", "a" * 64, "354130\n"],
+    "tenant",
+    ["", "Pilot", "pilot sp", "pilot/sp", "-pilot", "_pilot", "a" * 64, "354130\n"],
 )
 def test_recusa_tenant_fora_do_formato(tenant: TenantId) -> None:
     with pytest.raises(RefreshTokenInvalid):

@@ -92,7 +92,11 @@ class DynamoReconciliationCursor:
     """Cursor da reconciliação Stripe sobre DynamoDB single-table."""
 
     def __init__(
-        self, client: Any, table_name: str, clock: ClockPort, key: Key | None = None,
+        self,
+        client: Any,
+        table_name: str,
+        clock: ClockPort,
+        key: Key | None = None,
     ) -> None:
         self._client = client
         self._table_name = table_name
@@ -109,7 +113,9 @@ class DynamoReconciliationCursor:
         return EMPTY_RECONCILIATION_CURSOR if item is None else _decode(item)
 
     def save(
-        self, expected: ReconciliationCursor, position: str | None,
+        self,
+        expected: ReconciliationCursor,
+        position: str | None,
     ) -> ReconciliationCursor | None:
         """Persiste a posição por CAS de versão; position None conclui o ciclo.
 
@@ -125,8 +131,13 @@ class DynamoReconciliationCursor:
         if not self._update(expression, condition, {**values, **expected_values}, used):
             return None
         done = now if position is None else expected.last_completed_at
-        return replace(expected, position=position, version=expected.version + 1,
-                       updated_at=now, last_completed_at=done)
+        return replace(
+            expected,
+            position=position,
+            version=expected.version + 1,
+            updated_at=now,
+            last_completed_at=done,
+        )
 
     def _update(self, expression: str, condition: str, values: dict[str, Any], used: str) -> bool:
         try:

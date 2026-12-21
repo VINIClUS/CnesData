@@ -37,15 +37,15 @@ def find_columns():
             table = table.strip()
             col = col.strip()
 
-            if 'CPF' in col:
+            if "CPF" in col:
                 tables_with_cpf.add(table)
-            if 'CNES' in col:
+            if "CNES" in col:
                 tables_with_cnes.add(table)
-            if 'NOME' in col:
+            if "NOME" in col:
                 tables_with_nome.add(table)
-            if 'EQUIP' in col:
+            if "EQUIP" in col:
                 tables_with_equipe.add(table)
-            if 'CNS' in col:
+            if "CNS" in col:
                 tables_with_cns.add(table)
 
         print("Tabelas com CPF e NOME:", tables_with_cpf.intersection(tables_with_nome))
@@ -54,12 +54,15 @@ def find_columns():
 
         print("\nColunas da tabela com CPF e NOME (possíveis Profissionais):")
         for t in list(tables_with_cpf.intersection(tables_with_nome))[:5]:
-            cur.execute(f"SELECT RDB$FIELD_NAME FROM RDB$RELATION_FIELDS WHERE RDB$RELATION_NAME = '{t}'")
+            cur.execute(
+                f"SELECT RDB$FIELD_NAME FROM RDB$RELATION_FIELDS WHERE RDB$RELATION_NAME = '{t}'"
+            )
             print(t, [c[0].strip() for c in cur.fetchall()])
 
         con.close()
     except Exception as e:
         print(f"Erro: {e}")
+
 
 if __name__ == "__main__":
     find_columns()

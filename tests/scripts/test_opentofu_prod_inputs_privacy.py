@@ -15,15 +15,19 @@ def _write(path: Path, values: object) -> Path:
 
 
 def test_identificador_e_segmento_com_digito_exceto_regiao_e_comentario(tmp_path: Path) -> None:
-    private = _write(tmp_path / "prod.tfvars.json", {
-        "//": ["comentário com R4 e 2026-12-14"],
-        "kms": FAKE_KEY,
-        "names": ["cnesdata-prod-static-web", "us-east-2", "unit:3"],
-        "enabled": True,
-    })
+    private = _write(
+        tmp_path / "prod.tfvars.json",
+        {
+            "//": ["comentário com R4 e 2026-12-14"],
+            "kms": FAKE_KEY,
+            "names": ["cnesdata-prod-static-web", "us-east-2", "unit:3"],
+            "enabled": True,
+        },
+    )
 
     assert privacy.identifiers(private) == {
-        "424242424242", "42424242-4242-4242-8242-424242424242",
+        "424242424242",
+        "42424242-4242-4242-8242-424242424242",
     }
 
 
@@ -66,11 +70,14 @@ def test_irmaos_do_tfvars_privado_tambem_sao_verificados(
     )
 
 
-@pytest.mark.parametrize(("arguments", "reason"), [
-    ([], "usage"),
-    (["{missing}"], "private_tfvars_missing"),
-    (["{empty}"], "private_tfvars_without_identifiers"),
-])
+@pytest.mark.parametrize(
+    ("arguments", "reason"),
+    [
+        ([], "usage"),
+        (["{missing}"], "private_tfvars_missing"),
+        (["{empty}"], "private_tfvars_without_identifiers"),
+    ],
+)
 def test_chamada_invalida_e_recusada(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], arguments: list[str], reason: str
 ) -> None:

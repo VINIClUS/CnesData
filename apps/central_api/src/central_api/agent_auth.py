@@ -1,4 +1,5 @@
 """Identidade do Edge Agent a partir do certificado mTLS repassado pelo Caddy."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -54,7 +55,9 @@ def require_cert_authority(request: Request) -> CertAuthority:
 def agent_store_unavailable() -> OAuthError:
     """Returns: erro 503 para registro de certificados ou refresh indisponível."""
     return OAuthError(
-        "temporarily_unavailable", description="agent_store_unavailable", status_code=503,
+        "temporarily_unavailable",
+        description="agent_store_unavailable",
+        status_code=503,
     )
 
 

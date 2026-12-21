@@ -190,8 +190,11 @@ ISSUER = "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_P"
 def signed(**overrides: object) -> str:
     now = int(time.time())
     claims: dict[str, object] = {
-        "sub": "s", "iss": ISSUER, "aud": "https://api.cnesdata.com.br",
-        "iat": now, "exp": now + 600,
+        "sub": "s",
+        "iss": ISSUER,
+        "aud": "https://api.cnesdata.com.br",
+        "iat": now,
+        "exp": now + 600,
     }
     claims.update(overrides)
     return jwt.encode(claims, _PRIVATE, "RS256", headers={"kid": KID})

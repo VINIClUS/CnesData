@@ -170,6 +170,7 @@ def test_preserva_vazios_opcionais_e_booleano_real(store: Any) -> None:
 def guarded_store(store: Any, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Any, list[str]]:
     adapter, calls = store
     events: list[str] = []
+
     class ClientRecorder:
         def __init__(self, wrapped: Any) -> None:
             self.wrapped = wrapped

@@ -1,4 +1,5 @@
 """Três ondas lógicas, replay do mesmo dispatch e redispatch generation+1 no runtime AWS."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
@@ -49,10 +50,14 @@ def test_pipeline_inicia_exatamente_tres_ondas_em_ordem(aws_runtime: AwsTestRunt
 
     requests = recorded_start_requests(aws_runtime, run)
     assert tuple(stages(aws_runtime, run, request.unit_ids) for request in requests) == (
-        (RunStage.NORMALIZE,), (RunStage.RECONCILE,), (RunStage.MATERIALIZE,),
+        (RunStage.NORMALIZE,),
+        (RunStage.RECONCILE,),
+        (RunStage.MATERIALIZE,),
     )
     assert tuple(request.dispatch_id for request in requests) == (
-        normalize.dispatch_id, reconcile.dispatch_id, materialize.dispatch_id,
+        normalize.dispatch_id,
+        reconcile.dispatch_id,
+        materialize.dispatch_id,
     )
     assert len({request.wave_id for request in requests}) == 3
     assert result.state is RunState.PUBLISHED
@@ -78,7 +83,8 @@ def test_terminal_sem_claim_retry_mantem_wave_e_avanca_dispatch(
     assert retry.dispatch_id != first.dispatch_id
     assert execution_name(cast("str", retry.execution_ref)) == retry.dispatch_id
     replay = next(
-        request for request in recorded_start_requests(aws_runtime, run)
+        request
+        for request in recorded_start_requests(aws_runtime, run)
         if request.dispatch_id == retry.dispatch_id
     )
     assert aws_runtime.processor.executor.start(replay) == retry.execution_ref
@@ -104,7 +110,9 @@ def test_bind_dispatch_falha_cancela_ref_e_recovery_cria_geracao_nova(
     assert aws_runtime.step_functions.stopped == [started_ref]
     assert execution_name(started_ref) == failed.dispatch_id
     assert (failed.state, failed.terminal_outcome, failed.execution_ref) == (
-        DispatchState.TERMINAL, DispatchOutcome.CANCELED, None,
+        DispatchState.TERMINAL,
+        DispatchOutcome.CANCELED,
+        None,
     )
     aws_runtime.processor.recovery.run_once(limit=10)
     recovered = active_dispatch(aws_runtime, run)

@@ -92,9 +92,7 @@ def test_publica_e_devolve_o_digest_impresso_pelo_push(port: DockerImages, runne
     assert all(call.argv[0] == "docker" for call in runner.calls)
 
 
-def test_tag_e_push_usam_a_imagem_local_e_o_alvo_exatos(
-    port: DockerImages, runner: Runner
-) -> None:
+def test_tag_e_push_usam_a_imagem_local_e_o_alvo_exatos(port: DockerImages, runner: Runner) -> None:
     port.push(IMAGE, TARGET, login(), make_context())
     by_verb = {call.argv[1]: call.argv for call in runner.calls}
     assert by_verb["tag"][2:4] == [IMAGE, TARGET]

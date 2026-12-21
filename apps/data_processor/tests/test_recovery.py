@@ -1,4 +1,5 @@
 """Passada limitada de recovery delegada ao coordinator canônico."""
+
 from __future__ import annotations
 
 import json
@@ -44,20 +45,30 @@ EVENTS = (
 
 def _run(run_id: str, state: RunState = RunState.PROCESSING) -> Run:
     return Run(
-        tenant_id=TenantId("354130"), run_id=run_id, competencia="2026-08", dataset_name="cnes",
+        tenant_id=TenantId("354130"),
+        run_id=run_id,
+        competencia="2026-08",
+        dataset_name="cnes",
         state=state,
         dependencies=(
             RunDependency(source_type="CNES_LOCAL", file_subtype="CNES_VINCULO", required=True),
         ),
-        missing_sources=(), created_at=NOW,
+        missing_sources=(),
+        created_at=NOW,
     )
 
 
 def _dispatch(state: DispatchState, lease_until: datetime) -> RunDispatch:
     return RunDispatch(
-        tenant_id=TenantId("354130"), run_id="r1", wave_id="1111111111111111",
-        dispatch_id="2222222222222222", generation=1, unit_ids=("unit-01",), state=state,
-        lease_until=lease_until, execution_ref=EXECUTION_ARN,
+        tenant_id=TenantId("354130"),
+        run_id="r1",
+        wave_id="1111111111111111",
+        dispatch_id="2222222222222222",
+        generation=1,
+        unit_ids=("unit-01",),
+        state=state,
+        lease_until=lease_until,
+        execution_ref=EXECUTION_ARN,
     )
 
 
@@ -75,7 +86,8 @@ def test_recovery_lista_no_instante_injetado_e_delega_ao_coordinator() -> None:
     coordinator = Mock(spec=PipelineCoordinator)
     coordinator.recover.return_value = (_result(), _result())
     recovery, control_plane = _recovery(
-        (_run("r1", RunState.PROCESSING), _run("r2", RunState.PUBLISHING)), coordinator,
+        (_run("r1", RunState.PROCESSING), _run("r2", RunState.PUBLISHING)),
+        coordinator,
     )
 
     assert recovery.run_once(10) == RecoveryResult(scanned=2, recovered=2)
@@ -98,7 +110,8 @@ def test_recovery_nao_avanca_dispatch_enquanto_lease_ativa() -> None:
     coordinator.recover.return_value = ()
     recovery, control_plane = _recovery((_run("r1"),), coordinator)
     control_plane.get_active_run_dispatch.return_value = _dispatch(
-        DispatchState.STARTED, NOW + ONE_MINUTE,
+        DispatchState.STARTED,
+        NOW + ONE_MINUTE,
     )
 
     recovery.run_once(limit=10)
@@ -148,7 +161,12 @@ def test_recovery_emite_eventos_json_sem_dados_sensiveis(
     formatter = JsonLogFormatter("data-processor")
     lines = [json.loads(formatter.format(record)) for record in caplog.records]
     assert [line["event"] for line in lines] == [
-        EVENTS[0], EVENTS[1], EVENTS[1], EVENTS[3], EVENTS[0], EVENTS[2],
+        EVENTS[0],
+        EVENTS[1],
+        EVENTS[1],
+        EVENTS[3],
+        EVENTS[0],
+        EVENTS[2],
     ]
     assert lines[0]["scanned"] == 2
     assert lines[0]["run_states"] == {"PROCESSING": 1, "PUBLISHING": 1}
@@ -174,8 +192,10 @@ def _recovery_com_run_falho() -> tuple[ProcessorRecovery, Mock]:
     control_plane.get_run.side_effect = get_run
     coordinator = PipelineCoordinator(
         CoordinatorDependencies(
-            control_plane=control_plane, executor=Mock(spec=ProcessorExecutorPort),
-            publisher=Mock(spec=DatasetPublisher), clock=lambda: NOW,
+            control_plane=control_plane,
+            executor=Mock(spec=ProcessorExecutorPort),
+            publisher=Mock(spec=DatasetPublisher),
+            clock=lambda: NOW,
         ),
         ExecutionPolicyConfig(2, 300, ExecutionCallbacks(allow_execution, noop_execution_started)),
     )
@@ -196,7 +216,8 @@ def test_recovery_falha_a_passada_depois_de_retomar_os_demais_runs(
     formatter = JsonLogFormatter("data-processor")
     lines = [
         json.loads(formatter.format(record))
-        for record in caplog.records if record.name == "data_processor.recovery"
+        for record in caplog.records
+        if record.name == "data_processor.recovery"
     ]
     assert [line["event"] for line in lines] == [EVENTS[0], EVENTS[1], EVENTS[3]]
     assert (lines[1]["run_state"], lines[1]["published"]) == ("PUBLISHED", False)
@@ -218,8 +239,10 @@ def test_reconcile_falho_mantem_o_resumo_da_passada_e_falha_a_passada(
     callbacks = ExecutionCallbacks(allow_execution, noop_execution_started)
     coordinator = PipelineCoordinator(
         CoordinatorDependencies(
-            control_plane=control_plane, executor=Mock(spec=ProcessorExecutorPort),
-            publisher=Mock(spec=DatasetPublisher), clock=lambda: NOW,
+            control_plane=control_plane,
+            executor=Mock(spec=ProcessorExecutorPort),
+            publisher=Mock(spec=DatasetPublisher),
+            clock=lambda: NOW,
         ),
         ExecutionPolicyConfig(2, 300, callbacks, admission),
     )
@@ -233,7 +256,8 @@ def test_reconcile_falho_mantem_o_resumo_da_passada_e_falha_a_passada(
     formatter = JsonLogFormatter("data-processor")
     lines = [
         json.loads(formatter.format(record))
-        for record in caplog.records if record.name == "data_processor.recovery"
+        for record in caplog.records
+        if record.name == "data_processor.recovery"
     ]
     assert [line["event"] for line in lines] == [EVENTS[0], EVENTS[1], EVENTS[3]]
     assert (lines[1]["run_state"], lines[1]["published"]) == ("PUBLISHED", False)

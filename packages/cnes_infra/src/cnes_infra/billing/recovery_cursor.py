@@ -72,7 +72,10 @@ def _expected_condition(cursor: StripeRecoveryCursor) -> tuple[str, dict[str, An
 
 
 def _progress(
-    cursor: StripeRecoveryCursor, sets: list[str], removes: list[str], values: dict[str, Any],
+    cursor: StripeRecoveryCursor,
+    sets: list[str],
+    removes: list[str],
+    values: dict[str, Any],
 ) -> None:
     sets.append("#version = :n_version")
     values[":n_version"] = _number(cursor.version)
@@ -159,7 +162,11 @@ class DynamoRecoveryCursor:
         return self._update(sets, list(_ACTIVE_REMOVALS), values, condition)
 
     def _update(
-        self, sets: list[str], removes: list[str], values: dict[str, Any], condition: str,
+        self,
+        sets: list[str],
+        removes: list[str],
+        values: dict[str, Any],
+        condition: str,
     ) -> bool:
         sets = [*sets, "#updated = :updated"]
         values = {**values, ":updated": _text(utc_attribute(self._clock()))}

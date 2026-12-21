@@ -18,12 +18,26 @@ if TYPE_CHECKING:
     from cnes_domain.ports.object_store import ObjectStat, ObjectStorePort
 
 _SOURCE_COLUMNS = (
-    "CPF", "CNS", "NOME_PROFISSIONAL", "NOME_SOCIAL", "SEXO", "CBO", "CNES",
-    "TIPO_VINCULO", "SUS", "CH_TOTAL", "CH_AMBULATORIAL", "CH_OUTRAS",
-    "CH_HOSPITALAR", "FONTE",
+    "CPF",
+    "CNS",
+    "NOME_PROFISSIONAL",
+    "NOME_SOCIAL",
+    "SEXO",
+    "CBO",
+    "CNES",
+    "TIPO_VINCULO",
+    "SUS",
+    "CH_TOTAL",
+    "CH_AMBULATORIAL",
+    "CH_OUTRAS",
+    "CH_HOSPITALAR",
+    "FONTE",
 )
 _PROVENANCE_COLUMNS = (
-    "_source_manifest_id", "_source_snapshot_id", "_source_type", "_normalized_at",
+    "_source_manifest_id",
+    "_source_snapshot_id",
+    "_source_type",
+    "_normalized_at",
 )
 _NORMALIZED_COLUMNS = (*_SOURCE_COLUMNS, *_PROVENANCE_COLUMNS)
 _NATURAL_KEY = ("CPF", "CNS", "CNES", "CBO")
@@ -86,7 +100,11 @@ def _with_provenance(
 def _serialize(frame: pl.DataFrame) -> bytes:
     output = BytesIO()
     frame.write_parquet(
-        output, compression="zstd", compression_level=3, statistics=True, row_group_size=64_000,
+        output,
+        compression="zstd",
+        compression_level=3,
+        statistics=True,
+        row_group_size=64_000,
     )
     return output.getvalue()
 

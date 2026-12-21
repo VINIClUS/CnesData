@@ -79,10 +79,7 @@ def _totals(frame: pl.DataFrame) -> dict[str, object]:
 
 
 def _divergence_counts(divergences: pl.DataFrame) -> dict[str, object]:
-    return {
-        tipo: divergences.filter(pl.col("tipo") == tipo).height
-        for tipo in DIVERGENCE_TYPES
-    }
+    return {tipo: divergences.filter(pl.col("tipo") == tipo).height for tipo in DIVERGENCE_TYPES}
 
 
 def _overview(

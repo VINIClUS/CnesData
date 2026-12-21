@@ -98,9 +98,7 @@ def serialize(frame: pl.DataFrame) -> bytes:
     return output.getvalue()
 
 
-def put_raw(
-    store: FakeObjectStore, spec: dict[str, object], frame: pl.DataFrame
-) -> RawManifest:
+def put_raw(store: FakeObjectStore, spec: dict[str, object], frame: pl.DataFrame) -> RawManifest:
     payload = serialize(frame)
     fields = {key: value for key, value in spec.items() if key != "rows_file"}
     fields.update(

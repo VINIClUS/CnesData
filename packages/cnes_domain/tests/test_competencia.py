@@ -1,4 +1,5 @@
 """Testes de competencia_utils — cálculo do 5º/6º dia útil e janela de coleta."""
+
 from datetime import date
 from unittest.mock import patch
 
@@ -16,7 +17,6 @@ from cnes_domain.competencia import (
 
 
 class TestQuintoDiaUtil:
-
     def test_janeiro_2026_com_feriado_ano_novo(self):
         assert quinto_dia_util(2026, 1) == date(2026, 1, 8)
 
@@ -36,7 +36,6 @@ class TestQuintoDiaUtil:
 
 
 class TestSextoDiaUtil:
-
     def test_abril_2026_sexto_dia_util(self):
         # Apr 3 = Sexta-feira Santa 2026 (feriado) → 6º BD = Apr 9
         assert sexto_dia_util(2026, 4) == date(2026, 4, 9)
@@ -51,7 +50,6 @@ class TestSextoDiaUtil:
 
 
 class TestJanelaValida:
-
     def test_inicio_e_fim_corretos(self):
         inicio, fim = janela_valida("2026-06")
         assert inicio == sexto_dia_util(2026, 6)

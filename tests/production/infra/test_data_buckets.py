@@ -33,8 +33,11 @@ TMP_RECOVERY_WINDOW = {"expire_days": 35, "noncurrent_days": 1}
 TMP_EXPIRATION_FLOOR_DAYS = 35
 ABORT_MULTIPART_DAYS = 1
 SERVING_CORS = {
-    "allowed_origins": ["https://cnesdata.com.br"], "allowed_methods": ["GET", "HEAD"],
-    "allowed_headers": [], "expose_headers": [], "max_age_seconds": 300,
+    "allowed_origins": ["https://cnesdata.com.br"],
+    "allowed_methods": ["GET", "HEAD"],
+    "allowed_headers": [],
+    "expose_headers": [],
+    "max_age_seconds": 300,
 }
 BUCKET_CONTROLS = {
     "aws_s3_bucket_public_access_block": BOTH,
@@ -47,10 +50,12 @@ BUCKET_CONTROLS = {
     "aws_s3_bucket_object_lock_configuration": ("audit",),
 }
 ACCOUNT_PUBLIC_ACCESS_BLOCK = "aws_s3_account_public_access_block"
-EXPECTED_RESOURCES = frozenset({
-    *(f"aws_s3_bucket.{name}" for name in BOTH),
-    *(f"{kind}.{name}" for kind, names in BUCKET_CONTROLS.items() for name in names),
-})
+EXPECTED_RESOURCES = frozenset(
+    {
+        *(f"aws_s3_bucket.{name}" for name in BOTH),
+        *(f"{kind}.{name}" for kind, names in BUCKET_CONTROLS.items() for name in names),
+    }
+)
 BUCKET_ARGUMENTS = {"data": {"bucket"}, "audit": {"bucket", "object_lock_enabled"}}
 INVALID_NAME_RUNS = {
     "nomes_iguais_sao_rejeitados": dict.fromkeys(BOTH, "cnesdata-x"),
@@ -220,8 +225,12 @@ def _lifecycle_rule(
     rule_id: str, expire_days: int | None = None, noncurrent_days: int | None = None
 ) -> dict[str, object]:
     return {
-        "id": rule_id, "status": "Enabled", "abort_days": ABORT_MULTIPART_DAYS,
-        "expire_days": expire_days, "noncurrent_days": noncurrent_days, "transitions": 0,
+        "id": rule_id,
+        "status": "Enabled",
+        "abort_days": ABORT_MULTIPART_DAYS,
+        "expire_days": expire_days,
+        "noncurrent_days": noncurrent_days,
+        "transitions": 0,
     }
 
 
@@ -342,7 +351,10 @@ def _plan_suites(shared: Mapping[str, object], overrides: Sequence[Node] = ()) -
 def _tofu(tofu: Tofu, root: Path, arguments: Sequence[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(  # noqa: S603
         [tofu[0], f"-chdir={root}", *arguments],
-        check=False, capture_output=True, env=tofu[1], text=True,
+        check=False,
+        capture_output=True,
+        env=tofu[1],
+        text=True,
     )
 
 
@@ -356,8 +368,7 @@ def _require_success(result: subprocess.CompletedProcess[str], command: str) -> 
 def _assert_runs(report: NativeRootReport, expected: Mapping[str, str]) -> None:
     actual = {name: report.statuses.get(name) for name in expected}
     assert actual == dict(expected), (
-        f"tofu_test runs={actual} stdout={report.result.stdout!r} "
-        f"stderr={report.result.stderr!r}"
+        f"tofu_test runs={actual} stdout={report.result.stdout!r} stderr={report.result.stderr!r}"
     )
 
 
@@ -376,7 +387,8 @@ def _graph_types(module: Node) -> Iterator[str]:
 def _root_aws_providers(tofu_artifacts: Artifacts) -> set[str]:
     providers = cast("dict[str, Node]", tofu_artifacts["configuration"]["provider_config"])
     return {
-        key for key, provider in providers.items()
+        key
+        for key, provider in providers.items()
         if provider["name"] == "aws" and "module_address" not in provider
     }
 
@@ -410,11 +422,20 @@ def plan_report(
         test = ("test", "-no-color", "-json", "-verbose", selector)
         result = _tofu(tofu_context, prod_root, test)
         report = observe_root_result(
-            result, ids["seeds"], {"test_file": f"{selector.split("=")[1]}/data-buckets.tftest.hcl",
-                            "positive_roots": frozenset({"raiz_agenda_data_buckets"})},
-            {"directory": tofu_context[1]["TF_DATA_DIR"], "label": "data-buckets",
-             "suite": b"".join(x.read_bytes() for x in sorted(test_directory.glob("*.tftest.hcl"))),
-             "metadata": {"artifacts": tofu_artifacts}},
+            result,
+            ids["seeds"],
+            {
+                "test_file": f"{selector.split('=')[1]}/data-buckets.tftest.hcl",
+                "positive_roots": frozenset({"raiz_agenda_data_buckets"}),
+            },
+            {
+                "directory": tofu_context[1]["TF_DATA_DIR"],
+                "label": "data-buckets",
+                "suite": b"".join(
+                    x.read_bytes() for x in sorted(test_directory.glob("*.tftest.hcl"))
+                ),
+                "metadata": {"artifacts": tofu_artifacts},
+            },
         )
         count = 8 + len(INVALID_NAME_RUNS)
         assert report.observations["summary"]["test_summary"]["passed"] == count
@@ -440,8 +461,7 @@ def test_buckets_distintos_privados_e_versionados(
 ) -> None:
     resources = _module_resources(tofu_artifacts)
     arguments = {
-        name: set(cast("Node", resources[f"aws_s3_bucket.{name}"]["expressions"]))
-        for name in BOTH
+        name: set(cast("Node", resources[f"aws_s3_bucket.{name}"]["expressions"])) for name in BOTH
     }
 
     _assert_runs(plan_report, dict.fromkeys(ISOLATION_RUNS, "pass"))

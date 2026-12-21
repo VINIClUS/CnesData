@@ -34,7 +34,9 @@ def _service(control: DynamoDBControlPlane) -> RawEnqueueService:
 def test_cria_dez_pares_raw_e_replay_idempotente(control) -> None:
     service = _service(control)
     request = RawEnqueueRequest(
-        tenant_id=TenantId("354130"), agent_id="agent-1", competencia="2026-09",
+        tenant_id=TenantId("354130"),
+        agent_id="agent-1",
+        competencia="2026-09",
     )
 
     first = service.enqueue(request, "same-key")
@@ -42,20 +44,26 @@ def test_cria_dez_pares_raw_e_replay_idempotente(control) -> None:
 
     assert second == first
     assert len(first) == 10
-    assert {(
-        cast("Job", control.get_job("354130", job_id)).source_type,
-        cast("Job", control.get_job("354130", job_id)).file_subtype,
-    ) for job_id in first} == {
+    assert {
+        (
+            cast("Job", control.get_job("354130", job_id)).source_type,
+            cast("Job", control.get_job("354130", job_id)).file_subtype,
+        )
+        for job_id in first
+    } == {
         ("CNES_LOCAL", "CNES_VINCULO"),
-        ("SIHD", "SIHD_INTERNACAO"), ("SIHD", "SIHD_PROC_AIH"),
-        ("BPA_MAG", "BPA_C"), ("BPA_MAG", "BPA_I"),
-        ("SIA_LOCAL", "SIA_APA"), ("SIA_LOCAL", "SIA_BPI"),
-        ("SIA_LOCAL", "SIA_BPIHST"), ("SIA_LOCAL", "DIM_SIGTAP"),
+        ("SIHD", "SIHD_INTERNACAO"),
+        ("SIHD", "SIHD_PROC_AIH"),
+        ("BPA_MAG", "BPA_C"),
+        ("BPA_MAG", "BPA_I"),
+        ("SIA_LOCAL", "SIA_APA"),
+        ("SIA_LOCAL", "SIA_BPI"),
+        ("SIA_LOCAL", "SIA_BPIHST"),
+        ("SIA_LOCAL", "DIM_SIGTAP"),
         ("SIA_LOCAL", "DIM_MUNICIPIO"),
     }
     assert all(
-        cast("Job", control.get_job("354130", job_id)).state is JobState.PENDING
-        for job_id in first
+        cast("Job", control.get_job("354130", job_id)).state is JobState.PENDING for job_id in first
     )
 
 

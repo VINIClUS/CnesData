@@ -1,4 +1,5 @@
 """TDD da ordem de billing no RunPlanningService: reserva, policy, start, bind e started."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -47,7 +48,10 @@ class _Recorder:
         if self.policy_error is not None:
             raise self.policy_error
         permit = ExecutionPermit(
-            tenant_id=run.tenant_id, run_id=run.run_id, policy_version=3, fencing_token=5,
+            tenant_id=run.tenant_id,
+            run_id=run.run_id,
+            policy_version=3,
+            fencing_token=5,
             max_concurrency=self.clamp or requested_limit,
         )
         self.permits.append(permit)
@@ -88,7 +92,9 @@ def recorder() -> _Recorder:
 
 def _instrument(adapter, executor, recorder) -> None:
     reserve, bind, finish = (
-        adapter.reserve_run_dispatch, adapter.bind_run_dispatch, adapter.finish_run_dispatch,
+        adapter.reserve_run_dispatch,
+        adapter.bind_run_dispatch,
+        adapter.finish_run_dispatch,
     )
     start, cancel = executor.start, executor.cancel
 
@@ -96,6 +102,7 @@ def _instrument(adapter, executor, recorder) -> None:
         def _call(arg):
             recorder.events.append(name)
             return original(arg)
+
         return _call
 
     adapter.reserve_run_dispatch = _wrap("reserve", reserve)
@@ -110,8 +117,13 @@ def _launcher(adapter, executor, store, clock, recorder, limit: int = 2):
     _seed_full_chain(adapter, store)
     _instrument(adapter, executor, recorder)
     return _service(
-        adapter, executor, store, clock,
-        policy=recorder.policy, started=recorder.started, limit=limit,
+        adapter,
+        executor,
+        store,
+        clock,
+        policy=recorder.policy,
+        started=recorder.started,
+        limit=limit,
     )
 
 
@@ -158,9 +170,7 @@ def test_policy_que_reduz_concorrencia_limita_o_start(adapter, executor, store, 
     assert executor.started[0].max_concurrency == 1
 
 
-def test_policy_negada_nao_inicia_execucao_nem_vincula(
-    adapter, executor, store, clock, recorder
-):
+def test_policy_negada_nao_inicia_execucao_nem_vincula(adapter, executor, store, clock, recorder):
     recorder.policy_error = EntitlementDenied("reason=quota_exhausted")
     service = _launcher(adapter, executor, store, clock, recorder)
 

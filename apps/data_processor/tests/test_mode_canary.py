@@ -1,4 +1,5 @@
 """Facade do control plane e executor do canary de modo no runtime do processor."""
+
 from __future__ import annotations
 
 import hashlib
@@ -87,8 +88,9 @@ class _Plane:
 
 
 def _facade(plane: _Plane) -> CanaryControlPlane:
-    binding = ModeCanaryBinding(_TENANT, (_RUN, "unit-bbbbbbbbbbbbbbbb"), _OWNER, "b" * 64,
-                                "recovery", "promotion")
+    binding = ModeCanaryBinding(
+        _TENANT, (_RUN, "unit-bbbbbbbbbbbbbbbb"), _OWNER, "b" * 64, "recovery", "promotion"
+    )
     return CanaryControlPlane(cast("Any", plane), binding)
 
 
@@ -117,8 +119,12 @@ def test_facade_recusa_tenant_ou_run_fora_do_binding_e_metodos_globais() -> None
     with pytest.raises(SyntheticContextRequired, match="reason=outside_binding"):
         facade.get_dataset_pointer("354130", "cnes")
     for name in (
-        "read_outbox_page", "put_tenant", "create_job", "list_revocable_runs",
-        "list_raw_manifest_chain", "list_waiting_runs_for_dependency",
+        "read_outbox_page",
+        "put_tenant",
+        "create_job",
+        "list_revocable_runs",
+        "list_raw_manifest_chain",
+        "list_waiting_runs_for_dependency",
     ):
         with pytest.raises(AttributeError):
             getattr(facade, name)
@@ -145,8 +151,14 @@ class _Executor:
 
 
 def _request(tenant: TenantId = _TENANT) -> StartRunExecution:
-    return StartRunExecution(tenant_id=tenant, run_id=_RUN, wave_id="a" * 16,
-                             dispatch_id=_DISPATCH, unit_ids=_UNITS, max_concurrency=1)
+    return StartRunExecution(
+        tenant_id=tenant,
+        run_id=_RUN,
+        wave_id="a" * 16,
+        dispatch_id=_DISPATCH,
+        unit_ids=_UNITS,
+        max_concurrency=1,
+    )
 
 
 def test_start_sintetico_checa_ticket_vivo_imediatamente_antes(ledger: _Ledger) -> None:
@@ -191,7 +203,12 @@ def test_unit_carrega_o_binding_gravado_para_o_seu_dispatch(ledger: _Ledger) -> 
     binding = load_unit_binding(ledger.client, _TABLE_NAME, _HOLDER)
 
     assert binding == ModeCanaryBinding(
-        _TENANT, (_RUN,), _OWNER, ledger.record_sha, "unit", "promotion",
+        _TENANT,
+        (_RUN,),
+        _OWNER,
+        ledger.record_sha,
+        "unit",
+        "promotion",
     )
 
 
@@ -204,8 +221,13 @@ def test_unit_sem_binding_ou_com_binding_adulterado_nao_compoe(ledger: _Ledger) 
     stored = ledger.client.get_item(TableName=_TABLE_NAME, Key=key)["Item"]
     original = stored["payload"]["S"]
     wrong_phase = original.replace('"phase":"unit"', '"phase":"x"')
-    for payload in (original.replace(_DISPATCH, "f" * 16), original.rstrip("\n"), "[]\n", "{",
-                    wrong_phase):
+    for payload in (
+        original.replace(_DISPATCH, "f" * 16),
+        original.rstrip("\n"),
+        "[]\n",
+        "{",
+        wrong_phase,
+    ):
         ledger.client.put_item(TableName=_TABLE_NAME, Item=stored | {"payload": {"S": payload}})
         with pytest.raises(SyntheticContextRequired, match="reason=binding_invalid"):
             load_unit_binding(ledger.client, _TABLE_NAME, _HOLDER)
@@ -217,20 +239,23 @@ def _hang_record(ledger: _Ledger, fault: str, scenario: str) -> None:
 
 
 def test_hang_no_dispatch_bloqueia_recovery_apos_encurtar_o_teto(
-    ledger: _Ledger, monkeypatch: pytest.MonkeyPatch,
+    ledger: _Ledger,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _hang_record(ledger, "hang_no_dispatch", "recovery_deadline")
     shortened: list[float] = []
     monkeypatch.setattr("data_processor.mode_canary.shorten_active_deadline", shortened.append)
     waits: list[str] = []
 
-    enforce_mode_canary(ledger.context(), AwsMode.RECOVER_ONCE, lambda: _NOW,
-                        lambda: waits.append("wait"))
+    enforce_mode_canary(
+        ledger.context(), AwsMode.RECOVER_ONCE, lambda: _NOW, lambda: waits.append("wait")
+    )
 
     assert shortened == [20 * 60]
     assert waits == ["wait"]
-    enforce_mode_canary(ledger.context(), AwsMode.RUN_UNIT, lambda: _NOW,
-                        lambda: waits.append("unit"))
+    enforce_mode_canary(
+        ledger.context(), AwsMode.RUN_UNIT, lambda: _NOW, lambda: waits.append("unit")
+    )
     assert waits == ["wait"]
     enforce_mode_canary(None, AwsMode.RECOVER_ONCE, lambda: _NOW, lambda: waits.append("x"))
     assert waits == ["wait"]
@@ -240,8 +265,12 @@ def test_contexto_selado_ou_vencido_nao_inicia_runtime(ledger: _Ledger) -> None:
     ledger.seed()
     context = ledger.context()
     with pytest.raises(SyntheticContextRequired, match="reason=context_expired"):
-        enforce_mode_canary(context, AwsMode.RECOVER_ONCE,
-                            lambda: datetime(2026, 11, 12, 12, 30, tzinfo=UTC), lambda: None)
+        enforce_mode_canary(
+            context,
+            AwsMode.RECOVER_ONCE,
+            lambda: datetime(2026, 11, 12, 12, 30, tzinfo=UTC),
+            lambda: None,
+        )
     context.seal(_NOW)
     with pytest.raises(SyntheticContextRequired, match="reason=control_sealed"):
         enforce_mode_canary(context, AwsMode.RECOVER_ONCE, lambda: _NOW, lambda: None)
@@ -288,12 +317,19 @@ def _profile(argv: list[str], extra: dict[str, str], runtime: Any) -> tuple[int,
         patch.object(app, "configure_json_stdout"),
         patch.object(app, "init_telemetry"),
         patch.object(app, "Session"),
-        patch.object(app, "build_aws_unit_runtime",
-                     side_effect=lambda *a: calls.append(("unit", a[3])) or runtime),
-        patch.object(app, "build_aws_recovery_runtime",
-                     side_effect=lambda *a: calls.append(("recovery", a[3])) or runtime),
-        patch.object(app, "enforce_mode_canary",
-                     side_effect=lambda *a: calls.append(("enforce", a[0], a[1]))),
+        patch.object(
+            app,
+            "build_aws_unit_runtime",
+            side_effect=lambda *a: calls.append(("unit", a[3])) or runtime,
+        ),
+        patch.object(
+            app,
+            "build_aws_recovery_runtime",
+            side_effect=lambda *a: calls.append(("recovery", a[3])) or runtime,
+        ),
+        patch.object(
+            app, "enforce_mode_canary", side_effect=lambda *a: calls.append(("enforce", a[0], a[1]))
+        ),
         patch.object(app, "run_aws_entrypoint", side_effect=lambda *a: calls.append("run") or 0),
     ):
         return app._run_aws_profile(), calls
@@ -303,7 +339,12 @@ def test_main_instala_locator_e_aplica_teto_antes_do_trabalho() -> None:
     runtime = SimpleNamespace(mode_canary="context")
     locator = (
         '{"context_kind":"promotion","owner_sha256":"' + _OWNER + '","phase":"recovery",'
-        '"record_sha256":"' + "b" * 64 + '","run_ids":["' + _RUN + '"],"tenant_id":"' + _TENANT
+        '"record_sha256":"'
+        + "b" * 64
+        + '","run_ids":["'
+        + _RUN
+        + '"],"tenant_id":"'
+        + _TENANT
         + '"}'
     )
 
@@ -354,13 +395,17 @@ def outbox() -> Iterator[OutboxHarness]:
 
 def _cursor_digest(harness: OutboxHarness) -> str:
     cursor = harness.adapter.read_outbox_page(None, 1).expected
-    body = json.dumps({"position": cursor.position, "version": cursor.version},
-                      sort_keys=True, separators=(",", ":"))
+    body = json.dumps(
+        {"position": cursor.position, "version": cursor.version},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
     return hashlib.sha256(body.encode()).hexdigest()
 
 
 def test_audit_pendente_visivel_entrega_compliance_com_cursor(
-    outbox: OutboxHarness, caplog: pytest.LogCaptureFixture,
+    outbox: OutboxHarness,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO)
     outbox.put(_event(_SYNTHETIC_EVENT, tenant_id=_TENANT))
@@ -370,8 +415,10 @@ def test_audit_pendente_visivel_entrega_compliance_com_cursor(
     assert run_audit_dispatch_once(runtime, _LOCATOR) == 0
 
     lines = _audit_lines(caplog)
-    assert [line.split()[0] for line in lines] == ["mode_canary_audit_event",
-                                                    "mode_canary_audit_cursor"]
+    assert [line.split()[0] for line in lines] == [
+        "mode_canary_audit_event",
+        "mode_canary_audit_cursor",
+    ]
     event, cursor = (_fields(line) for line in lines)
     s3 = boto3.client("s3", region_name="us-east-1")
     stored = s3.get_object(Bucket="cursor-audit", Key=event["identity_key"])["Body"].read()
@@ -382,7 +429,10 @@ def test_audit_pendente_visivel_entrega_compliance_com_cursor(
     assert event["configured_retention_mode"] == head["ObjectLockMode"] == "COMPLIANCE"
     assert event["configured_retain_until"] == head["ObjectLockRetainUntilDate"].isoformat()
     assert (event["event_id"], event["appended"], event["delivered"]) == (
-        _SYNTHETIC_EVENT, "true", "true")
+        _SYNTHETIC_EVENT,
+        "true",
+        "true",
+    )
     assert cursor["before"] == "none"
     assert cursor["after"] == _cursor_digest(outbox)
     assert (cursor["cas"], cursor["wrap"], cursor["bound"]) == ("applied", "true", "1")
@@ -394,7 +444,8 @@ def test_audit_pendente_visivel_entrega_compliance_com_cursor(
 
 
 def test_audit_periodico_entrega_evento_sintetico_apos_seal(
-    outbox: OutboxHarness, caplog: pytest.LogCaptureFixture,
+    outbox: OutboxHarness,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO)
     outbox.put(_event(_SYNTHETIC_EVENT, tenant_id=_TENANT))
@@ -405,12 +456,16 @@ def test_audit_periodico_entrega_evento_sintetico_apos_seal(
     event, cursor = (_fields(line) for line in _audit_lines(caplog))
     assert (event["event_id"], event["delivered"]) == (_SYNTHETIC_EVENT, "true")
     assert (cursor["owner_sha256"], cursor["record_sha256"], cursor["missing"]) == (
-        "none", "none", "none")
+        "none",
+        "none",
+        "none",
+    )
     assert outbox.stored(_SYNTHETIC_EVENT).delivered_at == _NOW
 
 
 def test_audit_sem_evento_sintetico_nao_observa_nem_loga_tenant_normal(
-    outbox: OutboxHarness, caplog: pytest.LogCaptureFixture,
+    outbox: OutboxHarness,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO)
     outbox.put(_event("normal-event"))
@@ -423,7 +478,8 @@ def test_audit_sem_evento_sintetico_nao_observa_nem_loga_tenant_normal(
 
 
 def test_audit_cas_perdido_fica_registrado_sem_mudar_resultado(
-    outbox: OutboxHarness, caplog: pytest.LogCaptureFixture,
+    outbox: OutboxHarness,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO)
     outbox.put(_event(_SYNTHETIC_EVENT, tenant_id=_TENANT))
@@ -452,15 +508,18 @@ def test_falha_da_observacao_preserva_o_erro_original_do_despacho(
 
 
 def test_entrypoint_entrega_locator_audit_a_observacao(
-    outbox: OutboxHarness, caplog: pytest.LogCaptureFixture,
+    outbox: OutboxHarness,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO)
     outbox.put(_event(_SYNTHETIC_EVENT, tenant_id=_TENANT))
     runtime, _ = _audit_runtime(outbox)
-    text = json.dumps({"event_ids": [_SYNTHETIC_EVENT], "owner_sha256": _OWNER,
-                       "record_sha256": "b" * 64})
+    text = json.dumps(
+        {"event_ids": [_SYNTHETIC_EVENT], "owner_sha256": _OWNER, "record_sha256": "b" * 64}
+    )
     invocation = select_aws_invocation(
-        _AUDIT_MINIMUM | {"PROD_CANARY_AUDIT_OBSERVE": text}, ["dispatch-outbox-once"],
+        _AUDIT_MINIMUM | {"PROD_CANARY_AUDIT_OBSERVE": text},
+        ["dispatch-outbox-once"],
     )
 
     assert run_aws_entrypoint(invocation, runtime) == 0

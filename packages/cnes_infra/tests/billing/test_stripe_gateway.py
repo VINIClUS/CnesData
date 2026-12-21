@@ -83,7 +83,8 @@ def test_customer_usa_apenas_id_opaco() -> None:
 def test_portal_usa_return_url_do_servidor_e_chave_portal() -> None:
     gateway, client, _ = make_gateway()
     client.v1.billing_portal.sessions.create.return_value = SimpleNamespace(
-        id="bps_01", url="https://billing.stripe.com/p/session/x",
+        id="bps_01",
+        url="https://billing.stripe.com/p/session/x",
     )
     result = gateway.create_portal(PortalCommand("ba_01", "cus_01", "req_01"))
     client.v1.billing_portal.sessions.create.assert_called_once_with(
@@ -115,7 +116,8 @@ def test_checkout_rejeita_preco_de_outro_plano() -> None:
     gateway, client, plans = make_gateway()
     other = make_plan()
     plans.get_plan_by_price.return_value = SimpleNamespace(
-        plan_version_id="plan_v2", stripe_price_ids=other.stripe_price_ids,
+        plan_version_id="plan_v2",
+        stripe_price_ids=other.stripe_price_ids,
     )
     with pytest.raises(StripeMappingError):
         gateway.create_checkout(_checkout())
@@ -208,8 +210,7 @@ def test_registra_apenas_operacao_codigo_e_status_na_falha(caplog) -> None:
     with pytest.raises(RetryableBillingError):
         _failing_checkout(RateLimitError(429)).create_checkout(_checkout())
     assert [r.getMessage() for r in caplog.records] == [
-        "stripe_call_failed operation=checkout.sessions.create code=RateLimitError"
-        " http_status=429"
+        "stripe_call_failed operation=checkout.sessions.create code=RateLimitError http_status=429"
     ]
 
 

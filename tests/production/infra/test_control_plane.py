@@ -31,21 +31,25 @@ TABLE_NAME = "cnesdata-prod-control-plane"
 MOCK_TABLE_ARN = f"arn:aws:dynamodb:us-east-2:123456789012:table/{TABLE_NAME}"
 ON_DEMAND_CEILING = {"max_read_request_units": 100, "max_write_request_units": 25}
 POINT_IN_TIME_RECOVERY = {"enabled": True, "recovery_period_in_days": 35}
-FORBIDDEN_TYPES = frozenset({
-    "aws_appautoscaling_policy",
-    "aws_appautoscaling_scheduled_action",
-    "aws_appautoscaling_target",
-    "aws_dynamodb_contributor_insights",
-    "aws_dynamodb_global_table",
-    "aws_dynamodb_table_replica",
-})
-FORBIDDEN_TABLE_ARGUMENTS = frozenset({
-    "global_table_witness",
-    "read_capacity",
-    "replica",
-    "stream_enabled",
-    "write_capacity",
-})
+FORBIDDEN_TYPES = frozenset(
+    {
+        "aws_appautoscaling_policy",
+        "aws_appautoscaling_scheduled_action",
+        "aws_appautoscaling_target",
+        "aws_dynamodb_contributor_insights",
+        "aws_dynamodb_global_table",
+        "aws_dynamodb_table_replica",
+    }
+)
+FORBIDDEN_TABLE_ARGUMENTS = frozenset(
+    {
+        "global_table_witness",
+        "read_capacity",
+        "replica",
+        "stream_enabled",
+        "write_capacity",
+    }
+)
 RUN_STATUS = re.compile(r'^\s*run "(?P<name>[^"]+)"\.\.\. (?P<status>\w+)$', re.MULTILINE)
 
 ACTUAL_TABLE = f"""{{
@@ -222,20 +226,22 @@ def _plan_suite(shared_outputs: Mapping[str, object], overrides: Sequence[Node] 
     }}
   }}
 """
-    return MOCK_PROVIDERS + "".join((
-        _root_run(shared_outputs, overrides),
-        _module_run(
-            "inventario_de_chaves_e_indices",
-            _equal(ACTUAL_TABLE, _expected_table(), "table_inventory")
-            + _equal(ACTUAL_INDEXES, _expected_indexes(), "index_inventory"),
-        ),
-        _module_run("capacidade_sob_demanda_limitada", _bounded_capacity_body()),
-        _module_run("sem_replica_insights_ou_autoscaling", unreplicated),
-        _module_run(
-            "arns_exatos_dos_indices",
-            arn_override + _equal(ACTUAL_OUTPUTS, _expected_outputs(), "outputs"),
-        ),
-    ))
+    return MOCK_PROVIDERS + "".join(
+        (
+            _root_run(shared_outputs, overrides),
+            _module_run(
+                "inventario_de_chaves_e_indices",
+                _equal(ACTUAL_TABLE, _expected_table(), "table_inventory")
+                + _equal(ACTUAL_INDEXES, _expected_indexes(), "index_inventory"),
+            ),
+            _module_run("capacidade_sob_demanda_limitada", _bounded_capacity_body()),
+            _module_run("sem_replica_insights_ou_autoscaling", unreplicated),
+            _module_run(
+                "arns_exatos_dos_indices",
+                arn_override + _equal(ACTUAL_OUTPUTS, _expected_outputs(), "outputs"),
+            ),
+        )
+    )
 
 
 def _policy_suite() -> str:
@@ -282,8 +288,7 @@ def _report(result: subprocess.CompletedProcess[str]) -> TofuReport:
 def _assert_runs(report: TofuReport | NativeRootReport, expected: Mapping[str, str]) -> None:
     actual = {name: report.statuses.get(name) for name in expected}
     assert actual == dict(expected), (
-        f"tofu_test runs={actual} stdout={report.result.stdout!r} "
-        f"stderr={report.result.stderr!r}"
+        f"tofu_test runs={actual} stdout={report.result.stdout!r} stderr={report.result.stderr!r}"
     )
 
 
@@ -333,7 +338,8 @@ def _graph_types(module: Node) -> Iterator[str]:
 def _root_aws_providers(tofu_artifacts: Artifacts) -> set[str]:
     providers = cast("dict[str, Node]", tofu_artifacts["configuration"]["provider_config"])
     return {
-        key for key, provider in providers.items()
+        key
+        for key, provider in providers.items()
         if provider["name"] == "aws" and "module_address" not in provider
     }
 
@@ -362,12 +368,20 @@ def plan_report(
         test = ("test", "-no-color", "-json", "-verbose", selector)
         result = _tofu(tofu_context, prod_root, test)
         report = observe_root_result(
-            result, ids["seeds"],
-            {"test_file": f"{selector.split("=")[1]}/control-plane.tftest.hcl",
-                            "positive_roots": frozenset({"raiz_agenda_control_plane"})},
-            {"directory": tofu_context[1]["TF_DATA_DIR"], "label": "control-plane",
-             "suite": b"".join(x.read_bytes() for x in sorted(test_directory.glob("*.tftest.hcl"))),
-             "metadata": {"artifacts": tofu_artifacts}},
+            result,
+            ids["seeds"],
+            {
+                "test_file": f"{selector.split('=')[1]}/control-plane.tftest.hcl",
+                "positive_roots": frozenset({"raiz_agenda_control_plane"}),
+            },
+            {
+                "directory": tofu_context[1]["TF_DATA_DIR"],
+                "label": "control-plane",
+                "suite": b"".join(
+                    x.read_bytes() for x in sorted(test_directory.glob("*.tftest.hcl"))
+                ),
+                "metadata": {"artifacts": tofu_artifacts},
+            },
         )
         assert report.observations["summary"]["test_summary"]["passed"] == 5
         yield report

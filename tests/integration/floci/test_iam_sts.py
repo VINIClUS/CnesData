@@ -1,4 +1,5 @@
 """IAM/STS no Floci com enforcement: trust exato, duração de sessão e validação de credenciais."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
@@ -92,11 +93,18 @@ def test_assume_role_de_principal_fora_do_trust_e_negado(trust: _Trust) -> None:
     ids=["sem_politica", "recurso_arn_da_role", "recurso_curinga"],
 )
 def test_floci_exige_assume_role_na_identidade_avaliado_contra_curinga(
-    trust: _Trust, cleanup: ExitStack, resource: str | None, expected: str,
+    trust: _Trust,
+    cleanup: ExitStack,
+    resource: str | None,
+    expected: str,
 ) -> None:
-    identity_statements = [] if resource is None else [
-        statement("Allow", ["sts:AssumeRole"], [trust.role_arn if resource == "role" else "*"]),
-    ]
+    identity_statements = (
+        []
+        if resource is None
+        else [
+            statement("Allow", ["sts:AssumeRole"], [trust.role_arn if resource == "role" else "*"]),
+        ]
+    )
     user = _user(trust, cleanup, identity_statements)
     role_name = unique_name("trust-exato")
     role_arn = create_role(trust.iam, role_name, user.arn)
@@ -111,7 +119,9 @@ def test_duracao_igual_ao_max_session_duration_e_aceita(trust: _Trust) -> None:
     sts = trust.sts(trust.trusted.credentials)
 
     response = sts.assume_role(
-        RoleArn=trust.role_arn, RoleSessionName=_SESSION, DurationSeconds=3600,
+        RoleArn=trust.role_arn,
+        RoleSessionName=_SESSION,
+        DurationSeconds=3600,
     )
 
     assert 3540 < _seconds_until(response["Credentials"]["Expiration"]) <= 3600
@@ -119,13 +129,16 @@ def test_duracao_igual_ao_max_session_duration_e_aceita(trust: _Trust) -> None:
 
 @pytest.mark.parametrize("duration", [3601, 43200])
 def test_floci_aceita_duration_seconds_acima_do_max_session_duration(
-    trust: _Trust, duration: int,
+    trust: _Trust,
+    duration: int,
 ) -> None:
     sts = trust.sts(trust.trusted.credentials)
     role = trust.iam.get_role(RoleName=trust.role_name)["Role"]
 
     response = sts.assume_role(
-        RoleArn=trust.role_arn, RoleSessionName=_SESSION, DurationSeconds=duration,
+        RoleArn=trust.role_arn,
+        RoleSessionName=_SESSION,
+        DurationSeconds=duration,
     )
 
     assert role["MaxSessionDuration"] == 3600
@@ -140,7 +153,9 @@ def test_floci_aceita_session_tags_e_source_identity_sem_permissao_no_trust(
 
     tagged = outcome(sts.assume_role, RoleArn=trust.role_arn, RoleSessionName=_SESSION, Tags=tags)
     sourced = outcome(
-        sts.assume_role, RoleArn=trust.role_arn, RoleSessionName=_SESSION,
+        sts.assume_role,
+        RoleArn=trust.role_arn,
+        RoleSessionName=_SESSION,
         SourceIdentity="operador",
     )
 
@@ -148,26 +163,32 @@ def test_floci_aceita_session_tags_e_source_identity_sem_permissao_no_trust(
 
 
 def test_politica_iam_vale_imediatamente_sem_atraso_de_propagacao(
-    trust: _Trust, cleanup: ExitStack,
+    trust: _Trust,
+    cleanup: ExitStack,
 ) -> None:
     user = _user(trust, cleanup, [])
     dynamodb = trust.floci.client("dynamodb", user.credentials)
 
     before = outcome(dynamodb.list_tables)
     trust.iam.put_user_policy(
-        UserName=user.name, PolicyName="lista", PolicyDocument=policy(_LIST_TABLES),
+        UserName=user.name,
+        PolicyName="lista",
+        PolicyDocument=policy(_LIST_TABLES),
     )
     granted = outcome(dynamodb.list_tables)
     trust.iam.delete_user_policy(UserName=user.name, PolicyName="lista")
     revoked = outcome(dynamodb.list_tables)
 
     assert (before, granted, revoked) == (
-        "AccessDeniedException", "OK", "AccessDeniedException",
+        "AccessDeniedException",
+        "OK",
+        "AccessDeniedException",
     )
 
 
 def test_chave_test_ignora_o_enforcement_que_nega_usuario_sem_politica(
-    trust: _Trust, cleanup: ExitStack,
+    trust: _Trust,
+    cleanup: ExitStack,
 ) -> None:
     user = _user(trust, cleanup, [])
 
@@ -202,10 +223,13 @@ def test_floci_verifica_assinatura_sigv4_somente_no_s3(trust: _Trust, cleanup: E
 
 
 def test_floci_aceita_sessao_assumida_sem_token_ou_com_token_forjado_fora_do_s3(
-    trust: _Trust, cleanup: ExitStack,
+    trust: _Trust,
+    cleanup: ExitStack,
 ) -> None:
     trust.iam.put_role_policy(
-        RoleName=trust.role_name, PolicyName="lista", PolicyDocument=policy(_LIST_TABLES),
+        RoleName=trust.role_name,
+        PolicyName="lista",
+        PolicyDocument=policy(_LIST_TABLES),
     )
     cleanup.callback(trust.iam.delete_role_policy, RoleName=trust.role_name, PolicyName="lista")
     session = assume(trust.sts(trust.trusted.credentials), trust.role_arn, _SESSION)
@@ -223,7 +247,9 @@ def test_floci_aceita_chave_inativa_fora_do_s3(trust: _Trust, cleanup: ExitStack
     allowed = statement("Allow", ["dynamodb:ListTables", "s3:ListAllMyBuckets"], ["*"])
     user = _user(trust, cleanup, [allowed])
     trust.iam.update_access_key(
-        UserName=user.name, AccessKeyId=user.credentials.access_key_id, Status="Inactive",
+        UserName=user.name,
+        AccessKeyId=user.credentials.access_key_id,
+        Status="Inactive",
     )
 
     assert outcome(trust.floci.client("dynamodb", user.credentials).list_tables) == "OK"

@@ -440,9 +440,7 @@ def test_nao_consome_capacidade_quando_recurso_some_entre_leitura_e_transacao() 
         _expire(env)
         proof_key = item_key(*_proof_key(capacity))
         client = _Client(env.client)
-        client.before_transact = lambda: env.client.delete_item(
-            TableName=TABLE_NAME, Key=proof_key
-        )
+        client.before_transact = lambda: env.client.delete_item(TableName=TABLE_NAME, Key=proof_key)
         repo = QuotaLedger(client, TABLE_NAME, env.clock.now)
 
         assert _reconcile(repo, env).released == 0

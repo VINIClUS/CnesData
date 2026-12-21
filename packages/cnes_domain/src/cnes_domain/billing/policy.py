@@ -14,51 +14,65 @@ from cnes_domain.billing.models import (
 from cnes_domain.profiles import BillingMode
 
 WILDCARD_FEATURE = "*"
-CRITICAL_ACTIONS = frozenset({
-    EntitlementAction.CREATE_RUN,
-    EntitlementAction.REGISTER_AGENT,
-    EntitlementAction.ANALYTICS_QUERY,
-    EntitlementAction.TENANT_CREATION,
-    EntitlementAction.PUBLISH_RUN,
-})
+CRITICAL_ACTIONS = frozenset(
+    {
+        EntitlementAction.CREATE_RUN,
+        EntitlementAction.REGISTER_AGENT,
+        EntitlementAction.ANALYTICS_QUERY,
+        EntitlementAction.TENANT_CREATION,
+        EntitlementAction.PUBLISH_RUN,
+    }
+)
 
-_STATUS_ACCESS = MappingProxyType({
-    SubscriptionStatus.TRIALING: AccessLevel.FULL,
-    SubscriptionStatus.ACTIVE: AccessLevel.FULL,
-    SubscriptionStatus.PAST_DUE: AccessLevel.FULL,
-    SubscriptionStatus.INCOMPLETE: AccessLevel.BLOCKED,
-    SubscriptionStatus.INCOMPLETE_EXPIRED: AccessLevel.BLOCKED,
-    SubscriptionStatus.UNPAID: AccessLevel.READ_ONLY,
-    SubscriptionStatus.PAUSED: AccessLevel.READ_ONLY,
-    SubscriptionStatus.CANCELED: AccessLevel.READ_ONLY,
-    SubscriptionStatus.ADMIN_REVOKED: AccessLevel.BLOCKED,
-})
-_LEVEL_ACTIONS = MappingProxyType({
-    AccessLevel.FULL: frozenset(EntitlementAction),
-    AccessLevel.READ_ONLY: frozenset({EntitlementAction.SERVING_ACCESS}),
-    AccessLevel.BLOCKED: frozenset[EntitlementAction](),
-})
-_REQUIRED_FEATURE = MappingProxyType({
-    EntitlementAction.ANALYTICS_QUERY: "analytics_query",
-    EntitlementAction.SERVING_ACCESS: "serving_history",
-})
-_QUOTA_FIELD = MappingProxyType({
-    EntitlementAction.CREATE_RUN: "max_runs_per_period",
-    EntitlementAction.REGISTER_AGENT: "max_agents",
-    EntitlementAction.TENANT_CREATION: "max_tenants",
-    EntitlementAction.ANALYTICS_QUERY: "athena_scan_budget_bytes",
-    EntitlementAction.SERVING_ACCESS: "retention_days",
-})
-_QUOTA_GATED = frozenset({
-    EntitlementAction.CREATE_RUN,
-    EntitlementAction.REGISTER_AGENT,
-    EntitlementAction.ANALYTICS_QUERY,
-    EntitlementAction.TENANT_CREATION,
-})
+_STATUS_ACCESS = MappingProxyType(
+    {
+        SubscriptionStatus.TRIALING: AccessLevel.FULL,
+        SubscriptionStatus.ACTIVE: AccessLevel.FULL,
+        SubscriptionStatus.PAST_DUE: AccessLevel.FULL,
+        SubscriptionStatus.INCOMPLETE: AccessLevel.BLOCKED,
+        SubscriptionStatus.INCOMPLETE_EXPIRED: AccessLevel.BLOCKED,
+        SubscriptionStatus.UNPAID: AccessLevel.READ_ONLY,
+        SubscriptionStatus.PAUSED: AccessLevel.READ_ONLY,
+        SubscriptionStatus.CANCELED: AccessLevel.READ_ONLY,
+        SubscriptionStatus.ADMIN_REVOKED: AccessLevel.BLOCKED,
+    }
+)
+_LEVEL_ACTIONS = MappingProxyType(
+    {
+        AccessLevel.FULL: frozenset(EntitlementAction),
+        AccessLevel.READ_ONLY: frozenset({EntitlementAction.SERVING_ACCESS}),
+        AccessLevel.BLOCKED: frozenset[EntitlementAction](),
+    }
+)
+_REQUIRED_FEATURE = MappingProxyType(
+    {
+        EntitlementAction.ANALYTICS_QUERY: "analytics_query",
+        EntitlementAction.SERVING_ACCESS: "serving_history",
+    }
+)
+_QUOTA_FIELD = MappingProxyType(
+    {
+        EntitlementAction.CREATE_RUN: "max_runs_per_period",
+        EntitlementAction.REGISTER_AGENT: "max_agents",
+        EntitlementAction.TENANT_CREATION: "max_tenants",
+        EntitlementAction.ANALYTICS_QUERY: "athena_scan_budget_bytes",
+        EntitlementAction.SERVING_ACCESS: "retention_days",
+    }
+)
+_QUOTA_GATED = frozenset(
+    {
+        EntitlementAction.CREATE_RUN,
+        EntitlementAction.REGISTER_AGENT,
+        EntitlementAction.ANALYTICS_QUERY,
+        EntitlementAction.TENANT_CREATION,
+    }
+)
 _QUOTA_REQUIRED = _QUOTA_GATED | {EntitlementAction.SERVING_ACCESS}
-_COMPANION_QUOTAS = MappingProxyType({
-    EntitlementAction.CREATE_RUN: ("max_concurrency",),
-})
+_COMPANION_QUOTAS = MappingProxyType(
+    {
+        EntitlementAction.CREATE_RUN: ("max_concurrency",),
+    }
+)
 
 
 def require_allowed(decision: EntitlementDecision) -> EntitlementDecision:
@@ -72,7 +86,10 @@ def require_allowed(decision: EntitlementDecision) -> EntitlementDecision:
 
 
 def _denied(
-    snapshot: EntitlementSnapshot, action: EntitlementAction, level: AccessLevel, reason: str,
+    snapshot: EntitlementSnapshot,
+    action: EntitlementAction,
+    level: AccessLevel,
+    reason: str,
 ) -> EntitlementDecision:
     return EntitlementDecision(
         action=action,
@@ -117,7 +134,9 @@ def _quota_denial(action: EntitlementAction, limit: int | None, mode: BillingMod
 
 
 def _companion_denial(
-    snapshot: EntitlementSnapshot, action: EntitlementAction, mode: BillingMode,
+    snapshot: EntitlementSnapshot,
+    action: EntitlementAction,
+    mode: BillingMode,
 ) -> str | None:
     if mode is BillingMode.DISABLED:
         return None
@@ -131,7 +150,10 @@ class EntitlementPolicy:
         self._mode = mode
 
     def evaluate(
-        self, snapshot: EntitlementSnapshot, action: EntitlementAction, now: datetime,
+        self,
+        snapshot: EntitlementSnapshot,
+        action: EntitlementAction,
+        now: datetime,
     ) -> EntitlementDecision:
         """Args: snapshot: Entitlement vigente; action: Ação pedida; now: Instante UTC.
         Returns: Decisão com nível de acesso, motivo e limite de cota.
@@ -149,7 +171,9 @@ class EntitlementPolicy:
             return _denied(snapshot, action, level, "feature_missing")
         limit = _quota_limit(snapshot, action)
         quota_denial = _quota_denial(action, limit, self._mode) or _companion_denial(
-            snapshot, action, self._mode,
+            snapshot,
+            action,
+            self._mode,
         )
         if quota_denial is not None:
             return _denied(snapshot, action, level, quota_denial)

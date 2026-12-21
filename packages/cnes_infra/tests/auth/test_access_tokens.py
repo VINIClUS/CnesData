@@ -1,4 +1,5 @@
 """AccessTokenStore: opaque single-use token store with TTL."""
+
 import pytest
 
 from cnes_domain.types import TenantId

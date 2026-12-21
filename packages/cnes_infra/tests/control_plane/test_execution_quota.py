@@ -198,14 +198,18 @@ def test_escrita_e_um_unico_update_condicional_que_devolve_o_item_antigo(quota: 
     assert request["Key"] == item_key("ENV#prod#ATTEMPTS", "MONTH#2026-10")
     assert (request["UpdateExpression"], request["ConditionExpression"]) == (_UPDATE, _CONDITION)
     assert request["ExpressionAttributeNames"] == {
-        "#entity": "entity", "#expires": "expires_at", "#count": "attempts",
+        "#entity": "entity",
+        "#expires": "expires_at",
+        "#count": "attempts",
         "#ids": "dispatch_ids",
     }
     assert {name: request["ExpressionAttributeValues"][name] for name in (":id", ":limit")} == {
-        ":id": {"S": DISPATCH}, ":limit": {"N": "200"},
+        ":id": {"S": DISPATCH},
+        ":limit": {"N": "200"},
     }
     assert (request["ReturnValues"], request["ReturnValuesOnConditionCheckFailure"]) == (
-        "ALL_OLD", "ALL_OLD",
+        "ALL_OLD",
+        "ALL_OLD",
     )
     assert client.operations() == ["update_item"]
 
@@ -262,7 +266,9 @@ def test_conflito_transacional_persistente_esgota_tentativas(quota: _Quota) -> N
     ids=["fora-do-conjunto", "no-conjunto"],
 )
 def test_falha_condicional_nunca_vira_counted(
-    quota: _Quota, dispatch_ids: list[str], status: AttemptStatus,
+    quota: _Quota,
+    dispatch_ids: list[str],
+    status: AttemptStatus,
 ) -> None:
     adapter, client = quota
     unexplained = {"attempts": {"N": "3"}, "dispatch_ids": {"SS": dispatch_ids}}
@@ -275,7 +281,8 @@ def test_falha_condicional_nunca_vira_counted(
 
 
 @pytest.mark.parametrize(
-    "code", ["ProvisionedThroughputExceededException", "ConditionalCheckFailedException"],
+    "code",
+    ["ProvisionedThroughputExceededException", "ConditionalCheckFailedException"],
 )
 def test_erro_sem_item_antigo_propaga_sem_classificar(quota: _Quota, code: str) -> None:
     adapter, client = quota

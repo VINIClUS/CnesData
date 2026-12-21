@@ -1,4 +1,5 @@
 """Test SIA DBF fixture generator."""
+
 from __future__ import annotations
 
 import re
@@ -18,7 +19,7 @@ def _layout_do_dicionario(name: str) -> list[tuple[str, str, int, int]]:
     lines = _DICTIONARY.read_text(encoding="utf-8").splitlines()
     start = lines.index(f"### `{name}`")
     fields = []
-    for line in lines[start + 1:]:
+    for line in lines[start + 1 :]:
         if line.startswith("### "):
             break
         match = _ROW.match(line)

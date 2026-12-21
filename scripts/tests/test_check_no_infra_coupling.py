@@ -1,4 +1,5 @@
 """Testes do scanner de acoplamento com a infra externa do CD."""
+
 from __future__ import annotations
 
 import shutil
@@ -35,18 +36,38 @@ def _git_repo(root: Path) -> None:
     _git(root, "init", "-q")
 
 
-@pytest.mark.parametrize("term", [
-    "infra-ansible", "Infra-Ansible", "cnesdata-delivery", "CNESDATA_DELIVERY",
-    "personal-platform", "Personal Platform", "personal_platform", "host_gate", "HOST_GATE",
-    "INFRA_ANSIBLE_REPO", "cnesdata_ia_checkout", "ia_tree", "IA_TREE",
-])
+@pytest.mark.parametrize(
+    "term",
+    [
+        "infra-ansible",
+        "Infra-Ansible",
+        "cnesdata-delivery",
+        "CNESDATA_DELIVERY",
+        "personal-platform",
+        "Personal Platform",
+        "personal_platform",
+        "host_gate",
+        "HOST_GATE",
+        "INFRA_ANSIBLE_REPO",
+        "cnesdata_ia_checkout",
+        "ia_tree",
+        "IA_TREE",
+    ],
+)
 def test_rejeita_cada_termo_proibido_sem_diferenciar_caixa(tmp_path: Path, term: str) -> None:
     assert _matches(tmp_path, "docs/runbooks/x.md", f"ver {term} aqui\n") == [term]
 
 
-@pytest.mark.parametrize("text", [
-    "host gate\n", "infra ansible\n", "cnesdata-landing\n", "ia-tree\n", "personal\nplatform\n",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "host gate\n",
+        "infra ansible\n",
+        "cnesdata-landing\n",
+        "ia-tree\n",
+        "personal\nplatform\n",
+    ],
+)
 def test_aceita_texto_que_nao_casa_o_padrao(tmp_path: Path, text: str) -> None:
     assert _matches(tmp_path, "docs/runbooks/x.md", text) == []
 
@@ -55,28 +76,36 @@ def test_reporta_cada_ocorrencia_com_path_e_linha(tmp_path: Path) -> None:
     rel = _write(tmp_path, "deploy/ci/x.sh", "a infra-ansible\nb\nc host_gate ia_tree\n")
 
     assert scan(tmp_path, [rel]) == [
-        Finding(rel, 1, "infra-ansible"), Finding(rel, 3, "host_gate"), Finding(rel, 3, "ia_tree"),
+        Finding(rel, 1, "infra-ansible"),
+        Finding(rel, 3, "host_gate"),
+        Finding(rel, 3, "ia_tree"),
     ]
 
 
-@pytest.mark.parametrize("rel", [
-    "docs/superpowers/specs/x.md",
-    "docs/superpowers/plans/sub/y.md",
-    "docs/project-context.md",
-    "scripts/check_no_infra_coupling.py",
-    "scripts/tests/test_check_no_infra_coupling.py",
-])
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "docs/superpowers/specs/x.md",
+        "docs/superpowers/plans/sub/y.md",
+        "docs/project-context.md",
+        "scripts/check_no_infra_coupling.py",
+        "scripts/tests/test_check_no_infra_coupling.py",
+    ],
+)
 def test_allowlist_libera_historico_e_o_proprio_scanner(tmp_path: Path, rel: str) -> None:
     assert _matches(tmp_path, rel, "infra-ansible host_gate\n") == []
 
 
-@pytest.mark.parametrize("rel", [
-    "docs/superpowers.md",
-    "docs/project-context-2.md",
-    "docs/runbooks/project-context.md",
-    "scripts/check_no_infra_coupling_v2.py",
-    "tests/scripts/test_check_no_infra_coupling.py",
-])
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "docs/superpowers.md",
+        "docs/project-context-2.md",
+        "docs/runbooks/project-context.md",
+        "scripts/check_no_infra_coupling_v2.py",
+        "tests/scripts/test_check_no_infra_coupling.py",
+    ],
+)
 def test_allowlist_nao_cobre_paths_vizinhos(tmp_path: Path, rel: str) -> None:
     assert _matches(tmp_path, rel, "infra-ansible\n") == ["infra-ansible"]
 
@@ -94,7 +123,8 @@ def test_ignora_path_ausente_no_disco(tmp_path: Path) -> None:
 
 
 def test_main_sai_1_para_arquivo_rastreado_e_novo_com_uma_linha_por_ocorrencia(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     _git_repo(tmp_path)
     _git(tmp_path, "add", _write(tmp_path, "docs/a.md", "x\nver cnesdata-delivery\n"))
@@ -127,7 +157,8 @@ def test_main_ignora_arquivo_do_gitignore(tmp_path: Path) -> None:
 
 
 def test_main_encontra_path_com_acento(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     _git_repo(tmp_path)
     _write(tmp_path, "docs/operação.md", "host_gate\n")

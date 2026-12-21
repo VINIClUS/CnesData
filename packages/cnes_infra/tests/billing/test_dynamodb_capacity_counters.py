@@ -61,7 +61,8 @@ def test_contador_corrompido_vira_erro_permanente(client: Any) -> None:
 def test_leitura_e_forte_e_falha_vira_dependencia() -> None:
     client = Mock()
     client.get_item.side_effect = ClientError(
-        {"Error": {"Code": "InternalServerError", "Message": "boom"}}, "GetItem",
+        {"Error": {"Code": "InternalServerError", "Message": "boom"}},
+        "GetItem",
     )
 
     with pytest.raises(BillingDependencyError):

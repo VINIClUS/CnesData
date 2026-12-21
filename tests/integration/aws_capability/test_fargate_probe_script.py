@@ -35,7 +35,11 @@ def _execute(paths: dict[str, Path]) -> dict[str, object]:
     environment = {"PATH": os.environ.get("PATH", ""), "TMPDIR": str(paths["tmp"])}
     done = subprocess.run(
         [sys.executable, "-I", "-c", script],
-        env=environment, capture_output=True, text=True, timeout=30, check=False,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
     )
     assert done.returncode == 0, done.stderr[-300:]
     return parse_probe_line(done.stdout)
@@ -65,10 +69,16 @@ def test_script_em_diretorios_gravaveis_reporta_ok_modo_dono_e_tempfile_em_tmp(
     body = _execute(paths)
     _assert_closed(body)
     assert body["/tmp"] == {
-        "mode": "0o1777", "uid": os.getuid(), "gid": os.getgid(), "write": "ok",
+        "mode": "0o1777",
+        "uid": os.getuid(),
+        "gid": os.getgid(),
+        "write": "ok",
     }
     assert body["/logs"] == {
-        "mode": "0o755", "uid": os.getuid(), "gid": os.getgid(), "write": "ok",
+        "mode": "0o755",
+        "uid": os.getuid(),
+        "gid": os.getgid(),
+        "write": "ok",
     }
     assert body["tempfile"] == "ok:/tmp"
     assert list(paths["tmp"].iterdir()) == []

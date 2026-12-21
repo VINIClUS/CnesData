@@ -1,4 +1,5 @@
 """Perfil aws pós-cutover: URL de serving expira e nenhum write sai dos recursos do perfil."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -33,17 +34,35 @@ pytestmark = [pytest.mark.dynamodb_local, pytest.mark.s3_integration]
 
 _OVERVIEW = "/api/v1/dashboard/serving/cnes/overview"
 _RETIRED_ROUTES = (
-    "/api/v1/jobs/upload-url", "/api/v1/jobs/register", "/api/v1/jobs/job-1/fail",
-    "/api/v1/extractions/enqueue", "/api/v1/admin/reap-leases",
+    "/api/v1/jobs/upload-url",
+    "/api/v1/jobs/register",
+    "/api/v1/jobs/job-1/fail",
+    "/api/v1/extractions/enqueue",
+    "/api/v1/admin/reap-leases",
 )
 _WRITES: dict[str, frozenset[str]] = {
-    "dynamodb": frozenset({
-        "PutItem", "UpdateItem", "DeleteItem", "BatchWriteItem", "TransactWriteItems",
-    }),
-    "s3": frozenset({
-        "PutObject", "CopyObject", "DeleteObject", "DeleteObjects", "CreateMultipartUpload",
-        "UploadPart", "CompleteMultipartUpload", "PutObjectRetention", "PutObjectLegalHold",
-    }),
+    "dynamodb": frozenset(
+        {
+            "PutItem",
+            "UpdateItem",
+            "DeleteItem",
+            "BatchWriteItem",
+            "TransactWriteItems",
+        }
+    ),
+    "s3": frozenset(
+        {
+            "PutObject",
+            "CopyObject",
+            "DeleteObject",
+            "DeleteObjects",
+            "CreateMultipartUpload",
+            "UploadPart",
+            "CompleteMultipartUpload",
+            "PutObjectRetention",
+            "PutObjectLegalHold",
+        }
+    ),
 }
 _TENANT_PREFIXES = frozenset({"raw", "tmp", "normalized", "reconciliation", "serving", "audit"})
 _USER = "user-mig015"
@@ -98,14 +117,16 @@ def _tenant_scoped(key: str) -> bool:
 
 def _envelope(client: TestClient) -> dict[str, Any]:
     response = client.get(
-        _OVERVIEW, headers={"Authorization": f"Bearer {_USER}", "X-Tenant-Id": TENANT},
+        _OVERVIEW,
+        headers={"Authorization": f"Bearer {_USER}", "X-Tenant-Id": TENANT},
     )
     assert response.status_code == 200, response.text
     return response.json()
 
 
 def test_url_assinada_vencida_e_recusada_pelo_s3(
-    aws_runtime: AwsTestRuntime, serving_client: TestClient,
+    aws_runtime: AwsTestRuntime,
+    serving_client: TestClient,
 ) -> None:
     seed_membership(aws_runtime, TENANT, _USER)
     publish_version(aws_runtime, "run-a")
@@ -140,7 +161,8 @@ def test_run_completo_so_escreve_nos_recursos_do_perfil(aws_runtime: AwsTestRunt
     runtime = build_aws_runtime(resources, aws_runtime.clock, session)
     audit = build_aws_audit_runtime(
         AwsAuditDispatchSettings.from_mapping(runtime_values(resources)),
-        cast("Session", session), runtime.clock.now,
+        cast("Session", session),
+        runtime.clock.now,
     )
 
     final, _ = drive_waves(runtime, launch_frozen_cnes_run(runtime))

@@ -1,4 +1,5 @@
 """DeviceCodeStore: TTL semantics + single-use redemption."""
+
 import pytest
 
 from cnes_domain.types import TenantId

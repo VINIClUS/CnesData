@@ -108,8 +108,13 @@ class FailingExecutor:
 
 def _event(event_type: str, aggregate_id: str = RUN_ID) -> OutboxEvent:
     return OutboxEvent(
-        tenant_id=TENANT, event_id=f"{event_type}:{aggregate_id}", event_type=event_type,
-        aggregate_id=aggregate_id, payload={}, created_at=NOW, delivered_at=None,
+        tenant_id=TENANT,
+        event_id=f"{event_type}:{aggregate_id}",
+        event_type=event_type,
+        aggregate_id=aggregate_id,
+        payload={},
+        created_at=NOW,
+        delivered_at=None,
     )
 
 
@@ -119,19 +124,29 @@ def drive_to_publishing(stack: Stack) -> Run:
         resume(stack)
         complete_wave(stack)
     run = stack.plane.get_run(TENANT, RUN_ID)
-    return stack.plane.transition_run(TransitionRun(
-        tenant_id=TENANT, run_id=RUN_ID, expected_state=RunState.PROCESSING,
-        new_state=RunState.PUBLISHING, missing_sources=run.missing_sources,
-    ), _event("run.publishing"))
+    return stack.plane.transition_run(
+        TransitionRun(
+            tenant_id=TENANT,
+            run_id=RUN_ID,
+            expected_state=RunState.PROCESSING,
+            new_state=RunState.PUBLISHING,
+            missing_sources=run.missing_sources,
+        ),
+        _event("run.publishing"),
+    )
 
 
 def composed_policy(stack: Stack) -> BillingPublicationPolicy:
     resources = BillingGateResources(stack.clock.now, DEPLOYMENT_LIMIT, stack.client, TABLE_NAME)
     gate = build_entitlement_gate(stack.case.settings, resources)
-    return BillingPublicationPolicy(PublicationPolicyDependencies(
-        control_plane=stack.plane, gate=gate, clock=stack.clock.now,
-        mode=stack.case.settings.execution_mode,
-    ))
+    return BillingPublicationPolicy(
+        PublicationPolicyDependencies(
+            control_plane=stack.plane,
+            gate=gate,
+            clock=stack.clock.now,
+            mode=stack.case.settings.execution_mode,
+        )
+    )
 
 
 def pointer_of(stack: Stack) -> DatasetPointer | None:
@@ -143,7 +158,8 @@ def publish(stack: Stack, policy: PublicationPolicy) -> PublishResult:
     run = stack.plane.get_run(TENANT, RUN_ID)
     pointer = pointer_of(stack)
     request = PublishRequest(
-        run=run, units=stack.plane.list_run_units(TENANT, RUN_ID),
+        run=run,
+        units=stack.plane.list_run_units(TENANT, RUN_ID),
         expected_version_id=None if pointer is None else pointer.version_id,
         now=stack.clock.now(),
     )
@@ -189,18 +205,29 @@ def first_wave_claim(stack: Stack) -> tuple[Any, Any]:
 
 def commit_command(dispatch: Any, unit: Any) -> CommitRunUnit:
     manifest = ManifestRef(
-        manifest_id="out-1", manifest_key=f"raw/{TENANT}/CNES/2026-01/out-1/manifest.json",
+        manifest_id="out-1",
+        manifest_key=f"raw/{TENANT}/CNES/2026-01/out-1/manifest.json",
     )
     return CommitRunUnit(
-        tenant_id=TENANT, run_id=RUN_ID, unit_id=unit.unit_id, dispatch_id=dispatch.dispatch_id,
-        owner="worker-a", fencing_token=unit.fencing_token, output_manifests=(manifest,),
+        tenant_id=TENANT,
+        run_id=RUN_ID,
+        unit_id=unit.unit_id,
+        dispatch_id=dispatch.dispatch_id,
+        owner="worker-a",
+        fencing_token=unit.fencing_token,
+        output_manifests=(manifest,),
     )
 
 
 def fail_command(dispatch: Any, unit: Any) -> FailRunUnit:
     return FailRunUnit(
-        tenant_id=TENANT, run_id=RUN_ID, unit_id=unit.unit_id, dispatch_id=dispatch.dispatch_id,
-        owner="worker-a", fencing_token=unit.fencing_token, error_code="processing_error",
+        tenant_id=TENANT,
+        run_id=RUN_ID,
+        unit_id=unit.unit_id,
+        dispatch_id=dispatch.dispatch_id,
+        owner="worker-a",
+        fencing_token=unit.fencing_token,
+        error_code="processing_error",
         retryable=True,
     )
 
@@ -216,12 +243,19 @@ def fail_event() -> OutboxEvent:
 def direct_publish_command(stack: Stack, permit: PublicationPermit) -> PublishDataset:
     run = stack.plane.get_run(TENANT, RUN_ID)
     version = DatasetVersion(
-        tenant_id=TENANT, dataset_name=run.dataset_name, version_id=RUN_ID, run_id=RUN_ID,
+        tenant_id=TENANT,
+        dataset_name=run.dataset_name,
+        version_id=RUN_ID,
+        run_id=RUN_ID,
         run_manifest_key=f"reconciliation/{TENANT}/{run.competencia}/{RUN_ID}/run-manifest.json",
         created_at=NOW,
     )
     return PublishDataset(
-        version=version, pointer_name="current", expected_version_id=None,
-        final_state=RunState.PUBLISHED, missing_sources=(), publication_permit=permit,
+        version=version,
+        pointer_name="current",
+        expected_version_id=None,
+        final_state=RunState.PUBLISHED,
+        missing_sources=(),
+        publication_permit=permit,
         event=_event("reconciliation.published"),
     )

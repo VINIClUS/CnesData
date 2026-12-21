@@ -1,4 +1,5 @@
 """Instalação do billing na API por modo: dependências disabled e Stripe."""
+
 from __future__ import annotations
 
 import logging
@@ -57,7 +58,10 @@ def install_billing(app: FastAPI, runtime: RuntimeComponents, session: Session) 
         logger.info("billing_composed mode=%s", settings.mode.value)
         return
     _install_stripe_billing(
-        app, runtime, provider, build_billing_metrics(settings.metrics_environment),
+        app,
+        runtime,
+        provider,
+        build_billing_metrics(settings.metrics_environment),
     )
 
 
@@ -94,12 +98,15 @@ def _install_stripe_billing(
         StripeRuntimeSettings,
         build_stripe_billing,
     )
+
     services = runtime.services
     if services.billing_storage is None:
         raise BillingConfigurationError("billing_dynamodb_required")
     components = build_stripe_billing(
-        StripeRuntimeSettings.from_mapping(os.environ), provider,
-        services.billing_storage, _utc_now,
+        StripeRuntimeSettings.from_mapping(os.environ),
+        provider,
+        services.billing_storage,
+        _utc_now,
     )
     overrides = app.dependency_overrides
     overrides[billing.get_membership_authorizer] = lambda: services.membership_authorizer
@@ -117,7 +124,9 @@ def _install_stripe_billing(
 
 
 def _install_billing_admin(
-    app: FastAPI, runtime: RuntimeComponents, components: StripeBillingComponents,
+    app: FastAPI,
+    runtime: RuntimeComponents,
+    components: StripeBillingComponents,
 ) -> None:
     from central_api.routes import billing_admin, tenants
 
@@ -130,7 +139,8 @@ def _install_billing_admin(
 
 
 def _revocation_service(
-    runtime: RuntimeComponents, components: StripeBillingComponents,
+    runtime: RuntimeComponents,
+    components: StripeBillingComponents,
 ) -> ImmediateRevocationService:
     from cnes_domain.billing.revocation import (
         ImmediateRevocationService,
@@ -142,6 +152,10 @@ def _revocation_service(
     store = DynamoRevocationStore(storage.client, storage.table_name, _utc_now)
     return ImmediateRevocationService(
         RevocationDependencies(
-            components.projection, store, runtime.executor, components.audit, _utc_now,
+            components.projection,
+            store,
+            runtime.executor,
+            components.audit,
+            _utc_now,
         )
     )

@@ -18,7 +18,12 @@ from tests.integration.aws_capability.services import AwsServices
 API = "https://api.cnesdata.com.br"
 DNS_LATENCY = 0.5
 DNS_KEYS = {
-    "dns_delay", "dns_silent", "dns_drop_every", "dns_zone_answer", "dns_resolvers", "dns_probe",
+    "dns_delay",
+    "dns_silent",
+    "dns_drop_every",
+    "dns_zone_answer",
+    "dns_resolvers",
+    "dns_probe",
 }
 
 
@@ -62,8 +67,15 @@ def _pick(options: dict[str, Any], keys: set[str]) -> dict[str, Any]:
 
 def make_login_world(tmp_path: Path, **options: Any) -> LoginWorld:
     idp_keys = {
-        "ready_after", "consume_on_bad_verifier", "refresh_keeps_aud", "sdk_refresh_aud",
-        "wrong_client_id", "wrong_id_aud", "bad_issuer", "http_jwks", "access_kind",
+        "ready_after",
+        "consume_on_bad_verifier",
+        "refresh_keeps_aud",
+        "sdk_refresh_aud",
+        "wrong_client_id",
+        "wrong_id_aud",
+        "bad_issuer",
+        "http_jwks",
+        "access_kind",
         "access_scope",
     }
     human_keys = {"human_seconds", "silent_seconds", "wrong_state_at", "error_at", "empty_code_at"}

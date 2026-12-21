@@ -159,7 +159,12 @@ def test_implementa_a_porta_do_inbox(context: Context) -> None:
 
 def test_calcula_atraso_exponencial_com_teto() -> None:
     assert [retry_delay_seconds(n) for n in (1, 2, 3, 8, 9, 50)] == [
-        30, 60, 120, 3600, 3600, STRIPE_INBOX_RETRY_MAX_SECONDS,
+        30,
+        60,
+        120,
+        3600,
+        3600,
+        STRIPE_INBOX_RETRY_MAX_SECONDS,
     ]
 
 
@@ -234,15 +239,15 @@ def test_claim_adquire_estados_reivindicaveis(context: Context, prepare: str) ->
             context.advance(STRIPE_PROCESSING_LEASE_SECONDS)
         expected_attempt = 2
     claim = context.inbox.claim("evt_01", context.clock.now())
-    lease = (context.clock.now() + timedelta(seconds=STRIPE_PROCESSING_LEASE_SECONDS))
+    lease = context.clock.now() + timedelta(seconds=STRIPE_PROCESSING_LEASE_SECONDS)
     item = context.raw()
     assert item is not None
-    assert claim == InboxClaim(
-        "evt_01", "invoice.paid", "cus_01", "sub_01", expected_attempt, True
-    )
+    assert claim == InboxClaim("evt_01", "invoice.paid", "cus_01", "sub_01", expected_attempt, True)
     assert _attr(item, "state") == "processing"
-    assert _attr(item, "lease_until") == _attr(item, "due_at") == lease.isoformat(
-        timespec="microseconds"
+    assert (
+        _attr(item, "lease_until")
+        == _attr(item, "due_at")
+        == lease.isoformat(timespec="microseconds")
     )
     assert "next_attempt_at" not in item
     assert "error_code" not in item

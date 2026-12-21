@@ -1,6 +1,5 @@
 """Testes das rotas de billing: autorização, checkout, portal, status e modo desabilitado."""
 
-
 from dataclasses import replace
 from datetime import timedelta
 
@@ -78,7 +77,9 @@ def test_checkout_exige_billing_owner(client, env):
 def test_admin_de_outro_tenant_nao_administra_conta(client, env):
     env.catalog.get_tenant_link.return_value = None
     response = client.post(
-        "/api/v1/billing/portal", json=portal_body(), headers={"X-Tenant-Id": "tenant-b"},
+        "/api/v1/billing/portal",
+        json=portal_body(),
+        headers={"X-Tenant-Id": "tenant-b"},
     )
     assert response.status_code == 403
     env.catalog.get_tenant_link.assert_called_once_with("ba_01", "tenant-b", ReadConsistency.STRONG)
@@ -357,7 +358,8 @@ def test_checkout_com_assinatura_vigente_retorna_409_sem_chamar_stripe(client, e
 
 
 @pytest.mark.parametrize(
-    "status", [SubscriptionStatus.CANCELED, SubscriptionStatus.INCOMPLETE_EXPIRED],
+    "status",
+    [SubscriptionStatus.CANCELED, SubscriptionStatus.INCOMPLETE_EXPIRED],
 )
 def test_checkout_apos_assinatura_encerrada_e_permitido(client, env, status):
     env.projection.get_snapshot.return_value = make_snapshot(status)
@@ -385,7 +387,9 @@ def test_erro_retryable_fora_do_stripe_nao_aparece_como_stripe(client, env):
 def test_erro_permanente_fora_do_stripe_falha_fechado_com_500(env):
     env.catalog.get_account.side_effect = PermanentBillingError("catalog_record_corrupt")
     response = TestClient(env.app(), raise_server_exceptions=False).post(
-        MUTATIONS["checkout"][0], json=checkout_body(), headers=HEADERS,
+        MUTATIONS["checkout"][0],
+        json=checkout_body(),
+        headers=HEADERS,
     )
     assert response.status_code == 500
     assert env.gateway.method_calls == []
@@ -399,7 +403,9 @@ def test_status_com_snapshot_inclui_conta(client, env):
 
 def test_transferencia_rejeita_id_de_conta_longo(client, env):
     response = client.post(
-        f"/api/v1/billing/accounts/{'a' * 129}/transfer", json=transfer_body(), headers=HEADERS,
+        f"/api/v1/billing/accounts/{'a' * 129}/transfer",
+        json=transfer_body(),
+        headers=HEADERS,
     )
     assert response.status_code == 422
     env.catalog.get_account.assert_not_called()

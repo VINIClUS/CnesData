@@ -6,12 +6,13 @@ from cnes_domain.processing.transformer import transformar
 
 
 class TestTransformarSemColunasTexto:
-
     def test_df_sem_colunas_texto_nao_falha(self):
-        df = pl.DataFrame({
-            "CH_TOTAL": [40],
-            "NUM": [1],
-        })
+        df = pl.DataFrame(
+            {
+                "CH_TOTAL": [40],
+                "NUM": [1],
+            }
+        )
         resultado = transformar(df)
         assert resultado.height == 1
         assert "ALERTA_STATUS_CH" in resultado.columns
@@ -23,12 +24,13 @@ class TestTransformarSemColunasTexto:
 
 
 class TestTransformarSemColunasCPF:
-
     def test_df_sem_cpf_nao_aplica_rq002(self):
-        df = pl.DataFrame({
-            "CNES": ["0985333"],
-            "CH_TOTAL": [20],
-        })
+        df = pl.DataFrame(
+            {
+                "CNES": ["0985333"],
+                "CH_TOTAL": [20],
+            }
+        )
         resultado = transformar(df)
         assert resultado.height == 1
 
@@ -39,22 +41,25 @@ class TestTransformarSemColunasCPF:
 
 
 class TestTransformarSemColunasEquipe:
-
     def test_df_sem_colunas_equipe_nao_falha(self):
-        df = pl.DataFrame({
-            "CPF": ["11716723817"],
-            "CH_TOTAL": [30],
-        })
+        df = pl.DataFrame(
+            {
+                "CPF": ["11716723817"],
+                "CH_TOTAL": [30],
+            }
+        )
         resultado = transformar(df)
         assert resultado.height == 1
         assert "INE" not in resultado.columns
 
     def test_df_com_equipe_mas_sem_ine_nao_cria_ine(self):
-        df = pl.DataFrame({
-            "CPF": ["11716723817"],
-            "CH_TOTAL": [30],
-            "NOME_EQUIPE": [None],
-        })
+        df = pl.DataFrame(
+            {
+                "CPF": ["11716723817"],
+                "CH_TOTAL": [30],
+                "NOME_EQUIPE": [None],
+            }
+        )
         resultado = transformar(df)
         assert "INE" not in resultado.columns
         assert resultado["NOME_EQUIPE"][0] == "SEM EQUIPE VINCULADA"

@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     class _ControlPlane(ControlPlanePort, TypedRawQueryPort, Protocol):
         pass
 
+
 logger = logging.getLogger(__name__)
 
 AGENT_ID = "system-datasus"

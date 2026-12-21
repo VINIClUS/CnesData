@@ -39,7 +39,10 @@ _RESERVED: dict[str, str] = {}
 
 def _command(version: int = VERSION, reservation: str | None = None) -> NewEdgeAgent:
     return NewEdgeAgent(
-        tenant_id=TENANT, agent_id=AGENT, fingerprint="a" * 64, now=NOW,
+        tenant_id=TENANT,
+        agent_id=AGENT,
+        fingerprint="a" * 64,
+        now=NOW,
         reservation_id=reservation or _RESERVED.get("id", "res-1"),
         fence=EntitlementFence(ACCOUNT, version),
     )
@@ -47,7 +50,10 @@ def _command(version: int = VERSION, reservation: str | None = None) -> NewEdgeA
 
 def _reserve(env: QuotaEnv) -> str:
     command = make_capacity_command(
-        CapacityKind.AGENT, 5, tenant_id=TENANT, resource_id=AGENT,
+        CapacityKind.AGENT,
+        5,
+        tenant_id=TENANT,
+        resource_id=AGENT,
         entitlement_version=VERSION,
     )
     return env.repo.reserve_capacity(command).reservation_id
@@ -99,9 +105,13 @@ def test_reserva_liberada_antes_do_commit_nega_e_nao_grava(env: QuotaEnv) -> Non
 
 def test_reserva_vencida_nega_e_nao_grava(env: QuotaEnv) -> None:
     env.clock.advance(timedelta(minutes=16))
-    seed_snapshot(env.client, replace(
-        make_quota_snapshot(), valid_until=NOW + timedelta(days=30),
-    ))
+    seed_snapshot(
+        env.client,
+        replace(
+            make_quota_snapshot(),
+            valid_until=NOW + timedelta(days=30),
+        ),
+    )
 
     with pytest.raises(RetryableBillingError, match="capacity_reservation_expired"):
         env.control_plane.create_edge_agent(_command())
@@ -133,12 +143,16 @@ def test_reserva_liberada_na_corrida_com_o_commit_nega(env: QuotaEnv) -> None:
     assert _stored(env, capacity_reservation_key(ACCOUNT, _RESERVED["id"])) is not None
 
 
-@pytest.mark.parametrize("changes", [
-    {"subscription_status": SubscriptionStatus.ADMIN_REVOKED, "entitlement_version": 9},
-    {"entitlement_version": 9},
-])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"subscription_status": SubscriptionStatus.ADMIN_REVOKED, "entitlement_version": 9},
+        {"entitlement_version": 9},
+    ],
+)
 def test_snapshot_alterado_apos_o_gate_nega_e_nao_grava(
-    env: QuotaEnv, changes: dict[str, Any],
+    env: QuotaEnv,
+    changes: dict[str, Any],
 ) -> None:
     seed_snapshot(env.client, replace(make_quota_snapshot(), **changes))
 
@@ -163,7 +177,8 @@ def test_snapshot_ausente_nega(env: QuotaEnv) -> None:
     from cnes_infra.billing.keys import entitlement_snapshot_key
 
     env.client.delete_item(
-        TableName=TABLE_NAME, Key=item_key(*entitlement_snapshot_key(ACCOUNT)),
+        TableName=TABLE_NAME,
+        Key=item_key(*entitlement_snapshot_key(ACCOUNT)),
     )
 
     with pytest.raises(EntitlementDenied, match="reason=snapshot_changed"):
@@ -181,7 +196,9 @@ def test_agente_existente_prevalece_sobre_o_fence(env: QuotaEnv) -> None:
 
 @pytest.mark.parametrize(("fenced", "version"), [(False, 9), (True, VERSION)])
 def test_conflito_sem_agente_com_snapshot_intacto_continua_conflict(
-    env: QuotaEnv, fenced: bool, version: int,
+    env: QuotaEnv,
+    fenced: bool,
+    version: int,
 ) -> None:
     command = _command() if fenced else replace(_command(), fence=None)
     seed_snapshot(env.client, replace(make_quota_snapshot(), entitlement_version=version))

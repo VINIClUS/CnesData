@@ -83,7 +83,9 @@ def dispatch_holder(dispatch: RunDispatch, request: object | None = None) -> Per
 
 
 def settle_run_dispatches(
-    admission: DispatchAdmissionPort, units: Iterable[RunUnit], now: datetime,
+    admission: DispatchAdmissionPort,
+    units: Iterable[RunUnit],
+    now: datetime,
 ) -> None:
     """Liquida uma vez cada dispatch registrado nas unidades de um run terminal.
 
@@ -91,7 +93,8 @@ def settle_run_dispatches(
     """
     holders = {
         PermitHolder(unit.tenant_id, unit.run_id, unit.dispatch_id)
-        for unit in units if unit.dispatch_id is not None
+        for unit in units
+        if unit.dispatch_id is not None
     }
     for holder in sorted(holders, key=lambda item: item.dispatch_id):
         admission.settle(holder, now)
@@ -130,7 +133,10 @@ class EnvironmentAdmission:
     """`DispatchAdmissionPort` sobre o gate do ambiente, sua quota mensal e o probe do executor."""
 
     def __init__(
-        self, dependencies: AdmissionDependencies, environment: str, lease_seconds: int,
+        self,
+        dependencies: AdmissionDependencies,
+        environment: str,
+        lease_seconds: int,
     ) -> None:
         """Raises: ValueError: Ambiente inválido ou lease menor que 1 segundo."""
         self._gate = dependencies.gate
@@ -172,7 +178,8 @@ class EnvironmentAdmission:
         except SyntheticContextRequired:
             logger.info(
                 "synthetic_permit_untouched environment=%s dispatch_id=%s",
-                self._environment, holder.dispatch_id,
+                self._environment,
+                holder.dispatch_id,
             )
             return False
         return True
@@ -211,7 +218,10 @@ class EnvironmentAdmission:
             self._reconcile(permit, now)
 
     def _admission(
-        self, holder: PermitHolder, acquisition: PermitAcquisition, now: datetime,
+        self,
+        holder: PermitHolder,
+        acquisition: PermitAcquisition,
+        now: datetime,
     ) -> UnitAdmission | DispatchDeferred:
         reason = _DEFERRALS.get(acquisition.status)
         permit = cast("UnitPermit", acquisition.permit)
@@ -228,7 +238,11 @@ class EnvironmentAdmission:
             )
         logger.info(
             "dispatch_deferred environment=%s tenant_id=%s run_id=%s dispatch_id=%s reason=%s",
-            self._environment, holder.tenant_id, holder.run_id, holder.dispatch_id, reason,
+            self._environment,
+            holder.tenant_id,
+            holder.run_id,
+            holder.dispatch_id,
+            reason,
         )
         return DispatchDeferred(reason)
 
@@ -242,23 +256,36 @@ class EnvironmentAdmission:
         applied = self._gate.reanchor_unit_permit(reanchor)
         logger.info(
             "unit_permit_reanchored environment=%s dispatch_id=%s token=%d applied=%s",
-            self._environment, permit.holder.dispatch_id, permit.token, applied,
+            self._environment,
+            permit.holder.dispatch_id,
+            permit.token,
+            applied,
         )
         return None if applied else DeferralReason.PERMIT_HELD
 
     def _attempt_deferral(
-        self, status: AcquisitionStatus, permit: UnitPermit, now: datetime,
+        self,
+        status: AcquisitionStatus,
+        permit: UnitPermit,
+        now: datetime,
     ) -> DeferralReason | None:
         # Only a held permit spends an attempt: every gate deferral above leaves the month intact.
         command = ConsumeExecutionAttempt(
-            self._environment, execution_period(now), permit.holder.dispatch_id, now,
+            self._environment,
+            execution_period(now),
+            permit.holder.dispatch_id,
+            now,
         )
         outcome = self._gate.consume_execution_attempt(command)
         logger.info(
             "execution_attempt_consumed environment=%s dispatch_id=%s period=%s status=%s "
             "attempts=%d limit=%d",
-            self._environment, command.dispatch_id, command.period, outcome.status,
-            outcome.attempts, outcome.limit,
+            self._environment,
+            command.dispatch_id,
+            command.period,
+            outcome.status,
+            outcome.attempts,
+            outcome.limit,
         )
         if outcome.status is not AttemptStatus.EXHAUSTED:
             return None
@@ -283,8 +310,11 @@ class EnvironmentAdmission:
         applied = self._gate.release_unit_permit(command)
         logger.info(
             "unit_permit_released environment=%s dispatch_id=%s token=%d reason=%s applied=%s",
-            self._environment, permit.holder.dispatch_id, permit.token,
-            DeferralReason.MONTHLY_ATTEMPTS_EXHAUSTED, applied,
+            self._environment,
+            permit.holder.dispatch_id,
+            permit.token,
+            DeferralReason.MONTHLY_ATTEMPTS_EXHAUSTED,
+            applied,
         )
 
     def _fence_closed(self) -> bool:
@@ -411,7 +441,10 @@ class EnvironmentAdmission:
         )
 
     def _keep_alive(
-        self, permit: UnitPermit, observation: ExecutionObservation, now: datetime,
+        self,
+        permit: UnitPermit,
+        observation: ExecutionObservation,
+        now: datetime,
     ) -> None:
         if observation.request_sha256 not in {None, permit.request_sha256}:
             return

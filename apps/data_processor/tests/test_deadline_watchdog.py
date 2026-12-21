@@ -1,4 +1,5 @@
 """Testes públicos do watchdog e seus oráculos de processo."""
+
 from __future__ import annotations
 
 import errno
@@ -44,8 +45,11 @@ def _environment() -> dict[str, str]:
 
 def _start_child(source: str, stdout: int | None) -> subprocess.Popen[bytes]:
     return subprocess.Popen(  # noqa: S603
-        [sys.executable, "-c", source], cwd=_ROOT, env=_environment(),
-        stdout=stdout, stderr=subprocess.DEVNULL,
+        [sys.executable, "-c", source],
+        cwd=_ROOT,
+        env=_environment(),
+        stdout=stdout,
+        stderr=subprocess.DEVNULL,
     )
 
 
@@ -261,7 +265,8 @@ def _race_child(trace: Path, ready: Path) -> str:
 
 
 def _captured_timers(
-    monkeypatch: pytest.MonkeyPatch, observations: list[str] | None = None,
+    monkeypatch: pytest.MonkeyPatch,
+    observations: list[str] | None = None,
 ) -> list[threading.Timer]:
     timers: list[threading.Timer] = []
 
@@ -380,7 +385,12 @@ def test_deadline_io_normal_emite_evento_unico_e_sai_com_tres(tmp_path: Path) ->
         assert not exited.exists()
         assert len(deadline_events) == 1
         assert set(deadline_events[0]) == {
-            "timestamp", "level", "service", "logger", "event", "mode",
+            "timestamp",
+            "level",
+            "service",
+            "logger",
+            "event",
+            "mode",
             "deadline_seconds",
         }
         assert deadline_events[0]["mode"] == "run-unit"
@@ -425,7 +435,8 @@ def test_deadline_flush_bloqueado_sai_sem_depender_do_evento(tmp_path: Path) -> 
 
 @pytest.mark.parametrize("child_factory", [_success_child, _error_child], ids=["sucesso", "erro"])
 def test_deadline_desarma_e_mantem_processo_vivo(
-    tmp_path: Path, child_factory: Callable[[Path, Path], str],
+    tmp_path: Path,
+    child_factory: Callable[[Path, Path], str],
 ) -> None:
     ready = tmp_path / "ready"
     alive = tmp_path / "alive"

@@ -299,7 +299,9 @@ class _OutboxControlPlane:
         return self.event if event_id == self.event.event_id else None
 
     def advance_outbox_cursor(
-        self, expected: OutboxCursor | None, next_cursor: OutboxCursor | None,
+        self,
+        expected: OutboxCursor | None,
+        next_cursor: OutboxCursor | None,
     ) -> bool:
         following = validate_outbox_advance(expected, next_cursor)
         if expected != self.cursor:

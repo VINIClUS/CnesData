@@ -117,7 +117,10 @@ class JobLifecycle:
         return command.model_validate(command.model_dump() | {"retryable": False})
 
     def _event(
-        self, command: _JobCommand, event_type: str, payload: dict[str, JsonValue],
+        self,
+        command: _JobCommand,
+        event_type: str,
+        payload: dict[str, JsonValue],
     ) -> OutboxEvent:
         job_id = command.job_id
         event_id = _event_id(event_type, command.tenant_id, job_id, payload)

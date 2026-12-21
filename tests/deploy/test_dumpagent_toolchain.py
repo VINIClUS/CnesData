@@ -22,10 +22,8 @@ GOLANGCI = ROOT / "apps/dump_agent_go/.golangci.yml"
 # Conferidos em https://go.dev/dl/?mode=json&include=all e no
 # golangci-lint-<versão>-checksums.txt do release; bump de versão exige a linha nova aqui.
 OFFICIAL_SHA256 = {
-    "go1.26.12.linux-amd64.tar.gz":
-        "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f",
-    "golangci-lint-2.14.0-linux-amd64.tar.gz":
-        "ab90aeb7b066f92a33415b638a50fe5344bbb75a0d32ad30cc248d88f81032ab",
+    "go1.26.12.linux-amd64.tar.gz": "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f",
+    "golangci-lint-2.14.0-linux-amd64.tar.gz": "ab90aeb7b066f92a33415b638a50fe5344bbb75a0d32ad30cc248d88f81032ab",
 }
 
 CURL_FAKE = r"""#!/usr/bin/env bash
@@ -63,8 +61,11 @@ printf 'zip %s\n' "$*" >> "$CALLS"
 exec "$REAL_PYTHON" -m zipfile -c "$2" "$3"
 """
 
-RELEASE_ENV = {"TAG": "dumpagent-go-v0.1.3", "BUILD_NUMBER": "7",
-               "CNESDATA_RELEASES_PUBLIC_BASE_URL": "https://r.example"}
+RELEASE_ENV = {
+    "TAG": "dumpagent-go-v0.1.3",
+    "BUILD_NUMBER": "7",
+    "CNESDATA_RELEASES_PUBLIC_BASE_URL": "https://r.example",
+}
 
 
 def _pin(name: str) -> str:
@@ -83,8 +84,11 @@ def _version(text: str) -> tuple[int, ...]:
 
 
 def test_go_do_release_e_da_serie_do_ci_de_pr() -> None:
-    series = [step["with"]["go-version"] for step in _lint_test_steps()
-              if str(step.get("uses", "")).startswith("actions/setup-go@")]
+    series = [
+        step["with"]["go-version"]
+        for step in _lint_test_steps()
+        if str(step.get("uses", "")).startswith("actions/setup-go@")
+    ]
     assert len(series) == 1
     assert _pin("GO_VERSION").startswith(f"{series[0]}.")
 
@@ -119,8 +123,16 @@ def test_agente_nao_sobrescreve_o_toolchain_fixado() -> None:
 
 @pytest.mark.parametrize(
     ("step", "extra"),
-    [("gate", {}), ("build", {"TAG": "dumpagent-go-v0.1.3",
-                              "CNESDATA_RELEASES_PUBLIC_BASE_URL": "https://r.example"})],
+    [
+        ("gate", {}),
+        (
+            "build",
+            {
+                "TAG": "dumpagent-go-v0.1.3",
+                "CNESDATA_RELEASES_PUBLIC_BASE_URL": "https://r.example",
+            },
+        ),
+    ],
 )
 def test_tarball_com_sha256_errado_para_antes_do_go(
     tmp_path: Path, step: str, extra: dict[str, str]
@@ -134,7 +146,8 @@ def test_tarball_com_sha256_errado_para_antes_do_go(
     assert result.returncode != 0
     assert f"sha256_mismatch file=go{_pin('GO_VERSION')}.linux-amd64.tar.gz" in result.stderr
     assert tool_calls(tmp_path, "curl")[-1].endswith(
-        f"https://go.dev/dl/go{_pin('GO_VERSION')}.linux-amd64.tar.gz")
+        f"https://go.dev/dl/go{_pin('GO_VERSION')}.linux-amd64.tar.gz"
+    )
     assert not tool_calls(tmp_path, "go")
     assert not tool_calls(tmp_path, "golangci-lint")
     assert not list((tmp_path / "out/toolchain").glob("*.tar.gz*"))
@@ -142,8 +155,16 @@ def test_tarball_com_sha256_errado_para_antes_do_go(
 
 def _toolchain_env(tmp_path: Path) -> dict[str, str]:
     env = fake_tools(tmp_path) | RELEASE_ENV | {"REAL_PYTHON": sys.executable}
-    fakes = {"curl": CURL_FAKE, "sha256sum": SHA256SUM_FAKE, "tar": FAKE, "go": GO_FAKE,
-             "golangci-lint": LINT_FAKE, "git": FAKE, "gcc": FAKE, "zip": ZIP_FAKE}
+    fakes = {
+        "curl": CURL_FAKE,
+        "sha256sum": SHA256SUM_FAKE,
+        "tar": FAKE,
+        "go": GO_FAKE,
+        "golangci-lint": LINT_FAKE,
+        "git": FAKE,
+        "gcc": FAKE,
+        "zip": ZIP_FAKE,
+    }
     for name, body in fakes.items():
         tool = tmp_path / "bin" / name
         tool.write_text(body)

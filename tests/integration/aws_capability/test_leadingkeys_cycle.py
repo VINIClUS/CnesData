@@ -35,12 +35,17 @@ PROFILE = PROFILES["iam-leadingkeys"]
 SCENARIOS = {
     "tipico": {"ddb_ready_describes": 9, "ddb_deleting_describes": 8, "policy_lag": 3},
     "lento": {
-        "ddb_ready_describes": 15, "ddb_deleting_describes": 16,
-        "assume_denials": 6, "policy_lag": 7,
+        "ddb_ready_describes": 15,
+        "ddb_deleting_describes": 16,
+        "assume_denials": 6,
+        "policy_lag": 7,
     },
     "pior_caso_limitado": {
-        "ddb_ready_describes": 29, "ddb_deleting_describes": 28,
-        "assume_denials": 11, "policy_lag": 12, "malformed_creates": 3,
+        "ddb_ready_describes": 29,
+        "ddb_deleting_describes": 28,
+        "assume_denials": 11,
+        "policy_lag": 12,
+        "malformed_creates": 3,
     },
 }
 LIMITS = (270, 150, 285, 330.0)
@@ -84,7 +89,10 @@ def test_run_completo_remove_tabela_e_os_dois_roles_dentro_do_orcamento_e_da_jan
     assert work_seconds(lab) * 1.2 <= PROFILE.window
     assert cleanup_seconds(lab) * 1.2 <= limits.cleanup_seconds
     assert outcome.evidence["final_counts_all_cap"] == {
-        "cognito": 0, "dynamodb": 0, "s3": 0, "iam": 0,
+        "cognito": 0,
+        "dynamodb": 0,
+        "s3": 0,
+        "iam": 0,
     }
 
 

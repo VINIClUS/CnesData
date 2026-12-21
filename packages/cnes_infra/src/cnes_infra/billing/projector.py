@@ -192,7 +192,9 @@ class StripeEventProjector:
         self._deps.inbox.mark_failed(claim, code, retryable)
         logger.info(
             "stripe_projection_failed event_id=%s code=%s retryable=%s",
-            claim.event_id, code, retryable,
+            claim.event_id,
+            code,
+            retryable,
         )
 
     def _project(self, claim: InboxClaim) -> ProjectionResult:
@@ -230,9 +232,7 @@ class StripeEventProjector:
         account_id = current.billing_account_id
         if not self._deps.projection.complete_claim_unchanged(claim, account_id, version):
             return None
-        logger.info(
-            "stripe_projection_unchanged event_id=%s version=%d", claim.event_id, version
-        )
+        logger.info("stripe_projection_unchanged event_id=%s version=%d", claim.event_id, version)
         return ProjectionResult(claim.event_id, True, version)
 
     def _delegate_revocation(
@@ -247,7 +247,8 @@ class StripeEventProjector:
             # The snapshot and inbox are already committed; reconcile and revoke-pending resume.
             logger.warning(
                 "stripe_projection_enforcement_failed event_id=%s billing_account_id=%s code=%s",
-                claim.event_id, snapshot.billing_account_id,
+                claim.event_id,
+                snapshot.billing_account_id,
                 getattr(error, "code", type(error).__name__),
             )
             return

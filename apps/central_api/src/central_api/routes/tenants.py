@@ -59,7 +59,10 @@ _RESERVED = "tenant_id_reserved"
 _RESERVE_ATTEMPTS = 3
 _RETRY_AFTER = "5"
 _NO_COMMIT = (
-    BillingTenantConflict, IdempotencyConflict, EntitlementDenied, QuotaExceeded,
+    BillingTenantConflict,
+    IdempotencyConflict,
+    EntitlementDenied,
+    QuotaExceeded,
     PermanentBillingError,
 )
 
@@ -69,7 +72,8 @@ class TenantCreate(BaseModel):
 
     tenant_id: TenantId = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$")
     municipality_name: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
     ]
     idempotency_key: str = Field(min_length=1, max_length=128)
 
@@ -148,7 +152,10 @@ def _active_account(ctx: BillingContext, billing_account_id: str) -> BillingAcco
 
 
 def _reserve(
-    ports: TenantCreationPorts, body: TenantCreate, account_id: str, key: str,
+    ports: TenantCreationPorts,
+    body: TenantCreate,
+    account_id: str,
+    key: str,
 ) -> CapacityReservation:
     decision = ports.gates.gate.authorize_tenant_creation(GateRequest(account_id, body.tenant_id))
     ports.gates.observer.observe(
@@ -156,8 +163,14 @@ def _reserve(
     )
     request_hash = _scoped_key(account_id, body.tenant_id, body.municipality_name)
     command = CapacityReservationCommand(
-        account_id, body.tenant_id, body.tenant_id, CapacityKind.TENANT, key,
-        request_hash, decision.entitlement_version, decision.quota_limit,
+        account_id,
+        body.tenant_id,
+        body.tenant_id,
+        CapacityKind.TENANT,
+        key,
+        request_hash,
+        decision.entitlement_version,
+        decision.quota_limit,
     )
     for attempt in range(_RESERVE_ATTEMPTS):
         derived = key if attempt == 0 else f"{key}#{attempt}"
@@ -167,23 +180,38 @@ def _reserve(
         if reservation.status is not ReservationStatus.RELEASED:
             return reservation
     raise HTTPException(
-        503, "tenant_creation_retry_exhausted", headers={"Retry-After": _RETRY_AFTER},
+        503,
+        "tenant_creation_retry_exhausted",
+        headers={"Retry-After": _RETRY_AFTER},
     )
 
 
 def _build_command(
-    ctx: BillingContext, body: TenantCreate, reservation: CapacityReservation, key: str,
+    ctx: BillingContext,
+    body: TenantCreate,
+    reservation: CapacityReservation,
+    key: str,
 ) -> CreateBilledTenantCommand:
     account_id = reservation.billing_account_id
     now = ctx.clock()
     tenant = Tenant(
-        tenant_id=body.tenant_id, municipality_name=body.municipality_name, created_at=now,
+        tenant_id=body.tenant_id,
+        municipality_name=body.municipality_name,
+        created_at=now,
     )
     link = BillingAccountTenantLink(
-        account_id, body.tenant_id, ctx.principal.subject, "tenant_created", now,
+        account_id,
+        body.tenant_id,
+        ctx.principal.subject,
+        "tenant_created",
+        now,
     )
     return CreateBilledTenantCommand(
-        tenant, link, reservation.reservation_id, key, ctx.principal.issuer,
+        tenant,
+        link,
+        reservation.reservation_id,
+        key,
+        ctx.principal.issuer,
     )
 
 

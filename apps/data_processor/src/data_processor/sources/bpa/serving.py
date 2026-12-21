@@ -54,8 +54,11 @@ def materialize_bpa(request: MaterializeRequest, store: ObjectStorePort) -> Mate
     documents: list[ServingDocument] = []
     for name in sorted(payloads):
         document = ServingDocument(
-            schema_version=_SCHEMA_VERSION, document_name=name, tenant_id=request.tenant_id,
-            run_id=request.run_id, generated_at=request.generated_at,
+            schema_version=_SCHEMA_VERSION,
+            document_name=name,
+            tenant_id=request.tenant_id,
+            run_id=request.run_id,
+            generated_at=request.generated_at,
             payload=cast("dict[str, JsonValue]", payloads[name]),
         )
         manifests.append(_write(store, request, keys[name], document))
@@ -85,8 +88,10 @@ def _overview(
         "registros_com_divergencia": int(divergences["source_record_id"].n_unique()),
     }
     by_subtype = [
-        {"file_subtype": dependency.file_subtype,
-         **_totals(reconciled.filter(pl.col("file_subtype") == dependency.file_subtype))}
+        {
+            "file_subtype": dependency.file_subtype,
+            **_totals(reconciled.filter(pl.col("file_subtype") == dependency.file_subtype)),
+        }
         for dependency in BPA_DEPENDENCIES
     ]
     counts = divergences.group_by("code").len().sort("code")
@@ -149,8 +154,7 @@ def _write(
     return OutputManifest(
         manifest_version=1,
         manifest_id=(
-            f"serving-{request.run_id}-{request.unit_id}-{request.attempt}"
-            f"-{document.document_name}"
+            f"serving-{request.run_id}-{request.unit_id}-{request.attempt}-{document.document_name}"
         ),
         tenant_id=request.tenant_id,
         layer="serving",

@@ -1,4 +1,5 @@
 """CertAuthority tests: load CA + issue 90-day leaf cert."""
+
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization

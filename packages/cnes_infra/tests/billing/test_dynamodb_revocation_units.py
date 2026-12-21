@@ -390,7 +390,8 @@ def test_falha_na_finalizacao_deixa_liquidacao_feita_e_retentativa_converge(
     dispatch = stored_dispatch(env)
     assert dispatch is not None
     assert (dispatch.state, dispatch.terminal_outcome) == (
-        DispatchState.TERMINAL, DispatchOutcome.CANCELED
+        DispatchState.TERMINAL,
+        DispatchOutcome.CANCELED,
     )
     state = env.store.get_run_billing_state(TENANT, RUN_ID)
     assert state is not None

@@ -399,7 +399,8 @@ def test_j02_preserva_perfis(server_lab: RootLab) -> None:
     }
     assert actual == c.DATA["profiles"]
     assert {
-        name: p.snapshot(name) for name, p in PROFILES.items()
+        name: p.snapshot(name)
+        for name, p in PROFILES.items()
         if name not in {"cognito-resource-server", "fargate-write"}
     } == c.DATA["snapshots"]
 

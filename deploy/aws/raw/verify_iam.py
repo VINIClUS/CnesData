@@ -29,25 +29,35 @@ for environment in ("dev", "prod"):
     s3.head_bucket(Bucket=values["RAW_S3_BUCKET"])
     item_key = {"pk": {"S": "VERIFY#IAM"}, "sk": {"S": "VERIFY#IAM"}}
     dynamodb.put_item(TableName=values["RAW_DYNAMODB_TABLE"], Item=item_key)
-    assert dynamodb.get_item(
-        TableName=values["RAW_DYNAMODB_TABLE"], Key=item_key,
-    )["Item"] == item_key
+    assert (
+        dynamodb.get_item(
+            TableName=values["RAW_DYNAMODB_TABLE"],
+            Key=item_key,
+        )["Item"]
+        == item_key
+    )
     transaction_key = {"pk": {"S": "VERIFY#IAM"}, "sk": {"S": "VERIFY#TRANSACTION"}}
-    dynamodb.transact_write_items(TransactItems=[
-        {"ConditionCheck": {
-            "TableName": values["RAW_DYNAMODB_TABLE"],
-            "Key": item_key,
-            "ConditionExpression": "attribute_exists(pk)",
-        }},
-        {"Put": {"TableName": values["RAW_DYNAMODB_TABLE"], "Item": transaction_key}},
-    ])
+    dynamodb.transact_write_items(
+        TransactItems=[
+            {
+                "ConditionCheck": {
+                    "TableName": values["RAW_DYNAMODB_TABLE"],
+                    "Key": item_key,
+                    "ConditionExpression": "attribute_exists(pk)",
+                }
+            },
+            {"Put": {"TableName": values["RAW_DYNAMODB_TABLE"], "Item": transaction_key}},
+        ]
+    )
     dynamodb.delete_item(TableName=values["RAW_DYNAMODB_TABLE"], Key=transaction_key)
     dynamodb.delete_item(TableName=values["RAW_DYNAMODB_TABLE"], Key=item_key)
     key = "verification/iam-check"
     response = s3.put_object(Bucket=values["RAW_S3_BUCKET"], Key=key, Body=b"raw-check")
     assert s3.get_object(Bucket=values["RAW_S3_BUCKET"], Key=key)["Body"].read() == b"raw-check"
     boto3.client("s3", region_name=values["RAW_AWS_REGION"]).delete_object(
-        Bucket=values["RAW_S3_BUCKET"], Key=key, VersionId=response["VersionId"],
+        Bucket=values["RAW_S3_BUCKET"],
+        Key=key,
+        VersionId=response["VersionId"],
     )
     other_table = f"cnesdata-raw-{other}"
     other_bucket = f"cnesdata-raw-{other}-836651842853"
@@ -59,7 +69,9 @@ for environment in ("dev", "prod"):
             call()
         except ClientError as error:
             if error.response["Error"]["Code"] not in {
-                "AccessDenied", "AccessDeniedException", "403",
+                "AccessDenied",
+                "AccessDeniedException",
+                "403",
             }:
                 raise
         else:

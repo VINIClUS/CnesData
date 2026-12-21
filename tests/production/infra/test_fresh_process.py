@@ -29,14 +29,12 @@ def _junit(name: str, node: str | None = None, status: str | None = None) -> str
     result_xml = f"<{status}/>" if status is not None else ""
     return (
         '<testsuites><testsuite tests="1">'
-        f"{property_xml}<testcase classname=\"probe\" name=\"{name}\">"
+        f'{property_xml}<testcase classname="probe" name="{name}">'
         f"{result_xml}</testcase></testsuite></testsuites>"
     )
 
 
-def _runner(
-    xml: str, returncode: int = 0
-) -> Callable[..., CompletedProcess[str]]:
+def _runner(xml: str, returncode: int = 0) -> Callable[..., CompletedProcess[str]]:
     def execute(command: list[str], **_kwargs: object) -> CompletedProcess[str]:
         report_arg = next(item for item in command if item.startswith("--junitxml="))
         report = Path(report_arg.split("=", 1)[1])
@@ -120,7 +118,14 @@ def test_seam_publico_preserva_argv_ambiente_e_timeout(
     assert run_fresh_process(NODE, tmp_path, capture) is True
     command, kwargs = calls[0]
     assert command[:8] == [
-        sys.executable, "-B", "-m", "pytest", NODE, "-q", "-p", "no:cacheprovider"
+        sys.executable,
+        "-B",
+        "-m",
+        "pytest",
+        NODE,
+        "-q",
+        "-p",
+        "no:cacheprovider",
     ]
     assert kwargs["cwd"] == REPO_ROOT
     assert kwargs["timeout"] == 60
@@ -157,11 +162,7 @@ COLLECT_TARGETS = (
 
 def _collection_environment() -> dict[str, str]:
     blocked = ("AWS_", "AZURE_", "CLOUDSDK_", "GCP_", "GOOGLE_", "PYTEST_")
-    environment = {
-        key: value
-        for key, value in os.environ.items()
-        if not key.startswith(blocked)
-    }
+    environment = {key: value for key, value in os.environ.items() if not key.startswith(blocked)}
     environment["PYTHONPATH"] = str(REPO_ROOT)
     environment["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     return environment

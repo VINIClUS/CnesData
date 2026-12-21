@@ -105,9 +105,7 @@ def _expected(status: SubscriptionStatus, action: EntitlementAction) -> tuple[bo
 
 
 @pytest.mark.parametrize(("status", "action"), list(product(_S, _A)))
-def test_matriz_completa_status_acao(
-    status: SubscriptionStatus, action: EntitlementAction
-) -> None:
+def test_matriz_completa_status_acao(status: SubscriptionStatus, action: EntitlementAction) -> None:
     allowed, access = _expected(status, action)
     decision = _evaluate(status, action)
     assert (decision.allowed, decision.access_level.value) == (allowed, access)
@@ -141,7 +139,10 @@ def test_past_due_apos_graca_ainda_permite_serving() -> None:
 
 def test_cancelamento_no_fim_do_periodo_mantem_full_ate_period_end() -> None:
     decision = _evaluate(
-        _S.ACTIVE, _A.CREATE_RUN, now=_PERIOD_END, cancel_at_period_end=True,
+        _S.ACTIVE,
+        _A.CREATE_RUN,
+        now=_PERIOD_END,
+        cancel_at_period_end=True,
         valid_until=_PERIOD_END + _HOUR,
     )
     assert decision.allowed
@@ -186,8 +187,12 @@ def test_periodo_encerrado_rebaixa_toda_acao_para_somente_leitura(
 def test_past_due_na_graca_com_cancelamento_apos_period_end_encerra_periodo() -> None:
     later = _PERIOD_END + _SECOND
     decision = _evaluate(
-        _S.PAST_DUE, _A.CREATE_RUN, now=later, grace_until=later + _HOUR,
-        cancel_at_period_end=True, valid_until=later + _HOUR,
+        _S.PAST_DUE,
+        _A.CREATE_RUN,
+        now=later,
+        grace_until=later + _HOUR,
+        cancel_at_period_end=True,
+        valid_until=later + _HOUR,
     )
     assert not decision.allowed
     assert decision.access_level is AccessLevel.READ_ONLY
@@ -210,7 +215,10 @@ def test_snapshot_expirado_bloqueia_acoes_criticas(action: EntitlementAction) ->
 
 def test_acoes_criticas_conhecidas() -> None:
     expected = {
-        _A.CREATE_RUN, _A.REGISTER_AGENT, _A.ANALYTICS_QUERY, _A.TENANT_CREATION,
+        _A.CREATE_RUN,
+        _A.REGISTER_AGENT,
+        _A.ANALYTICS_QUERY,
+        _A.TENANT_CREATION,
         _A.PUBLISH_RUN,
     }
     assert set(CRITICAL_ACTIONS) == expected
@@ -318,7 +326,8 @@ def test_cota_nula_nega_acao_limitada_no_modo_stripe(action: EntitlementAction, 
 
 @pytest.mark.parametrize(("action", "field"), _GATED_QUOTAS)
 def test_cota_nula_e_ilimitada_no_modo_desabilitado(
-    action: EntitlementAction, field: str,
+    action: EntitlementAction,
+    field: str,
 ) -> None:
     snapshot = _snapshot(_S.ACTIVE, quotas=replace(_QUOTAS, **{field: None}))
     decision = EntitlementPolicy(BillingMode.DISABLED).evaluate(snapshot, action, _NOW)
@@ -333,7 +342,9 @@ def test_cotas_nulas_nao_negam_publicacao_no_modo_stripe() -> None:
 
 def test_retencao_nula_nega_serving_no_modo_stripe() -> None:
     decision = _evaluate(
-        _S.ACTIVE, _A.SERVING_ACCESS, quotas=replace(_QUOTAS, retention_days=None),
+        _S.ACTIVE,
+        _A.SERVING_ACCESS,
+        quotas=replace(_QUOTAS, retention_days=None),
     )
     assert not decision.allowed
     assert decision.reason == "quota_missing"
@@ -342,7 +353,9 @@ def test_retencao_nula_nega_serving_no_modo_stripe() -> None:
 def test_retencao_nula_e_ilimitada_no_modo_desabilitado() -> None:
     snapshot = _snapshot(_S.ACTIVE, quotas=replace(_QUOTAS, retention_days=None))
     decision = EntitlementPolicy(BillingMode.DISABLED).evaluate(
-        snapshot, _A.SERVING_ACCESS, _NOW,
+        snapshot,
+        _A.SERVING_ACCESS,
+        _NOW,
     )
     assert decision.allowed
     assert decision.quota_limit is None

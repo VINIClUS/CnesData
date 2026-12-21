@@ -34,7 +34,8 @@ class CnesOficialWebAdapter:
         if auth_token:
             self._session.headers["Authorization"] = f"Bearer {auth_token}"
         self._breaker = circuit_breaker or CircuitBreaker(
-            failure_threshold=3, service_name="DATASUS",
+            failure_threshold=3,
+            service_name="DATASUS",
         )
 
     def verificar_estabelecimento(self, cnes: str) -> str:

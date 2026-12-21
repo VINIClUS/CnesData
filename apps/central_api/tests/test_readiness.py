@@ -125,7 +125,8 @@ def test_dispensa_de_auth_vale_so_para_o_path_exato() -> None:
         return {}
 
     response = TestClient(application).get(
-        "/health/other", headers={"Authorization": "Bearer bad"},
+        "/health/other",
+        headers={"Authorization": "Bearer bad"},
     )
 
     assert response.status_code == 401

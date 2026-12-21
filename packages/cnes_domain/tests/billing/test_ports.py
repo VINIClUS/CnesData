@@ -129,7 +129,8 @@ def _fake(protocol: type) -> object:
 @pytest.mark.parametrize("protocol", list(_EXPECTED))
 def test_port_expoe_exatamente_os_metodos_canonicos(protocol: type) -> None:
     public = {
-        name for name, value in vars(protocol).items()
+        name
+        for name, value in vars(protocol).items()
         if callable(value) and not name.startswith("_")
     }
     assert public == set(_EXPECTED[protocol])
@@ -148,7 +149,8 @@ def test_metodo_do_port_usa_parametros_canonicos(protocol: type, method: str) ->
 
 @pytest.mark.parametrize(("key", "types"), list(_ARGUMENT_TYPES.items()))
 def test_metodo_do_port_tipa_argumentos_com_o_catalogo(
-    key: tuple[type, str], types: tuple[object, ...],
+    key: tuple[type, str],
+    types: tuple[object, ...],
 ) -> None:
     protocol, method = key
     hints = get_type_hints(getattr(protocol, method))

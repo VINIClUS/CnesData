@@ -67,7 +67,9 @@ def test_checkout_reserva_antes_de_chamar_o_gateway(client, env):
     assert [call[0] for call in order.mock_calls] == ["reserve", "gateway"]
     command = env.catalog.reserve_pending_checkout.call_args.args[0]
     assert command == ReservePendingCheckoutCommand(
-        "ba_01", sent_key(env), NOW + timedelta(minutes=15),
+        "ba_01",
+        sent_key(env),
+        NOW + timedelta(minutes=15),
     )
 
 
@@ -89,7 +91,11 @@ def test_checkout_com_reserva_de_outra_chave_retorna_409_checkout_in_progress(cl
     ],
 )
 def test_checkout_libera_reserva_quando_gateway_recusa_antes_da_sessao(
-    client, env, error, status, detail,
+    client,
+    env,
+    error,
+    status,
+    detail,
 ):
     env.gateway.create_checkout.side_effect = error
     response = post(client, "checkout")
@@ -139,7 +145,9 @@ def test_checkout_mantem_erro_original_quando_liberacao_falha(client, env):
 def test_checkout_nao_libera_reserva_apos_sessao_criada(env):
     env.audit.append.side_effect = RuntimeError("audit_down")
     response = TestClient(env.app(), raise_server_exceptions=False).post(
-        MUTATIONS["checkout"][0], json=checkout_body(), headers=HEADERS,
+        MUTATIONS["checkout"][0],
+        json=checkout_body(),
+        headers=HEADERS,
     )
     assert response.status_code == 500
     env.gateway.create_checkout.assert_called_once()
@@ -148,7 +156,8 @@ def test_checkout_nao_libera_reserva_apos_sessao_criada(env):
 
 def _account_inativa(env):
     env.catalog.get_account.return_value = make_account(
-        owner="user-1", status=BillingAccountStatus.CLOSED,
+        owner="user-1",
+        status=BillingAccountStatus.CLOSED,
     )
 
 
@@ -205,7 +214,9 @@ def test_checkout_com_ttl_invalido_falha_antes_do_gateway(env):
     app = env.app()
     app.dependency_overrides[get_checkout_reservation_ttl] = lambda: timedelta(0)
     response = TestClient(app, raise_server_exceptions=False).post(
-        MUTATIONS["checkout"][0], json=checkout_body(), headers=HEADERS,
+        MUTATIONS["checkout"][0],
+        json=checkout_body(),
+        headers=HEADERS,
     )
     assert response.status_code == 500
     env.catalog.reserve_pending_checkout.assert_not_called()
@@ -248,8 +259,14 @@ def test_pending_checkout_entrega_reserva_e_nao_libera_no_sucesso(catalog):
 
 def test_pending_checkout_libera_e_repropaga_recusa_anterior_a_sessao(catalog):
     refused = PermanentBillingError("stripe_subscription_exists")
-    with pytest.raises(PermanentBillingError) as raised, pending_checkout(
-        catalog, "ba_01", KEY, NOW,
+    with (
+        pytest.raises(PermanentBillingError) as raised,
+        pending_checkout(
+            catalog,
+            "ba_01",
+            KEY,
+            NOW,
+        ),
     ):
         raise refused
     assert raised.value is refused
@@ -262,8 +279,14 @@ def test_pending_checkout_libera_e_repropaga_recusa_anterior_a_sessao(catalog):
 def test_pending_checkout_nao_libera_reserva_reaproveitada(catalog, code):
     catalog.reserve_pending_checkout.return_value = replace(RESERVATION, replayed=True)
     refused = PermanentBillingError(code)
-    with pytest.raises(PermanentBillingError) as raised, pending_checkout(
-        catalog, "ba_01", KEY, NOW,
+    with (
+        pytest.raises(PermanentBillingError) as raised,
+        pending_checkout(
+            catalog,
+            "ba_01",
+            KEY,
+            NOW,
+        ),
     ):
         raise refused
     assert raised.value is refused
@@ -284,8 +307,14 @@ def test_pending_checkout_nao_libera_em_falha_ambigua(catalog, error):
 def test_pending_checkout_repropaga_original_quando_liberacao_falha(catalog, caplog):
     catalog.release_pending_checkout.side_effect = BillingDependencyError("dynamodb_down")
     refused = RetryableBillingError("stripe_price_unmapped")
-    with pytest.raises(RetryableBillingError) as raised, pending_checkout(
-        catalog, "ba_01", KEY, NOW,
+    with (
+        pytest.raises(RetryableBillingError) as raised,
+        pending_checkout(
+            catalog,
+            "ba_01",
+            KEY,
+            NOW,
+        ),
     ):
         raise refused
     assert raised.value is refused

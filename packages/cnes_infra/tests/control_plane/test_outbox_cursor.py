@@ -31,9 +31,13 @@ def harness(monkeypatch: pytest.MonkeyPatch) -> Iterator[OutboxHarness]:
 
 def _billing(harness: OutboxHarness, index: int) -> None:
     audit = BillingAuditEvent(
-        event_id=f"billing:{index:03}", event_type="entitlement.changed",
-        aggregate_id="ba_01", actor_id="stripe", reason_code="webhook_projection",
-        occurred_at=_NOW + timedelta(seconds=index), attributes={"entitlement_version": 1},
+        event_id=f"billing:{index:03}",
+        event_type="entitlement.changed",
+        aggregate_id="ba_01",
+        actor_id="stripe",
+        reason_code="webhook_projection",
+        occurred_at=_NOW + timedelta(seconds=index),
+        attributes={"entitlement_version": 1},
     )
     DynamoBillingAudit(harness.client, "cnesdata-control-plane").append(audit)
 
@@ -64,17 +68,21 @@ def test_billing_valido_e_entregue_pelo_sink_real(harness: OutboxHarness) -> Non
     assert result == DispatchResult(1, 0)
     [record] = harness.sink_records()
     assert (record.tenant_id, record.event_id, record.event_type) == (
-        "_billing", "billing:000", "entitlement.changed"
+        "_billing",
+        "billing:000",
+        "entitlement.changed",
     )
     assert record.payload == {
-        "actor_id": "stripe", "reason_code": "webhook_projection",
+        "actor_id": "stripe",
+        "reason_code": "webhook_projection",
         "attributes": {"entitlement_version": 1},
     }
 
 
 @pytest.mark.parametrize("separator", ["#", "/", "\\"])
 def test_cem_ids_invalidos_no_sink_s3_nao_impedem_segunda_pagina(
-    harness: OutboxHarness, separator: str,
+    harness: OutboxHarness,
+    separator: str,
 ) -> None:
     for index in range(100):
         harness.put(evento(f"poison{separator}{index:03}", index))
@@ -114,7 +122,9 @@ def test_cursor_da_volta_repete_poison_e_entrega_novo_evento_atras(
         dispatch_once(harness.adapter, sink, _NOW, 1)
     assert harness.stored("poison").delivered_at == _NOW
     assert sorted(record.event_id for record in harness.sink_records()) == [
-        "good", "new-behind", "poison"
+        "good",
+        "new-behind",
+        "poison",
     ]
 
 
@@ -136,7 +146,8 @@ def test_reinicio_retoma_proxima_pagina_duravel(harness: OutboxHarness) -> None:
 
 @pytest.mark.parametrize("established", [False, True])
 def test_avanco_concorrente_do_cursor_tem_um_vencedor(
-    harness: OutboxHarness, established: bool,
+    harness: OutboxHarness,
+    established: bool,
 ) -> None:
     harness.put(evento("first"))
     harness.put(evento("second", 1))
@@ -191,7 +202,8 @@ def test_token_antigo_perde_cas_apos_volta_sem_aba(harness: OutboxHarness) -> No
 
 @pytest.mark.parametrize("delta", [0, 2, -1])
 def test_cas_rejeita_transicao_de_versao_invalida_sem_mudar_posicao(
-    harness: OutboxHarness, delta: int,
+    harness: OutboxHarness,
+    delta: int,
 ) -> None:
     harness.put(evento("first"))
     harness.put(evento("second", 1))
@@ -219,7 +231,8 @@ def test_pagina_vazia_avanca_token_e_rejeita_replay_antigo(harness: OutboxHarnes
 
 @pytest.mark.parametrize("mutation", ["delivered", "missing", "position", "identity"])
 def test_revalida_segundo_candidato_imediatamente_antes_do_append(
-    harness: OutboxHarness, mutation: str,
+    harness: OutboxHarness,
+    mutation: str,
 ) -> None:
     first, second = evento("first"), evento("second", 1)
     harness.put(first)
@@ -257,7 +270,8 @@ class _ProcessCrash(BaseException):
 
 
 def test_crash_apos_append_reinicia_com_replay_canonico_idempotente(
-    harness: OutboxHarness, monkeypatch: pytest.MonkeyPatch,
+    harness: OutboxHarness,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     original = evento("first")
     harness.put(original)
@@ -276,7 +290,8 @@ def test_crash_apos_append_reinicia_com_replay_canonico_idempotente(
 
 
 def test_falha_no_marcador_avanca_pagina_e_repete_append_apos_volta(
-    harness: OutboxHarness, monkeypatch: pytest.MonkeyPatch,
+    harness: OutboxHarness,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     harness.put(evento("first"))
     harness.put(evento("second", 1))

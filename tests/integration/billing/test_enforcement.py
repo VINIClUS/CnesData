@@ -132,7 +132,8 @@ def test_revogacao_entre_claim_e_commit_rejeita_unidade_e_bloqueia_publicacao(
     assert result.fenced_run_ids == (RUN_ID,)
     assert billing_state(stripe).fencing_token == before + 1
     assert stripe.plane.get_run(TENANT, RUN_ID).state in {
-        RunState.CANCEL_REQUESTED, RunState.CANCELED,
+        RunState.CANCEL_REQUESTED,
+        RunState.CANCELED,
     }
     with pytest.raises(RACE_ERRORS):
         stripe.plane.commit_run_unit(commit_command(dispatch, unit), commit_event())

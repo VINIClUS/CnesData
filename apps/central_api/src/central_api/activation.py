@@ -1,4 +1,5 @@
 """Principal de `/api/v1/activate/confirm`: OIDC com membership no tenant."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING

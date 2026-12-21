@@ -1,4 +1,5 @@
 """Teste do parse_gremlins."""
+
 from scripts.parse_gremlins import summarize
 
 

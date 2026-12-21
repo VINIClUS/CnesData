@@ -295,7 +295,8 @@ def open_fence(environment: str) -> PromotionFence:
 
 
 def decide_acquisition(
-    state: EnvironmentGateState, command: AcquireUnitPermit,
+    state: EnvironmentGateState,
+    command: AcquireUnitPermit,
 ) -> AcquisitionStatus:
     """Decide o acquire; o lease vencido nunca autoriza takeover do permit.
 
@@ -322,15 +323,20 @@ def issue_permit(command: AcquireUnitPermit, token: int) -> UnitPermit:
     """
     holder = command.holder
     permit = UnitPermit(
-        environment=command.environment, token=token,
+        environment=command.environment,
+        token=token,
         holder=PermitHolder(holder.tenant_id, holder.run_id, holder.dispatch_id),
-        execution_ref=None, acquired_at=command.now, lease_until=command.lease_until,
+        execution_ref=None,
+        acquired_at=command.now,
+        lease_until=command.lease_until,
         canary_promotion_id=command.canary_promotion_id,
     )
     if holder.generation is None or holder.request_sha256 is None:
         return permit
     return replace(
-        permit, generation=holder.generation, request_sha256=holder.request_sha256,
+        permit,
+        generation=holder.generation,
+        request_sha256=holder.request_sha256,
         start_state=DispatchState.RESERVED.value,
     )
 
@@ -416,7 +422,11 @@ def close_fence(fence: PromotionFence, command: ClosePromotionFence) -> Promotio
     if fence.state is FenceState.CLOSED:
         return None
     return PromotionFence(
-        fence.environment, FenceState.CLOSED, command.promotion_id, fence.version + 1, command.now,
+        fence.environment,
+        FenceState.CLOSED,
+        command.promotion_id,
+        fence.version + 1,
+        command.now,
     )
 
 
@@ -432,5 +442,9 @@ def reopen_fence(fence: PromotionFence, command: ReopenPromotionFence) -> Promot
     if fence.state is FenceState.OPEN:
         return fence
     return PromotionFence(
-        fence.environment, FenceState.OPEN, command.promotion_id, fence.version + 1, command.now,
+        fence.environment,
+        FenceState.OPEN,
+        command.promotion_id,
+        fence.version + 1,
+        command.now,
     )

@@ -1,4 +1,5 @@
 """TDD do UnitWorker: claim -> process -> validate -> commit fenced."""
+
 from __future__ import annotations
 
 import hashlib
@@ -86,13 +87,17 @@ class _FakeObjectStore:
 
 def _run() -> Run:
     return Run(
-        tenant_id=_TENANT, run_id=_RUN_ID, competencia="2026-01", dataset_name="gold",
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        competencia="2026-01",
+        dataset_name="gold",
         state=RunState.PROCESSING,
         dependencies=(
             RunDependency(source_type="CNES", file_subtype="ST", required=True),
             RunDependency(source_type="CNES", file_subtype="OPT", required=False),
         ),
-        missing_sources=(), created_at=_NOW,
+        missing_sources=(),
+        created_at=_NOW,
     )
 
 
@@ -103,30 +108,57 @@ def _input_ref(name: str) -> ManifestRef:
 
 def _unit(unit_id: str = "unit-a", file_subtype: str = "ST") -> RunUnit:
     return RunUnit(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id=unit_id, stage=RunStage.NORMALIZE,
-        source_type="CNES", file_subtype=file_subtype, partition="all",
-        depends_on_unit_ids=(), input_manifests=(_input_ref(f"input-{unit_id}"),),
-        state=RunUnitState.PENDING, attempt=0, fencing_token=0, lease_owner=None,
-        lease_until=None, dispatch_id=None, output_manifests=(), error_code=None,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id=unit_id,
+        stage=RunStage.NORMALIZE,
+        source_type="CNES",
+        file_subtype=file_subtype,
+        partition="all",
+        depends_on_unit_ids=(),
+        input_manifests=(_input_ref(f"input-{unit_id}"),),
+        state=RunUnitState.PENDING,
+        attempt=0,
+        fencing_token=0,
+        lease_owner=None,
+        lease_until=None,
+        dispatch_id=None,
+        output_manifests=(),
+        error_code=None,
     )
 
 
 def _put_units(adapter: DynamoDBControlPlane, units: tuple[RunUnit, ...]) -> None:
-    adapter.put_run_units(PutRunUnits(
-        tenant_id=_TENANT, run_id=_RUN_ID, expected_run_state=RunState.PROCESSING, units=units,
-    ))
+    adapter.put_run_units(
+        PutRunUnits(
+            tenant_id=_TENANT,
+            run_id=_RUN_ID,
+            expected_run_state=RunState.PROCESSING,
+            units=units,
+        )
+    )
 
 
 def _reserve(adapter, clock: _MutableClock, wave: str, unit_ids: tuple[str, ...]):
-    return adapter.reserve_run_dispatch(ReserveRunDispatch(
-        tenant_id=_TENANT, run_id=_RUN_ID, wave_id=wave, unit_ids=unit_ids,
-        now=clock.now(), lease_seconds=30,
-    ))
+    return adapter.reserve_run_dispatch(
+        ReserveRunDispatch(
+            tenant_id=_TENANT,
+            run_id=_RUN_ID,
+            wave_id=wave,
+            unit_ids=unit_ids,
+            now=clock.now(),
+            lease_seconds=30,
+        )
+    )
 
 
 def _prepare(
-    adapter, clock: _MutableClock, *,
-    unit_id: str = "unit-a", file_subtype: str = "ST", wave: str = _WAVE_A,
+    adapter,
+    clock: _MutableClock,
+    *,
+    unit_id: str = "unit-a",
+    file_subtype: str = "ST",
+    wave: str = _WAVE_A,
 ):
     adapter.put_run(_run())
     _put_units(adapter, (_unit(unit_id, file_subtype),))
@@ -134,11 +166,19 @@ def _prepare(
 
 
 def _claim_command(
-    dispatch_id: str, clock: _MutableClock, owner: str = "worker-a", unit_id: str = "unit-a",
+    dispatch_id: str,
+    clock: _MutableClock,
+    owner: str = "worker-a",
+    unit_id: str = "unit-a",
 ) -> ClaimRunUnit:
     return ClaimRunUnit(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id=unit_id, dispatch_id=dispatch_id,
-        owner=owner, now=clock.now(), lease_seconds=30,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id=unit_id,
+        dispatch_id=dispatch_id,
+        owner=owner,
+        now=clock.now(),
+        lease_seconds=30,
     )
 
 
@@ -151,11 +191,20 @@ def _make_manifest(unit: RunUnit, store, suffix: str = "a") -> OutputManifest:
     )
     store.put(object_key, BytesIO(body), digest)
     return OutputManifest(
-        manifest_version=1, manifest_id=f"manifest-{suffix}", tenant_id=unit.tenant_id,
-        layer="normalized", source_type=SourceType.CNES_LOCAL, competencia="2026-01",
-        run_id=unit.run_id, unit_id=unit.unit_id, attempt=unit.attempt,
-        schema_version="etl-v1", object_key=object_key, object_sha256=digest,
-        row_count=1, created_at=_NOW,
+        manifest_version=1,
+        manifest_id=f"manifest-{suffix}",
+        tenant_id=unit.tenant_id,
+        layer="normalized",
+        source_type=SourceType.CNES_LOCAL,
+        competencia="2026-01",
+        run_id=unit.run_id,
+        unit_id=unit.unit_id,
+        attempt=unit.attempt,
+        schema_version="etl-v1",
+        object_key=object_key,
+        object_sha256=digest,
+        row_count=1,
+        created_at=_NOW,
     )
 
 
@@ -173,7 +222,10 @@ def _returns_empty(unit: RunUnit, store) -> tuple[OutputManifest, ...]:
 
 def _dependencies(adapter, store, processor, clock: _MutableClock) -> UnitWorkerDependencies:
     return UnitWorkerDependencies(
-        control_plane=adapter, store=store, processor=processor, clock=clock.now,
+        control_plane=adapter,
+        store=store,
+        processor=processor,
+        clock=clock.now,
     )
 
 
@@ -197,16 +249,29 @@ def test_handler_converte_ids_em_claim_exato():
     worker = Mock()
     handler = RunUnitCommandHandler(worker)
     message = RunUnitMessage(
-        tenant_id=_TENANT, run_id=_RUN_ID, wave_id=_WAVE_A, dispatch_id=_WAVE_B,
-        unit_id="unit-a", owner="worker-a", now=_NOW, lease_seconds=30,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        wave_id=_WAVE_A,
+        dispatch_id=_WAVE_B,
+        unit_id="unit-a",
+        owner="worker-a",
+        now=_NOW,
+        lease_seconds=30,
     )
 
     handler.handle(message)
 
-    worker.execute.assert_called_once_with(ClaimRunUnit(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id="unit-a", dispatch_id=_WAVE_B,
-        owner="worker-a", now=_NOW, lease_seconds=30,
-    ))
+    worker.execute.assert_called_once_with(
+        ClaimRunUnit(
+            tenant_id=_TENANT,
+            run_id=_RUN_ID,
+            unit_id="unit-a",
+            dispatch_id=_WAVE_B,
+            owner="worker-a",
+            now=_NOW,
+            lease_seconds=30,
+        )
+    )
 
 
 def _supersede_then_succeed(adapter, clock: _MutableClock):
@@ -215,6 +280,7 @@ def _supersede_then_succeed(adapter, clock: _MutableClock):
         new_dispatch = _reserve(adapter, clock, _WAVE_B, ("unit-a",))
         adapter.claim_run_unit(_claim_command(new_dispatch.dispatch_id, clock, owner="worker-b"))
         return (_make_manifest(unit, attempt_store),)
+
     return _processor
 
 
@@ -269,7 +335,8 @@ def test_attempt_object_store_permite_leitura_apos_with_inputs(store):
     body = b"raw-input"
     store.objects["raw/some/input.parquet"] = body
     wrapped = AttemptObjectStore(
-        delegate=store, prefix=unit_attempt_prefix(unit),
+        delegate=store,
+        prefix=unit_attempt_prefix(unit),
     ).with_inputs({"raw/some/input.parquet": "raw/some/input.parquet"})
 
     with wrapped.open("raw/some/input.parquet") as handle:
@@ -467,7 +534,8 @@ def test_attempt_object_store_stat_usa_input_quando_sem_output_da_tentativa(stor
     body = b"raw-input"
     store.objects["raw/some/input.parquet"] = body
     wrapped = AttemptObjectStore(
-        delegate=store, prefix=unit_attempt_prefix(unit),
+        delegate=store,
+        prefix=unit_attempt_prefix(unit),
     ).with_inputs({"logical-input": "raw/some/input.parquet"})
 
     stat = wrapped.stat("logical-input")

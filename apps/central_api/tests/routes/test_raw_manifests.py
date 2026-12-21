@@ -172,22 +172,26 @@ class ControlPlane:
         return self.records.get(query.manifest_id)
 
     def fail_job(self, command, _event):
-        return self.job.model_copy(update={
-            "state": JobState.FAILED_FINAL,
-            "lease_owner": None,
-            "lease_until": None,
-            "error_code": command.error_code,
-            "rejected_manifest_sha256": command.rejected_manifest_sha256,
-        })
+        return self.job.model_copy(
+            update={
+                "state": JobState.FAILED_FINAL,
+                "lease_owner": None,
+                "lease_until": None,
+                "error_code": command.error_code,
+                "rejected_manifest_sha256": command.rejected_manifest_sha256,
+            }
+        )
 
     def complete_job(self, command, _event):
-        return self.job.model_copy(update={
-            "state": JobState.SUCCEEDED,
-            "lease_owner": None,
-            "lease_until": None,
-            "result_manifest_id": command.manifest.manifest_id,
-            "result_manifest_key": command.manifest.manifest_key,
-        })
+        return self.job.model_copy(
+            update={
+                "state": JobState.SUCCEEDED,
+                "lease_owner": None,
+                "lease_until": None,
+                "result_manifest_id": command.manifest.manifest_id,
+                "result_manifest_key": command.manifest.manifest_key,
+            }
+        )
 
 
 def canonical(raw: RawManifest) -> bytes:
@@ -222,10 +226,12 @@ def test_schema_normaliza_objeto_json_preservando_contrato_estrito() -> None:
 
 
 def test_manifesto_rejeita_tenant_do_corpo_divergente() -> None:
-    raw = raw_manifest().model_copy(update={
-        "tenant_id": "other",
-        "object_key": "raw/other/CNES_LOCAL/2026-07/current/data.parquet",
-    })
+    raw = raw_manifest().model_copy(
+        update={
+            "tenant_id": "other",
+            "object_key": "raw/other/CNES_LOCAL/2026-07/current/data.parquet",
+        }
+    )
     control = ControlPlane(job())
     store = ObjectStore(raw)
 
@@ -281,7 +287,8 @@ def delta_from(previous: RawManifest, sequence: int, **updates: Any) -> RawManif
 
 def configure_resync(reason: ResyncReason):
     base = raw_manifest(
-        manifest_id="manifest-base", snapshot_id="base",
+        manifest_id="manifest-base",
+        snapshot_id="base",
         object_key="raw/354130/CNES_LOCAL/2026-07/base/data.parquet",
     )
     history = [base]
@@ -289,8 +296,12 @@ def configure_resync(reason: ResyncReason):
     control = ControlPlane(job(SnapshotMode.DELTA))
     if reason is ResyncReason.AGENT_RESYNC_REQUIRED:
         control.marker = RawResyncState(
-            tenant_id=TenantId("354130"), agent_id="agent-1", source_type="CNES_LOCAL",
-            file_subtype="CNES_VINCULO", competencia="2026-07", required_since=NOW,
+            tenant_id=TenantId("354130"),
+            agent_id="agent-1",
+            source_type="CNES_LOCAL",
+            file_subtype="CNES_VINCULO",
+            competencia="2026-07",
+            required_since=NOW,
         )
         return current, control, tuple(history)
     if reason is ResyncReason.BASE_UNKNOWN:
@@ -319,13 +330,15 @@ def configure_resync(reason: ResyncReason):
     control.records = {item.manifest_id: record(item) for item in history}
     control.chain = refs
     head = history[-1]
-    control.latest = job().model_copy(update={
-        "state": JobState.SUCCEEDED,
-        "lease_owner": None,
-        "lease_until": None,
-        "result_manifest_id": head.manifest_id,
-        "result_manifest_key": record(head).manifest_key,
-    })
+    control.latest = job().model_copy(
+        update={
+            "state": JobState.SUCCEEDED,
+            "lease_owner": None,
+            "lease_until": None,
+            "result_manifest_id": head.manifest_id,
+            "result_manifest_key": record(head).manifest_key,
+        }
+    )
     return current, control, tuple(history)
 
 

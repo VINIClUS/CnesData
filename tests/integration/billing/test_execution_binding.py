@@ -75,22 +75,37 @@ def reserve_canonical(stack: Stack) -> RunDispatch:
     run = stack.plane.get_run(TENANT, RUN_ID)
     units = stack.plane.list_run_units(TENANT, RUN_ID)
     plan = RunPlan(
-        run=run, units=units, missing_required=(), missing_optional=(), deployment_limit=2,
+        run=run,
+        units=units,
+        missing_required=(),
+        missing_optional=(),
+        deployment_limit=2,
     )
     ready = ready_units(plan, stack.clock.now())
-    return stack.plane.reserve_run_dispatch(ReserveRunDispatch(
-        tenant_id=TENANT, run_id=RUN_ID, wave_id=logical_wave_id(ready),
-        unit_ids=tuple(sorted(unit.unit_id for unit in ready)), now=stack.clock.now(),
-        lease_seconds=LEASE_SECONDS,
-    ))
+    return stack.plane.reserve_run_dispatch(
+        ReserveRunDispatch(
+            tenant_id=TENANT,
+            run_id=RUN_ID,
+            wave_id=logical_wave_id(ready),
+            unit_ids=tuple(sorted(unit.unit_id for unit in ready)),
+            now=stack.clock.now(),
+            lease_seconds=LEASE_SECONDS,
+        )
+    )
 
 
 def reserve_and_bind_canonical(stack: Stack) -> RunDispatch:
     dispatch = reserve_canonical(stack)
-    return stack.plane.bind_run_dispatch(BindRunDispatch(
-        tenant_id=TENANT, run_id=RUN_ID, dispatch_id=dispatch.dispatch_id,
-        execution_ref="exec-manual", now=stack.clock.now(), lease_seconds=LEASE_SECONDS,
-    ))
+    return stack.plane.bind_run_dispatch(
+        BindRunDispatch(
+            tenant_id=TENANT,
+            run_id=RUN_ID,
+            dispatch_id=dispatch.dispatch_id,
+            execution_ref="exec-manual",
+            now=stack.clock.now(),
+            lease_seconds=LEASE_SECONDS,
+        )
+    )
 
 
 def cancel_companion_before_start(stack: Stack) -> None:
@@ -159,7 +174,9 @@ def test_unit_worker_perde_lease_apos_retries_com_dispatch_ainda_nao_iniciado(
         create_processing_run(stack)
         dispatch = reserve_canonical(stack)
         dependencies = UnitWorkerDependencies(
-            control_plane=stack.plane, store=stack.store, processor=_processor,
+            control_plane=stack.plane,
+            store=stack.store,
+            processor=_processor,
             clock=stack.clock.now,
         )
 
@@ -180,9 +197,13 @@ def test_falha_no_bind_cancela_execucao_e_finaliza_dispatch(
 
     assert error.value.code == "run_execution_canceled"
     (started,) = stack.executor.started
-    assert stack.executor.canceled == [CancelRunExecution(
-        tenant_id=TENANT, run_id=RUN_ID, execution_ref=f"exec-{started.dispatch_id}",
-    )]
+    assert stack.executor.canceled == [
+        CancelRunExecution(
+            tenant_id=TENANT,
+            run_id=RUN_ID,
+            execution_ref=f"exec-{started.dispatch_id}",
+        )
+    ]
     assert active_dispatch(stack) is None
     assert (
         f"run_execution_bind_failed tenant_id={TENANT} run_id={RUN_ID} "

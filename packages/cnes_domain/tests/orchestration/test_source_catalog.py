@@ -1,4 +1,5 @@
 """TDD do SourceCatalog: catalogo imutavel de pipelines congelado por CND-060."""
+
 from __future__ import annotations
 
 import re
@@ -48,8 +49,10 @@ def _definition(
     deps = dependencies
     if deps is None:
         deps = (_dependency("SIHD", "SIH", required=True),)
-    lay = layout if layout is not None else _layout(
-        (SubtypeLayout("SIHD", "SIH", ("sihd.parquet",)),)
+    lay = (
+        layout
+        if layout is not None
+        else _layout((SubtypeLayout("SIHD", "SIH", ("sihd.parquet",)),))
     )
     return PipelineDefinition(
         pipeline_id=pipeline_id, source_types=source_types, dependencies=deps, layout=lay
@@ -105,12 +108,18 @@ def test_rejeita_pipeline_id_duplicado() -> None:
 
 
 def test_rejeita_source_type_pertencente_a_duas_definicoes() -> None:
-    first = _definition(pipeline_id="sihd", source_types=("SHARED",),
-                         dependencies=(_dependency("SHARED", "SUB", required=True),),
-                         layout=_layout((SubtypeLayout("SHARED", "SUB", ("a.parquet",)),)))
-    second = _definition(pipeline_id="bpa", source_types=("SHARED",),
-                          dependencies=(_dependency("SHARED", "SUB", required=True),),
-                          layout=_layout((SubtypeLayout("SHARED", "SUB", ("b.parquet",)),)))
+    first = _definition(
+        pipeline_id="sihd",
+        source_types=("SHARED",),
+        dependencies=(_dependency("SHARED", "SUB", required=True),),
+        layout=_layout((SubtypeLayout("SHARED", "SUB", ("a.parquet",)),)),
+    )
+    second = _definition(
+        pipeline_id="bpa",
+        source_types=("SHARED",),
+        dependencies=(_dependency("SHARED", "SUB", required=True),),
+        layout=_layout((SubtypeLayout("SHARED", "SUB", ("b.parquet",)),)),
+    )
     with pytest.raises(CatalogConflict, match="source_ownership_conflict:SHARED"):
         SourceCatalog((first, second))
 
@@ -151,10 +160,12 @@ def test_aceita_dependency_opcional_sem_layout() -> None:
 def test_rejeita_subtype_layout_duplicado() -> None:
     definition = _definition(
         dependencies=(_dependency("SIHD", "SIH", required=True),),
-        layout=_layout((
-            SubtypeLayout("SIHD", "SIH", ("a.parquet",)),
-            SubtypeLayout("SIHD", "SIH", ("b.parquet",)),
-        )),
+        layout=_layout(
+            (
+                SubtypeLayout("SIHD", "SIH", ("a.parquet",)),
+                SubtypeLayout("SIHD", "SIH", ("b.parquet",)),
+            )
+        ),
     )
     with pytest.raises(CatalogConflict, match="duplicate_subtype_layout:SIHD/SIH"):
         SourceCatalog((definition,))
@@ -162,9 +173,7 @@ def test_rejeita_subtype_layout_duplicado() -> None:
 
 @pytest.mark.parametrize("filename", ["", "has/slash.parquet", "../escape.parquet", ".hidden"])
 def test_rejeita_normalized_filename_inseguro(filename: str) -> None:
-    definition = _definition(
-        layout=_layout((SubtypeLayout("SIHD", "SIH", (filename,)),))
-    )
+    definition = _definition(layout=_layout((SubtypeLayout("SIHD", "SIH", (filename,)),)))
     with pytest.raises(CatalogConflict, match="unsafe_filename"):
         SourceCatalog((definition,))
 
@@ -172,57 +181,69 @@ def test_rejeita_normalized_filename_inseguro(filename: str) -> None:
 @pytest.mark.parametrize("field", ["reconciliation_filename", "divergence_filename"])
 def test_rejeita_nome_de_reconciliacao_inseguro(field: str) -> None:
     overrides: dict[str, Any] = {field: "bad/name.parquet"}
-    definition = _definition(layout=_layout(
-        (SubtypeLayout("SIHD", "SIH", ("sihd.parquet",)),), **overrides
-    ))
+    definition = _definition(
+        layout=_layout((SubtypeLayout("SIHD", "SIH", ("sihd.parquet",)),), **overrides)
+    )
     with pytest.raises(CatalogConflict, match="unsafe_filename"):
         SourceCatalog((definition,))
 
 
 def test_rejeita_serving_document_inseguro() -> None:
-    definition = _definition(layout=_layout(
-        (SubtypeLayout("SIHD", "SIH", ("sihd.parquet",)),), serving_documents=("bad name",)
-    ))
+    definition = _definition(
+        layout=_layout(
+            (SubtypeLayout("SIHD", "SIH", ("sihd.parquet",)),), serving_documents=("bad name",)
+        )
+    )
     with pytest.raises(CatalogConflict, match="unsafe_filename"):
         SourceCatalog((definition,))
 
 
 def test_rejeita_reconciliation_e_divergence_com_mesmo_nome() -> None:
-    definition = _definition(layout=_layout(
-        (SubtypeLayout("SIHD", "SIH", ("sihd.parquet",)),),
-        reconciliation_filename="same.parquet",
-        divergence_filename="same.parquet",
-    ))
+    definition = _definition(
+        layout=_layout(
+            (SubtypeLayout("SIHD", "SIH", ("sihd.parquet",)),),
+            reconciliation_filename="same.parquet",
+            divergence_filename="same.parquet",
+        )
+    )
     with pytest.raises(CatalogConflict, match=re.escape("duplicate_layout_name:same.parquet")):
         SourceCatalog((definition,))
 
 
 def test_rejeita_serving_documents_duplicados() -> None:
-    definition = _definition(layout=_layout(
-        (SubtypeLayout("SIHD", "SIH", ("sihd.parquet",)),),
-        serving_documents=("overview", "overview"),
-    ))
+    definition = _definition(
+        layout=_layout(
+            (SubtypeLayout("SIHD", "SIH", ("sihd.parquet",)),),
+            serving_documents=("overview", "overview"),
+        )
+    )
     with pytest.raises(CatalogConflict, match="duplicate_layout_name:overview"):
         SourceCatalog((definition,))
 
 
 def test_rejeita_colisao_global_de_normalized_filename() -> None:
     first = PipelineDefinition(
-        pipeline_id="sihd", source_types=("SIHD",),
+        pipeline_id="sihd",
+        source_types=("SIHD",),
         dependencies=(RunDependency(source_type="SIHD", file_subtype="SIH", required=True),),
         layout=PipelineLayout(
             normalized=(SubtypeLayout("SIHD", "SIH", ("shared.parquet",)),),
             reconciliation_filename="sihd.parquet",
             divergence_filename="sihd_divergences.parquet",
-            serving_documents=("sihd-overview",)))
+            serving_documents=("sihd-overview",),
+        ),
+    )
     second = PipelineDefinition(
-        pipeline_id="bpa", source_types=("BPA_MAG",),
+        pipeline_id="bpa",
+        source_types=("BPA_MAG",),
         dependencies=(RunDependency(source_type="BPA_MAG", file_subtype="BPA_C", required=True),),
         layout=PipelineLayout(
             normalized=(SubtypeLayout("BPA_MAG", "BPA_C", ("shared.parquet",)),),
             reconciliation_filename="bpa.parquet",
             divergence_filename="bpa_divergences.parquet",
-            serving_documents=("bpa-overview",)))
+            serving_documents=("bpa-overview",),
+        ),
+    )
     with pytest.raises(
         CatalogConflict, match=re.escape("normalized_filename_collision:shared.parquet")
     ):
@@ -235,10 +256,12 @@ def test_rejeita_colisao_de_normalized_filename_na_mesma_definicao() -> None:
             _dependency("SIHD", "SIH", required=True),
             _dependency("SIHD", "OPT", required=True),
         ),
-        layout=_layout((
-            SubtypeLayout("SIHD", "SIH", ("shared.parquet",)),
-            SubtypeLayout("SIHD", "OPT", ("shared.parquet",)),
-        )),
+        layout=_layout(
+            (
+                SubtypeLayout("SIHD", "SIH", ("shared.parquet",)),
+                SubtypeLayout("SIHD", "OPT", ("shared.parquet",)),
+            )
+        ),
     )
     with pytest.raises(
         CatalogConflict, match=re.escape("normalized_filename_collision:shared.parquet")

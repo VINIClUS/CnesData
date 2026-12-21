@@ -34,8 +34,11 @@ ASL_FIXTURES = REPO_ROOT / "packages/cnes_infra/tests/fixtures/step_functions"
 MODULE_SOURCE = "../../modules/network"
 PUBLIC_SUBNETS = {"use2-az1": "10.42.0.0/26"}
 OVERLAPPING_SUBNETS = {"use2-az1": "10.42.0.0/26", "use2-az2": "10.42.0.32/27"}
-NETWORK = {"name_prefix": "cnesdata-prod", "vpc_cidr": "10.42.0.0/24",
-           "public_subnets": PUBLIC_SUBNETS}
+NETWORK = {
+    "name_prefix": "cnesdata-prod",
+    "vpc_cidr": "10.42.0.0/24",
+    "public_subnets": PUBLIC_SUBNETS,
+}
 ROOT_INPUTS = {
     "name_prefix": {"references": ["local.name_prefix"]},
     **{name: {"constant_value": value} for name, value in NETWORK.items() if name != "name_prefix"},
@@ -84,17 +87,31 @@ SECURITY_GROUPS = ("aws_security_group", "aws_default_security_group")
 FORBIDDEN_PREFIXES = (
     ("aws_nat_gateway", "nat_gateway"),
     ("aws_egress_only_internet_gateway", "egress_only_internet_gateway"),
-    ("aws_lb_listener", "listener"), ("aws_alb_listener", "listener"),
-    ("aws_lb_target_group", "target_group"), ("aws_alb_target_group", "target_group"),
-    ("aws_lb", "load_balancer"), ("aws_alb", "load_balancer"), ("aws_elb", "load_balancer"),
-    ("aws_lightsail_lb", "load_balancer"), ("aws_ecs_express_gateway_service", "ecs_service"),
-    ("aws_ecs_service", "ecs_service"), ("aws_service_discovery_", "service_discovery"),
-    ("aws_vpclattice_", "vpc_lattice"), ("aws_globalaccelerator_", "global_accelerator"),
+    ("aws_lb_listener", "listener"),
+    ("aws_alb_listener", "listener"),
+    ("aws_lb_target_group", "target_group"),
+    ("aws_alb_target_group", "target_group"),
+    ("aws_lb", "load_balancer"),
+    ("aws_alb", "load_balancer"),
+    ("aws_elb", "load_balancer"),
+    ("aws_lightsail_lb", "load_balancer"),
+    ("aws_ecs_express_gateway_service", "ecs_service"),
+    ("aws_ecs_service", "ecs_service"),
+    ("aws_service_discovery_", "service_discovery"),
+    ("aws_vpclattice_", "vpc_lattice"),
+    ("aws_globalaccelerator_", "global_accelerator"),
     ("aws_vpc_security_group_ingress_rule", "ingress"),
 )
 NAT_LB_LISTENER = (
-    "nat_gateway", "egress_only_internet_gateway", "load_balancer", "target_group", "listener",
-    "ecs_service", "service_discovery", "vpc_lattice", "global_accelerator",
+    "nat_gateway",
+    "egress_only_internet_gateway",
+    "load_balancer",
+    "target_group",
+    "listener",
+    "ecs_service",
+    "service_discovery",
+    "vpc_lattice",
+    "global_accelerator",
 )
 LB_ARN = "arn:aws:elasticloadbalancing:us-east-2:123456789012"
 ROLE_ARN = "arn:aws:iam::123456789012:role/proibido"
@@ -108,20 +125,32 @@ SYNTHETIC = {
     "aws_egress_only_internet_gateway": ("egress_only_internet_gateway", [VPC]),
     "aws_lb": ("load_balancer", ["subnets = module.network.public_subnet_ids"]),
     "aws_lb_target_group": ("target_group", []),
-    "aws_lb_listener": ("listener", [
-        f'load_balancer_arn = "{LB_ARN}:loadbalancer/app/proibido/1"',
-        'default_action {\n    type = "forward"\n'
-        f'    target_group_arn = "{LB_ARN}:targetgroup/proibido/1"\n  }}',
-    ]),
+    "aws_lb_listener": (
+        "listener",
+        [
+            f'load_balancer_arn = "{LB_ARN}:loadbalancer/app/proibido/1"',
+            'default_action {\n    type = "forward"\n'
+            f'    target_group_arn = "{LB_ARN}:targetgroup/proibido/1"\n  }}',
+        ],
+    ),
     "aws_ecs_service": ("ecs_service", ['name = "proibido"']),
-    "aws_ecs_express_gateway_service": ("ecs_service", [
-        f'execution_role_arn = "{ROLE_ARN}"', f'infrastructure_role_arn = "{ROLE_ARN}"',
-        'primary_container {\n    image = "public.ecr.aws/proibido/proibido:1"\n  }',
-    ]),
+    "aws_ecs_express_gateway_service": (
+        "ecs_service",
+        [
+            f'execution_role_arn = "{ROLE_ARN}"',
+            f'infrastructure_role_arn = "{ROLE_ARN}"',
+            'primary_container {\n    image = "public.ecr.aws/proibido/proibido:1"\n  }',
+        ],
+    ),
     "aws_service_discovery_http_namespace": ("service_discovery", ['name = "proibido"']),
-    "aws_vpc_endpoint": ("interface_endpoint", [
-        VPC, 'service_name = "com.amazonaws.us-east-2.ecr.api"', 'vpc_endpoint_type = "Interface"',
-    ]),
+    "aws_vpc_endpoint": (
+        "interface_endpoint",
+        [
+            VPC,
+            'service_name = "com.amazonaws.us-east-2.ecr.api"',
+            'vpc_endpoint_type = "Interface"',
+        ],
+    ),
     "aws_vpc_security_group_ingress_rule": ("ingress", [GROUP, *ANYWHERE]),
     "aws_security_group_rule": ("ingress", [GROUP, 'type = "ingress"', *ALL_PORTS, "self = true"]),
     "aws_security_group": ("ingress", ["ingress {\n    " + "\n    ".join(ALL_PORTS) + "\n  }"]),
@@ -180,7 +209,10 @@ def _suites(shared_outputs: Mapping[str, object], overrides: Sequence[Node] = ()
 def _tofu(tofu: Tofu, root: Path, arguments: Sequence[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(  # noqa: S603
         [tofu[0], f"-chdir={root}", *arguments],
-        check=False, capture_output=True, env=tofu[1], text=True,
+        check=False,
+        capture_output=True,
+        env=tofu[1],
+        text=True,
     )
 
 
@@ -276,9 +308,14 @@ def _egress(resources: Iterable[Resource]) -> Counter[tuple[object, ...]]:
         if inline or (kind == "aws_security_group_rule" and values.get("type") == "egress"):
             rules[("egress_fora_de_aws_vpc_security_group_egress_rule", address)] += 1
         elif kind == "aws_vpc_security_group_egress_rule":
-            target = "prefix_list" if values.get("prefix_list_id") else (
-                values.get("cidr_ipv4") or values.get("cidr_ipv6")
-                or values.get("referenced_security_group_id")
+            target = (
+                "prefix_list"
+                if values.get("prefix_list_id")
+                else (
+                    values.get("cidr_ipv4")
+                    or values.get("cidr_ipv6")
+                    or values.get("referenced_security_group_id")
+                )
             )
             traffic = (values.get("ip_protocol"), values.get("from_port"), values.get("to_port"))
             rules[(values.get("security_group_id"), *traffic, target)] += 1
@@ -298,16 +335,22 @@ def _validate_asl(subnets: Sequence[str], policy: ProductionNetworkPolicy) -> No
     definition = json.loads((ASL_FIXTURES / "production_public_ip.json").read_text("utf-8"))
     processor = definition["States"]["RunUnits"]["ItemProcessor"]["States"]["RunProcessor"]
     processor["Parameters"]["NetworkConfiguration"]["AwsvpcConfiguration"] = {
-        "AssignPublicIp": "ENABLED", "Subnets": list(subnets),
+        "AssignPublicIp": "ENABLED",
+        "Subnets": list(subnets),
         "SecurityGroups": [policy.security_group_id],
     }
     arn = PRODUCTION_VALUES["AWS_STATE_MACHINE_ARN"]
     client = boto3.client(
-        "stepfunctions", region_name="us-east-2", config=Config(signature_version=UNSIGNED),
+        "stepfunctions",
+        region_name="us-east-2",
+        config=Config(signature_version=UNSIGNED),
     )
     described = {
-        "stateMachineArn": arn, "name": "cnesdata-prod", "definition": json.dumps(definition),
-        "roleArn": "arn:aws:iam::000000000000:role/cnes-states", "type": "STANDARD",
+        "stateMachineArn": arn,
+        "name": "cnesdata-prod",
+        "definition": json.dumps(definition),
+        "roleArn": "arn:aws:iam::000000000000:role/cnes-states",
+        "type": "STANDARD",
         "creationDate": datetime(2026, 10, 12, tzinfo=UTC),
     }
     with Stubber(client) as stubber:
@@ -458,8 +501,10 @@ def test_tupla_de_rede_passa_no_validador_de_producao(plan_report: TofuReport) -
         | {"AWS_PUBLIC_SUBNET_IDS": ",".join(subnets), "AWS_SECURITY_GROUP_ID": security_group}
     )
     policy = ProductionNetworkPolicy(
-        settings.processor_container_name, settings.processor_lease_seconds,
-        settings.public_subnet_ids, security_group,
+        settings.processor_container_name,
+        settings.processor_lease_seconds,
+        settings.public_subnet_ids,
+        security_group,
     )
     subnet_values = _of_type(_plan_resources(plan), "aws_subnet")
 

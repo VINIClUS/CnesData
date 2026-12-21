@@ -1,4 +1,5 @@
 """Compara pytest-benchmark output com baseline versionado."""
+
 import argparse
 import json
 import logging
@@ -25,13 +26,19 @@ def _comparar(atual: dict[str, float], baseline: dict[str, float]) -> int:
         if piora > _TOLERANCIA:
             logger.error(
                 "perf_regression name=%s mean=%.6fs baseline=%.6fs piora=%.1f%%",
-                nome, mean_atual, mean_base, piora * 100,
+                nome,
+                mean_atual,
+                mean_base,
+                piora * 100,
             )
             regressoes += 1
         else:
             logger.info(
                 "perf_ok name=%s mean=%.6fs baseline=%.6fs delta=%.1f%%",
-                nome, mean_atual, mean_base, piora * 100,
+                nome,
+                mean_atual,
+                mean_base,
+                piora * 100,
             )
     return regressoes
 
@@ -54,7 +61,8 @@ def main() -> int:
         baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         logger.error(
-            "baseline_invalid_json err=%s regenerar_com=--benchmark-save", e,
+            "baseline_invalid_json err=%s regenerar_com=--benchmark-save",
+            e,
         )
         return 2
 

@@ -78,9 +78,10 @@ def test_complete_aceita_modo_de_manifesto_diferente_do_solicitado(
         _event("job-completed"),
     )
     assert completed.state is JobState.SUCCEEDED
-    assert adapter.query_latest_succeeded_job(
-        LatestSucceededJobQuery(_IDENTITY, "agent-a")
-    ) == completed
+    assert (
+        adapter.query_latest_succeeded_job(LatestSucceededJobQuery(_IDENTITY, "agent-a"))
+        == completed
+    )
 
 
 def test_complete_tenta_tres_vezes_sem_mutar_em_contencao(
@@ -127,7 +128,8 @@ def test_complete_retorna_replay_apos_resposta_transacional_perdida_sem_consulta
     assert adapter.get_job(_TENANT, "job-a") == completed
     assert len(spy.transactions) == 1
     latest_reads = [
-        request for name, request in spy.requests
+        request
+        for name, request in spy.requests
         if name == "get_item" and request["Key"]["sk"]["S"].startswith("LATEST_JOB#")
     ]
     assert len(latest_reads) == 2

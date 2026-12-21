@@ -42,7 +42,9 @@ ACCOUNT = "acct-1"
 
 def identity(agent_id: str = "agent-1", fingerprint: str = FINGERPRINT) -> EdgeIdentity:
     return EdgeIdentity(
-        tenant_id=TenantId("354130"), agent_id=agent_id, certificate_fingerprint=fingerprint,
+        tenant_id=TenantId("354130"),
+        agent_id=agent_id,
+        certificate_fingerprint=fingerprint,
     )
 
 
@@ -119,7 +121,12 @@ class Gate:
         if self.error is not None:
             raise self.error
         return EntitlementDecision(
-            EntitlementAction.REGISTER_AGENT, True, AccessLevel.FULL, "allowed", 7, 3,
+            EntitlementAction.REGISTER_AGENT,
+            True,
+            AccessLevel.FULL,
+            "allowed",
+            7,
+            3,
         )
 
 
@@ -147,8 +154,13 @@ class Capacity:
             self.reserved.append(command)
             number = len(self.reserved)
         return CapacityReservation(
-            f"res-{number}", command.billing_account_id, command.resource_id,
-            CapacityKind.AGENT, ReservationStatus.RESERVED, NOW, NOW + timedelta(minutes=5),
+            f"res-{number}",
+            command.billing_account_id,
+            command.resource_id,
+            CapacityKind.AGENT,
+            ReservationStatus.RESERVED,
+            NOW,
+            NOW + timedelta(minutes=5),
         )
 
     def consume_capacity(self, command):
@@ -202,7 +214,9 @@ def test_agente_novo_reserva_capacidade_cria_e_consome() -> None:
     assert command.idempotency_key == "edge_agent#key0"
     assert command.request_hash == sha256(f"{ACCOUNT}\x1f354130\x1fagent-1".encode()).hexdigest()
     assert (command.kind, command.entitlement_version, command.limit) == (
-        CapacityKind.AGENT, 7, 3,
+        CapacityKind.AGENT,
+        7,
+        3,
     )
     assert rig.capacity.consumed[0].reservation_id == "res-1"
     assert rig.registry.owners == {"agent-1": "res-1"}

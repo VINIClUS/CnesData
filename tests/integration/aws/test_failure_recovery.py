@@ -1,4 +1,5 @@
 """Falhas de fronteira do runtime AWS composto: pointer, outbox, outage e runs degradados."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -112,7 +113,8 @@ def test_falha_audit_apos_cas_reexecuta_outbox_sem_republicar(
     with s3.failing_audit_put_once():
         first = dispatch_once(control_plane, sink, aws_runtime.clock.now())
     assert (pending_events(aws_runtime), audit_keys(aws_runtime)) == (
-        ((_PUBLISHED, "run-new"),), (),
+        ((_PUBLISHED, "run-new"),),
+        (),
     )
 
     second = dispatch_once(control_plane, sink, aws_runtime.clock.now())
@@ -133,7 +135,8 @@ def test_falha_audit_apos_cas_reexecuta_outbox_sem_republicar(
 
 
 def test_dynamodb_indisponivel_falha_fechado(
-    aws_runtime: AwsTestRuntime, dynamodb_outage_runtime: AwsTestRuntime,
+    aws_runtime: AwsTestRuntime,
+    dynamodb_outage_runtime: AwsTestRuntime,
 ) -> None:
     seed_membership(aws_runtime, TENANT, "user-1")
     run = launch_frozen_cnes_run(aws_runtime)
@@ -231,8 +234,10 @@ def test_cas_de_pointer_concorrente_tem_um_unico_vencedor(aws_runtime: AwsTestRu
     [("express", "workflow_must_be_standard"), ("distributed", "map_must_be_inline")],
 )
 def test_state_machine_express_ou_distributed_falha_fechado(
-    aws_resources: EmulatorResources, invalid_state_machines: dict[str, str],
-    kind: str, code: str,
+    aws_resources: EmulatorResources,
+    invalid_state_machines: dict[str, str],
+    kind: str,
+    code: str,
 ) -> None:
     values = runtime_values(aws_resources, {"AWS_STATE_MACHINE_ARN": invalid_state_machines[kind]})
 
@@ -240,16 +245,21 @@ def test_state_machine_express_ou_distributed_falha_fechado(
     policy = AwsExecutionPolicy(BillingSettings.from_mapping(values), noop_execution_started)
     with pytest.raises(IncompatibleStateMachine, match=code):
         build_aws_unit_runtime(
-            AwsUnitSettings.from_mapping(values), cast("Session", new_session(aws_resources)),
-            clock.now, policy,
+            AwsUnitSettings.from_mapping(values),
+            cast("Session", new_session(aws_resources)),
+            clock.now,
+            policy,
         )
     recovery_values = recovery_runtime_values(
-        aws_resources, {"AWS_STATE_MACHINE_ARN": invalid_state_machines[kind]},
+        aws_resources,
+        {"AWS_STATE_MACHINE_ARN": invalid_state_machines[kind]},
     )
     with pytest.raises(IncompatibleStateMachine, match=code):
         build_aws_recovery_runtime(
             AwsRecoverySettings.from_mapping(recovery_values),
-            cast("Session", new_session(aws_resources)), clock.now, policy,
+            cast("Session", new_session(aws_resources)),
+            clock.now,
+            policy,
         )
     with pytest.raises(IncompatibleStateMachine, match=code):
         build_runtime("aws", values, cast("Session", new_session(aws_resources)))

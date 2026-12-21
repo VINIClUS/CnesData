@@ -1,4 +1,5 @@
 """Tests for POST /api/v1/public/leads (unauthenticated lead capture)."""
+
 from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 from uuid import uuid4

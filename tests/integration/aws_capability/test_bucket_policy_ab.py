@@ -201,9 +201,14 @@ def test_cleanup_remove_bucket_que_ainda_tem_a_policy_do_probe(tmp_path: Path) -
     assert operations.index("delete-bucket-policy") < operations.index("delete-bucket")
     policy = next(r for r in lab.aws.requests if r.operation == "delete-bucket-policy")
     delete = next(r for r in lab.aws.requests if r.operation == "delete-bucket")
-    assert dict(policy.payload) == dict(delete.payload) == {
-        "Bucket": NAME, "ExpectedBucketOwner": ACCOUNT,
-    }
+    assert (
+        dict(policy.payload)
+        == dict(delete.payload)
+        == {
+            "Bucket": NAME,
+            "ExpectedBucketOwner": ACCOUNT,
+        }
+    )
     assert cleanup_calls(lab) <= PROFILES["iam-s3"].limits.cleanup_reserve
 
 
@@ -215,7 +220,9 @@ def test_cleanup_remove_bucket_mesmo_com_deny_amplo_que_travaria_o_operador(
         "Version": "2012-10-17",
         "Statement": [
             {
-                "Effect": "Deny", "Action": "s3:DeleteBucket", "Principal": "*",
+                "Effect": "Deny",
+                "Action": "s3:DeleteBucket",
+                "Principal": "*",
                 "Resource": f"arn:aws:s3:::{NAME}",
             }
         ],

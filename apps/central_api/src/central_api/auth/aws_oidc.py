@@ -1,4 +1,5 @@
 """Autorização de tenant no perfil AWS pela membership canônica."""
+
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
@@ -29,7 +30,9 @@ class AuthorizedTenant:
 
 class MembershipAuthorizer:
     def __init__(
-        self, control_plane: "ControlPlanePort", candidates: MembershipCandidateSource,
+        self,
+        control_plane: "ControlPlanePort",
+        candidates: MembershipCandidateSource,
     ) -> None:
         self._control_plane = control_plane
         self._candidates = candidates
@@ -45,7 +48,9 @@ class MembershipAuthorizer:
         if membership is None or not _matches(membership, tenant_id, principal):
             raise TenantAccessDenied("membership_not_active")
         return AuthorizedTenant(
-            tenant_id=membership.tenant_id, user_id=membership.user_id, role=membership.role,
+            tenant_id=membership.tenant_id,
+            user_id=membership.user_id,
+            role=membership.role,
         )
 
     def list_authorized(self, principal: "OidcPrincipal") -> tuple[AuthorizedTenant, ...]:
@@ -55,7 +60,9 @@ class MembershipAuthorizer:
         return tuple(grant for grant in grants if grant is not None)
 
     def _authorized_or_none(
-        self, principal: "OidcPrincipal", candidate: str,
+        self,
+        principal: "OidcPrincipal",
+        candidate: str,
     ) -> AuthorizedTenant | None:
         try:
             return self.authorize(principal, candidate)

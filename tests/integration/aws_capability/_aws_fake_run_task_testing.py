@@ -144,8 +144,10 @@ class RunTaskHandlers:
             for statement in document["Statement"]:  # type: ignore[index]
                 actions = _listed(statement["Action"])
                 targets = _listed(statement["Resource"])
-                if statement["Effect"] == "Allow" and action in actions and any(
-                    fnmatchcase(resource, target) for target in targets
+                if (
+                    statement["Effect"] == "Allow"
+                    and action in actions
+                    and any(fnmatchcase(resource, target) for target in targets)
                 ):
                     return True
         return False

@@ -23,15 +23,14 @@ ACCOUNT = "123456789012"
 PREFIX = "cnesdata-prod"
 TABLE = f"arn:aws:dynamodb:us-east-2:{ACCOUNT}:table/{PREFIX}-control-plane"
 RUNTIME_BASE: Node = {
-    "name_prefix": PREFIX, "account_id": ACCOUNT,
+    "name_prefix": PREFIX,
+    "account_id": ACCOUNT,
     "repository_arn": f"arn:aws:ecr:us-east-2:{ACCOUNT}:repository/{PREFIX}",
     "log_group_arn": f"arn:aws:logs:us-east-2:{ACCOUNT}:log-group:/ecs/{PREFIX}-processor:*",
     "state_machine_arn": f"arn:aws:states:us-east-2:{ACCOUNT}:stateMachine:{PREFIX}",
     "runtime_grants": {
         "table_arn": TABLE,
-        "index_arns": {
-            name: f"{TABLE}/index/{name}" for name in ("gsi1", "gsi3", "gsi4", "gsi6")
-        },
+        "index_arns": {name: f"{TABLE}/index/{name}" for name in ("gsi1", "gsi3", "gsi4", "gsi6")},
         "data_bucket_arn": f"arn:aws:s3:::{PREFIX}-data",
         "audit_bucket_arn": f"arn:aws:s3:::{PREFIX}-audit",
         "api_role_arn": f"arn:aws:iam::{ACCOUNT}:role/{PREFIX}-api",

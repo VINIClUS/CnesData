@@ -38,7 +38,9 @@ from tests.integration.billing._enforcement_stack import DYNAMO_STRIPE
 from tests.integration.billing._execution_stack import Case
 
 DYNAMO_SHADOW = Case(
-    "dynamodb-shadow", stripe=True, enforcement=BillingEnforcementMode.SHADOW,
+    "dynamodb-shadow",
+    stripe=True,
+    enforcement=BillingEnforcementMode.SHADOW,
 )
 REVOKED = replace(default_snapshot(), subscription_status=SubscriptionStatus.ADMIN_REVOKED)
 
@@ -54,9 +56,14 @@ def _agent(client: TestClient, agent_id: str, tenant: TenantId = TENANT) -> int:
 
 
 def _read_serving(stack: ApiStack) -> int:
-    stack.plane.put_membership(Membership(
-        tenant_id=TENANT, user_id=VIEWER, role="viewer", created_at=NOW,
-    ))
+    stack.plane.put_membership(
+        Membership(
+            tenant_id=TENANT,
+            user_id=VIEWER,
+            role="viewer",
+            created_at=NOW,
+        )
+    )
     seed_dataset(stack, "cnes", utc_now())
     url = SERVING_URL.format(dataset="cnes")
     return build_client(stack).get(url, headers=user_headers(VIEWER)).status_code
@@ -159,7 +166,8 @@ def test_serving_admin_revoked_e_servido_e_auditado_uma_vez_por_hora(tmp_path: P
 def _enforce_reason_agent(tmp_path: Path) -> str:
     with open_api_stack(DYNAMO_STRIPE, tmp_path / "enforce") as stack:
         response = build_client(stack).get(
-            NEXT_JOB_URL, headers=edge_headers("agent-9", tenant=TenantId("sem-link")),
+            NEXT_JOB_URL,
+            headers=edge_headers("agent-9", tenant=TenantId("sem-link")),
         )
     assert response.status_code == 403
     return str(response.json()["detail"])
@@ -177,7 +185,8 @@ def _enforce_reason_serving(tmp_path: Path) -> str:
         assert _read_serving(stack) == 403
         items = stack.client.scan(TableName=TABLE_NAME, ConsistentRead=True)["Items"]
         events = [
-            OutboxEvent.model_validate_json(item["payload"]["S"]) for item in items
+            OutboxEvent.model_validate_json(item["payload"]["S"])
+            for item in items
             if item.get("entity", {}).get("S") == "OUTBOXEVENT"
         ]
     [denied] = [event for event in events if event.event_type == "serving.denied"]
@@ -190,7 +199,8 @@ def _enforce_reason_canary(tmp_path: Path) -> str:
         assert _read_serving(stack) == 403
         items = stack.client.scan(TableName=TABLE_NAME, ConsistentRead=True)["Items"]
         events = [
-            OutboxEvent.model_validate_json(item["payload"]["S"]) for item in items
+            OutboxEvent.model_validate_json(item["payload"]["S"])
+            for item in items
             if item.get("entity", {}).get("S") == "OUTBOXEVENT"
         ]
     [denied] = [event for event in events if event.event_type == "serving.denied"]

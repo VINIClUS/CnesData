@@ -75,8 +75,13 @@ def set_cancel(env: Env, plane: DynamoDBControlPlane) -> None:
 
 def claim_command(dispatch: Any) -> ClaimRunUnit:
     return ClaimRunUnit(
-        tenant_id=TENANT, run_id="run-01", unit_id=UNIT_ID, dispatch_id=dispatch.dispatch_id,
-        owner="worker-a", now=NOW, lease_seconds=60,
+        tenant_id=TENANT,
+        run_id="run-01",
+        unit_id=UNIT_ID,
+        dispatch_id=dispatch.dispatch_id,
+        owner="worker-a",
+        now=NOW,
+        lease_seconds=60,
     )
 
 
@@ -96,7 +101,8 @@ def test_reparo_vincula_companion_a_dispatch_iniciado_e_reivindica(env: Env) -> 
 
 
 def test_dispatch_reservado_sem_referencia_segue_pendente_de_bind(
-    env: Env, monkeypatch: pytest.MonkeyPatch,
+    env: Env,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plane = plane_for(env, STRIPE)
     dispatch = processing_run(plane)
@@ -123,7 +129,8 @@ def test_reparo_bloqueado_por_cancelamento_nega_claim(env: Env) -> None:
 
 
 def test_cancelamento_apos_reparo_e_antes_do_claim_nega_claim(
-    env: Env, monkeypatch: pytest.MonkeyPatch,
+    env: Env,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plane = plane_for(env, STRIPE)
     dispatch = processing_run(plane)
@@ -169,7 +176,8 @@ def test_reparo_concorrente_com_bind_legitimo_ainda_reivindica(env: Env) -> None
 
 
 def test_reparo_com_erro_retryable_adia_o_claim(
-    env: Env, monkeypatch: pytest.MonkeyPatch,
+    env: Env,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plane = plane_for(env, STRIPE)
     dispatch = processing_run(plane)
@@ -185,7 +193,8 @@ def test_reparo_com_erro_retryable_adia_o_claim(
 
 
 def test_reparo_com_erro_permanente_nega_o_claim(
-    env: Env, monkeypatch: pytest.MonkeyPatch,
+    env: Env,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plane = plane_for(env, STRIPE)
     dispatch = processing_run(plane)
@@ -200,7 +209,8 @@ def test_reparo_com_erro_permanente_nega_o_claim(
 
 
 def test_reparo_sem_efeito_no_companion_nega_o_claim(
-    env: Env, monkeypatch: pytest.MonkeyPatch,
+    env: Env,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plane = plane_for(env, STRIPE)
     dispatch = processing_run(plane)
@@ -212,9 +222,7 @@ def test_reparo_sem_efeito_no_companion_nega_o_claim(
 
 def test_reparo_envia_vinculo_anterior_quando_ha_geracao_previa() -> None:
     with open_rev_env() as env:
-        plane = DynamoDBControlPlane(
-            env.spy, TABLE_NAME, env.clock.now, billing=STRIPE_SETTINGS
-        )
+        plane = DynamoDBControlPlane(env.spy, TABLE_NAME, env.clock.now, billing=STRIPE_SETTINGS)
         second = repair_second_wave(env)
 
         claimed = claim_unit(env, second, "unit-recon", plane)
@@ -228,17 +236,24 @@ def test_reparo_envia_vinculo_anterior_quando_ha_geracao_previa() -> None:
 
 def repair_second_wave(env: RevEnv) -> Any:
     create_run(env)
-    put_units(env, (
-        make_unit("unit-norm", RunStage.NORMALIZE),
-        make_unit("unit-recon", RunStage.RECONCILE, depends_on_unit_ids=("unit-norm",)),
-    ))
+    put_units(
+        env,
+        (
+            make_unit("unit-norm", RunStage.NORMALIZE),
+            make_unit("unit-recon", RunStage.RECONCILE, depends_on_unit_ids=("unit-norm",)),
+        ),
+    )
     first = start_wave(env, ("unit-norm",), None)
     finish_wave(env, first)
     second = reserve_wave(env, ("unit-recon",), first)
     env.plane.bind_run_dispatch(
         BindRunDispatch(
-            tenant_id=TENANT, run_id="run-01", dispatch_id=second.dispatch_id,
-            execution_ref="exec-2", now=env.clock.now(), lease_seconds=300,
+            tenant_id=TENANT,
+            run_id="run-01",
+            dispatch_id=second.dispatch_id,
+            execution_ref="exec-2",
+            now=env.clock.now(),
+            lease_seconds=300,
         )
     )
     return second

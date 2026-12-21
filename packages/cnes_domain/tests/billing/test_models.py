@@ -42,46 +42,74 @@ _QUOTAS = QuotaLimits(5, 10, 100, 4, 365, 1_000_000)
 
 def _account(**overrides: Any) -> BillingAccount:
     fields = {
-        "billing_account_id": "ba-1", "stripe_customer_id": "cus_1", "owner_user_id": "user-1",
-        "status": BillingAccountStatus.ACTIVE, "created_at": _NOW, "updated_at": _NOW,
+        "billing_account_id": "ba-1",
+        "stripe_customer_id": "cus_1",
+        "owner_user_id": "user-1",
+        "status": BillingAccountStatus.ACTIVE,
+        "created_at": _NOW,
+        "updated_at": _NOW,
     }
     return BillingAccount(**{**fields, **overrides})
 
 
 def _link(tenant_id: TenantId = TenantId("tenant-a"), **overrides: Any) -> BillingAccountTenantLink:
     fields = {
-        "billing_account_id": "ba-1", "tenant_id": tenant_id, "linked_by_user_id": "user-1",
-        "reason_code": "onboarding", "linked_at": _NOW,
+        "billing_account_id": "ba-1",
+        "tenant_id": tenant_id,
+        "linked_by_user_id": "user-1",
+        "reason_code": "onboarding",
+        "linked_at": _NOW,
     }
     return BillingAccountTenantLink(**{**fields, **overrides})
 
 
 def _plan(**overrides: Any) -> PlanVersion:
     fields = {
-        "plan_version_id": "plan-v1", "plan_key": "pro", "stripe_product_id": "prod_1",
+        "plan_version_id": "plan-v1",
+        "plan_key": "pro",
+        "stripe_product_id": "prod_1",
         "stripe_price_ids": ("price_1", "price_2"),
-        "features": frozenset({"serving", "analytics"}), "quotas": _QUOTAS,
-        "grace_period_days": 7, "effective_from": _NOW,
+        "features": frozenset({"serving", "analytics"}),
+        "quotas": _QUOTAS,
+        "grace_period_days": 7,
+        "effective_from": _NOW,
     }
     return PlanVersion(**{**fields, **overrides})
 
 
 def _snapshot(**overrides: Any) -> EntitlementSnapshot:
     fields = {
-        "billing_account_id": "ba-1", "stripe_subscription_id": "sub_1",
-        "subscription_status": SubscriptionStatus.ACTIVE, "cancel_at_period_end": False,
-        "plan_version_id": "plan-v1", "features": frozenset({"serving"}), "quotas": _QUOTAS,
-        "period_start": _NOW, "period_end": _LATER, "grace_until": _LATER, "valid_until": _LATER,
-        "entitlement_version": 3, "updated_at": _NOW, "source_event_id": "evt_1",
+        "billing_account_id": "ba-1",
+        "stripe_subscription_id": "sub_1",
+        "subscription_status": SubscriptionStatus.ACTIVE,
+        "cancel_at_period_end": False,
+        "plan_version_id": "plan-v1",
+        "features": frozenset({"serving"}),
+        "quotas": _QUOTAS,
+        "period_start": _NOW,
+        "period_end": _LATER,
+        "grace_until": _LATER,
+        "valid_until": _LATER,
+        "entitlement_version": 3,
+        "updated_at": _NOW,
+        "source_event_id": "evt_1",
     }
     return EntitlementSnapshot(**{**fields, **overrides})
 
 
 _QUOTA_RES: dict[str, Any] = {
-    "reservation_id": "res-1", "billing_account_id": "ba-1", "resource_id": "run-1",
-    "kind": ReservationKind.RUN, "period_start": _NOW, "reserved_runs": 1,
-    "reserved_scan_bytes": 10, "consumed_runs": 0, "consumed_scan_bytes": 0,
-    "status": ReservationStatus.RESERVED, "created_at": _NOW, "expires_at": _LATER,
+    "reservation_id": "res-1",
+    "billing_account_id": "ba-1",
+    "resource_id": "run-1",
+    "kind": ReservationKind.RUN,
+    "period_start": _NOW,
+    "reserved_runs": 1,
+    "reserved_scan_bytes": 10,
+    "consumed_runs": 0,
+    "consumed_scan_bytes": 0,
+    "status": ReservationStatus.RESERVED,
+    "created_at": _NOW,
+    "expires_at": _LATER,
 }
 
 
@@ -91,8 +119,12 @@ def _quota_reservation(**overrides: Any) -> QuotaReservation:
 
 def _capacity(**overrides: Any) -> CapacityReservation:
     fields = {
-        "reservation_id": "cap-1", "billing_account_id": "ba-1", "resource_id": "agent-1",
-        "kind": CapacityKind.AGENT, "status": ReservationStatus.RESERVED, "created_at": _NOW,
+        "reservation_id": "cap-1",
+        "billing_account_id": "ba-1",
+        "resource_id": "agent-1",
+        "kind": CapacityKind.AGENT,
+        "status": ReservationStatus.RESERVED,
+        "created_at": _NOW,
         "expires_at": _LATER,
     }
     return CapacityReservation(**{**fields, **overrides})
@@ -100,8 +132,12 @@ def _capacity(**overrides: Any) -> CapacityReservation:
 
 def _audit(**overrides: Any) -> BillingAuditEvent:
     fields = {
-        "event_id": "aud-1", "event_type": "snapshot_written", "aggregate_id": "ba-1",
-        "actor_id": "system", "reason_code": "webhook", "occurred_at": _NOW,
+        "event_id": "aud-1",
+        "event_type": "snapshot_written",
+        "aggregate_id": "ba-1",
+        "actor_id": "system",
+        "reason_code": "webhook",
+        "occurred_at": _NOW,
         "attributes": {"version": 3, "ok": True, "note": None, "src": "stripe"},
     }
     return BillingAuditEvent(**{**fields, **overrides})
@@ -109,7 +145,10 @@ def _audit(**overrides: Any) -> BillingAuditEvent:
 
 def _metric(**overrides: Any) -> BillingMetric:
     fields = {
-        "name": "runs_reserved", "value": 1.5, "unit": "count", "dimensions": {"plan": "pro"},
+        "name": "runs_reserved",
+        "value": 1.5,
+        "unit": "count",
+        "dimensions": {"plan": "pro"},
         "occurred_at": _NOW,
     }
     return BillingMetric(**{**fields, **overrides})
@@ -139,12 +178,23 @@ def test_conta_multi_tenant_usa_links_sem_tenant_singular() -> None:
 
 def test_enums_expoem_valores_de_string_do_plano() -> None:
     assert [s.value for s in SubscriptionStatus] == [
-        "trialing", "active", "past_due", "incomplete", "incomplete_expired",
-        "unpaid", "paused", "canceled", "admin_revoked",
+        "trialing",
+        "active",
+        "past_due",
+        "incomplete",
+        "incomplete_expired",
+        "unpaid",
+        "paused",
+        "canceled",
+        "admin_revoked",
     ]
     assert [a.value for a in EntitlementAction] == [
-        "create_run", "register_agent", "analytics_query",
-        "serving_access", "tenant_creation", "publish_run",
+        "create_run",
+        "register_agent",
+        "analytics_query",
+        "serving_access",
+        "tenant_creation",
+        "publish_run",
     ]
     assert [s.value for s in BillingAccountStatus] == ["active", "transfer_pending", "closed"]
     assert [m.value for m in BillingEnforcementMode] == ["off", "shadow", "enforce"]
@@ -170,8 +220,13 @@ def test_instancia_conta_com_todos_os_campos() -> None:
 
 @pytest.mark.parametrize(
     "overrides",
-    [{"billing_account_id": ""}, {"owner_user_id": " "}, {"stripe_customer_id": ""},
-     {"created_at": _NAIVE}, {"updated_at": _NAIVE},],
+    [
+        {"billing_account_id": ""},
+        {"owner_user_id": " "},
+        {"stripe_customer_id": ""},
+        {"created_at": _NAIVE},
+        {"updated_at": _NAIVE},
+    ],
 )
 def test_rejeita_conta_invalida(overrides: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match="reason="):
@@ -183,10 +238,16 @@ def test_instancia_link_com_todos_os_campos() -> None:
     assert astuple(link) == ("ba-2", "tenant-z", "admin", "migracao", _LATER)
 
 
-@pytest.mark.parametrize("overrides", [
-    {"billing_account_id": ""}, {"tenant_id": ""}, {"linked_by_user_id": ""},
-    {"reason_code": ""}, {"linked_at": _NAIVE},
-])
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"billing_account_id": ""},
+        {"tenant_id": ""},
+        {"linked_by_user_id": ""},
+        {"reason_code": ""},
+        {"linked_at": _NAIVE},
+    ],
+)
 def test_rejeita_link_invalido(overrides: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match="reason="):
         _link(**overrides)
@@ -230,9 +291,16 @@ def test_instancia_plano_com_todos_os_campos() -> None:
 
 @pytest.mark.parametrize(
     "overrides",
-    [{"plan_version_id": ""}, {"plan_key": ""}, {"stripe_product_id": ""},
-     {"stripe_price_ids": ("p", "p")}, {"stripe_price_ids": ("",)},
-     {"features": frozenset({" "})}, {"grace_period_days": -1}, {"effective_from": _NAIVE},],
+    [
+        {"plan_version_id": ""},
+        {"plan_key": ""},
+        {"stripe_product_id": ""},
+        {"stripe_price_ids": ("p", "p")},
+        {"stripe_price_ids": ("",)},
+        {"features": frozenset({" "})},
+        {"grace_period_days": -1},
+        {"effective_from": _NAIVE},
+    ],
 )
 def test_rejeita_plano_invalido(overrides: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match="reason="):
@@ -276,10 +344,19 @@ def test_instancia_snapshot_com_todos_os_campos() -> None:
 
 @pytest.mark.parametrize(
     "overrides",
-    [{"billing_account_id": ""}, {"plan_version_id": ""}, {"source_event_id": ""},
-     {"stripe_subscription_id": ""}, {"features": frozenset({""})}, {"period_start": _NAIVE},
-     {"period_end": _NAIVE}, {"valid_until": _NAIVE}, {"updated_at": _NAIVE},
-     {"grace_until": _NAIVE}, {"entitlement_version": 0},],
+    [
+        {"billing_account_id": ""},
+        {"plan_version_id": ""},
+        {"source_event_id": ""},
+        {"stripe_subscription_id": ""},
+        {"features": frozenset({""})},
+        {"period_start": _NAIVE},
+        {"period_end": _NAIVE},
+        {"valid_until": _NAIVE},
+        {"updated_at": _NAIVE},
+        {"grace_until": _NAIVE},
+        {"entitlement_version": 0},
+    ],
 )
 def test_rejeita_snapshot_invalido(overrides: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match="reason="):
@@ -307,8 +384,12 @@ def test_instancia_decisao_com_todos_os_campos() -> None:
 )
 def test_rejeita_decisao_invalida(overrides: dict[str, Any]) -> None:
     fields = {
-        "action": EntitlementAction.CREATE_RUN, "allowed": True, "access_level": AccessLevel.FULL,
-        "reason": "ok", "entitlement_version": 1, "quota_limit": 5,
+        "action": EntitlementAction.CREATE_RUN,
+        "allowed": True,
+        "access_level": AccessLevel.FULL,
+        "reason": "ok",
+        "entitlement_version": 1,
+        "quota_limit": 5,
     }
     with pytest.raises(ValueError, match="reason="):
         EntitlementDecision(**{**fields, **overrides})
@@ -316,8 +397,12 @@ def test_rejeita_decisao_invalida(overrides: dict[str, Any]) -> None:
 
 def _run_auth(**overrides: Any) -> RunAuthorization:
     fields = {
-        "billing_account_id": "ba-1", "plan_version_id": "plan-v1", "entitlement_version": 2,
-        "max_concurrency": 3, "budget_reservation_id": "res-1", "authorized_at": _NOW,
+        "billing_account_id": "ba-1",
+        "plan_version_id": "plan-v1",
+        "entitlement_version": 2,
+        "max_concurrency": 3,
+        "budget_reservation_id": "res-1",
+        "authorized_at": _NOW,
     }
     return RunAuthorization(**{**fields, **overrides})
 
@@ -332,8 +417,14 @@ def test_instancia_autorizacao_de_run_com_todos_os_campos() -> None:
 
 @pytest.mark.parametrize(
     "overrides",
-    [{"billing_account_id": ""}, {"plan_version_id": ""}, {"entitlement_version": 0},
-     {"max_concurrency": 0}, {"budget_reservation_id": ""}, {"authorized_at": _NAIVE},],
+    [
+        {"billing_account_id": ""},
+        {"plan_version_id": ""},
+        {"entitlement_version": 0},
+        {"max_concurrency": 0},
+        {"budget_reservation_id": ""},
+        {"authorized_at": _NAIVE},
+    ],
 )
 def test_rejeita_autorizacao_de_run_invalida(overrides: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match="reason="):
@@ -343,20 +434,30 @@ def test_rejeita_autorizacao_de_run_invalida(overrides: dict[str, Any]) -> None:
 def test_instancia_autorizacao_analytics_com_todos_os_campos() -> None:
     auth = AnalyticsAuthorization("ba-1", 2, "res-2", 0, _NOW)
     assert (auth.billing_account_id, auth.entitlement_version, auth.authorized_at) == (
-        "ba-1", 2, _NOW,
+        "ba-1",
+        2,
+        _NOW,
     )
     assert (auth.budget_reservation_id, auth.max_scan_bytes) == ("res-2", 0)
 
 
 @pytest.mark.parametrize(
     "overrides",
-    [{"billing_account_id": ""}, {"entitlement_version": 0}, {"budget_reservation_id": ""},
-     {"max_scan_bytes": -1}, {"authorized_at": _NAIVE},],
+    [
+        {"billing_account_id": ""},
+        {"entitlement_version": 0},
+        {"budget_reservation_id": ""},
+        {"max_scan_bytes": -1},
+        {"authorized_at": _NAIVE},
+    ],
 )
 def test_rejeita_autorizacao_analytics_invalida(overrides: dict[str, Any]) -> None:
     fields = {
-        "billing_account_id": "ba-1", "entitlement_version": 1, "budget_reservation_id": None,
-        "max_scan_bytes": 5, "authorized_at": _NOW,
+        "billing_account_id": "ba-1",
+        "entitlement_version": 1,
+        "budget_reservation_id": None,
+        "max_scan_bytes": 5,
+        "authorized_at": _NOW,
     }
     with pytest.raises(ValueError, match="reason="):
         AnalyticsAuthorization(**{**fields, **overrides})
@@ -373,8 +474,13 @@ def test_instancia_reserva_de_capacidade_com_todos_os_campos() -> None:
 
 @pytest.mark.parametrize(
     "overrides",
-    [{"reservation_id": ""}, {"billing_account_id": ""}, {"resource_id": ""},
-     {"created_at": _NAIVE}, {"expires_at": _NAIVE},],
+    [
+        {"reservation_id": ""},
+        {"billing_account_id": ""},
+        {"resource_id": ""},
+        {"created_at": _NAIVE},
+        {"expires_at": _NAIVE},
+    ],
 )
 def test_rejeita_reserva_de_capacidade_invalida(overrides: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match="reason="):
@@ -403,10 +509,18 @@ def test_instancia_reserva_de_quota_com_todos_os_campos() -> None:
 
 @pytest.mark.parametrize(
     "overrides",
-    [{"reservation_id": ""}, {"billing_account_id": ""}, {"resource_id": ""},
-     {"period_start": _NAIVE}, {"created_at": _NAIVE}, {"expires_at": _NAIVE},
-     {"reserved_runs": -1}, {"reserved_scan_bytes": -1}, {"consumed_runs": -1},
-     {"consumed_scan_bytes": -1},],
+    [
+        {"reservation_id": ""},
+        {"billing_account_id": ""},
+        {"resource_id": ""},
+        {"period_start": _NAIVE},
+        {"created_at": _NAIVE},
+        {"expires_at": _NAIVE},
+        {"reserved_runs": -1},
+        {"reserved_scan_bytes": -1},
+        {"consumed_runs": -1},
+        {"consumed_scan_bytes": -1},
+    ],
 )
 def test_rejeita_reserva_de_quota_invalida(overrides: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match="reason="):
@@ -450,8 +564,15 @@ def test_instancia_evento_de_audit_com_todos_os_campos() -> None:
 
 @pytest.mark.parametrize(
     "overrides",
-    [{"event_id": ""}, {"event_type": ""}, {"aggregate_id": ""}, {"actor_id": ""},
-     {"reason_code": ""}, {"occurred_at": _NAIVE}, {"attributes": {"k": 1.5}},],
+    [
+        {"event_id": ""},
+        {"event_type": ""},
+        {"aggregate_id": ""},
+        {"actor_id": ""},
+        {"reason_code": ""},
+        {"occurred_at": _NAIVE},
+        {"attributes": {"k": 1.5}},
+    ],
 )
 def test_rejeita_evento_de_audit_invalido(overrides: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match="reason="):
@@ -482,8 +603,14 @@ def test_instancia_metrica_com_todos_os_campos() -> None:
 
 @pytest.mark.parametrize(
     "overrides",
-    [{"name": ""}, {"unit": ""}, {"value": float("nan")}, {"value": float("inf")},
-     {"occurred_at": _NAIVE}, {"dimensions": {"k": ""}},],
+    [
+        {"name": ""},
+        {"unit": ""},
+        {"value": float("nan")},
+        {"value": float("inf")},
+        {"occurred_at": _NAIVE},
+        {"dimensions": {"k": ""}},
+    ],
 )
 def test_rejeita_metrica_invalida(overrides: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match="reason="):

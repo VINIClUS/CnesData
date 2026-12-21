@@ -64,7 +64,13 @@ UVICORN_EXEC = (
     "exec /usr/local/bin/uvicorn central_api.app:create_app --factory --host 0.0.0.0 --port 8000"
 )
 UVICORN_ARGV = [
-    "uvicorn", "central_api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000",
+    "uvicorn",
+    "central_api.app:create_app",
+    "--factory",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "8000",
 ]
 STATIC_CREDENTIAL_NAMES = (
     "AWS_ACCESS_KEY_ID",
@@ -213,11 +219,13 @@ def test_estagio_de_producao_fixa_o_perfil_aws_da_imagem(production: Stage) -> N
 def test_diretorio_do_perfil_aws_e_criado_atravessavel_antes_do_copy(production: Stage) -> None:
     instructions = list(production.instructions)
     created = [
-        index for index, item in enumerate(instructions)
+        index
+        for index, item in enumerate(instructions)
         if item.keyword == "RUN" and item.arguments == AWS_CONFIG_DIRECTORY
     ]
     copied = [
-        index for index, item in enumerate(instructions)
+        index
+        for index, item in enumerate(instructions)
         if item.keyword == "COPY" and item.arguments.endswith(f" {AWS_CONFIG_TARGET}")
     ]
 
@@ -292,7 +300,8 @@ def test_entrypoint_de_producao_e_posix_e_termina_com_exec_do_uvicorn() -> None:
 
 @pytest.mark.parametrize(("path", "attribute"), list(LF_ATTRIBUTES.items()))
 def test_arquivos_da_imagem_versionados_com_lf_mesmo_em_checkout_windows(
-    path: str, attribute: str,
+    path: str,
+    attribute: str,
 ) -> None:
     attributes = GITATTRIBUTES.read_text(encoding="utf-8").splitlines()
     pattern, *_ = attribute.split()

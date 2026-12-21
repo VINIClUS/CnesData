@@ -160,9 +160,7 @@ def _capacity_race(executor: Any, kind: CapacityKind, contenders: int) -> tuple[
             )
             for index in range(contenders)
         ]
-        outcomes = _outcomes(
-            executor, [lambda c=c: env.repo.reserve_capacity(c) for c in commands]
-        )
+        outcomes = _outcomes(executor, [lambda c=c: env.repo.reserve_capacity(c) for c in commands])
         counter = "agent_count" if kind is CapacityKind.AGENT else "tenant_count"
         return outcomes, _counter(env.client, "CAPACITY", counter)
 
@@ -267,9 +265,13 @@ def test_shadow_e_enforce_somam_no_mesmo_contador(executor, contenders):
             for i in range(contenders)
         ]
         enforce = [
-            lambda i=i: env.repo.reserve_capacity(make_capacity_command(
-                limit=None, resource_id=f"enf-{i}", idempotency_key=f"cap-{i}",
-            ))
+            lambda i=i: env.repo.reserve_capacity(
+                make_capacity_command(
+                    limit=None,
+                    resource_id=f"enf-{i}",
+                    idempotency_key=f"cap-{i}",
+                )
+            )
             for i in range(contenders)
         ]
         outcomes = _outcomes(executor, [*shadow, *enforce])
@@ -301,8 +303,11 @@ def test_criacao_da_conta_e_agentes_sem_conta_nao_perdem_contagem(executor, cont
         _outcomes(executor, [lambda: _create_account(env), *agents])
         agent_count = _counter(env.client, "CAPACITY", "agent_count")
         tenant_count = _counter(env.client, "CAPACITY", "tenant_count")
-        pending = [item for item in table_items(env.client)
-                   if (item["pk"]["S"], item["sk"]["S"]) == pending_capacity_key(TENANT)]
+        pending = [
+            item
+            for item in table_items(env.client)
+            if (item["pk"]["S"], item["sk"]["S"]) == pending_capacity_key(TENANT)
+        ]
     assert agent_count == contenders
     assert tenant_count == 1
     assert pending == []

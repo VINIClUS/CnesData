@@ -397,10 +397,17 @@ def test_audit_nao_contem_payload_nem_segredo():
         assert event.aggregate_id == "ba_01"
         assert event.occurred_at == NOW
         assert set(event.attributes) == {
-            "entitlement_version", "previous_version", "prior_snapshot_sha256",
-            "new_snapshot_sha256", "drift_fields", "stripe_customer_id",
-            "stripe_subscription_id", "latest_invoice_id", "previous_status",
-            "subscription_status", "corrected",
+            "entitlement_version",
+            "previous_version",
+            "prior_snapshot_sha256",
+            "new_snapshot_sha256",
+            "drift_fields",
+            "stripe_customer_id",
+            "stripe_subscription_id",
+            "latest_invoice_id",
+            "previous_status",
+            "subscription_status",
+            "corrected",
         }
         assert all(isinstance(v, str | int | bool | None) for v in event.attributes.values())
         assert len(cast("str", event.attributes["new_snapshot_sha256"])) == 64

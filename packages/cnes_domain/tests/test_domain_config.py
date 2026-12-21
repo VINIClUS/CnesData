@@ -6,7 +6,6 @@ from cnes_domain.config import _RE_CNPJ_14, _RE_COD_MUN_6, exigir_inteiro, valid
 
 
 class TestValidarFormato:
-
     def test_valor_valido_retorna_valor(self):
         resultado = validar_formato("COD_MUN_IBGE", "354130", _RE_COD_MUN_6)
         assert resultado == "354130"
@@ -24,7 +23,6 @@ class TestValidarFormato:
 
 
 class TestExigirInteiro:
-
     def test_string_numerica_converte(self):
         assert exigir_inteiro("ANO", "2025") == 2025
 

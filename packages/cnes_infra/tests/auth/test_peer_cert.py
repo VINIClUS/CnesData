@@ -48,7 +48,8 @@ def _cert_with_extensions(
     )
     for oid, value in extensions:
         builder = builder.add_extension(
-            x509.UnrecognizedExtension(oid, value), critical=False,
+            x509.UnrecognizedExtension(oid, value),
+            critical=False,
         )
     return builder.sign(key, hashes.SHA256())
 

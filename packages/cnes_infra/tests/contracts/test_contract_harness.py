@@ -32,25 +32,35 @@ from packages.cnes_infra.tests.contracts.object_store_contract import (
 
 _NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 
+
 class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
     def reserve_and_create_run(self, command: Any) -> Any:
         raise NotImplementedError
+
     def create_unmetered_run(self, command: Any) -> Any:
         raise NotImplementedError
+
     def consume_reservation(self, command: Any) -> Any:
         raise NotImplementedError
+
     def release_reservation(self, command: Any) -> Any:
         raise NotImplementedError
+
     def get_run_billing_state(self, tenant_id: TenantId, run_id: str) -> Any:
         raise NotImplementedError
+
     def bind_run_execution(self, command: Any) -> Any:
         raise NotImplementedError
+
     def list_revocable_runs(self, billing_account_id: str, limit: int, cursor: Any) -> Any:
         raise NotImplementedError
+
     def request_run_revocation(self, command: Any, event: Any) -> Any:
         raise NotImplementedError
+
     def create_billed_tenant(self, command: Any) -> Any:
         raise NotImplementedError
+
     def list_recoverable_runs(self, now: datetime, limit: int = 100) -> tuple[Any, ...]:
         states = {
             RunState.WAITING_INPUTS,
@@ -60,6 +70,7 @@ class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
         }
         values = [run for run in self.runs.values() if run.state in states]
         return tuple(sorted(values, key=lambda item: (item.created_at, item.run_id))[:limit])
+
     def put_run_units(self, command: Any) -> tuple[Any, ...]:
         run = self.get_run(command.tenant_id, command.run_id)
         if run is None or run.state is not command.expected_run_state:
@@ -73,9 +84,11 @@ class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
             return existing
         self._write_units(command.units)
         return command.units
+
     def _write_units(self, units: tuple[Any, ...]) -> None:
         for unit in units:
             self.units[(unit.tenant_id, unit.run_id, unit.unit_id)] = unit
+
     def claim_run_unit(self, command: Any) -> Any | None:
         key = (command.tenant_id, command.run_id, command.unit_id)
         unit = self.units.get(key)
@@ -84,13 +97,15 @@ class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
         valid_parent = run is not None and run.state is RunState.PROCESSING
         stale = dispatch is not None and dispatch.dispatch_id != command.dispatch_id
         if self.mutation == "unit_claim" and unit is not None and stale:
-            self.units[key] = unit.model_copy(update={"attempt": 1, "fencing_token": 1,
-                                                     "dispatch_id": command.dispatch_id})
+            self.units[key] = unit.model_copy(
+                update={"attempt": 1, "fencing_token": 1, "dispatch_id": command.dispatch_id}
+            )
             return None
         valid_dispatch = (
             dispatch is not None
             and dispatch.dispatch_id == command.dispatch_id
-            and dispatch.state is not DispatchState.TERMINAL and dispatch.lease_until > command.now
+            and dispatch.state is not DispatchState.TERMINAL
+            and dispatch.lease_until > command.now
             and command.unit_id in dispatch.unit_ids
         )
         if unit is None or not valid_parent or not valid_dispatch:
@@ -111,6 +126,7 @@ class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
         )
         self.units[key] = claimed
         return claimed
+
     def finalize_run_cancellation(self, command: Any, event: Any) -> Any:
         run = self.get_run(command.tenant_id, command.run_id)
         if run is not None and run.state is RunState.CANCELED:
@@ -141,6 +157,7 @@ class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
         self.put_run(canceled)
         self.outbox.setdefault(event.event_id, event)
         return canceled
+
     def reserve_run_dispatch(self, command: Any) -> Any:
         key = (command.tenant_id, command.run_id)
         active = self.dispatches.get(key)
@@ -152,8 +169,9 @@ class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
         if live and (lease_live or self._has_live_unit_lease(active, command.now)):
             raise Conflict(ErrorCode.DISPATCH_LIVE)
         generation = 1 if active is None else active.generation + 1
-        identity = "\x1f".join((command.tenant_id, command.run_id, command.wave_id,
-                                str(generation), *command.unit_ids))
+        identity = "\x1f".join(
+            (command.tenant_id, command.run_id, command.wave_id, str(generation), *command.unit_ids)
+        )
         dispatch = RunDispatch(
             tenant_id=command.tenant_id,
             run_id=command.run_id,
@@ -166,6 +184,7 @@ class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
         )
         self.dispatches[key] = dispatch
         return dispatch
+
     def _has_live_unit_lease(self, dispatch: Any, now: datetime) -> bool:
         if self.mutation == "dispatch_expiry":
             return False
@@ -175,34 +194,48 @@ class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
             and unit.lease_until > now
             for unit in self.units.values()
         )
+
     def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         return self.dispatches.get((tenant_id, run_id))
+
     def claim_run_dispatch_start(self, command: Any) -> RunDispatch | None:
         key = (command.tenant_id, command.run_id)
         dispatch = self.dispatches.get(key)
-        if (dispatch is None or dispatch.dispatch_id != command.dispatch_id
+        if (
+            dispatch is None
+            or dispatch.dispatch_id != command.dispatch_id
             or dispatch.state is not DispatchState.RESERVED
             or dispatch.generation != command.claim.generation
-            or dispatch.lease_until <= command.now):
+            or dispatch.lease_until <= command.now
+        ):
             return None
         claimed = dispatch.model_copy(
             update={"state": DispatchState.STARTING, "start_claim": command.claim}
         )
         self.dispatches[key] = claimed
         return claimed
+
     def cancel_reserved_run_dispatch(self, command: Any) -> RunDispatch | None:
         key = (command.tenant_id, command.run_id)
         dispatch = self.dispatches.get(key)
-        if (dispatch is None or dispatch.dispatch_id != command.dispatch_id
+        if (
+            dispatch is None
+            or dispatch.dispatch_id != command.dispatch_id
             or dispatch.state is not DispatchState.RESERVED
-            or dispatch.generation != command.claim.generation):
+            or dispatch.generation != command.claim.generation
+        ):
             return None
-        canceled = dispatch.model_copy(update={
-            "state": DispatchState.TERMINAL, "terminal_outcome": DispatchOutcome.CANCELED,
-            "canceled_before_send": True, "start_claim": command.claim,
-        })
+        canceled = dispatch.model_copy(
+            update={
+                "state": DispatchState.TERMINAL,
+                "terminal_outcome": DispatchOutcome.CANCELED,
+                "canceled_before_send": True,
+                "start_claim": command.claim,
+            }
+        )
         self.dispatches[key] = canceled
         return canceled
+
     def bind_run_dispatch(self, command: Any) -> Any:
         key = (command.tenant_id, command.run_id)
         dispatch = self.dispatches.get(key)
@@ -227,6 +260,7 @@ class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
         )
         self.dispatches[key] = started
         return started
+
     def finish_run_dispatch(self, command: Any) -> Any:
         key = (command.tenant_id, command.run_id)
         dispatch = self.dispatches.get(key)
@@ -240,7 +274,8 @@ class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
             if dispatch.terminal_outcome != command.outcome:
                 if self.mutation == "dispatch":
                     self.dispatches[key] = dispatch.model_copy(
-                        update={"terminal_outcome": command.outcome})
+                        update={"terminal_outcome": command.outcome}
+                    )
                 raise Conflict(ErrorCode.OUTCOME_CONFLICT)
             return dispatch
         finished = dispatch.model_copy(
@@ -248,6 +283,7 @@ class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
         )
         self.dispatches[key] = finished
         return finished
+
     def begin_idempotency(self, command: Any) -> Any:
         key = (command.tenant_id, command.scope, command.key)
         current = self.idempotency.get(key)
@@ -269,11 +305,18 @@ class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
         )
         self.idempotency[key] = record
         return IdempotencyOutcome(record=record, created=True)
+
     def publish_dataset(self, command: Any) -> Any:
-        version_key = (command.version.tenant_id, command.version.dataset_name,
-                       command.version.version_id)
-        pointer_key = (command.version.tenant_id, command.version.dataset_name,
-                       command.pointer_name)
+        version_key = (
+            command.version.tenant_id,
+            command.version.dataset_name,
+            command.version.version_id,
+        )
+        pointer_key = (
+            command.version.tenant_id,
+            command.version.dataset_name,
+            command.pointer_name,
+        )
         current_version = self.versions.get(version_key)
         pointer = self.pointers.get(pointer_key)
         if current_version is not None:
@@ -304,34 +347,44 @@ class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
         self.put_run(updated)
         self.outbox.setdefault(command.event.event_id, command.event)
         return result
+
+
 @pytest.fixture
 def clock() -> MutableClock:
     return MutableClock(_NOW)
+
 
 @pytest.fixture
 def fake_control_plane(clock: MutableClock) -> FakeControlPlane:
     return FakeControlPlane(clock)
 
+
 @pytest.fixture
 def fake_object_store() -> _MemoryObjectStore:
     return _MemoryObjectStore()
+
+
 @pytest.mark.parametrize("case", control_plane_cases(), ids=lambda case: case.name)
 def test_fake_control_plane_conforme(case, fake_control_plane, clock):
     case.run(fake_control_plane, clock)
 
+
 @pytest.mark.parametrize("case", object_store_cases(), ids=lambda case: case.name)
 def test_fake_object_store_conforme(case, fake_object_store, clock):
     case.run(fake_object_store, clock)
+
 
 @pytest.mark.parametrize("case", control_plane_cases(), ids=lambda case: case.name)
 def test_mutacao_do_control_plane_e_detectada(case: ControlPlaneCase, clock: MutableClock) -> None:
     with pytest.raises(AssertionError, match=f"case={case.name}"):
         case.run(FakeControlPlane(clock, case.name), clock)
 
+
 @pytest.mark.parametrize("case", object_store_cases(), ids=lambda case: case.name)
 def test_mutacao_do_object_store_e_detectada(case: ObjectStoreCase, clock: MutableClock) -> None:
     with pytest.raises(AssertionError, match=f"case={case.name}"):
         case.run(_MemoryObjectStore(case.name), clock)
+
 
 @pytest.mark.parametrize(
     ("catalog", "case_type"),
@@ -343,6 +396,7 @@ def test_catalogo_e_estavel_e_congelado(catalog, case_type) -> None:
     assert all(isinstance(case, case_type) for case in catalog)
     with pytest.raises(FrozenInstanceError):
         catalog[0].name = "alterado"
+
 
 def test_rejeita_adapter_parcial(clock: MutableClock, fake_control_plane: FakeControlPlane) -> None:
     class Parcial:

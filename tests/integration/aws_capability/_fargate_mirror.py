@@ -45,9 +45,7 @@ def _environment(settings: TaskSettings) -> list[dict[str, str]]:
     return [{"name": name, "value": value} for name, value in sorted(values.items())]
 
 
-def _container(
-    settings: TaskSettings, entry_point: tuple[str, ...] | None
-) -> dict[str, object]:
+def _container(settings: TaskSettings, entry_point: tuple[str, ...] | None) -> dict[str, object]:
     container: dict[str, object] = {
         "name": "processor",
         "image": settings.image,

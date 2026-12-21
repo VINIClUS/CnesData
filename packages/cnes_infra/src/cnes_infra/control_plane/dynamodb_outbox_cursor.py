@@ -40,7 +40,9 @@ class DynamoOutboxCursor:
         Raises: ValueError para item inválido ou erros do SDK.
         """
         item = self._client.get_item(
-            TableName=self._table_name, Key=_KEY, ConsistentRead=True,
+            TableName=self._table_name,
+            Key=_KEY,
+            ConsistentRead=True,
         ).get("Item")
         return None if item is None else _decode(item)
 
@@ -52,7 +54,8 @@ class DynamoOutboxCursor:
         following = validate_outbox_advance(expected, next_cursor)
         self.load()
         values: dict[str, Any] = {
-            ":entity": _ENTITY, ":version": {"N": str(following.version)},
+            ":entity": _ENTITY,
+            ":version": {"N": str(following.version)},
             ":position": _position(following),
         }
         condition = "attribute_not_exists(pk)"
@@ -61,13 +64,16 @@ class DynamoOutboxCursor:
             condition = "#entity = :entity AND #version = :expected AND #position = :old"
         try:
             self._client.update_item(
-                TableName=self._table_name, Key=_KEY,
+                TableName=self._table_name,
+                Key=_KEY,
                 UpdateExpression=(
                     "SET #entity = :entity, #version = :version, #position = :position"
                 ),
                 ConditionExpression=condition,
                 ExpressionAttributeNames={
-                    "#entity": "entity", "#version": "version", "#position": "position",
+                    "#entity": "entity",
+                    "#version": "version",
+                    "#position": "position",
                 },
                 ExpressionAttributeValues=values,
             )

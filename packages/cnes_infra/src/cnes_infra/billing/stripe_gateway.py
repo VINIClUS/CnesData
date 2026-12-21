@@ -45,19 +45,26 @@ class PlanPriceLookup(Protocol):
 
 class _Creatable(Protocol):
     def create(
-        self, params: dict[str, Any], options: dict[str, Any],
+        self,
+        params: dict[str, Any],
+        options: dict[str, Any],
     ) -> Any: ...  # pragma: no cover
 
 
 class _Listable(Protocol):
     def list(
-        self, params: dict[str, Any], options: dict[str, Any] | None = None,
+        self,
+        params: dict[str, Any],
+        options: dict[str, Any] | None = None,
     ) -> Any: ...  # pragma: no cover
 
 
 class _Retrievable(Protocol):
     def retrieve(
-        self, resource_id: str, /, params: dict[str, Any] | None = None,
+        self,
+        resource_id: str,
+        /,
+        params: dict[str, Any] | None = None,
         options: dict[str, Any] | None = None,
     ) -> Any: ...  # pragma: no cover
 
@@ -185,7 +192,9 @@ def _translate(error: Exception, operation: str) -> Exception:
     status = status if isinstance(status, int) else None
     logger.warning(
         "stripe_call_failed operation=%s code=%s http_status=%s",
-        operation, type(error).__name__, status,
+        operation,
+        type(error).__name__,
+        status,
     )
     if names & _TRANSIENT_ERRORS or (status is not None and (status == 429 or status >= 500)):
         return RetryableBillingError("stripe_unavailable")
@@ -239,7 +248,10 @@ def _to_stripe_event(event: Any) -> StripeEvent:
 
 class StripeGateway:
     def __init__(
-        self, client: StripeClientProtocol, config: StripeGatewayConfig, plans: PlanPriceLookup,
+        self,
+        client: StripeClientProtocol,
+        config: StripeGatewayConfig,
+        plans: PlanPriceLookup,
     ) -> None:
         self._client = client
         self._config = config
@@ -253,10 +265,13 @@ class StripeGateway:
         existing = self._existing_customer(command.billing_account_id)
         if existing is not None:
             return existing
-        result = _call("customers.create", lambda: self._client.v1.customers.create(
-            params={"metadata": {"billing_account_id": command.billing_account_id}},
-            options={"idempotency_key": f"customer:{command.idempotency_key}"},
-        ))
+        result = _call(
+            "customers.create",
+            lambda: self._client.v1.customers.create(
+                params={"metadata": {"billing_account_id": command.billing_account_id}},
+                options={"idempotency_key": f"customer:{command.idempotency_key}"},
+            ),
+        )
         return StripeCustomer(result.id)
 
     def _existing_customer(self, account_id: str) -> StripeCustomer | None:
@@ -281,7 +296,9 @@ class StripeGateway:
         if len(matches) > 1:
             logger.warning(
                 "stripe_customer_duplicates billing_account_id=%s count=%d chosen=%s",
-                account_id, len(matches), chosen,
+                account_id,
+                len(matches),
+                chosen,
             )
         return StripeCustomer(chosen)
 
@@ -323,7 +340,8 @@ class StripeGateway:
         session = _call(
             "billing_portal.sessions.create",
             lambda: self._client.v1.billing_portal.sessions.create(
-                params=params, options={"idempotency_key": f"portal:{command.idempotency_key}"},
+                params=params,
+                options={"idempotency_key": f"portal:{command.idempotency_key}"},
             ),
         )
         return HostedSession(session.id, session.url)
@@ -342,9 +360,15 @@ class StripeGateway:
         invoice_id = self._latest_invoice(sub)
         features = self._features(request.stripe_customer_id)
         return StripeBillingState(
-            request.stripe_customer_id, sub.id, status, sub.cancel_at_period_end is True,
-            price_id, frozenset(features), _epoch(item.current_period_start),
-            _epoch(item.current_period_end), invoice_id,
+            request.stripe_customer_id,
+            sub.id,
+            status,
+            sub.cancel_at_period_end is True,
+            price_id,
+            frozenset(features),
+            _epoch(item.current_period_start),
+            _epoch(item.current_period_end),
+            invoice_id,
         )
 
     def list_events(self, request: StripeEventListRequest) -> StripeEventPage:
@@ -412,7 +436,8 @@ class StripeGateway:
         if len(found) != 1:
             raise _mapping(
                 "stripe_subscription_ambiguous",
-                customer_id=request.stripe_customer_id, subscription_count=len(found),
+                customer_id=request.stripe_customer_id,
+                subscription_count=len(found),
             )
         return found[0]
 

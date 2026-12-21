@@ -85,6 +85,7 @@ class ClientSpy:
         self.calls: list[str] = []
         self.query_requests: list[dict[str, Any]] = []
         self.requests: list[tuple[str, dict[str, Any]]] = []
+
     def transact_write_items(self, **kwargs: Any) -> dict[str, Any]:
         actions: list[dict[str, Any]] = kwargs["TransactItems"]
         self.calls.append("transact_write_items")
@@ -303,6 +304,8 @@ def _hide_unit_from_gsi(adapter: DynamoDBControlPlane, unit_id: str) -> None:
     item.pop("gsi5pk")
     item.pop("gsi5sk")
     adapter._client.put_item(TableName=_TABLE_NAME, Item=item)
+
+
 def test_claims_retornam_none_quando_cas_perde_corrida(ctx: _DynamoContext) -> None:
     adapter, clock = ctx
     adapter.put_agent(_agent("agent-a"))
@@ -341,9 +344,7 @@ def test_claim_job_com_relogio_futuro_nao_toma_lease_vivo(ctx: _DynamoContext) -
 @pytest.mark.parametrize(
     "reported_now", [(_NOW - timedelta(hours=1),), (_NOW + timedelta(hours=1),)]
 )
-def test_renovacao_de_job_usa_relogio_autoritativo(
-    ctx: _DynamoContext, reported_now: Any
-) -> None:
+def test_renovacao_de_job_usa_relogio_autoritativo(ctx: _DynamoContext, reported_now: Any) -> None:
     adapter, clock = ctx
     adapter.put_agent(_agent("agent-a"))
     adapter.create_job(_job("job-a"), _event("job-created"))
@@ -422,9 +423,7 @@ def test_commit_repete_transacao_com_token_estavel_apos_timeout_antes_da_respost
     assert adapter.list_run_units(_TENANT, "run-a")[0] == completed
 
 
-def test_commit_repete_apos_transacao_em_progresso(
-    ctx: _DynamoContext, monkeypatch: Any
-) -> None:
+def test_commit_repete_apos_transacao_em_progresso(ctx: _DynamoContext, monkeypatch: Any) -> None:
     monkeypatch.setattr("cnes_infra.control_plane.dynamodb_claims.sleep", lambda _: None)
     adapter, clock = ctx
     dispatch = _prepare_unit(adapter, clock)

@@ -35,18 +35,41 @@ _CHAVE_CONFIG = re.compile(r"[A-Z_][A-Z0-9_]*")
 # the compose env, so the owner-pinned file may reopen only the product keys of cnes_infra.aws;
 # a new AWS_ setting must be added here. Outside it, transport, TLS trust and loader authority
 # stay closed too.
-_CHAVES_AWS_DO_PRODUTO = frozenset({
-    "AWS_REGION", "AWS_CONTROL_PLANE_TABLE", "AWS_DATA_BUCKET", "AWS_AUDIT_BUCKET",
-    "AWS_STATE_MACHINE_ARN", "AWS_PROCESSOR_CONTAINER_NAME", "AWS_SERVING_URL_TTL_SECONDS",
-    "AWS_AUDIT_RETENTION_DAYS", "AWS_PROCESSOR_MAX_CONCURRENCY", "AWS_PROCESSOR_LEASE_SECONDS",
-    "AWS_PROCESSOR_RECOVERY_BATCH_SIZE", "AWS_PUBLIC_SUBNET_IDS", "AWS_SECURITY_GROUP_ID",
-    "AWS_PRODUCTION_POLICY", "AWS_ENVIRONMENT",
-})
-_CHAVES_DE_AUTORIDADE = frozenset({
-    "HOME", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "REQUESTS_CA_BUNDLE",
-    "CURL_CA_BUNDLE", "SSLKEYLOGFILE", "BOTO_CONFIG", "S3_ENDPOINT_URL", "S3_PUBLIC_ENDPOINT_URL",
-    "DYNAMODB_ENDPOINT_URL",
-})
+_CHAVES_AWS_DO_PRODUTO = frozenset(
+    {
+        "AWS_REGION",
+        "AWS_CONTROL_PLANE_TABLE",
+        "AWS_DATA_BUCKET",
+        "AWS_AUDIT_BUCKET",
+        "AWS_STATE_MACHINE_ARN",
+        "AWS_PROCESSOR_CONTAINER_NAME",
+        "AWS_SERVING_URL_TTL_SECONDS",
+        "AWS_AUDIT_RETENTION_DAYS",
+        "AWS_PROCESSOR_MAX_CONCURRENCY",
+        "AWS_PROCESSOR_LEASE_SECONDS",
+        "AWS_PROCESSOR_RECOVERY_BATCH_SIZE",
+        "AWS_PUBLIC_SUBNET_IDS",
+        "AWS_SECURITY_GROUP_ID",
+        "AWS_PRODUCTION_POLICY",
+        "AWS_ENVIRONMENT",
+    }
+)
+_CHAVES_DE_AUTORIDADE = frozenset(
+    {
+        "HOME",
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "NO_PROXY",
+        "REQUESTS_CA_BUNDLE",
+        "CURL_CA_BUNDLE",
+        "SSLKEYLOGFILE",
+        "BOTO_CONFIG",
+        "S3_ENDPOINT_URL",
+        "S3_PUBLIC_ENDPOINT_URL",
+        "DYNAMODB_ENDPOINT_URL",
+    }
+)
 _PREFIXOS_DE_AUTORIDADE = ("DOCKER_", "SSH_", "LD_", "PYTHON", "SSL_", "OPENSSL_")
 
 
@@ -174,13 +197,15 @@ CORS_ALLOWED_ORIGINS: str = os.environ.get("CORS_ALLOWED_ORIGINS", "")
 LEADS_RATE_LIMIT: str = os.environ.get("LEADS_RATE_LIMIT", "5/minute")
 DASHBOARD_OIDC_ISSUER: str = os.environ.get("DASHBOARD_OIDC_ISSUER", "")
 DASHBOARD_OIDC_AUDIENCE: str = os.environ.get(
-    "DASHBOARD_OIDC_AUDIENCE", "cnesdata-dashboard",
+    "DASHBOARD_OIDC_AUDIENCE",
+    "cnesdata-dashboard",
 )
 
 AUTH_CA_CERT_PATH: str = os.environ.get("AUTH_CA_CERT_PATH", "")
 AUTH_CA_KEY_PATH: str = os.environ.get("AUTH_CA_KEY_PATH", "")
 AUTH_DEVICE_VERIFICATION_URI: str = os.environ.get(
-    "AUTH_DEVICE_VERIFICATION_URI", "",
+    "AUTH_DEVICE_VERIFICATION_URI",
+    "",
 )
 AUTH_DEVICE_CODE_TTL: int = _exigir_inteiro("AUTH_DEVICE_CODE_TTL", 600)
 AUTH_ACCESS_TOKEN_TTL: int = _exigir_inteiro("AUTH_ACCESS_TOKEN_TTL", 300)
@@ -208,13 +233,19 @@ _LAZY_ATTRS: dict[str, Callable[[], object]] = {
     "DB_DSN": lambda: f"{DB_HOST}:{_firebird_db_path()}",
     "FIREBIRD_DLL": _firebird_dll,
     "COD_MUN_IBGE": lambda: validar_formato(
-        "COD_MUN_IBGE", _exigir("COD_MUN_IBGE"), _RE_COD_MUN_6,
+        "COD_MUN_IBGE",
+        _exigir("COD_MUN_IBGE"),
+        _RE_COD_MUN_6,
     ),
     "ID_MUNICIPIO_IBGE7": lambda: validar_formato(
-        "ID_MUNICIPIO_IBGE7", _exigir("ID_MUNICIPIO_IBGE7"), _RE_IBGE7,
+        "ID_MUNICIPIO_IBGE7",
+        _exigir("ID_MUNICIPIO_IBGE7"),
+        _RE_IBGE7,
     ),
     "CNPJ_MANTENEDORA": lambda: validar_formato(
-        "CNPJ_MANTENEDORA", _exigir("CNPJ_MANTENEDORA"), _RE_CNPJ_14,
+        "CNPJ_MANTENEDORA",
+        _exigir("CNPJ_MANTENEDORA"),
+        _RE_CNPJ_14,
     ),
 }
 

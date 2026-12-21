@@ -1,4 +1,5 @@
 """Teste do parse_datasus_pdfs."""
+
 from scripts.parse_datasus_pdfs import extract_schema_tables
 
 

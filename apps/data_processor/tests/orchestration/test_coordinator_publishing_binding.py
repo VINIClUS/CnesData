@@ -1,4 +1,5 @@
 """Regressão da publicação em andamento antes do bind e controles sintéticos de guarda."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -61,7 +62,10 @@ class _PublishingBoundary:
     def __post_init__(self) -> None:
         current = self.race
         dependencies = _dependencies(
-            current.adapter, current.executor, current.store, current.clock,
+            current.adapter,
+            current.executor,
+            current.store,
+            current.clock,
         )
         self.delegate = dependencies.publisher.publish
         dependencies.publisher.publish = self.publish
@@ -82,12 +86,21 @@ class _PublishingBoundary:
 
     def execute(self, request: StartRunExecution) -> None:
         current = self.race
-        worker = UnitWorker(UnitWorkerDependencies(
-            control_plane=current.adapter, store=current.store,
-            processor=_processor, clock=current.clock.now,
-        ), UnitWorkerPolicy(after_persist=lambda unit: self.coordinator.resume(
-            unit.tenant_id, unit.run_id, settle=False,
-        )))
+        worker = UnitWorker(
+            UnitWorkerDependencies(
+                control_plane=current.adapter,
+                store=current.store,
+                processor=_processor,
+                clock=current.clock.now,
+            ),
+            UnitWorkerPolicy(
+                after_persist=lambda unit: self.coordinator.resume(
+                    unit.tenant_id,
+                    unit.run_id,
+                    settle=False,
+                )
+            ),
+        )
         try:
             for unit_id in request.unit_ids:
                 worker.execute(current.claim(request, unit_id))
@@ -103,7 +116,8 @@ class _PublishingBoundary:
 
 
 def _resume(
-    boundary: _PublishingBoundary, recover: bool,
+    boundary: _PublishingBoundary,
+    recover: bool,
 ) -> tuple[CoordinatorResult | None, Exception | None]:
     try:
         if recover:
@@ -137,14 +151,20 @@ def _assert_publication_blocked(boundary: _PublishingBoundary) -> None:
     reason="coordinator_dispatch_start._bind_dispatch suppresses only PARENT_NOT_PROCESSING; "
     "DynamoDB bind raises RUN_NOT_PROCESSING",
 )
-@pytest.mark.parametrize(("missing", "terminal", "recover"), [
-    pytest.param((), RunState.PUBLISHED, False, id="resume-completo"),
-    pytest.param((_OPTIONAL,), RunState.PUBLISHED_DEGRADED, False, id="resume-degradado"),
-    pytest.param((), RunState.PUBLISHED, True, id="recover-completo"),
-    pytest.param((_OPTIONAL,), RunState.PUBLISHED_DEGRADED, True, id="recover-degradado"),
-])
+@pytest.mark.parametrize(
+    ("missing", "terminal", "recover"),
+    [
+        pytest.param((), RunState.PUBLISHED, False, id="resume-completo"),
+        pytest.param((_OPTIONAL,), RunState.PUBLISHED_DEGRADED, False, id="resume-degradado"),
+        pytest.param((), RunState.PUBLISHED, True, id="recover-completo"),
+        pytest.param((_OPTIONAL,), RunState.PUBLISHED_DEGRADED, True, id="recover-degradado"),
+    ],
+)
 def test_publicacao_em_andamento_antes_do_bind_preserva_execucao(
-    race: _Race, missing: tuple[str, ...], terminal: RunState, recover: bool,
+    race: _Race,
+    missing: tuple[str, ...],
+    terminal: RunState,
+    recover: bool,
 ) -> None:
     race.prepare_last_wave(missing)
     boundary = _PublishingBoundary(race)
@@ -215,7 +235,8 @@ def test_publishing_com_onda_parcial_nao_suprime_run_not_processing(race: _Race)
 
 @pytest.mark.parametrize("claim", [False, True], ids=["pendente", "leased"])
 def test_publishing_com_unidade_nao_terminal_nao_suprime_run_not_processing(
-    race: _Race, claim: bool,
+    race: _Race,
+    claim: bool,
 ) -> None:
     """Controle de guarda: PUBLISHING incompatível é semeado pela API pública."""
     race.prepare_last_wave()
@@ -247,14 +268,25 @@ def test_publishing_concluido_por_outro_dispatch_nao_suprime_conflito(race: _Rac
     replacements: list[str] = []
 
     def replaced(request: StartRunExecution) -> None:
-        race.adapter.finish_run_dispatch(FinishRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, dispatch_id=request.dispatch_id,
-            outcome=DispatchOutcome.FAILED, finished_at=race.clock.now(),
-        ))
-        replacement = race.adapter.reserve_run_dispatch(ReserveRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, wave_id=request.wave_id,
-            unit_ids=request.unit_ids, now=race.clock.now(), lease_seconds=300,
-        ))
+        race.adapter.finish_run_dispatch(
+            FinishRunDispatch(
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                dispatch_id=request.dispatch_id,
+                outcome=DispatchOutcome.FAILED,
+                finished_at=race.clock.now(),
+            )
+        )
+        replacement = race.adapter.reserve_run_dispatch(
+            ReserveRunDispatch(
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                wave_id=request.wave_id,
+                unit_ids=request.unit_ids,
+                now=race.clock.now(),
+                lease_seconds=300,
+            )
+        )
         replacements.append(replacement.dispatch_id)
         newer = request.model_copy(update={"dispatch_id": replacement.dispatch_id})
         for unit_id in newer.unit_ids:

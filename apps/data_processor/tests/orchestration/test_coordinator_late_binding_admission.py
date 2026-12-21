@@ -1,4 +1,5 @@
 """Provas de identidade e liquidação da admissão no late bind."""
+
 from __future__ import annotations
 
 from dataclasses import replace
@@ -38,10 +39,16 @@ def test_outro_conflito_do_bind_nao_e_suprimido_apos_publicar(race: _Race) -> No
     race.prepare_last_wave()
 
     def bound_elsewhere(request) -> None:
-        race.adapter.bind_run_dispatch(BindRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, dispatch_id=request.dispatch_id,
-            execution_ref="exec-concorrente", now=race.clock.now(), lease_seconds=300,
-        ))
+        race.adapter.bind_run_dispatch(
+            BindRunDispatch(
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                dispatch_id=request.dispatch_id,
+                execution_ref="exec-concorrente",
+                now=race.clock.now(),
+                lease_seconds=300,
+            )
+        )
         for unit_id in request.unit_ids:
             race.worker().execute(race.claim(request, unit_id))
         assert race.run().state is RunState.PUBLISHED
@@ -56,25 +63,34 @@ def test_outro_conflito_do_bind_nao_e_suprimido_apos_publicar(race: _Race) -> No
     assert _stored_dispatch(race.adapter).execution_ref == "exec-concorrente"
     assert race.executor.canceled == [
         CancelRunExecution(
-            tenant_id=_TENANT, run_id=_RUN_ID,
+            tenant_id=_TENANT,
+            run_id=_RUN_ID,
             execution_ref=f"exec-{race.executor.started[-1].dispatch_id}",
         ),
     ]
 
 
 def test_bind_conflict_claim_generation_divergente_preserva_row_sem_cancelar(
-    race: _Race, gate, monkeypatch: pytest.MonkeyPatch,
+    race: _Race,
+    gate,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     race.prepare_last_wave()
 
     def bound_elsewhere(request) -> None:
         dispatch = _stored_dispatch(race.adapter)
         assert dispatch.start_claim is not None
-        race.adapter.bind_run_dispatch(BindRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, dispatch_id=request.dispatch_id,
-            execution_ref="exec-concorrente", now=race.clock.now(), lease_seconds=300,
-            claim=dispatch.start_claim,
-        ))
+        race.adapter.bind_run_dispatch(
+            BindRunDispatch(
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                dispatch_id=request.dispatch_id,
+                execution_ref="exec-concorrente",
+                now=race.clock.now(),
+                lease_seconds=300,
+                claim=dispatch.start_claim,
+            )
+        )
         for unit_id in request.unit_ids:
             race.worker().execute(race.claim(request, unit_id))
         assert race.run().state is RunState.PUBLISHED
@@ -89,7 +105,9 @@ def test_bind_conflict_claim_generation_divergente_preserva_row_sem_cancelar(
             },
         )
         monkeypatch.setattr(
-            race.adapter, "get_run_dispatch", lambda tenant_id, run_id: visible,
+            race.adapter,
+            "get_run_dispatch",
+            lambda tenant_id, run_id: visible,
         )
 
     admission = EnvironmentAdmission(

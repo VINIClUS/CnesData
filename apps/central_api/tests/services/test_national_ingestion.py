@@ -94,12 +94,14 @@ class ControlPlane:
         current = self.jobs.get((command.tenant_id, command.job_id))
         if current is None or current.state is not JobState.PENDING:
             return None
-        claimed = current.model_copy(update={
-            "state": JobState.LEASED,
-            "fencing_token": current.fencing_token + 1,
-            "lease_owner": command.owner,
-            "lease_until": command.now + timedelta(seconds=command.lease_seconds),
-        })
+        claimed = current.model_copy(
+            update={
+                "state": JobState.LEASED,
+                "fencing_token": current.fencing_token + 1,
+                "lease_owner": command.owner,
+                "lease_until": command.now + timedelta(seconds=command.lease_seconds),
+            }
+        )
         self.jobs[(command.tenant_id, command.job_id)] = claimed
         return claimed
 
@@ -154,13 +156,15 @@ def _succeed(control: ControlPlane) -> None:
     raw = manifest()
     key = next(iter(control.jobs))
     manifest_key = f"raw/{TENANT}/CNES_NACIONAL/{COMPETENCIA}/snap-1/manifest.json"
-    control.jobs[key] = control.jobs[key].model_copy(update={
-        "state": JobState.SUCCEEDED,
-        "lease_owner": None,
-        "lease_until": None,
-        "result_manifest_id": raw.manifest_id,
-        "result_manifest_key": manifest_key,
-    })
+    control.jobs[key] = control.jobs[key].model_copy(
+        update={
+            "state": JobState.SUCCEEDED,
+            "lease_owner": None,
+            "lease_until": None,
+            "result_manifest_id": raw.manifest_id,
+            "result_manifest_key": manifest_key,
+        }
+    )
     control.records[raw.manifest_id] = RawManifestRecord(
         tenant_id=TenantId(raw.tenant_id),
         manifest_id=raw.manifest_id,
@@ -261,9 +265,10 @@ def test_envia_bytes_canonicos_do_manifesto() -> None:
     service(control, adapter, ingestion).refresh(request())
 
     command = ingestion.commands[-1]
-    assert command.manifest_bytes == adapter.raw.model_dump_json(
-        exclude_none=False, by_alias=False
-    ).encode()
+    assert (
+        command.manifest_bytes
+        == adapter.raw.model_dump_json(exclude_none=False, by_alias=False).encode()
+    )
 
 
 def test_pede_ao_adapter_a_identidade_pf_deterministica() -> None:
@@ -312,11 +317,13 @@ def test_claim_indisponivel_gera_conflito() -> None:
     national = service(control)
     national.refresh(request())
     key = next(iter(control.jobs))
-    control.jobs[key] = control.jobs[key].model_copy(update={
-        "state": JobState.LEASED,
-        "lease_owner": "outro-agente",
-        "lease_until": NOW + timedelta(minutes=5),
-    })
+    control.jobs[key] = control.jobs[key].model_copy(
+        update={
+            "state": JobState.LEASED,
+            "lease_owner": "outro-agente",
+            "lease_until": NOW + timedelta(minutes=5),
+        }
+    )
 
     with pytest.raises(Conflict):
         national.refresh(request())
@@ -362,12 +369,14 @@ def test_job_terminal_sem_manifesto_conflita() -> None:
     national = service(control)
     national.refresh(request())
     key = next(iter(control.jobs))
-    control.jobs[key] = control.jobs[key].model_copy(update={
-        "state": JobState.FAILED_FINAL,
-        "lease_owner": None,
-        "lease_until": None,
-        "error_code": "SOURCE_UNAVAILABLE",
-    })
+    control.jobs[key] = control.jobs[key].model_copy(
+        update={
+            "state": JobState.FAILED_FINAL,
+            "lease_owner": None,
+            "lease_until": None,
+            "error_code": "SOURCE_UNAVAILABLE",
+        }
+    )
 
     with pytest.raises(Conflict):
         national.refresh(request())

@@ -36,7 +36,8 @@ def test_shadow_negado_grava_audit_duravel_deterministico_por_hora():
     request = make_run_request(billing_account_id="ba_ausente")
     with quota_env() as env:
         gate = build_entitlement_gate(
-            _settings(BillingMode.STRIPE, SHADOW), _resources(env.client, TABLE_NAME),
+            _settings(BillingMode.STRIPE, SHADOW),
+            _resources(env.client, TABLE_NAME),
         )
 
         gate.authorize_create_run(request)
@@ -63,7 +64,8 @@ def test_shadow_negado_grava_audit_duravel_deterministico_por_hora():
 def test_shadow_permitido_nao_grava_audit():
     with quota_env() as env:
         gate = build_entitlement_gate(
-            _settings(BillingMode.STRIPE, SHADOW), _resources(env.client, TABLE_NAME),
+            _settings(BillingMode.STRIPE, SHADOW),
+            _resources(env.client, TABLE_NAME),
         )
 
         gate.authorize_create_run(make_run_request())
@@ -73,10 +75,12 @@ def test_shadow_permitido_nao_grava_audit():
 
 def test_shadow_e_enforce_expoem_audit_best_effort_e_unmetered_nao():
     shadow = build_billing_enforcement(
-        _settings(BillingMode.STRIPE, SHADOW), _resources(Mock(), TABLE_NAME),
+        _settings(BillingMode.STRIPE, SHADOW),
+        _resources(Mock(), TABLE_NAME),
     )
     enforced = build_billing_enforcement(
-        _settings(BillingMode.STRIPE, ENFORCE), _resources(Mock(), TABLE_NAME),
+        _settings(BillingMode.STRIPE, ENFORCE),
+        _resources(Mock(), TABLE_NAME),
     )
     unmetered = build_billing_enforcement(LOCAL_BILLING_SETTINGS, _resources())
 
@@ -105,7 +109,8 @@ def _binding_callbacks(settings, resources):
 
 def test_callbacks_stripe_com_dynamodb_montam_audit_best_effort():
     callbacks = _binding_callbacks(
-        _settings(BillingMode.STRIPE, ENFORCE), _resources(Mock(), TABLE_NAME),
+        _settings(BillingMode.STRIPE, ENFORCE),
+        _resources(Mock(), TABLE_NAME),
     )
 
     audit = cast("Any", callbacks.started).billing._dependencies.audit

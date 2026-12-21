@@ -16,8 +16,12 @@ TASK = "aws_ecs_task_definition"
 
 
 def _change(kind: str, actions: list[str], name: str = "x") -> dict[str, Any]:
-    return {"address": f"{kind}.{name}", "type": kind, "mode": "managed",
-            "change": {"actions": actions}}
+    return {
+        "address": f"{kind}.{name}",
+        "type": kind,
+        "mode": "managed",
+        "change": {"actions": actions},
+    }
 
 
 def _plan(*changes: dict[str, Any]) -> dict[str, Any]:
@@ -50,9 +54,7 @@ def test_plano_so_com_replace_de_task_definition_e_updates_e_aceito() -> None:
         (_change("aws_s3_bucket", []), "action"),
     ],
 )
-def test_mudanca_fora_da_regra_e_recusada_com_endereco(
-    change: dict[str, Any], reason: str
-) -> None:
+def test_mudanca_fora_da_regra_e_recusada_com_endereco(change: dict[str, Any], reason: str) -> None:
     result = review(_plan(change), allow_iam=False)
     assert result.refused == ((change["address"], reason),)
 

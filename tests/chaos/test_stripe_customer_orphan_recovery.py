@@ -118,7 +118,8 @@ class FakeStripeCustomers:
                 self.search_failures -= 1
                 raise RateLimitError(429)
             hits = [
-                customer for customer in reversed(self.customers)
+                customer
+                for customer in reversed(self.customers)
                 if customer.metadata.billing_account_id == account_id
                 and customer.created <= indexed_until
             ]
@@ -227,14 +228,16 @@ class Orphan:
 def _app(catalog: DynamoBillingCatalog, gateway: StripeGateway, clock: MutableClock) -> FastAPI:
     app = FastAPI()
     app.include_router(router)
-    app.dependency_overrides.update({
-        get_billing_mode: lambda: BillingMode.STRIPE,
-        get_billing_principal: lambda: PRINCIPAL,
-        get_membership_authorizer: _GestorAuthorizer,
-        get_billing_catalog: lambda: catalog,
-        get_stripe_gateway: lambda: gateway,
-        get_billing_clock: lambda: clock.now,
-    })
+    app.dependency_overrides.update(
+        {
+            get_billing_mode: lambda: BillingMode.STRIPE,
+            get_billing_principal: lambda: PRINCIPAL,
+            get_membership_authorizer: _GestorAuthorizer,
+            get_billing_catalog: lambda: catalog,
+            get_stripe_gateway: lambda: gateway,
+            get_billing_clock: lambda: clock.now,
+        }
+    )
     return app
 
 
@@ -287,8 +290,14 @@ def _assert_attached(env: Env, orphan: Orphan) -> None:
         timedelta(hours=25),
         timedelta(days=30),
     ],
-    ids=["antes-da-indexacao", "busca-e-chave-validas", "fim-da-chave", "chave-expirada",
-         "apos-24h", "apos-30-dias"],
+    ids=[
+        "antes-da-indexacao",
+        "busca-e-chave-validas",
+        "fim-da-chave",
+        "chave-expirada",
+        "apos-24h",
+        "apos-30-dias",
+    ],
 )
 def test_replay_apos_queda_no_anexo_converge_para_um_customer(env: Env, delay: timedelta) -> None:
     orphan = _crash_before_attach(env)

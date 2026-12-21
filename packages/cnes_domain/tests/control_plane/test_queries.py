@@ -41,9 +41,7 @@ class _TypedQueries:
     def query_latest_succeeded_job(self, query: LatestSucceededJobQuery) -> Job | None:
         return None
 
-    def query_raw_manifest_chain(
-        self, query: RawManifestChainQuery
-    ) -> tuple[ManifestRef, ...]:
+    def query_raw_manifest_chain(self, query: RawManifestChainQuery) -> tuple[ManifestRef, ...]:
         return ()
 
     def query_waiting_runs_for_dependency(
@@ -56,9 +54,7 @@ class _IncompleteQueries:
     def query_latest_succeeded_job(self, query: LatestSucceededJobQuery) -> Job | None:
         return None
 
-    def query_raw_manifest_chain(
-        self, query: RawManifestChainQuery
-    ) -> tuple[ManifestRef, ...]:
+    def query_raw_manifest_chain(self, query: RawManifestChainQuery) -> tuple[ManifestRef, ...]:
         return ()
 
     def query_waiting_runs_for_dependency(

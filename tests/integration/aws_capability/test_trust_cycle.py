@@ -25,13 +25,24 @@ SCENARIOS = {
     "tipico": {"policy_lag": 3, "trust_lag": 3},
     "lento": {"assume_denials": 6, "policy_lag": 7, "trust_lag": 7},
     "pior_caso_limitado": {
-        "assume_denials": 11, "policy_lag": 12, "trust_lag": 12, "malformed_creates": 3,
+        "assume_denials": 11,
+        "policy_lag": 12,
+        "trust_lag": 12,
+        "malformed_creates": 3,
     },
 }
 KEYS = {
-    "assume_seconds", "chain_seconds", "self_assume", "duration_3601", "duration_3601_category",
-    "session_tags_before", "source_identity_before", "session_tags_after",
-    "session_tags_ready_seconds", "source_identity_after", "source_identity_ready_seconds",
+    "assume_seconds",
+    "chain_seconds",
+    "self_assume",
+    "duration_3601",
+    "duration_3601_category",
+    "session_tags_before",
+    "source_identity_before",
+    "session_tags_after",
+    "session_tags_ready_seconds",
+    "source_identity_after",
+    "source_identity_ready_seconds",
 }
 
 
@@ -75,7 +86,10 @@ def test_run_completo_remove_os_dois_roles_dentro_do_orcamento_e_da_janela(
     assert work_seconds(lab) * 1.2 <= PROFILE.window
     assert cleanup_seconds(lab) * 1.2 <= limits.cleanup_seconds
     assert outcome.evidence["final_counts_all_cap"] == {
-        "cognito": 0, "dynamodb": 0, "s3": 0, "iam": 0,
+        "cognito": 0,
+        "dynamodb": 0,
+        "s3": 0,
+        "iam": 0,
     }
 
 

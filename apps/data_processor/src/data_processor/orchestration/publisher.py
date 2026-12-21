@@ -1,4 +1,5 @@
 """Promotes committed unit outputs to an immutable dataset publication."""
+
 from __future__ import annotations
 
 import logging
@@ -199,11 +200,12 @@ class DatasetPublisher:
         version = _build_version(run, key, request.now)
         permit = self._publication_policy(run)
         _validate_permit(run, permit)
-        pointer = self._control_plane.publish_dataset(
-            _build_command(request, version, permit)
-        )
+        pointer = self._control_plane.publish_dataset(_build_command(request, version, permit))
         logger.info(
             "dataset_published tenant_id=%s run_id=%s version_id=%s outputs=%d",
-            run.tenant_id, run.run_id, version.version_id, len(manifests),
+            run.tenant_id,
+            run.run_id,
+            version.version_id,
+            len(manifests),
         )
         return PublishResult(version=version, pointer=pointer, run_manifest=run_manifest)

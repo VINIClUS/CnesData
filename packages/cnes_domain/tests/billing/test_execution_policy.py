@@ -350,7 +350,8 @@ def test_rejeita_ack_tardio_com_prova_de_dispatch_divergente(
     ids=["cancel", "fence"],
 )
 def test_ack_tardio_preserva_guards_de_cancelamento_e_fence(
-    state: RunBillingState, code: str,
+    state: RunBillingState,
+    code: str,
 ) -> None:
     fake = FakeControlPlane(dispatch=_started_dispatch(), state=state)
     fake.run = fake.run.model_copy(update={"state": RunState.PUBLISHED})

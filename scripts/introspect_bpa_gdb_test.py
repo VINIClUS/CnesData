@@ -1,4 +1,5 @@
 """Teste do introspect_bpa_gdb - parse + format."""
+
 from scripts.introspect_bpa_gdb import ColumnInfo, TableInfo, format_table_markdown
 
 
