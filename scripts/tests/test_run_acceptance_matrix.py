@@ -396,9 +396,9 @@ def _result(*statuses: str) -> AcceptanceMatrixResult:
             "aws",
             f"billing.c{index}" if status == "SKIP_NOT_RELEASED" else f"c{index}",
             COMMIT,
-            status,
+            status,  # type: ignore[arg-type]
             "0" * 64,
-            1,  # type: ignore[arg-type]
+            1,
             "motivo" if status == "GAP" else None,
         )
         for index, status in enumerate(statuses)

@@ -44,7 +44,7 @@ _PUBLIC = {
 }
 _RETURN = "    return JSONResponse(envelope.model_dump(), headers=headers)"
 _ME_CALL = 'apiFetch<Me>("/dashboard/auth/me",'
-_CLIENT_CALL = '            "dynamodb", region_name=settings.region,'
+_CLIENT_CALL = '                "dynamodb",\n                region_name=settings.region,'
 _ASSIGN = "        self._client = client"
 _PROVIDER = '        import boto3\n        self._client = boto3.client("dynamodb")'
 _LEAD_ANCHOR = "        try:\n            response = self.client.get_item("
@@ -119,7 +119,7 @@ _MUTANTS = {
         "key",
         _RAW,
         _CLIENT_CALL,
-        _CLIENT_CALL + ' aws_access_key_id="test",',
+        _CLIENT_CALL + '\n                aws_access_key_id="test",',
         None,
     ),
 }

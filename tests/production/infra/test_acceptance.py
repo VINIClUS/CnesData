@@ -308,7 +308,8 @@ def test_valores_com_padrao_de_segredo_falham_sem_literal_no_repositorio(
         [
             "secret_value reason=aws_access_key type=aws_lambda_function "
             "address=aws_lambda_function.chave",
-            "secret_value reason=private_key type=aws_lambda_function address=aws_lambda_function.pem",
+            "secret_value reason=private_key type=aws_lambda_function "
+            "address=aws_lambda_function.pem",
         ],
     )
 

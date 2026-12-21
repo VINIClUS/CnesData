@@ -185,8 +185,9 @@ _MUTANTS = {
     "chave_argumento_cliente": (
         6,
         CLIENTS,
-        '            "dynamodb", region_name=settings.region,',
-        '            "dynamodb", region_name=settings.region, aws_secret_access_key="test",',
+        '                "dynamodb",\n                region_name=settings.region,',
+        '                "dynamodb",\n                region_name=settings.region,\n'
+        '                aws_secret_access_key="test",',
     ),
     "chave_leitura_mapping": (
         6,

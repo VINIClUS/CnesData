@@ -22,8 +22,8 @@ GOLANGCI = ROOT / "apps/dump_agent_go/.golangci.yml"
 # Conferidos em https://go.dev/dl/?mode=json&include=all e no
 # golangci-lint-<versão>-checksums.txt do release; bump de versão exige a linha nova aqui.
 OFFICIAL_SHA256 = {
-    "go1.26.12.linux-amd64.tar.gz": "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f",
-    "golangci-lint-2.14.0-linux-amd64.tar.gz": "ab90aeb7b066f92a33415b638a50fe5344bbb75a0d32ad30cc248d88f81032ab",
+    "go1.26.12.linux-amd64.tar.gz": "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f",  # noqa: E501
+    "golangci-lint-2.14.0-linux-amd64.tar.gz": "ab90aeb7b066f92a33415b638a50fe5344bbb75a0d32ad30cc248d88f81032ab",  # noqa: E501
 }
 
 CURL_FAKE = r"""#!/usr/bin/env bash

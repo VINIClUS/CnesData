@@ -132,7 +132,9 @@ def _static_overrides(boundary: Node, artifacts: Node) -> list[Node]:
         artifacts["schema"],
         {
             "value": STATIC_BUCKET_DEFAULTS["bucket_regional_domain_name"],
-            "source": "tests/production/infra/test_static_web_composition.py::STATIC_BUCKET_DEFAULTS",
+            "source": (
+                "tests/production/infra/test_static_web_composition.py::STATIC_BUCKET_DEFAULTS"
+            ),
         },
     )
 
