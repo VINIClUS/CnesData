@@ -1,4 +1,4 @@
-"""Gates 30/31/32 de ponta a ponta (.sh -> adapter -> ratchet) num repo git temporário."""
+"""Gates 30 e 32 de ponta a ponta (.sh -> adapter -> ratchet) num repo git temporário."""
 
 from __future__ import annotations
 
@@ -9,12 +9,8 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pytest
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
 
 _ROOT = Path(__file__).resolve().parents[2]
 _VENV_BIN = Path(sys.executable).parent
@@ -24,11 +20,10 @@ _TOOLING = [
     "scripts/quality/lib.sh",
     "scripts/quality/ratchet.py",
     "scripts/quality/check_limits.py",
+    "scripts/quality/symbols.py",
     "scripts/quality/adapters/__init__.py",
-    "scripts/quality/adapters/ruff_json.py",
     "scripts/quality/adapters/ast_grep.py",
     "scripts/quality/checks.d/30-limits.sh",
-    "scripts/quality/checks.d/31-complexity.sh",
     "scripts/quality/checks.d/32-ast-grep.sh",
     "sgconfig.yml",
 ]
@@ -36,15 +31,6 @@ _UV_SHIM = (
     '#!/usr/bin/env bash\n[ "$1" = run ] && shift\n[ "$1" = --no-build ] && shift\nexec "$@"\n'
 )
 _LONG_BODY = "".join(f"    x{index} = {index}\n" for index in range(51))
-
-
-def _long(lines: int) -> str:
-    return "def longa():\n" + "".join(f"    x{index} = {index}\n" for index in range(lines))
-
-
-def _branches(count: int) -> str:
-    body = "".join(f"    if x == {index}:\n        return {index}\n" for index in range(count))
-    return f"def ramos(x):\n{body}    return -1\n"
 
 
 @dataclass(frozen=True)
@@ -61,15 +47,9 @@ _GATES = [
         "limits",
         {
             "apps/x/validação.py": f"def longa():\n{_LONG_BODY}",
-            "deploy/fora.py": "def cinco(a, b, c, d, e):\n    return a\n",
+            "deploy/fora.py": "x = 1\n" * 501,
         },
-        ("apps/x/validação.py::function-body::longa", "deploy/fora.py::parameters::cinco"),
-    ),
-    _Gate(
-        "31-complexity",
-        "complexity",
-        {"deploy/saida.py": "# ruff: noqa\n\n\ndef mostra(x):\n    print(x)\n"},
-        ("deploy/saida.py::T201::mostra",),
+        ("apps/x/validação.py::function-body::longa", "deploy/fora.py::file-length::file"),
     ),
     _Gate(
         "32-ast-grep",
@@ -166,65 +146,9 @@ def test_gate_passa_limpo_falha_com_semente_e_falha_com_baseline_encolhivel(
     assert f"ratchet_stale tool={gate.tool}" in output
 
 
-@dataclass(frozen=True)
-class _Legacy:
-    script: str
-    tool: str
-    key: str
-    source: Callable[[int], str]
-    size: int
-
-
-_LEGACY = [
-    _Legacy("30-limits", "limits", "apps/x/legado.py::function-body::longa", _long, 52),
-    _Legacy("31-complexity", "complexity", "apps/x/legado.py::C901::ramos", _branches, 11),
-]
-
-
-def _check_after_resize(
-    repo: Path, env: dict[str, str], legacy: _Legacy, size: int
-) -> tuple[int, str]:
-    (repo / "apps/x/legado.py").write_text(legacy.source(size), encoding="utf-8")
-    return _run(repo, env, legacy.script)
-
-
-@pytest.mark.parametrize("legacy", _LEGACY, ids=[legacy.script for legacy in _LEGACY])
-def test_violacao_legada_que_cresce_regride_e_que_encolhe_pede_update(
-    tmp_path: Path, legacy: _Legacy
-) -> None:
-    repo, env = _repo(tmp_path)
-    _write_minimal_baseline(repo, legacy.tool)
-    (repo / "apps/x").mkdir(parents=True)
-    (repo / "apps/x/legado.py").write_text(legacy.source(legacy.size), encoding="utf-8")
-    _git(repo, env, "add", "-A")
-    assert _run(repo, env, legacy.script, "update")[0] == 0
-    count = _baseline(repo, legacy.tool)[legacy.key]
-    assert count == 2
-
-    rc, output = _check_after_resize(repo, env, legacy, legacy.size + 1)
-    assert rc == 1, output
-    assert f"ratchet_regression tool={legacy.tool} key={legacy.key} baseline=2 current=3" in output
-
-    rc, output = _check_after_resize(repo, env, legacy, legacy.size - 1)
-    assert rc == 1, output
-    assert f"ratchet_stale tool={legacy.tool} key={legacy.key} baseline=2 current=1" in output
-
-
-_PRINT = "def mostra(x):\n    print(x)\n"
 _CLOCK = "from datetime import UTC, datetime\n\n\ndef agora():\n    return datetime.now(UTC)\n"
 _HIDDEN = ("scripts/.audit/a.py", "apps/y/escondido.py", "apps/z/ignorado.py")
 _SCOPE = [
-    _Gate(
-        "31-complexity",
-        "complexity",
-        {"apps/x/ruff.toml": '[lint.per-file-ignores]\n"*.py" = ["T201"]\n', "apps/x/b.py": _PRINT},
-        (
-            "apps/x/b.py::T201::mostra",
-            "apps/y/escondido.py::T201::mostra",
-            "apps/z/ignorado.py::T201::mostra",
-            "scripts/.audit/a.py::T201::mostra",
-        ),
-    ),
     _Gate(
         "32-ast-grep",
         "ast-grep",
@@ -238,10 +162,9 @@ _SCOPE = [
 ]
 
 
-def _seed_hidden(repo: Path, env: dict[str, str], gate: _Gate) -> None:
-    source = _PRINT if gate.tool == "complexity" else _CLOCK
-    files = dict.fromkeys(_HIDDEN, source)
-    for name, content in {**files, "apps/y/.ignore": "escondido.py\n", **gate.seed}.items():
+def _seed_hidden(repo: Path, env: dict[str, str]) -> None:
+    files = dict.fromkeys(_HIDDEN, _CLOCK)
+    for name, content in {**files, "apps/y/.ignore": "escondido.py\n"}.items():
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_text(content, encoding="utf-8")
     _git(repo, env, "add", "-A")
@@ -255,7 +178,7 @@ def test_gate_ve_todo_py_listado_pelo_git_mesmo_escondido_do_scanner(
 ) -> None:
     repo, env = _repo(tmp_path)
     _write_minimal_baseline(repo, gate.tool)
-    _seed_hidden(repo, env, gate)
+    _seed_hidden(repo, env)
 
     rc, output = _run(repo, env, gate.script)
 

@@ -23,7 +23,7 @@ _TOOLING = [
     "scripts/quality/__init__.py",
     "scripts/quality/lib.sh",
     "scripts/quality/ratchet.py",
-    "scripts/quality/check_limits.py",
+    "scripts/quality/symbols.py",
     "scripts/quality/adapters/__init__.py",
     "scripts/quality/adapters/vulture.py",
     "scripts/quality/adapters/framework_facts.py",

@@ -76,7 +76,7 @@ def _reserve_next_wave(
     )
 
 
-def _settle_started(
+def _settle_started(  # noqa: PLR0913
     control_plane: ControlPlanePort,
     executor: ProcessorExecutorPort,
     plan: RunPlan,
@@ -225,7 +225,7 @@ def _settle_foreign_bind(
     return True
 
 
-def _start_and_bind(
+def _start_and_bind(  # noqa: PLR0913
     control_plane: ControlPlanePort,
     executor: ProcessorExecutorPort,
     execution: ExecutionPolicyConfig,
@@ -270,7 +270,7 @@ def _start_and_bind(
     return execution_ref if bound is None else cast("str", bound.execution_ref)
 
 
-def _dispatch_protocol(
+def _dispatch_protocol(  # noqa: PLR0913
     control_plane: ControlPlanePort,
     executor: ProcessorExecutorPort,
     execution: ExecutionPolicyConfig,

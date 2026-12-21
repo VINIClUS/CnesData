@@ -49,7 +49,7 @@ ORDER BY est.CNES
 """
 
 
-def _connect(host: str, port: int, db: str, user: str, pw: str):
+def _connect(host: str, port: int, db: str, user: str, pw: str):  # noqa: PLR0913
     return fdb.connect(
         host=host,
         port=port,

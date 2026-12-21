@@ -216,7 +216,7 @@ def _degraded_unit_with_outputs(unit_id: str = "unit-d") -> RunUnit:
     return base.model_copy(update={"output_manifests": (_bare_ref(),)})
 
 
-def _seed_manifest(
+def _seed_manifest(  # noqa: PLR0913
     store: _FakeObjectStore,
     unit_id: str,
     attempt: int,

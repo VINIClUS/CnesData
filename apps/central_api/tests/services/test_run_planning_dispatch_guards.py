@@ -236,7 +236,7 @@ def _accepted_local_manifest() -> RawManifestRecord:
     )
 
 
-def test_identidade_divergente_nao_adquire_o_permit(
+def test_identidade_divergente_nao_adquire_o_permit(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -254,7 +254,7 @@ def test_identidade_divergente_nao_adquire_o_permit(
     assert _permit(gate) is None
 
 
-def test_erro_ambiguo_na_reentrada_tardia_nao_libera(
+def test_erro_ambiguo_na_reentrada_tardia_nao_libera(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -282,7 +282,7 @@ def test_erro_ambiguo_na_reentrada_tardia_nao_libera(
     assert rival.admit(_NEXT, clock.now()) == DispatchDeferred(DeferralReason.PERMIT_HELD)
 
 
-def test_reentrada_sem_bind_com_fence_fechado_nao_inicia_execucao_nova(
+def test_reentrada_sem_bind_com_fence_fechado_nao_inicia_execucao_nova(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -311,7 +311,7 @@ def test_reentrada_sem_bind_com_fence_fechado_nao_inicia_execucao_nova(
     assert _held(gate).holder == _holder(dispatch)
 
 
-def test_reentrada_sem_reconciliador_nativo_mantem_claim_sem_reenviar(
+def test_reentrada_sem_reconciliador_nativo_mantem_claim_sem_reenviar(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -334,7 +334,7 @@ def test_reentrada_sem_reconciliador_nativo_mantem_claim_sem_reenviar(
     assert (_held(gate).holder, _held(gate).execution_ref) == (_holder(dispatch), None)
 
 
-def test_erro_de_probe_num_run_nao_deixa_os_seguintes_em_waiting_inputs(
+def test_erro_de_probe_num_run_nao_deixa_os_seguintes_em_waiting_inputs(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -388,7 +388,7 @@ def test_reconcile_abre_a_passada_da_api_antes_de_listar_os_runs(
     assert recorder.calls == ["reconcile", "list", "admit", "confirm"]
 
 
-def test_recover_libera_o_permit_da_execucao_encerrada_com_fence_fechado(
+def test_recover_libera_o_permit_da_execucao_encerrada_com_fence_fechado(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -406,7 +406,7 @@ def test_recover_libera_o_permit_da_execucao_encerrada_com_fence_fechado(
     assert _permit(gate) is None
 
 
-def test_erro_do_reconcile_falha_o_recover_da_api_depois_de_lancar_os_runs(
+def test_erro_do_reconcile_falha_o_recover_da_api_depois_de_lancar_os_runs(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -461,7 +461,7 @@ def test_dispatch_desabilitado_nao_reconcilia_o_gate(service: RunPlanningService
     assert recorder.calls == []
 
 
-def test_cancelamento_sem_gate_nao_rele_as_unidades(
+def test_cancelamento_sem_gate_nao_rele_as_unidades(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     service: RunPlanningService,
@@ -485,7 +485,7 @@ def test_cancelamento_sem_gate_nao_rele_as_unidades(
 
 
 @pytest.mark.parametrize("caller", _CALLERS, ids=["inicial", "recovery"])
-def test_quota_esgotada_nao_chama_executor(
+def test_quota_esgotada_nao_chama_executor(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -506,7 +506,7 @@ def test_quota_esgotada_nao_chama_executor(
 
 
 @pytest.mark.parametrize("caller", _CALLERS, ids=["inicial", "recovery"])
-def test_quota_esgotada_libera_permit_de_unidade(
+def test_quota_esgotada_libera_permit_de_unidade(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     gate: DynamoDBControlPlane,
@@ -524,7 +524,7 @@ def test_quota_esgotada_libera_permit_de_unidade(
 
 
 @pytest.mark.parametrize("caller", _CALLERS, ids=["inicial", "recovery"])
-def test_task_hours_fora_do_caminho_de_decisao(
+def test_task_hours_fora_do_caminho_de_decisao(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -555,7 +555,7 @@ def test_task_hours_fora_do_caminho_de_decisao(
     [RunPlanningService.recover, lambda service: _coordinator(service).recover()],
     ids=["api", "processor"],
 )
-def test_reconcile_sem_cas_nativo_mantem_permit_preso_por_erro_na_quota(
+def test_reconcile_sem_cas_nativo_mantem_permit_preso_por_erro_na_quota(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,

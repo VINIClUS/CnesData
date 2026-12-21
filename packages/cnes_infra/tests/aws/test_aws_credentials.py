@@ -334,7 +334,7 @@ def test_tick_loga_falha_engolida_pelo_botocore_na_advisory(
     ],
     ids=["leitor-recusa", "expirada"],
 )
-def test_tick_loga_o_tipo_da_falha_na_mandatoria_e_segue(
+def test_tick_loga_o_tipo_da_falha_na_mandatoria_e_segue(  # noqa: PLR0913
     adoption: CredentialAdoption,
     clock: _Clock,
     host: _Host,

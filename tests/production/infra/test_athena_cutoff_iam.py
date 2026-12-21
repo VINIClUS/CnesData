@@ -222,7 +222,7 @@ def test_janela_e_corte_por_query_cabem_nos_100_gb_do_mes(scheduled_plan: Node) 
 def test_unico_par_role_acao_athena_e_o_update_work_group_do_cutoff(
     all_root_plans: dict[str, Node],
 ) -> None:
-    for label, plan in all_root_plans.items():
+    for label, plan in all_root_plans.items():  # noqa: PLR1702
         pairs = set()
         for kind in ("aws_iam_role_policy", "aws_iam_policy"):
             for item in of_type(plan, kind):

@@ -193,7 +193,7 @@ def map_apa_to_fato(
     return fatos
 
 
-def map_bpi_to_fato(
+def map_bpi_to_fato(  # noqa: PLR0913
     df: pl.DataFrame,
     lookup: _SIADimLookup,
     *,

@@ -85,7 +85,7 @@ def _emit_revoked_runs(
     response_model=RevocationOut,
     dependencies=[Depends(require_billing_enabled)],
 )
-def revoke_billing_account(
+def revoke_billing_account(  # noqa: PLR0913
     billing_account_id: Annotated[str, Path(min_length=1, max_length=128)],
     body: RevocationCreate,
     ctx: Annotated[BillingContext, Depends(get_billing_context)],

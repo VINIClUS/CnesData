@@ -83,7 +83,7 @@ class DatasusCnesRawAdapter:
     def _project_rows(self, request: DatasusCnesRequest) -> list[dict[str, object]]:
         iterator = iter(self._transport.fetch(request))
         failed = True
-        try:
+        try:  # noqa: PLR1702
             projected = [self._project(row, request) for row in iterator]
             failed = False
             return projected

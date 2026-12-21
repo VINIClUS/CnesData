@@ -90,7 +90,7 @@ def test_checkout_com_reserva_de_outra_chave_retorna_409_checkout_in_progress(cl
         (PermanentBillingError("stripe_subscription_exists"), 409, "subscription_exists"),
     ],
 )
-def test_checkout_libera_reserva_quando_gateway_recusa_antes_da_sessao(
+def test_checkout_libera_reserva_quando_gateway_recusa_antes_da_sessao(  # noqa: PLR0913
     client,
     env,
     error,
@@ -126,7 +126,13 @@ def test_checkout_nao_libera_reserva_reaproveitada_de_tentativa_anterior(client,
         (BillingDependencyError("dynamodb_unavailable"), 503, "billing_dependency_unavailable"),
     ],
 )
-def test_checkout_mantem_reserva_quando_sessao_pode_existir(client, env, error, status, detail):
+def test_checkout_mantem_reserva_quando_sessao_pode_existir(  # noqa: PLR0913
+    client,
+    env,
+    error,
+    status,
+    detail,
+):
     env.gateway.create_checkout.side_effect = error
     response = post(client, "checkout")
     assert (response.status_code, response.json()) == (status, {"detail": detail})

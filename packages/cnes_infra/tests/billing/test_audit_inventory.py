@@ -60,7 +60,7 @@ def _str(node: ast.AST | None) -> str | None:
 
 def _module_constants(trees: Mapping[Path, ast.Module]) -> dict[str, str]:
     constants: dict[str, str] = {}
-    for tree in trees.values():
+    for tree in trees.values():  # noqa: PLR1702
         for node in tree.body:
             if isinstance(node, ast.Assign) and len(node.targets) == 1:
                 target, value = node.targets[0], _str(node.value)

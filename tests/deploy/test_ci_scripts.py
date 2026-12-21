@@ -265,7 +265,7 @@ def test_ecr_com_tag_da_tree_em_outro_digest_e_recusado(tmp_path: Path) -> None:
         "repositorio_inexistente",
     ],
 )
-def test_ecr_nao_imprime_o_account_id_no_console(
+def test_ecr_nao_imprime_o_account_id_no_console(  # noqa: PLR0913
     tmp_path: Path, mode: str, extra: dict[str, str], status: int, error: str
 ) -> None:
     result = run_script("promote.sh", promote_env(tmp_path, mode) | extra, "ecr")

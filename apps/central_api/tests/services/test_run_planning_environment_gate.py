@@ -140,7 +140,7 @@ def _admission(gate: DynamoDBControlPlane, executor: _StepFunctions) -> Environm
 
 
 @pytest.fixture
-def service(
+def service(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     store: _FakeObjectStore,
@@ -225,7 +225,7 @@ def _claim(dispatch: RunDispatch, clock: _MutableClock) -> ClaimRunUnit:
     )
 
 
-def test_fence_fechado_nao_chama_step_functions(
+def test_fence_fechado_nao_chama_step_functions(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -249,7 +249,7 @@ def test_fence_fechado_nao_chama_step_functions(
     assert _permit(gate) is None
 
 
-def test_erro_ambiguo_mantem_permit_apos_grace_sem_prova_de_cancelamento(
+def test_erro_ambiguo_mantem_permit_apos_grace_sem_prova_de_cancelamento(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -277,7 +277,7 @@ def test_erro_ambiguo_mantem_permit_apos_grace_sem_prova_de_cancelamento(
     [({}, _GRACE), ({_ORPHAN_REF: ExecutionStatus.CANCELED}, timedelta(0))],
     ids=["ausencia-provada", "execucao-terminal"],
 )
-def test_permit_orfao_e_reconciliado_no_acquire(
+def test_permit_orfao_e_reconciliado_no_acquire(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -300,7 +300,7 @@ def test_permit_orfao_e_reconciliado_no_acquire(
     assert (_held(gate).holder, _held(gate).token) == (_holder(dispatch), 2)
 
 
-def test_permit_vivo_com_bind_rejeita_segundo_acquire(
+def test_permit_vivo_com_bind_rejeita_segundo_acquire(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -322,7 +322,7 @@ def test_permit_vivo_com_bind_rejeita_segundo_acquire(
     assert _active(adapter).state is DispatchState.RESERVED
 
 
-def test_recover_devolve_adiamento_e_nao_excecao(
+def test_recover_devolve_adiamento_e_nao_excecao(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -342,7 +342,7 @@ def test_recover_devolve_adiamento_e_nao_excecao(
     ]
 
 
-def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(
+def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -367,7 +367,7 @@ def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(
     assert (_held(gate).holder, _held(gate).token) == (_holder(current), 2)
 
 
-def test_billing_negado_nao_adquire_o_permit(
+def test_billing_negado_nao_adquire_o_permit(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -393,7 +393,7 @@ def test_billing_negado_nao_adquire_o_permit(
     assert _permit(gate) is None
 
 
-def test_compensacao_do_bind_libera_o_permit(
+def test_compensacao_do_bind_libera_o_permit(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -412,7 +412,7 @@ def test_compensacao_do_bind_libera_o_permit(
     assert _next_acquire(gate, clock) is AcquisitionStatus.ACQUIRED
 
 
-def test_compensacao_do_callback_started_libera_o_permit_vinculado(
+def test_compensacao_do_callback_started_libera_o_permit_vinculado(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -442,7 +442,7 @@ def test_compensacao_do_callback_started_libera_o_permit_vinculado(
     assert _next_acquire(gate, clock) is AcquisitionStatus.ACQUIRED
 
 
-def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(
+def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -465,7 +465,7 @@ def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(
     assert _next_acquire(gate, clock) is AcquisitionStatus.ACQUIRED
 
 
-def test_cancelamento_mantem_o_permit_da_execucao_ainda_viva(
+def test_cancelamento_mantem_o_permit_da_execucao_ainda_viva(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -487,7 +487,7 @@ def test_cancelamento_mantem_o_permit_da_execucao_ainda_viva(
     assert _next_acquire(gate, clock) is AcquisitionStatus.HELD
 
 
-def test_dispatch_desabilitado_nao_consulta_o_gate(
+def test_dispatch_desabilitado_nao_consulta_o_gate(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,

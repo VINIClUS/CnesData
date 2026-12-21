@@ -311,7 +311,7 @@ def _execution(
     return ExecutionPolicyConfig(limit, lease_seconds, ExecutionCallbacks(policy, started))
 
 
-def _complete_dispatch(
+def _complete_dispatch(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _FakeExecutor,
     store: _FakeObjectStore,
@@ -744,7 +744,7 @@ def test_recover_com_limite_zero_retorna_vazio(adapter, clock):
     assert _processor_recoverable_runs(adapter, clock.now(), 0, set()) == ()
 
 
-def test_recover_isola_falha_de_um_run_e_falha_a_passada_depois_dos_demais(
+def test_recover_isola_falha_de_um_run_e_falha_a_passada_depois_dos_demais(  # noqa: PLR0913
     adapter, executor, store, clock, monkeypatch, caplog
 ):
     failed = _run().model_copy(update={"run_id": "a-failed"})
@@ -769,7 +769,7 @@ def test_recover_isola_falha_de_um_run_e_falha_a_passada_depois_dos_demais(
     assert "recover_run_error tenant_id=354130 run_id=a-failed" in caplog.text
 
 
-def test_recover_avanca_alem_de_candidatos_com_falha_persistente(
+def test_recover_avanca_alem_de_candidatos_com_falha_persistente(  # noqa: PLR0913
     adapter, executor, store, clock, monkeypatch
 ):
     failed_runs = tuple(
@@ -798,7 +798,13 @@ def test_recover_avanca_alem_de_candidatos_com_falha_persistente(
     assert resumed[-1] == "z-healthy"
 
 
-def test_resume_propaga_erro_de_status_desconhecido(adapter, executor, store, clock, monkeypatch):
+def test_resume_propaga_erro_de_status_desconhecido(  # noqa: PLR0913
+    adapter,
+    executor,
+    store,
+    clock,
+    monkeypatch,
+):
     _seed(adapter, manifests=_full_manifests())
     coordinator = PipelineCoordinator(_dependencies(adapter, executor, store, clock), _execution())
     coordinator.resume(_TENANT, _RUN_ID)

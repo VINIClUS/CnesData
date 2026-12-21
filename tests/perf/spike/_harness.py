@@ -58,7 +58,7 @@ def _fase(fn: Callable[[], None], rps: int, duracao_s: float) -> PhaseMetrics:
     )
 
 
-def run_spike(
+def run_spike(  # noqa: PLR0913
     fn: Callable[[], None],
     *,
     baseline_rps: int,

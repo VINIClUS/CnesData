@@ -93,7 +93,7 @@ _NORMALIZED_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
 }
 
 
-def _row(
+def _row(  # noqa: PLR0913
     cpf: str | None,
     cns: str | None,
     cbo: str = "225125",

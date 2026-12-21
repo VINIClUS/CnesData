@@ -454,7 +454,7 @@ def test_settle_propaga_erro_do_probe_sem_liberar(gate: _MemoryGate, probe: _Pro
         (ENV, True, "reason=out_of_range field=lease_seconds"),
     ],
 )
-def test_construtor_valida_ambiente_e_lease(
+def test_construtor_valida_ambiente_e_lease(  # noqa: PLR0913
     gate: _MemoryGate,
     probe: _Probe,
     environment: str,

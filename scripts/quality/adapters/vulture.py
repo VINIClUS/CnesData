@@ -16,7 +16,7 @@ from vulture.core import ERROR_CODES
 from vulture.utils import ExitCode
 
 from scripts.quality.adapters.framework_facts import Facts, Roots, facts
-from scripts.quality.check_limits import MODULE_SYMBOL, stdin_paths, symbol_at
+from scripts.quality.symbols import MODULE_SYMBOL, stdin_paths, symbol_at
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping, Sequence

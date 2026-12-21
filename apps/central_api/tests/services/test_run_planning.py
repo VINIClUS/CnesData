@@ -148,7 +148,7 @@ def _run(*, state: RunState = RunState.PLANNED, run_id: str = _RUN_ID) -> Run:
     )
 
 
-def _seed_raw_manifest(
+def _seed_raw_manifest(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     *,
@@ -495,7 +495,7 @@ def test_launch_dependencies_divergentes_do_catalogo_falha(adapter, executor, st
         RunState.CANCELED,
     ],
 )
-def test_launch_terminal_e_noop_read_only(adapter, executor, store, clock, state):
+def test_launch_terminal_e_noop_read_only(adapter, executor, store, clock, state):  # noqa: PLR0913
     terminal = _run(state=state)
     adapter.put_run(terminal)
     service = _service(adapter, executor, store, clock)

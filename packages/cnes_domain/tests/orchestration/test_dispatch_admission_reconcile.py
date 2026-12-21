@@ -190,7 +190,7 @@ def test_erro_do_probe_na_reentrada_com_fence_fechado_propaga_sem_reancorar(
         ),
     ],
 )
-def test_caminho_comum_do_admit_nao_ganha_leitura_nem_probe(
+def test_caminho_comum_do_admit_nao_ganha_leitura_nem_probe(  # noqa: PLR0913
     gate: _MemoryGate,
     probe: _Probe,
     common: _Common,
@@ -254,7 +254,7 @@ def test_permit_vinculado_nao_e_liberado_por_ausencia(gate: _MemoryGate, probe: 
     [(_ref(OTHER.dispatch_id), 3), (None, 0)],
     ids=["bind", "sem-bind"],
 )
-def test_cada_observacao_de_permit_vinculado_sem_execucao_gera_alerta(
+def test_cada_observacao_de_permit_vinculado_sem_execucao_gera_alerta(  # noqa: PLR0913
     gate: _MemoryGate,
     probe: _Probe,
     caplog: pytest.LogCaptureFixture,

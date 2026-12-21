@@ -7,7 +7,7 @@ def test_parse_benchstat_dois_cols() -> None:
     sample = """name         old time/op    new time/op    delta
 ExtractCnes    120ns ± 2%     110ns ± 1%    -8.33%  (p=0.001 n=10)
 ParquetGzip    500µs ± 5%     600µs ± 4%   +20.00%  (p=0.001 n=10)
-"""
+"""  # noqa: RUF001
     results = parse_benchstat(sample)
     assert len(results) == 2
     assert results[0].name == "ExtractCnes"

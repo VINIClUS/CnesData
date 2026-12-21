@@ -108,7 +108,7 @@ def _write_json(path: Path, payload: object) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def _write_directory(
+def _write_directory(  # noqa: PLR0913
     root: Path,
     *,
     gold: pl.DataFrame | None = None,

@@ -80,7 +80,7 @@ def _new_agent(command: NewEdgeAgent) -> Agent:
     return edge_agent(None, command.tenant_id, command.agent_id, command.fingerprint, command.now)
 
 
-def edge_agent(
+def edge_agent(  # noqa: PLR0913
     current: Agent | None, tenant_id: TenantId, agent_id: str, fingerprint: str, now: datetime
 ) -> Agent:
     if current is not None and current.state is AgentState.REVOKED:

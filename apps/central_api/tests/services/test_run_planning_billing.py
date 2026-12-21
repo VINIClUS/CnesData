@@ -112,7 +112,7 @@ def _instrument(adapter, executor, recorder) -> None:
     executor.cancel = _wrap("cancel", cancel)
 
 
-def _launcher(adapter, executor, store, clock, recorder, limit: int = 2):
+def _launcher(adapter, executor, store, clock, recorder, limit: int = 2):  # noqa: PLR0913
     adapter.put_run(_run())
     _seed_full_chain(adapter, store)
     _instrument(adapter, executor, recorder)
@@ -127,7 +127,7 @@ def _launcher(adapter, executor, store, clock, recorder, limit: int = 2):
     )
 
 
-def test_dispatch_e_reservado_antes_da_policy_e_started_vem_apos_start_e_bind(
+def test_dispatch_e_reservado_antes_da_policy_e_started_vem_apos_start_e_bind(  # noqa: PLR0913
     adapter, executor, store, clock, recorder
 ):
     service = _launcher(adapter, executor, store, clock, recorder)
@@ -138,7 +138,7 @@ def test_dispatch_e_reservado_antes_da_policy_e_started_vem_apos_start_e_bind(
 
 
 @pytest.mark.parametrize(("limit", "expected"), [(5, _READY_UNITS), (1, 1)])
-def test_policy_recebe_minimo_entre_unidades_prontas_e_limite_do_deployment(
+def test_policy_recebe_minimo_entre_unidades_prontas_e_limite_do_deployment(  # noqa: PLR0913
     adapter, executor, store, clock, recorder, limit, expected
 ):
     service = _launcher(adapter, executor, store, clock, recorder, limit=limit)
@@ -149,7 +149,7 @@ def test_policy_recebe_minimo_entre_unidades_prontas_e_limite_do_deployment(
     assert executor.started[0].max_concurrency == expected
 
 
-def test_started_recebe_a_mesma_instancia_de_permit_devolvida_pela_policy(
+def test_started_recebe_a_mesma_instancia_de_permit_devolvida_pela_policy(  # noqa: PLR0913
     adapter, executor, store, clock, recorder
 ):
     service = _launcher(adapter, executor, store, clock, recorder)
@@ -160,7 +160,13 @@ def test_started_recebe_a_mesma_instancia_de_permit_devolvida_pela_policy(
     assert recorder.seen[0] is recorder.permits[0]
 
 
-def test_policy_que_reduz_concorrencia_limita_o_start(adapter, executor, store, clock, recorder):
+def test_policy_que_reduz_concorrencia_limita_o_start(  # noqa: PLR0913
+    adapter,
+    executor,
+    store,
+    clock,
+    recorder,
+):
     recorder.clamp = 1
     service = _launcher(adapter, executor, store, clock, recorder, limit=4)
 
@@ -170,7 +176,13 @@ def test_policy_que_reduz_concorrencia_limita_o_start(adapter, executor, store, 
     assert executor.started[0].max_concurrency == 1
 
 
-def test_policy_negada_nao_inicia_execucao_nem_vincula(adapter, executor, store, clock, recorder):
+def test_policy_negada_nao_inicia_execucao_nem_vincula(  # noqa: PLR0913
+    adapter,
+    executor,
+    store,
+    clock,
+    recorder,
+):
     recorder.policy_error = EntitlementDenied("reason=quota_exhausted")
     service = _launcher(adapter, executor, store, clock, recorder)
 
@@ -182,7 +194,7 @@ def test_policy_negada_nao_inicia_execucao_nem_vincula(adapter, executor, store,
     assert _stored_dispatch(adapter).state is DispatchState.RESERVED
 
 
-def test_started_falho_cancela_execucao_finaliza_dispatch_e_propaga(
+def test_started_falho_cancela_execucao_finaliza_dispatch_e_propaga(  # noqa: PLR0913
     adapter, executor, store, clock, recorder
 ):
     recorder.started_error = RuntimeError("callback=down")
@@ -197,7 +209,7 @@ def test_started_falho_cancela_execucao_finaliza_dispatch_e_propaga(
     assert [request.execution_ref for request in executor.canceled] == [failed.execution_ref]
 
 
-def test_dispatch_reservado_pendente_e_reaproveitado_na_retomada(
+def test_dispatch_reservado_pendente_e_reaproveitado_na_retomada(  # noqa: PLR0913
     adapter, executor, store, clock, recorder
 ):
     recorder.policy_error = EntitlementDenied("reason=quota_exhausted")

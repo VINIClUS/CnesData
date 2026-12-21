@@ -139,7 +139,7 @@ async def _accept(
 
 
 @router.post("/webhooks/stripe", status_code=200)
-async def receive_stripe_webhook(
+async def receive_stripe_webhook(  # noqa: PLR0913
     request: Request,
     verifier: Annotated[WebhookVerifier, Depends(get_stripe_webhook_verifier)],
     inbox: Annotated[WebhookInboxPort, Depends(get_webhook_inbox)],

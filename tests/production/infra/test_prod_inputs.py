@@ -288,7 +288,7 @@ def test_variante_fixa_mantem_a_sfn_na_unit_viva_e_autoriza_a_familia_da_unit(
         ),
     ],
 )
-def test_roteamento_invalido_e_recusado(
+def test_roteamento_invalido_e_recusado(  # noqa: PLR0913
     tofu_context: TofuContext, identities: str, label: str, variables: Node, code: str
 ) -> None:
     suite = production_suite({label: variables}, identities)

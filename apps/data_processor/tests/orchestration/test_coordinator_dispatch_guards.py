@@ -233,7 +233,7 @@ def _reads_failing_after_the_first(
 
 
 @pytest.fixture
-def last_wave(
+def last_wave(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     store: _FakeObjectStore,
@@ -302,7 +302,7 @@ def test_identidade_divergente_nao_adquire_o_permit(
     assert _permit(gate) is None
 
 
-def test_erro_ambiguo_na_reentrada_tardia_nao_libera(
+def test_erro_ambiguo_na_reentrada_tardia_nao_libera(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -325,7 +325,7 @@ def test_erro_ambiguo_na_reentrada_tardia_nao_libera(
     assert _rival(gate, executor).admit(_NEXT, clock.now()) == _PERMIT_HELD
 
 
-def test_reentrada_sem_bind_com_fence_fechado_nao_inicia_execucao_nova(
+def test_reentrada_sem_bind_com_fence_fechado_nao_inicia_execucao_nova(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -353,7 +353,7 @@ def test_reentrada_sem_bind_com_fence_fechado_nao_inicia_execucao_nova(
     assert _held(gate).holder == _holder(dispatch)
 
 
-def test_reentrada_sem_reconciliador_nativo_mantem_claim_sem_reenviar(
+def test_reentrada_sem_reconciliador_nativo_mantem_claim_sem_reenviar(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -375,7 +375,7 @@ def test_reentrada_sem_reconciliador_nativo_mantem_claim_sem_reenviar(
     assert (_held(gate).holder, _held(gate).execution_ref) == (_holder(dispatch), None)
 
 
-def test_reconcile_abre_a_passada_antes_de_listar_os_runs(
+def test_reconcile_abre_a_passada_antes_de_listar_os_runs(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     store: _FakeObjectStore,
@@ -393,7 +393,7 @@ def test_reconcile_abre_a_passada_antes_de_listar_os_runs(
     assert events == ["reconcile", "list", "admit", "confirm", "list"]
 
 
-def test_recover_libera_o_permit_da_execucao_publicada_com_fence_fechado(
+def test_recover_libera_o_permit_da_execucao_publicada_com_fence_fechado(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -415,7 +415,7 @@ def test_recover_libera_o_permit_da_execucao_publicada_com_fence_fechado(
     assert executor.calls.count("probe") == probes + 1
 
 
-def test_recover_libera_o_permit_apos_o_finalizador_de_revogacao_do_billing(
+def test_recover_libera_o_permit_apos_o_finalizador_de_revogacao_do_billing(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -436,7 +436,7 @@ def test_recover_libera_o_permit_apos_o_finalizador_de_revogacao_do_billing(
     assert executor.calls.count("start") == 1
 
 
-def test_throttling_no_probe_nao_derruba_o_after_persist(
+def test_throttling_no_probe_nao_derruba_o_after_persist(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -454,7 +454,7 @@ def test_throttling_no_probe_nao_derruba_o_after_persist(
     assert _held(gate).holder == _holder(last_wave)
 
 
-def test_erro_do_reconcile_nao_impede_a_recuperacao_e_falha_a_passada(
+def test_erro_do_reconcile_nao_impede_a_recuperacao_e_falha_a_passada(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -481,7 +481,7 @@ def test_erro_do_reconcile_nao_impede_a_recuperacao_e_falha_a_passada(
     assert record.exc_info[0] is ProcessorExecutionUnavailable
 
 
-def test_run_falho_prevalece_sobre_o_erro_do_reconcile(
+def test_run_falho_prevalece_sobre_o_erro_do_reconcile(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -501,7 +501,7 @@ def test_run_falho_prevalece_sobre_o_erro_do_reconcile(
     assert _permit(gate) == orphan
 
 
-def test_perfil_sem_gate_publica_com_uma_unica_leitura_das_unidades(
+def test_perfil_sem_gate_publica_com_uma_unica_leitura_das_unidades(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     store: _FakeObjectStore,

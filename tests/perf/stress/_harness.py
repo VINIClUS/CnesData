@@ -28,7 +28,7 @@ def rampa_sync(
     duracao_s: float = 30.0,
 ) -> list[StressResult]:
     out: list[StressResult] = []
-    for rps in rps_values:
+    for rps in rps_values:  # noqa: PLR1702
         intervalo = 1.0 / rps
         latencias_ms: list[float] = []
         erros = 0

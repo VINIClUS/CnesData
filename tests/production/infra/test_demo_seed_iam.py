@@ -164,7 +164,7 @@ def _documents(events: list[Node]) -> tuple[Node, Node]:
 
 
 def _condition_matches(condition: Node, context: Node) -> bool:
-    for operator, entries in condition.items():
+    for operator, entries in condition.items():  # noqa: PLR1702
         for key, expected in entries.items():
             actual = context.get(key)
             values = expected if isinstance(expected, list) else [expected]

@@ -30,7 +30,7 @@ class CircuitBreaker:
         reset_after: Segundos até transição OPEN → HALF-OPEN.
     """
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         failure_threshold: int = 3,
         service_name: str = "external",
