@@ -16,6 +16,11 @@ barato e mais determinístico que consegue decidi-la.
 
 Um comentário de review que aparece duas vezes vira regra no menor nível possível.
 
+Regra do tooling: ferramenta madura + ratchet; nada de reimplementar ruff ou Sonar. Foram
+removidos os checks AST de parâmetros e aninhamento, o ratchet `complexity`, a distância da
+sequência principal, o relatório de fitness (Go, hotspots) e o gremlins; recuperáveis do commit
+`680ece4d`. Complexidade cognitiva e duplicação ficam com o SonarQube Cloud.
+
 ## Camadas e gates
 
 | Camada | Ferramenta | Gate | Status |
@@ -25,14 +30,15 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 | Estática | fronteiras Python: import-linter (`.importlinter`) | `checks.d`, required `lint-test-coverage` | ativo |
 | Estática | fronteiras Go: depguard + gofmt, inclusive `_windows.go` | "Gate Go" do Jenkins, só no release | ativo; hoje a fronteira Go só é checada no release, não em PR |
 | Estática | fronteiras web: eslint `import-x/no-restricted-paths` | job `ci` do `web-dashboard CI` | ativo, informativo (não é required) |
-| Estática | limites do CLAUDE.md, C901 + T20, regras ast-grep do repo | ratchets `limits`, `complexity` e `ast-grep` (`checks.d/30`, `31`, `32`), required `lint-test-coverage` | ativo |
+| Estática | limites do CLAUDE.md (parâmetros, aninhamento), C901 e T20 | `ruff check`, required `lint-test-coverage` | ativo |
+| Estática | tamanho de arquivo e de função, regras ast-grep do repo | ratchets `limits` e `ast-grep` (`checks.d/30`, `32`), required `lint-test-coverage` | ativo |
 | Estática | código morto: vulture (Python), knip (web), deadcode (Go) | ratchet `dead-code-py` (`checks.d/40`, required `lint-test-coverage`); `dead-code-web` e `dead-code-go` (`nightly.d/40` e `41`) | ativo |
-| Arquitetura | fitness functions: ciclos entre componentes, distância da sequência principal (D), profundidade, mixins, hotspots | ratchets `fitness-cycles` e `fitness-main-sequence` (`checks.d/33` e `34`, só Python); relatório completo com Go e hotspots em `nightly.d/60` | ativo |
+| Arquitetura | fitness function: ciclos entre componentes | ratchet `fitness-cycles` (`checks.d/33`, só Python) | ativo |
 | Forma | `NewType` de domínio + codemod LibCST | pyright + drift de contratos | planejado (WS4) |
 | Testes | pytest + cobertura (100% branch packages, 90% apps) | required | ativo |
 | Testes | contratos JSON Schema/OpenAPI | drift em `ci_python_gate.sh` | ativo |
 | Testes | stateful, diferencial, golden Go→Python, `inline-snapshot`; contrato e diferencial do gate de ambiente; contrato do livro de cota | `checks.d/45-behavior.sh` (perfil `ci`), `nightly.d/20` (perfil `nightly`), `nightly.d/71` (gate), `nightly.d/72` (cota); snapshots na fase `apps` | ativo |
-| Testes | mutmut, gremlins, schemathesis | ratchets de score `mutmut` e `gremlins` (job `mutation` do `Quality nightly`); schemathesis em `checks.d/50` (amostra) e `nightly.d/45` | ativo |
+| Testes | mutmut, schemathesis | ratchet de score `mutmut` (job `mutation` do `Quality nightly`); schemathesis em `checks.d/50` (amostra) e `nightly.d/45` | ativo |
 | Testes | ordem aleatória (`pytest-randomly`) | `nightly.d` | ativo |
 | Formal | TLA+/TLC, CrossHair, Lean | `nightly.d` | planejado (WS6, WS7, WS9) |
 | Runtime | simulação determinística, invariantes | suíte rápida + `nightly.d` | planejado (WS8, WS10) |
@@ -52,9 +58,11 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 
 - **Violações:** uma chave `path::regra::símbolo` por ocorrência. Número de linha na chave é
   rejeitado, para que editar um arquivo não pareça regressão.
-- **Limites e C901:** em `limits` e no C901 de `complexity`, a chave conta unidades de excesso:
-  uma função de 53 linhas gera 3 ocorrências de `path::function-body::qualname`, e C901 13 gera
-  3 ocorrências. Crescer uma violação legada regride; encolher pede update.
+- **Limites:** em `limits` a chave conta linhas de excesso: uma função de 53 linhas gera 3
+  ocorrências de `path::function-body::qualname`. Crescer uma violação legada regride; encolher
+  pede update.
+- **Regras do ruff:** C901, PLR0913, PLR1702 e T20 não têm ratchet. O legado leva `# noqa`
+  (ou `per-file-ignores`, nos scripts que imprimem) e o RUF100 recusa noqa sobrando.
 - **Scores:** linhas `<chave> <0..100>` (ex.: score de mutação por módulo), com `--tolerance`.
 - **Regressão** (contagem sobe ou score cai) falha.
 - **Stale** (baseline poderia encolher ou subir e não foi atualizada) também falha. A mensagem
@@ -80,9 +88,8 @@ próprio checkout.
 
 ### Escopo e supressões
 
-- Os gates 30, 31 e 32 varrem a lista de `git ls-files --cached --others --exclude-standard`,
-  não o filesystem; o 31 roda o ruff com `--isolated`, então nem `noqa` nem configuração do
-  ruff escondem C901 ou T20.
+- Os gates 30 e 32 varrem a lista de `git ls-files --cached --others --exclude-standard`, não o
+  filesystem.
 - `ast-grep-ignore` inline vira uma chave `path::ast-grep-ignore::símbolo` por match que ele
   esconde, então suprimir também passa pelo ratchet.
 - `ast-grep-ignore` de arquivo inteiro (comentário na 1ª linha seguido de linha em branco) é
@@ -153,12 +160,9 @@ calada.
   cada pacote em `src/<pkg>`, porque o install editável faria os testes importarem o código
   original. Antes do score, um mutante semeado à mão no canário de cada shard precisa morrer.
   `MUTMUT_SHARD` escolhe o shard, e as chaves dos outros shards passam intactas.
-- `nightly.d/31-gremlins.sh`: score por pacote Go (`extractor`, `writer`, `apiclient`, sem
-  `generated.go`), com gremlins e Go pinados. O gremlins v0.9.2 só compila com Go 1.27
-  (`GREMLINS_BUILD_GOTOOLCHAIN`); os testes mutados rodam no `GOTOOLCHAIN` do CI (1.26.12).
-- No CI, os dois rodam no job `mutation` (matriz de shards). O `heavy` exporta
+- No CI, ele roda no job `mutation` (matriz de shards). O `heavy` exporta
   `QUALITY_SKIP_MUTATION=1`.
-- Os dois ratchets de score usam tolerância de 1,0 ponto percentual
+- O ratchet de score usa tolerância de 1,0 ponto percentual
   (`ratchet_run scores ... --tolerance 1.0`). Uma queda maior que 1 ponto é regressão; uma
   subida maior que 1 ponto é stale e pede `RATCHET_MODE=update`. Editar um módulo muda a
   contagem de mutantes e mexe alguns centésimos no score, e isso não deve reprovar o PR.
@@ -174,15 +178,11 @@ calada.
 
 ## Fitness de arquitetura
 
-Métricas de Martin por componente, em `scripts/quality/fitness/`. `I = Ce/(Ca+Ce)`,
-`A = abstratos/(abstratos+concretos)`, `D = |A + I - 1|`. Sem acoplamento, I é indefinido;
-sem unidade abstrata nem concreta, A é indefinido; com qualquer um indefinido, não há D.
+Gate de ciclos de import entre componentes, em `scripts/quality/fitness/`.
 
-- **Componente.** Python: cada pacote (diretório com `__init__.py`) de `packages/*/src` e
+- **Componente:** cada pacote (diretório com `__init__.py`) de `packages/*/src` e
   `apps/*/src`, e cada namespace declarado; um módulo pertence ao pacote que o contém, e o
-  pacote pai é um componente distinto dos filhos. Go: cada pacote de `apps/dump_agent_go`, com
-  os arquivos de `GOOS=linux` e `windows` unidos (`_windows.go` e `_unix.go` caem no mesmo
-  pacote).
+  pacote pai é um componente distinto dos filhos.
   - O grimp só enxerga namespace package (diretório sem `__init__.py`) passado como raiz; sem
     isso, um ciclo por ele passaria calado. Namespace intencional vai em
     `quality/fitness-namespaces.txt`, com o motivo, e o fitness o soma como raiz e componente.
@@ -190,74 +190,22 @@ sem unidade abstrata nem concreta, A é indefinido; com qualquer um indefinido, 
     `tests/production/infra/test_processing_origins.py` exige como namespace.
   - Para achar um namespace aninhado, o grimp importa o pacote pai: um erro de import nele
     derruba o gate com rc=1.
-  - `checks.d/33`, `34` e o `nightly.d/60` falham com rc=2 nestes casos:
+  - `checks.d/33` falha com rc=2 nestes casos:
     - diretório de `src` com `.py` e sem `__init__.py` fora da lista
       (`fitness_namespace_package`);
     - entrada sem motivo (`fitness_namespace_entry`);
     - entrada cujo diretório ganhou `__init__.py` ou sumiu (`fitness_namespace_stale`).
   - Só entram arquivos de `packages/<pacote>/src` e `apps/<app>/src`, pelo pathspec
     `:(glob)`; um `src` mais fundo, como `packages/x/tests/src`, fica fora.
-- **Acoplamento.** Só entre componentes do próprio repo; stdlib e terceiros ficam fora, senão
-  todo pacote seria instável.
-  - Python, como Martin conta classes: Ca = módulos de fora que importam o componente; Ce =
-    módulos dele que importam fora. O grafo é o do grimp (o do import-linter); import tardio
-    dentro de função conta.
-  - O `__init__` que importa o próprio subpacote é fachada, não acoplamento.
-  - Import só de `TYPE_CHECKING` não existe em runtime: fica fora de Ca, Ce e do gate de
-    ciclos e aparece à parte no relatório. A coluna conta módulos distintos, como Ce, e os
-    ciclos só de tipo contam pares.
-  - Go conta pacotes, porque import em Go só existe entre pacotes. O compilador proíbe ciclo,
-    então não há métrica de ciclo em Go.
-- **Unidades Python.** Contam só classes e funções públicas de topo em módulo público; helper
-  `_x` é implementação, e contá-lo puniria a decomposição que o limite de 50 linhas força.
-  - Abstrato: `Protocol`, base `ABC`, `metaclass=ABCMeta`, método `@abstractmethod` ou classe
-    em que todo método é só `...` ou `raise NotImplementedError`.
-  - Dados, fora de A: pydantic, dataclass, `Enum`/`StrEnum`, `TypedDict`, `NamedTuple`, pandera
-    e exceções, desde que sem método público. Dado não tem comportamento a variar, e o
-    `cnes_contracts` é estável por versionamento de schema, não por abstração. Com método
-    público, a classe é concreta.
-  - `NewType`, `TypeAlias` e `type X = ...` não são unidades: não têm implementação a
-    substituir, e contá-los como abstratos deixaria qualquer pacote subir A com aliases.
-- **Unidades Go.** Interface exportada é abstrata, contada onde é declarada. Tipo exportado
-  com método exportado e função exportada de topo são concretos. Tipo sem método exportado é
-  dado e alias fica fora. `generated.go` (`// Code generated`) e `_test.go` ficam fora.
-  - Pacote `main` (`cmd/*`) fica fora de D: ninguém o importa, então Ca = 0 por construção.
-  - Folha `internal/*` (Ce = 0) fica fora de D: a interface fica no consumidor ("accept
-    interfaces, return structs") e `internal/` zera o Ca de fora do módulo, então D = 1 - A
-    seria quase 1 por idioma, não por defeito.
-- **Gate de ciclos** (`checks.d/33`, violations): uma chave
-  `<pacote>::component-cycle::<pacote importado>`, com contagem 1, por aresta de componente
-  dentro de um ciclo de runtime.
+- **Acoplamento:** só entre componentes do próprio repo. O grafo é o do grimp (o do
+  import-linter); import tardio dentro de função conta, o `__init__` que importa o próprio
+  subpacote é fachada e import só de `TYPE_CHECKING` fica fora.
+- **Gate** (`checks.d/33`, violations): uma chave `<pacote>::component-cycle::<pacote
+  importado>`, com contagem 1, por aresta de componente dentro de um ciclo de runtime.
   - Aresta nova que fecha ciclo falha.
   - Um import a mais ao longo de uma aresta que já está num ciclo não muda a chave, então não
     trava PR de feature.
-  - Os 4 ciclos legados (11 arestas) só encolhem.
-  - A contagem por par de módulos em cada aresta é a medida da dívida e fica no relatório
-    noturno.
-- **Gate de D** (`checks.d/34`, scores): `<pacote>::main-sequence::<nome> <100*(1-D)>`, com
-  tolerância de 5 pontos. Só entram os componentes em que uma mudança (um import de módulo ou
-  uma unidade) não move D além da tolerância: Ca+Ce e unidades >= `ceil(100/5) - 1 = 19`. Os
-  demais ficam só no relatório. Componente que entra ou sai do gate, ou pacote novo com
-  massa, aparece como stale e pede `RATCHET_MODE=update`. Go fica fora do gate: nenhum
-  pacote não-main passa de Ca+Ce = 13.
-  - Como nos ratchets de mutação, o `update` só sobe um score. Para gravar uma queda, mesmo
-    dentro da tolerância, é preciso `RATCHET_ACCEPT_REGRESSION=1`.
-  - Contra a base do PR, uma queda além da tolerância só passa com a linha
-    `fitness-main-sequence <chave> <piso decimal> <motivo>` adicionada pelo PR em
-    `quality/accepted-regressions.txt`, e se o score atual for >= o piso.
-- **Profundidade**: statements dentro de funções por ponto de superfície pública, só sobre
-  unidades concretas (função: 1 + parâmetros sem `self`, `*args` e `**kwargs`; classe: 1 +
-  parâmetros do `__init__` + cada método público). Menor é mais raso. Mixins: bases de uma
-  classe que são classes concretas do projeto, casadas pelo nome. Hotspots: commits por
-  arquivo em 180 dias vezes a complexidade aproximada. Os três são só relatório. Gate para
-  qualquer um deles só depois de D-1 (#758) e D-3 (#760), com a linha de base
-  pós-refatoração.
-- `nightly.d/60-fitness-report.sh` imprime o relatório (e grava em `FITNESS_REPORT_OUT`, se
-  definido).
-  - Antes, roda o `go test` do extrator e falha (rc=1) se o teste falhar.
-  - Sem Go ou em clone raso, falha com rc=2. Em clone raso, o `git log` lista a árvore
-    inteira de cada commit de fronteira como alteração e inflaria o churn. Por isso o job
-    `heavy` do `Quality nightly` faz checkout com `fetch-depth: 0`.
+  - Os ciclos legados só encolhem.
 
 ## Contratos e CrossHair
 
