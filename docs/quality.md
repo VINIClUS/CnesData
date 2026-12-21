@@ -18,8 +18,8 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 
 Regra do tooling: ferramenta madura + ratchet; nada de reimplementar ruff ou Sonar. Foram
 removidos os checks AST de parâmetros e aninhamento, o ratchet `complexity`, a distância da
-sequência principal, o relatório de fitness (Go, hotspots) e o gremlins; recuperáveis do commit
-`680ece4d`. Complexidade cognitiva e duplicação ficam com o SonarQube Cloud.
+sequência principal, o relatório de fitness (Go, hotspots) e o ratchet noturno do gremlins;
+recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam com o SonarQube Cloud.
 
 ## Camadas e gates
 
@@ -63,6 +63,8 @@ sequência principal, o relatório de fitness (Go, hotspots) e o gremlins; recup
   pede update.
 - **Regras do ruff:** C901, PLR0913, PLR1702 e T20 não têm ratchet. O legado leva `# noqa`
   (ou `per-file-ignores`, nos scripts que imprimem) e o RUF100 recusa noqa sobrando.
+  Troca aceita: `noqa` novo passa no gate e se decide na revisão do PR; o PLR1702 não conta
+  `match` e o PLR0913 não conta parâmetro com prefixo `_`.
 - **Scores:** linhas `<chave> <0..100>` (ex.: score de mutação por módulo), com `--tolerance`.
 - **Regressão** (contagem sobe ou score cai) falha.
 - **Stale** (baseline poderia encolher ou subir e não foi atualizada) também falha. A mensagem
