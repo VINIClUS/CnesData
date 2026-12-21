@@ -12,6 +12,7 @@ from cnes_contracts.manifests.processing import (
 )
 from cnes_contracts.manifests.raw import RawManifest, SourceType
 from cnes_domain.control_plane.enums import RunStage, RunUnitState
+from data_processor.pipeline.serving_pii import ServingAttemptStore
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -241,7 +242,9 @@ class StageProcessor:
         reconciliation_manifest, divergence_manifest = self._split_reconciliation_outputs(
             manifests, pipeline.layout
         )
-        scoped_store = attempt_store.with_inputs(inputs)
+        scoped_store = ServingAttemptStore(
+            attempt_store.delegate, attempt_store.prefix, inputs, run.dataset_name
+        )
         target_keys = tuple(
             f"serving/{unit.tenant_id}/{unit.run_id}/{document}.json"
             for document in pipeline.layout.serving_documents

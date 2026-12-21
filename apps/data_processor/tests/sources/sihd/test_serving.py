@@ -24,10 +24,11 @@ from apps.data_processor.tests.sources.sihd import (
     reconcile_request,
 )
 from cnes_contracts.manifests.processing import MaterializeRequest
+from data_processor.pipeline.serving_pii import assert_no_pii
 from data_processor.sources.sihd.contract import PII_DENY_LIST
 from data_processor.sources.sihd.normalize import normalize_sihd
 from data_processor.sources.sihd.reconcile import reconcile_sihd
-from data_processor.sources.sihd.serving import _assert_no_pii, materialize_sihd
+from data_processor.sources.sihd.serving import materialize_sihd
 
 if TYPE_CHECKING:
     from cnes_domain.ports.object_store import ObjectStat
@@ -98,7 +99,7 @@ def test_serving_nao_contem_pii_nem_identificador_de_linha() -> None:
 
 def test_guarda_de_pii_rejeita_chave_proibida_aninhada() -> None:
     with pytest.raises(ValueError, match="pii_field_in_serving"):
-        _assert_no_pii({"por_cnes": [{"cnes": "1", "Paciente_Nome": "x"}]})
+        assert_no_pii({"por_cnes": [{"cnes": "1", "Paciente_Nome": "x"}]})
 
 
 def test_materializa_bytes_identicos_para_mesma_entrada() -> None:

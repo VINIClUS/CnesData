@@ -59,6 +59,8 @@ do perfil (DynamoDB).
 |---|---|---|
 | `PROFILE` | sim | `aws`; ausente/outro valor sai com 1 (`profile_required`) |
 | `AWS_*` | sim | Recursos e envelope do task: ver `.env.example` (seção Perfil aws) |
+| `PROD_CANARY_BINDING` | não | JSON do binding sintético do canary; só em `recover-once` (fase `recovery`/`readiness`) |
+| `PROD_CANARY_AUDIT_OBSERVE` | não | JSON com `event_ids` que o `dispatch-outbox-once` só observa e loga; não altera cursor |
 
 ## Module Map
 
@@ -82,7 +84,8 @@ do perfil (DynamoDB).
 | `src/data_processor/pipeline/materialize_cnes.py` | `materialize_cnes` — serving JSON agregado |
 | `src/data_processor/pipeline/delta_reconstruction.py` | `reconstruct_from_deltas` — CDC por natural key |
 | `src/data_processor/sources/bpa/` | Plugin BPA: `normalize_bpa`, `reconcile_bpa`, `materialize_bpa` |
-| `src/data_processor/sources/sihd/contract.py` | Layout, colunas, domínios, deny-list PII |
+| `src/data_processor/sources/sihd/contract.py` | Layout, colunas, domínios |
+| `src/data_processor/pipeline/serving_pii.py` | Pós-condição de PII no `put` de todo serving |
 | `src/data_processor/sources/sihd/normalize.py` | `normalize_sihd` (FULL+DELTA) |
 | `src/data_processor/sources/sihd/reconcile.py` | `reconcile_sihd` (join por AIH) |
 | `src/data_processor/sources/sihd/serving.py` | `materialize_sihd` (sem PII) |
@@ -119,8 +122,10 @@ do perfil (DynamoDB).
   paciente é descartada em `prepare_raw`; `prd_cnsmed` só vira o booleano
   `tem_cns_profissional` — nenhum CNS/CPF chega ao normalizado ou ao serving.
 - **SIHD PII sai no normalize:** `_canonicalize` projeta só as colunas da
-  allow-list (`*_SOURCE_SCHEMA` em `sources/sihd/contract.py`); o
-  `PII_DENY_LIST` é rechecado em `materialize_sihd` (`pii_field_in_serving`).
+  allow-list (`*_SOURCE_SCHEMA` em `sources/sihd/contract.py`).
+- **PII no serving é barrada por nome de campo** em toda fonte, antes do `put`
+  (`pii_field_in_serving`; `PII_DENY_LIST` vive em `pipeline/serving_pii.py`). Única
+  exceção: contagens inteiras em `divergence_counts` do CNES, chaveadas pelo campo.
 - **Colunas SIHD homônimas enganam (#295):** no SIHD2 real `AH_DIAG_SEC` é legado
   (`'0000'`) e `AH_PACIENTE_MUN_ORIGEM` é sempre NULL; `DIAG_SEC` vem de
   `AH_DIAG_SEC_1` e `PACIENTE_MUN_ORIGEM` de `AH_PACIENTE_LOGR_MUNICIPIO`. `AH_IDENT`
