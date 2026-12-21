@@ -87,6 +87,7 @@ Comandos rapidos sem Docker:
 
 ```bash
 uv run ruff check .
+uv run ruff format --check .
 uv run pytest --ignore=tests/production/infra -m "not integration and not e2e and not stress and not soak and not spike and not windows_only and not s3_integration and not dynamodb_local and not floci" -q
 ```
 

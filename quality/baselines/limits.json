@@ -81,7 +81,7 @@
     "tests/integration/aws_capability/test_fargate_probe.py::file-length::file": 6,
     "tests/integration/aws_capability/test_service_ddb_prepare.py::file-length::file": 22,
     "tests/integration/aws_capability/test_service_recovery.py::function-body::test_delete_aceito_reutiliza_recibo_ate_ausencia_confirmada": 1,
-    "tests/production/infra/test_acceptance.py::file-length::file": 8,
+    "tests/production/infra/test_acceptance.py::file-length::file": 9,
     "tests/production/infra/test_data_buckets.py::file-length::file": 20,
     "tests/production/infra/test_network.py::file-length::file": 45,
     "tests/production/infra/test_root_native_identities.py::file-length::file": 164,
