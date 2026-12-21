@@ -130,8 +130,13 @@ def test_complete_remove_apenas_campos_ativos_e_grava_metadados(context):
     assert cursors.load(STRONG) is None
     item = _stored(client)
     assert set(item) == {
-        "pk", "sk", "entity", "last_completed_cycle_id", "last_completed_version",
-        "last_success_at", "updated_at",
+        "pk",
+        "sk",
+        "entity",
+        "last_completed_cycle_id",
+        "last_completed_version",
+        "last_success_at",
+        "updated_at",
     }
     assert item["last_completed_cycle_id"] == {"S": "cycle-01"}
     assert item["last_completed_version"] == {"N": "3"}

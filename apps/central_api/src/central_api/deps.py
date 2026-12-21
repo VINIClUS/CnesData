@@ -1,4 +1,5 @@
 """Dependências compartilhadas da API (engine, autenticação, composição por perfil)."""
+
 from __future__ import annotations
 
 import asyncio
@@ -49,7 +50,8 @@ def require_admin_token(x_admin_token: str | None = Header(None)) -> None:
     if not config.ADMIN_TOKEN:
         raise HTTPException(status_code=503, detail="admin_disabled")
     if not compare_digest(
-        (x_admin_token or "").encode(), config.ADMIN_TOKEN.encode(),
+        (x_admin_token or "").encode(),
+        config.ADMIN_TOKEN.encode(),
     ):
         raise HTTPException(status_code=401, detail="admin_token_required")
 
@@ -110,14 +112,22 @@ def _install_aws_serving(app: FastAPI, runtime: RuntimeComponents) -> None:
 
 
 def _install_aws_agents(
-    app: FastAPI, runtime: RuntimeComponents, session: Session, settings: AwsRuntimeSettings,
+    app: FastAPI,
+    runtime: RuntimeComponents,
+    session: Session,
+    settings: AwsRuntimeSettings,
 ) -> None:
     from central_api.routes.oauth import get_activation_gate
     from central_api.services.raw_upload import RawUploadService
 
-    client = cast("BaseClient", session.client(  # pyright: ignore[reportUnknownMemberType]
-        "dynamodb", region_name=settings.region, endpoint_url=settings.dynamodb_endpoint_url,
-    ))
+    client = cast(
+        "BaseClient",
+        session.client(  # pyright: ignore[reportUnknownMemberType]
+            "dynamodb",
+            region_name=settings.region,
+            endpoint_url=settings.dynamodb_endpoint_url,
+        ),
+    )
     install_agent_auth(app, aws_agent_stores(client, settings.control_plane_table), os.environ)
     app.state.control_plane = runtime.control_plane
     app.state.raw_ingestion = runtime.raw_ingestion
@@ -171,7 +181,9 @@ async def _aws_lifespan(app: FastAPI) -> AsyncGenerator[None]:
     try:
         app.state.runtime = runtime
         app.state.oidc_verifier = OidcVerifier(
-            settings.oidc_issuer, settings.oidc_audience, http_client,
+            settings.oidc_issuer,
+            settings.oidc_audience,
+            http_client,
         )
         _install_aws_serving(app, runtime)
         _install_aws_agents(app, runtime, session, settings)

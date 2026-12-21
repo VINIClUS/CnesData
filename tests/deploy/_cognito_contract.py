@@ -39,6 +39,7 @@ def cognito_contract() -> dict[str, re.Pattern[str]]:
 
 def cognito_divergences(compiled: Mapping[str, set[str]]) -> list[str]:
     return sorted(
-        name for name, shape in cognito_contract().items()
+        name
+        for name, shape in cognito_contract().items()
         if len(values := compiled.get(name, set())) != 1 or not shape.fullmatch(min(values))
     )

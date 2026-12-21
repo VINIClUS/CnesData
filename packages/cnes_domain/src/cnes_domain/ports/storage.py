@@ -21,7 +21,10 @@ class EstabelecimentoStoragePort(Protocol):
 
 class VinculoStoragePort(Protocol):
     def snapshot_replace(
-        self, competencia: str, fonte: str, rows: Iterable[dict[str, Any]],
+        self,
+        competencia: str,
+        fonte: str,
+        rows: Iterable[dict[str, Any]],
     ) -> int: ...  # pragma: no cover - Protocol stub
 
 
@@ -29,6 +32,7 @@ class UnitOfWorkPort(Protocol):
     profissionais: ProfissionalStoragePort
     estabelecimentos: EstabelecimentoStoragePort
     vinculos: VinculoStoragePort
+
     def __enter__(self) -> Self: ...  # pragma: no cover - Protocol stub
     def __exit__(self, *exc: object) -> None: ...  # pragma: no cover - Protocol stub
 
@@ -47,7 +51,10 @@ class NullEstabelecimentoStorage:
 
 class NullVinculoStorage:
     def snapshot_replace(
-        self, competencia: str, fonte: str, rows: Iterable[dict[str, Any]],
+        self,
+        competencia: str,
+        fonte: str,
+        rows: Iterable[dict[str, Any]],
     ) -> int:
         _logger.warning(
             "gold_storage_unconfigured entidade=vinculos competencia=%s",

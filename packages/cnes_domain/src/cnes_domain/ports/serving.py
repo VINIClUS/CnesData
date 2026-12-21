@@ -30,9 +30,7 @@ class ServingRequest(_ServingModel):
     tenant_id: TenantId
     dataset_name: str
 
-    _identities = field_validator("user_id", "tenant_id", "dataset_name")(
-        _require_non_blank
-    )
+    _identities = field_validator("user_id", "tenant_id", "dataset_name")(_require_non_blank)
 
 
 class ServingGrant(_ServingModel):

@@ -1,4 +1,5 @@
 """Oráculos de processo para classificação e deadline do entrypoint AWS."""
+
 from __future__ import annotations
 
 import json
@@ -38,14 +39,19 @@ def _child_environment(case: str) -> dict[str, str]:
         "PROFILE": "aws",
         "PYTHONPATH": os.pathsep.join(str(path) for path in source_paths),
         "AWS_EC2_METADATA_DISABLED": "true",
-        "AWS_ACCESS_KEY_ID": "offline", "AWS_SECRET_ACCESS_KEY": "offline",
+        "AWS_ACCESS_KEY_ID": "offline",
+        "AWS_SECRET_ACCESS_KEY": "offline",
         "PYTHON_DOTENV_DISABLED": "1",
-        "AWS_REGION": "us-east-1", "AWS_CONTROL_PLANE_TABLE": "offline-control-plane",
+        "AWS_REGION": "us-east-1",
+        "AWS_CONTROL_PLANE_TABLE": "offline-control-plane",
         "AWS_DATA_BUCKET": "offline-data",
         "AWS_STATE_MACHINE_ARN": "arn:aws:states:us-east-1:000000000000:stateMachine:test",
-        "AWS_PROCESSOR_CONTAINER_NAME": "processor", "AWS_PROCESSOR_MAX_CONCURRENCY": "8",
-        "AWS_PROCESSOR_LEASE_SECONDS": "3600", "AWS_PROCESSOR_RECOVERY_BATCH_SIZE": "100",
-        "BILLING_MODE": "disabled", "BILLING_ENFORCEMENT_MODE": "off",
+        "AWS_PROCESSOR_CONTAINER_NAME": "processor",
+        "AWS_PROCESSOR_MAX_CONCURRENCY": "8",
+        "AWS_PROCESSOR_LEASE_SECONDS": "3600",
+        "AWS_PROCESSOR_RECOVERY_BATCH_SIZE": "100",
+        "BILLING_MODE": "disabled",
+        "BILLING_ENFORCEMENT_MODE": "off",
     }
 
 
@@ -203,7 +209,13 @@ def test_deadline_cancela_e_sai_nao_zero(tmp_path: Path) -> None:
         assert deadline_events[0]["mode"] == "run-unit"
         assert deadline_events[0]["deadline_seconds"] == _LEASE_SECONDS
         assert set(deadline_events[0]) == {
-            "timestamp", "level", "service", "logger", "event", "mode", "deadline_seconds",
+            "timestamp",
+            "level",
+            "service",
+            "logger",
+            "event",
+            "mode",
+            "deadline_seconds",
         }
     finally:
         if process.poll() is None:
@@ -239,7 +251,9 @@ def _execute_profile(monkeypatch: pytest.MonkeyPatch, runtime: Any) -> int:
     with (
         patch.dict(os.environ, values, clear=True),
         patch.object(
-            sys, "argv", ["data_processor"] if unit else ["data_processor", "recover-once"],
+            sys,
+            "argv",
+            ["data_processor"] if unit else ["data_processor", "recover-once"],
         ),
         patch.object(app, "configure_json_stdout"),
         patch.object(app, "init_telemetry"),
@@ -255,14 +269,13 @@ def test_unit_arma_deadline_do_envelope_antes_do_handler(monkeypatch: pytest.Mon
     calls: list[Any] = []
     _record_deadline(monkeypatch, calls)
     runtime = AwsUnitRuntime(unit_handler=Mock())
-    cast("Any", runtime.unit_handler).handle.side_effect = (
-        lambda _: calls.append("handle")
-    )
+    cast("Any", runtime.unit_handler).handle.side_effect = lambda _: calls.append("handle")
 
     assert _execute_profile(monkeypatch, runtime) == 0
 
     assert calls == [
-        ("arm", DeadlinePolicy("run-unit", 300)), "handle",
+        ("arm", DeadlinePolicy("run-unit", 300)),
+        "handle",
         ("disarm", DeadlinePolicy("run-unit", 300)),
     ]
     cast("Any", runtime.unit_handler).handle.assert_called_once_with(EXPECTED_MESSAGE)
@@ -274,21 +287,23 @@ def test_recover_arma_deadline_do_lease_da_composicao_antes_da_passada(
     calls: list[Any] = []
     _record_deadline(monkeypatch, calls)
     runtime = AwsRecoveryRuntime(recovery=Mock())
-    cast("Any", runtime.recovery).run_once.side_effect = (
-        lambda *, limit: calls.append(("recovery", limit))
+    cast("Any", runtime.recovery).run_once.side_effect = lambda *, limit: calls.append(
+        ("recovery", limit)
     )
 
     assert _execute_profile(monkeypatch, runtime) == 0
 
     assert calls == [
-        ("arm", DeadlinePolicy("recover-once", 3600)), ("recovery", 100),
+        ("arm", DeadlinePolicy("recover-once", 3600)),
+        ("recovery", 100),
         ("disarm", DeadlinePolicy("recover-once", 3600)),
     ]
 
 
 @pytest.mark.parametrize("raises", [False, True], ids=["sucesso", "erro"])
 def test_entrypoint_desarma_deadline_apos_trabalho(
-    monkeypatch: pytest.MonkeyPatch, raises: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    raises: bool,
 ) -> None:
     calls: list[Any] = []
     _record_deadline(monkeypatch, calls)
@@ -364,8 +379,12 @@ _SHORTEN_CHILD = textwrap.dedent(
 def test_teto_canary_encerra_o_pid_com_exit_3_antes_do_lease() -> None:
     started = time.monotonic()
     completed = subprocess.run(  # noqa: S603
-        [sys.executable, "-c", _SHORTEN_CHILD], env=_child_environment("shorten"),
-        capture_output=True, text=True, timeout=15, check=False,
+        [sys.executable, "-c", _SHORTEN_CHILD],
+        env=_child_environment("shorten"),
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
     )
 
     assert completed.returncode == 3

@@ -99,9 +99,15 @@ class _NoAudit:
 def test_falha_do_observador_real_nao_muda_a_admissao() -> None:
     rig = Rig()
     audit = _NoAudit()
-    observer = ShadowEntitlementObserver(ShadowObserverDependencies(
-        cast("Any", _BrokenCatalog()), cast("Any", None), cast("Any", None), audit, lambda: NOW,
-    ))
+    observer = ShadowEntitlementObserver(
+        ShadowObserverDependencies(
+            cast("Any", _BrokenCatalog()),
+            cast("Any", None),
+            cast("Any", None),
+            audit,
+            lambda: NOW,
+        )
+    )
 
     admitted = _admission(rig, observer).admit(identity(), NOW)
 

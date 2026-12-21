@@ -149,9 +149,11 @@ def cancel_for(job: Job, **updates: Any) -> CancelJob:
 
 class ControlPlane:
     def __init__(self, current_agent: Agent | None = None, jobs: tuple[Job, ...] = ()) -> None:
-        self.agents = {} if current_agent is None else {
-            (current_agent.tenant_id, current_agent.agent_id): current_agent
-        }
+        self.agents = (
+            {}
+            if current_agent is None
+            else {(current_agent.tenant_id, current_agent.agent_id): current_agent}
+        )
         self.jobs = {(job.tenant_id, job.job_id): job for job in jobs}
         self.mutations: list[str] = []
         self.events: list[OutboxEvent] = []
@@ -175,13 +177,15 @@ class ControlPlane:
         current = self.jobs.get((command.tenant_id, command.job_id))
         if current is None or current.state is not JobState.PENDING:
             return None
-        claimed = current.model_copy(update={
-            "state": JobState.LEASED,
-            "attempt": current.attempt + 1,
-            "fencing_token": current.fencing_token + 1,
-            "lease_owner": command.owner,
-            "lease_until": command.now + timedelta(seconds=command.lease_seconds),
-        })
+        claimed = current.model_copy(
+            update={
+                "state": JobState.LEASED,
+                "attempt": current.attempt + 1,
+                "fencing_token": current.fencing_token + 1,
+                "lease_owner": command.owner,
+                "lease_until": command.now + timedelta(seconds=command.lease_seconds),
+            }
+        )
         self.jobs[(command.tenant_id, command.job_id)] = claimed
         return claimed
 
@@ -190,9 +194,11 @@ class ControlPlane:
         if self.renew_error is not None:
             raise self.renew_error
         current = self.jobs[(command.tenant_id, command.job_id)]
-        renewed = current.model_copy(update={
-            "lease_until": command.now + timedelta(seconds=command.lease_seconds),
-        })
+        renewed = current.model_copy(
+            update={
+                "lease_until": command.now + timedelta(seconds=command.lease_seconds),
+            }
+        )
         self.jobs[(command.tenant_id, command.job_id)] = renewed
         return renewed
 
@@ -202,15 +208,17 @@ class ControlPlane:
         if self.complete_error is not None:
             raise self.complete_error
         current = self.jobs[(command.tenant_id, command.job_id)]
-        completed = current.model_copy(update={
-            "state": JobState.SUCCEEDED,
-            "lease_owner": None,
-            "lease_until": None,
-            "result_manifest_id": command.manifest.manifest_id,
-            "result_manifest_key": command.manifest.manifest_key.replace(
-                "data.parquet", "manifest.json"
-            ),
-        })
+        completed = current.model_copy(
+            update={
+                "state": JobState.SUCCEEDED,
+                "lease_owner": None,
+                "lease_until": None,
+                "result_manifest_id": command.manifest.manifest_id,
+                "result_manifest_key": command.manifest.manifest_key.replace(
+                    "data.parquet", "manifest.json"
+                ),
+            }
+        )
         self.jobs[(command.tenant_id, command.job_id)] = completed
         return completed
 
@@ -222,12 +230,14 @@ class ControlPlane:
             raise self.fail_error
         current = self.jobs[(command.tenant_id, command.job_id)]
         state = JobState.FAILED_RETRYABLE if command.retryable else JobState.FAILED_FINAL
-        failed = current.model_copy(update={
-            "state": state,
-            "lease_owner": None,
-            "lease_until": None,
-            "error_code": command.error_code,
-        })
+        failed = current.model_copy(
+            update={
+                "state": state,
+                "lease_owner": None,
+                "lease_until": None,
+                "error_code": command.error_code,
+            }
+        )
         self.jobs[(command.tenant_id, command.job_id)] = failed
         return failed
 
@@ -431,9 +441,11 @@ def test_request_cancel_emite_evento_cancel_requested() -> None:
 
 
 def test_cancel_de_job_terminal_propaga_conflito() -> None:
-    job = pending_job(state=JobState.SUCCEEDED, result_manifest_id="m", result_manifest_key=(
-        f"raw/{TENANT}/CNES_LOCAL/{COMPETENCIA}/snap-1/manifest.json"
-    ))
+    job = pending_job(
+        state=JobState.SUCCEEDED,
+        result_manifest_id="m",
+        result_manifest_key=(f"raw/{TENANT}/CNES_LOCAL/{COMPETENCIA}/snap-1/manifest.json"),
+    )
     control = ControlPlane(jobs=(job,))
     control.cancel_error = Conflict(ErrorCode.JOB_TERMINAL_CONFLICT)
 

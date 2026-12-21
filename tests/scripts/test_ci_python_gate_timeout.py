@@ -11,6 +11,7 @@ _PREPARED = (
     "openapi:complete",
     "contracts:complete",
     "ruff:complete",
+    "ruff:complete",
     "pyright:complete",
     "quality:complete",
 )
@@ -95,7 +96,7 @@ def test_resumo_e_cobertura_antes_de_600_nao_interrompem_cauda_finita(tmp_path: 
     result = run_gate(tmp_path, "finite_tail")
     _preparacao_e_trap_funcionaram(result)
     assert not result.deadline_expired
-    assert result.events[:10] == (
+    assert result.events[:11] == (
         *_PREPARED,
         "packages:start",
         "packages:work",
@@ -105,7 +106,7 @@ def test_resumo_e_cobertura_antes_de_600_nao_interrompem_cauda_finita(tmp_path: 
     )
     assert "coverage-packages.xml" in result.reports
     assert result.returncode == 0, f"events={result.events} reports={result.reports}"
-    assert result.events[10:] == (
+    assert result.events[11:] == (
         "packages:process_exit",
         "packages:complete",
         "apps:start",

@@ -17,9 +17,17 @@ from data_processor.adapters.bpa_adapter import (
 
 def _raw(**overrides: object) -> dict[str, object]:
     row: dict[str, object] = {
-        "prd_uid": "2269481", "prd_cmp": "202608", "prd_org": "BPI", "prd_flh": "001",
-        "prd_seq": "01", "prd_pa": "0301010072", "prd_cbo": "225125", "prd_cid": "J00",
-        "prd_idade": "046", "prd_dtaten": "20260805", "prd_cnsmed": "999000000000101",
+        "prd_uid": "2269481",
+        "prd_cmp": "202608",
+        "prd_org": "BPI",
+        "prd_flh": "001",
+        "prd_seq": "01",
+        "prd_pa": "0301010072",
+        "prd_cbo": "225125",
+        "prd_cid": "J00",
+        "prd_idade": "046",
+        "prd_dtaten": "20260805",
+        "prd_cnsmed": "999000000000101",
         "prd_qt_p": 1.0,
     }
     row.update(overrides)
@@ -36,8 +44,15 @@ def _codes(rows: list[dict[str, object]], file_subtype: str = "BPA_I") -> list[s
 
 
 def test_prepare_raw_descarta_colunas_de_pii() -> None:
-    frame = pl.DataFrame([_raw(prd_cnspac="999000000000001", prd_cpf_pcnte="90000000001",
-                               prd_nmpac="PACIENTE TESTE 001")])
+    frame = pl.DataFrame(
+        [
+            _raw(
+                prd_cnspac="999000000000001",
+                prd_cpf_pcnte="90000000001",
+                prd_nmpac="PACIENTE TESTE 001",
+            )
+        ]
+    )
 
     prepared = prepare_raw(frame)
 
@@ -89,8 +104,11 @@ def test_registra_codigo_de_referencia_desconhecido() -> None:
 
 
 def test_registra_quantidade_fracionaria_nula_ou_zero() -> None:
-    rows = [_raw(prd_seq="01", prd_qt_p=2.5), _raw(prd_seq="02", prd_qt_p=None),
-            _raw(prd_seq="03", prd_qt_p=0.0)]
+    rows = [
+        _raw(prd_seq="01", prd_qt_p=2.5),
+        _raw(prd_seq="02", prd_qt_p=None),
+        _raw(prd_seq="03", prd_qt_p=0.0),
+    ]
 
     assert _codes(rows) == ["quantidade_invalida"] * 3
 
@@ -145,8 +163,11 @@ def test_cbo_em_branco_e_aceito_para_procedimento_que_dispensa_cbo() -> None:
 
 
 def test_registra_idade_fora_do_dominio_0_a_130() -> None:
-    rows = [_raw(prd_seq="01", prd_idade="130"), _raw(prd_seq="02", prd_idade="131"),
-            _raw(prd_seq="03", prd_idade="999")]
+    rows = [
+        _raw(prd_seq="01", prd_idade="130"),
+        _raw(prd_seq="02", prd_idade="131"),
+        _raw(prd_seq="03", prd_idade="999"),
+    ]
     keyed = _keyed(rows)
     issues = quality_issues(keyed, "BPA_I", "2026-08")
 
@@ -158,8 +179,11 @@ def test_registra_idade_fora_do_dominio_0_a_130() -> None:
 
 
 def test_registra_folha_e_sequencia_malformadas() -> None:
-    rows = [_raw(prd_flh=None, prd_seq="01"), _raw(prd_flh="001", prd_seq="A1"),
-            _raw(prd_flh="001", prd_seq="00")]
+    rows = [
+        _raw(prd_flh=None, prd_seq="01"),
+        _raw(prd_flh="001", prd_seq="A1"),
+        _raw(prd_flh="001", prd_seq="00"),
+    ]
 
     assert sorted(_codes(rows)) == ["folha_invalida", "sequencia_invalida", "sequencia_invalida"]
 

@@ -1,4 +1,5 @@
 """Runner da matriz MIG-015: descoberta, falha, hash, skip só Stripe, GAP e JSON imutável."""
+
 from __future__ import annotations
 
 import hashlib
@@ -44,20 +45,39 @@ from scripts.tests._acceptance_matrix_support import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-_EXECUTABLE_CASE_IDS = frozenset({
-    "aws.audit", "aws.cross-tenant", "aws.dashboard-pointer-only", "aws.executor-failure-retry",
-    "aws.full-delta", "aws.gap-full-resync", "aws.publisher-crash", "aws.restart",
-    "aws.signed-serving-expiry", "aws.stale-fence", "aws.stale-gsi",
-    "aws.transactional-publication-outbox-replay", "legacy.zero-runtime",
-    "legacy.zero-write-post-cutover", "parity.bpa", "parity.cnes", "parity.sia", "parity.sihd",
-})
+_EXECUTABLE_CASE_IDS = frozenset(
+    {
+        "aws.audit",
+        "aws.cross-tenant",
+        "aws.dashboard-pointer-only",
+        "aws.executor-failure-retry",
+        "aws.full-delta",
+        "aws.gap-full-resync",
+        "aws.publisher-crash",
+        "aws.restart",
+        "aws.signed-serving-expiry",
+        "aws.stale-fence",
+        "aws.stale-gsi",
+        "aws.transactional-publication-outbox-replay",
+        "legacy.zero-runtime",
+        "legacy.zero-write-post-cutover",
+        "parity.bpa",
+        "parity.cnes",
+        "parity.sia",
+        "parity.sihd",
+    }
+)
+
+
 def test_descobre_casos_em_ordem_deterministica_pelo_id(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     cases = (_suite("z.caso"), _suite("a.caso", "tests/test_b.py"), _suite("m.caso"))
     executor = _Executor()
 
     assert [case.case_id for case in discover_cases(cases, ("a.caso",), root)] == [
-        "a.caso", "m.caso", "z.caso",
+        "a.caso",
+        "m.caso",
+        "z.caso",
     ]
     assert _run(tmp_path, _catalog(root, *cases), executor) == 0
     assert list(_statuses(tmp_path)) == ["a.caso", "m.caso", "z.caso"]
@@ -131,7 +151,9 @@ def test_matriz_toda_verde_sai_com_0(tmp_path: Path) -> None:
     ids=["skip", "sem_testes", "sem_junit"],
 )
 def test_suite_com_skip_sem_testes_ou_sem_junit_falha_o_caso(
-    tmp_path: Path, outcome: tuple[int, int, int, int], write_junit: bool,
+    tmp_path: Path,
+    outcome: tuple[int, int, int, int],
+    write_junit: bool,
 ) -> None:
     root = _repo(tmp_path)
     executor = _Executor({"tests/test_a.py": outcome}, write_junit=write_junit)
@@ -166,7 +188,8 @@ def test_evidencia_e_o_sha256_do_log_do_caso(tmp_path: Path) -> None:
 
 
 def test_stdout_publica_o_sha256_do_json(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     root = _repo(tmp_path)
 
@@ -179,7 +202,9 @@ def test_stdout_publica_o_sha256_do_json(
 def test_stripe_desligado_vira_skip_not_released_sem_executar(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     catalog = _catalog(
-        root, _suite("a.caso"), _suite("billing.stripe", "tests/test_stripe.py", stripe=True),
+        root,
+        _suite("a.caso"),
+        _suite("billing.stripe", "tests/test_stripe.py", stripe=True),
     )
     executor = _Executor()
 
@@ -269,7 +294,10 @@ def test_rejeita_commit_diferente_do_head(tmp_path: Path) -> None:
     ids=["arvore_suja", "evidencia_rastreada"],
 )
 def test_rejeita_arvore_suja_ou_evidencia_rastreada_antes_de_gravar(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], state: GitState, key: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    state: GitState,
+    key: str,
 ) -> None:
     catalog = _catalog(_repo(tmp_path), _suite("a.caso"))
     executor = _Executor()
@@ -284,9 +312,20 @@ def _git_cli(root: Path, *args: str) -> str:
     git = shutil.which("git")
     assert git is not None
     done = subprocess.run(
-        [git, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
-         "-c", "commit.gpgsign=false", *args],
-        cwd=root, capture_output=True, text=True, check=True,
+        [
+            git,
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            *args,
+        ],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
     )
     return done.stdout.strip()
 
@@ -306,7 +345,8 @@ def git_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_leitor_git_real_ve_head_arquivo_solto_e_arquivo_modificado(
-    git_repo: Path, tmp_path: Path,
+    git_repo: Path,
+    tmp_path: Path,
 ) -> None:
     outside = tmp_path / "fora"
     clean = git_state(git_repo, outside)
@@ -321,7 +361,8 @@ def test_leitor_git_real_ve_head_arquivo_solto_e_arquivo_modificado(
 
 
 def test_leitor_git_real_so_aceita_evidencia_fora_do_checkout_ou_ignorada(
-    git_repo: Path, tmp_path: Path,
+    git_repo: Path,
+    tmp_path: Path,
 ) -> None:
     exposed = git_state(git_repo, git_repo / "evidencia")
     ignored = git_state(git_repo, git_repo / ".artifacts" / "acceptance")
@@ -336,7 +377,9 @@ def test_leitor_git_real_so_aceita_evidencia_fora_do_checkout_ou_ignorada(
     [("--profile", "local"), ("--profile", "all"), ("--billing", "shadow"), ("--commit", "abc")],
 )
 def test_interface_aceita_so_aws_billing_valido_e_sha_completo(
-    tmp_path: Path, flag: str, value: str,
+    tmp_path: Path,
+    flag: str,
+    value: str,
 ) -> None:
     values = {"--commit": COMMIT, "--profile": "aws", "--billing": "disabled"} | {flag: value}
     argv = [item for pair in values.items() for item in pair]
@@ -350,8 +393,12 @@ def test_interface_aceita_so_aws_billing_valido_e_sha_completo(
 def _result(*statuses: str) -> AcceptanceMatrixResult:
     cases = tuple(
         AcceptanceCaseResult(
-            "aws", f"billing.c{index}" if status == "SKIP_NOT_RELEASED" else f"c{index}",
-            COMMIT, status, "0" * 64, 1,  # type: ignore[arg-type]
+            "aws",
+            f"billing.c{index}" if status == "SKIP_NOT_RELEASED" else f"c{index}",
+            COMMIT,
+            status,  # type: ignore[arg-type]
+            "0" * 64,
+            1,
             "motivo" if status == "GAP" else None,
         )
         for index, status in enumerate(statuses)
@@ -377,12 +424,15 @@ def test_matriz_so_com_gap_e_stripe_desligado_sai_nao_liberavel(tmp_path: Path) 
 
 def test_pytest_step_monta_argv_com_marker_plugin_e_alvos() -> None:
     step = pytest_step(
-        "tests/x.py::test_a", "tests/y.py", marker="dynamodb_local", plugin="tests.plugin",
+        "tests/x.py::test_a",
+        "tests/y.py",
+        marker="dynamodb_local",
+        plugin="tests.plugin",
     )
 
     assert step.argv[:4] == ("uv", "run", "--no-build", "pytest")
     assert step.argv[-4:] == ("-p", "tests.plugin", "tests/x.py::test_a", "tests/y.py")
-    assert step.argv[step.argv.index("-m"):step.argv.index("-m") + 2] == ("-m", "dynamodb_local")
+    assert step.argv[step.argv.index("-m") : step.argv.index("-m") + 2] == ("-m", "dynamodb_local")
     assert step.paths == ("tests/x.py", "tests/y.py")
     assert step.junit is True
 
@@ -393,7 +443,8 @@ def test_catalogo_real_cobre_os_casos_obrigatorios_com_suites_existentes() -> No
     assert {case.case_id for case in cases} == set(REQUIRED_CASE_IDS)
     assert [case.case_id for case in cases if case.stripe] == ["billing.stripe"]
     assert {case.case_id for case in cases if case.gap is not None} == {
-        "aws.backup-restore", "aws.step-functions-execution",
+        "aws.backup-restore",
+        "aws.step-functions-execution",
     }
 
 
@@ -415,7 +466,8 @@ def test_junit_truncado_vira_fail_sem_excecao(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "case_id", [case_id for case_id in REQUIRED_CASE_IDS if not case_id.startswith("billing.")],
+    "case_id",
+    [case_id for case_id in REQUIRED_CASE_IDS if not case_id.startswith("billing.")],
 )
 def test_skip_not_released_so_vale_para_caso_billing(tmp_path: Path, case_id: str) -> None:
     root = _repo(tmp_path)

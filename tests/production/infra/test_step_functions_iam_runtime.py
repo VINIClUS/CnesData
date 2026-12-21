@@ -80,12 +80,9 @@ def test_validacao_nativa_rejeita_identidade_literal_da_machine(
     diagnostics = _diagnostics(events)
     assert diagnostics, "invalid_machine_identity_missing_native_diagnostic"
     assert all(
-        item.get("@testfile") == f"tests/runtime-invalid-{case}.tftest.hcl"
-        for item in diagnostics
+        item.get("@testfile") == f"tests/runtime-invalid-{case}.tftest.hcl" for item in diagnostics
     )
-    assert all(
-        item.get("@testrun") == f"runtime-invalid-{case}" for item in diagnostics
-    )
+    assert all(item.get("@testrun") == f"runtime-invalid-{case}" for item in diagnostics)
     assert any(
         "state_machine_arn_identity=expected_own_unqualified_machine"
         in item.get("diagnostic", {}).get("detail", "")
@@ -184,8 +181,10 @@ def _runtime_resources(plan: Node) -> Node:
         "data": "module.data_buckets.aws_s3_bucket.data",
         "audit": "module.data_buckets.aws_s3_bucket.audit",
     }
-    result = {key: resource_at(plan, address)["change"]["after"]["arn"]
-              for key, address in resources.items()}
+    result = {
+        key: resource_at(plan, address)["change"]["after"]["arn"]
+        for key, address in resources.items()
+    }
     result["machine"] = expected_machine_arn(plan)
     account = plan["variables"]["shared_outputs"]["value"]["account_id"]
     result["executions"] = f"arn:aws:states:us-east-2:{account}:execution:{PREFIX}:*"
@@ -193,8 +192,10 @@ def _runtime_resources(plan: Node) -> Node:
 
 
 def _leading_keys(values: tuple[str, ...], operator: str = "StringLike") -> Node:
-    return {f"ForAllValues:{operator}": {"dynamodb:LeadingKeys": list(values)},
-            "Null": {"dynamodb:LeadingKeys": "false"}}
+    return {
+        f"ForAllValues:{operator}": {"dynamodb:LeadingKeys": list(values)},
+        "Null": {"dynamodb:LeadingKeys": "false"},
+    }
 
 
 def _object_grants(bucket: str, prefixes: tuple[str, ...], actions: tuple[str, ...]) -> Grants:
@@ -207,11 +208,10 @@ def _list_grants(bucket: str, prefixes: tuple[str, ...]) -> Grants:
 
 
 def sfn_grants(resources: Node) -> Grants:
-    return (
-        literal_grants(("states:DescribeStateMachine", "states:StartExecution"),
-                       (resources["machine"],), {})
-        | literal_grants(("states:DescribeExecution", "states:StopExecution"),
-                         (resources["executions"],), {})
+    return literal_grants(
+        ("states:DescribeStateMachine", "states:StartExecution"), (resources["machine"],), {}
+    ) | literal_grants(
+        ("states:DescribeExecution", "states:StopExecution"), (resources["executions"],), {}
     )
 
 
@@ -219,30 +219,53 @@ def _runtime_grants(resources: Node) -> dict[str, Grants]:
     table, data, audit = resources["table"], resources["data"], resources["audit"]
     publish = ("tmp/*", "normalized/*", "reconciliation/*", "serving/*")
     readable = ("raw/*", *publish)
-    keys = ("TENANT#*", "TENANT#*#RUN#*", "TENANT#_GLOBAL",
-            "ENV#prod#FENCE", "ENV#prod#SEMAPHORE")
-    ddb = ("dynamodb:GetItem", "dynamodb:Query", "dynamodb:ConditionCheckItem",
-           "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem")
+    keys = ("TENANT#*", "TENANT#*#RUN#*", "TENANT#_GLOBAL", "ENV#prod#FENCE", "ENV#prod#SEMAPHORE")
+    ddb = (
+        "dynamodb:GetItem",
+        "dynamodb:Query",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+    )
     shared = (
         sfn_grants(resources)
         | literal_grants(ddb, (table,), _leading_keys(keys))
-        | literal_grants(("dynamodb:UpdateItem",), (table,),
-                         _leading_keys(("ENV#prod#ATTEMPTS",), "StringEquals"))
+        | literal_grants(
+            ("dynamodb:UpdateItem",),
+            (table,),
+            _leading_keys(("ENV#prod#ATTEMPTS",), "StringEquals"),
+        )
     )
     return {
-        "unit": shared | _object_grants(data, readable, ("s3:GetObject",))
-        | _object_grants(data, publish, ("s3:PutObject",)) | _list_grants(data, readable),
-        "recovery": shared | literal_grants(("dynamodb:Query",), (table + "/index/gsi4",),
-                                            _leading_keys(("RUN_RECOVERABLE",), "StringEquals"))
+        "unit": shared
+        | _object_grants(data, readable, ("s3:GetObject",))
+        | _object_grants(data, publish, ("s3:PutObject",))
+        | _list_grants(data, readable),
+        "recovery": shared
+        | literal_grants(
+            ("dynamodb:Query",),
+            (table + "/index/gsi4",),
+            _leading_keys(("RUN_RECOVERABLE",), "StringEquals"),
+        )
         | _object_grants(data, publish, ("s3:GetObject", "s3:PutObject"))
         | _list_grants(data, publish),
-        "audit": literal_grants(("dynamodb:Query",), (table + "/index/gsi6",),
-                                _leading_keys(("OUTBOX#PENDING",), "StringEquals"))
-        | literal_grants(("dynamodb:GetItem", "dynamodb:UpdateItem"), (table,),
-                         _leading_keys(("TENANT#_GLOBAL", "OUTBOX#CURSOR"), "StringEquals"))
+        "audit": literal_grants(
+            ("dynamodb:Query",),
+            (table + "/index/gsi6",),
+            _leading_keys(("OUTBOX#PENDING",), "StringEquals"),
+        )
+        | literal_grants(
+            ("dynamodb:GetItem", "dynamodb:UpdateItem"),
+            (table,),
+            _leading_keys(("TENANT#_GLOBAL", "OUTBOX#CURSOR"), "StringEquals"),
+        )
         | literal_grants(("s3:GetBucketObjectLockConfiguration",), (audit,), {})
-        | _object_grants(audit, ("audit/*",), ("s3:PutObject", "s3:PutObjectRetention",
-                                             "s3:GetObject", "s3:GetObjectRetention")),
+        | _object_grants(
+            audit,
+            ("audit/*",),
+            ("s3:PutObject", "s3:PutObjectRetention", "s3:GetObject", "s3:GetObjectRetention"),
+        ),
         "api": _api_grants(table, data),
     }
 
@@ -251,17 +274,24 @@ def _api_grants(table: str, data: str) -> Grants:
     readable = ("raw/*", "reconciliation/*", "serving/*")
     items = ("dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:ConditionCheckItem")
     return (
-        literal_grants(("dynamodb:Query",), (table + "/index/gsi1",),
-                       _leading_keys(("USER#*", "JOB_CLAIM#*")))
-        | literal_grants(("dynamodb:Query",), (table + "/index/gsi3",),
-                         _leading_keys(("RUN_DEP#*",)))
+        literal_grants(
+            ("dynamodb:Query",), (table + "/index/gsi1",), _leading_keys(("USER#*", "JOB_CLAIM#*"))
+        )
+        | literal_grants(
+            ("dynamodb:Query",), (table + "/index/gsi3",), _leading_keys(("RUN_DEP#*",))
+        )
         | literal_grants(items, (table,), _leading_keys(("TENANT#*",)))
-        | literal_grants(("dynamodb:Query",), (table,),
-                         _leading_keys(("TENANT#*#AGENT#*", "TENANT#*#RAW#*")))
-        | literal_grants(("dynamodb:UpdateItem", "dynamodb:DeleteItem"), (table,),
-                         _leading_keys(("TENANT#*#RAW#*",)))
-        | literal_grants(("dynamodb:PutItem",), (table,),
-                         _leading_keys(("PUBLIC_LEADS",), "StringEquals"))
+        | literal_grants(
+            ("dynamodb:Query",), (table,), _leading_keys(("TENANT#*#AGENT#*", "TENANT#*#RAW#*"))
+        )
+        | literal_grants(
+            ("dynamodb:UpdateItem", "dynamodb:DeleteItem"),
+            (table,),
+            _leading_keys(("TENANT#*#RAW#*",)),
+        )
+        | literal_grants(
+            ("dynamodb:PutItem",), (table,), _leading_keys(("PUBLIC_LEADS",), "StringEquals")
+        )
         | _object_grants(data, readable, ("s3:GetObject",))
         | _object_grants(data, ("raw/*",), ("s3:PutObject",))
         | _list_grants(data, readable)
@@ -287,7 +317,8 @@ def _runtime_actor(plan: Node, mode: str) -> tuple[Node, Node]:
 
 @pytest.mark.parametrize("mode", ["unit", "recovery", "audit", "api"])
 def test_runtime_e_api_recebem_grants_literais_exatos_no_bootstrap(
-    processing_native: NativePlans, mode: str,
+    processing_native: NativePlans,
+    mode: str,
 ) -> None:
     plan = processing_native.plans[ROOT_RUN]
     active = plan["variables"]["processor_active_unit_task_definition_arn"]["value"]
@@ -304,7 +335,9 @@ def test_runtime_isolado_com_machine_sem_grants_mantem_role_sem_policy(
     machine = expected_machine_arn(native.plans[ROOT_RUN])
     label = "runtime-role-only"
     events = _isolated_module_case(
-        tofu, root, (tmp_path, RUNTIME_IAM_SOURCE, _runtime_inputs(machine), label),
+        tofu,
+        root,
+        (tmp_path, RUNTIME_IAM_SOURCE, _runtime_inputs(machine), label),
     )
     assert event_for(events, "test_run", label)["test_run"]["status"] == "pass"
     assert not _diagnostics(events)
@@ -342,9 +375,16 @@ def _policy_document(statements: list[Node]) -> str:
     return json.dumps({"Version": "2012-10-17", "Statement": statements})
 
 
-@pytest.mark.parametrize("field", [
-    "NotAction", "NotResource", "Principal", "NotPrincipal", "Extra",
-])
+@pytest.mark.parametrize(
+    "field",
+    [
+        "NotAction",
+        "NotResource",
+        "Principal",
+        "NotPrincipal",
+        "Extra",
+    ],
+)
 def test_oraculo_rejeita_campos_de_policy_fora_do_contrato(field: str) -> None:
     statement = {"Effect": "Allow", "Action": "s3:GetObject", "Resource": "arn:fixture"}
     statement[field] = "*"
@@ -378,23 +418,37 @@ def test_oraculo_rejeita_json_invalido_e_chaves_json_repetidas() -> None:
 
 
 def test_oraculo_normaliza_ordem_sem_inferir_permissoes() -> None:
-    statement = {"Effect": "Allow", "Action": ["s3:PutObject", "s3:GetObject"],
-                 "Resource": ["arn:second", "arn:first"], "Condition": {}}
-    expected = frozenset({("s3:GetObject", "arn:first", "{}"),
-                          ("s3:GetObject", "arn:second", "{}"),
-                          ("s3:PutObject", "arn:first", "{}"),
-                          ("s3:PutObject", "arn:second", "{}")})
+    statement = {
+        "Effect": "Allow",
+        "Action": ["s3:PutObject", "s3:GetObject"],
+        "Resource": ["arn:second", "arn:first"],
+        "Condition": {},
+    }
+    expected = frozenset(
+        {
+            ("s3:GetObject", "arn:first", "{}"),
+            ("s3:GetObject", "arn:second", "{}"),
+            ("s3:PutObject", "arn:first", "{}"),
+            ("s3:PutObject", "arn:second", "{}"),
+        }
+    )
     assert policy_grants(_policy_document([statement])) == expected
 
 
 def test_oraculo_preserva_condicao_literal_e_rejeita_valor_repetido() -> None:
     statement: Node = {
-        "Effect": "Allow", "Action": "dynamodb:GetItem", "Resource": "arn:table",
-        "Condition": {"Null": {"dynamodb:LeadingKeys": "false"},
-                      "ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TENANT#*"]}},
+        "Effect": "Allow",
+        "Action": "dynamodb:GetItem",
+        "Resource": "arn:table",
+        "Condition": {
+            "Null": {"dynamodb:LeadingKeys": "false"},
+            "ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TENANT#*"]},
+        },
     }
-    condition = ('{"ForAllValues:StringLike":{"dynamodb:LeadingKeys":["TENANT#*"]},'
-                 '"Null":{"dynamodb:LeadingKeys":"false"}}')
+    condition = (
+        '{"ForAllValues:StringLike":{"dynamodb:LeadingKeys":["TENANT#*"]},'
+        '"Null":{"dynamodb:LeadingKeys":"false"}}'
+    )
     expected = frozenset({("dynamodb:GetItem", "arn:table", condition)})
     assert policy_grants(_policy_document([statement])) == expected
     statement["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] *= 2
@@ -413,7 +467,9 @@ def _active_api_grants(plan: Node) -> Grants:
 
 
 def test_api_ativa_recebe_quatro_acoes_exatas_e_preserva_ddb_s3_e_role_externa(
-    processing_native: NativePlans, tofu_context: Tofu, prod_root: Path,
+    processing_native: NativePlans,
+    tofu_context: Tofu,
+    prod_root: Path,
 ) -> None:
     _, plans, _ = _stateful_sequence(tofu_context, prod_root, processing_native)
     for run in ("phase_b_create_plan", "phase_b_route_plan"):

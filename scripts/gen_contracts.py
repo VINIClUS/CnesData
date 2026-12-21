@@ -1,4 +1,5 @@
 """Regenerate docs/contracts/schemas/ from pydantic models."""
+
 from __future__ import annotations
 
 import argparse

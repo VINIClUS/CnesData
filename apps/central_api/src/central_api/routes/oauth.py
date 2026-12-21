@@ -1,4 +1,5 @@
 """OAuth routes — device flow na raiz (`router`) + ativação versionada (`activation_router`)."""
+
 import logging
 from typing import Protocol
 
@@ -51,7 +52,9 @@ async def device_authorization(
     store = request.app.state.device_code_store
     ttl = request.app.state.device_code_ttl
     auth = await store.issue(
-        client_id=body.client_id, scope=body.scope, ttl_seconds=ttl,
+        client_id=body.client_id,
+        scope=body.scope,
+        ttl_seconds=ttl,
     )
     base_uri = request.app.state.verification_uri
     return DeviceAuthorizationResponse(
@@ -88,7 +91,8 @@ async def token(
     access_store = request.app.state.access_token_store
     access_ttl = request.app.state.access_token_ttl
     access_token = await access_store.issue(
-        tenant_id=status.tenant_id, ttl_seconds=access_ttl,
+        tenant_id=status.tenant_id,
+        ttl_seconds=access_ttl,
     )
     return TokenResponse(
         access_token=access_token,

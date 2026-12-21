@@ -19,12 +19,26 @@ if TYPE_CHECKING:
     from cnes_domain.ports.object_store import ObjectStorePort
 
 _SOURCE_COLUMNS = (
-    "CPF", "CNS", "NOME_PROFISSIONAL", "NOME_SOCIAL", "SEXO", "CBO", "CNES",
-    "TIPO_VINCULO", "SUS", "CH_TOTAL", "CH_AMBULATORIAL", "CH_OUTRAS",
-    "CH_HOSPITALAR", "FONTE",
+    "CPF",
+    "CNS",
+    "NOME_PROFISSIONAL",
+    "NOME_SOCIAL",
+    "SEXO",
+    "CBO",
+    "CNES",
+    "TIPO_VINCULO",
+    "SUS",
+    "CH_TOTAL",
+    "CH_AMBULATORIAL",
+    "CH_OUTRAS",
+    "CH_HOSPITALAR",
+    "FONTE",
 )
 _PROVENANCE_COLUMNS = (
-    "_source_manifest_id", "_source_snapshot_id", "_source_type", "_normalized_at",
+    "_source_manifest_id",
+    "_source_snapshot_id",
+    "_source_type",
+    "_normalized_at",
 )
 _NORMALIZED_COLUMNS = (*_SOURCE_COLUMNS, *_PROVENANCE_COLUMNS)
 _NATURAL_KEY = ("CPF", "CNS", "CNES", "CBO")
@@ -33,10 +47,19 @@ _SCHEMA_VERSION = "cnes-normalized-v1"
 # Canonical form of the Edge identity codes, mirrored by CnesRawRow in dump_agent_go (RQ-012).
 _CANONICAL_WIDTHS = {"CPF": 11, "CNS": 0, "CNES": 7, "CBO": 6, "TIPO_VINCULO": 0, "SUS": 0}
 _FRAME_SCHEMA: dict[str, type[pl.DataType]] = {
-    "CPF": pl.String, "CNS": pl.String, "NOME_PROFISSIONAL": pl.String,
-    "NOME_SOCIAL": pl.String, "SEXO": pl.String, "CBO": pl.String, "CNES": pl.String,
-    "TIPO_VINCULO": pl.String, "SUS": pl.String, "CH_TOTAL": pl.Int64,
-    "CH_AMBULATORIAL": pl.Int64, "CH_OUTRAS": pl.Int64, "CH_HOSPITALAR": pl.Int64,
+    "CPF": pl.String,
+    "CNS": pl.String,
+    "NOME_PROFISSIONAL": pl.String,
+    "NOME_SOCIAL": pl.String,
+    "SEXO": pl.String,
+    "CBO": pl.String,
+    "CNES": pl.String,
+    "TIPO_VINCULO": pl.String,
+    "SUS": pl.String,
+    "CH_TOTAL": pl.Int64,
+    "CH_AMBULATORIAL": pl.Int64,
+    "CH_OUTRAS": pl.Int64,
+    "CH_HOSPITALAR": pl.Int64,
     "FONTE": pl.String,
 }
 
@@ -82,9 +105,7 @@ def _edge_identity(frame: pl.DataFrame) -> pl.DataFrame:
 
 # The Edge delta carries no occurrence index, so a delta that touches or creates a repeated
 # identity is refused instead of replayed.
-def _require_unique_identity(
-    current: pl.DataFrame, delta: pl.DataFrame, snapshot_id: str
-) -> None:
+def _require_unique_identity(current: pl.DataFrame, delta: pl.DataFrame, snapshot_id: str) -> None:
     keys = list(_DELTA_KEY)
     touched = _edge_identity(delta)
     inserted = _edge_identity(delta.filter(pl.col("_op") == "I"))
@@ -123,9 +144,7 @@ def _canonical_code(name: str, width: int) -> pl.Expr:
 def _canonicalize(frame: pl.DataFrame) -> pl.DataFrame:
     frame = frame.rename({k: v for k, v in MAP_PROFISSIONAL_RAW.items() if k in frame.columns})
     frame = _materialize_missing_columns(frame)
-    frame = frame.with_columns(
-        [pl.col(name).cast(dtype) for name, dtype in _FRAME_SCHEMA.items()]
-    )
+    frame = frame.with_columns([pl.col(name).cast(dtype) for name, dtype in _FRAME_SCHEMA.items()])
     frame = frame.with_columns(
         *(_canonical_code(name, width) for name, width in _CANONICAL_WIDTHS.items()),
         pl.col("SEXO").str.strip_chars(),
@@ -151,7 +170,11 @@ def _with_provenance(
 def _serialize(frame: pl.DataFrame) -> bytes:
     output = BytesIO()
     frame.write_parquet(
-        output, compression="zstd", compression_level=3, statistics=True, row_group_size=64_000,
+        output,
+        compression="zstd",
+        compression_level=3,
+        statistics=True,
+        row_group_size=64_000,
     )
     return output.getvalue()
 

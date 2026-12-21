@@ -164,7 +164,10 @@ class DynamoRevocationStore:
         return None if item is None else decode_model(item, RunDispatch)
 
     def list_revocable_runs(
-        self, billing_account_id: str, limit: int, cursor: str | None,
+        self,
+        billing_account_id: str,
+        limit: int,
+        cursor: str | None,
     ) -> RevocableRunPage:
         """Lista, com leitura forte, os Runs revogáveis, em publicação ou cancelados com fence.
 
@@ -196,7 +199,9 @@ class DynamoRevocationStore:
         return state if run.state in listed or fenced_cancel else None
 
     def request_run_revocation(
-        self, command: RevokeRunCommand, event: OutboxEvent,
+        self,
+        command: RevokeRunCommand,
+        event: OutboxEvent,
     ) -> RunBillingState:
         """Cerca o Run: cancel_requested, fence+1 e evento em uma transação.
 
@@ -236,7 +241,9 @@ class DynamoRevocationStore:
         return put_action(self._table, run_item(requested), payload(context.run_item))
 
     def fail_denied_publication(
-        self, command: FailDeniedPublicationCommand, event: OutboxEvent,
+        self,
+        command: FailDeniedPublicationCommand,
+        event: OutboxEvent,
     ) -> bool:
         """Move o Run PUBLISHING para FAILED e libera a reserva em uma transação.
 
@@ -267,7 +274,9 @@ class DynamoRevocationStore:
         return _decode_progress(items[0]) if items else None
 
     def save_revocation_progress(
-        self, expected: RevocationProgress | None, replacement: RevocationProgress,
+        self,
+        expected: RevocationProgress | None,
+        replacement: RevocationProgress,
     ) -> bool:
         """Grava o progresso por compare-and-set sobre o payload esperado.
 

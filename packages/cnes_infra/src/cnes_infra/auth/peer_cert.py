@@ -4,6 +4,7 @@ Caddy (`client_auth verify_if_given`) proves key possession during the TLS
 handshake and overwrites X-SSL-Client-Cert. Callers must only trust the header
 from an allowlisted proxy peer; `verify_peer_cert` re-checks chain + validity.
 """
+
 from __future__ import annotations
 
 import base64
@@ -45,7 +46,9 @@ def extract_peer_cert(request: Request) -> x509.Certificate:
 
 
 def verify_peer_cert(
-    cert: x509.Certificate, root_cert_pem: bytes, now: dt.datetime,
+    cert: x509.Certificate,
+    root_cert_pem: bytes,
+    now: dt.datetime,
 ) -> None:
     """Raises: OAuthError 401 se não emitido pela CA ou fora da validade."""
     root = x509.load_pem_x509_certificate(root_cert_pem)
@@ -58,7 +61,8 @@ def verify_peer_cert(
 
 
 def _read_oid_value(
-    cert: x509.Certificate, oid: x509.ObjectIdentifier,
+    cert: x509.Certificate,
+    oid: x509.ObjectIdentifier,
 ) -> str:
     for ext in cert.extensions:
         if ext.oid == oid and isinstance(ext.value, x509.UnrecognizedExtension):

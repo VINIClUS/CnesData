@@ -83,7 +83,9 @@ def _build() -> tuple[BillingWorker | None, int]:
         return None, EXIT_INVALID
     except SecretProviderError as error:
         logger.error(
-            "billing_worker_secret_failed code=%s retryable=%s", error.code, error.retryable,
+            "billing_worker_secret_failed code=%s retryable=%s",
+            error.code,
+            error.retryable,
         )
         return None, EXIT_RETRY if error.retryable else EXIT_INVALID
 
@@ -101,7 +103,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     Returns: 0 ciclo concluído; 1 falha retryable sem registro; 2 entrada inválida.
     """
     logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     args = _parse(argv)
     if isinstance(args, int):

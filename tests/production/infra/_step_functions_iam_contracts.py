@@ -38,9 +38,7 @@ def managed_resources(plan: Node, kind: str) -> list[Node]:
     ]
 
 
-def module_resources_for(
-    plan: Node, configuration: Node, root: Path, source: str
-) -> list[Node]:
+def module_resources_for(plan: Node, configuration: Node, root: Path, source: str) -> list[Node]:
     return _module_resources(plan, configuration, root, source)
 
 
@@ -80,9 +78,7 @@ def assert_output_null(plan: Node, name: str) -> None:
 
 
 def expected_machine_arn(plan: Node, name_prefix: str = "cnesdata-prod") -> str:
-    account = plan.get("variables", {}).get("shared_outputs", {}).get("value", {}).get(
-        "account_id"
-    )
+    account = plan.get("variables", {}).get("shared_outputs", {}).get("value", {}).get("account_id")
     if not isinstance(account, str) or not account:
         pytest.fail("setup_error account_id_missing_for_machine_arn")
     return f"arn:aws:states:us-east-2:{account}:stateMachine:{name_prefix}"
@@ -211,9 +207,7 @@ def native_events(stdout: str) -> list[Node]:
 
 def event_for(events: list[Node], kind: str, run: str) -> Node:
     matches = [
-        event
-        for event in events
-        if event.get("type") == kind and event.get("@testrun") == run
+        event for event in events if event.get("type") == kind and event.get("@testrun") == run
     ]
     return one_resource(matches, f"native_{kind}_{run}")
 
@@ -233,7 +227,7 @@ def prepare_isolated_case(
     )
     assignments = "\n".join(f"  {name} = var.{name}" for name in variables)
     (root / "main.tf").write_text(
-        f'''terraform {{
+        f"""terraform {{
   required_providers {{
     aws = {{
       source = "hashicorp/aws"
@@ -249,7 +243,7 @@ module "subject" {{
   source = {json.dumps(str(source_path))}
 {assignments}
 }}
-''',
+""",
         encoding="utf-8",
     )
     shutil.copyfile(prod_root / ".terraform.lock.hcl", root / ".terraform.lock.hcl")
@@ -385,8 +379,11 @@ def assert_policy_grants(plan: Node, role: Node, specification: Node, expected: 
     Raises: AssertionError para ausência, binding ou grants divergentes.
     """
     address = specification["address"]
-    matches = [item for item in managed_resources(plan, "aws_iam_role_policy")
-               if item["address"] == address]
+    matches = [
+        item
+        for item in managed_resources(plan, "aws_iam_role_policy")
+        if item["address"] == address
+    ]
     observed = frozenset()
     if matches:
         observed = policy_grants(matches[0]["change"]["after"]["policy"])

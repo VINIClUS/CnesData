@@ -37,9 +37,14 @@ RETENTION_DAYS = 30
 @pytest.fixture
 def stack(tmp_path: Path) -> Iterator[ApiStack]:
     with open_api_stack(DYNAMO_STRIPE, tmp_path) as opened:
-        opened.plane.put_membership(Membership(
-            tenant_id=TENANT, user_id=VIEWER, role="viewer", created_at=NOW,
-        ))
+        opened.plane.put_membership(
+            Membership(
+                tenant_id=TENANT,
+                user_id=VIEWER,
+                role="viewer",
+                created_at=NOW,
+            )
+        )
         yield opened
 
 
@@ -52,9 +57,14 @@ def _read(client: TestClient, dataset: str = "cnes"):
 
 
 def test_admin_de_tenant_nao_vinculado_nao_revoga(stack: ApiStack) -> None:
-    stack.plane.put_membership(Membership(
-        tenant_id=TenantId("tenant-b"), user_id=MANAGER, role="gestor", created_at=NOW,
-    ))
+    stack.plane.put_membership(
+        Membership(
+            tenant_id=TenantId("tenant-b"),
+            user_id=MANAGER,
+            role="gestor",
+            created_at=NOW,
+        )
+    )
     client = build_client(stack)
 
     response = client.post(

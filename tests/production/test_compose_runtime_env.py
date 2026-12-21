@@ -75,7 +75,9 @@ def test_compose_le_a_configuracao_de_runtime_so_do_arquivo_renderizado_em_run(
     ],
 )
 def test_cada_desvio_da_configuracao_de_runtime_morde(
-    document: Document, mutate: Callable[[Document], None], violation: str,
+    document: Document,
+    mutate: Callable[[Document], None],
+    violation: str,
 ) -> None:
     mutated = copy.deepcopy(document)
 

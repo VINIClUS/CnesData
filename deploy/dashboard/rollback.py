@@ -91,8 +91,11 @@ def _current(clients: StaticClients, key: str) -> str | None:
 def _copy(clients: StaticClients, target: Previous) -> str:
     source = {"Bucket": clients.bucket, "Key": target.key, "VersionId": target.version_id}
     result = clients.s3.copy_object(
-        Bucket=clients.bucket, Key=target.key, CopySource=source,
-        ChecksumAlgorithm="SHA256", MetadataDirective="COPY",
+        Bucket=clients.bucket,
+        Key=target.key,
+        CopySource=source,
+        ChecksumAlgorithm="SHA256",
+        MetadataDirective="COPY",
     )
     copied = hex_checksum(result.get("CopyObjectResult", {}).get("ChecksumSHA256"))
     if copied != target.sha256:

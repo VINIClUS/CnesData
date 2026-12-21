@@ -1,4 +1,5 @@
 """Testes do OidcVerifier — discovery genérica, cache de JWKS e claims estritos."""
+
 import time
 from collections.abc import Iterator
 from typing import Any
@@ -28,8 +29,12 @@ def _keypair(kid: str) -> tuple[dict[str, Any], str]:
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     numbers = key.public_key().public_numbers()
     jwk = {
-        "kty": "RSA", "kid": kid, "use": "sig", "alg": "RS256",
-        "n": _b64uint(numbers.n), "e": _b64uint(numbers.e),
+        "kty": "RSA",
+        "kid": kid,
+        "use": "sig",
+        "alg": "RS256",
+        "n": _b64uint(numbers.n),
+        "e": _b64uint(numbers.e),
     }
     pem = key.private_bytes(
         encoding=serialization.Encoding.PEM,
@@ -46,16 +51,22 @@ _K2 = _keypair("k2")
 def _claims(**overrides: Any) -> dict[str, Any]:
     now = int(time.time())
     claims = {
-        "iss": ISSUER, "aud": AUDIENCE, "sub": "user-1",
-        "email": "gestor@example.test", "name": "Gestor",
-        "exp": now + 300, "iat": now,
+        "iss": ISSUER,
+        "aud": AUDIENCE,
+        "sub": "user-1",
+        "email": "gestor@example.test",
+        "name": "Gestor",
+        "exp": now + 300,
+        "iat": now,
     }
     claims.update(overrides)
     return {name: value for name, value in claims.items() if value is not None}
 
 
 def _signed_token(
-    pem: str = _K1[1], kid: str | None = "k1", extra: dict[str, Any] | None = None,
+    pem: str = _K1[1],
+    kid: str | None = "k1",
+    extra: dict[str, Any] | None = None,
 ) -> str:
     headers = {} if kid is None else {"kid": kid}
     return jose_jwt.encode(_claims(**(extra or {})), pem, algorithm="RS256", headers=headers)
@@ -78,8 +89,9 @@ def client() -> Iterator[httpx.Client]:
 
 
 def _verifier(client: httpx.Client, **kwargs: Any) -> OidcVerifier:
-    return OidcVerifier(issuer=kwargs.pop("issuer", ISSUER), audience=AUDIENCE, client=client,
-                        **kwargs)
+    return OidcVerifier(
+        issuer=kwargs.pop("issuer", ISSUER), audience=AUDIENCE, client=client, **kwargs
+    )
 
 
 def _requests_to(httpx_mock, url: str) -> int:
@@ -90,7 +102,10 @@ def test_descobre_jwks_uri_e_valida_token_generico(httpx_mock, client) -> None:
     _mock_provider(httpx_mock)
     principal = _verifier(client).verify(_signed_token())
     assert principal == OidcPrincipal(
-        issuer=ISSUER, subject="user-1", email="gestor@example.test", display_name="Gestor",
+        issuer=ISSUER,
+        subject="user-1",
+        email="gestor@example.test",
+        display_name="Gestor",
     )
 
 
@@ -249,7 +264,9 @@ _MALFORMED = [
 
 @pytest.mark.parametrize("body", _MALFORMED, ids=["nao_json", "lista", "keys_invalido"])
 def test_falha_quando_jwks_malformado_sem_cache(
-    httpx_mock, client, body: dict[str, Any],
+    httpx_mock,
+    client,
+    body: dict[str, Any],
 ) -> None:
     _mock_discovery(httpx_mock)
     httpx_mock.add_response(url=JWKS, **body)

@@ -44,7 +44,8 @@ def identifiers(path: Path) -> set[str]:
         for segment in re.split(r"[:/]", leaf)
     }
     return {
-        segment for segment in segments
+        segment
+        for segment in segments
         if len(segment) >= 6 and re.search(r"\d", segment) and not REGION.fullmatch(segment)
     }
 

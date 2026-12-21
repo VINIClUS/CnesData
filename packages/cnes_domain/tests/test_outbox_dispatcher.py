@@ -57,13 +57,16 @@ class FakeControlPlane:
         expected = self.cursor if cursor is None else cursor
         start = 0 if expected is None or expected.position is None else int(expected.position)
         pending = [
-            (index, event) for index, event in enumerate(self.events)
+            (index, event)
+            for index, event in enumerate(self.events)
             if index >= start and event.event_id not in self.delivered
         ]
         selected = pending[:limit]
         position = str(selected[-1][0] + 1) if len(pending) > limit else None
         return OutboxPage(
-            tuple(event for _, event in selected), expected, next_outbox_cursor(expected, position),
+            tuple(event for _, event in selected),
+            expected,
+            next_outbox_cursor(expected, position),
         )
 
     def get_outbox_event(self, event_id: str) -> OutboxEvent | None:
@@ -73,7 +76,9 @@ class FakeControlPlane:
         return event
 
     def advance_outbox_cursor(
-        self, expected: OutboxCursor | None, next_cursor: OutboxCursor | None,
+        self,
+        expected: OutboxCursor | None,
+        next_cursor: OutboxCursor | None,
     ) -> bool:
         following = validate_outbox_advance(expected, next_cursor)
         if expected != self.cursor:

@@ -1,4 +1,5 @@
 """Buckets efêmeros com Object Lock e limpeza que espera retenções COMPLIANCE curtas vencerem."""
+
 from __future__ import annotations
 
 import time
@@ -14,7 +15,9 @@ def create_bucket(s3: Any, name: str, *, object_lock: bool = True) -> None:
     """Cria o bucket na região do cenário, com Object Lock por padrão."""
     options = {"ObjectLockEnabledForBucket": True} if object_lock else {}
     s3.create_bucket(
-        Bucket=name, CreateBucketConfiguration={"LocationConstraint": REGION}, **options,
+        Bucket=name,
+        CreateBucketConfiguration={"LocationConstraint": REGION},
+        **options,
     )
 
 
@@ -31,7 +34,10 @@ def delete_bucket(s3: Any, name: str) -> None:
         _wait_until(max(deadlines), name)
     for key, version_id in [*versions, *markers]:
         s3.delete_object(
-            Bucket=name, Key=key, VersionId=version_id, BypassGovernanceRetention=True,
+            Bucket=name,
+            Key=key,
+            VersionId=version_id,
+            BypassGovernanceRetention=True,
         )
     s3.delete_bucket(Bucket=name)
 
@@ -49,7 +55,10 @@ def _release(s3: Any, name: str, key: str, version_id: str) -> datetime | None:
     head = s3.head_object(Bucket=name, Key=key, VersionId=version_id)
     if head.get("ObjectLockLegalHoldStatus") == "ON":
         s3.put_object_legal_hold(
-            Bucket=name, Key=key, VersionId=version_id, LegalHold={"Status": "OFF"},
+            Bucket=name,
+            Key=key,
+            VersionId=version_id,
+            LegalHold={"Status": "OFF"},
         )
     if head.get("ObjectLockMode") == "COMPLIANCE":
         return head["ObjectLockRetainUntilDate"]

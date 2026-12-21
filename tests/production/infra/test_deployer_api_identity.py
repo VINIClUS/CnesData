@@ -29,11 +29,16 @@ from tests.production.infra._prod_inputs_native import (
 from tests.production.infra.conftest import TofuContext
 
 ADOPTED = {
-    "aws_rolesanywhere_trust_anchor.ca", "aws_iam_role.api", "aws_rolesanywhere_profile.api",
+    "aws_rolesanywhere_trust_anchor.ca",
+    "aws_iam_role.api",
+    "aws_rolesanywhere_profile.api",
 }
 ROLE_POLICY_TYPES = {
-    "aws_iam_role_policy", "aws_iam_role_policy_attachment", "aws_iam_role_policies_exclusive",
-    "aws_iam_role_policy_attachments_exclusive", "aws_iam_policy_attachment",
+    "aws_iam_role_policy",
+    "aws_iam_role_policy_attachment",
+    "aws_iam_role_policies_exclusive",
+    "aws_iam_role_policy_attachments_exclusive",
+    "aws_iam_policy_attachment",
 }
 IMPORT_BLOCK = re.compile(r"^import \{\n(?P<body>.*?)^\}", re.MULTILINE | re.DOTALL)
 ATTRIBUTE = re.compile(r"^\s+(\w+)\s+=\s+(\S+)$", re.MULTILINE)
@@ -50,7 +55,8 @@ def _tree(module: Node) -> list[Node]:
 
 def _resource(plan: Node, address: str) -> Node:
     return next(
-        item["values"] for item in plan["planned_values"]["root_module"]["resources"]
+        item["values"]
+        for item in plan["planned_values"]["root_module"]["resources"]
         if item["address"] == address
     )
 
@@ -61,7 +67,8 @@ def _configured(plan: Node) -> dict[str, Node]:
 
 def _role_policy_owners(plan: Node) -> list[str]:
     return sorted(
-        item["address"] for item in _tree(plan["planned_values"]["root_module"])
+        item["address"]
+        for item in _tree(plan["planned_values"]["root_module"])
         if item["type"] in ROLE_POLICY_TYPES and item["values"].get("role") == API_NAME
     )
 
@@ -71,12 +78,17 @@ def test_trust_anchor_adotado_usa_o_bundle_da_ca_publica(deployer_plan: Node) ->
 
     assert anchor["name"] == "cnesdata-prod-ra-ca"
     assert anchor["enabled"] is True
-    assert anchor["source"] == [{
-        "source_type": "CERTIFICATE_BUNDLE",
-        "source_data": [{
-            "acm_pca_arn": None, "x509_certificate_data": EXAMPLE_IDENTITY["ca_certificate_pem"],
-        }],
-    }]
+    assert anchor["source"] == [
+        {
+            "source_type": "CERTIFICATE_BUNDLE",
+            "source_data": [
+                {
+                    "acm_pca_arn": None,
+                    "x509_certificate_data": EXAMPLE_IDENTITY["ca_certificate_pem"],
+                }
+            ],
+        }
+    ]
 
 
 def test_role_da_api_aceita_so_o_leaf_da_api_ate_o_next_update_da_crl(
@@ -134,7 +146,8 @@ def test_identidade_adotada_usa_provider_sem_default_tags(deployer_plan: Node) -
 
 
 def test_policy_da_role_da_api_tem_um_dono_so_no_env_prod(
-    deployer_plan: Node, production_plan: NativePlan,
+    deployer_plan: Node,
+    production_plan: NativePlan,
 ) -> None:
     prod = production_plan.plans[PRODUCTION_RUN]
     role = _configured(deployer_plan)["aws_iam_role.api"]["expressions"]
@@ -169,10 +182,12 @@ def test_root_do_deployer_nao_tem_id_de_conta() -> None:
 
 
 def test_validate_do_root_real_aceita_os_imports(
-    tofu_context: TofuContext, deployer_copy: DeployerCopy,
+    tofu_context: TofuContext,
+    deployer_copy: DeployerCopy,
 ) -> None:
-    result = run_tofu(tofu_context, DEPLOYER_ROOT, deployer_copy.data_dir,
-                      "validate", "-json", "-no-color")
+    result = run_tofu(
+        tofu_context, DEPLOYER_ROOT, deployer_copy.data_dir, "validate", "-json", "-no-color"
+    )
     report = json.loads(result.stdout)
 
     assert report["valid"] is True, report["diagnostics"]
@@ -181,6 +196,7 @@ def test_validate_do_root_real_aceita_os_imports(
 
 @pytest.mark.parametrize("run", sorted(INVALID_IDENTITIES))
 def test_identidade_invalida_e_recusada_na_validacao(
-    deployer_events: list[Node], run: str,
+    deployer_events: list[Node],
+    run: str,
 ) -> None:
     assert run_statuses(deployer_events)[run] == "pass"

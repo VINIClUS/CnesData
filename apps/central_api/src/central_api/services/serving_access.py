@@ -76,9 +76,7 @@ def _validate_manifest_identity(
         raise ServingUnavailable("manifest_identity_mismatch")
 
 
-def _collect_serving_keys(
-    object_store: ObjectStorePort, manifest: RunManifest
-) -> tuple[str, ...]:
+def _collect_serving_keys(object_store: ObjectStorePort, manifest: RunManifest) -> tuple[str, ...]:
     keys: list[str] = []
     for item in manifest.outputs:
         if item.layer != "serving":
@@ -107,9 +105,7 @@ def _build_grant(version: DatasetVersion, keys: tuple[str, ...]) -> ServingGrant
 
 
 class LocalServingAccess:
-    def __init__(
-        self, control_plane: ControlPlanePort, object_store: ObjectStorePort
-    ) -> None:
+    def __init__(self, control_plane: ControlPlanePort, object_store: ObjectStorePort) -> None:
         self._control_plane = control_plane
         self._object_store = object_store
 

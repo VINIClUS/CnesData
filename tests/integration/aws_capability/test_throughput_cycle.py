@@ -22,8 +22,13 @@ from tests.integration.aws_capability.contracts import Outcome
 PROFILE = PROFILES["ddb-throughput"]
 SCENARIOS = {"tipico": (9, 8), "pior_caso_limitado": (29, 28)}
 PROBE_KEYS = {
-    "tx_code", "tx_reason_codes", "batch_accepted_items", "batch_elapsed_seconds",
-    "batch_rate_items_per_second", "readback_code", "readback_count",
+    "tx_code",
+    "tx_reason_codes",
+    "batch_accepted_items",
+    "batch_elapsed_seconds",
+    "batch_rate_items_per_second",
+    "readback_code",
+    "readback_count",
 }
 
 
@@ -68,7 +73,10 @@ def test_run_completo_remove_tudo_dentro_do_orcamento_e_da_janela(
     assert cleanup_seconds(lab) * 1.2 <= limits.cleanup_seconds
     assert set(probe_of(outcome)) >= PROBE_KEYS
     assert outcome.evidence["final_counts_all_cap"] == {
-        "cognito": 0, "dynamodb": 0, "s3": 0, "iam": 0,
+        "cognito": 0,
+        "dynamodb": 0,
+        "s3": 0,
+        "iam": 0,
     }
 
 

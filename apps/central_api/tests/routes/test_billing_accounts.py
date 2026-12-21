@@ -121,7 +121,9 @@ def test_anexo_concorrente_de_outro_customer_retorna_conta_e_registra_orfao(clie
 
 
 def test_anexo_com_conta_desatualizada_ja_anexada_ao_mesmo_customer_retorna_201(
-    client, env, caplog,
+    client,
+    env,
+    caplog,
 ):
     caplog.set_level(logging.WARNING)
     _attach_conflict(env, "billing_account_stale", make_account(owner="user-1", customer="cus_new"))
@@ -166,7 +168,8 @@ def prepare_recovery(env, recovered, link=None):
     env.catalog.create_account.side_effect = BillingTenantConflict("tenant_id=tenant-a")
     env.catalog.get_tenant_account.return_value = link or make_link(TenantId("tenant-a"))
     env.catalog.attach_customer.return_value = make_account(
-        owner=recovered.owner_user_id, customer="cus_new",
+        owner=recovered.owner_user_id,
+        customer="cus_new",
     )
 
 
@@ -181,8 +184,7 @@ def test_chave_nova_de_tenant_vinculado_devolve_conta_existente(client, env, cap
     assert env.catalog.get_account.call_args.args == ("ba_01",)
     env.gateway.create_customer.assert_not_called()
     assert (
-        "billing_account_recovered billing_account_id=ba_01 tenant_id=tenant-a"
-        in caplog.messages
+        "billing_account_recovered billing_account_id=ba_01 tenant_id=tenant-a" in caplog.messages
     )
 
 

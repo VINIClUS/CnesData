@@ -1,4 +1,5 @@
 """Formatos fechados do ledger de modo: dispatch-unit, ledger-admit e transições do ticket."""
+
 from __future__ import annotations
 
 import json
@@ -59,12 +60,19 @@ def _record(**changes: Any) -> tuple[ModeCanaryRecord, str]:
 
 def _binding(record_text: str, phase: str = "unit") -> ModeCanaryBinding:
     record = json.loads(record_text)
-    return ModeCanaryBinding(_TENANT, tuple(record["run_ids"]), _OWNER,
-                             sha256(record_text.encode()).hexdigest(), phase, "promotion")
+    return ModeCanaryBinding(
+        _TENANT,
+        tuple(record["run_ids"]),
+        _OWNER,
+        sha256(record_text.encode()).hexdigest(),
+        phase,
+        "promotion",
+    )
 
 
-def _state(control: dict[str, Any] | None = None, ticket: str | None = None,
-           **record: Any) -> LedgerState:
+def _state(
+    control: dict[str, Any] | None = None, ticket: str | None = None, **record: Any
+) -> LedgerState:
     parsed, text = _record(**record)
     control_text = canonical_text((_control() | {"owner_sha256": _OWNER}) | (control or {}))
     return LedgerState(_binding(text), parsed, control_text, ticket)
@@ -77,8 +85,11 @@ def _dispatch(state: LedgerState) -> Effect:
 def test_tetos_e_contadores_do_contexto_promotion_sao_os_do_ledger() -> None:
     assert CEILINGS["promotion"] == {"unit_tasks": 8, "recovery_resumes": 8, "recovery_hangs": 1}
     assert CEILINGS["readiness"] == {"unit_tasks": 8, "recovery_resumes": 8, "recovery_hangs": 2}
-    assert COUNTERS == {"start-execution": "unit_tasks", "run-recovery": "recovery_resumes",
-                        "run-hang": "recovery_hangs"}
+    assert COUNTERS == {
+        "start-execution": "unit_tasks",
+        "run-recovery": "recovery_resumes",
+        "run-hang": "recovery_hangs",
+    }
     assert {*COUNTERS, "native-mutation", "settle-permit"} == EFFECT_KINDS
     assert sha256(b"[]\n").hexdigest() == GENESIS_LEDGER_SHA256
 
@@ -92,7 +103,10 @@ def test_dispatch_unit_e_uma_transacao_de_ticket_control_e_binding() -> None:
     ticket, control, binding = (item["Put"] for item in plan.items)
     pk = tenant_partition(_TENANT)
     assert (ticket["TableName"], ticket["Item"]["pk"], ticket["Item"]["sk"]) == (
-        _TABLE, {"S": pk}, {"S": f"PROD_CANARY_EFFECT#{_OWNER}#{plan.effect_id}"})
+        _TABLE,
+        {"S": pk},
+        {"S": f"PROD_CANARY_EFFECT#{_OWNER}#{plan.effect_id}"},
+    )
     assert ticket["ConditionExpression"] == "attribute_not_exists(pk)"
     assert ticket["Item"]["entity"] == {"S": "MODECANARYEFFECT"}
     assert control["Item"]["sk"] == {"S": f"PROD_CANARY_CONTROL#{_OWNER}"}
@@ -104,10 +118,15 @@ def test_dispatch_unit_e_uma_transacao_de_ticket_control_e_binding() -> None:
     assert binding["Item"]["sk"] == {"S": "PROD_CANARY#0123456789abcdef"}
     assert binding["ConditionExpression"] == "attribute_not_exists(pk)"
     assert json.loads(binding["Item"]["payload"]["S"]) == {
-        "schema": "cnesdata.mode-canary-binding/v1", "tenant_id": _TENANT, "run_id": _RUN,
-        "dispatch_id": "0123456789abcdef", "owner_sha256": _OWNER,
-        "record_sha256": state.binding.record_sha256, "phase": "unit",
-        "context_kind": "promotion"}
+        "schema": "cnesdata.mode-canary-binding/v1",
+        "tenant_id": _TENANT,
+        "run_id": _RUN,
+        "dispatch_id": "0123456789abcdef",
+        "owner_sha256": _OWNER,
+        "record_sha256": state.binding.record_sha256,
+        "phase": "unit",
+        "context_kind": "promotion",
+    }
 
 
 def test_ticket_novo_encadeia_o_ledger_do_control() -> None:
@@ -116,17 +135,32 @@ def test_ticket_novo_encadeia_o_ledger_do_control() -> None:
     assert plan.items is not None
     ticket = plan.items[0]["Put"]["Item"]["payload"]["S"]
     control = json.loads(plan.items[1]["Put"]["Item"]["payload"]["S"])
-    assert control["ledger_sha256"] == sha256(canonical_text({
-        "previous_ledger_sha256": _control()["ledger_sha256"],
-        "ticket_sha256": sha256(ticket.encode()).hexdigest()}).encode()).hexdigest()
+    assert (
+        control["ledger_sha256"]
+        == sha256(
+            canonical_text(
+                {
+                    "previous_ledger_sha256": _control()["ledger_sha256"],
+                    "ticket_sha256": sha256(ticket.encode()).hexdigest(),
+                }
+            ).encode()
+        ).hexdigest()
+    )
     assert json.loads(ticket) | {"admitted_at": None, "deadline": None} == {
-        "schema": "cnesdata.mode-canary-effect/v1", "effect_id": plan.effect_id,
-        "owner_sha256": _OWNER, "generation": 3,
+        "schema": "cnesdata.mode-canary-effect/v1",
+        "effect_id": plan.effect_id,
+        "owner_sha256": _OWNER,
+        "generation": 3,
         "context_manifest_sha256": _control()["context_manifest_sha256"],
-        "phase_record_sha256": state.binding.record_sha256, "effect_kind": "start-execution",
+        "phase_record_sha256": state.binding.record_sha256,
+        "effect_kind": "start-execution",
         "request_sha256": start_request(_HOLDER, _UNITS),
         "target_sha256": sha256(state.record.machine_arn.encode()).hexdigest(),
-        "admitted_at": None, "deadline": None, "state": "PENDING", "receipt_sha256": None}
+        "admitted_at": None,
+        "deadline": None,
+        "state": "PENDING",
+        "receipt_sha256": None,
+    }
 
 
 def test_reentrada_com_o_mesmo_pedido_nao_escreve_nada() -> None:
@@ -146,14 +180,20 @@ def test_ticket_existente_de_outro_pedido_recusa_ticket_conflict() -> None:
         admission(_TABLE, state, _dispatch(state), _NOW)
 
 
-@pytest.mark.parametrize(("kind", "counter", "amount"), [
-    ("start-execution", "unit_tasks", 7), ("run-recovery", "recovery_resumes", 8),
-    ("run-hang", "recovery_hangs", 1)])
+@pytest.mark.parametrize(
+    ("kind", "counter", "amount"),
+    [
+        ("start-execution", "unit_tasks", 7),
+        ("run-recovery", "recovery_resumes", 8),
+        ("run-hang", "recovery_hangs", 1),
+    ],
+)
 def test_teto_do_contador_recusa_budget_exhausted(kind: str, counter: str, amount: int) -> None:
     counts = {"unit_tasks": 0, "recovery_resumes": 0, "recovery_hangs": 0} | {counter: amount}
     state = _state({"admitted_counts": counts})
-    effect = _dispatch(state) if kind == "start-execution" else ledger_effect(kind, "1" * 64,
-                                                                             "2" * 64)
+    effect = (
+        _dispatch(state) if kind == "start-execution" else ledger_effect(kind, "1" * 64, "2" * 64)
+    )
     with pytest.raises(SyntheticContextRequired, match="reason=budget_exhausted"):
         admission(_TABLE, state, effect, _NOW)
 
@@ -178,16 +218,21 @@ def test_contexto_vencido_recusa_antes_de_montar_o_ticket() -> None:
         admission(_TABLE, state, _dispatch(state), datetime(2026, 11, 12, 12, 30, tzinfo=UTC))
 
 
-@pytest.mark.parametrize(("control", "reason"), [
-    (None, "control_missing"),
-    ({"context_manifest_sha256": "9" * 64}, "control_mismatch"),
-    ({"admission_state": "SEALED", "sealed_at": "2026-11-12T12:05:00Z"}, "control_sealed"),
-])
-def test_control_ausente_divergente_ou_selado_recusa(control: dict[str, Any] | None,
-                                                     reason: str) -> None:
+@pytest.mark.parametrize(
+    ("control", "reason"),
+    [
+        (None, "control_missing"),
+        ({"context_manifest_sha256": "9" * 64}, "control_mismatch"),
+        ({"admission_state": "SEALED", "sealed_at": "2026-11-12T12:05:00Z"}, "control_sealed"),
+    ],
+)
+def test_control_ausente_divergente_ou_selado_recusa(
+    control: dict[str, Any] | None, reason: str
+) -> None:
     record, _ = _record()
-    text = None if control is None else canonical_text(
-        _control() | {"owner_sha256": _OWNER} | control)
+    text = (
+        None if control is None else canonical_text(_control() | {"owner_sha256": _OWNER} | control)
+    )
     with pytest.raises(SyntheticContextRequired, match=f"reason={reason}"):
         require_control(text, record)
 
@@ -198,10 +243,13 @@ def test_control_valido_volta_parseado() -> None:
     assert require_control(text, record) == ModeCanaryControl.from_mapping(json.loads(text))
 
 
-@pytest.mark.parametrize("holder", [
-    PermitHolder(TenantId("prod-canary-" + "f" * 32), _RUN, "0123456789abcdef"),
-    PermitHolder(_TENANT, "unit-bbbbbbbbbbbbbbbb", "0123456789abcdef"),
-])
+@pytest.mark.parametrize(
+    "holder",
+    [
+        PermitHolder(TenantId("prod-canary-" + "f" * 32), _RUN, "0123456789abcdef"),
+        PermitHolder(_TENANT, "unit-bbbbbbbbbbbbbbbb", "0123456789abcdef"),
+    ],
+)
 def test_dispatch_de_holder_fora_do_binding_recusa_run_not_bound(holder: PermitHolder) -> None:
     state = _state()
     with pytest.raises(SyntheticContextRequired, match="reason=run_not_bound"):
@@ -210,16 +258,23 @@ def test_dispatch_de_holder_fora_do_binding_recusa_run_not_bound(holder: PermitH
 
 def test_dispatch_de_run_do_binding_fora_do_record_recusa_run_not_bound() -> None:
     state = _state()
-    binding = ModeCanaryBinding(_TENANT, (_RUN, "unit-bbbbbbbbbbbbbbbb"), _OWNER,
-                                state.binding.record_sha256, "unit", "promotion")
+    binding = ModeCanaryBinding(
+        _TENANT,
+        (_RUN, "unit-bbbbbbbbbbbbbbbb"),
+        _OWNER,
+        state.binding.record_sha256,
+        "unit",
+        "promotion",
+    )
     holder = PermitHolder(_TENANT, "unit-bbbbbbbbbbbbbbbb", "0123456789abcdef")
     with pytest.raises(SyntheticContextRequired, match="reason=run_not_bound"):
         dispatch_effect(binding, state.record, holder, _UNITS)
 
 
 @pytest.mark.parametrize(("state", "receipt"), [("UNKNOWN", None), ("SETTLED", "3" * 64)])
-def test_transicao_do_ticket_e_um_cas_sobre_o_payload_antigo(state: str,
-                                                            receipt: str | None) -> None:
+def test_transicao_do_ticket_e_um_cas_sobre_o_payload_antigo(
+    state: str, receipt: str | None
+) -> None:
     ledger = _state()
     ticket = canonical_text(_ticket() | {"owner_sha256": _OWNER})
     request = transition(_TABLE, ledger.binding, (_EFFECT, ticket), (state, receipt))
@@ -237,11 +292,16 @@ def test_transicao_ja_aplicada_nao_escreve() -> None:
     assert transition(_TABLE, ledger.binding, (_EFFECT, ticket), ("UNKNOWN", None)) is None
 
 
-@pytest.mark.parametrize(("ticket", "reason"), [
-    (None, "ticket_missing"),
-    (canonical_text(_ticket() | {"state": "SETTLED", "receipt_sha256": "4" * 64}),
-     "ticket_settled"),
-])
+@pytest.mark.parametrize(
+    ("ticket", "reason"),
+    [
+        (None, "ticket_missing"),
+        (
+            canonical_text(_ticket() | {"state": "SETTLED", "receipt_sha256": "4" * 64}),
+            "ticket_settled",
+        ),
+    ],
+)
 def test_transicao_sem_ticket_ou_ja_liquidado_recusa(ticket: str | None, reason: str) -> None:
     ledger = _state()
     with pytest.raises(SyntheticContextRequired, match=f"reason={reason}"):
@@ -257,23 +317,29 @@ def test_ticket_nao_canonico_recusa() -> None:
 def test_ticket_invalido_recusa() -> None:
     ledger = _state()
     with pytest.raises(SyntheticContextRequired, match="reason=ticket_invalid"):
-        transition(_TABLE, ledger.binding, (_EFFECT, canonical_text(_ticket() | {"state": "X"})),
-                   ("UNKNOWN", None))
+        transition(
+            _TABLE,
+            ledger.binding,
+            (_EFFECT, canonical_text(_ticket() | {"state": "X"})),
+            ("UNKNOWN", None),
+        )
 
 
 def test_transicao_recusa_ticket_de_outro_effect_id_antes_de_montar_o_put() -> None:
     ledger = _state()
     ticket = canonical_text(_ticket() | {"owner_sha256": _OWNER})
-    with pytest.raises(SyntheticContextRequired,
-                       match=r"^reason=ticket_mismatch field=tenant_id$"):
+    with pytest.raises(SyntheticContextRequired, match=r"^reason=ticket_mismatch field=tenant_id$"):
         transition(_TABLE, ledger.binding, ("f" * 64, ticket), ("UNKNOWN", None))
 
 
 def test_item_do_record_e_o_payload_exato_na_chave_do_owner_e_fase() -> None:
     record, text = _record()
     assert record_item(record, text) == {
-        "pk": {"S": tenant_partition(_TENANT)}, "sk": {"S": f"PROD_CANARY#{_OWNER}#unit"},
-        "entity": {"S": "MODECANARYRECORD"}, "payload": {"S": text}}
+        "pk": {"S": tenant_partition(_TENANT)},
+        "sk": {"S": f"PROD_CANARY#{_OWNER}#unit"},
+        "entity": {"S": "MODECANARYRECORD"},
+        "payload": {"S": text},
+    }
 
 
 def test_item_do_record_recusa_texto_de_outro_record() -> None:
@@ -294,19 +360,34 @@ def test_control_inicial_sai_do_record_e_do_inicio_do_unit() -> None:
     admitted = datetime(2026, 11, 12, 12, 1, tzinfo=UTC)
     control = ModeCanaryControl.from_mapping(initial_control(record, admitted))
     assert (control.owner_sha256, control.generation, control.context_kind) == (
-        _OWNER, 3, "promotion")
+        _OWNER,
+        3,
+        "promotion",
+    )
     assert control.context_manifest_sha256 == record.context_manifest_sha256
     assert (control.admitted_at, control.deadline) == (admitted, record.fixed_deadline)
     assert (control.admission_state, control.sealed_at, control.ledger_sha256) == (
-        "ACTIVE", None, GENESIS_LEDGER_SHA256)
+        "ACTIVE",
+        None,
+        GENESIS_LEDGER_SHA256,
+    )
     assert set(control.admitted_counts.values()) == {0}
 
 
 def test_control_inicial_recusa_record_sem_fixed_deadline() -> None:
-    record = ModeCanaryRecord.from_mapping(json.loads(canonical_text(_promotion())) | {
-        "context_kind": "readiness", "phase": "readiness", "mode": "unit",
-        "scenario": "readiness_pipeline", "fixed_deadline": None, "promotion_id": None,
-        "promotion_generation": None, "canary_deadline": "2026-11-12T12:30:00Z"})
+    record = ModeCanaryRecord.from_mapping(
+        json.loads(canonical_text(_promotion()))
+        | {
+            "context_kind": "readiness",
+            "phase": "readiness",
+            "mode": "unit",
+            "scenario": "readiness_pipeline",
+            "fixed_deadline": None,
+            "promotion_id": None,
+            "promotion_generation": None,
+            "canary_deadline": "2026-11-12T12:30:00Z",
+        }
+    )
     with pytest.raises(SyntheticContextRequired, match="reason=control_invalid"):
         initial_control(record, _NOW)
 

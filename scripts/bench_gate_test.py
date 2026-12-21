@@ -1,4 +1,5 @@
 """Testes do bench_gate."""
+
 from scripts.bench_gate import BenchResult, check_regression, parse_benchstat
 
 

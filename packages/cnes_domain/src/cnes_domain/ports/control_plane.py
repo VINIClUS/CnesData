@@ -86,9 +86,7 @@ class ControlPlanePort(Protocol):
     def cancel_job(self, command: CancelJob, event: OutboxEvent) -> Job: ...
     def put_run(self, run: Run) -> None: ...
     def get_run(self, tenant_id: TenantId, run_id: str) -> Run | None: ...
-    def list_recoverable_runs(
-        self, now: datetime, limit: int = 100
-    ) -> tuple[Run, ...]: ...
+    def list_recoverable_runs(self, now: datetime, limit: int = 100) -> tuple[Run, ...]: ...
     def transition_run(self, command: TransitionRun, event: OutboxEvent) -> Run: ...
     def put_run_units(self, command: PutRunUnits) -> tuple[RunUnit, ...]: ...
     def list_run_units(self, tenant_id: TenantId, run_id: str) -> tuple[RunUnit, ...]: ...
@@ -136,7 +134,9 @@ class ControlPlanePort(Protocol):
     ) -> AccessRequest: ...
     def read_outbox_page(self, cursor: OutboxCursor | None, limit: int) -> OutboxPage: ...
     def advance_outbox_cursor(
-        self, expected: OutboxCursor | None, next_cursor: OutboxCursor | None,
+        self,
+        expected: OutboxCursor | None,
+        next_cursor: OutboxCursor | None,
     ) -> bool: ...
     def get_outbox_event(self, event_id: str) -> OutboxEvent | None: ...
     def mark_outbox_delivered(self, event_id: str, delivered_at: datetime) -> None: ...
@@ -144,9 +144,7 @@ class ControlPlanePort(Protocol):
 
 @runtime_checkable
 class TypedRawQueryPort(Protocol):
-    def query_raw_manifest_by_id(
-        self, query: RawManifestByIdQuery
-    ) -> RawManifestRecord | None:
+    def query_raw_manifest_by_id(self, query: RawManifestByIdQuery) -> RawManifestRecord | None:
         raise NotImplementedError
 
     def query_agent_raw_manifest_chain(
@@ -154,17 +152,13 @@ class TypedRawQueryPort(Protocol):
     ) -> tuple[ManifestRef, ...]:
         raise NotImplementedError
 
-    def query_raw_resync_state(
-        self, query: RawResyncStateQuery
-    ) -> RawResyncState | None:
+    def query_raw_resync_state(self, query: RawResyncStateQuery) -> RawResyncState | None:
         raise NotImplementedError
 
     def query_latest_succeeded_job(self, query: LatestSucceededJobQuery) -> Job | None:
         raise NotImplementedError
 
-    def query_raw_manifest_chain(
-        self, query: RawManifestChainQuery
-    ) -> tuple[ManifestRef, ...]:
+    def query_raw_manifest_chain(self, query: RawManifestChainQuery) -> tuple[ManifestRef, ...]:
         raise NotImplementedError
 
     def query_waiting_runs_for_dependency(

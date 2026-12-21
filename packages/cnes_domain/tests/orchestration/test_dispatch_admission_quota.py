@@ -70,7 +70,8 @@ def _absent_reentry_behind_fence(gate: _MemoryGate, probe: _Probe) -> None:
 
 
 def test_quota_esgotada_apos_acquire_libera_o_permit_e_adia(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     counted = set(_fill(gate))
 
@@ -91,7 +92,10 @@ def test_quota_esgotada_apos_acquire_libera_o_permit_e_adia(
     ids=["sem-bind", "com-bind"],
 )
 def test_quota_esgotada_na_reentrada_adia_sem_liberar(
-    gate: _MemoryGate, probe: _Probe, execution_ref: str | None, calls: list[str],
+    gate: _MemoryGate,
+    probe: _Probe,
+    execution_ref: str | None,
+    calls: list[str],
 ) -> None:
     gate.hold(HOLDER, execution_ref=execution_ref)
     _fill(gate)
@@ -103,7 +107,8 @@ def test_quota_esgotada_na_reentrada_adia_sem_liberar(
 
 
 def test_replay_ja_contado_e_admitido_mesmo_com_a_quota_no_limite(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     gate.hold(HOLDER)
     _fill(gate, 199).add(HOLDER.dispatch_id)
@@ -124,7 +129,9 @@ def test_replay_ja_contado_e_admitido_mesmo_com_a_quota_no_limite(
     ids=["fence-fechado", "permit-ocupado", "reentrada-ausente-com-fence-fechado"],
 )
 def test_adiamento_do_gate_nao_gasta_tentativa(
-    gate: _MemoryGate, probe: _Probe, arrange: Callable[[_MemoryGate, _Probe], None],
+    gate: _MemoryGate,
+    probe: _Probe,
+    arrange: Callable[[_MemoryGate, _Probe], None],
     reason: DeferralReason,
 ) -> None:
     arrange(gate, probe)
@@ -150,7 +157,8 @@ def test_falha_de_start_conta_como_tentativa(gate: _MemoryGate, probe: _Probe) -
 
 
 def test_reentrada_apos_a_virada_do_mes_conta_no_mes_novo(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     # Conservative: the monthly set starts empty, so the re-entry spends a November attempt.
     october = datetime(2026, 10, 31, 23, 59, 59, tzinfo=UTC)
@@ -177,7 +185,8 @@ def test_erro_da_quota_propaga_sem_liberar_o_permit(gate: _MemoryGate, probe: _P
 
 
 def test_quota_esgotada_nao_libera_o_permit_reancorado_por_reentrada_concorrente(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     _fill(gate)
     consume = gate.consume_execution_attempt
@@ -195,7 +204,8 @@ def test_quota_esgotada_nao_libera_o_permit_reancorado_por_reentrada_concorrente
 
 
 def test_quota_esgotada_nao_libera_permit_reancorado_entre_claim_e_leitura(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     _fill(gate)
     acquire = gate.acquire_unit_permit
@@ -213,7 +223,9 @@ def test_quota_esgotada_nao_libera_permit_reancorado_entre_claim_e_leitura(
 
 
 def test_cada_decisao_da_quota_gera_um_evento(
-    gate: _MemoryGate, probe: _Probe, caplog: pytest.LogCaptureFixture,
+    gate: _MemoryGate,
+    probe: _Probe,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO, logger=_LOGGER)
     _fill(gate, 199)

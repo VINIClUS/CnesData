@@ -75,14 +75,15 @@ def normalize_sia(request: NormalizeRequest, store: ObjectStorePort) -> Normaliz
     manifests = [_persist(store, request, output, raw_hash) for output in outputs]
     logger.info(
         "sia_normalized subtype=%s input=%d rows=%d quality=%d",
-        targets.subtype, raw.height, data.height, quality.height,
+        targets.subtype,
+        raw.height,
+        data.height,
+        quality.height,
     )
     return NormalizeResult(manifests=tuple(sorted(manifests, key=lambda item: item.object_key)))
 
 
-def _split(
-    subtype: str, raw: pl.DataFrame, competencia: str
-) -> tuple[pl.DataFrame, pl.DataFrame]:
+def _split(subtype: str, raw: pl.DataFrame, competencia: str) -> tuple[pl.DataFrame, pl.DataFrame]:
     if subtype in REFERENCE_SUBTYPES:
         return normalize_reference(subtype, raw, competencia)
     canonical = canonicalize_apa(raw) if subtype == "SIA_APA" else canonicalize_bpi(raw, subtype)

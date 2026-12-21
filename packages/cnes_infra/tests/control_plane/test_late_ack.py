@@ -31,9 +31,7 @@ def _publish(adapter, dispatch):
 
 def _complete_unit(adapter, dispatch, claim):
     clock = MutableClock(dispatch.lease_until - timedelta(seconds=1))
-    unit = adapter.claim_run_unit(
-        _claim_unit_command(dispatch.dispatch_id, "worker-a", clock)
-    )
+    unit = adapter.claim_run_unit(_claim_unit_command(dispatch.dispatch_id, "worker-a", clock))
     assert unit is not None
     adapter.commit_run_unit(
         _commit_command(dispatch.dispatch_id, "worker-a", unit.fencing_token),

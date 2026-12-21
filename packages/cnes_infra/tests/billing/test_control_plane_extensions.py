@@ -112,10 +112,18 @@ def authorized(**changes: Any) -> AuthorizedRunCommand:
 
 def binding(**changes: Any) -> RunExecutionBindingCommand:
     command = RunExecutionBindingCommand(
-        tenant_id=TENANT, run_id="run-01", wave_id=WAVE, dispatch_id=DISPATCH, generation=1,
-        execution_ref="exec-1", unit_ids=("unit-001",), expected_previous_dispatch_id=None,
-        expected_previous_execution_ref=None, expected_entitlement_version=1,
-        expected_fencing_token=0, bound_at=NOW,
+        tenant_id=TENANT,
+        run_id="run-01",
+        wave_id=WAVE,
+        dispatch_id=DISPATCH,
+        generation=1,
+        execution_ref="exec-1",
+        unit_ids=("unit-001",),
+        expected_previous_dispatch_id=None,
+        expected_previous_execution_ref=None,
+        expected_entitlement_version=1,
+        expected_fencing_token=0,
+        bound_at=NOW,
     )
     return replace(command, **changes)
 
@@ -196,8 +204,13 @@ def test_idempotencia_expirada_e_sobrescrita(env: Env) -> None:
 def test_run_existente_sob_outra_chave_e_conflito_sem_gravar_nada(env: Env) -> None:
     env.plane.put_run(
         Run(
-            tenant_id=TENANT, run_id="run-01", competencia="2026-08", dataset_name="cnes_vinculos",
-            state=RunState.WAITING_INPUTS, dependencies=DEPENDENCIES, missing_sources=(),
+            tenant_id=TENANT,
+            run_id="run-01",
+            competencia="2026-08",
+            dataset_name="cnes_vinculos",
+            state=RunState.WAITING_INPUTS,
+            dependencies=DEPENDENCIES,
+            missing_sources=(),
             created_at=NOW,
         )
     )

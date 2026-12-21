@@ -91,10 +91,15 @@ def test_disabled_nao_toca_o_contador() -> None:
 
 def _pending(env: Env, agents: int) -> None:
     pk, sk = pending_capacity_key(NEW)
-    env.client.put_item(TableName=TABLE_NAME, Item={
-        "pk": {"S": pk}, "sk": {"S": sk}, "entity": {"S": PENDING_CAPACITY_ENTITY},
-        "agent_count": {"N": str(agents)},
-    })
+    env.client.put_item(
+        TableName=TABLE_NAME,
+        Item={
+            "pk": {"S": pk},
+            "sk": {"S": sk},
+            "entity": {"S": PENDING_CAPACITY_ENTITY},
+            "agent_count": {"N": str(agents)},
+        },
+    )
 
 
 def _agents(env: Env) -> int:
@@ -177,10 +182,15 @@ def test_capacidade_parcial_sem_tenant_count_nao_e_tratada_como_semeada(
     env: Env, caplog: pytest.LogCaptureFixture
 ) -> None:
     pk, sk = capacity_usage_key(ACCOUNT)
-    env.client.put_item(TableName=TABLE_NAME, Item={
-        "pk": {"S": pk}, "sk": {"S": sk}, "entity": {"S": "BILLINGUSAGE"},
-        "agent_count": {"N": "0"},
-    })
+    env.client.put_item(
+        TableName=TABLE_NAME,
+        Item={
+            "pk": {"S": pk},
+            "sk": {"S": sk},
+            "entity": {"S": "BILLINGUSAGE"},
+            "agent_count": {"N": "0"},
+        },
+    )
 
     with caplog.at_level(logging.WARNING):
         env.plane.create_billed_tenant(env.command("unmetered"))

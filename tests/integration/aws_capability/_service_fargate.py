@@ -189,9 +189,7 @@ def _read_ecr(
         raise ServiceFailure("service=describe_invalid")
     arn = text_of(rows[0], "repositoryArn")
     region = _region_of(arn, "repository/")
-    tags = require_data(
-        call(commands, "ecr.list-tags-for-resource", {"resourceArn": arn}, context)
-    )
+    tags = require_data(call(commands, "ecr.list-tags-for-resource", {"resourceArn": arn}, context))
     return Ownership(
         text_of(rows[0], "registryId"), _tags_from_pairs(tags.get("tags"), "Key", "Value"), region
     )

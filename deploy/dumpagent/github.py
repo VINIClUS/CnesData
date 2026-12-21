@@ -29,8 +29,12 @@ class GithubError(RuntimeError):
 
 def urllib_http(token: str) -> Http:
     def call(method: str, url: str, body: bytes | None, content_type: str) -> tuple[int, Any]:
-        headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
-                   "X-GitHub-Api-Version": "2022-11-28", "Content-Type": content_type}
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": content_type,
+        }
         request = urllib.request.Request(url, data=body, method=method, headers=headers)
         try:
             with urllib.request.urlopen(request, timeout=120) as response:
@@ -76,12 +80,23 @@ def upload_draft(http: Http, repository: str, tag: str, dist: Path) -> dict[str,
     upload = str(release["upload_url"]).split("{", 1)[0]
     for name in names:
         if name in existing:
-            _expect(http("DELETE", f"{API}/repos/{repository}/releases/assets/{existing[name]}",
-                         None, "application/json"), 204, f"delete_asset name={name}")
+            _expect(
+                http(
+                    "DELETE",
+                    f"{API}/repos/{repository}/releases/assets/{existing[name]}",
+                    None,
+                    "application/json",
+                ),
+                204,
+                f"delete_asset name={name}",
+            )
         body = (dist / name).read_bytes()
         kind = "application/zip" if name.endswith(".zip") else "application/octet-stream"
-        _expect(http("POST", f"{upload}?name={quote(name)}", body, kind), 201,
-                f"upload_asset name={name}")
+        _expect(
+            http("POST", f"{upload}?name={quote(name)}", body, kind),
+            201,
+            f"upload_asset name={name}",
+        )
         sys.stdout.write(f"github_release=asset tag={tag} name={name}\n")
     return release
 
@@ -102,10 +117,19 @@ def publish(http: Http, repository: str, tag: str) -> None:
 
 
 def _create_draft(http: Http, repository: str, tag: str, prerelease: bool) -> dict[str, Any]:
-    payload = {"tag_name": tag, "name": f"dumpagent {tag}", "draft": True,
-               "prerelease": prerelease, "generate_release_notes": True}
-    status, release = http("POST", f"{API}/repos/{repository}/releases",
-                           json.dumps(payload).encode("utf-8"), "application/json")
+    payload = {
+        "tag_name": tag,
+        "name": f"dumpagent {tag}",
+        "draft": True,
+        "prerelease": prerelease,
+        "generate_release_notes": True,
+    }
+    status, release = http(
+        "POST",
+        f"{API}/repos/{repository}/releases",
+        json.dumps(payload).encode("utf-8"),
+        "application/json",
+    )
     _expect((status, release), 201, "create_draft")
     return release
 

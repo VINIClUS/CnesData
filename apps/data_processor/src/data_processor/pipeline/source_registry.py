@@ -76,9 +76,7 @@ class SourceRegistry:
     def __init__(self, catalog: SourceCatalog, pipelines: tuple[SourcePipeline, ...]) -> None:
         self._by_pipeline = _validate_bundles(catalog, pipelines)
         self._by_source = {
-            source_type: bundle
-            for bundle in pipelines
-            for source_type in bundle.source_types
+            source_type: bundle for bundle in pipelines for source_type in bundle.source_types
         }
 
     def for_source(self, source_type: SourceType) -> SourcePipeline:

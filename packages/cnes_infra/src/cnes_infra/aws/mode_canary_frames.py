@@ -32,7 +32,8 @@ CEILINGS: Final = {
     "readiness": {"unit_tasks": 8, "recovery_resumes": 8, "recovery_hangs": 2},
 }
 COUNTERS: Final = {
-    "start-execution": "unit_tasks", "run-recovery": "recovery_resumes",
+    "start-execution": "unit_tasks",
+    "run-recovery": "recovery_resumes",
     "run-hang": "recovery_hangs",
 }
 EFFECT_KINDS: Final = frozenset({*COUNTERS, "native-mutation", "settle-permit"})
@@ -69,18 +70,29 @@ def stamp(moment: datetime) -> str:
 
 def start_request(holder: PermitHolder | StartRunExecution, unit_ids: Sequence[str]) -> str:
     """Returns: request_sha256 do start nativo do dispatch."""
-    return digest(canonical_text({
-        "dispatch_id": holder.dispatch_id, "run_id": holder.run_id,
-        "tenant_id": holder.tenant_id, "unit_ids": list(unit_ids),
-    }))
+    return digest(
+        canonical_text(
+            {
+                "dispatch_id": holder.dispatch_id,
+                "run_id": holder.run_id,
+                "tenant_id": holder.tenant_id,
+                "unit_ids": list(unit_ids),
+            }
+        )
+    )
 
 
 def effect_id(record_sha256: str, kind: str, request_sha256: str) -> str:
     """Returns: effect_id do ticket ligado ao record da fase, ao tipo e ao request."""
-    return digest(canonical_text({
-        "effect_kind": kind, "phase_record_sha256": record_sha256,
-        "request_sha256": request_sha256,
-    }))
+    return digest(
+        canonical_text(
+            {
+                "effect_kind": kind,
+                "phase_record_sha256": record_sha256,
+                "request_sha256": request_sha256,
+            }
+        )
+    )
 
 
 def record_key(owner_sha256: str, phase: str) -> str:
@@ -98,11 +110,13 @@ def ticket_key(owner_sha256: str, identifier: str) -> str:
     return f"PROD_CANARY_EFFECT#{owner_sha256}#{identifier}"
 
 
-def put(table: str, item: dict[str, str], condition: str,
-        values: dict[str, Any] | None) -> dict[str, Any]:
+def put(
+    table: str, item: dict[str, str], condition: str, values: dict[str, Any] | None
+) -> dict[str, Any]:
     """Returns: Elemento `Put` de TransactWriteItems com atributos string e condição."""
     request: dict[str, Any] = {
-        "TableName": table, "Item": {name: {"S": value} for name, value in item.items()},
+        "TableName": table,
+        "Item": {name: {"S": value} for name, value in item.items()},
         "ConditionExpression": condition,
     }
     if values:
@@ -191,11 +205,15 @@ def initial_control(record: ModeCanaryRecord, admitted_at: datetime) -> dict[str
     if record.fixed_deadline is None or record.promotion_generation is None:
         raise refuse("control_invalid")
     return {
-        "schema": "cnesdata.mode-canary-control/v1", "owner_sha256": record.owner_sha256,
-        "generation": record.promotion_generation, "context_kind": record.context_kind,
+        "schema": "cnesdata.mode-canary-control/v1",
+        "owner_sha256": record.owner_sha256,
+        "generation": record.promotion_generation,
+        "context_kind": record.context_kind,
         "context_manifest_sha256": record.context_manifest_sha256,
-        "admission_state": "ACTIVE", "admitted_at": stamp(admitted_at),
-        "deadline": stamp(record.fixed_deadline), "sealed_at": None,
+        "admission_state": "ACTIVE",
+        "admitted_at": stamp(admitted_at),
+        "deadline": stamp(record.fixed_deadline),
+        "sealed_at": None,
         "ledger_sha256": GENESIS_LEDGER_SHA256,
         "admitted_counts": dict.fromkeys(COUNTERS.values(), 0),
     }
@@ -230,28 +248,42 @@ class Admission:
     items: list[dict[str, Any]] | None
 
 
-def require_bound(binding: ModeCanaryBinding, record: ModeCanaryRecord,
-                  holder: PermitHolder) -> None:
+def require_bound(
+    binding: ModeCanaryBinding, record: ModeCanaryRecord, holder: PermitHolder
+) -> None:
     """Raises: SyntheticContextRequired: run_not_bound fora do binding ou do record."""
     if not binding.permits(holder.tenant_id, holder.run_id) or holder.run_id not in record.run_ids:
         raise refuse("run_not_bound")
 
 
-def dispatch_effect(binding: ModeCanaryBinding, record: ModeCanaryRecord, holder: PermitHolder,
-                    unit_ids: Sequence[str]) -> Effect:
+def dispatch_effect(
+    binding: ModeCanaryBinding,
+    record: ModeCanaryRecord,
+    holder: PermitHolder,
+    unit_ids: Sequence[str],
+) -> Effect:
     """Returns: start-execution do dispatch com o item de binding do holder.
 
     Raises: SyntheticContextRequired: run_not_bound.
     """
     require_bound(binding, record, holder)
     document = {
-        "schema": "cnesdata.mode-canary-binding/v1", "tenant_id": holder.tenant_id,
-        "run_id": holder.run_id, "dispatch_id": holder.dispatch_id,
-        "owner_sha256": binding.owner_sha256, "record_sha256": binding.record_sha256,
-        "phase": binding.phase, "context_kind": binding.context_kind,
+        "schema": "cnesdata.mode-canary-binding/v1",
+        "tenant_id": holder.tenant_id,
+        "run_id": holder.run_id,
+        "dispatch_id": holder.dispatch_id,
+        "owner_sha256": binding.owner_sha256,
+        "record_sha256": binding.record_sha256,
+        "phase": binding.phase,
+        "context_kind": binding.context_kind,
     }
-    return Effect("start-execution", start_request(holder, unit_ids), digest(record.machine_arn),
-                  len(unit_ids), document)
+    return Effect(
+        "start-execution",
+        start_request(holder, unit_ids),
+        digest(record.machine_arn),
+        len(unit_ids),
+        document,
+    )
 
 
 def ledger_effect(kind: str, request_sha256: str, target_sha256: str) -> Effect:
@@ -261,18 +293,29 @@ def ledger_effect(kind: str, request_sha256: str, target_sha256: str) -> Effect:
     return Effect(kind, request_sha256, target_sha256, 1, None)
 
 
-def _new_ticket(effect: Effect, control: ModeCanaryControl, record_sha256: str,
-                window: tuple[datetime, datetime]) -> str:
-    return canonical_text({
-        "schema": "cnesdata.mode-canary-effect/v1",
-        "effect_id": effect_id(record_sha256, effect.kind, effect.request_sha256),
-        "owner_sha256": control.owner_sha256, "generation": control.generation,
-        "context_manifest_sha256": control.context_manifest_sha256,
-        "phase_record_sha256": record_sha256, "effect_kind": effect.kind,
-        "request_sha256": effect.request_sha256, "target_sha256": effect.target_sha256,
-        "admitted_at": stamp(window[0]), "deadline": stamp(window[1]),
-        "state": "PENDING", "receipt_sha256": None,
-    })
+def _new_ticket(
+    effect: Effect,
+    control: ModeCanaryControl,
+    record_sha256: str,
+    window: tuple[datetime, datetime],
+) -> str:
+    return canonical_text(
+        {
+            "schema": "cnesdata.mode-canary-effect/v1",
+            "effect_id": effect_id(record_sha256, effect.kind, effect.request_sha256),
+            "owner_sha256": control.owner_sha256,
+            "generation": control.generation,
+            "context_manifest_sha256": control.context_manifest_sha256,
+            "phase_record_sha256": record_sha256,
+            "effect_kind": effect.kind,
+            "request_sha256": effect.request_sha256,
+            "target_sha256": effect.target_sha256,
+            "admitted_at": stamp(window[0]),
+            "deadline": stamp(window[1]),
+            "state": "PENDING",
+            "receipt_sha256": None,
+        }
+    )
 
 
 def _next_control(control_text: str, effect: Effect, ticket: str) -> str:
@@ -283,31 +326,49 @@ def _next_control(control_text: str, effect: Effect, ticket: str) -> str:
         if total > CEILINGS[control["context_kind"]][counter]:
             raise refuse("budget_exhausted")
         control["admitted_counts"] = control["admitted_counts"] | {counter: total}
-    control["ledger_sha256"] = digest(canonical_text({
-        "previous_ledger_sha256": control["ledger_sha256"], "ticket_sha256": digest(ticket),
-    }))
+    control["ledger_sha256"] = digest(
+        canonical_text(
+            {
+                "previous_ledger_sha256": control["ledger_sha256"],
+                "ticket_sha256": digest(ticket),
+            }
+        )
+    )
     return canonical_text(control)
 
 
-def _transaction(table: str, state: LedgerState, effect: Effect,
-                 ticket: tuple[str, str]) -> list[dict[str, Any]]:
+def _transaction(
+    table: str, state: LedgerState, effect: Effect, ticket: tuple[str, str]
+) -> list[dict[str, Any]]:
     identifier, text = ticket
     control_text = cast("str", state.control_text)
     owner = state.binding.owner_sha256
     pk = tenant_partition(state.binding.tenant_id)
     items = [
-        put(table, _item(pk, ticket_key(owner, identifier), EFFECT_ENTITY, text),
-            INSERT_ONLY, None),
-        put(table, _item(pk, control_key(owner), CONTROL_ENTITY,
-                         _next_control(control_text, effect, text)),
-            SWAP, {":old": {"S": control_text}}),
+        put(
+            table, _item(pk, ticket_key(owner, identifier), EFFECT_ENTITY, text), INSERT_ONLY, None
+        ),
+        put(
+            table,
+            _item(
+                pk, control_key(owner), CONTROL_ENTITY, _next_control(control_text, effect, text)
+            ),
+            SWAP,
+            {":old": {"S": control_text}},
+        ),
     ]
     binding = effect.binding_item
     if binding is not None:
         sort_key = f"PROD_CANARY#{binding['dispatch_id']}"
         pk = run_partition(binding["tenant_id"], binding["run_id"])
-        items.append(put(table, _item(pk, sort_key, BINDING_ENTITY, canonical_text(binding)),
-                         INSERT_ONLY, None))
+        items.append(
+            put(
+                table,
+                _item(pk, sort_key, BINDING_ENTITY, canonical_text(binding)),
+                INSERT_ONLY,
+                None,
+            )
+        )
     return items
 
 
@@ -325,16 +386,19 @@ def admission(table: str, state: LedgerState, effect: Effect, now: datetime) -> 
         raise refuse("context_expired")
     if state.ticket_text is not None:
         existing = parse_ticket(state.ticket_text)
-        if (existing.effect_kind, existing.request_sha256) != (effect.kind,
-                                                               effect.request_sha256):
+        if (existing.effect_kind, existing.request_sha256) != (effect.kind, effect.request_sha256):
             raise refuse("ticket_conflict")
         return Admission(identifier, None)
     ticket = _new_ticket(effect, control, record_sha256, (now, deadline))
     return Admission(identifier, _transaction(table, state, effect, (identifier, ticket)))
 
 
-def transition(table: str, binding: ModeCanaryBinding, ticket: tuple[str, str | None],
-               change: tuple[str, str | None]) -> dict[str, Any] | None:
+def transition(
+    table: str,
+    binding: ModeCanaryBinding,
+    ticket: tuple[str, str | None],
+    change: tuple[str, str | None],
+) -> dict[str, Any] | None:
     """Returns: PutItem CAS do ticket (effect_id do caller, texto lido) para UNKNOWN/SETTLED.
 
     None quando já aplicado.
@@ -352,8 +416,12 @@ def transition(table: str, binding: ModeCanaryBinding, ticket: tuple[str, str | 
     if parsed.state == "SETTLED":
         raise refuse("ticket_settled")
     changed = parse_mapping(ticket_text, "ticket") | {"state": state, "receipt_sha256": receipt}
-    item = _item(tenant_partition(binding.tenant_id), ticket_key(binding.owner_sha256, effect_id),
-                 EFFECT_ENTITY, canonical_text(changed))
+    item = _item(
+        tenant_partition(binding.tenant_id),
+        ticket_key(binding.owner_sha256, effect_id),
+        EFFECT_ENTITY,
+        canonical_text(changed),
+    )
     return cast("dict[str, Any]", put(table, item, SWAP, {":old": {"S": ticket_text}})["Put"])
 
 

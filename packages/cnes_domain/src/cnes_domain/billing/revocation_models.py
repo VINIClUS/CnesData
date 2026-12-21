@@ -164,18 +164,27 @@ class RevocationStorePort(Protocol):
     def get_active_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None: ...
     def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None: ...
     def list_revocable_runs(
-        self, billing_account_id: str, limit: int, cursor: str | None,
+        self,
+        billing_account_id: str,
+        limit: int,
+        cursor: str | None,
     ) -> RevocableRunPage: ...
     def request_run_revocation(
-        self, command: RevokeRunCommand, event: OutboxEvent,
+        self,
+        command: RevokeRunCommand,
+        event: OutboxEvent,
     ) -> RunBillingState: ...
     def fail_denied_publication(
-        self, command: FailDeniedPublicationCommand, event: OutboxEvent,
+        self,
+        command: FailDeniedPublicationCommand,
+        event: OutboxEvent,
     ) -> bool: ...
     def cancel_run_units(self, command: CancelRunUnitsCommand) -> CancelRunUnitsResult: ...
     def get_revocation_progress(self, billing_account_id: str) -> RevocationProgress | None: ...
     def save_revocation_progress(
-        self, expected: RevocationProgress | None, replacement: RevocationProgress,
+        self,
+        expected: RevocationProgress | None,
+        replacement: RevocationProgress,
     ) -> bool: ...
 
 

@@ -190,8 +190,13 @@ def run_script(
     bash = shutil.which("bash")
     assert bash is not None
     return subprocess.run(  # noqa: S603 -- Executes the checked-in job script.
-        [bash, str(ROOT / "deploy/ci" / script), *args], cwd=cwd, env=env,
-        capture_output=True, text=True, timeout=60, check=False,
+        [bash, str(ROOT / "deploy/ci" / script), *args],
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
     )
 
 
@@ -211,16 +216,23 @@ def promote_env(tmp_path: Path, mode: str) -> dict[str, str]:
     tfvars.write_text(TFVARS)
     (tmp_path / "dist.tar").write_bytes(dist_tar(oidc_files()))
     return fake_tools(tmp_path, mode) | {
-        "AWS_RA_CERT_FILE": "c", "AWS_RA_KEY_FILE": "k", "CNESDATA_AWS_REGION": "us-east-2",
-        "CNESDATA_TOFU_BACKEND_BUCKET": "state-bucket", "PROD_TFVARS": str(tfvars),
-        "WORKSPACE_TMP": str(tmp_path / "ws@tmp"), "COGNITO_ISSUER": COGNITO_ISSUER,
-        "COGNITO_CLIENT_ID": COGNITO_CLIENT_ID, "COGNITO_DOMAIN": COGNITO_DOMAIN,
+        "AWS_RA_CERT_FILE": "c",
+        "AWS_RA_KEY_FILE": "k",
+        "CNESDATA_AWS_REGION": "us-east-2",
+        "CNESDATA_TOFU_BACKEND_BUCKET": "state-bucket",
+        "PROD_TFVARS": str(tfvars),
+        "WORKSPACE_TMP": str(tmp_path / "ws@tmp"),
+        "COGNITO_ISSUER": COGNITO_ISSUER,
+        "COGNITO_CLIENT_ID": COGNITO_CLIENT_ID,
+        "COGNITO_DOMAIN": COGNITO_DOMAIN,
     }
 
 
 def release_record() -> dict[str, object]:
     return {
-        "schema_version": 1, "tree": TREE, "commit": "b" * 40,
+        "schema_version": 1,
+        "tree": TREE,
+        "commit": "b" * 40,
         "images": {
             "central_api": f"{GHCR}/central_api@sha256:{'3' * 64}",
             "data_processor": f"{GHCR}/data_processor@{DIGEST}",
@@ -233,5 +245,10 @@ def run_git(cwd: Path, env: dict[str, str], *args: str) -> str:
     git = shutil.which("git")
     assert git is not None
     return subprocess.run(  # noqa: S603 -- Fixture repository in tmp_path.
-        [git, *args], cwd=cwd, env=env, capture_output=True, text=True, check=True,
+        [git, *args],
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()

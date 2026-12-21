@@ -181,12 +181,8 @@ def _validate_request(request: DatasusCnesRequest) -> None:
     if not all(isinstance(cast("object", value), str) for value in values):
         _raise("request_invalid", False)
     valid_tenant = bool(fullmatch(r"[0-9]{6}", request.tenant_id))
-    valid_competencia = bool(
-        fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", request.competencia)
-    )
-    valid_snapshot = bool(
-        fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", request.snapshot_id)
-    )
+    valid_competencia = bool(fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", request.competencia))
+    valid_snapshot = bool(fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", request.snapshot_id))
     valid_identity = valid_snapshot and bool(request.agent_version.strip())
     if not valid_tenant or request.tenant_id[:2] not in _UF_BY_CODE:
         _raise("request_invalid", False)

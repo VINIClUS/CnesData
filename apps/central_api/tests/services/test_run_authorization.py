@@ -1,4 +1,5 @@
 """TDD do RunAuthorizationService: gate, criacao sem medicao, replay e launch."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -25,7 +26,10 @@ _TENANT = TenantId("354130")
 _RUN_ID = "run-01"
 _LAUNCHING = (RunState.PLANNED, RunState.WAITING_INPUTS)
 _REPLAYED = (
-    RunState.PROCESSING, RunState.PUBLISHING, RunState.PUBLISHED, RunState.FAILED,
+    RunState.PROCESSING,
+    RunState.PUBLISHING,
+    RunState.PUBLISHED,
+    RunState.FAILED,
     RunState.CANCELED,
 )
 
@@ -46,32 +50,47 @@ class _FakeGate:
 
 def _request() -> CreateRunRequest:
     return CreateRunRequest(
-        billing_account_id=_ACCOUNT, tenant_id=_TENANT, run_id=_RUN_ID, competencia="2026-01",
+        billing_account_id=_ACCOUNT,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        competencia="2026-01",
         dataset_name="cnes",
         dependencies=(RunDependency(source_type="CNES", file_subtype="LFCES", required=True),),
-        idempotency_key="req-01", request_hash="a" * 64, requested_concurrency=2,
+        idempotency_key="req-01",
+        request_hash="a" * 64,
+        requested_concurrency=2,
         estimated_scan_bytes=1_000,
     )
 
 
 def _authorization(reservation_id: str | None) -> RunAuthorization:
     return RunAuthorization(
-        billing_account_id=_ACCOUNT, plan_version_id="plan-1", entitlement_version=1,
-        max_concurrency=2, budget_reservation_id=reservation_id, authorized_at=_NOW,
+        billing_account_id=_ACCOUNT,
+        plan_version_id="plan-1",
+        entitlement_version=1,
+        max_concurrency=2,
+        budget_reservation_id=reservation_id,
+        authorized_at=_NOW,
     )
 
 
 def _run(state: RunState) -> Run:
     request = _request()
     return Run(
-        tenant_id=request.tenant_id, run_id=request.run_id, competencia=request.competencia,
-        dataset_name=request.dataset_name, state=state, dependencies=request.dependencies,
-        missing_sources=(), created_at=_NOW,
+        tenant_id=request.tenant_id,
+        run_id=request.run_id,
+        competencia=request.competencia,
+        dataset_name=request.dataset_name,
+        state=state,
+        dependencies=request.dependencies,
+        missing_sources=(),
+        created_at=_NOW,
     )
 
 
 def _service(
-    authorization: RunAuthorization | None = None, denial: Exception | None = None,
+    authorization: RunAuthorization | None = None,
+    denial: Exception | None = None,
 ) -> tuple[RunAuthorizationService, _FakeGate, Mock, Mock]:
     gate = _FakeGate(authorization, denial)
     control_plane = Mock()

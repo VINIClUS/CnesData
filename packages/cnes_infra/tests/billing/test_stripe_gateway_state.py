@@ -167,14 +167,17 @@ def test_estado_pagina_entitlements_com_starting_after() -> None:
     first, second = listing.call_args_list
     assert first.kwargs["params"] == {"customer": "cus_01", "limit": 100}
     assert second.kwargs["params"] == {
-        "customer": "cus_01", "limit": 100, "starting_after": "ent_b",
+        "customer": "cus_01",
+        "limit": 100,
+        "starting_after": "ent_b",
     }
 
 
 def test_estado_rejeita_entitlements_sem_progresso() -> None:
     gateway, client, _ = _setup()
     client.v1.entitlements.active_entitlements.list.return_value = make_entitlements(
-        [], has_more=True,
+        [],
+        has_more=True,
     )
     with pytest.raises(StripeMappingError) as info:
         gateway.get_current_state(BY_ID)
@@ -226,11 +229,17 @@ _INVOICE_PARENT = make_invoice().parent
 _EVENT_CASES = [
     (_obj(id="cus_01", object="customer"), "cus_01", None),
     (_obj(id="sub_01", object="subscription", customer="cus_01"), "cus_01", "sub_01"),
-    (_obj(id="in_01", object="invoice", customer="cus_01", parent=_INVOICE_PARENT),
-     "cus_01", "sub_01"),
+    (
+        _obj(id="in_01", object="invoice", customer="cus_01", parent=_INVOICE_PARENT),
+        "cus_01",
+        "sub_01",
+    ),
     (_obj(id="in_02", object="invoice", customer="cus_01", parent=None), "cus_01", None),
-    (_obj(id="cs_01", object="checkout.session", customer="cus_01", subscription="sub_02"),
-     "cus_01", "sub_02"),
+    (
+        _obj(id="cs_01", object="checkout.session", customer="cus_01", subscription="sub_02"),
+        "cus_01",
+        "sub_02",
+    ),
     (_obj(id="pm_01", object="payment_method"), None, None),
     (_obj(id="sub_03", object="subscription", customer=_obj(id="cus_03")), "cus_03", "sub_03"),
 ]
@@ -238,7 +247,9 @@ _EVENT_CASES = [
 
 @pytest.mark.parametrize(("obj", "customer", "subscription"), _EVENT_CASES)
 def test_eventos_mapeiam_cliente_e_assinatura_por_tipo_de_objeto(
-    obj, customer, subscription,
+    obj,
+    customer,
+    subscription,
 ) -> None:
     gateway, _ = _events_gateway([make_event("evt_01", obj)])
     event = gateway.list_events(StripeEventListRequest(CREATED_GTE, None, 100)).events[0]

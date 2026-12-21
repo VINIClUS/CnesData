@@ -16,11 +16,13 @@ SIHD_DEPENDENCIES = (
 SIHD_LAYOUT = PipelineLayout(
     normalized=(
         SubtypeLayout(
-            "SIHD", "SIHD_INTERNACAO",
+            "SIHD",
+            "SIHD_INTERNACAO",
             ("internacoes.parquet", "quality_issues_internacao.parquet"),
         ),
         SubtypeLayout(
-            "SIHD", "SIHD_PROC_AIH",
+            "SIHD",
+            "SIHD_PROC_AIH",
             ("procedimentos_aih.parquet", "quality_issues_proc_aih.parquet"),
         ),
     ),

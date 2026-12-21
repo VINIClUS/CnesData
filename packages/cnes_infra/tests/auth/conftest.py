@@ -1,4 +1,5 @@
 """Auth test fixtures: throwaway CA + sample CSR."""
+
 import datetime as dt
 
 import pytest
@@ -12,9 +13,11 @@ from cryptography.x509.oid import NameOID
 def test_root_ca():
     """Return (cert_pem, key_pem) tuple for a throwaway root CA."""
     key = ec.generate_private_key(ec.SECP256R1())
-    subject = x509.Name([
-        x509.NameAttribute(NameOID.COMMON_NAME, "test-root-ca"),
-    ])
+    subject = x509.Name(
+        [
+            x509.NameAttribute(NameOID.COMMON_NAME, "test-root-ca"),
+        ]
+    )
     now = dt.datetime.now(dt.UTC)
     cert = (
         x509.CertificateBuilder()
@@ -42,9 +45,13 @@ def test_csr_pem():
     key = ec.generate_private_key(ec.SECP256R1())
     csr = (
         x509.CertificateSigningRequestBuilder()
-        .subject_name(x509.Name([
-            x509.NameAttribute(NameOID.COMMON_NAME, "agent-machine-001"),
-        ]))
+        .subject_name(
+            x509.Name(
+                [
+                    x509.NameAttribute(NameOID.COMMON_NAME, "agent-machine-001"),
+                ]
+            )
+        )
         .sign(key, hashes.SHA256())
     )
     return csr.public_bytes(serialization.Encoding.PEM)

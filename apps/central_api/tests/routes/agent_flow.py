@@ -1,4 +1,5 @@
 """Passos HTTP do provisionamento de agente compartilhados pelos testes de perfil."""
+
 from __future__ import annotations
 
 import base64
@@ -41,7 +42,8 @@ def cert_header(cert_pem: str) -> dict[str, str]:
 
 def access_token(client: TestClient, activate: Callable[[str], Any]) -> str:
     auth = client.post(
-        "/oauth/device_authorization", json={"client_id": "agent", "scope": "agent.provision"},
+        "/oauth/device_authorization",
+        json={"client_id": "agent", "scope": "agent.provision"},
     ).json()
     confirmed = activate(auth["user_code"])
     assert confirmed.status_code == 200, confirmed.text

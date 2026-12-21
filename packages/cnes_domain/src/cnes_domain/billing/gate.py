@@ -158,7 +158,9 @@ class EntitlementGate:
 
     @_counts_denials
     def authorize_serving_access(
-        self, request: GateRequest, allow_cached: bool = False,
+        self,
+        request: GateRequest,
+        allow_cached: bool = False,
     ) -> EntitlementDecision:
         """Args: request: Pedido de acesso; allow_cached: Permite snapshot em cache.
         Returns: Decisão permitida, possivelmente somente leitura.
@@ -201,12 +203,17 @@ class EntitlementGate:
         return _require_account(cached, billing_account_id)
 
     def _authorize(
-        self, snapshot: EntitlementSnapshot, action: EntitlementAction, now: datetime,
+        self,
+        snapshot: EntitlementSnapshot,
+        action: EntitlementAction,
+        now: datetime,
     ) -> EntitlementDecision:
         return require_allowed(self._policy.evaluate(snapshot, action, now))
 
     def _decide_critical(
-        self, request: GateRequest, action: EntitlementAction,
+        self,
+        request: GateRequest,
+        action: EntitlementAction,
     ) -> EntitlementDecision:
         snapshot = self._critical_snapshot(request.billing_account_id)
         return self._authorize(snapshot, action, self._clock())

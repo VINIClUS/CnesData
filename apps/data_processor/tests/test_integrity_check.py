@@ -1,4 +1,5 @@
 """Tests for integrity_check.verify_parquet."""
+
 from __future__ import annotations
 
 import hashlib

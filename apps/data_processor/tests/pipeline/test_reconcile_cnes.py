@@ -72,25 +72,55 @@ _DIVERGENCE_KEY = f"reconciliation/{_TENANT}/{_COMPETENCIA}/{_RUN_ID}/divergence
 _FIXTURES_DIR = Path(__file__).resolve().parents[4] / "docs" / "fixtures" / "data-plane"
 
 _NORMALIZED_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
-    "CPF": pl.String, "CNS": pl.String, "NOME_PROFISSIONAL": pl.String,
-    "NOME_SOCIAL": pl.String, "SEXO": pl.String, "CBO": pl.String, "CNES": pl.String,
-    "TIPO_VINCULO": pl.String, "SUS": pl.String, "CH_TOTAL": pl.Int64,
-    "CH_AMBULATORIAL": pl.Int64, "CH_OUTRAS": pl.Int64, "CH_HOSPITALAR": pl.Int64,
-    "FONTE": pl.String, "_source_manifest_id": pl.String, "_source_snapshot_id": pl.String,
-    "_source_type": pl.String, "_normalized_at": pl.String,
+    "CPF": pl.String,
+    "CNS": pl.String,
+    "NOME_PROFISSIONAL": pl.String,
+    "NOME_SOCIAL": pl.String,
+    "SEXO": pl.String,
+    "CBO": pl.String,
+    "CNES": pl.String,
+    "TIPO_VINCULO": pl.String,
+    "SUS": pl.String,
+    "CH_TOTAL": pl.Int64,
+    "CH_AMBULATORIAL": pl.Int64,
+    "CH_OUTRAS": pl.Int64,
+    "CH_HOSPITALAR": pl.Int64,
+    "FONTE": pl.String,
+    "_source_manifest_id": pl.String,
+    "_source_snapshot_id": pl.String,
+    "_source_type": pl.String,
+    "_normalized_at": pl.String,
 }
 
 
 def _row(
-    cpf: str | None, cns: str | None, cbo: str = "225125", cnes: str = "1234567",
-    nome: str = "PROFISSIONAL TESTE 001", fonte: str = "LOCAL", **overrides: object,
+    cpf: str | None,
+    cns: str | None,
+    cbo: str = "225125",
+    cnes: str = "1234567",
+    nome: str = "PROFISSIONAL TESTE 001",
+    fonte: str = "LOCAL",
+    **overrides: object,
 ) -> dict[str, object]:
     base: dict[str, object] = {
-        "CPF": cpf, "CNS": cns, "NOME_PROFISSIONAL": nome, "NOME_SOCIAL": None,
-        "SEXO": "F", "CBO": cbo, "CNES": cnes, "TIPO_VINCULO": "01", "SUS": "S",
-        "CH_TOTAL": 40, "CH_AMBULATORIAL": 20, "CH_OUTRAS": 0, "CH_HOSPITALAR": 20,
-        "FONTE": fonte, "_source_manifest_id": "src-1", "_source_snapshot_id": "snap-1",
-        "_source_type": fonte, "_normalized_at": _NOW.isoformat(),
+        "CPF": cpf,
+        "CNS": cns,
+        "NOME_PROFISSIONAL": nome,
+        "NOME_SOCIAL": None,
+        "SEXO": "F",
+        "CBO": cbo,
+        "CNES": cnes,
+        "TIPO_VINCULO": "01",
+        "SUS": "S",
+        "CH_TOTAL": 40,
+        "CH_AMBULATORIAL": 20,
+        "CH_OUTRAS": 0,
+        "CH_HOSPITALAR": 20,
+        "FONTE": fonte,
+        "_source_manifest_id": "src-1",
+        "_source_snapshot_id": "snap-1",
+        "_source_type": fonte,
+        "_normalized_at": _NOW.isoformat(),
     }
     base.update(overrides)
     return base
@@ -114,7 +144,10 @@ def _serialize_normalized(rows: list[dict[str, object]]) -> bytes:
 
 
 def _normalized_manifest(
-    store: _FakeObjectStore, rows: list[dict[str, object]], source_type: SourceType, unit_id: str,
+    store: _FakeObjectStore,
+    rows: list[dict[str, object]],
+    source_type: SourceType,
+    unit_id: str,
 ) -> OutputManifest:
     key = f"normalized/{_TENANT}/{source_type.value}/{_COMPETENCIA}/{_RUN_ID}/{unit_id}.parquet"
     payload = _serialize_normalized(rows)
@@ -152,9 +185,14 @@ def _request(
     divergence_key: str = _DIVERGENCE_KEY,
 ) -> ReconcileRequest:
     return ReconcileRequest(
-        tenant_id=_TENANT, competencia=_COMPETENCIA, run_id=_RUN_ID, unit_id=_UNIT_ID,
-        attempt=1, normalized_manifests=normalized_manifests,
-        reconciliation_key=reconciliation_key, divergence_key=divergence_key,
+        tenant_id=_TENANT,
+        competencia=_COMPETENCIA,
+        run_id=_RUN_ID,
+        unit_id=_UNIT_ID,
+        attempt=1,
+        normalized_manifests=normalized_manifests,
+        reconciliation_key=reconciliation_key,
+        divergence_key=divergence_key,
         reconciled_at=_NOW,
     )
 
@@ -165,21 +203,30 @@ def test_precedencia_local_nao_nulo_vence() -> None:
         store,
         [
             _row(
-                "90000000003", "999000000000003", cbo="223505", nome="PROFISSIONAL TESTE 003",
+                "90000000003",
+                "999000000000003",
+                cbo="223505",
+                nome="PROFISSIONAL TESTE 003",
                 CH_OUTRAS=None,
             )
         ],
-        SourceType.CNES_LOCAL, "unit-local",
+        SourceType.CNES_LOCAL,
+        "unit-local",
     )
     national_manifest = _normalized_manifest(
         store,
         [
             _row(
-                "90000000003", "999000000000003", cbo="223505", nome="PROFISSIONAL TESTE 003",
-                CH_OUTRAS=8, fonte="NACIONAL",
+                "90000000003",
+                "999000000000003",
+                cbo="223505",
+                nome="PROFISSIONAL TESTE 003",
+                CH_OUTRAS=8,
+                fonte="NACIONAL",
             )
         ],
-        SourceType.CNES_NACIONAL, "unit-nacional",
+        SourceType.CNES_NACIONAL,
+        "unit-nacional",
     )
     request = _request((local_manifest, national_manifest))
 
@@ -212,8 +259,10 @@ def test_divergencia_tem_shape_da_fixture() -> None:
         assert item["selected_source"] == "LOCAL"
         assert item["selected_value"] == item["local_value"]
         assert item["natural_key"] == {
-            "identity": "999000000000002", "CNES": "1234567",
-            "CBO": "225125", "COMPETENCIA": _COMPETENCIA,
+            "identity": "999000000000002",
+            "CNES": "1234567",
+            "CBO": "225125",
+            "COMPETENCIA": _COMPETENCIA,
         }
         assert item["source_manifest_ids"] == [local.manifest_id, national.manifest_id]
 
@@ -227,14 +276,22 @@ def test_parquet_de_divergencia_tem_colunas_e_tipos() -> None:
 
     frame = pl.read_parquet(BytesIO(store.objects[_DIVERGENCE_KEY]))
     assert frame.columns == [
-        "natural_key", "field", "local_value", "national_value",
-        "selected_value", "selected_source", "source_manifest_ids",
+        "natural_key",
+        "field",
+        "local_value",
+        "national_value",
+        "selected_value",
+        "selected_source",
+        "source_manifest_ids",
     ]
     assert frame.schema["field"] == pl.String
     assert frame.schema["local_value"] == pl.String
     assert isinstance(frame.schema["natural_key"], pl.Struct)
     assert {item.name for item in cast("pl.Struct", frame.schema["natural_key"]).fields} == {
-        "identity", "CNES", "CBO", "COMPETENCIA",
+        "identity",
+        "CNES",
+        "CBO",
+        "COMPETENCIA",
     }
     assert frame.schema["source_manifest_ids"] == pl.List(pl.String)
 
@@ -247,8 +304,12 @@ def test_kpis_batem_com_fixture_travada() -> None:
     result = reconcile_cnes(request, store)
 
     assert result.kpis == {
-        "match_count": 3, "local_only_count": 2, "national_only_count": 2,
-        "conflict_count": 1, "reconciled_row_count": 7, "active_professional_count": 6,
+        "match_count": 3,
+        "local_only_count": 2,
+        "national_only_count": 2,
+        "conflict_count": 1,
+        "reconciled_row_count": 7,
+        "active_professional_count": 6,
     }
     assert all(type(value) is int for value in result.kpis.values())
 
@@ -256,22 +317,32 @@ def test_kpis_batem_com_fixture_travada() -> None:
 def test_rejeita_fonte_nacional_duplicada_ou_desconhecida() -> None:
     store = _FakeObjectStore()
     local = _normalized_manifest(
-        store, [_row("90000000001", "999000000000001")], SourceType.CNES_LOCAL, "unit-local",
+        store,
+        [_row("90000000001", "999000000000001")],
+        SourceType.CNES_LOCAL,
+        "unit-local",
     )
     national_a = _normalized_manifest(
-        store, [_row("90000000002", "999000000000002", fonte="NACIONAL")],
-        SourceType.CNES_NACIONAL, "unit-nacional-a",
+        store,
+        [_row("90000000002", "999000000000002", fonte="NACIONAL")],
+        SourceType.CNES_NACIONAL,
+        "unit-nacional-a",
     )
     national_b = _normalized_manifest(
-        store, [_row("90000000003", "999000000000003", fonte="NACIONAL")],
-        SourceType.CNES_NACIONAL, "unit-nacional-b",
+        store,
+        [_row("90000000003", "999000000000003", fonte="NACIONAL")],
+        SourceType.CNES_NACIONAL,
+        "unit-nacional-b",
     )
     duplicate_request = _request((local, national_a, national_b))
     with pytest.raises(ValueError, match="unexpected_source_type"):
         reconcile_cnes(duplicate_request, store)
 
     sihd = _normalized_manifest(
-        store, [_row("90000000004", "999000000000004")], SourceType.SIHD, "unit-sihd",
+        store,
+        [_row("90000000004", "999000000000004")],
+        SourceType.SIHD,
+        "unit-sihd",
     )
     unknown_request = _request((local, sihd))
     with pytest.raises(ValueError, match="unexpected_source_type"):
@@ -281,8 +352,10 @@ def test_rejeita_fonte_nacional_duplicada_ou_desconhecida() -> None:
 def test_rejeita_ausencia_de_fonte_local() -> None:
     store = _FakeObjectStore()
     national = _normalized_manifest(
-        store, [_row("90000000001", "999000000000001", fonte="NACIONAL")],
-        SourceType.CNES_NACIONAL, "unit-nacional",
+        store,
+        [_row("90000000001", "999000000000001", fonte="NACIONAL")],
+        SourceType.CNES_NACIONAL,
+        "unit-nacional",
     )
     request = _request((national,))
 
@@ -320,15 +393,20 @@ def test_reconcilia_sem_fonte_nacional() -> None:
     local = _normalized_manifest(
         store,
         [_row("90000000001", "999000000000001", cbo="225125", nome="PROFISSIONAL TESTE 001")],
-        SourceType.CNES_LOCAL, "unit-local",
+        SourceType.CNES_LOCAL,
+        "unit-local",
     )
     request = _request((local,))
 
     result = reconcile_cnes(request, store)
 
     assert result.kpis == {
-        "match_count": 0, "local_only_count": 1, "national_only_count": 0,
-        "conflict_count": 0, "reconciled_row_count": 1, "active_professional_count": 1,
+        "match_count": 0,
+        "local_only_count": 1,
+        "national_only_count": 0,
+        "conflict_count": 0,
+        "reconciled_row_count": 1,
+        "active_professional_count": 1,
     }
     reconciled = pl.read_parquet(BytesIO(store.objects[_RECONCILIATION_KEY]))
     assert reconciled.to_dicts()[0]["_source_manifest_ids"] == [local.manifest_id]
@@ -339,8 +417,10 @@ def test_reconcilia_sem_fonte_nacional() -> None:
 def test_rejeita_linha_sem_cns_e_cpf() -> None:
     store = _FakeObjectStore()
     local = _normalized_manifest(
-        store, [_row(None, None, cbo="225125", nome="PROFISSIONAL TESTE 001")],
-        SourceType.CNES_LOCAL, "unit-local",
+        store,
+        [_row(None, None, cbo="225125", nome="PROFISSIONAL TESTE 001")],
+        SourceType.CNES_LOCAL,
+        "unit-local",
     )
     request = _request((local,))
 
@@ -351,7 +431,10 @@ def test_rejeita_linha_sem_cns_e_cpf() -> None:
 def test_falha_quando_objeto_escrito_nao_e_encontrado() -> None:
     store = _BlindStatStore()
     local = _normalized_manifest(
-        store, [_row("90000000001", "999000000000001")], SourceType.CNES_LOCAL, "unit-local",
+        store,
+        [_row("90000000001", "999000000000001")],
+        SourceType.CNES_LOCAL,
+        "unit-local",
     )
     request = _request((local,))
 

@@ -1,4 +1,5 @@
 """Recuperação no runtime AWS pós-cutover: restart do processo, FULL+DELTA e gap até o resync."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -64,22 +65,29 @@ def _full_frame() -> pl.DataFrame:
 def _delta_frame() -> pl.DataFrame:
     full = _full_frame()
     updated = full.filter(pl.col("CPF") == _UPDATED_CPF).with_columns(
-        pl.lit(_UPDATED_CH_TOTAL, dtype=pl.Int64).alias("CH_TOTAL"), pl.lit("U").alias("_op"),
+        pl.lit(_UPDATED_CH_TOTAL, dtype=pl.Int64).alias("CH_TOTAL"),
+        pl.lit("U").alias("_op"),
     )
     deleted = full.filter(pl.col("CPF") == _DELETED_CPF).with_columns(pl.lit("D").alias("_op"))
     return pl.concat([updated, deleted])
 
 
 def _submit_local(
-    runtime: AwsTestRuntime, snapshot: _Snapshot,
+    runtime: AwsTestRuntime,
+    snapshot: _Snapshot,
 ) -> tuple[RawManifest, RawAcceptance]:
     after = snapshot.after
     sequence = snapshot.sequence or (1 if after is None else after.sequence + 1)
     fields = {
-        "manifest_version": 1, "manifest_id": f"cdc-{snapshot.snapshot_id}",
-        "tenant_id": TENANT, "source_type": SourceType.CNES_LOCAL.value,
-        "file_subtype": "CNES_VINCULO", "competencia": COMPETENCIA, "agent_id": _AGENT,
-        "agent_version": "1.0.0", "schema_version": "cnes-profissional-v1",
+        "manifest_version": 1,
+        "manifest_id": f"cdc-{snapshot.snapshot_id}",
+        "tenant_id": TENANT,
+        "source_type": SourceType.CNES_LOCAL.value,
+        "file_subtype": "CNES_VINCULO",
+        "competencia": COMPETENCIA,
+        "agent_id": _AGENT,
+        "agent_version": "1.0.0",
+        "schema_version": "cnes-profissional-v1",
         "snapshot_mode": "FULL" if after is None else "DELTA",
         "snapshot_id": snapshot.snapshot_id,
         "base_snapshot_id": None if after is None else after.snapshot_id,
@@ -93,7 +101,8 @@ def _submit_local(
 
 def _local_normalize_unit(runtime: AwsTestRuntime, run: Run) -> RunUnit:
     return next(
-        unit for unit in units_of(runtime, run)
+        unit
+        for unit in units_of(runtime, run)
         if unit.stage is RunStage.NORMALIZE and unit.source_type == SourceType.CNES_LOCAL
     )
 
@@ -148,7 +157,8 @@ def test_delta_sobre_full_reconstroi_o_normalizado_publicado(aws_runtime: AwsTes
 
     assert (full_result.accepted, delta_result.accepted) == (True, True)
     assert {ref.manifest_id for ref in unit.input_manifests} == {
-        full.manifest_id, delta.manifest_id,
+        full.manifest_id,
+        delta.manifest_id,
     }
     _assert_active(aws_runtime, final)
     _assert_delta_applied(normalized)
@@ -170,12 +180,15 @@ def test_gap_na_cadeia_exige_full_e_o_resync_volta_a_publicar(
     assert gap_job is not None
     assert (gap_job.state, gap_job.error_code) == (JobState.FAILED_FINAL, "RAW_RESYNC_SEQUENCE_GAP")
     assert (gap_result.accepted, gap_result.full_resync_required, gap_result.reason) == (
-        False, True, ResyncReason.SEQUENCE_GAP,
+        False,
+        True,
+        ResyncReason.SEQUENCE_GAP,
     )
     assert (blocked.accepted, blocked.reason) == (False, ResyncReason.AGENT_RESYNC_REQUIRED)
     assert (resync_result.accepted, delta_result.accepted) == (True, True)
     assert {ref.manifest_id for ref in unit.input_manifests} == {
-        resync.manifest_id, delta.manifest_id,
+        resync.manifest_id,
+        delta.manifest_id,
     }
     _assert_active(aws_runtime, final)
     _assert_delta_applied(normalized)

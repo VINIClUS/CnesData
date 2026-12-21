@@ -6,6 +6,7 @@ Uso:
         --user SYSDBA --password masterkey \\
         --cod-mun 354130 --output /tmp/py_baseline/
 """
+
 from __future__ import annotations
 
 import argparse
@@ -50,8 +51,12 @@ ORDER BY est.CNES
 
 def _connect(host: str, port: int, db: str, user: str, pw: str):
     return fdb.connect(
-        host=host, port=port, database=db,
-        user=user, password=pw, charset="WIN1252",
+        host=host,
+        port=port,
+        database=db,
+        user=user,
+        password=pw,
+        charset="WIN1252",
     )
 
 
@@ -93,11 +98,15 @@ def main() -> int:
     try:
         args.output.mkdir(parents=True, exist_ok=True)
         extract_to_parquet(
-            conn, _SQL_PROFISSIONAIS, args.cod_mun,
+            conn,
+            _SQL_PROFISSIONAIS,
+            args.cod_mun,
             args.output / "cnes_profissionais.parquet",
         )
         extract_to_parquet(
-            conn, _SQL_ESTABELECIMENTOS, args.cod_mun,
+            conn,
+            _SQL_ESTABELECIMENTOS,
+            args.cod_mun,
             args.output / "cnes_estabelecimentos.parquet",
         )
         return 0

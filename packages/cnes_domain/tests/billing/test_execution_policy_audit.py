@@ -84,8 +84,7 @@ def test_falha_do_audit_nao_mascara_erro_original(caplog: pytest.LogCaptureFixtu
 
     assert raised.value is error
     assert (
-        "billing_audit_append_failed event_type=run_execution.bind_failed "
-        "code=dynamodb_unavailable"
+        "billing_audit_append_failed event_type=run_execution.bind_failed code=dynamodb_unavailable"
     ) in [r.getMessage() for r in caplog.records]
 
 

@@ -120,7 +120,9 @@ def test_chaves_nao_relacionadas_sao_ignoradas():
     ],
 )
 def test_modo_de_execucao_so_exige_companion_com_stripe_em_enforce(
-    mode: BillingMode, enforcement: BillingEnforcementMode, expected: BillingMode,
+    mode: BillingMode,
+    enforcement: BillingEnforcementMode,
+    expected: BillingMode,
 ) -> None:
     assert BillingSettings(mode, enforcement, 60).execution_mode is expected
 

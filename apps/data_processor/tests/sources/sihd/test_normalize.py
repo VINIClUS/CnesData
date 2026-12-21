@@ -102,7 +102,9 @@ def test_normalizado_nao_carrega_pii(subtype: str) -> None:
     _, frames = _normalized(subtype)
     denied = {name.lower() for name in PII_DENY_LIST}
     pii_values = {
-        str(row[name]) for row in raw_rows(subtype) for name in row
+        str(row[name])
+        for row in raw_rows(subtype)
+        for name in row
         if name in PII_DENY_LIST and row[name] is not None and len(str(row[name])) > 2
     }
     assert pii_values
@@ -178,8 +180,13 @@ def test_rejeita_source_type_diferente_de_sihd() -> None:
     manifest = put_raw(store, spec, pl.DataFrame(raw_rows("SIHD_PROC_AIH")))
     keys = tuple(key.replace("/SIHD/", "/BPA_MAG/") for key in target_keys("SIHD_PROC_AIH"))
     request = NormalizeRequest(
-        tenant_id=TENANT, run_id=RUN_ID, unit_id="unit-proc-aih", attempt=1,
-        source_type=SourceType.BPA_MAG, raw_manifests=(manifest,), target_keys=keys,
+        tenant_id=TENANT,
+        run_id=RUN_ID,
+        unit_id="unit-proc-aih",
+        attempt=1,
+        source_type=SourceType.BPA_MAG,
+        raw_manifests=(manifest,),
+        target_keys=keys,
         normalized_at=NOW,
     )
     with pytest.raises(ValueError, match="unexpected_source_type"):
@@ -252,7 +259,8 @@ def test_delta_de_um_gestor_preserva_mesmo_seq_de_outro_gestor() -> None:
     result = normalize_sihd(normalize_request((full, delta), "SIHD_INTERNACAO"), store)
     data = read_parquet(store, result.manifests[0].object_key)
     assert data.filter(pl.col("SEQ") == 1)["OE_GESTOR"].sort().to_list() == [
-        "3541300000", "3541300009",
+        "3541300000",
+        "3541300009",
     ]
 
 

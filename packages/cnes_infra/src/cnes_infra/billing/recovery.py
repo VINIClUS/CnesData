@@ -36,11 +36,13 @@ logger = logging.getLogger(__name__)
 
 _STRONG = ReadConsistency.STRONG
 _SETTLED = frozenset({InboxProcessingState.PROCESSED, InboxProcessingState.IGNORED})
-_ATTEMPTABLE = frozenset({
-    InboxProcessingState.PENDING,
-    InboxProcessingState.FAILED_RETRYABLE,
-    InboxProcessingState.PROCESSING,
-})
+_ATTEMPTABLE = frozenset(
+    {
+        InboxProcessingState.PENDING,
+        InboxProcessingState.FAILED_RETRYABLE,
+        InboxProcessingState.PROCESSING,
+    }
+)
 
 
 class ProjectorPort(Protocol):
@@ -82,12 +84,18 @@ class _Tally:
 
     def result(self, next_cursor: str | None) -> RecoveryResult:
         return RecoveryResult(
-            self.scanned, self.imported, self.reprocessed, self.failed, next_cursor,
+            self.scanned,
+            self.imported,
+            self.reprocessed,
+            self.failed,
+            next_cursor,
         )
 
 
 def _classify(
-    record: InboxRecoveryRecord | None, event_id: str, now: datetime,
+    record: InboxRecoveryRecord | None,
+    event_id: str,
+    now: datetime,
 ) -> _Verdict:
     if record is None:
         return _Verdict.UNSETTLED
@@ -168,7 +176,10 @@ class WebhookRecovery:
             return cursor
         lookback = timedelta(hours=request.lookback_hours)
         fresh = StripeRecoveryCursor(
-            self._deps.cycle_id_factory(), self._deps.clock() - lookback, None, 1,
+            self._deps.cycle_id_factory(),
+            self._deps.clock() - lookback,
+            None,
+            1,
         )
         if self._deps.cursor.start(fresh):
             return fresh
@@ -199,7 +210,10 @@ class WebhookRecovery:
             self._attempt(event_id, tally)
 
     def _move_cursor(
-        self, cursor: StripeRecoveryCursor, page: StripeEventPage, tally: _Tally,
+        self,
+        cursor: StripeRecoveryCursor,
+        page: StripeEventPage,
+        tally: _Tally,
     ) -> RecoveryResult:
         if not page.has_more:
             self._deps.cursor.complete(cursor, self._deps.clock())

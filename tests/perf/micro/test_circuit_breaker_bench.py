@@ -1,4 +1,5 @@
 """Micro-bench: overhead de call() e call_async()."""
+
 import asyncio
 
 import pytest

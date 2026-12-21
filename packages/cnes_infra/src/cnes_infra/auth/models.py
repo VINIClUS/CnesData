@@ -3,6 +3,7 @@
 Shapes match RFC 8628 (Device Authorization Grant) plus internal
 provisioning extensions.
 """
+
 from datetime import datetime
 from typing import Literal
 

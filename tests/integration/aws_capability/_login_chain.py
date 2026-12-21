@@ -40,9 +40,7 @@ def make_plan(endpoint: Endpoint) -> Plan:
     return Plan(auths, {name: authorize_url(endpoint, auth) for name, auth in auths.items()})
 
 
-def follow(
-    listener: ListenerPort, plan: Plan, limit: float, now: Callable[[], float]
-) -> Chain:
+def follow(listener: ListenerPort, plan: Plan, limit: float, now: Callable[[], float]) -> Chain:
     """Returns: códigos em memória; o outcome nomeia timeout, state ou erro do callback."""
     end = now() + limit
     codes: dict[str, str] = {}

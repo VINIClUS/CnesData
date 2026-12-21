@@ -42,7 +42,8 @@ def _harness() -> Harness:
 
 def _canceled_events(harness: Harness, run_id: str) -> list[BillingAuditEvent]:
     return [
-        e for e in harness.audit.events
+        e
+        for e in harness.audit.events
         if e.event_type == "run.canceled" and e.aggregate_id == run_id
     ]
 
@@ -67,9 +68,7 @@ def test_perda_de_acesso_retoma_progresso_da_mesma_versao() -> None:
     for run_id in ("run_01", "run_02"):
         state = harness.store.states[run_id]
         harness.store.states[run_id] = replace(state, cancel_requested=True)
-    harness.store.progress = RevocationProgress(
-        ACCOUNT, 3, RevocationPhase.CANCELING, None, NOW
-    )
+    harness.store.progress = RevocationProgress(ACCOUNT, 3, RevocationPhase.CANCELING, None, NOW)
     result = harness.service.enforce_access_loss(_lost(), ACTOR)
     assert harness.store.fence_requests == 0
     assert len(harness.executor.requests) == 2

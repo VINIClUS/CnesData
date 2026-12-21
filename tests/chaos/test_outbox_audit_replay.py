@@ -1,4 +1,5 @@
 """Crash entre o CAS do ponteiro e o sink de auditoria reentrega sem republicar."""
+
 from __future__ import annotations
 
 import hashlib
@@ -72,20 +73,33 @@ def _chave_run_manifest(run_id: str) -> str:
 
 def _semear(store: InMemoryObjectStore, run_id: str) -> _Publicacao:
     run = Run(
-        tenant_id=_TENANT, run_id=run_id, competencia=_COMPETENCIA, dataset_name="gold",
+        tenant_id=_TENANT,
+        run_id=run_id,
+        competencia=_COMPETENCIA,
+        dataset_name="gold",
         state=RunState.PUBLISHING,
         dependencies=(RunDependency(source_type="CNES", file_subtype="ST", required=True),),
-        missing_sources=(), created_at=_NOW,
+        missing_sources=(),
+        created_at=_NOW,
     )
     body = f"payload-{run_id}".encode()
     digest = hashlib.sha256(body).hexdigest()
     object_key = f"reconciliation/{_TENANT}/{_COMPETENCIA}/{run_id}/part-a.parquet"
     manifest = OutputManifest(
-        manifest_version=1, manifest_id=f"manifest-{run_id}", tenant_id=_TENANT,
-        layer="reconciliation", source_type=None, competencia=_COMPETENCIA,
-        run_id=run_id, unit_id="unit-m", attempt=1,
-        schema_version="gold-v1", object_key=object_key, object_sha256=digest,
-        row_count=10, created_at=_NOW,
+        manifest_version=1,
+        manifest_id=f"manifest-{run_id}",
+        tenant_id=_TENANT,
+        layer="reconciliation",
+        source_type=None,
+        competencia=_COMPETENCIA,
+        run_id=run_id,
+        unit_id="unit-m",
+        attempt=1,
+        schema_version="gold-v1",
+        object_key=object_key,
+        object_sha256=digest,
+        row_count=10,
+        created_at=_NOW,
     )
     prefix = unit_attempt_prefix(
         cast(
@@ -100,11 +114,23 @@ def _semear(store: InMemoryObjectStore, run_id: str) -> _Publicacao:
     store.put(sidecar_key, BytesIO(payload), hashlib.sha256(payload).hexdigest())
     ref = ManifestRef(manifest_id=manifest.manifest_id, manifest_key=sidecar_key)
     unit = RunUnit(
-        tenant_id=_TENANT, run_id=run_id, unit_id="unit-m", stage=RunStage.MATERIALIZE,
-        source_type=None, file_subtype=None, partition="all",
-        depends_on_unit_ids=("unit-upstream",), input_manifests=(),
-        state=RunUnitState.SUCCEEDED, attempt=1, fencing_token=1, lease_owner=None,
-        lease_until=None, dispatch_id=None, output_manifests=(ref,), error_code=None,
+        tenant_id=_TENANT,
+        run_id=run_id,
+        unit_id="unit-m",
+        stage=RunStage.MATERIALIZE,
+        source_type=None,
+        file_subtype=None,
+        partition="all",
+        depends_on_unit_ids=("unit-upstream",),
+        input_manifests=(),
+        state=RunUnitState.SUCCEEDED,
+        attempt=1,
+        fencing_token=1,
+        lease_owner=None,
+        lease_until=None,
+        dispatch_id=None,
+        output_manifests=(ref,),
+        error_code=None,
     )
     return _Publicacao(run=run, units=(unit,))
 
@@ -153,6 +179,4 @@ def test_falha_apos_escrita_do_sink_reentrega_com_mesmo_event_id(adapter, store)
 
     assert segunda == DispatchResult(delivered=1, failed=0)
     assert adapter.read_outbox_page(None, 10).events == ()
-    assert {e.event_id for e in sink.eventos} == {
-        f"reconciliation.published:{_TENANT}:{run_id}"
-    }
+    assert {e.event_id for e in sink.eventos} == {f"reconciliation.published:{_TENANT}:{run_id}"}

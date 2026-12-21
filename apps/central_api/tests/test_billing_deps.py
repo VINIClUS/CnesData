@@ -1,4 +1,5 @@
 """Wiring das dependências de billing da API: admissão, revogação e control plane."""
+
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -32,7 +33,9 @@ NEXT_JOB = "/api/v1/edge/jobs/next"
 def _gates() -> tuple[ApiBillingGates, Mock]:
     gate = Mock(name="gate")
     gates = ApiBillingGates(
-        BillingMode.DISABLED, gate, Mock(name="capacity"),
+        BillingMode.DISABLED,
+        gate,
+        Mock(name="capacity"),
         TenantAccountResolver(BillingMode.DISABLED),
     )
     return gates, gate
@@ -42,7 +45,9 @@ def _registry() -> Mock:
     registry = Mock(name="control_plane")
     registry.get_agent.return_value = None
     registry.register_edge_agent.return_value = SimpleNamespace(
-        tenant_id=TENANT, agent_id=AGENT, certificate_fingerprint=FINGERPRINT,
+        tenant_id=TENANT,
+        agent_id=AGENT,
+        certificate_fingerprint=FINGERPRINT,
     )
     registry.list_claimable_jobs.return_value = []
     return registry
@@ -52,7 +57,9 @@ def _edge_app(registry: Mock) -> FastAPI:
     app = FastAPI()
     app.include_router(raw_jobs.router)
     app.dependency_overrides[raw_jobs.get_edge_identity] = lambda: EdgeIdentity(
-        tenant_id=TENANT, agent_id=AGENT, certificate_fingerprint=FINGERPRINT,
+        tenant_id=TENANT,
+        agent_id=AGENT,
+        certificate_fingerprint=FINGERPRINT,
     )
     app.dependency_overrides[raw_jobs.get_control_plane] = lambda: registry
     return app
@@ -100,7 +107,9 @@ def _admin_runtime(gates: ApiBillingGates | None) -> SimpleNamespace:
     client = Mock(name="dynamodb")
     services = SimpleNamespace(billing_storage=BillingStorage(client, "tabela"))
     return SimpleNamespace(
-        services=services, billing_gates=gates, executor=Mock(name="executor"),
+        services=services,
+        billing_gates=gates,
+        executor=Mock(name="executor"),
     )
 
 
@@ -153,7 +162,9 @@ def test_control_plane_de_billing_so_atende_rotas_de_billing() -> None:
 def _stripe_runtime(gates: ApiBillingGates | None, storage: BillingStorage | None):
     return SimpleNamespace(
         services=SimpleNamespace(billing_storage=storage, membership_authorizer=Mock()),
-        billing_gates=gates, executor=Mock(), control_plane=Mock(),
+        billing_gates=gates,
+        executor=Mock(),
+        control_plane=Mock(),
     )
 
 

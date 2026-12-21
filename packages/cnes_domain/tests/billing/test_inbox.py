@@ -329,7 +329,11 @@ def test_rejeita_reconciliation_request_com_limite_ou_cursor_invalido() -> None:
 
 def test_instancia_reconciliation_result_com_todos_os_campos() -> None:
     result = ReconciliationResult(
-        examined=9, drift_found=3, corrected=3, failed=1, next_cursor="c1",
+        examined=9,
+        drift_found=3,
+        corrected=3,
+        failed=1,
+        next_cursor="c1",
     )
     assert (result.examined, result.drift_found, result.corrected) == (9, 3, 3)
     assert (result.failed, result.next_cursor) == (1, "c1")
@@ -436,7 +440,10 @@ def test_rejeita_stripe_event_page_com_has_more_nao_booleano(has_more: object) -
 
 def test_instancia_stripe_recovery_cursor_com_todos_os_campos() -> None:
     cursor = StripeRecoveryCursor(
-        cycle_id="cycle_1", created_gte=_NOW, starting_after="evt_0", version=3,
+        cycle_id="cycle_1",
+        created_gte=_NOW,
+        starting_after="evt_0",
+        version=3,
     )
     assert (cursor.cycle_id, cursor.created_gte) == ("cycle_1", _NOW)
     assert (cursor.starting_after, cursor.version) == ("evt_0", 3)

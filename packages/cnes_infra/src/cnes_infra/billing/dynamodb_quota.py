@@ -240,7 +240,9 @@ def _run_actions(table: str, plan: _RunPlan) -> tuple[Action, ...]:
 
 
 def _analytics_actions(
-    table: str, command: ReserveAnalyticsCommand, reservation: QuotaReservation,
+    table: str,
+    command: ReserveAnalyticsCommand,
+    reservation: QuotaReservation,
     expired: Item | None,
 ) -> tuple[Action, ...]:
     request, snapshot, now = command.request, command.snapshot, reservation.created_at

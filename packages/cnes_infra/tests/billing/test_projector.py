@@ -98,7 +98,10 @@ class ProjectorEnv:
             self.client.put_item(TableName=TABLE_NAME, Item=item)
 
     def projector(
-        self, inbox: Any = None, projection: Any = None, enforcer: Any = None,
+        self,
+        inbox: Any = None,
+        projection: Any = None,
+        enforcer: Any = None,
         metrics: Any = None,
     ) -> StripeEventProjector:
         return StripeEventProjector(

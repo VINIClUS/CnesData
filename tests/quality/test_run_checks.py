@@ -5,8 +5,6 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from scripts.quality.adapters.ruff_format import keys
-
 _ROOT = Path(__file__).resolve().parents[2]
 _RUNNER = _ROOT / "scripts/quality/run_checks.sh"
 
@@ -66,20 +64,6 @@ def test_ignora_arquivos_que_nao_sao_sh(tmp_path: Path) -> None:
     _check(tmp_path, "README.md", "exit 9")
 
     assert _run(tmp_path).returncode == 0
-
-
-def test_adapter_ruff_format_gera_chave_por_arquivo_sem_linha() -> None:
-    output = (
-        "Would reformat: apps/b.py\n"
-        "warning: ignorado\n"
-        "Would reformat: apps/a.py\n"
-        "2 files would be reformatted, 9 files already formatted\n"
-    )
-
-    assert keys(output) == [
-        "apps/a.py::ruff-format::file",
-        "apps/b.py::ruff-format::file",
-    ]
 
 
 def test_checks_d_versionados_sao_executaveis_por_bash() -> None:

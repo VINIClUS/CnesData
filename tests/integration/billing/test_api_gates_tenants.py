@@ -58,8 +58,10 @@ def single_slot(tmp_path: Path) -> Iterator[ApiStack]:
 
 def _tenant_keys(tenant_id: TenantId) -> set[tuple[str, str]]:
     return {
-        tenant_entity_key(tenant_id), tenant_account_key(tenant_id),
-        account_tenant_key(ACCOUNT, tenant_id), membership_key(tenant_id, OWNER),
+        tenant_entity_key(tenant_id),
+        tenant_account_key(tenant_id),
+        account_tenant_key(ACCOUNT, tenant_id),
+        membership_key(tenant_id, OWNER),
     }
 
 
@@ -134,16 +136,20 @@ def test_link_inicial_da_conta_consome_max_tenants(tmp_path: Path) -> None:
         assert initial.billing_account_id == ACCOUNT
         assert capacity_counter(stack, "tenant_count") == 1
         assert (response.status_code, response.json()["detail"]) == (
-            403, "tenant_quota_exceeded",
+            403,
+            "tenant_quota_exceeded",
         )
         assert stack.plane.get_tenant("tenant-um") is None
 
 
 @pytest.mark.parametrize(
-    "mode", [BillingEnforcementMode.OFF, BillingEnforcementMode.SHADOW], ids=["off", "shadow"],
+    "mode",
+    [BillingEnforcementMode.OFF, BillingEnforcementMode.SHADOW],
+    ids=["off", "shadow"],
 )
 def test_tenants_criados_em_shadow_contam_apos_virada(
-    tmp_path: Path, mode: BillingEnforcementMode,
+    tmp_path: Path,
+    mode: BillingEnforcementMode,
 ) -> None:
     case = replace(DYNAMO_STRIPE, enforcement=mode)
     with open_api_stack(case, tmp_path, default_snapshot(max_tenants=2)) as stack:
@@ -154,7 +160,8 @@ def test_tenants_criados_em_shadow_contam_apos_virada(
         response = create_tenant(enforced, TenantId("tenant-dois"), "key-2")
 
         assert (response.status_code, response.json()["detail"]) == (
-            403, "tenant_quota_exceeded",
+            403,
+            "tenant_quota_exceeded",
         )
         assert stack.plane.get_tenant("tenant-dois") is None
         assert capacity_counter(stack, "tenant_count") == 2
@@ -182,16 +189,23 @@ def test_conta_sem_capacidade_semeada_nega_tenant_sem_retry_after(stack: ApiStac
     response = create_tenant(build_client(stack), TenantId("novo-tenant"))
 
     assert (response.status_code, response.json()["detail"]) == (
-        403, "tenant_entitlement_denied",
+        403,
+        "tenant_entitlement_denied",
     )
     assert "Retry-After" not in response.headers
     assert stack.plane.get_tenant("novo-tenant") is None
 
 
 def test_gestor_criador_acessa_o_tenant_novo(stack: ApiStack) -> None:
-    stack.plane.put_membership(Membership(
-        tenant_id=TENANT, user_id=MANAGER, role="gestor", created_at=NOW, oidc_issuer=ISSUER,
-    ))
+    stack.plane.put_membership(
+        Membership(
+            tenant_id=TENANT,
+            user_id=MANAGER,
+            role="gestor",
+            created_at=NOW,
+            oidc_issuer=ISSUER,
+        )
+    )
     client = build_client(stack)
 
     created = create_tenant(client, TenantId("novo-tenant"), "key-1", user_headers(MANAGER, TENANT))

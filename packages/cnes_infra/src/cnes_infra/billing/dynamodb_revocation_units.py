@@ -150,8 +150,10 @@ class RunCancellation:
     ) -> CancelRunUnitsResult:
         self._settle(context.state, command)
         finalize = FinalizeRunCancellation(
-            tenant_id=command.tenant_id, run_id=command.run_id,
-            expected_state=RunState.CANCEL_REQUESTED, canceled_at=command.canceled_at,
+            tenant_id=command.tenant_id,
+            run_id=command.run_id,
+            expected_state=RunState.CANCEL_REQUESTED,
+            canceled_at=command.canceled_at,
         )
         try:
             self._plane.finalize_run_cancellation(finalize, _canceled_event(command, context.state))
@@ -163,7 +165,8 @@ class RunCancellation:
         self, command: CancelRunUnitsCommand, context: RunContext, pending: list[_StoredUnit]
     ) -> CancelRunUnitsResult:
         after = [
-            stored for stored in pending
+            stored
+            for stored in pending
             if command.cursor is None or stored.unit.unit_id > command.cursor
         ]
         batch = (after or pending)[: min(command.limit, MAX_BATCH_UNITS)]
@@ -187,7 +190,9 @@ class RunCancellation:
         if reservation_id is not None:
             self._plane.release_reservation(
                 ReleaseReservationCommand(
-                    state.billing_account_id, reservation_id, command.canceled_at,
+                    state.billing_account_id,
+                    reservation_id,
+                    command.canceled_at,
                     REVOKED_REASON_CODE,
                 )
             )
@@ -201,8 +206,11 @@ class RunCancellation:
         if dispatch.state is DispatchState.TERMINAL:
             return dispatch
         finish = FinishRunDispatch(
-            tenant_id=command.tenant_id, run_id=command.run_id, dispatch_id=dispatch.dispatch_id,
-            outcome=DispatchOutcome.CANCELED, finished_at=command.canceled_at,
+            tenant_id=command.tenant_id,
+            run_id=command.run_id,
+            dispatch_id=dispatch.dispatch_id,
+            outcome=DispatchOutcome.CANCELED,
+            finished_at=command.canceled_at,
             claim=dispatch.start_claim,
         )
         try:

@@ -22,10 +22,16 @@ SCRIPTS = sorted((ROOT / "deploy/ci").glob("*.sh"))
 _CREDENTIAL = re.compile(r"credentials(?:Id)?: \[?'([a-z0-9-]+)'")
 FORBIDDEN = re.compile(rf"{COUPLING.pattern}|host gate", re.IGNORECASE)
 NEW_FILES = (
-    BUILD, PROMOTE, DUMPAGENT, *SCRIPTS,
-    *(ROOT / "deploy").glob("*.py"), *(ROOT / "deploy/dashboard").glob("*.py"),
-    *(ROOT / "deploy/dumpagent").glob("*.py"), ROOT / "deploy/api/compose.yaml",
-    ROOT / "deploy/release.schema.json", ROOT / "docs/runbooks/release.md",
+    BUILD,
+    PROMOTE,
+    DUMPAGENT,
+    *SCRIPTS,
+    *(ROOT / "deploy").glob("*.py"),
+    *(ROOT / "deploy/dashboard").glob("*.py"),
+    *(ROOT / "deploy/dumpagent").glob("*.py"),
+    ROOT / "deploy/api/compose.yaml",
+    ROOT / "deploy/release.schema.json",
+    ROOT / "docs/runbooks/release.md",
 )
 
 
@@ -48,7 +54,7 @@ def _block(text: str, start: int) -> str:
     for index in range(opening, len(text)):
         depth += {"{": 1, "}": -1}.get(text[index], 0)
         if depth == 0:
-            return text[opening:index + 1]
+            return text[opening : index + 1]
     raise AssertionError(f"block=unclosed start={start}")
 
 
@@ -74,8 +80,12 @@ def _run_home(path: Path, env: dict[str, str], tail: str) -> subprocess.Complete
     shell = shutil.which("sh")
     assert shell is not None
     return subprocess.run(  # noqa: S603 -- Runs the Jenkinsfile prefix under sh -xe.
-        [shell, "-xe", "-c", _home_script(path) + tail], env=env,
-        capture_output=True, text=True, timeout=30, check=False,
+        [shell, "-xe", "-c", _home_script(path) + tail],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
     )
 
 
@@ -93,8 +103,14 @@ def test_build_so_enxerga_o_push_do_ghcr() -> None:
 
 def test_promote_usa_so_credenciais_da_pasta_prod() -> None:
     assert _credentials(PROMOTE) == {
-        "aws-ra-certificate", "aws-ra-private-key", "ghcr-push", "cosign-key",
-        "cosign-password", "deploy-ssh", "deploy-known-hosts", "github-cnesdata-contents",
+        "aws-ra-certificate",
+        "aws-ra-private-key",
+        "ghcr-push",
+        "cosign-key",
+        "cosign-password",
+        "deploy-ssh",
+        "deploy-known-hosts",
+        "github-cnesdata-contents",
         "prod-tfvars",
     }
 
@@ -104,7 +120,7 @@ def _bindings(text: str, position: int) -> str:
     for match in re.finditer(re.escape("withCredentials("), text):
         opening = text.index("{", match.start())
         if opening < position < opening + len(_block(text, match.start())):
-            headers.append(text[match.start():opening])
+            headers.append(text[match.start() : opening])
     return "".join(headers)
 
 
@@ -122,7 +138,7 @@ def test_antes_do_input_so_o_resolve_le_o_ghcr_e_o_plan_le_aws_e_tfvars() -> Non
     approval = text.index("input message:")
     for credential in ("cosign-key", "deploy-ssh", "github-cnesdata-contents"):
         assert text.index(f"'{credential}'") > approval, credential
-    assert text[text.index("pipeline {"):approval].count("ghcrPush()") == 1
+    assert text[text.index("pipeline {") : approval].count("ghcrPush()") == 1
     assert "ghcrPush()" in _bindings(text, text.index("promote('resolve')"))
     assert "ghcrPush()" not in _bindings(text, text.index("promote('plan')"))
     assert text.count("'prod-tfvars'") == 1
@@ -134,8 +150,11 @@ def test_ghcr_push_entrega_usuario_e_token_do_login_do_promote() -> None:
     text = _text(PROMOTE)
     helper = _block(text, text.index("def ghcrPush()"))
     assert text.count("'ghcr-push'") == 1
-    for fragment in ("usernamePassword(credentialsId: 'ghcr-push'",
-                     "usernameVariable: 'GHCR_USER'", "passwordVariable: 'GHCR_TOKEN'"):
+    for fragment in (
+        "usernamePassword(credentialsId: 'ghcr-push'",
+        "usernameVariable: 'GHCR_USER'",
+        "passwordVariable: 'GHCR_TOKEN'",
+    ):
         assert fragment in helper, fragment
 
 
@@ -167,14 +186,14 @@ def test_promote_trava_o_recurso_de_producao_com_milestone_e_executor_livre_no_i
     assert "milestone(" in text
     assert "string(name: 'RELEASE_TREE', defaultValue: ''" in text
     assert "booleanParam(name: 'ALLOW_IAM_CHANGES', defaultValue: false" in text
-    approve = text[text.index("stage('Approve')"):text.index("stage('Promote')")]
+    approve = text[text.index("stage('Approve')") : text.index("stage('Promote')")]
     assert "agent" not in approve
     assert "timeout(" in approve
 
 
 def _promote_steps() -> str:
     text = _text(PROMOTE)
-    return text[text.index("stage('Promote')"):]
+    return text[text.index("stage('Promote')") :]
 
 
 def test_promote_restaura_o_dashboard_em_qualquer_falha_do_apply_em_diante() -> None:
@@ -183,17 +202,28 @@ def test_promote_restaura_o_dashboard_em_qualquer_falha_do_apply_em_diante() -> 
     assert steps.count("try {") == 1
     assert steps.count("} catch (err) {") == 1
     assert steps.count("promote('rollback-dashboard')") == 1
-    order = ["promote('ecr')", "try {", "promote('apply')", "promote('dashboard')",
-             "promote('bundle')", "promote('sign')", "promote('deploy')", "promote('smoke-api')",
-             "promote('smoke-release')", "} catch (err) {", "promote('rollback-dashboard')",
-             "throw err", "promote('tag')"]
+    order = [
+        "promote('ecr')",
+        "try {",
+        "promote('apply')",
+        "promote('dashboard')",
+        "promote('bundle')",
+        "promote('sign')",
+        "promote('deploy')",
+        "promote('smoke-api')",
+        "promote('smoke-release')",
+        "} catch (err) {",
+        "promote('rollback-dashboard')",
+        "throw err",
+        "promote('tag')",
+    ]
     positions = [steps.index(step) for step in order]
     assert positions == sorted(positions)
 
 
 def test_promote_tenta_os_dois_rollbacks_e_termina_com_falha() -> None:
     steps = _promote_steps()
-    handler = steps[steps.index("} catch (err) {"):steps.index("throw err")]
+    handler = steps[steps.index("} catch (err) {") : steps.index("throw err")]
     assert handler.count("catchError(buildResult: 'FAILURE', stageResult: 'FAILURE')") == 2
     api = handler.index("promote('rollback-api')")
     dashboard = handler.index("promote('rollback-dashboard')")
@@ -208,8 +238,12 @@ def test_promote_nao_guarda_nem_arquiva_o_plano_completo() -> None:
     text = _text(PROMOTE)
     assert "stash name: 'promotion', includes: 'out/**', excludes: 'out/plan.json'" in text
     archive = re.findall(r"archiveArtifacts\(\s+artifacts: '([^']+)',\s+excludes: '([^']+)'", text)
-    assert archive == [("out/plan-summary.txt, out/release/*, out/bundle/*, out/*.ref",
-                        "out/bundle/config.json, out/ecr.ref")]
+    assert archive == [
+        (
+            "out/plan-summary.txt, out/release/*, out/bundle/*, out/*.ref",
+            "out/bundle/config.json, out/ecr.ref",
+        )
+    ]
     assert "tfplan" not in text
 
 
@@ -224,7 +258,7 @@ def test_promote_nao_arquiva_o_ecr_ref_com_o_host_do_ecr() -> None:
 def test_input_mostra_os_digests_do_release_e_das_tres_imagens() -> None:
     text = _text(PROMOTE)
     assert "env.RELEASE_SUMMARY = readFile('out/release-summary.txt')" in text
-    message = text[text.index("input message:"):text.index("ok: 'Promover'")]
+    message = text[text.index("input message:") : text.index("ok: 'Promover'")]
     assert "${env.RELEASE_SUMMARY}" in message
     assert "PROCESSOR_REF" not in text
 
@@ -238,12 +272,27 @@ def test_build_roda_no_agente_de_build_e_promote_e_dumpagent_no_de_prod() -> Non
 @pytest.mark.parametrize(
     ("path", "heavy", "light"),
     [
-        (BUILD, ["build.sh image central_api", "build.sh image data_processor",
-                 "build.sh dist", "build.sh scan"],
-         ["build.sh login", "build.sh state", "build.sh release"]),
-        (DUMPAGENT, ["dumpagent.sh gate", "dumpagent.sh build"],
-         ["dumpagent.sh resolve", "dumpagent.sh preflight", "dumpagent.sh github",
-          "dumpagent.sh r2", "dumpagent.sh cleanup"]),
+        (
+            BUILD,
+            [
+                "build.sh image central_api",
+                "build.sh image data_processor",
+                "build.sh dist",
+                "build.sh scan",
+            ],
+            ["build.sh login", "build.sh state", "build.sh release"],
+        ),
+        (
+            DUMPAGENT,
+            ["dumpagent.sh gate", "dumpagent.sh build"],
+            [
+                "dumpagent.sh resolve",
+                "dumpagent.sh preflight",
+                "dumpagent.sh github",
+                "dumpagent.sh r2",
+                "dumpagent.sh cleanup",
+            ],
+        ),
     ],
     ids=["build", "dumpagent"],
 )
@@ -265,8 +314,17 @@ def test_promote_usa_um_slot_no_plan_e_outro_do_apply_ao_smoke() -> None:
     plan, promotion = _slots(text)
     assert "promote('plan')" in plan
     assert "promote('resolve')" not in plan
-    for step in ("apply", "dashboard", "bundle", "sign", "deploy", "smoke-api",
-                 "smoke-release", "rollback-api", "rollback-dashboard"):
+    for step in (
+        "apply",
+        "dashboard",
+        "bundle",
+        "sign",
+        "deploy",
+        "smoke-api",
+        "smoke-release",
+        "rollback-api",
+        "rollback-dashboard",
+    ):
         assert f"promote('{step}')" in promotion, step
     for step in ("resolve", "ecr", "tag"):
         assert f"promote('{step}')" not in promotion, step
@@ -274,21 +332,21 @@ def test_promote_usa_um_slot_no_plan_e_outro_do_apply_ao_smoke() -> None:
 
 def test_input_do_promote_fica_fora_do_slot() -> None:
     text = _text(PROMOTE)
-    approve = text[text.index("stage('Approve')"):text.index("stage('Promote')")]
+    approve = text[text.index("stage('Approve')") : text.index("stage('Promote')")]
     assert "lock(" not in approve
     assert all("input " not in slot for slot in _slots(text))
 
 
 def test_promote_trava_producao_por_fora_e_o_slot_por_dentro() -> None:
     text = _text(PROMOTE)
-    promote = text[text.index("stage('Promote')"):]
+    promote = text[text.index("stage('Promote')") :]
     production = promote.index(PRODUCTION)
     slot = promote.index(SLOT)
     assert production < slot
     assert slot < promote.index("promote('apply')")
     assert promote.count(PRODUCTION) == text.count(PRODUCTION) == 1
     assert all("cnesdata-production" not in body for body in _slots(text))
-    plan = text[text.index("stage('Plan')"):text.index("stage('Approve')")]
+    plan = text[text.index("stage('Plan')") : text.index("stage('Approve')")]
     assert "cnesdata-production" not in plan
 
 
@@ -300,7 +358,7 @@ def test_todo_step_sh_passa_pelo_prefixo_do_home(path: Path) -> None:
     assert calls
     assert all(call < pipeline for call in calls)
     for call in calls:
-        assert "homeScript(script)" in text[call:text.index("\n", call)]
+        assert "homeScript(script)" in text[call : text.index("\n", call)]
     assert _home_script(path) == _home_script(BUILD)
 
 
@@ -329,14 +387,20 @@ def test_home_sem_workspace_tmp_falha_antes_de_apagar(tmp_path: Path) -> None:
 def test_caches_ficam_fora_do_home_e_o_agente_pode_defini_los(path: Path, tmp_path: Path) -> None:
     workspace_tmp = tmp_path / "job@tmp"
     base = {"PATH": os.environ["PATH"], "WORKSPACE_TMP": str(workspace_tmp)}
-    names = {"GOMODCACHE": "go-mod", "GOCACHE": "go-build",
-             "GOLANGCI_LINT_CACHE": "golangci-lint", "UV_CACHE_DIR": "uv",
-             "TRIVY_CACHE_DIR": "trivy"}
+    names = {
+        "GOMODCACHE": "go-mod",
+        "GOCACHE": "go-build",
+        "GOLANGCI_LINT_CACHE": "golangci-lint",
+        "UV_CACHE_DIR": "uv",
+        "TRIVY_CACHE_DIR": "trivy",
+    }
     for env, expected in (
         (base, {name: f"{tmp_path}/{leaf}" for name, leaf in names.items()}),
-        (base | {"GOMODCACHE": "/agente/go-mod"},
-         {name: f"{tmp_path}/{leaf}" for name, leaf in names.items()}
-         | {"GOMODCACHE": "/agente/go-mod"}),
+        (
+            base | {"GOMODCACHE": "/agente/go-mod"},
+            {name: f"{tmp_path}/{leaf}" for name, leaf in names.items()}
+            | {"GOMODCACHE": "/agente/go-mod"},
+        ),
     ):
         result = _run_home(path, env, "env\n")
         assert result.returncode == 0, result.stderr
@@ -349,7 +413,7 @@ def test_timeouts_do_promote_nao_contam_espera_de_executor_nem_de_slot() -> None
     text = _text(PROMOTE)
     for stage in ("Plan", "Promote"):
         body = _block(text, text.index(f"stage('{stage}')"))
-        assert "timeout(" not in body[:body.index("steps {")], stage
+        assert "timeout(" not in body[: body.index("steps {")], stage
         timeouts = _spans(body, "timeout(")
         for call in re.finditer(r"promote\('[a-z-]+'\)", body):
             assert any(start < call.start() < end for start, end in timeouts), call.group()
@@ -366,9 +430,17 @@ def test_dumpagent_publica_draft_r2_undraft_e_canal_por_ultimo() -> None:
     text = _text(DUMPAGENT)
     assert _credentials(DUMPAGENT) == {"github-cnesdata-contents", "releases-r2"}
     stages = re.findall(r"stage\('([^']+)'\)", text)
-    assert stages == ["Resolve", "Preflight R2", "Gate Go", "Build", "GitHub draft",
-                      "R2 objects", "GitHub undraft", "R2 channel"]
-    channel = text[text.index("stage('R2 channel')"):text.index("post {")]
+    assert stages == [
+        "Resolve",
+        "Preflight R2",
+        "Gate Go",
+        "Build",
+        "GitHub draft",
+        "R2 objects",
+        "GitHub undraft",
+        "R2 channel",
+    ]
+    channel = text[text.index("stage('R2 channel')") : text.index("post {")]
     assert "dumpagent.sh r2-channel" in channel
     assert "!params.DRY_RUN" in channel
     assert "string(name: 'TAG'" in text

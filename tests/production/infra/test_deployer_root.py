@@ -43,16 +43,29 @@ LAMBDA = f"arn:aws:lambda:us-east-2:{ACCOUNT}:function:{{}}"
 LOG_GROUP = f"arn:aws:logs:us-east-2:{ACCOUNT}:log-group:{{}}"
 EVIDENCE = f"arn:aws:s3:::cnesdata-prod-evidence-{ACCOUNT}-us-east-2"
 GLOBAL_READS = {
-    "acm:ListCertificates", "cloudwatch:DescribeAlarms", "cloudwatch:DescribeAlarmHistory",
-    "cloudwatch:ListTagsForResource", "logs:DescribeLogGroups", "ecs:DescribeTaskDefinition",
-    "cognito-idp:DescribeUserPoolDomain", "states:ValidateStateMachineDefinition",
-    "ec2:DescribeVpcs", "ec2:DescribeVpcAttribute", "ec2:DescribeSubnets",
-    "ec2:DescribeSecurityGroups", "ec2:DescribeSecurityGroupRules",
-    "ec2:DescribeInternetGateways", "ec2:DescribeRouteTables", "ec2:DescribeVpcEndpoints",
-    "ec2:DescribePrefixLists", "ec2:DescribeNetworkAcls",
+    "acm:ListCertificates",
+    "cloudwatch:DescribeAlarms",
+    "cloudwatch:DescribeAlarmHistory",
+    "cloudwatch:ListTagsForResource",
+    "logs:DescribeLogGroups",
+    "ecs:DescribeTaskDefinition",
+    "cognito-idp:DescribeUserPoolDomain",
+    "states:ValidateStateMachineDefinition",
+    "ec2:DescribeVpcs",
+    "ec2:DescribeVpcAttribute",
+    "ec2:DescribeSubnets",
+    "ec2:DescribeSecurityGroups",
+    "ec2:DescribeSecurityGroupRules",
+    "ec2:DescribeInternetGateways",
+    "ec2:DescribeRouteTables",
+    "ec2:DescribeVpcEndpoints",
+    "ec2:DescribePrefixLists",
+    "ec2:DescribeNetworkAcls",
 }
 UNSCOPED_ALLOWED = GLOBAL_READS | {
-    "ecr:GetAuthorizationToken", "ecs:RegisterTaskDefinition", "ecs:TagResource",
+    "ecr:GetAuthorizationToken",
+    "ecs:RegisterTaskDefinition",
+    "ecs:TagResource",
 }
 FREEZE_ROLE_RULE = re.compile(
     f"^arn:aws:iam::{ACCOUNT}:role/(cnesdata/([a-z0-9_-]+/)*)?cnesdata-"
@@ -86,17 +99,32 @@ ALLOWED = [
     ("acm:DescribeCertificate", CERTIFICATE, {}),
     ("cloudfront:GetOriginAccessControl", ORIGIN_ACCESS, {}),
     ("cloudfront:GetDistributionConfig", DISTRIBUTION, {}),
-    ("cloudfront:GetFunction",
-     f"arn:aws:cloudfront::{ACCOUNT}:function/cnesdata-prod-static-web", {}),
-    ("wafv2:GetWebACL",
-     f"arn:aws:wafv2:us-east-1:{ACCOUNT}:global/webacl/cnesdata-prod-static-web/x-1", {}),
-    ("dynamodb:DescribeTable",
-     f"arn:aws:dynamodb:us-east-2:{ACCOUNT}:table/cnesdata-prod-canary", {}),
+    (
+        "cloudfront:GetFunction",
+        f"arn:aws:cloudfront::{ACCOUNT}:function/cnesdata-prod-static-web",
+        {},
+    ),
+    (
+        "wafv2:GetWebACL",
+        f"arn:aws:wafv2:us-east-1:{ACCOUNT}:global/webacl/cnesdata-prod-static-web/x-1",
+        {},
+    ),
+    (
+        "dynamodb:DescribeTable",
+        f"arn:aws:dynamodb:us-east-2:{ACCOUNT}:table/cnesdata-prod-canary",
+        {},
+    ),
     ("logs:DescribeMetricFilters", LOG_GROUP.format("/ecs/cnesdata-prod-processor"), {}),
-    ("sns:GetSubscriptionAttributes",
-     f"arn:aws:sns:us-east-2:{ACCOUNT}:cnesdata-prod-athena-cutoff:x-1", {}),
-    ("ecs:DescribeClusters",
-     f"arn:aws:ecs:us-east-2:{ACCOUNT}:cluster/cnesdata-prod-processor", {}),
+    (
+        "sns:GetSubscriptionAttributes",
+        f"arn:aws:sns:us-east-2:{ACCOUNT}:cnesdata-prod-athena-cutoff:x-1",
+        {},
+    ),
+    (
+        "ecs:DescribeClusters",
+        f"arn:aws:ecs:us-east-2:{ACCOUNT}:cluster/cnesdata-prod-processor",
+        {},
+    ),
     ("events:DescribeRule", f"arn:aws:events:us-east-2:{ACCOUNT}:rule/cnesdata-prod-unit-x", {}),
     ("athena:GetWorkGroup", f"arn:aws:athena:us-east-2:{ACCOUNT}:workgroup/cnesdata-prod-op", {}),
     ("states:DescribeStateMachine", MACHINE, {}),
@@ -104,13 +132,22 @@ ALLOWED = [
     ("iam:GetRolePolicy", ROLE.format("step-functions"), {}),
     ("ecs:RegisterTaskDefinition", "*", {}),
     ("ecs:TagResource", "*", {"ecs:CreateAction": "RegisterTaskDefinition"}),
-    ("iam:PassRole", ROLE.format("processor-unit"),
-     {"iam:PassedToService": "ecs-tasks.amazonaws.com"}),
-    ("iam:PassRole", ROLE.format("processor-execution"),
-     {"iam:PassedToService": "ecs-tasks.amazonaws.com"}),
+    (
+        "iam:PassRole",
+        ROLE.format("processor-unit"),
+        {"iam:PassedToService": "ecs-tasks.amazonaws.com"},
+    ),
+    (
+        "iam:PassRole",
+        ROLE.format("processor-execution"),
+        {"iam:PassedToService": "ecs-tasks.amazonaws.com"},
+    ),
     ("states:UpdateStateMachine", MACHINE, {}),
-    ("iam:PassRole", ROLE.format("step-functions"),
-     {"iam:PassedToService": "states.amazonaws.com"}),
+    (
+        "iam:PassRole",
+        ROLE.format("step-functions"),
+        {"iam:PassedToService": "states.amazonaws.com"},
+    ),
 ]
 DENIED = [
     ("s3:GetObject", f"{STATE_BUCKET}/cnesdata/deployer/opentofu.tfstate", {}),
@@ -125,8 +162,11 @@ DENIED = [
     ("states:UpdateStateMachine", f"{MACHINE}-other", {}),
     ("states:CreateStateMachine", MACHINE, {}),
     ("scheduler:CreateSchedule", "*", {}),
-    ("iam:PassRole", ROLE.format("processor-unit"),
-     {"iam:PassedToService": "lambda.amazonaws.com"}),
+    (
+        "iam:PassRole",
+        ROLE.format("processor-unit"),
+        {"iam:PassedToService": "lambda.amazonaws.com"},
+    ),
     ("iam:PassRole", ROLE.format("api"), {"iam:PassedToService": "ecs-tasks.amazonaws.com"}),
     ("iam:CreateRole", ROLE.format("new-worker"), {}),
     ("iam:CreateRole", ROLE.format("new-worker"), BOUNDED),
@@ -153,14 +193,26 @@ DENIED = [
     ("kms:Decrypt", "*", {}),
     ("lambda:GetFunction", LAMBDA.format("limnopulse-worker"), {}),
     ("lambda:GetFunction", f"arn:aws:lambda:us-east-1:{ACCOUNT}:function:cnesdata-prod-x", {}),
-    ("cognito-idp:DescribeUserPoolClient",
-     f"arn:aws:cognito-idp:us-east-2:{ACCOUNT}:userpool/us-east-2_Other0000", {}),
-    ("cognito-idp:DescribeUserPool",
-     f"arn:aws:cognito-idp:us-east-2:{ACCOUNT}:userpool/us-east-2_Other0000", {}),
-    ("acm:DescribeCertificate",
-     f"arn:aws:acm:us-east-1:{ACCOUNT}:certificate/99999999-9999-4999-8999-999999999999", {}),
-    ("cloudfront:GetOriginAccessControl",
-     f"arn:aws:cloudfront::{ACCOUNT}:origin-access-control/EOTHER0000000", {}),
+    (
+        "cognito-idp:DescribeUserPoolClient",
+        f"arn:aws:cognito-idp:us-east-2:{ACCOUNT}:userpool/us-east-2_Other0000",
+        {},
+    ),
+    (
+        "cognito-idp:DescribeUserPool",
+        f"arn:aws:cognito-idp:us-east-2:{ACCOUNT}:userpool/us-east-2_Other0000",
+        {},
+    ),
+    (
+        "acm:DescribeCertificate",
+        f"arn:aws:acm:us-east-1:{ACCOUNT}:certificate/99999999-9999-4999-8999-999999999999",
+        {},
+    ),
+    (
+        "cloudfront:GetOriginAccessControl",
+        f"arn:aws:cloudfront::{ACCOUNT}:origin-access-control/EOTHER0000000",
+        {},
+    ),
     ("dynamodb:DescribeTable", f"arn:aws:dynamodb:us-east-2:{ACCOUNT}:table/limnopulse", {}),
     ("dynamodb:DescribeTable", "arn:aws:dynamodb:us-east-2:999999999999:table/cnesdata-prod-x", {}),
     ("s3:GetBucketPolicy", EVIDENCE, {}),
@@ -169,15 +221,21 @@ DENIED = [
     ("iam:GetRolePolicy", f"{IAM}:role/limnopulse-worker", {}),
     ("sns:GetTopicAttributes", f"arn:aws:sns:us-east-2:{ACCOUNT}:limnopulse", {}),
 ]
-PROMOTE_MODULES = [*sorted((REPO_ROOT / "deploy/dashboard").glob("*.py")),
-                   REPO_ROOT / "deploy/smoke.py"]
+PROMOTE_MODULES = [
+    *sorted((REPO_ROOT / "deploy/dashboard").glob("*.py")),
+    REPO_ROOT / "deploy/smoke.py",
+]
 PROMOTE_CALLS = boto3_calls(REPO_ROOT, PROMOTE_MODULES)
 CALL_RESOURCES = {
     "bucket": (("bucket", STATIC),),
     "object": (("index.html", f"{STATIC}/index.html"), ("asset", f"{STATIC}/assets/app.js")),
     "distribution": (("distribution", DISTRIBUTION),),
-    "task_definition": (("task_definition",
-                         f"arn:aws:ecs:us-east-2:{ACCOUNT}:task-definition/cnesdata-prod-unit:1"),),
+    "task_definition": (
+        (
+            "task_definition",
+            f"arn:aws:ecs:us-east-2:{ACCOUNT}:task-definition/cnesdata-prod-unit:1",
+        ),
+    ),
 }
 CALL_ACTIONS = {
     "s3.list_object_versions": (("s3:ListBucketVersions", "bucket"),),
@@ -188,8 +246,11 @@ CALL_ACTIONS = {
     "s3.head_object": (("s3:GetObject", "object"), ("s3:ListBucket", "bucket")),
     "s3.get_object": (("s3:GetObject", "object"),),
     "s3.put_object": (("s3:PutObject", "object"),),
-    "s3.copy_object@version": (("s3:GetObject", "object"), ("s3:GetObjectVersion", "object"),
-                               ("s3:PutObject", "object")),
+    "s3.copy_object@version": (
+        ("s3:GetObject", "object"),
+        ("s3:GetObjectVersion", "object"),
+        ("s3:PutObject", "object"),
+    ),
     "cloudfront.create_invalidation": (("cloudfront:CreateInvalidation", "distribution"),),
     "ecs.describe_task_definition": (("ecs:DescribeTaskDefinition", "task_definition"),),
 }
@@ -219,7 +280,8 @@ def _resource(plan: Node, address: str) -> Node:
 def _statements(plan: Node, kind: str = "aws_iam_policy") -> dict[str, list[Node]]:
     return {
         item["values"]["name"]: json.loads(item["values"]["policy"])["Statement"]
-        for item in _resources(plan) if item["type"] == kind
+        for item in _resources(plan)
+        if item["type"] == kind
     }
 
 
@@ -229,8 +291,10 @@ def _listed(value: str | list[str]) -> list[str]:
 
 def _promotion_statements(plan: Node) -> list[Node]:
     return [
-        statement for name, statements in _statements(plan).items()
-        if name.startswith(f"{ROLE_NAME}-") for statement in statements
+        statement
+        for name, statements in _statements(plan).items()
+        if name.startswith(f"{ROLE_NAME}-")
+        for statement in statements
     ]
 
 
@@ -243,7 +307,8 @@ def test_nome_da_role_nao_colide_com_role_do_env_prod(production_plan: NativePla
     plan = production_plan.plans[PRODUCTION_RUN]
 
     names = {
-        item["values"]["name"] for item in _tree(plan["planned_values"]["root_module"])
+        item["values"]["name"]
+        for item in _tree(plan["planned_values"]["root_module"])
         if item["type"] == "aws_iam_role"
     }
 
@@ -255,12 +320,14 @@ def test_trust_aceita_so_o_cn_do_jenkins_no_trust_anchor_adotado(deployer_plan: 
     role = _resource(deployer_plan, "aws_iam_role.promotion")
     (statement,) = json.loads(role["assume_role_policy"])["Statement"]
     configured = next(
-        item for item in deployer_plan["configuration"]["root_module"]["resources"]
+        item
+        for item in deployer_plan["configuration"]["root_module"]["resources"]
         if item["address"] == "aws_iam_role.promotion"
     )
 
-    assert "aws_rolesanywhere_trust_anchor.ca.arn" in (
-        configured["expressions"]["assume_role_policy"]["references"]
+    assert (
+        "aws_rolesanywhere_trust_anchor.ca.arn"
+        in (configured["expressions"]["assume_role_policy"]["references"])
     )
 
     assert role["name"] == ROLE_NAME
@@ -269,7 +336,8 @@ def test_trust_aceita_so_o_cn_do_jenkins_no_trust_anchor_adotado(deployer_plan: 
     assert statement["Condition"] == {
         "ArnEquals": {"aws:SourceArn": TRUST_ANCHOR},
         "StringEquals": {
-            "aws:SourceAccount": ACCOUNT, "aws:PrincipalTag/x509Subject/CN": "cnesdata-jenkins",
+            "aws:SourceAccount": ACCOUNT,
+            "aws:PrincipalTag/x509Subject/CN": "cnesdata-jenkins",
         },
     }
 
@@ -285,24 +353,34 @@ def test_profile_dedicado_aponta_so_para_a_role(deployer_plan: Node) -> None:
 
 def test_root_gerencia_a_promocao_e_a_identidade_adotada_da_api(deployer_plan: Node) -> None:
     addresses = {
-        item["address"] for item in _resources(deployer_plan)
+        item["address"]
+        for item in _resources(deployer_plan)
         if item["type"] not in {"aws_iam_policy", "aws_iam_role_policy_attachment"}
     }
 
     assert addresses == {
-        "aws_iam_role.promotion", "aws_rolesanywhere_profile.promotion",
-        "aws_rolesanywhere_trust_anchor.ca", "aws_iam_role.api", "aws_rolesanywhere_profile.api",
+        "aws_iam_role.promotion",
+        "aws_rolesanywhere_profile.promotion",
+        "aws_rolesanywhere_trust_anchor.ca",
+        "aws_iam_role.api",
+        "aws_rolesanywhere_profile.api",
     }
 
 
 def test_state_proprio_no_mesmo_bucket_com_chave_distinta() -> None:
-    roots = {name: (REPO_ROOT / f"infra/opentofu/env/{name}/versions.tf").read_text("utf-8")
-             for name in ("prod", "deployer")}
-    keys = {name: re.findall(r'^\s+key\s+=\s+"([^"]+)"', text, re.MULTILINE)
-            for name, text in roots.items()}
+    roots = {
+        name: (REPO_ROOT / f"infra/opentofu/env/{name}/versions.tf").read_text("utf-8")
+        for name in ("prod", "deployer")
+    }
+    keys = {
+        name: re.findall(r'^\s+key\s+=\s+"([^"]+)"', text, re.MULTILINE)
+        for name, text in roots.items()
+    }
 
-    assert keys == {"prod": ["cnesdata/prod/opentofu.tfstate"],
-                    "deployer": ["cnesdata/deployer/opentofu.tfstate"]}
+    assert keys == {
+        "prod": ["cnesdata/prod/opentofu.tfstate"],
+        "deployer": ["cnesdata/deployer/opentofu.tfstate"],
+    }
     assert all("use_lockfile = true" in text and "bucket" not in text for text in roots.values())
 
 
@@ -334,24 +412,33 @@ def test_role_recusa_o_que_escala_ou_sai_do_escopo(
 def test_policies_cabem_no_limite_de_policy_gerenciada(deployer_plan: Node) -> None:
     sizes = {
         item["values"]["name"]: len("".join(item["values"]["policy"].split()))
-        for item in _resources(deployer_plan) if item["type"] == "aws_iam_policy"
+        for item in _resources(deployer_plan)
+        if item["type"] == "aws_iam_policy"
     }
 
     assert len(sizes) == 4
     assert {name: size for name, size in sizes.items() if size > 6144} == {}
 
 
-@pytest.mark.parametrize(("action", "resource"), [
-    ("iam:CreateRole", ROLE.format("x")), ("iam:PutRolePolicy", ROLE.format("step-functions")),
-    ("iam:DeleteRolePolicy", ROLE.format("processor-audit")),
-    ("iam:PutRolePermissionsBoundary", ROLE.format("api")),
-    ("iam:AttachRolePolicy", ROLE.format("x")), ("iam:UpdateAssumeRolePolicy", ROLE.format("x")),
-    ("iam:TagRole", ROLE.format("x")), ("iam:CreatePolicyVersion", f"{IAM}:policy/x"),
-    ("iam:CreateUser", f"{IAM}:user/x"), ("iam:AddRoleToInstanceProfile", f"{IAM}:x"),
-    ("iam:DisableOrganizationsRootSessions", "*"),
-    ("iam:DisableOutboundWebIdentityFederation", "*"),
-    ("rolesanywhere:UpdateProfile", "*"), ("sts:AssumeRole", ROLE.format("api")),
-])
+@pytest.mark.parametrize(
+    ("action", "resource"),
+    [
+        ("iam:CreateRole", ROLE.format("x")),
+        ("iam:PutRolePolicy", ROLE.format("step-functions")),
+        ("iam:DeleteRolePolicy", ROLE.format("processor-audit")),
+        ("iam:PutRolePermissionsBoundary", ROLE.format("api")),
+        ("iam:AttachRolePolicy", ROLE.format("x")),
+        ("iam:UpdateAssumeRolePolicy", ROLE.format("x")),
+        ("iam:TagRole", ROLE.format("x")),
+        ("iam:CreatePolicyVersion", f"{IAM}:policy/x"),
+        ("iam:CreateUser", f"{IAM}:user/x"),
+        ("iam:AddRoleToInstanceProfile", f"{IAM}:x"),
+        ("iam:DisableOrganizationsRootSessions", "*"),
+        ("iam:DisableOutboundWebIdentityFederation", "*"),
+        ("rolesanywhere:UpdateProfile", "*"),
+        ("sts:AssumeRole", ROLE.format("api")),
+    ],
+)
 def test_guard_nega_escrita_iam_mesmo_diante_de_allow_amplo(
     deployer_plan: Node, action: str, resource: str
 ) -> None:

@@ -156,7 +156,9 @@ class ApiStack:
 
 def edge_headers(agent_id: str, fingerprint: str = FINGERPRINT, tenant: TenantId = TENANT) -> dict:
     return {
-        "X-Test-Tenant": tenant, "X-Test-Agent": agent_id, "X-Test-Fingerprint": fingerprint,
+        "X-Test-Tenant": tenant,
+        "X-Test-Agent": agent_id,
+        "X-Test-Fingerprint": fingerprint,
     }
 
 
@@ -190,7 +192,9 @@ def default_snapshot(**limits: int | None) -> EntitlementSnapshot:
 
 @contextmanager
 def open_api_stack(
-    case: Case, tmp_path: Path, snapshot: EntitlementSnapshot | None = None,
+    case: Case,
+    tmp_path: Path,
+    snapshot: EntitlementSnapshot | None = None,
 ) -> Iterator[ApiStack]:
     clock = MutableClock(NOW)
     with ExitStack() as exits:
@@ -227,7 +231,8 @@ class _NoCandidates:
 def _identity(request: Request) -> EdgeIdentity:
     headers = request.headers
     return EdgeIdentity(
-        tenant_id=TenantId(headers["X-Test-Tenant"]), agent_id=headers["X-Test-Agent"],
+        tenant_id=TenantId(headers["X-Test-Tenant"]),
+        agent_id=headers["X-Test-Agent"],
         certificate_fingerprint=headers["X-Test-Fingerprint"],
     )
 
@@ -257,7 +262,10 @@ def _billing_overrides(stack: ApiStack) -> dict[Callable[..., Any], Callable[...
 def _serving_delivery(stack: ApiStack) -> serving.ServingDelivery:
     access = entitled_serving_access(stack.plane, stack.store, stack.gates)
     signed = S3SignedServingAccess(
-        access, stack.store, stack.signer, SignedServingSettings("bucket", 300),
+        access,
+        stack.store,
+        stack.signer,
+        SignedServingSettings("bucket", 300),
     )
     return serving.signed_serving_delivery(signed, stack.clock.now)
 
@@ -271,7 +279,8 @@ def with_enforcement(stack: ApiStack, enforcement: BillingEnforcementMode) -> Ap
 
 
 def build_client(
-    stack: ApiStack, enforcement: BillingEnforcementMode | None = None,
+    stack: ApiStack,
+    enforcement: BillingEnforcementMode | None = None,
 ) -> TestClient:
     if enforcement is not None:
         stack = with_enforcement(stack, enforcement)
@@ -331,14 +340,30 @@ def _put_object(store: InMemoryObjectStore, key: str, body: bytes) -> None:
 
 def _run_manifest(dataset: str, run_id: str) -> RunManifest:
     output = OutputManifest(
-        manifest_version=1, manifest_id="serving-overview", tenant_id=TENANT, layer="serving",
-        source_type=None, competencia=COMPETENCIA, run_id=run_id, unit_id="unit-1", attempt=1,
-        schema_version="cnes-serving-v1", object_key=f"serving/{TENANT}/{run_id}/overview.json",
-        object_sha256=sha256(DOCUMENT).hexdigest(), row_count=1, created_at=NOW,
+        manifest_version=1,
+        manifest_id="serving-overview",
+        tenant_id=TENANT,
+        layer="serving",
+        source_type=None,
+        competencia=COMPETENCIA,
+        run_id=run_id,
+        unit_id="unit-1",
+        attempt=1,
+        schema_version="cnes-serving-v1",
+        object_key=f"serving/{TENANT}/{run_id}/overview.json",
+        object_sha256=sha256(DOCUMENT).hexdigest(),
+        row_count=1,
+        created_at=NOW,
     )
     return RunManifest(
-        manifest_version=1, tenant_id=TENANT, dataset_name=dataset, run_id=run_id,
-        competencia=COMPETENCIA, outputs=(output,), missing_sources=(), published_at=NOW,
+        manifest_version=1,
+        tenant_id=TENANT,
+        dataset_name=dataset,
+        run_id=run_id,
+        competencia=COMPETENCIA,
+        outputs=(output,),
+        missing_sources=(),
+        published_at=NOW,
     )
 
 
@@ -349,16 +374,25 @@ def seed_dataset(stack: ApiStack, dataset: str, created_at: datetime) -> None:
     _put_object(stack.store, manifest.outputs[0].object_key, DOCUMENT)
     _put_object(stack.store, manifest_key, manifest.model_dump_json().encode())
     version = DatasetVersion(
-        tenant_id=TENANT, dataset_name=dataset, version_id=run_id, run_id=run_id,
-        run_manifest_key=manifest_key, created_at=created_at,
+        tenant_id=TENANT,
+        dataset_name=dataset,
+        version_id=run_id,
+        run_id=run_id,
+        run_manifest_key=manifest_key,
+        created_at=created_at,
     )
     pointer = DatasetPointer(
-        tenant_id=TENANT, dataset_name=dataset, pointer_name="current", version_id=run_id,
+        tenant_id=TENANT,
+        dataset_name=dataset,
+        pointer_name="current",
+        version_id=run_id,
         updated_at=created_at,
     )
     keys = version_key(TENANT, dataset, run_id), pointer_key(TENANT, dataset, "current")
-    for model, entity, key in ((version, "DATASETVERSION", keys[0]),
-                               (pointer, "DATASETPOINTER", keys[1])):
+    for model, entity, key in (
+        (version, "DATASETVERSION", keys[0]),
+        (pointer, "DATASETPOINTER", keys[1]),
+    ):
         stack.client.put_item(TableName=TABLE_NAME, Item=encode_model(model, entity, key))
 
 

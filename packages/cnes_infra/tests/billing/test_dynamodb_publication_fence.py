@@ -58,8 +58,11 @@ def plane_of(env: RevEnv, settings: BillingSettings) -> DynamoDBControlPlane:
 def publishing(env: RevEnv) -> None:
     env.plane.transition_run(
         TransitionRun(
-            tenant_id=TENANT, run_id="run-01", expected_state=RunState.PROCESSING,
-            new_state=RunState.PUBLISHING, missing_sources=(),
+            tenant_id=TENANT,
+            run_id="run-01",
+            expected_state=RunState.PROCESSING,
+            new_state=RunState.PUBLISHING,
+            missing_sources=(),
         ),
         event_of("run.publishing"),
     )
@@ -67,8 +70,10 @@ def publishing(env: RevEnv) -> None:
 
 def guard(**changes: Any) -> PublicationGuard:
     base = PublicationGuard(
-        billing_account_id=ACCOUNT, expected_entitlement_version=1,
-        expected_run_fencing_token=0, checked_at=NOW,
+        billing_account_id=ACCOUNT,
+        expected_entitlement_version=1,
+        expected_run_fencing_token=0,
+        checked_at=NOW,
     )
     return replace(base, **changes)
 
@@ -76,14 +81,22 @@ def guard(**changes: Any) -> PublicationGuard:
 def publish_command(binding_context: object | None = None, token: int = 0) -> PublishDataset:
     return PublishDataset(
         version=DatasetVersion(
-            tenant_id=TENANT, dataset_name=DATASET, version_id="run-01", run_id="run-01",
+            tenant_id=TENANT,
+            dataset_name=DATASET,
+            version_id="run-01",
+            run_id="run-01",
             run_manifest_key=f"reconciliation/{TENANT}/2026-08/run-01/run-manifest.json",
             created_at=NOW,
         ),
-        pointer_name="current", expected_version_id=None, final_state=RunState.PUBLISHED,
+        pointer_name="current",
+        expected_version_id=None,
+        final_state=RunState.PUBLISHED,
         missing_sources=(),
         publication_permit=PublicationPermit(
-            tenant_id=TENANT, run_id="run-01", policy_version=1, fencing_token=token,
+            tenant_id=TENANT,
+            run_id="run-01",
+            policy_version=1,
+            fencing_token=token,
             binding_context=binding_context,
         ),
         event=event_of("dataset.published", aggregate_id="run-01"),
@@ -189,8 +202,12 @@ def once(env: RevEnv, action: Any) -> None:
 def test_snapshot_alterado_entre_leitura_e_transacao_nega_a_publicacao(env: RevEnv) -> None:
     plane = plane_of(env, STRIPE)
     publishing(env)
-    once(env, lambda: put_snapshot(env, subscription_status=SubscriptionStatus.ADMIN_REVOKED,
-                                   entitlement_version=2))
+    once(
+        env,
+        lambda: put_snapshot(
+            env, subscription_status=SubscriptionStatus.ADMIN_REVOKED, entitlement_version=2
+        ),
+    )
 
     with pytest.raises(PublishDenied, match="reason=admin_revoked"):
         plane.publish_dataset(publish_command(guard()))
@@ -211,7 +228,9 @@ def test_snapshot_alterado_entre_leitura_e_transacao_nega_a_publicacao(env: RevE
     ],
 )
 def test_acesso_perdido_no_instante_da_publicacao_nega(
-    env: RevEnv, changes: dict[str, Any], reason: str,
+    env: RevEnv,
+    changes: dict[str, Any],
+    reason: str,
 ) -> None:
     plane = plane_of(env, STRIPE)
     publishing(env)
@@ -249,7 +268,8 @@ def test_companion_alterado_sem_violar_fence_repete_o_conflito_original(env: Rev
 
 
 def test_conflito_original_nao_e_mascarado_pela_leitura_da_reserva(
-    env: RevEnv, monkeypatch: pytest.MonkeyPatch,
+    env: RevEnv,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plane = plane_of(env, STRIPE)
     publishing(env)

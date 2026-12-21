@@ -97,7 +97,8 @@ def _invoke(mode: str, changes: dict[str, str | None]) -> int:
 
 @pytest.mark.parametrize("mode", ["run-unit", "recover-once"])
 def test_configuracao_minima_sem_api_ou_audit_alcanca_session(
-    external_trace: list[str], mode: str,
+    external_trace: list[str],
+    mode: str,
 ) -> None:
     result = _invoke(mode, {})
 
@@ -116,7 +117,8 @@ def test_configuracao_minima_sem_api_ou_audit_alcanca_session(
     ],
 )
 def test_recover_aceita_batch_100_e_lease_3600_explicitos(
-    external_trace: list[str], changes: dict[str, str | None],
+    external_trace: list[str],
+    changes: dict[str, str | None],
 ) -> None:
     result = _invoke("recover-once", changes)
 
@@ -125,24 +127,29 @@ def test_recover_aceita_batch_100_e_lease_3600_explicitos(
 
 @pytest.mark.parametrize("mode", ["run-unit", "recover-once"])
 def test_api_e_audit_malformados_sao_irrelevantes_ao_worker(
-    external_trace: list[str], mode: str,
+    external_trace: list[str],
+    mode: str,
 ) -> None:
-    result = _invoke(mode, {
-        "AUTH_MODE": "invalid",
-        "OIDC_ISSUER": "invalid",
-        "OIDC_AUDIENCE": "",
-        "OIDC_DOMAIN": "invalid",
-        "AWS_AUDIT_BUCKET": "",
-        "AWS_AUDIT_RETENTION_DAYS": "invalid",
-        "AWS_SERVING_URL_TTL_SECONDS": "invalid",
-    })
+    result = _invoke(
+        mode,
+        {
+            "AUTH_MODE": "invalid",
+            "OIDC_ISSUER": "invalid",
+            "OIDC_AUDIENCE": "",
+            "OIDC_DOMAIN": "invalid",
+            "AWS_AUDIT_BUCKET": "",
+            "AWS_AUDIT_RETENTION_DAYS": "invalid",
+            "AWS_SERVING_URL_TTL_SECONDS": "invalid",
+        },
+    )
 
     assert (result, external_trace) == (1, ["Session"])
 
 
 @pytest.mark.parametrize("batch", ["99", "", "invalid"])
 def test_unidade_nao_consume_knob_de_batch_da_recuperacao(
-    external_trace: list[str], batch: str,
+    external_trace: list[str],
+    batch: str,
 ) -> None:
     result = _invoke("run-unit", {"AWS_PROCESSOR_RECOVERY_BATCH_SIZE": batch})
 
@@ -163,7 +170,9 @@ def test_unidade_nao_consume_knob_de_batch_da_recuperacao(
     ],
 )
 def test_recover_rejeita_batch_ou_lease_divergente_antes_de_session(
-    external_trace: list[str], name: str, value: str,
+    external_trace: list[str],
+    name: str,
+    value: str,
 ) -> None:
     result = _invoke("recover-once", {name: value})
 
@@ -172,7 +181,8 @@ def test_recover_rejeita_batch_ou_lease_divergente_antes_de_session(
 
 @pytest.mark.parametrize("lease", ["300", "", "invalid"])
 def test_unidade_de_producao_exige_configuracao_de_lease_3600(
-    external_trace: list[str], lease: str,
+    external_trace: list[str],
+    lease: str,
 ) -> None:
     result = _invoke("run-unit", {"AWS_PROCESSOR_LEASE_SECONDS": lease})
 
@@ -194,7 +204,9 @@ def test_unidade_de_producao_exige_configuracao_de_lease_3600(
             id="unit-arn-servico-ecs",
         ),
         pytest.param(
-            "recover-once", {"AWS_PROCESSOR_CONTAINER_NAME": None}, id="recover-container-ausente",
+            "recover-once",
+            {"AWS_PROCESSOR_CONTAINER_NAME": None},
+            id="recover-container-ausente",
         ),
         pytest.param("run-unit", {"AWS_PROCESSOR_CONTAINER_NAME": " "}, id="unit-container-branco"),
         pytest.param("run-unit", {"AWS_REGION": None}, id="unit-regiao-ausente"),
@@ -202,7 +214,9 @@ def test_unidade_de_producao_exige_configuracao_de_lease_3600(
     ],
 )
 def test_recurso_obrigatorio_ausente_ou_branco_falha_antes_de_session(
-    external_trace: list[str], mode: str, changes: dict[str, str | None],
+    external_trace: list[str],
+    mode: str,
+    changes: dict[str, str | None],
 ) -> None:
     result = _invoke(mode, changes)
 
@@ -217,13 +231,16 @@ def test_recurso_obrigatorio_ausente_ou_branco_falha_antes_de_session(
         pytest.param("recover-once", {"AWS_REGION": "us-east-1"}, id="recover-regiao-proibida"),
         pytest.param("run-unit", {"AWS_PROCESSOR_MAX_CONCURRENCY": "2"}, id="unit-concorrencia-2"),
         pytest.param(
-            "recover-once", {"AWS_PROCESSOR_MAX_CONCURRENCY": "0"}, id="recover-concorrencia-zero",
+            "recover-once",
+            {"AWS_PROCESSOR_MAX_CONCURRENCY": "0"},
+            id="recover-concorrencia-zero",
         ),
         pytest.param("run-unit", {"AWS_ENVIRONMENT": None}, id="unit-ambiente-ausente"),
         pytest.param("recover-once", {"AWS_ENVIRONMENT": "Prod"}, id="recover-ambiente-invalido"),
         pytest.param("run-unit", {"AWS_PUBLIC_SUBNET_IDS": None}, id="unit-subnet-ausente"),
         pytest.param(
-            "recover-once", {"AWS_PUBLIC_SUBNET_IDS": "subnet-invalid"},
+            "recover-once",
+            {"AWS_PUBLIC_SUBNET_IDS": "subnet-invalid"},
             id="recover-subnet-invalida",
         ),
         pytest.param(
@@ -236,7 +253,9 @@ def test_recurso_obrigatorio_ausente_ou_branco_falha_antes_de_session(
     ],
 )
 def test_politica_de_producao_invalida_falha_antes_de_session(
-    external_trace: list[str], mode: str, changes: dict[str, str | None],
+    external_trace: list[str],
+    mode: str,
+    changes: dict[str, str | None],
 ) -> None:
     result = _invoke(mode, changes)
 
@@ -304,7 +323,9 @@ def test_politica_de_producao_invalida_falha_antes_de_session(
     ],
 )
 def test_aws_generico_sem_config_api_ou_audit_alcanca_session(
-    external_trace: list[str], values: dict[str, str], args: list[str],
+    external_trace: list[str],
+    values: dict[str, str],
+    args: list[str],
 ) -> None:
     from data_processor.main import main
 

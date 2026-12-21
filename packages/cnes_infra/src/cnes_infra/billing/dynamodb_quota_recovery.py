@@ -134,9 +134,7 @@ class ReservationRecovery:
         released = sum(self._recover(key, request.now) for key in keys)
         return ReservationRecoveryResult(len(keys), released, cursor)
 
-    def _due_candidates(
-        self, request: ReservationRecoveryRequest
-    ) -> tuple[list[Key], str | None]:
+    def _due_candidates(self, request: ReservationRecoveryRequest) -> tuple[list[Key], str | None]:
         query: dict[str, Any] = {
             "TableName": self._table,
             "IndexName": QUOTA_RESERVATION_DUE_INDEX,

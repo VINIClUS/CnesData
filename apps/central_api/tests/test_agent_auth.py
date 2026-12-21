@@ -1,4 +1,5 @@
 """Testes da identidade mTLS do Edge Agent (agent_auth)."""
+
 from __future__ import annotations
 
 import base64
@@ -35,7 +36,8 @@ def _root_ca() -> tuple[bytes, bytes]:
     now = dt.datetime.now(dt.UTC)
     cert = (
         x509.CertificateBuilder()
-        .subject_name(name).issuer_name(name)
+        .subject_name(name)
+        .issuer_name(name)
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(now - dt.timedelta(minutes=1))
@@ -83,10 +85,12 @@ def _legacy_leaf(root: tuple[bytes, bytes]) -> x509.Certificate:
         .not_valid_before(now - dt.timedelta(minutes=1))
         .not_valid_after(now + dt.timedelta(days=1))
         .add_extension(
-            x509.UnrecognizedExtension(_LEGACY_TENANT_OID, b"354130"), critical=False,
+            x509.UnrecognizedExtension(_LEGACY_TENANT_OID, b"354130"),
+            critical=False,
         )
         .add_extension(
-            x509.UnrecognizedExtension(_LEGACY_AGENT_OID, b"agent-1"), critical=False,
+            x509.UnrecognizedExtension(_LEGACY_AGENT_OID, b"agent-1"),
+            critical=False,
         )
         .sign(ca_key, hashes.SHA256())
     )
@@ -133,7 +137,9 @@ def test_retorna_identidade_do_cert_valido_e_fixa_tenant():
     ca = _authority()
     identity = require_agent_cert(_request(ca, _leaf(ca)))
     assert identity == AgentCertIdentity(
-        tenant_id=TenantId("354130"), agent_id="agent-1", machine_id="a1b2c3d4",
+        tenant_id=TenantId("354130"),
+        agent_id="agent-1",
+        machine_id="a1b2c3d4",
     )
     assert get_tenant_id() == "354130"
 
@@ -173,7 +179,9 @@ def test_rejeita_cert_com_serial_revogado_ou_desconhecido():
     _assert_oauth(req, "cert_revoked")
     key, fingerprint, now = req.app.state.certificates.is_active.call_args.args
     assert key == CertificateKey(
-        tenant_id=TenantId("354130"), agent_id="agent-1", serial=format(leaf.serial_number, "x"),
+        tenant_id=TenantId("354130"),
+        agent_id="agent-1",
+        serial=format(leaf.serial_number, "x"),
     )
     assert fingerprint == leaf.fingerprint(hashes.SHA256()).hex()
     assert now.tzinfo is dt.UTC

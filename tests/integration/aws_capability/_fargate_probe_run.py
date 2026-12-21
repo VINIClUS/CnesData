@@ -120,9 +120,7 @@ def _execute(
     return observed
 
 
-def _publish(
-    runner: Runner, roots: Roots, images: ImagePort, local: str
-) -> tuple[str, str]:
+def _publish(runner: Runner, roots: Roots, images: ImagePort, local: str) -> tuple[str, str]:
     repository = {"repositoryNames": [roots.name]}
     rows = rows_of(runner.data("ecr", "describe-repositories", repository), "repositories")
     if len(rows) != 1:

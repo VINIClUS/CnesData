@@ -1,4 +1,5 @@
 """Public (unauthenticated) lead capture — mounted at /api/v1/public."""
+
 import logging
 from typing import Any, Literal
 

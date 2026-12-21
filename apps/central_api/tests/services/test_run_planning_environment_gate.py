@@ -1,4 +1,5 @@
 """Gate de ambiente no RunPlanningService: admissão, adiamento e liquidação terminal."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
@@ -140,11 +141,16 @@ def _admission(gate: DynamoDBControlPlane, executor: _StepFunctions) -> Environm
 
 @pytest.fixture
 def service(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, store: _FakeObjectStore,
-    clock: _MutableClock, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    store: _FakeObjectStore,
+    clock: _MutableClock,
+    gate: DynamoDBControlPlane,
 ) -> RunPlanningService:
     dependencies = RunPlanningDependencies(
-        control_plane=adapter, object_store=store, executor=executor,
+        control_plane=adapter,
+        object_store=store,
+        executor=executor,
         source_catalog=build_source_catalog(),
     )
     callbacks = ExecutionCallbacks(allow_execution, noop_execution_started)
@@ -154,12 +160,17 @@ def service(
 
 
 def _variant(
-    service: RunPlanningService, started: ExecutionStarted, dispatch_enabled: bool,
+    service: RunPlanningService,
+    started: ExecutionStarted,
+    dispatch_enabled: bool,
 ) -> RunPlanningService:
     callbacks = ExecutionCallbacks(allow_execution, started)
     execution = replace(service._execution, callbacks=callbacks)
     return RunPlanningService(
-        service._dependencies, execution, service._clock, dispatch_enabled=dispatch_enabled,
+        service._dependencies,
+        execution,
+        service._clock,
+        dispatch_enabled=dispatch_enabled,
     )
 
 
@@ -185,7 +196,9 @@ def _holder(dispatch: RunDispatch) -> PermitHolder:
 
 
 def _hold(
-    gate: DynamoDBControlPlane, clock: _MutableClock, execution_ref: str | None = None,
+    gate: DynamoDBControlPlane,
+    clock: _MutableClock,
+    execution_ref: str | None = None,
 ) -> UnitPermit:
     command = AcquireUnitPermit(_ENVIRONMENT, _ORPHAN, clock.now(), _LEASE_SECONDS)
     permit = cast("UnitPermit", gate.acquire_unit_permit(command).permit)
@@ -202,14 +215,22 @@ def _next_acquire(gate: DynamoDBControlPlane, clock: _MutableClock) -> Acquisiti
 
 def _claim(dispatch: RunDispatch, clock: _MutableClock) -> ClaimRunUnit:
     return ClaimRunUnit(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id=dispatch.unit_ids[0],
-        dispatch_id=dispatch.dispatch_id, owner="worker-a", now=clock.now(), lease_seconds=300,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id=dispatch.unit_ids[0],
+        dispatch_id=dispatch.dispatch_id,
+        owner="worker-a",
+        now=clock.now(),
+        lease_seconds=300,
     )
 
 
 def test_fence_fechado_nao_chama_step_functions(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
 ) -> None:
     _planned(adapter, store)
     assert gate.close_promotion_fence(ClosePromotionFence(_ENVIRONMENT, "release-1", _NOW))
@@ -217,7 +238,9 @@ def test_fence_fechado_nao_chama_step_functions(
     result = service.launch(_TENANT, _RUN_ID)
 
     assert result == RunLaunchResult(
-        run=result.run, plan=result.plan, execution_ref=None,
+        run=result.run,
+        plan=result.plan,
+        execution_ref=None,
         deferred=DeferralReason.FENCE_CLOSED,
     )
     assert result.run.state is RunState.PROCESSING
@@ -227,8 +250,12 @@ def test_fence_fechado_nao_chama_step_functions(
 
 
 def test_erro_ambiguo_mantem_permit_apos_grace_sem_prova_de_cancelamento(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
     executor.start_error = ReadTimeoutError(endpoint_url=_ENDPOINT)
@@ -251,9 +278,14 @@ def test_erro_ambiguo_mantem_permit_apos_grace_sem_prova_de_cancelamento(
     ids=["ausencia-provada", "execucao-terminal"],
 )
 def test_permit_orfao_e_reconciliado_no_acquire(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
-    statuses: dict[str, ExecutionStatus], elapsed: timedelta,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
+    statuses: dict[str, ExecutionStatus],
+    elapsed: timedelta,
 ) -> None:
     _planned(adapter, store)
     _hold(gate, clock)
@@ -269,8 +301,12 @@ def test_permit_orfao_e_reconciliado_no_acquire(
 
 
 def test_permit_vivo_com_bind_rejeita_segundo_acquire(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
     token = _hold(gate, clock, _ORPHAN_REF).token
@@ -287,8 +323,12 @@ def test_permit_vivo_com_bind_rejeita_segundo_acquire(
 
 
 def test_recover_devolve_adiamento_e_nao_excecao(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
 ) -> None:
     adapter.put_run(_run(state=RunState.WAITING_INPUTS))
     _seed_full_chain(adapter, store)
@@ -303,8 +343,12 @@ def test_recover_devolve_adiamento_e_nao_excecao(
 
 
 def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
     first = service.launch(_TENANT, _RUN_ID)
@@ -324,8 +368,11 @@ def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(
 
 
 def test_billing_negado_nao_adquire_o_permit(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
 ) -> None:
     _planned(adapter, store)
 
@@ -334,7 +381,9 @@ def test_billing_negado_nao_adquire_o_permit(
 
     callbacks = ExecutionCallbacks(_deny, noop_execution_started)
     denied = RunPlanningService(
-        service._dependencies, replace(service._execution, callbacks=callbacks), service._clock,
+        service._dependencies,
+        replace(service._execution, callbacks=callbacks),
+        service._clock,
     )
 
     with pytest.raises(EntitlementDenied, match="reason=run_cancel_requested"):
@@ -345,8 +394,12 @@ def test_billing_negado_nao_adquire_o_permit(
 
 
 def test_compensacao_do_bind_libera_o_permit(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
     _fail_first_bind(adapter)
@@ -360,14 +413,21 @@ def test_compensacao_do_bind_libera_o_permit(
 
 
 def test_compensacao_do_callback_started_libera_o_permit_vinculado(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
     bound: list[str | None] = []
 
     def _started(
-        run: Run, request: StartRunExecution, execution_ref: str, permit: ExecutionPermit,
+        run: Run,
+        request: StartRunExecution,
+        execution_ref: str,
+        permit: ExecutionPermit,
     ) -> None:
         bound.append(_held(gate).execution_ref)
         raise RuntimeError("callback=down")
@@ -383,8 +443,12 @@ def test_compensacao_do_callback_started_libera_o_permit_vinculado(
 
 
 def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
     started = service.launch(_TENANT, _RUN_ID)
@@ -402,8 +466,12 @@ def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(
 
 
 def test_cancelamento_mantem_o_permit_da_execucao_ainda_viva(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
     service.launch(_TENANT, _RUN_ID)
@@ -420,8 +488,11 @@ def test_cancelamento_mantem_o_permit_da_execucao_ainda_viva(
 
 
 def test_dispatch_desabilitado_nao_consulta_o_gate(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
 ) -> None:
     _planned(adapter, store)
     assert gate.close_promotion_fence(ClosePromotionFence(_ENVIRONMENT, "release-1", _NOW))
@@ -433,7 +504,9 @@ def test_dispatch_desabilitado_nao_consulta_o_gate(
     canceled = plan_only.launch(_TENANT, _RUN_ID)
 
     assert (launched.run.state, launched.execution_ref, launched.deferred) == (
-        RunState.PROCESSING, None, None,
+        RunState.PROCESSING,
+        None,
+        None,
     )
     assert canceled.run.state is RunState.CANCELED
     assert executor.calls == []

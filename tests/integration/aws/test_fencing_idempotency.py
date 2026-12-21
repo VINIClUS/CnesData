@@ -1,4 +1,5 @@
 """Fencing de unidade/dispatch e idempotência com expiração lógica no runtime AWS composto."""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -32,8 +33,13 @@ _HASH_NEW = "b" * 64
 
 def _begin(now: datetime, request_hash: str, resource_id: str) -> BeginIdempotency:
     return BeginIdempotency(
-        tenant_id=TENANT, scope="run", key="request-1", request_hash=request_hash,
-        resource_id=resource_id, now=now, expires_at=now + timedelta(hours=1),
+        tenant_id=TENANT,
+        scope="run",
+        key="request-1",
+        request_hash=request_hash,
+        resource_id=resource_id,
+        now=now,
+        expires_at=now + timedelta(hours=1),
     )
 
 
@@ -86,9 +92,13 @@ def test_task_ecs_de_dispatch_antigo_nao_reclama_unit(aws_runtime: AwsTestRuntim
     assert (current.wave_id, current.generation) == (first.wave_id, first.generation + 1)
     assert current.dispatch_id != first.dispatch_id
     stale_claim = ClaimRunUnit(
-        tenant_id=first.tenant_id, run_id=first.run_id, unit_id=first.unit_ids[0],
-        dispatch_id=first.dispatch_id, owner=cast("str", first.execution_ref),
-        now=aws_runtime.clock.now(), lease_seconds=LEASE_SECONDS,
+        tenant_id=first.tenant_id,
+        run_id=first.run_id,
+        unit_id=first.unit_ids[0],
+        dispatch_id=first.dispatch_id,
+        owner=cast("str", first.execution_ref),
+        now=aws_runtime.clock.now(),
+        lease_seconds=LEASE_SECONDS,
     )
     assert aws_runtime.processor.control_plane.claim_run_unit(stale_claim) is None
     assert {(unit.state, unit.attempt) for unit in units_of(aws_runtime, run)} == {

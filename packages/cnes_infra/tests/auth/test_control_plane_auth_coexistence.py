@@ -34,8 +34,11 @@ FINGERPRINT = "ab" * 32
 
 def _client() -> Any:
     client = boto3.client(
-        "dynamodb", endpoint_url=ENDPOINT, region_name="us-east-1",
-        aws_access_key_id="test", aws_secret_access_key="test",  # noqa: S106
+        "dynamodb",
+        endpoint_url=ENDPOINT,
+        region_name="us-east-1",
+        aws_access_key_id="test",
+        aws_secret_access_key="test",  # noqa: S106
         config=Config(retries={"max_attempts": 1}, connect_timeout=2, read_timeout=10),
     )
     try:
@@ -56,8 +59,13 @@ def table() -> Any:
 
 def _certificate() -> CertificateRecord:
     return CertificateRecord(
-        tenant_id=TENANT, agent_id=AGENT, serial="1a2b", certificate_fingerprint_sha256=FINGERPRINT,
-        subject_cn="agent-host", issued_at=NOW, expires_at=NOW + timedelta(days=90),
+        tenant_id=TENANT,
+        agent_id=AGENT,
+        serial="1a2b",
+        certificate_fingerprint_sha256=FINGERPRINT,
+        subject_cn="agent-host",
+        issued_at=NOW,
+        expires_at=NOW + timedelta(days=90),
     )
 
 
@@ -79,8 +87,10 @@ def test_particao_do_tenant_guarda_todas_as_entidades(table: tuple[Any, str]) ->
     client, name = table
     _seed(client, name)
     items = client.query(
-        TableName=name, KeyConditionExpression="pk = :pk",
-        ExpressionAttributeValues={":pk": {"S": tenant_partition(TENANT)}}, ConsistentRead=True,
+        TableName=name,
+        KeyConditionExpression="pk = :pk",
+        ExpressionAttributeValues={":pk": {"S": tenant_partition(TENANT)}},
+        ConsistentRead=True,
     )["Items"]
     prefixes = sorted(item["sk"]["S"].split("#")[0] for item in items)
     assert prefixes == ["CERT", "MEMBERSHIP", "REFRESH_TOKEN", "TENANT"]
@@ -92,7 +102,9 @@ def test_leituras_do_control_plane_decodificam_so_a_propria_entidade(
     client, name = table
     control_plane, _ = _seed(client, name)
     assert control_plane.get_tenant(TENANT) == Tenant(
-        tenant_id=TENANT, municipality_name="Epitácio", created_at=NOW,
+        tenant_id=TENANT,
+        municipality_name="Epitácio",
+        created_at=NOW,
     )
     assert control_plane.get_membership(TENANT, USER) is not None
     memberships = query_partition(client, name, tenant_partition(TENANT), f"{MEMBERSHIP}#")

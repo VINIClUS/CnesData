@@ -1,4 +1,5 @@
 """View somente de leitura dos grafos reais dos dois modos do processor."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -28,7 +29,10 @@ def processor_view(unit: AwsUnitRuntime, recovery: AwsRecoveryRuntime) -> Proces
     coordinator = recovery.recovery._coordinator
     dependencies = coordinator._dependencies
     return ProcessorView(
-        control_plane=recovery.recovery._control_plane, coordinator=coordinator,
-        publisher=dependencies.publisher, executor=dependencies.executor,
-        unit_handler=unit.unit_handler, recovery=recovery.recovery,
+        control_plane=recovery.recovery._control_plane,
+        coordinator=coordinator,
+        publisher=dependencies.publisher,
+        executor=dependencies.executor,
+        unit_handler=unit.unit_handler,
+        recovery=recovery.recovery,
     )

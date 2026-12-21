@@ -25,11 +25,13 @@ MODULE_DIRECTORY = Path(__file__).resolve().parents[3] / "infra/opentofu/modules
 BUCKET_NAMES = {"data": "cnesdata-prod-data", "audit": "cnesdata-prod-audit"}
 BOTH = ("data", "audit")
 BPA_FLAGS = (
-    "block_public_acls", "block_public_policy", "ignore_public_acls", "restrict_public_buckets",
+    "block_public_acls",
+    "block_public_policy",
+    "ignore_public_acls",
+    "restrict_public_buckets",
 )
 REQUIRED_PROVIDER_MARKERS = (
-    'arn = "arn:aws:acm:us-east-1:123456789012:certificate/'
-    '11111111-1111-4111-8111-111111111111"',
+    'arn = "arn:aws:acm:us-east-1:123456789012:certificate/11111111-1111-4111-8111-111111111111"',
     'endpoint = "cognito-idp.us-east-2.amazonaws.com/us-east-2_fixture"',
     'bucket_regional_domain_name = "fixture-data.s3.us-east-2.amazonaws.com"',
     'arn = "arn:aws:cloudfront::123456789012:function/fixture-spa"',
@@ -37,15 +39,28 @@ REQUIRED_PROVIDER_MARKERS = (
     'region = "us-east-1"',
 )
 FAIL_CLOSED_AWS = {
-    "AWS_CONFIG_FILE": os.devnull, "AWS_EC2_METADATA_DISABLED": "true",
-    "AWS_ENDPOINT_URL": "http://127.0.0.1:9", "AWS_SHARED_CREDENTIALS_FILE": os.devnull,
+    "AWS_CONFIG_FILE": os.devnull,
+    "AWS_EC2_METADATA_DISABLED": "true",
+    "AWS_ENDPOINT_URL": "http://127.0.0.1:9",
+    "AWS_SHARED_CREDENTIALS_FILE": os.devnull,
 }
 CALLER_AWS_VARIABLES = (
-    "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_PROFILE",
-    "AWS_DEFAULT_PROFILE", "AWS_SHARED_CREDENTIALS_FILE", "AWS_CONFIG_FILE", "AWS_ROLE_ARN",
-    "AWS_ROLE_SESSION_NAME", "AWS_WEB_IDENTITY_TOKEN_FILE", "AWS_CONTAINER_CREDENTIALS_FULL_URI",
-    "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "AWS_CONTAINER_AUTHORIZATION_TOKEN",
-    "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", "AWS_ENDPOINT_URL_S3", *FAIL_CLOSED_AWS,
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_SESSION_TOKEN",
+    "AWS_PROFILE",
+    "AWS_DEFAULT_PROFILE",
+    "AWS_SHARED_CREDENTIALS_FILE",
+    "AWS_CONFIG_FILE",
+    "AWS_ROLE_ARN",
+    "AWS_ROLE_SESSION_NAME",
+    "AWS_WEB_IDENTITY_TOKEN_FILE",
+    "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+    "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI",
+    "AWS_CONTAINER_AUTHORIZATION_TOKEN",
+    "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS",
+    "AWS_ENDPOINT_URL_S3",
+    *FAIL_CLOSED_AWS,
 )
 RUN_STATUS = re.compile(r'^\s*run "(?P<name>[^"]+)"\.\.\. (?P<status>\w+)$', re.MULTILINE)
 
@@ -103,7 +118,10 @@ def _protection_suite(name: str) -> str:
 def _tofu(tofu: Tofu, root: Path, arguments: Sequence[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(  # noqa: S603
         [tofu[0], f"-chdir={root}", *arguments],
-        check=False, capture_output=True, env=tofu[1], text=True,
+        check=False,
+        capture_output=True,
+        env=tofu[1],
+        text=True,
     )
 
 
@@ -122,8 +140,7 @@ def _report(result: subprocess.CompletedProcess[str]) -> TofuReport:
 def _assert_runs(report: TofuReport, expected: Mapping[str, str]) -> None:
     actual = {name: report.statuses.get(name) for name in expected}
     assert actual == dict(expected), (
-        f"tofu_test runs={actual} stdout={report.result.stdout!r} "
-        f"stderr={report.result.stderr!r}"
+        f"tofu_test runs={actual} stdout={report.result.stdout!r} stderr={report.result.stderr!r}"
     )
 
 
@@ -142,7 +159,8 @@ def _write_isolated_root(root: Path, prod_root: Path) -> None:
 def _root_aws_providers(tofu_artifacts: Artifacts) -> set[str]:
     providers = cast("dict[str, Node]", tofu_artifacts["configuration"]["provider_config"])
     return {
-        key for key, provider in providers.items()
+        key
+        for key, provider in providers.items()
         if provider["name"] == "aws" and "module_address" not in provider
     }
 
@@ -214,9 +232,7 @@ def test_suites_do_conftest_mockam_todo_provider_aws_da_raiz(
     mocked = [_mocked_providers(suite) for suite in suite_headers]
 
     assert mocked == [roots] * len(suite_headers)
-    assert all(
-        marker in suite for suite in suite_headers for marker in REQUIRED_PROVIDER_MARKERS
-    )
+    assert all(marker in suite for suite in suite_headers for marker in REQUIRED_PROVIDER_MARKERS)
 
 
 def test_schema_v2_exige_os_quatro_flags_de_bpa_verdadeiros(prod_root: Path) -> None:
@@ -230,18 +246,18 @@ def test_schema_v2_exige_os_quatro_flags_de_bpa_verdadeiros(prod_root: Path) -> 
 
 
 def test_reconhece_mocks_aws_vazios_padrao_e_alias() -> None:
-    suite = '''mock_provider "aws" {}
+    suite = """mock_provider "aws" {}
 
 mock_provider "aws" {
   alias = "global_edge"
 }
-'''
+"""
 
     assert _mocked_providers(suite) == {"aws", "aws.global_edge"}
 
 
 def test_reconhece_mocks_aws_com_defaults_aninhados() -> None:
-    suite = '''mock_provider "aws" {
+    suite = """mock_provider "aws" {
   mock_resource "aws_s3_bucket" {
     defaults = {
       bucket_regional_domain_name = "example.s3.us-east-2.amazonaws.com"
@@ -267,7 +283,7 @@ mock_provider "aws" {
     }
   }
 }
-'''
+"""
 
     assert _mocked_providers(suite) == {"aws", "aws.global_edge"}
 
@@ -277,14 +293,14 @@ mock_provider "aws" {
     [
         pytest.param('mock_provider "aws" {}\n', id="vazio"),
         pytest.param(
-            '''mock_provider "aws" {
+            """mock_provider "aws" {
   mock_data "aws_region" {
     defaults = {
       region = "us-east-2"
     }
   }
 }
-''',
+""",
             id="com_defaults",
         ),
     ],
@@ -297,14 +313,14 @@ def test_nao_inventa_alias_aws_ausente(suite: str) -> None:
     "suite",
     [
         pytest.param(
-            '''mock_provider "aws" {
+            """mock_provider "aws" {
   alias = "global_edge"
 }
-''',
+""",
             id="vazio",
         ),
         pytest.param(
-            '''mock_provider "aws" {
+            """mock_provider "aws" {
   alias = "global_edge"
   mock_data "aws_region" {
     defaults = {
@@ -312,7 +328,7 @@ def test_nao_inventa_alias_aws_ausente(suite: str) -> None:
     }
   }
 }
-''',
+""",
             id="com_defaults",
         ),
     ],
@@ -322,7 +338,7 @@ def test_nao_inventa_provider_aws_padrao_ausente(suite: str) -> None:
 
 
 def test_ignora_mocks_de_outro_provider() -> None:
-    suite = '''mock_provider "aws" {}
+    suite = """mock_provider "aws" {}
 
 mock_provider "random" {}
 
@@ -334,15 +350,15 @@ mock_provider "random" {
     }
   }
 }
-'''
+"""
 
     assert _mocked_providers(suite) == {"aws"}
 
 
 def test_nao_inventa_mocks_em_suite_sem_mock_provider() -> None:
-    suite = '''run "verifica_saida" {
+    suite = """run "verifica_saida" {
   command = plan
 }
-'''
+"""
 
     assert _mocked_providers(suite) == set()

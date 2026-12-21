@@ -1,4 +1,5 @@
 """Tests for app factory wiring after AuthMiddleware integration."""
+
 from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
@@ -16,6 +17,7 @@ def _make_app():
         patch("central_api.app.init_telemetry"),
     ):
         from central_api.app import create_app
+
         return create_app()
 
 
@@ -24,14 +26,20 @@ def test_app_inclui_router_dashboard() -> None:
     paths = {cast("APIRoute", r).path for r in app.routes}
     assert "/api/v1/dashboard/auth/me" in paths
     assert "/api/v1/dashboard/memberships" in paths
-    assert not {
-        "/api/v1/dashboard/tenants", "/api/v1/dashboard/agents/status",
-        "/api/v1/dashboard/agents/runs", "/api/v1/agents/status",
-    } & paths
+    assert (
+        not {
+            "/api/v1/dashboard/tenants",
+            "/api/v1/dashboard/agents/status",
+            "/api/v1/dashboard/agents/runs",
+            "/api/v1/agents/status",
+        }
+        & paths
+    )
 
 
 def test_app_registra_auth_middleware() -> None:
     from central_api.middleware import AuthMiddleware
+
     app = _make_app()
     cls_names = {cast("type", m.cls).__name__ for m in app.user_middleware}
     assert AuthMiddleware.__name__ in cls_names
@@ -42,6 +50,7 @@ def test_app_ordem_middleware_cors_depois_auth() -> None:
     from fastapi.middleware.cors import CORSMiddleware
 
     from central_api.middleware import AuthMiddleware
+
     app = _make_app()
     classes = [m.cls for m in app.user_middleware]
     assert classes == [CORSMiddleware, AuthMiddleware]
@@ -68,9 +77,13 @@ def test_app_nao_monta_rotas_aposentadas() -> None:
     app = _make_app()
     paths = {cast("APIRoute", r).path for r in app.routes}
     retired = {
-        "/api/v1/dashboard/access-requests", "/api/v1/dashboard/access-requests/mine",
-        "/api/v1/jobs/upload-url", "/api/v1/jobs/register", "/api/v1/extractions/enqueue",
-        "/api/v1/admin/reap-leases", "/api/v1/dashboard/overview",
+        "/api/v1/dashboard/access-requests",
+        "/api/v1/dashboard/access-requests/mine",
+        "/api/v1/jobs/upload-url",
+        "/api/v1/jobs/register",
+        "/api/v1/extractions/enqueue",
+        "/api/v1/admin/reap-leases",
+        "/api/v1/dashboard/overview",
         "/api/v1/dashboard/faturamento/by-establishment",
     }
     assert not retired & paths
@@ -87,8 +100,7 @@ def test_oauth_error_handler_renderiza_body_rfc():
 
     @app.get("/_test_oauth_error")
     def _raise_it():
-        raise OAuthError("slow_down", description="aguarde",
-                         extra={"interval": 10})
+        raise OAuthError("slow_down", description="aguarde", extra={"interval": 10})
 
     r = TestClient(app).get("/_test_oauth_error")
     assert r.status_code == 400
@@ -148,7 +160,10 @@ class _Verifier:
         if token != ACCEPTED_BEARER:
             raise TokenInvalid("signature")
         return OidcPrincipal(
-            issuer=AWS_ISSUER, subject="user-1", email=None, display_name=None,
+            issuer=AWS_ISSUER,
+            subject="user-1",
+            email=None,
+            display_name=None,
         )
 
 
@@ -160,8 +175,11 @@ def _membership(tenant_id: TenantId, user_id: str):
     if tenant_id != AWS_TENANT:
         return None
     return Membership(
-        tenant_id=tenant_id, user_id=user_id, role="viewer",
-        created_at=datetime(2026, 9, 1, tzinfo=UTC), oidc_issuer=AWS_ISSUER,
+        tenant_id=tenant_id,
+        user_id=user_id,
+        role="viewer",
+        created_at=datetime(2026, 9, 1, tzinfo=UTC),
+        oidc_issuer=AWS_ISSUER,
     )
 
 
@@ -174,8 +192,12 @@ def _aws_runtime(signed):
     control_plane = Mock(name="control_plane")
     control_plane.get_membership.side_effect = _membership
     return RuntimeComponents(
-        control_plane=control_plane, object_store=Mock(), executor=Mock(),
-        raw_ingestion=Mock(), source_catalog=Mock(), run_planning=Mock(),
+        control_plane=control_plane,
+        object_store=Mock(),
+        executor=Mock(),
+        raw_ingestion=Mock(),
+        source_catalog=Mock(),
+        run_planning=Mock(),
         services=AwsApiServices(
             membership_authorizer=MembershipAuthorizer(control_plane, Mock()),
             serving_access=signed,
@@ -213,7 +235,8 @@ def _aws_client(monkeypatch, signed=None):
 
 
 def _bearer(
-    credential: str = ACCEPTED_BEARER, tenant: TenantId | None = AWS_TENANT,
+    credential: str = ACCEPTED_BEARER,
+    tenant: TenantId | None = AWS_TENANT,
 ) -> dict[str, str]:
     headers = {"Authorization": f"Bearer {credential}"}
     if tenant is not None:
@@ -243,7 +266,8 @@ def test_aws_rota_de_dashboard_sem_bearer_retorna_401(monkeypatch) -> None:
     build, verifier, client = _aws_client(monkeypatch)
     with build, verifier, client:
         response = client.get(
-            "/api/v1/dashboard/__probe", headers={"X-Tenant-Id": AWS_TENANT},
+            "/api/v1/dashboard/__probe",
+            headers={"X-Tenant-Id": AWS_TENANT},
         )
 
     assert response.status_code == 401
@@ -306,14 +330,18 @@ def test_aws_serving_entrega_envelope_com_principal_e_tenant_autorizados(monkeyp
 
     signed = Mock(spec=S3SignedServingAccess)
     signed.grant.return_value = SignedServingGrant(
-        version_id="run-01", run_id="run-01",
-        object_key="serving/354130/run-01/overview.json", url=SIGNED_URL,
-        expires_at=datetime(2026, 9, 27, 12, 5, tzinfo=UTC), expires_in=300,
+        version_id="run-01",
+        run_id="run-01",
+        object_key="serving/354130/run-01/overview.json",
+        url=SIGNED_URL,
+        expires_at=datetime(2026, 9, 27, 12, 5, tzinfo=UTC),
+        expires_in=300,
     )
     build, verifier, client = _aws_client(monkeypatch, signed)
     with build, verifier, client:
         response = client.get(
-            "/api/v1/dashboard/serving/cnes/overview", headers=_bearer(),
+            "/api/v1/dashboard/serving/cnes/overview",
+            headers=_bearer(),
             follow_redirects=False,
         )
 

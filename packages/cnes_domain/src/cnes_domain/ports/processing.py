@@ -104,9 +104,7 @@ class RunUnitMessage(_ExecutionModel):
     now: datetime
     lease_seconds: int
 
-    _identities = field_validator("tenant_id", "run_id", "unit_id", "owner")(
-        _require_non_blank
-    )
+    _identities = field_validator("tenant_id", "run_id", "unit_id", "owner")(_require_non_blank)
     _wave = field_validator("wave_id")(_require_wave_id)
     _dispatch = field_validator("dispatch_id")(_require_dispatch_id)
     _now = field_validator("now")(_require_utc)

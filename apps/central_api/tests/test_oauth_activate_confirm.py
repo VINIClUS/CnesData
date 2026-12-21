@@ -1,4 +1,5 @@
 """Tests for /api/v1/activate/confirm — principal do perfil + tenant gate + log + rate limit."""
+
 import logging
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, cast
@@ -110,19 +111,22 @@ def test_valida_formato_user_code() -> None:
 def test_aceita_tenant_ibge_ou_slug(tenant_id: TenantId) -> None:
     store = _store()
     r = _build(store, _gate(allowed=(tenant_id,))).post(
-        _ACTIVATE, json=_BODY | {"tenant_id": tenant_id},
+        _ACTIVATE,
+        json=_BODY | {"tenant_id": tenant_id},
     )
     assert r.status_code == 200
     store.redeem_user_code.assert_awaited_once_with("WDJB-MJHT", tenant_id=tenant_id)
 
 
 @pytest.mark.parametrize(
-    "tenant_id", ["", "Tenant", "-abc", "abc.def", "abc def", "a" * 64],
+    "tenant_id",
+    ["", "Tenant", "-abc", "abc.def", "abc def", "a" * 64],
 )
 def test_recusa_tenant_fora_do_formato(tenant_id: TenantId) -> None:
     store = _store()
     r = _build(store, _gate(allowed=(tenant_id,))).post(
-        _ACTIVATE, json=_BODY | {"tenant_id": tenant_id},
+        _ACTIVATE,
+        json=_BODY | {"tenant_id": tenant_id},
     )
     assert r.status_code == 422
     store.redeem_user_code.assert_not_awaited()

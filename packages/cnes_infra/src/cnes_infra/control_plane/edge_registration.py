@@ -65,30 +65,41 @@ class EdgeAgentCreation:
 def _creation_record(command: NewEdgeAgent) -> IdempotencyRecord:
     digest = sha256(f"{command.tenant_id}\x1f{command.agent_id}".encode()).hexdigest()
     return IdempotencyRecord(
-        tenant_id=command.tenant_id, scope=EDGE_AGENT_SCOPE, key=command.reservation_id,
-        request_hash=digest, status="COMPLETED", resource_id=command.agent_id,
-        created_at=command.now, expires_at=command.now + _IDEMPOTENCY_TTL,
+        tenant_id=command.tenant_id,
+        scope=EDGE_AGENT_SCOPE,
+        key=command.reservation_id,
+        request_hash=digest,
+        status="COMPLETED",
+        resource_id=command.agent_id,
+        created_at=command.now,
+        expires_at=command.now + _IDEMPOTENCY_TTL,
     )
 
 
 def _new_agent(command: NewEdgeAgent) -> Agent:
-    return edge_agent(
-        None, command.tenant_id, command.agent_id, command.fingerprint, command.now
-    )
+    return edge_agent(None, command.tenant_id, command.agent_id, command.fingerprint, command.now)
 
 
-def edge_agent(current: Agent | None, tenant_id: TenantId, agent_id: str,
-               fingerprint: str, now: datetime) -> Agent:
+def edge_agent(
+    current: Agent | None, tenant_id: TenantId, agent_id: str, fingerprint: str, now: datetime
+) -> Agent:
     if current is not None and current.state is AgentState.REVOKED:
         raise Conflict(ErrorCode.AGENT_REVOKED)
     if current is not None:
-        return current.model_copy(update={
-            "certificate_fingerprint": fingerprint, "last_seen_at": now,
-        })
+        return current.model_copy(
+            update={
+                "certificate_fingerprint": fingerprint,
+                "last_seen_at": now,
+            }
+        )
     return Agent(
-        tenant_id=tenant_id, agent_id=agent_id, state=AgentState.ACTIVE,
-        version="unknown", certificate_fingerprint=fingerprint,
-        last_seen_at=now, created_at=now,
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+        state=AgentState.ACTIVE,
+        version="unknown",
+        certificate_fingerprint=fingerprint,
+        last_seen_at=now,
+        created_at=now,
     )
 
 
@@ -111,7 +122,8 @@ class DynamoEdgeRegistrationMixin:
             agent = edge_agent(current, tenant_id, agent_id, fingerprint, now)
             counted = () if current_item else self._unmetered_agent_actions(tenant_id)
             put = put_action(
-                self._table_name, encode_model(agent, "AGENT", key),
+                self._table_name,
+                encode_model(agent, "AGENT", key),
                 payload(current_item) if current_item else None,
             )
             if self._write_agent((put, *counted)):
@@ -207,9 +219,7 @@ class DynamoEdgeRegistrationMixin:
         # No TTL attribute: capacity recovery reads this marker as durable ownership proof.
         return encode_model(record, "IDEMPOTENCYRECORD", key)
 
-    def _existing_creation(
-        self, command: NewEdgeAgent, key: tuple[str, str]
-    ) -> EdgeAgentCreation:
+    def _existing_creation(self, command: NewEdgeAgent, key: tuple[str, str]) -> EdgeAgentCreation:
         stored = self._get_item(key)
         if stored is None:
             self._raise_fence_failure(command)

@@ -64,8 +64,12 @@ SIGNED_URL = f"https://signed.example.test/{KEY}?X-Amz-Signature=abc"
 
 def signed_grant() -> SignedServingGrant:
     return SignedServingGrant(
-        version_id=RUN_ID, run_id=RUN_ID, object_key=KEY, url=SIGNED_URL,
-        expires_at=NOW + timedelta(seconds=300), expires_in=300,
+        version_id=RUN_ID,
+        run_id=RUN_ID,
+        object_key=KEY,
+        url=SIGNED_URL,
+        expires_at=NOW + timedelta(seconds=300),
+        expires_in=300,
     )
 
 
@@ -86,7 +90,8 @@ def signed_client(signed: Signed, current: ServingPrincipal) -> TestClient:
     app.include_router(router)
     app.dependency_overrides[get_serving_principal] = lambda: current
     app.dependency_overrides[get_serving_delivery] = lambda: signed_serving_delivery(
-        cast("S3SignedServingAccess", signed), lambda: NOW,
+        cast("S3SignedServingAccess", signed),
+        lambda: NOW,
     )
     return TestClient(app)
 
@@ -103,7 +108,8 @@ def test_rota_aws_entrega_envelope_privado_sem_tenant_na_url(caplog) -> None:
     caplog.set_level("DEBUG")
 
     response = signed_client(signed, principal()).get(
-        f"/api/v1/dashboard/serving/cnes/{DOCUMENT}", follow_redirects=False,
+        f"/api/v1/dashboard/serving/cnes/{DOCUMENT}",
+        follow_redirects=False,
     )
 
     assert response.status_code == 200
@@ -134,7 +140,8 @@ def test_rota_aws_valida_documento_antes_de_assinar() -> None:
     signed = Signed()
 
     response = signed_client(signed, principal()).get(
-        "/api/v1/dashboard/serving/cnes/overview.json", follow_redirects=False,
+        "/api/v1/dashboard/serving/cnes/overview.json",
+        follow_redirects=False,
     )
 
     assert response.status_code == 422
@@ -146,7 +153,8 @@ def test_rota_aws_dataset_fora_do_catalogo_retorna_404_antes_de_assinar(dataset:
     signed = Signed()
 
     response = signed_client(signed, principal()).get(
-        f"/api/v1/dashboard/serving/{dataset}/{DOCUMENT}", follow_redirects=False,
+        f"/api/v1/dashboard/serving/{dataset}/{DOCUMENT}",
+        follow_redirects=False,
     )
 
     assert response.status_code == 404
@@ -167,10 +175,13 @@ def test_rota_aws_dataset_fora_do_catalogo_retorna_404_antes_de_assinar(dataset:
     ids=["membership", "policy", "chave-fora-do-grant", "objeto-ausente", "assinatura"],
 )
 def test_rota_aws_mapeia_falhas_sem_redirect(
-    error: Exception, status: int, detail: str,
+    error: Exception,
+    status: int,
+    detail: str,
 ) -> None:
     response = signed_client(Signed(error), principal()).get(
-        f"/api/v1/dashboard/serving/cnes/{DOCUMENT}", follow_redirects=False,
+        f"/api/v1/dashboard/serving/cnes/{DOCUMENT}",
+        follow_redirects=False,
     )
 
     assert response.status_code == status

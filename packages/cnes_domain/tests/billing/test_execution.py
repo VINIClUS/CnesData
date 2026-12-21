@@ -200,9 +200,7 @@ def test_binding_aceita_primeira_geracao_sem_par_anterior(factory: Any) -> None:
 @pytest.mark.parametrize("factory", _BINDING_FACTORIES)
 @pytest.mark.parametrize("field", ["wave_id", "dispatch_id"])
 @pytest.mark.parametrize("value", ["ABCDEF0123456789", "abc", "g" * 16, "", 5])
-def test_binding_exige_wave_e_dispatch_hex_minusculo(
-    factory: Any, field: str, value: Any
-) -> None:
+def test_binding_exige_wave_e_dispatch_hex_minusculo(factory: Any, field: str, value: Any) -> None:
     with pytest.raises(ValueError, match=f"reason=invalid_hex16 field={field}"):
         factory(**{field: value})
 
@@ -234,9 +232,7 @@ def test_binding_exige_par_anterior_completo_ou_ausente(
 def test_binding_aceita_par_anterior_completo_ou_ausente(
     factory: Any, dispatch: str | None, ref: str | None
 ) -> None:
-    built = factory(
-        expected_previous_dispatch_id=dispatch, expected_previous_execution_ref=ref
-    )
+    built = factory(expected_previous_dispatch_id=dispatch, expected_previous_execution_ref=ref)
 
     assert built.expected_previous_dispatch_id == dispatch
     assert built.expected_previous_execution_ref == ref
@@ -305,9 +301,7 @@ _INVALID_UNIT_IDS = [
 
 
 @pytest.mark.parametrize(("unit_ids", "reason"), _INVALID_UNIT_IDS)
-def test_binding_exige_unit_ids_unicos_e_nao_vazios(
-    unit_ids: tuple[str, ...], reason: str
-) -> None:
+def test_binding_exige_unit_ids_unicos_e_nao_vazios(unit_ids: tuple[str, ...], reason: str) -> None:
     with pytest.raises(ValueError, match=f"reason={reason}"):
         _command(unit_ids=unit_ids)
 

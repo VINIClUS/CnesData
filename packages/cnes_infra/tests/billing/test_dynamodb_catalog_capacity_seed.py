@@ -49,10 +49,15 @@ class _HookedClient:
 
 def _pending(client: Any, tenant_id: TenantId, agents: int) -> None:
     pk, sk = pending_capacity_key(tenant_id)
-    put(client, {
-        "pk": {"S": pk}, "sk": {"S": sk}, "entity": {"S": PENDING_CAPACITY_ENTITY},
-        "agent_count": {"N": str(agents)},
-    })
+    put(
+        client,
+        {
+            "pk": {"S": pk},
+            "sk": {"S": sk},
+            "entity": {"S": PENDING_CAPACITY_ENTITY},
+            "agent_count": {"N": str(agents)},
+        },
+    )
 
 
 def _capacity(client: Any) -> dict[str, Any]:

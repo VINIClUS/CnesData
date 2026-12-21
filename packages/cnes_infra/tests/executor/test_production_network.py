@@ -39,10 +39,17 @@ _EXTRA_SUBNET = "subnet-00000000000000003"
 _OTHER_SECURITY_GROUP = "sg-00000000000000002"
 _OTHER_ROLE = "arn:aws:iam::000000000000:role/other"
 _POLICY = ProductionNetworkPolicy(
-    "processor", 3600, PRODUCTION_SUBNET_IDS, PRODUCTION_SECURITY_GROUP_ID,
+    "processor",
+    3600,
+    PRODUCTION_SUBNET_IDS,
+    PRODUCTION_SECURITY_GROUP_ID,
 )
 _ALLOWED_PARAMETERS = (
-    "Cluster", "TaskDefinition", "LaunchType", "NetworkConfiguration", "Overrides",
+    "Cluster",
+    "TaskDefinition",
+    "LaunchType",
+    "NetworkConfiguration",
+    "Overrides",
 )
 _MAP = ("States", "RunUnits")
 _ITEM_STATES = (*_MAP, "ItemProcessor", "States")
@@ -81,7 +88,9 @@ def _mutate(definition: dict[str, Any], path: tuple[Any, ...], value: Any) -> di
 
 def _client(definition: dict[str, Any] | None = None, workflow_type: str = "STANDARD") -> Any:
     client = boto3.client(
-        "stepfunctions", region_name="us-east-2", config=Config(signature_version=UNSIGNED),
+        "stepfunctions",
+        region_name="us-east-2",
+        config=Config(signature_version=UNSIGNED),
     )
     stubber = Stubber(client)
     stubber.add_response(
@@ -101,7 +110,9 @@ def _client(definition: dict[str, Any] | None = None, workflow_type: str = "STAN
 
 
 def _assert_rejected(
-    definition: dict[str, Any], error: str, workflow_type: str = "STANDARD",
+    definition: dict[str, Any],
+    error: str,
+    workflow_type: str = "STANDARD",
 ) -> None:
     client = _client(definition, workflow_type)
 
@@ -128,8 +139,10 @@ def test_producao_aceita_ip_publico_com_rede_exata() -> None:
 def test_politica_derivada_dos_settings_de_producao_aceita_a_fixture() -> None:
     settings = AwsRuntimeSettings.from_mapping(PRODUCTION_VALUES)
     policy = ProductionNetworkPolicy(
-        settings.processor_container_name, settings.processor_lease_seconds,
-        settings.public_subnet_ids, PRODUCTION_SECURITY_GROUP_ID,
+        settings.processor_container_name,
+        settings.processor_lease_seconds,
+        settings.public_subnet_ids,
+        PRODUCTION_SECURITY_GROUP_ID,
     )
 
     validate_production_state_machine(_client(), settings.state_machine_arn, policy)
@@ -189,12 +202,19 @@ def test_producao_rejeita_superset_de_subnets() -> None:
         (None, "subnets_required"),
     ],
     ids=[
-        "falta_a_segunda", "falta_a_primeira", "reordenada", "duplicada", "trocada", "escalar",
-        "vazia", "ausente",
+        "falta_a_segunda",
+        "falta_a_primeira",
+        "reordenada",
+        "duplicada",
+        "trocada",
+        "escalar",
+        "vazia",
+        "ausente",
     ],
 )
 def test_producao_rejeita_subnet_faltando_ou_reordenada(
-    subnets: list[str] | str | None, error: str,
+    subnets: list[str] | str | None,
+    error: str,
 ) -> None:
     _assert_rejected(_mutate(_definition(), (*_NETWORK, "Subnets"), subnets), error)
 
@@ -229,7 +249,10 @@ def test_producao_rejeita_security_group_divergente(
         ((*_NETWORK_CONFIGURATION, "AwsvpcConfiguration.$"), "$.network"),
     ],
     ids=[
-        "subnets_dinamicas", "security_groups_dinamicos", "ip_dinamico", "campo_desconhecido",
+        "subnets_dinamicas",
+        "security_groups_dinamicos",
+        "ip_dinamico",
+        "campo_desconhecido",
         "awsvpc_dinamico",
     ],
 )
@@ -238,7 +261,9 @@ def test_producao_exige_chaves_exatas_na_rede(path: tuple[Any, ...], value: str)
 
 
 @pytest.mark.parametrize(
-    "launch_type", ["EC2", "EXTERNAL", None], ids=["ec2", "externo", "ausente"],
+    "launch_type",
+    ["EC2", "EXTERNAL", None],
+    ids=["ec2", "externo", "ausente"],
 )
 def test_producao_rejeita_launch_type_ec2(launch_type: str | None) -> None:
     definition = _mutate(_definition(), (*_ECS_PARAMETERS, "LaunchType"), launch_type)
@@ -311,8 +336,12 @@ def test_producao_rejeita_override_alem_do_processor(path: tuple[Any, ...], valu
         ((*_TASK, "End"), "true"),
     ],
     ids=[
-        "estado_extra_no_topo", "map_sem_end", "map_end_falso", "estado_extra_no_item",
-        "task_sem_end", "task_end_textual",
+        "estado_extra_no_topo",
+        "map_sem_end",
+        "map_end_falso",
+        "estado_extra_no_item",
+        "task_sem_end",
+        "task_end_textual",
     ],
 )
 def test_producao_exige_topologia_exata(path: tuple[Any, ...], value: Any) -> None:
@@ -324,7 +353,8 @@ def test_producao_rejeita_concorrencia_maior_que_um(concurrency: str) -> None:
     values = PRODUCTION_VALUES | {"AWS_PROCESSOR_MAX_CONCURRENCY": concurrency}
 
     with pytest.raises(
-        AwsRuntimeConfigurationError, match=r"^production_concurrency_must_be_one$",
+        AwsRuntimeConfigurationError,
+        match=r"^production_concurrency_must_be_one$",
     ):
         AwsRuntimeSettings.from_mapping(values)
 
@@ -338,7 +368,8 @@ def test_producao_rejeita_concorrencia_maior_que_um(concurrency: str) -> None:
     ids=["count_multiplica_tasks", "concorrencia_fixa_no_map"],
 )
 def test_producao_rejeita_concorrencia_escondida_na_asl(
-    definition: dict[str, Any], error: str,
+    definition: dict[str, Any],
+    error: str,
 ) -> None:
     _assert_rejected(definition, error)
 
@@ -359,9 +390,17 @@ def test_producao_rejeita_concorrencia_escondida_na_asl(
         ((*_ENVIRONMENT, 0, "Value.$"), "$.run_id", "environment_bindings_mismatch"),
     ],
     ids=[
-        "catch_no_map", "falha_tolerada", "catch_na_task", "distribuido", "items_divergente",
-        "task_sem_sync", "sem_task_definition", "container_errado", "comando",
-        "lease_generico", "binding_divergente",
+        "catch_no_map",
+        "falha_tolerada",
+        "catch_na_task",
+        "distribuido",
+        "items_divergente",
+        "task_sem_sync",
+        "sem_task_definition",
+        "container_errado",
+        "comando",
+        "lease_generico",
+        "binding_divergente",
     ],
 )
 def test_producao_mantem_checagens_genericas(path: tuple[Any, ...], value: Any, error: str) -> None:
@@ -374,7 +413,9 @@ def test_producao_exige_workflow_standard() -> None:
 
 def test_producao_normaliza_erro_ao_descrever_state_machine() -> None:
     client = boto3.client(
-        "stepfunctions", region_name="us-east-2", config=Config(signature_version=UNSIGNED),
+        "stepfunctions",
+        region_name="us-east-2",
+        config=Config(signature_version=UNSIGNED),
     )
 
     with Stubber(client) as stubber:

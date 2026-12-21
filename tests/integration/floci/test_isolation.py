@@ -1,4 +1,5 @@
 """Isolamento da suíte Floci: endpoint loopback de FLOCI_ENDPOINT_URL e credenciais fictícias."""
+
 from __future__ import annotations
 
 import socket
@@ -88,7 +89,8 @@ def test_endpoint_ignora_variaveis_de_endpoint_aws() -> None:
 
 
 @pytest.mark.parametrize(
-    "endpoint", ["http://localhost:4577", "http://[::1]:4577", "http://127.0.0.2:4577/"],
+    "endpoint",
+    ["http://localhost:4577", "http://[::1]:4577", "http://127.0.0.2:4577/"],
 )
 def test_endpoint_aceita_loopback_explicito(endpoint: str) -> None:
     assert floci_endpoint({"FLOCI_ENDPOINT_URL": endpoint}) == endpoint.rstrip("/")
@@ -118,7 +120,8 @@ def test_endpoint_com_esquema_credencial_ou_caminho_falha_fechado(endpoint: str)
 
 
 def test_sessao_isolada_nao_le_perfil_config_nem_credenciais_do_ambiente(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     marker = _hostile_environment(monkeypatch, tmp_path)
     session = isolated_session()
@@ -129,7 +132,9 @@ def test_sessao_isolada_nao_le_perfil_config_nem_credenciais_do_ambiente(
 
 
 def test_cliente_usa_endpoint_e_credencial_ficticia_explicitos_em_ambiente_hostil(
-    floci: FlociContext, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+    floci: FlociContext,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     marker = _hostile_environment(monkeypatch, tmp_path)
     client = new_client(isolated_session(), "dynamodb", floci.endpoint, ADMIN)

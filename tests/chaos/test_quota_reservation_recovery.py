@@ -1,4 +1,5 @@
 """Recuperação de reservas de quota abandonadas converge após crashes e perdas."""
+
 from __future__ import annotations
 
 import pytest

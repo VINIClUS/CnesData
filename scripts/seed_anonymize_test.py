@@ -1,4 +1,5 @@
 """Teste do seed_anonymize — hash determinístico + faker reproduzível."""
+
 from pathlib import Path
 
 from scripts.seed_anonymize import (

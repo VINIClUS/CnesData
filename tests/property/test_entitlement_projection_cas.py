@@ -84,6 +84,7 @@ def test_exatamente_um_cas_vence_por_versao_esperada(executor, contenders):
 def _claimed_write() -> SnapshotWrite:
     return SnapshotWrite(0, make_snapshot(version=1, source_event_id="evt_01"), ())
 
+
 def test_somente_o_claim_da_tentativa_atual_vence_a_corrida(executor):
     with mock_aws():
         client, projection = _setup()

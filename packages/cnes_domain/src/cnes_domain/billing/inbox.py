@@ -32,11 +32,13 @@ class InboxProcessingState(StrEnum):
     IGNORED = "ignored"
 
 
-_ACTIVE_STATES = frozenset({
-    InboxProcessingState.PENDING,
-    InboxProcessingState.PROCESSING,
-    InboxProcessingState.FAILED_RETRYABLE,
-})
+_ACTIVE_STATES = frozenset(
+    {
+        InboxProcessingState.PENDING,
+        InboxProcessingState.PROCESSING,
+        InboxProcessingState.FAILED_RETRYABLE,
+    }
+)
 
 
 def _is_positive_int(value: object) -> bool:
@@ -249,7 +251,8 @@ class StripeRecoveryCursor:
 
 
 def require_cursor_successor(
-    expected: StripeRecoveryCursor, replacement: StripeRecoveryCursor,
+    expected: StripeRecoveryCursor,
+    replacement: StripeRecoveryCursor,
 ) -> None:
     """Args: expected: Cursor atual; replacement: Cursor proposto.
     Raises: ValueError: Substituto não é o sucessor imediato do cursor atual.

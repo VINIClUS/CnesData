@@ -90,9 +90,7 @@ class RawUploadService:
         self._object_store = object_store
         self._clock = clock
 
-    async def upload(
-        self, request: RawUploadRequest, stream: AsyncIterable[bytes]
-    ) -> ObjectStat:
+    async def upload(self, request: RawUploadRequest, stream: AsyncIterable[bytes]) -> ObjectStat:
         """Publica o stream após validar identidade, lease, fence e chave."""
 
         job = await to_thread(self._validate_request, request)
@@ -146,7 +144,8 @@ class RawUploadService:
 
     @staticmethod
     async def _spool(
-        stream: AsyncIterable[bytes], spool: SpooledTemporaryFile[bytes],
+        stream: AsyncIterable[bytes],
+        spool: SpooledTemporaryFile[bytes],
     ) -> tuple[str, int]:
         digest = sha256()
         size = 0

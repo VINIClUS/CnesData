@@ -42,23 +42,43 @@ class _Limit(NamedTuple):
 
 _LIMITS = (
     _Limit(
-        "AWS_SERVING_URL_TTL_SECONDS", "serving_url_ttl_seconds", 300, 30, 900,
+        "AWS_SERVING_URL_TTL_SECONDS",
+        "serving_url_ttl_seconds",
+        300,
+        30,
+        900,
         "serving_ttl_out_of_range",
     ),
     _Limit(
-        "AWS_AUDIT_RETENTION_DAYS", "audit_retention_days", None, 1, None,
+        "AWS_AUDIT_RETENTION_DAYS",
+        "audit_retention_days",
+        None,
+        1,
+        None,
         "audit_retention_days_invalid",
     ),
     _Limit(
-        "AWS_PROCESSOR_MAX_CONCURRENCY", "processor_max_concurrency", 8, 1, 40,
+        "AWS_PROCESSOR_MAX_CONCURRENCY",
+        "processor_max_concurrency",
+        8,
+        1,
+        40,
         "processor_concurrency_invalid",
     ),
     _Limit(
-        "AWS_PROCESSOR_LEASE_SECONDS", "processor_lease_seconds", 300, 30, 3600,
+        "AWS_PROCESSOR_LEASE_SECONDS",
+        "processor_lease_seconds",
+        300,
+        30,
+        3600,
         "processor_lease_invalid",
     ),
     _Limit(
-        "AWS_PROCESSOR_RECOVERY_BATCH_SIZE", "processor_recovery_batch_size", 100, 1, 1000,
+        "AWS_PROCESSOR_RECOVERY_BATCH_SIZE",
+        "processor_recovery_batch_size",
+        100,
+        1,
+        1000,
         "recovery_batch_invalid",
     ),
 )
@@ -121,7 +141,8 @@ class AwsRuntimeSettings:
             state_machine_arn=_required(values, "AWS_STATE_MACHINE_ARN"),
             processor_container_name=_required(values, "AWS_PROCESSOR_CONTAINER_NAME"),
             oidc_issuer=_issuer(
-                values.get("OIDC_ISSUER", ""), allow_http=service_endpoint_url is not None,
+                values.get("OIDC_ISSUER", ""),
+                allow_http=service_endpoint_url is not None,
             ),
             oidc_audience=_required(values, "OIDC_AUDIENCE"),
             dynamodb_endpoint_url=values.get("DYNAMODB_ENDPOINT_URL") or None,

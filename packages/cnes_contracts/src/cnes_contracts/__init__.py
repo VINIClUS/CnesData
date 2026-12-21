@@ -1,4 +1,5 @@
 """Canonical CNES Data contracts."""
+
 from cnes_contracts.dims import (
     CBO,
     CID10,

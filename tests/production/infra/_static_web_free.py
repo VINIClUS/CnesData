@@ -23,8 +23,11 @@ FUNCTION_ADDRESSES = (
 DISTRIBUTION = "module.static_web.aws_cloudfront_distribution.this"
 _ORIGIN_HEADERS = {"x-frame-options": {"value": "SAMEORIGIN"}, "server": {"value": "AmazonS3"}}
 _BEHAVIOR_ABSENT = (
-    "response_headers_policy_id", "origin_request_policy_id", "realtime_log_config_arn",
-    "field_level_encryption_id", "forwarded_values",
+    "response_headers_policy_id",
+    "origin_request_policy_id",
+    "realtime_log_config_arn",
+    "field_level_encryption_id",
+    "forwarded_values",
 )
 
 type Node = dict[str, Any]
@@ -41,7 +44,10 @@ def run_headers_function(code: str) -> dict[str, str]:
     )
     done = subprocess.run(  # noqa: S603
         [require_tool("node"), "-e", harness],
-        check=True, capture_output=True, text=True, timeout=30,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
     headers = json.loads(done.stdout)
     assert headers.pop("server") == {"value": "AmazonS3"}, "origin_header_dropped"
@@ -63,8 +69,11 @@ def assert_free_distribution(distribution: Node, functions: dict[str, Node]) -> 
 
 
 def assert_exclusive_edge(changes: list[Node]) -> None:
-    distributions = [c["address"] for c in changes if "cloudfront" in c["type"]
-                     and c["type"].endswith("distribution")]
+    distributions = [
+        c["address"]
+        for c in changes
+        if "cloudfront" in c["type"] and c["type"].endswith("distribution")
+    ]
     assert distributions == [DISTRIBUTION], f"free_plan_shared_edge distributions={distributions}"
     associations = [c["address"] for c in changes if c["type"] == "aws_wafv2_web_acl_association"]
     assert not associations, f"free_plan_shared_edge associations={associations}"

@@ -109,8 +109,19 @@ def test_release_tree_fora_do_formato_e_recusada(value: str) -> None:
 def test_cli_grava_registro_e_release_da_promocao(tmp_path: Path) -> None:
     record = tmp_path / "record.json"
     compose = tmp_path / "compose.yaml"
-    arguments = ["record", "--tree", TREE, "--commit", COMMIT, "--out", str(record),
-                 "--compose", str(ROOT / "deploy/api/compose.yaml"), "--compose-out", str(compose)]
+    arguments = [
+        "record",
+        "--tree",
+        TREE,
+        "--commit",
+        COMMIT,
+        "--out",
+        str(record),
+        "--compose",
+        str(ROOT / "deploy/api/compose.yaml"),
+        "--compose-out",
+        str(compose),
+    ]
     for name, value in IMAGES.items():
         arguments += [f"--{name.replace('_', '-')}", value]
     assert main(arguments) == 0

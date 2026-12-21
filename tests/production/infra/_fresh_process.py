@@ -45,9 +45,7 @@ def _child_environment() -> dict[str, str]:
     return environment
 
 
-def _assert_child_report(
-    result: subprocess.CompletedProcess[str], report: Path, node: str
-) -> None:
+def _assert_child_report(result: subprocess.CompletedProcess[str], report: Path, node: str) -> None:
     if result.returncode != 0:
         pytest.fail(f"fresh_child_failed rc={result.returncode} stdout={result.stdout!r}")
     try:

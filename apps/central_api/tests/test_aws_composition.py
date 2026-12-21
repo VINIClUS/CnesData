@@ -1,4 +1,5 @@
 """Composição do perfil aws da API: runtime, lifespan e fail-closed."""
+
 from __future__ import annotations
 
 import ast
@@ -55,8 +56,12 @@ STATE_MACHINE_FIXTURE = (
 PRODUCTION_FIXTURE = STATE_MACHINE_FIXTURE.with_name("production_public_ip.json")
 API_COMPOSITION = Path(composition.__file__)
 COMPONENT_FIELDS = (
-    "control_plane", "object_store", "executor", "raw_ingestion",
-    "source_catalog", "run_planning",
+    "control_plane",
+    "object_store",
+    "executor",
+    "raw_ingestion",
+    "source_catalog",
+    "run_planning",
 )
 
 
@@ -81,7 +86,8 @@ def _aws_values() -> dict[str, str]:
 
 
 def _step_functions_client(
-    workflow_type: str = "STANDARD", fixture: Path = STATE_MACHINE_FIXTURE,
+    workflow_type: str = "STANDARD",
+    fixture: Path = STATE_MACHINE_FIXTURE,
 ) -> Mock:
     client = Mock(name="stepfunctions")
     client.describe_state_machine.return_value = {
@@ -152,7 +158,9 @@ def test_api_aws_instala_runtime_completo_oidc_e_serving(session: Mock) -> None:
     assert isinstance(runtime.services.serving_access, S3SignedServingAccess)
     assert cast("Any", runtime.services.billing_storage).client is session.clients["dynamodb"]
     assert [call.args[0] for call in session.client.call_args_list] == [
-        "dynamodb", "s3", "stepfunctions",
+        "dynamodb",
+        "s3",
+        "stepfunctions",
     ]
     session.clients["stepfunctions"].describe_state_machine.assert_called_once_with(
         stateMachineArn=STATE_MACHINE_ARN,
@@ -171,7 +179,8 @@ def test_api_aws_planeja_com_executor_e_politica_canonicos(session: Mock) -> Non
     assert planning._dependencies.source_catalog is runtime.source_catalog
     assert cast("Any", planning._execution.callbacks.started).downstream is started
     assert (planning._execution.deployment_limit, planning._execution.dispatch_lease_seconds) == (
-        8, 300,
+        8,
+        300,
     )
 
 
@@ -244,7 +253,8 @@ def test_api_aws_producao_admite_pelo_gate_e_probe_do_executor() -> None:
     ids=["producao-com-ip-privado", "generico-com-ip-publico"],
 )
 def test_api_aws_nao_aceita_o_modo_de_rede_do_outro_perfil(
-    values: Mapping[str, str], fixture: Path,
+    values: Mapping[str, str],
+    fixture: Path,
 ) -> None:
     session = _session(_step_functions_client(fixture=fixture))
 
@@ -254,13 +264,15 @@ def test_api_aws_nao_aceita_o_modo_de_rede_do_outro_perfil(
 
 def test_api_aws_producao_sem_security_group_falha_antes_da_aws() -> None:
     settings = replace(
-        AwsRuntimeSettings.from_mapping(PRODUCTION_VALUES), security_group_id=None,
+        AwsRuntimeSettings.from_mapping(PRODUCTION_VALUES),
+        security_group_id=None,
     )
     step_functions = _step_functions_client(fixture=PRODUCTION_FIXTURE)
     clients = AwsClients(dynamodb=Mock(), s3=Mock(), step_functions=step_functions)
 
     with pytest.raises(
-        AwsRuntimeConfigurationError, match=r"^production_security_group_required$",
+        AwsRuntimeConfigurationError,
+        match=r"^production_security_group_required$",
     ):
         composition._validate_runtime(settings, clients)
 
@@ -285,8 +297,11 @@ def test_callback_de_manifesto_aceito_descarta_retorno() -> None:
 
 def test_builders_e_helpers_tem_corpo_menor_que_cinquenta_linhas() -> None:
     names = {
-        "build_runtime", "_build_aws_api_runtime", "_validate_runtime",
-        "_execution_config", "_notify_accepted",
+        "build_runtime",
+        "_build_aws_api_runtime",
+        "_validate_runtime",
+        "_execution_config",
+        "_notify_accepted",
     }
     tree = ast.parse(API_COMPOSITION.read_text(encoding="utf-8"))
     functions = {node.name: node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
@@ -323,7 +338,8 @@ def test_deps_aws_instala_verificador_oidc_do_issuer_configurado(
 
     assert isinstance(verifier, OidcVerifier)
     assert (verifier._issuer, verifier._audience) == (
-        "https://id.example.test", "cnesdata-dashboard",
+        "https://id.example.test",
+        "cnesdata-dashboard",
     )
 
 
@@ -338,7 +354,8 @@ def test_deps_aws_health_nao_exige_identidade(
         TestClient(app) as client,
     ):
         response = client.get(
-            "/api/v1/system/health", headers={"Authorization": "Bearer lixo"},
+            "/api/v1/system/health",
+            headers={"Authorization": "Bearer lixo"},
         )
 
     assert response.status_code == 200
@@ -373,7 +390,8 @@ def test_deps_aws_serving_sem_contexto_autorizado_retorna_401(state: dict[str, M
     ids=["raw-backend", "chave-estatica-raw"],
 )
 def test_deps_aws_falha_fechado_com_backend_raw_legado(
-    conflict: dict[str, str], monkeypatch: pytest.MonkeyPatch,
+    conflict: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _set_env(monkeypatch, _aws_values() | conflict)
     app = _make_app()
@@ -388,7 +406,10 @@ def test_deps_aws_falha_fechado_com_backend_raw_legado(
 
 @pytest.mark.parametrize(("cidrs", "warned"), [("", True), ("172.16.0.0/12", False)])
 def test_deps_aws_avisa_no_boot_sem_trusted_proxy_cidrs(
-    cidrs: str, warned: bool, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+    cidrs: str,
+    warned: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     _set_env(monkeypatch, _aws_values() | {"TRUSTED_PROXY_CIDRS": cidrs})
     app = _make_app()

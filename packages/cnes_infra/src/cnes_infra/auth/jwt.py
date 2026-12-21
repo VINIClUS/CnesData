@@ -1,4 +1,5 @@
 """Cache de JWKS por TTL e erro TokenInvalid compartilhados pela verificação OIDC."""
+
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -21,7 +22,9 @@ class _JwksCache:
     resolve_jwks_uri: Callable[[dict[str, Any]], str]
     error: Callable[[FetchStage, Exception], TokenInvalid]
     _keys: list[dict[str, Any]] = field(
-        default_factory=list[dict[str, Any]], init=False, repr=False,
+        default_factory=list[dict[str, Any]],
+        init=False,
+        repr=False,
     )
     _fetched_at: float = field(default=0.0, init=False, repr=False)
     _jwks_uri: str = field(default="", init=False, repr=False)

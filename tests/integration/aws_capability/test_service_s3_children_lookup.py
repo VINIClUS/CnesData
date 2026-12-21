@@ -150,9 +150,7 @@ def test_lista_terminal_vazia_nao_autoriza_none_do_par(read_lab: ReadLab, kind: 
     reason = "service=inventory_invalid" if kind == "upload" else "service=lookup_inconclusive"
     assert error.value.args == (reason,)
     assert_failure(error.value, read_lab)
-    assert_process(
-        read_lab, trace("location", "tags", "parts" if kind == "upload" else "versions")
-    )
+    assert_process(read_lab, trace("location", "tags", "parts" if kind == "upload" else "versions"))
 
 
 def test_lookup_consume_segunda_pagina_com_os_dois_markers(read_lab: ReadLab) -> None:
@@ -330,9 +328,7 @@ def test_mesma_key_nao_substitui_versionid_ou_uploadid_exato(
         read_lab.services.lookup(resource(kind), read_lab.context)
     assert error.value.args == ("service=lookup_inconclusive",)
     assert_failure(error.value, read_lab)
-    assert_process(
-        read_lab, trace("location", "tags", "parts" if kind == "upload" else "versions")
-    )
+    assert_process(read_lab, trace("location", "tags", "parts" if kind == "upload" else "versions"))
 
 
 def test_busca_apos_omissao_refaz_prova_e_pode_encontrar_versao(read_lab: ReadLab) -> None:

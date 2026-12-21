@@ -12,7 +12,6 @@ from cnes_domain.contracts.sihd_columns import (
 
 
 class TestSchemaEstabelecimento:
-
     def test_contem_cnes(self):
         assert "CNES" in SCHEMA_ESTABELECIMENTO
 
@@ -24,7 +23,6 @@ class TestSchemaEstabelecimento:
 
 
 class TestSchemaProfissional:
-
     def test_contem_cpf(self):
         assert "CPF" in SCHEMA_PROFISSIONAL
 
@@ -36,7 +34,6 @@ class TestSchemaProfissional:
 
 
 class TestSchemaEquipe:
-
     def test_contem_ine(self):
         assert "INE" in SCHEMA_EQUIPE
 
@@ -45,7 +42,6 @@ class TestSchemaEquipe:
 
 
 class TestSchemaAih:
-
     def test_contem_num_aih(self):
         assert "NUM_AIH" in SCHEMA_AIH
 
@@ -57,7 +53,6 @@ class TestSchemaAih:
 
 
 class TestSchemaProcedimentoAih:
-
     def test_contem_num_aih(self):
         assert "NUM_AIH" in SCHEMA_PROCEDIMENTO_AIH
 

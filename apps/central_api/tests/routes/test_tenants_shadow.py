@@ -34,7 +34,10 @@ def _client(env: TenantEnv, observer: Any) -> TestClient:
     app.include_router(tenants.router)
     mode = BillingMode.DISABLED
     gates = ApiBillingGates(
-        mode, cast("Any", env.gate), cast("Any", env.capacity), TenantAccountResolver(mode),
+        mode,
+        cast("Any", env.gate),
+        cast("Any", env.capacity),
+        TenantAccountResolver(mode),
         observer=observer,
     )
     app.dependency_overrides[tenants.get_tenant_gates] = lambda: gates
@@ -67,7 +70,8 @@ def test_gate_real_negado_nao_chama_observador() -> None:
     response = _create(_client(env, observer))
 
     assert (response.status_code, response.json()["detail"]) == (
-        403, "tenant_entitlement_denied",
+        403,
+        "tenant_entitlement_denied",
     )
     assert observer.observations == []
 
@@ -84,10 +88,15 @@ class _NoAudit:
 
 def test_falha_do_observador_real_mantem_201() -> None:
     env = TenantEnv()
-    observer = ShadowEntitlementObserver(ShadowObserverDependencies(
-        cast("Any", None), cast("Any", _BrokenProjection()), cast("Any", None), _NoAudit(),
-        lambda: NOW,
-    ))
+    observer = ShadowEntitlementObserver(
+        ShadowObserverDependencies(
+            cast("Any", None),
+            cast("Any", _BrokenProjection()),
+            cast("Any", None),
+            _NoAudit(),
+            lambda: NOW,
+        )
+    )
 
     response = _create(_client(env, observer))
 

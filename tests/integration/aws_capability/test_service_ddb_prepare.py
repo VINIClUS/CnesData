@@ -139,7 +139,6 @@ def _probe(lab: ReadLab, reason: str | None = None) -> Any:
     return error.value
 
 
-
 @pytest.mark.parametrize("profile", ["ddb-transactions", "ddb-conditions", "ddb-ttl-gsi"])
 def test_preparo_valido_conclui_perfil_com_observacoes(
     read_lab: ReadLab, profile: str, clock: Clock
@@ -218,7 +217,8 @@ def test_ttl_ja_enabling_so_le_ate_enabled(read_lab: ReadLab, clock: Clock) -> N
 
 
 @pytest.mark.parametrize(
-    "case", ["spec", "extra", "duplicado", "estrangeiro", "filho", "lane", "vazio"])
+    "case", ["spec", "extra", "duplicado", "estrangeiro", "filho", "lane", "vazio"]
+)
 def test_guard_local_rejeita_sem_io(read_lab: ReadLab, case: str) -> None:
     spec, resources, context = read_lab.services.spec, [ROOT], read_lab.context
     if case == "spec":
@@ -259,13 +259,26 @@ def test_outros_perfis_preservam_stub_e_resposta_enfileirada(
     assert read_lab.process.outcomes == queued
 
 
-
 @pytest.mark.parametrize(
     "case",
-    ["arn_conta", "arn_regiao", "arn_nome", "nome", "gsi_ausente", "gsi_duplicado", "gsi_chave",
-     "projecao", "atributo", "atributo_duplicado", "chave", "protection", "protection_int",
-     "billing",
-     "terminal", "status_tipo"],
+    [
+        "arn_conta",
+        "arn_regiao",
+        "arn_nome",
+        "nome",
+        "gsi_ausente",
+        "gsi_duplicado",
+        "gsi_chave",
+        "projecao",
+        "atributo",
+        "atributo_duplicado",
+        "chave",
+        "protection",
+        "protection_int",
+        "billing",
+        "terminal",
+        "status_tipo",
+    ],
 )
 def test_readiness_invalida_nao_le_tags_nem_muta(
     read_lab: ReadLab, case: str, clock: Clock, privacy: Privacy
@@ -340,8 +353,17 @@ def test_tags_ambiguas_ou_ausentes_recusam_preparo(read_lab: ReadLab, case: str)
 
 @pytest.mark.parametrize(
     "case",
-    ["disabling", "foreign", "disabled_foreign", "missing", "malformed", "unknown",
-     "bad_echo", "post_disabled", "echo_int"],
+    [
+        "disabling",
+        "foreign",
+        "disabled_foreign",
+        "missing",
+        "malformed",
+        "unknown",
+        "bad_echo",
+        "post_disabled",
+        "echo_int",
+    ],
 )
 def test_ttl_invalido_nao_repete_mutacao(
     read_lab: ReadLab, case: str, clock: Clock, privacy: Privacy
@@ -362,8 +384,9 @@ def test_ttl_invalido_nao_repete_mutacao(
     privacy.check(error, read_lab)
 
 
-@pytest.mark.parametrize(("phase", "profile"),
-                         [("describe", "ddb-transactions"), ("ttl", "ddb-conditions")])
+@pytest.mark.parametrize(
+    ("phase", "profile"), [("describe", "ddb-transactions"), ("ttl", "ddb-conditions")]
+)
 def test_pending_esgota_saldo_existente_com_clock_constante_e_preserva_reserva(
     read_lab: ReadLab, phase: str, profile: str, clock: Clock
 ) -> None:
@@ -423,8 +446,16 @@ def test_orcamento_impede_primeira_leitura_sem_debito(read_lab: ReadLab, case: s
 
 @pytest.mark.parametrize(
     "case",
-    ["timeout", "invalid_json", "denied", "local_not_found", "generic_404", "internal",
-     "tags_not_found", "update_lost"],
+    [
+        "timeout",
+        "invalid_json",
+        "denied",
+        "local_not_found",
+        "generic_404",
+        "internal",
+        "tags_not_found",
+        "update_lost",
+    ],
 )
 def test_falha_de_transporte_nao_repete_nem_vaza_dados(
     read_lab: ReadLab,

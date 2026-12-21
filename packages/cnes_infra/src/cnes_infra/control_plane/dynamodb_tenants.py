@@ -161,7 +161,8 @@ class DynamoBilledTenantMixin:
             "TableName": self._table_name,
             "KeyConditionExpression": "pk = :pk AND begins_with(sk, :membership)",
             "ExpressionAttributeValues": {
-                ":pk": {"S": tenant_partition(tenant_id)}, ":membership": {"S": f"{MEMBERSHIP}#"},
+                ":pk": {"S": tenant_partition(tenant_id)},
+                ":membership": {"S": f"{MEMBERSHIP}#"},
             },
             "ConsistentRead": True,
             "Limit": 1,

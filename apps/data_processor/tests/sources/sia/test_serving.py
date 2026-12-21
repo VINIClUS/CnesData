@@ -17,9 +17,23 @@ if TYPE_CHECKING:
     from .conftest import SiaHarness
 
 _DENY_LIST = (
-    "PA_CNSPCN", "PRD_CPFPCT", "PRD_CNSPCN", "BPI_CNSMED", "BPI_CPFPCT", "BPI_CNSPAC",
-    "APA_CPFRES", "APA_CPFDIR", "APA_CPFPCT", "APA_CNSPCT", "APA_CNSRES", "APA_CNSDIR",
-    "APA_CNSEXE", "cns_profissional", "cns_paciente", "cpf", "cns",
+    "PA_CNSPCN",
+    "PRD_CPFPCT",
+    "PRD_CNSPCN",
+    "BPI_CNSMED",
+    "BPI_CPFPCT",
+    "BPI_CNSPAC",
+    "APA_CPFRES",
+    "APA_CPFDIR",
+    "APA_CPFPCT",
+    "APA_CNSPCT",
+    "APA_CNSRES",
+    "APA_CNSDIR",
+    "APA_CNSEXE",
+    "cns_profissional",
+    "cns_paciente",
+    "cpf",
+    "cns",
 )
 
 
@@ -45,16 +59,15 @@ def test_materializa_overview_e_by_establishment_iguais_ao_expected(sia: SiaHarn
 
     expected = sia.load_fixture("expected_serving.json")
     assert [document.document_name for document in result.documents] == [
-        "by-establishment", "overview",
+        "by-establishment",
+        "overview",
     ]
     for manifest, document in zip(result.manifests, result.documents, strict=True):
-        assert manifest.object_key == (
-            f"serving/354130/run-sia-1/{document.document_name}.json"
-        )
+        assert manifest.object_key == (f"serving/354130/run-sia-1/{document.document_name}.json")
         assert manifest.schema_version == f"sia-{document.document_name}-v1"
-        assert json.loads(sia.store.objects[manifest.object_key]) == expected[
-            document.document_name
-        ]
+        assert (
+            json.loads(sia.store.objects[manifest.object_key]) == expected[document.document_name]
+        )
 
 
 def test_grava_somente_os_dois_documentos_de_serving(sia: SiaHarness) -> None:

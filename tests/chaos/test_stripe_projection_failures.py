@@ -70,7 +70,9 @@ def faulty(dynamodb: Any) -> FaultyClient:
 
 @pytest.fixture
 def stack(
-    faulty: FaultyClient, table_name: str, monkeypatch: pytest.MonkeyPatch,
+    faulty: FaultyClient,
+    table_name: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> BillingStack:
     install_fake_stripe(monkeypatch)
     return BillingStack(faulty, table_name)
@@ -114,7 +116,8 @@ def test_dynamodb_indisponivel_no_webhook_responde_503(stack: BillingStack, faul
 
 
 def test_dynamodb_inalcancavel_no_webhook_nao_confirma_entrega(
-    stack: BillingStack, faulty: Any,
+    stack: BillingStack,
+    faulty: Any,
 ) -> None:
     faulty.fail("put_item", ENDPOINT_DOWN)
     response = stack.post_webhook("evt_01")
@@ -124,10 +127,14 @@ def test_dynamodb_inalcancavel_no_webhook_nao_confirma_entrega(
 
 
 @pytest.mark.parametrize(
-    "error", [unavailable_error("GetItem"), ENDPOINT_DOWN], ids=["client_error", "endpoint"],
+    "error",
+    [unavailable_error("GetItem"), ENDPOINT_DOWN],
+    ids=["client_error", "endpoint"],
 )
 def test_dynamodb_indisponivel_faz_gate_critico_falhar_fechado(
-    stack: BillingStack, faulty: Any, error: Exception,
+    stack: BillingStack,
+    faulty: Any,
+    error: Exception,
 ) -> None:
     project_first_event(stack)
     reservations_before = len(stack.quotas.commands)
@@ -139,7 +146,8 @@ def test_dynamodb_indisponivel_faz_gate_critico_falhar_fechado(
 
 
 def test_dynamodb_indisponivel_no_commit_deixa_estado_recuperavel(
-    stack: BillingStack, faulty: Any,
+    stack: BillingStack,
+    faulty: Any,
 ) -> None:
     stack.post_webhook("evt_01")
     faulty.fail("transact_write_items", unavailable_error("TransactWriteItems"))
@@ -154,7 +162,8 @@ def test_dynamodb_indisponivel_no_commit_deixa_estado_recuperavel(
 
 
 def test_queda_total_do_dynamodb_apos_claim_recupera_por_lease(
-    stack: BillingStack, faulty: Any,
+    stack: BillingStack,
+    faulty: Any,
 ) -> None:
     stack.post_webhook("evt_01")
 

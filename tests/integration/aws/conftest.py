@@ -1,4 +1,5 @@
 """Bootstrap dos emuladores da suíte AWS-014: tabela, buckets e state machines isolados."""
+
 from __future__ import annotations
 
 import json
@@ -67,7 +68,9 @@ class _Endpoints:
 
 def _client(service: str, endpoint: str) -> Any:
     return boto3.client(
-        cast("Any", service), endpoint_url=endpoint, region_name=_REGION,
+        cast("Any", service),
+        endpoint_url=endpoint,
+        region_name=_REGION,
         aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID", "test"),
         aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY", "test"),
         config=Config(retries={"max_attempts": 2}),
@@ -125,7 +128,9 @@ def state_machines(emulator_endpoints: _Endpoints) -> Iterator[dict[str, str]]:
     }
     arns = {
         kind: client.create_state_machine(
-            name=f"aws014-{kind}-{suffix}", definition=definition, roleArn=_ROLE_ARN,
+            name=f"aws014-{kind}-{suffix}",
+            definition=definition,
+            roleArn=_ROLE_ARN,
             type=workflow_type,
         )["stateMachineArn"]
         for kind, (definition, workflow_type) in definitions.items()
@@ -180,12 +185,15 @@ def _delete_bucket(client: Any, bucket: str) -> None:
 
 @pytest.fixture
 def aws_resources(
-    emulator_endpoints: _Endpoints, state_machines: dict[str, str],
+    emulator_endpoints: _Endpoints,
+    state_machines: dict[str, str],
 ) -> Iterator[EmulatorResources]:
     suffix = uuid4().hex[:12]
     resources = EmulatorResources(
-        table_name=f"aws014-{suffix}", data_bucket=f"aws014-data-{suffix}",
-        audit_bucket=f"aws014-audit-{suffix}", state_machine_arn=state_machines["standard"],
+        table_name=f"aws014-{suffix}",
+        data_bucket=f"aws014-data-{suffix}",
+        audit_bucket=f"aws014-audit-{suffix}",
+        state_machine_arn=state_machines["standard"],
         recovery_state_machine_arn=state_machines["recovery"],
         dynamodb_endpoint=emulator_endpoints.dynamodb,
         service_endpoint=emulator_endpoints.services,
@@ -202,30 +210,41 @@ def aws_resources(
 
 
 def _build_runtime(
-    resources: EmulatorResources, clock: MutableClock, overrides: dict[str, str] | None = None,
+    resources: EmulatorResources,
+    clock: MutableClock,
+    overrides: dict[str, str] | None = None,
 ) -> AwsTestRuntime:
     session = new_session(resources)
     values = runtime_values(resources, overrides)
     api = build_runtime("aws", values, cast("Session", session))
     policy = AwsExecutionPolicy(BillingSettings.from_mapping(values), noop_execution_started)
     unit = build_aws_unit_runtime(
-        AwsUnitSettings.from_mapping(values), cast("Session", session), clock.now, policy,
+        AwsUnitSettings.from_mapping(values),
+        cast("Session", session),
+        clock.now,
+        policy,
     )
     recovery = build_aws_recovery_runtime(
         AwsRecoverySettings.from_mapping(recovery_runtime_values(resources, overrides)),
-        cast("Session", session), clock.now, policy,
+        cast("Session", session),
+        clock.now,
+        policy,
     )
     return AwsTestRuntime(
         api=api,
         processor=processor_view(unit, recovery),
-        clock=clock, resources=resources, s3=session.client("s3"),
-        step_functions=session.client("stepfunctions"), dynamodb=session.client("dynamodb"),
+        clock=clock,
+        resources=resources,
+        s3=session.client("s3"),
+        step_functions=session.client("stepfunctions"),
+        dynamodb=session.client("dynamodb"),
     )
 
 
 @pytest.fixture
 def aws_runtime(
-    monkeypatch: pytest.MonkeyPatch, aws_resources: EmulatorResources,
+    monkeypatch: pytest.MonkeyPatch,
+    aws_resources: EmulatorResources,
 ) -> AwsTestRuntime:
     clock = MutableClock(datetime.now(UTC).replace(microsecond=0))
     for module in (api_composition, api_deps):
@@ -242,20 +261,24 @@ def _closed_loopback_endpoint() -> str:
 
 @pytest.fixture
 def dynamodb_outage_runtime(
-    monkeypatch: pytest.MonkeyPatch, aws_runtime: AwsTestRuntime,
+    monkeypatch: pytest.MonkeyPatch,
+    aws_runtime: AwsTestRuntime,
 ) -> AwsTestRuntime:
     # boto3 backs off for seconds per call against a refused port; a single attempt keeps the
     # fail-closed check fast and leaves the production client configuration untouched.
     monkeypatch.setenv("AWS_MAX_ATTEMPTS", "1")
     endpoint = _closed_loopback_endpoint()
     return _build_runtime(
-        aws_runtime.resources, aws_runtime.clock, {"DYNAMODB_ENDPOINT_URL": endpoint},
+        aws_runtime.resources,
+        aws_runtime.clock,
+        {"DYNAMODB_ENDPOINT_URL": endpoint},
     )
 
 
 @pytest.fixture
 def serving_client(
-    monkeypatch: pytest.MonkeyPatch, aws_runtime: AwsTestRuntime,
+    monkeypatch: pytest.MonkeyPatch,
+    aws_runtime: AwsTestRuntime,
 ) -> Iterator[TestClient]:
     for name, value in runtime_values(aws_runtime.resources).items():
         monkeypatch.setenv(name, value)

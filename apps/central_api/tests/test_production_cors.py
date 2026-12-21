@@ -1,4 +1,5 @@
 """Matriz CORS de produção (PROFILE=aws + AWS_PRODUCTION_POLICY=true) e seu discriminador."""
+
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
@@ -39,6 +40,7 @@ def _make_app() -> "FastAPI":
         patch("central_api.app.init_telemetry"),
     ):
         from central_api.app import create_app
+
         return create_app()
 
 
@@ -53,7 +55,10 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 
 def _preflight(
-    client: TestClient, origin: str, method: str, headers: str | None,
+    client: TestClient,
+    origin: str,
+    method: str,
+    headers: str | None,
 ) -> "Response":
     request_headers = {"Origin": origin, "Access-Control-Request-Method": method}
     if headers is not None:
@@ -77,13 +82,18 @@ def test_preflight_permite_so_origem_cnesdata(client: TestClient, origin: str) -
     assert "access-control-allow-credentials" not in denied.headers
 
 
-@pytest.mark.parametrize(("method", "headers"), [
-    ("GET", "authorization, x-tenant-id"),
-    ("POST", CONTRACT_HEADERS),
-    ("POST", None),
-])
+@pytest.mark.parametrize(
+    ("method", "headers"),
+    [
+        ("GET", "authorization, x-tenant-id"),
+        ("POST", CONTRACT_HEADERS),
+        ("POST", None),
+    ],
+)
 def test_preflight_permite_get_e_post_com_headers_do_contrato(
-    client: TestClient, method: str, headers: str | None,
+    client: TestClient,
+    method: str,
+    headers: str | None,
 ) -> None:
     response = _preflight(client, PRODUCTION_ORIGIN, method, headers)
 
@@ -91,24 +101,33 @@ def test_preflight_permite_get_e_post_com_headers_do_contrato(
     assert response.headers["access-control-allow-origin"] == PRODUCTION_ORIGIN
     assert _listed(response, "access-control-allow-methods") == {"get", "post"}
     assert _listed(response, "access-control-allow-headers") == {
-        "authorization", "content-type", "x-tenant-id",
-        "accept", "accept-language", "content-language",
+        "authorization",
+        "content-type",
+        "x-tenant-id",
+        "accept",
+        "accept-language",
+        "content-language",
     }
     assert response.headers["access-control-max-age"] == "600"
     assert "access-control-allow-credentials" not in response.headers
 
 
-@pytest.mark.parametrize(("method", "headers"), [
-    ("PUT", "content-type"),
-    ("PATCH", "content-type"),
-    ("DELETE", None),
-    ("POST", f"{CONTRACT_HEADERS}, x-admin-token"),
-    ("POST", "content-type, cookie"),
-    ("POST", "*"),
-    ("GET", "authorization, x-requested-with"),
-])
+@pytest.mark.parametrize(
+    ("method", "headers"),
+    [
+        ("PUT", "content-type"),
+        ("PATCH", "content-type"),
+        ("DELETE", None),
+        ("POST", f"{CONTRACT_HEADERS}, x-admin-token"),
+        ("POST", "content-type, cookie"),
+        ("POST", "*"),
+        ("GET", "authorization, x-requested-with"),
+    ],
+)
 def test_preflight_nega_metodo_e_header_extra(
-    client: TestClient, method: str, headers: str | None,
+    client: TestClient,
+    method: str,
+    headers: str | None,
 ) -> None:
     response = _preflight(client, PRODUCTION_ORIGIN, method, headers)
 
@@ -121,10 +140,12 @@ def test_resposta_simples_ecoa_so_a_origem_cnesdata_sem_credentials(
     client: TestClient,
 ) -> None:
     allowed = client.get(
-        HEALTH_PATH, headers={"Origin": PRODUCTION_ORIGIN, "Cookie": SESSION_COOKIE},
+        HEALTH_PATH,
+        headers={"Origin": PRODUCTION_ORIGIN, "Cookie": SESSION_COOKIE},
     )
     denied = client.get(
-        HEALTH_PATH, headers={"Origin": FOREIGN_ORIGIN, "Cookie": SESSION_COOKIE},
+        HEALTH_PATH,
+        headers={"Origin": FOREIGN_ORIGIN, "Cookie": SESSION_COOKIE},
     )
 
     assert allowed.status_code == 200
@@ -135,14 +156,20 @@ def test_resposta_simples_ecoa_so_a_origem_cnesdata_sem_credentials(
     assert "access-control-allow-credentials" not in denied.headers
 
 
-@pytest.mark.parametrize(("method", "path", "status"), [
-    ("POST", "/api/v1/activate/confirm", 401),
-    ("POST", "/activate/confirm", 404),
-    ("GET", "/api/v1/dashboard/agents/status", 401),
-    ("GET", "/api/v1/rota-inexistente", 404),
-])
+@pytest.mark.parametrize(
+    ("method", "path", "status"),
+    [
+        ("POST", "/api/v1/activate/confirm", 401),
+        ("POST", "/activate/confirm", 404),
+        ("GET", "/api/v1/dashboard/agents/status", 401),
+        ("GET", "/api/v1/rota-inexistente", 404),
+    ],
+)
 def test_respostas_de_erro_seguem_a_politica_exata(
-    client: TestClient, method: str, path: str, status: int,
+    client: TestClient,
+    method: str,
+    path: str,
+    status: int,
 ) -> None:
     allowed = client.request(method, path, headers={"Origin": PRODUCTION_ORIGIN})
     denied = client.request(method, path, headers={"Origin": FOREIGN_ORIGIN})
@@ -170,15 +197,19 @@ def test_cors_policy_de_producao_e_exata(profile: str) -> None:
     )
 
 
-@pytest.mark.parametrize("values", [
-    {},
-    {"AWS_PRODUCTION_POLICY": "invalida"},
-    {"PROFILE": "aws"},
-    {"PROFILE": "aws", "AWS_PRODUCTION_POLICY": "false"},
-    {"PROFILE": "awss", "AWS_PRODUCTION_POLICY": "true"},
-])
+@pytest.mark.parametrize(
+    "values",
+    [
+        {},
+        {"AWS_PRODUCTION_POLICY": "invalida"},
+        {"PROFILE": "aws"},
+        {"PROFILE": "aws", "AWS_PRODUCTION_POLICY": "false"},
+        {"PROFILE": "awss", "AWS_PRODUCTION_POLICY": "true"},
+    ],
+)
 def test_fora_de_producao_aws_mantem_a_politica_atual(
-    monkeypatch: pytest.MonkeyPatch, values: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    values: dict[str, str],
 ) -> None:
     from central_api.app import CorsPolicy, cors_policy
 
@@ -195,7 +226,8 @@ def test_fora_de_producao_aws_mantem_a_politica_atual(
 
 @pytest.mark.parametrize("raw", ["TRUE", "yes", ""])
 def test_production_policy_invalida_falha_no_build_da_app(
-    monkeypatch: pytest.MonkeyPatch, raw: str,
+    monkeypatch: pytest.MonkeyPatch,
+    raw: str,
 ) -> None:
     monkeypatch.setenv("PROFILE", "aws")
     monkeypatch.setenv("AWS_PRODUCTION_POLICY", raw)

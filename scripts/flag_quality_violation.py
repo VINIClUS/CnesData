@@ -1,4 +1,5 @@
 """Emit quality violation label + STEP_SUMMARY; exit 1 to fail CI job."""
+
 from __future__ import annotations
 
 import argparse

@@ -142,9 +142,7 @@ def _unprocessed(reply: Reply) -> int:
     return sum(len(rows) for rows in pending.values())
 
 
-def _readback(
-    commands: CommandPort, root: Resource, context: RequestContext
-) -> dict[str, object]:
+def _readback(commands: CommandPort, root: Resource, context: RequestContext) -> dict[str, object]:
     total = 0
     start: object = None
     for _ in range(context.budget.limits.pages):

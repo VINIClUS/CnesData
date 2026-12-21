@@ -89,7 +89,8 @@ def test_role_de_cutoff_confia_so_na_lambda_da_conta_e_nao_tem_anexos(
     ]
     assert attachments == []
     inline = [
-        item["address"] for item in of_type(bootstrap_plan, "aws_iam_role_policy")
+        item["address"]
+        for item in of_type(bootstrap_plan, "aws_iam_role_policy")
         if item["address"].startswith("module.athena.")
     ]
     assert inline == [CUTOFF_POLICY_ADDRESS]
@@ -167,7 +168,9 @@ def test_alarme_de_cutoff_soma_tres_estados_dml_em_janela_deslizante_de_1_dia(
     )
     assert queries["total"]["return_data"] is True
     for identifier, state in (
-        ("succeeded", "SUCCEEDED"), ("failed", "FAILED"), ("canceled", "CANCELED")
+        ("succeeded", "SUCCEEDED"),
+        ("failed", "FAILED"),
+        ("canceled", "CANCELED"),
     ):
         (metric,) = queries[identifier]["metric"]
         assert metric["namespace"] == "AWS/Athena"
@@ -203,7 +206,9 @@ def test_janela_e_corte_por_query_cabem_nos_100_gb_do_mes(scheduled_plan: Node) 
     }
     window, cutoff = alarm["threshold"], configuration["bytes_scanned_cutoff_per_query"]
     assert (window, period, cutoff) == (
-        contract["window_bytes"], contract["window_seconds"], contract["per_query_cutoff_bytes"],
+        contract["window_bytes"],
+        contract["window_seconds"],
+        contract["per_query_cutoff_bytes"],
     )
     assert configuration["enforce_workgroup_configuration"] is True
     assert period * alarm["evaluation_periods"] <= 86_400, "evaluation_not_per_minute"

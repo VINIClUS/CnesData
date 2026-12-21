@@ -1,4 +1,5 @@
 """Erros posteriores à conclusão comprovada não compensam a execução concluída."""
+
 from __future__ import annotations
 
 from dataclasses import replace
@@ -89,7 +90,8 @@ def test_erro_started_apos_conclusao_propaga_sem_cancelar_onda(race: _Race) -> N
 
 
 def test_reconcile_terminal_antes_do_confirm_nao_cancela_onda_concluida(
-    race: _Race, gate: DynamoDBControlPlane,
+    race: _Race,
+    gate: DynamoDBControlPlane,
 ) -> None:
     race.prepare_last_wave()
     admission = EnvironmentAdmission(
@@ -118,7 +120,8 @@ def test_reconcile_terminal_antes_do_confirm_nao_cancela_onda_concluida(
 
 
 def test_erro_probe_no_settle_apos_conclusao_propaga_sem_cancelar_onda(
-    race: _Race, gate: DynamoDBControlPlane,
+    race: _Race,
+    gate: DynamoDBControlPlane,
 ) -> None:
     race.prepare_last_wave()
     admission = EnvironmentAdmission(

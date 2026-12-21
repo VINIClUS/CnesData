@@ -108,7 +108,10 @@ class DynamoEntitlementProjection:
         return self._classify_failure(claim, account_id, command.expected_version)
 
     def complete_claim_unchanged(
-        self, claim: InboxClaim, billing_account_id: str, expected_version: int,
+        self,
+        claim: InboxClaim,
+        billing_account_id: str,
+        expected_version: int,
     ) -> bool:
         """Conclui o inbox sob o fence sem gravar snapshot, se a versão ainda for a esperada.
 

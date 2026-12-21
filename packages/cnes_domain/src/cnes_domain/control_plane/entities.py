@@ -34,26 +34,42 @@ type JsonValue = bool | int | float | str | list[JsonValue] | dict[str, JsonValu
 type UtcDatetime = datetime
 _LOWER_HEX_64 = re.compile(r"^[0-9a-f]{64}$")
 _ERROR_CODE = re.compile(r"^[A-Za-z0-9_.:-]+$")
+
+
 def optional_non_blank(value: str | None) -> str | None:
     return require_non_blank(value) if value is not None else value
+
+
 def require_utc(value: datetime) -> datetime:
     if value.tzinfo is None or value.utcoffset() != timedelta(0):
         raise ValueError("datetime_not_utc")
     return value
+
+
 def _optional_utc(value: datetime | None) -> datetime | None:
     return require_utc(value) if value is not None else value
+
+
 def require_sha256(value: str) -> str:
     if not _LOWER_HEX_64.fullmatch(value):
         raise ValueError("invalid_sha256")
     return value
+
+
 def optional_sha256(value: str | None) -> str | None:
     return require_sha256(value) if value is not None else value
+
+
 def optional_error_code(value: str | None) -> str | None:
     if value is not None and not _ERROR_CODE.fullmatch(value):
         raise ValueError("invalid_error_code")
     return value
+
+
 def _optional_key_component(value: str | None) -> str | None:
     return require_key_component(value) if value is not None else value
+
+
 def _require_sidecar_key(value: str) -> str:
     if value.startswith("/") or "//" in value or "\\" in value:
         raise ValueError("invalid_manifest_key")
@@ -62,6 +78,8 @@ def _require_sidecar_key(value: str) -> str:
     if len(parts) < 3 or parts[-1] not in {"manifest.json", "run-manifest.json"} or invalid_parts:
         raise ValueError("invalid_manifest_key")
     return value
+
+
 def _require_finite_json(value: JsonValue) -> JsonValue:
     if isinstance(value, float) and not isfinite(value):
         raise ValueError("non_finite_json_float")
@@ -72,26 +90,36 @@ def _require_finite_json(value: JsonValue) -> JsonValue:
         for item in value.values():
             _require_finite_json(item)
     return value
+
+
 def unique_non_blank(values: tuple[str, ...], duplicate_message: str) -> tuple[str, ...]:
     for value in values:
         require_non_blank(value)
     if len(set(values)) != len(values):
         raise ValueError(duplicate_message)
     return values
+
+
 def require_unique_refs(refs: tuple[ManifestRef, ...]) -> None:
     ids = {ref.manifest_id for ref in refs}
     keys = {ref.manifest_key for ref in refs}
     if len(ids) != len(refs) or len(keys) != len(refs):
         raise ValueError("duplicate_manifest_ref")
+
+
 class ControlPlaneModel(BaseModel):
     model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
     _tenant_key_component = field_validator("tenant_id", check_fields=False)(require_key_component)
+
+
 class Tenant(ControlPlaneModel):
     tenant_id: TenantId
     municipality_name: str
     created_at: datetime
     _strings = field_validator("municipality_name")(require_non_blank)
     _created_utc = field_validator("created_at")(require_utc)
+
+
 class Membership(ControlPlaneModel):
     tenant_id: TenantId
     user_id: str
@@ -101,6 +129,8 @@ class Membership(ControlPlaneModel):
     _strings = field_validator("user_id", "role")(require_non_blank)
     _oidc_issuer = field_validator("oidc_issuer")(optional_non_blank)
     _created_utc = field_validator("created_at")(require_utc)
+
+
 class Agent(ControlPlaneModel):
     tenant_id: TenantId
     agent_id: str
@@ -112,6 +142,8 @@ class Agent(ControlPlaneModel):
     _strings = field_validator("agent_id", "version")(require_non_blank)
     _fingerprint = field_validator("certificate_fingerprint")(require_sha256)
     _datetimes = field_validator("last_seen_at", "created_at")(_optional_utc)
+
+
 class Job(ControlPlaneModel):
     tenant_id: TenantId
     job_id: str
@@ -138,6 +170,7 @@ class Job(ControlPlaneModel):
     _optional_ids = field_validator("lease_owner", "result_manifest_id")(optional_non_blank)
     _error_value = field_validator("error_code")(optional_error_code)
     _rejected_hash = field_validator("rejected_manifest_sha256")(optional_sha256)
+
     @model_validator(mode="after")
     def _validate_consistency(self) -> Job:
         if (self.lease_owner is None) != (self.lease_until is None):
@@ -166,11 +199,15 @@ class Job(ControlPlaneModel):
             raise ValueError("invalid_result_manifest_key")
         if parts[-1] != "manifest.json":
             raise ValueError("invalid_result_manifest_key")
+
+
 class RunDependency(ControlPlaneModel):
     source_type: str
     file_subtype: str
     required: bool
     _components = field_validator("source_type", "file_subtype")(require_key_component)
+
+
 class Run(ControlPlaneModel):
     tenant_id: TenantId
     run_id: str
@@ -183,6 +220,7 @@ class Run(ControlPlaneModel):
     _strings = field_validator("run_id", "dataset_name")(require_non_blank)
     _competencia_value = field_validator("competencia")(require_competencia)
     _created_utc = field_validator("created_at")(require_utc)
+
     @field_validator("missing_sources")
     @classmethod
     def _missing_unique(cls, values: tuple[str, ...]) -> tuple[str, ...]:
@@ -196,11 +234,14 @@ class Run(ControlPlaneModel):
         if len(identities) != len(self.dependencies):
             raise ValueError("duplicate_dependency")
         return self
+
+
 class ManifestRef(ControlPlaneModel):
     manifest_id: str
     manifest_key: str
     _identifier = field_validator("manifest_id")(require_non_blank)
     _sidecar = field_validator("manifest_key")(_require_sidecar_key)
+
 
 class RawManifestRecord(ControlPlaneModel):
     tenant_id: TenantId
@@ -230,6 +271,7 @@ class RawManifestRecord(ControlPlaneModel):
     _created_utc = field_validator("created_at")(require_utc)
     _base_snapshot = field_validator("base_snapshot_id")(_optional_key_component)
     _previous_hash = field_validator("previous_manifest_sha256")(optional_sha256)
+
     @model_validator(mode="after")
     def _validate_chain(self) -> RawManifestRecord:
         if self.sequence < 1:
@@ -244,6 +286,7 @@ class RawManifestRecord(ControlPlaneModel):
             raise ValueError("invalid_manifest_key")
         return self
 
+
 class RawResyncState(ControlPlaneModel):
     tenant_id: TenantId
     agent_id: str
@@ -254,6 +297,7 @@ class RawResyncState(ControlPlaneModel):
     _components = field_validator("agent_id", "source_type", "file_subtype")(require_key_component)
     _competencia_value = field_validator("competencia")(require_competencia)
     _required_utc = field_validator("required_since")(require_utc)
+
 
 class RunUnit(ControlPlaneModel):
     tenant_id: TenantId
@@ -411,9 +455,7 @@ class DatasetPointer(ControlPlaneModel):
     pointer_name: str
     version_id: str
     updated_at: datetime
-    _strings = field_validator("dataset_name", "pointer_name", "version_id")(
-        require_non_blank
-    )
+    _strings = field_validator("dataset_name", "pointer_name", "version_id")(require_non_blank)
     _updated_utc = field_validator("updated_at")(require_utc)
 
 
@@ -451,9 +493,7 @@ class IdempotencyRecord(ControlPlaneModel):
     resource_id: str
     created_at: datetime
     expires_at: datetime
-    _strings = field_validator("scope", "key", "status", "resource_id")(
-        require_non_blank
-    )
+    _strings = field_validator("scope", "key", "status", "resource_id")(require_non_blank)
     _request_hash = field_validator("request_hash")(require_sha256)
     _datetimes = field_validator("created_at", "expires_at")(require_utc)
 
@@ -472,9 +512,7 @@ class OutboxEvent(ControlPlaneModel):
     payload: dict[str, JsonValue]
     created_at: datetime
     delivered_at: datetime | None
-    _strings = field_validator("event_id", "event_type", "aggregate_id")(
-        require_non_blank
-    )
+    _strings = field_validator("event_id", "event_type", "aggregate_id")(require_non_blank)
     _payload_value = field_validator("payload")(_require_finite_json)
     _datetimes = field_validator("created_at", "delivered_at")(_optional_utc)
 

@@ -35,7 +35,8 @@ LIVE_OVERRIDES: dict[str, Node] = {
     'module.network.aws_subnet.public["use2-az1"]': {"id": "subnet-0123456789abcdef0"},
     "module.network.aws_security_group.tasks": {"id": "sg-0123456789abcdef0"},
     "module.cognito.aws_cognito_user_pool.this": {
-        "id": POOL_ID, "endpoint": f"cognito-idp.us-east-2.amazonaws.com/{POOL_ID}",
+        "id": POOL_ID,
+        "endpoint": f"cognito-idp.us-east-2.amazonaws.com/{POOL_ID}",
     },
     "module.processing.aws_ecs_cluster.processor": {
         "arn": f"arn:aws:ecs:us-east-2:{ACCOUNT}:cluster/{PREFIX}-processor",
@@ -51,7 +52,8 @@ LIVE_OVERRIDES: dict[str, Node] = {
         "arn": f"arn:aws:dynamodb:us-east-2:{ACCOUNT}:table/{PREFIX}-canary",
     },
     "module.processing.aws_s3_bucket.canary[0]": {
-        "arn": f"arn:aws:s3:::{PREFIX}-canary", "id": f"{PREFIX}-canary",
+        "arn": f"arn:aws:s3:::{PREFIX}-canary",
+        "id": f"{PREFIX}-canary",
     },
 }
 
@@ -89,6 +91,7 @@ def planned_resources(plan: Node) -> list[Node]:
     """Args: Plano JSON do tofu.
     Returns: Recursos planejados da raiz e de todos os módulos filhos.
     """
+
     def walk(module: Node) -> list[Node]:
         found = list(module.get("resources", []))
         for child in module.get("child_modules", []):
@@ -138,10 +141,15 @@ def live_identities(configuration: Node, schema: Node) -> str:
     Returns: Overrides HCL das identidades semeadas na conta viva.
     """
     seeds = root_identity_seeds(configuration, schema, LIVE_CONTRACT)
-    records = preserve_root_mock_defaults(seeds, configuration, schema, {
-        "value": BUCKET_REGIONAL_DOMAIN_NAME,
-        "source": "tests/production/infra/_aws_mock_defaults.py::BUCKET_REGIONAL_DOMAIN_NAME",
-    })
+    records = preserve_root_mock_defaults(
+        seeds,
+        configuration,
+        schema,
+        {
+            "value": BUCKET_REGIONAL_DOMAIN_NAME,
+            "source": "tests/production/infra/_aws_mock_defaults.py::BUCKET_REGIONAL_DOMAIN_NAME",
+        },
+    )
     return _override_hcl(records)
 
 
@@ -174,9 +182,20 @@ def run_production_suite(
     try:
         (directory / "suite.tftest.hcl").write_text(suite, encoding="utf-8")
         result = subprocess.run(  # noqa: S603
-            [executable, f"-chdir={PROD_ROOT}", "test", "-no-color", "-json", "-verbose",
-             f"-test-directory=.terraform/prod-inputs-{label}", *arguments],
-            check=False, capture_output=True, env=environment, text=True,
+            [
+                executable,
+                f"-chdir={PROD_ROOT}",
+                "test",
+                "-no-color",
+                "-json",
+                "-verbose",
+                f"-test-directory=.terraform/prod-inputs-{label}",
+                *arguments,
+            ],
+            check=False,
+            capture_output=True,
+            env=environment,
+            text=True,
         )
     finally:
         shutil.rmtree(directory)

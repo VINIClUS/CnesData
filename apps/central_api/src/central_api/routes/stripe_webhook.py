@@ -55,13 +55,20 @@ def get_billing_metrics() -> BillingMetricsPort:
 
 def _emit_failure(metrics: BillingMetricsPort, error: HTTPException) -> None:
     reason = _FAILURE_REASONS.get(str(error.detail), _UNKNOWN_FAILURE)
-    metrics.emit(billing_metric(
-        BillingMetricName.WEBHOOK_FAILURES, 1, datetime.now(UTC), {"Reason": reason},
-    ))
+    metrics.emit(
+        billing_metric(
+            BillingMetricName.WEBHOOK_FAILURES,
+            1,
+            datetime.now(UTC),
+            {"Reason": reason},
+        )
+    )
 
 
 def _emit_accepted(
-    metrics: BillingMetricsPort, event: StripeEvent, disposition: InboxDisposition,
+    metrics: BillingMetricsPort,
+    event: StripeEvent,
+    disposition: InboxDisposition,
 ) -> None:
     now = datetime.now(UTC)
     if disposition is InboxDisposition.DUPLICATE:
@@ -101,7 +108,9 @@ async def _bounded_body(request: Request) -> bytes:
 
 
 async def _verified_event(
-    verifier: WebhookVerifier, payload: bytes, signature: str,
+    verifier: WebhookVerifier,
+    payload: bytes,
+    signature: str,
 ) -> StripeEvent:
     try:
         return await run_in_threadpool(verifier.verify, payload, signature)
@@ -146,6 +155,8 @@ async def receive_stripe_webhook(
     _emit_accepted(metrics, event, disposition)
     logger.info(
         "stripe_webhook_received event_id=%s event_type=%s disposition=%s",
-        event.event_id, event.event_type, disposition.value,
+        event.event_id,
+        event.event_type,
+        disposition.value,
     )
     return {"received": True}

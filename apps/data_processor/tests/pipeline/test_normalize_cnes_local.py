@@ -72,12 +72,28 @@ class _BlindStatStore(_FakeObjectStore):
         return None
 
 
-def _row(cpf: str, cns: str | None, cnes: str = "0000001", cbo: str = "000001",
-         nome: str = "Ana", **overrides: object) -> dict[str, object]:
+def _row(
+    cpf: str,
+    cns: str | None,
+    cnes: str = "0000001",
+    cbo: str = "000001",
+    nome: str = "Ana",
+    **overrides: object,
+) -> dict[str, object]:
     base = {
-        "CPF": cpf, "CNS": cns, "NOME_PROFISSIONAL": nome, "NOME_SOCIAL": None,
-        "SEXO": "F", "CBO": cbo, "CNES": cnes, "TIPO_VINCULO": "1", "SUS": "S",
-        "CH_TOTAL": 40, "CH_AMBULATORIAL": 40, "CH_OUTRAS": 0, "CH_HOSPITALAR": 0,
+        "CPF": cpf,
+        "CNS": cns,
+        "NOME_PROFISSIONAL": nome,
+        "NOME_SOCIAL": None,
+        "SEXO": "F",
+        "CBO": cbo,
+        "CNES": cnes,
+        "TIPO_VINCULO": "1",
+        "SUS": "S",
+        "CH_TOTAL": 40,
+        "CH_AMBULATORIAL": 40,
+        "CH_OUTRAS": 0,
+        "CH_HOSPITALAR": 0,
         "FONTE": "LOCAL",
     }
     base.update(overrides)
@@ -107,8 +123,12 @@ def _put_raw(store: _FakeObjectStore, key: str, rows: list[dict[str, object]]) -
 
 
 def _raw_manifest(
-    snapshot_id: str, sequence: int, object_key: str, digest: str,
-    row_count: int, previous: RawManifest | None = None,
+    snapshot_id: str,
+    sequence: int,
+    object_key: str,
+    digest: str,
+    row_count: int,
+    previous: RawManifest | None = None,
 ) -> RawManifest:
     mode = SnapshotMode.FULL if sequence == 1 else SnapshotMode.DELTA
     return RawManifest(
@@ -141,8 +161,11 @@ def _full_manifest(store: _FakeObjectStore, rows: list[dict[str, object]]) -> Ra
 
 
 def _delta_manifest(
-    store: _FakeObjectStore, snapshot_id: str, sequence: int,
-    rows: list[dict[str, object]], previous: RawManifest,
+    store: _FakeObjectStore,
+    snapshot_id: str,
+    sequence: int,
+    rows: list[dict[str, object]],
+    previous: RawManifest,
 ) -> RawManifest:
     key = f"raw/{_TENANT}/CNES_LOCAL/{_COMPETENCIA}/{snapshot_id}/data.parquet"
     digest = _put_raw(store, key, rows)
@@ -166,9 +189,14 @@ def test_rejeita_mais_de_um_target_key() -> None:
     store = _FakeObjectStore()
     full = _full_manifest(store, [_row("11111111111", "111111111111111")])
     request = NormalizeRequest(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id=_UNIT_ID, attempt=1,
-        source_type=SourceType.CNES_LOCAL, raw_manifests=(full,),
-        target_keys=(_TARGET_KEY, f"{_TARGET_KEY}.bak"), normalized_at=_NOW,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id=_UNIT_ID,
+        attempt=1,
+        source_type=SourceType.CNES_LOCAL,
+        raw_manifests=(full,),
+        target_keys=(_TARGET_KEY, f"{_TARGET_KEY}.bak"),
+        normalized_at=_NOW,
     )
 
     with pytest.raises(ValueError, match="target_keys_must_be_single"):
@@ -185,7 +213,9 @@ def test_deltas_fora_de_ordem_sao_aplicados_por_sequence() -> None:
         ],
     )
     delta_1 = _delta_manifest(
-        store, "delta-1", 2,
+        store,
+        "delta-1",
+        2,
         [{**_row("22222222222", "222222222222222", nome="Bruno V1"), "_op": "U"}],
         previous=full,
     )
@@ -193,7 +223,11 @@ def test_deltas_fora_de_ordem_sao_aplicados_por_sequence() -> None:
     row_v2 = _row("22222222222", "222222222222222", nome="Bruno V2")
     del row_v2["NOME_SOCIAL"]
     delta_2 = _delta_manifest(
-        store, "delta-2", 3, [{**row_v2, "_op": "U"}], previous=delta_1,
+        store,
+        "delta-2",
+        3,
+        [{**row_v2, "_op": "U"}],
+        previous=delta_1,
     )
     request = _request((full, delta_2, delta_1))  # shuffled on purpose
 
@@ -249,8 +283,12 @@ def test_mudanca_de_identidade_do_edge_com_cns_nulo_mantem_a_linha_nova(
 def test_identidade_do_raw_sai_na_forma_canonica_do_edge() -> None:
     store = _FakeObjectStore()
     nao_canonica = _row(
-        " 1234567890 ", " 700000000000001 ", cnes="123456 ", cbo="10105",
-        TIPO_VINCULO=" 10101 ", SUS="S ",
+        " 1234567890 ",
+        " 700000000000001 ",
+        cnes="123456 ",
+        cbo="10105",
+        TIPO_VINCULO=" 10101 ",
+        SUS="S ",
     )
     vazia = _row("", "", cnes="", cbo="", TIPO_VINCULO="", SUS="")
     full = _full_manifest(store, [nao_canonica, vazia])

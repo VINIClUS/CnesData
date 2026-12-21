@@ -1,4 +1,5 @@
 """Mapeamento de erros de /provision/cert para OAuth 400/401/503."""
+
 from __future__ import annotations
 
 import asyncio
@@ -37,7 +38,8 @@ def stack(session_root_ca):
     app.include_router(provision.router)
     state = app.state
     state.cert_authority = CertAuthority(
-        root_cert_pem=cert_path.read_bytes(), root_key_pem=key_path.read_bytes(),
+        root_cert_pem=cert_path.read_bytes(),
+        root_key_pem=key_path.read_bytes(),
     )
     state.cert_ttl_days = 90
     state.access_token_store = AccessTokenStore()
@@ -94,7 +96,8 @@ def test_csr_invalido_responde_400(stack: FastAPI) -> None:
 
 @pytest.mark.parametrize("error", [CertificateStoreUnavailable(), CertificateConflict()])
 def test_registro_de_certificado_indisponivel_responde_503(
-    stack: FastAPI, error: Exception,
+    stack: FastAPI,
+    error: Exception,
 ) -> None:
     stack.state.certificates.record.side_effect = error
     response = _post(stack)

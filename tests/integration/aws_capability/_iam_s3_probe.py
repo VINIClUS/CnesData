@@ -24,7 +24,12 @@ from tests.integration.aws_capability.contracts import (
 )
 
 SEED_KEYS = (
-    "serving/x", "serving/blocked/x", "raw/x", "reconciliation/x", "tmp/x", "normalized/x",
+    "serving/x",
+    "serving/blocked/x",
+    "raw/x",
+    "reconciliation/x",
+    "tmp/x",
+    "normalized/x",
 )
 SERVING, RAW = "serving/x", "raw/x"
 PLAIN, LOCKED = "audit/a", "audit/b"

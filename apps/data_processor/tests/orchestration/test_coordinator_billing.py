@@ -1,4 +1,5 @@
 """TDD da ordem de billing no PipelineCoordinator: reserva, policy, start, bind e started."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -46,7 +47,10 @@ class _Recorder:
         if self.policy_error is not None:
             raise self.policy_error
         permit = ExecutionPermit(
-            tenant_id=run.tenant_id, run_id=run.run_id, policy_version=3, fencing_token=5,
+            tenant_id=run.tenant_id,
+            run_id=run.run_id,
+            policy_version=3,
+            fencing_token=5,
             max_concurrency=self.clamp or requested_limit,
         )
         self.permits.append(permit)
@@ -66,7 +70,9 @@ def recorder() -> _Recorder:
 
 def _instrument(adapter, executor, recorder) -> None:
     reserve, bind, finish = (
-        adapter.reserve_run_dispatch, adapter.bind_run_dispatch, adapter.finish_run_dispatch,
+        adapter.reserve_run_dispatch,
+        adapter.bind_run_dispatch,
+        adapter.finish_run_dispatch,
     )
     start, cancel = executor.start, executor.cancel
 
@@ -74,6 +80,7 @@ def _instrument(adapter, executor, recorder) -> None:
         def _call(arg):
             recorder.events.append(name)
             return original(arg)
+
         return _call
 
     adapter.reserve_run_dispatch = _wrap("reserve", reserve)
@@ -133,9 +140,7 @@ def test_policy_que_reduz_concorrencia_limita_o_start(adapter, executor, store, 
     assert executor.started[0].max_concurrency == 1
 
 
-def test_policy_negada_nao_inicia_execucao_nem_vincula(
-    adapter, executor, store, clock, recorder
-):
+def test_policy_negada_nao_inicia_execucao_nem_vincula(adapter, executor, store, clock, recorder):
     recorder.policy_error = EntitlementDenied("reason=quota_exhausted")
     coordinator = _coordinator(adapter, executor, store, clock, recorder)
 
@@ -191,16 +196,20 @@ def test_tres_ondas_sequenciais_geram_bindings_distintos_sem_sobreposicao(
     for _ in range(3):
         coordinator.resume(_TENANT, _RUN_ID)
         active = adapter.get_active_run_dispatch(_TENANT, _RUN_ID)
-        bindings.append((
-            active.wave_id, active.dispatch_id, active.generation, active.execution_ref
-        ))
+        bindings.append(
+            (active.wave_id, active.dispatch_id, active.generation, active.execution_ref)
+        )
         _complete_dispatch(adapter, executor, store, clock)
 
     wave_ids, dispatch_ids, _, execution_refs = zip(*bindings, strict=True)
     assert len(set(bindings)) == 3
     assert len(set(wave_ids)) == len(set(dispatch_ids)) == len(set(execution_refs)) == 3
     assert recorder.events == [
-        *_WAVE_ORDER, "finish", *_WAVE_ORDER, "finish", *_WAVE_ORDER,
+        *_WAVE_ORDER,
+        "finish",
+        *_WAVE_ORDER,
+        "finish",
+        *_WAVE_ORDER,
     ]
     assert len(executor.started) == 3
     assert len(recorder.limits) == 3

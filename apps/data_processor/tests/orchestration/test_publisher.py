@@ -1,4 +1,5 @@
 """TDD do DatasetPublisher: promoção atômica + CAS do DatasetPointer."""
+
 from __future__ import annotations
 
 import hashlib
@@ -87,14 +88,20 @@ def store() -> _FakeObjectStore:
 
 
 def _run(
-    run_id: str = _RUN_ID, *,
-    state: RunState = RunState.PUBLISHING, missing_sources: tuple[str, ...] = (),
+    run_id: str = _RUN_ID,
+    *,
+    state: RunState = RunState.PUBLISHING,
+    missing_sources: tuple[str, ...] = (),
 ) -> Run:
     return Run(
-        tenant_id=_TENANT, run_id=run_id, competencia=_COMPETENCIA, dataset_name="gold",
+        tenant_id=_TENANT,
+        run_id=run_id,
+        competencia=_COMPETENCIA,
+        dataset_name="gold",
         state=state,
         dependencies=(RunDependency(source_type="CNES", file_subtype="ST", required=True),),
-        missing_sources=missing_sources, created_at=_NOW,
+        missing_sources=missing_sources,
+        created_at=_NOW,
     )
 
 
@@ -109,67 +116,138 @@ def _bare_ref(manifest_id: str = "manifest-x") -> ManifestRef:
 
 
 def _materialize_unit(
-    refs: tuple[ManifestRef, ...], *,
-    unit_id: str = "unit-m", attempt: int = 1, run_id: str = _RUN_ID,
+    refs: tuple[ManifestRef, ...],
+    *,
+    unit_id: str = "unit-m",
+    attempt: int = 1,
+    run_id: str = _RUN_ID,
 ) -> RunUnit:
     return RunUnit(
-        tenant_id=_TENANT, run_id=run_id, unit_id=unit_id, stage=RunStage.MATERIALIZE,
-        source_type=None, file_subtype=None, partition="all",
-        depends_on_unit_ids=("unit-upstream",), input_manifests=(),
-        state=RunUnitState.SUCCEEDED, attempt=attempt, fencing_token=1, lease_owner=None,
-        lease_until=None, dispatch_id=None, output_manifests=refs, error_code=None,
+        tenant_id=_TENANT,
+        run_id=run_id,
+        unit_id=unit_id,
+        stage=RunStage.MATERIALIZE,
+        source_type=None,
+        file_subtype=None,
+        partition="all",
+        depends_on_unit_ids=("unit-upstream",),
+        input_manifests=(),
+        state=RunUnitState.SUCCEEDED,
+        attempt=attempt,
+        fencing_token=1,
+        lease_owner=None,
+        lease_until=None,
+        dispatch_id=None,
+        output_manifests=refs,
+        error_code=None,
     )
 
 
 def _reconcile_unit(
-    refs: tuple[ManifestRef, ...], *,
-    unit_id: str = "unit-r", attempt: int = 1, run_id: str = _RUN_ID,
+    refs: tuple[ManifestRef, ...],
+    *,
+    unit_id: str = "unit-r",
+    attempt: int = 1,
+    run_id: str = _RUN_ID,
 ) -> RunUnit:
     return RunUnit(
-        tenant_id=_TENANT, run_id=run_id, unit_id=unit_id, stage=RunStage.RECONCILE,
-        source_type=None, file_subtype=None, partition="all",
-        depends_on_unit_ids=("unit-upstream",), input_manifests=(),
-        state=RunUnitState.SUCCEEDED, attempt=attempt, fencing_token=1, lease_owner=None,
-        lease_until=None, dispatch_id=None, output_manifests=refs, error_code=None,
+        tenant_id=_TENANT,
+        run_id=run_id,
+        unit_id=unit_id,
+        stage=RunStage.RECONCILE,
+        source_type=None,
+        file_subtype=None,
+        partition="all",
+        depends_on_unit_ids=("unit-upstream",),
+        input_manifests=(),
+        state=RunUnitState.SUCCEEDED,
+        attempt=attempt,
+        fencing_token=1,
+        lease_owner=None,
+        lease_until=None,
+        dispatch_id=None,
+        output_manifests=refs,
+        error_code=None,
     )
 
 
 def _failed_unit(unit_id: str = "unit-f") -> RunUnit:
     return RunUnit(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id=unit_id, stage=RunStage.NORMALIZE,
-        source_type="CNES", file_subtype="ST", partition="all",
-        depends_on_unit_ids=(), input_manifests=(_input_ref(unit_id),),
-        state=RunUnitState.FAILED_FINAL, attempt=1, fencing_token=1, lease_owner=None,
-        lease_until=None, dispatch_id=None, output_manifests=(), error_code="boom",
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id=unit_id,
+        stage=RunStage.NORMALIZE,
+        source_type="CNES",
+        file_subtype="ST",
+        partition="all",
+        depends_on_unit_ids=(),
+        input_manifests=(_input_ref(unit_id),),
+        state=RunUnitState.FAILED_FINAL,
+        attempt=1,
+        fencing_token=1,
+        lease_owner=None,
+        lease_until=None,
+        dispatch_id=None,
+        output_manifests=(),
+        error_code="boom",
     )
 
 
 def _degraded_unit_with_outputs(unit_id: str = "unit-d") -> RunUnit:
     base = RunUnit(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id=unit_id, stage=RunStage.NORMALIZE,
-        source_type="CNES", file_subtype="ST", partition="all",
-        depends_on_unit_ids=(), input_manifests=(_input_ref(unit_id),),
-        state=RunUnitState.SUCCEEDED_DEGRADED, attempt=1, fencing_token=1, lease_owner=None,
-        lease_until=None, dispatch_id=None, output_manifests=(), error_code="boom",
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id=unit_id,
+        stage=RunStage.NORMALIZE,
+        source_type="CNES",
+        file_subtype="ST",
+        partition="all",
+        depends_on_unit_ids=(),
+        input_manifests=(_input_ref(unit_id),),
+        state=RunUnitState.SUCCEEDED_DEGRADED,
+        attempt=1,
+        fencing_token=1,
+        lease_owner=None,
+        lease_until=None,
+        dispatch_id=None,
+        output_manifests=(),
+        error_code="boom",
     )
     return base.model_copy(update={"output_manifests": (_bare_ref(),)})
 
 
 def _seed_manifest(
-    store: _FakeObjectStore, unit_id: str, attempt: int, suffix: str = "a", *,
-    run_id: str = _RUN_ID, manifest_id: str | None = None, object_key: str | None = None,
-    stored_manifest_id: str | None = None, canonical: bool = True,
-    object_sha256: str | None = None, body: bytes | None = None,
+    store: _FakeObjectStore,
+    unit_id: str,
+    attempt: int,
+    suffix: str = "a",
+    *,
+    run_id: str = _RUN_ID,
+    manifest_id: str | None = None,
+    object_key: str | None = None,
+    stored_manifest_id: str | None = None,
+    canonical: bool = True,
+    object_sha256: str | None = None,
+    body: bytes | None = None,
 ) -> tuple[OutputManifest, ManifestRef]:
     body = body if body is not None else f"payload-{suffix}".encode()
     digest = object_sha256 if object_sha256 is not None else hashlib.sha256(body).hexdigest()
     key = object_key or f"reconciliation/{_TENANT}/{_COMPETENCIA}/{run_id}/part-{suffix}.parquet"
     manifest = OutputManifest(
-        manifest_version=1, manifest_id=manifest_id or f"manifest-{suffix}", tenant_id=_TENANT,
-        layer="reconciliation", source_type=None, competencia=_COMPETENCIA,
-        run_id=run_id, unit_id=unit_id, attempt=attempt,
-        schema_version="gold-v1", object_key=key, object_sha256=digest,
-        row_count=10, created_at=_NOW,
+        manifest_version=1,
+        manifest_id=manifest_id or f"manifest-{suffix}",
+        tenant_id=_TENANT,
+        layer="reconciliation",
+        source_type=None,
+        competencia=_COMPETENCIA,
+        run_id=run_id,
+        unit_id=unit_id,
+        attempt=attempt,
+        schema_version="gold-v1",
+        object_key=key,
+        object_sha256=digest,
+        row_count=10,
+        created_at=_NOW,
     )
     prefix = unit_attempt_prefix(
         cast(
@@ -190,7 +268,10 @@ def _seed_manifest(
 
 
 def _request(
-    run: Run, units: tuple[RunUnit, ...], *, expected_version_id: str | None = None,
+    run: Run,
+    units: tuple[RunUnit, ...],
+    *,
+    expected_version_id: str | None = None,
 ) -> PublishRequest:
     return PublishRequest(run=run, units=units, expected_version_id=expected_version_id, now=_NOW)
 
@@ -353,7 +434,10 @@ def test_policy_recebe_run_uma_vez_apos_promocao_e_permit_segue_por_identidade(a
     _, ref = _seed_manifest(store, "unit-m", 1)
     destination = f"reconciliation/{_TENANT}/{_COMPETENCIA}/{_RUN_ID}/part-a.parquet"
     permit = PublicationPermit(
-        tenant_id=_TENANT, run_id=_RUN_ID, policy_version=7, fencing_token=3,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        policy_version=7,
+        fencing_token=3,
         binding_context=object(),
     )
     seen: list[bool] = []
@@ -364,9 +448,7 @@ def test_policy_recebe_run_uma_vez_apos_promocao_e_permit_segue_por_identidade(a
 
     spy = Mock(side_effect=policy)
     control_plane = Mock(wraps=adapter)
-    publisher = DatasetPublisher(
-        store=store, control_plane=control_plane, publication_policy=spy
-    )
+    publisher = DatasetPublisher(store=store, control_plane=control_plane, publication_policy=spy)
 
     publisher.publish(_request(run, (_materialize_unit((ref,)),)))
 

@@ -134,7 +134,6 @@ def _optional_text(item: Item, name: str) -> str | None:
     return item[name]["S"] if name in item else None
 
 
-
 def _decode_permit(item: Item | None, environment: str) -> UnitPermit | None:
     if item is None or _HOLDER_DISPATCH not in item:
         return None
@@ -174,13 +173,15 @@ def _fence_check(table_name: str, command: AcquireUnitPermit) -> Action:
     if command.canary_promotion_id is not None:
         condition += " OR #promotion = :canary"
         values[":canary"] = _text(command.canary_promotion_id)
-    return {"ConditionCheck": {
-        "TableName": table_name,
-        "Key": item_key(*fence_key(command.environment)),
-        "ConditionExpression": condition,
-        "ExpressionAttributeNames": _names(condition),
-        "ExpressionAttributeValues": values,
-    }}
+    return {
+        "ConditionCheck": {
+            "TableName": table_name,
+            "Key": item_key(*fence_key(command.environment)),
+            "ConditionExpression": condition,
+            "ExpressionAttributeNames": _names(condition),
+            "ExpressionAttributeValues": values,
+        }
+    }
 
 
 def _claim(table_name: str, command: AcquireUnitPermit) -> Action:
@@ -240,9 +241,11 @@ def _bind(command: BindUnitPermit) -> _Update:
 
 def _renew(command: RenewUnitPermit) -> _Update:
     return _Update(
-        "SET #lease = :lease, #updated = :now", _HELD_CONDITION,
+        "SET #lease = :lease, #updated = :now",
+        _HELD_CONDITION,
         {
-            ":token": _number(command.token), ":lease": _text(timestamp(command.lease_until)),
+            ":token": _number(command.token),
+            ":lease": _text(timestamp(command.lease_until)),
             ":now": _text(timestamp(command.now)),
         },
     )
@@ -310,7 +313,9 @@ def _fence_write(current: PromotionFence, updated: PromotionFence) -> _Update:
 
 
 def _acquisition(
-    state: EnvironmentGateState, command: AcquireUnitPermit, committed: bool,
+    state: EnvironmentGateState,
+    command: AcquireUnitPermit,
+    committed: bool,
 ) -> PermitAcquisition | None:
     permit = state.permit
     if committed and permit is not None and permit.holder == command.holder:
@@ -464,7 +469,9 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
         raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
 
     def _gate_fence(
-        self, environment: str, change: Callable[[PromotionFence], PromotionFence | None],
+        self,
+        environment: str,
+        change: Callable[[PromotionFence], PromotionFence | None],
     ) -> bool:
         key = fence_key(environment)
         for _ in range(_ATTEMPTS):
@@ -479,7 +486,9 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
     def _gate_write(self, key: tuple[str, str], update: _Update) -> bool | None:
         try:
             self._client.update_item(
-                TableName=self._table_name, Key=item_key(*key), **update.request(),
+                TableName=self._table_name,
+                Key=item_key(*key),
+                **update.request(),
             )
         except ClientError as error:
             code = error.response.get("Error", {}).get("Code")

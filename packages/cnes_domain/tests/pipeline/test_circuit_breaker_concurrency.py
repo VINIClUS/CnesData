@@ -1,4 +1,5 @@
 """Regressão: CircuitBreaker deve ser seguro sob acesso concorrente."""
+
 import threading
 from concurrent.futures import ThreadPoolExecutor
 

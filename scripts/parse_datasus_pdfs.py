@@ -5,6 +5,7 @@ Uso:
         --pdf E:/siasus/MANUAL_OPERACIONAL_SIA.pdf \\
         --output docs/_tmp_sia_pdf_extract.md
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,6 +36,7 @@ def extract_schema_tables(text: str) -> list[list[str]]:
 
 def main() -> int:
     import pdfplumber  # pyright: ignore[reportMissingImports]
+
     logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser()
     parser.add_argument("--pdf", type=Path, required=True)

@@ -426,6 +426,7 @@ def test_dispatch_started_e_terminal_sao_consistentes() -> None:
     assert started.terminal_outcome is None
     assert terminal.terminal_outcome is DispatchOutcome.SUCCEEDED
 
+
 def test_dataset_version_vincula_run_e_manifesto() -> None:
     values = {
         "tenant_id": "354130",

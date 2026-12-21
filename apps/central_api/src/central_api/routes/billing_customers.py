@@ -25,7 +25,9 @@ def load_account(catalog: BillingCatalogPort, billing_account_id: str) -> Billin
 
 
 def _attached_by_race(
-    catalog: BillingCatalogPort, account_id: str, customer_id: str,
+    catalog: BillingCatalogPort,
+    account_id: str,
+    customer_id: str,
 ) -> BillingAccount:
     account = load_account(catalog, account_id)
     if account.stripe_customer_id is None:
@@ -33,13 +35,16 @@ def _attached_by_race(
     if account.stripe_customer_id != customer_id:
         logger.warning(
             "billing_customer_orphaned billing_account_id=%s stripe_customer_id=%s",
-            account_id, customer_id,
+            account_id,
+            customer_id,
         )
     return account
 
 
 def ensure_customer(
-    catalog: BillingCatalogPort, gateway: StripeGatewayPort, account: BillingAccount,
+    catalog: BillingCatalogPort,
+    gateway: StripeGatewayPort,
+    account: BillingAccount,
 ) -> BillingAccount:
     """Cria e anexa o Customer Stripe da conta quando ausente, de forma idempotente.
     Returns: A conta com Customer anexado.

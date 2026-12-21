@@ -190,7 +190,8 @@ def test_metric_filters_do_processor_usam_eventos_reais(scheduled_plan: Node) ->
         assert filters[name]["log_group_name"] == LOG_GROUP
         (transformation,) = filters[name]["metric_transformation"]
         assert (transformation["namespace"], transformation["name"]) == (
-            PROCESSOR_NAMESPACE, metric,
+            PROCESSOR_NAMESPACE,
+            metric,
         )
         assert transformation["value"] == "1"
     for token in re.findall(r'\$\.event = "([a-z_]+)', "".join(p for p, _ in FILTERS.values())):

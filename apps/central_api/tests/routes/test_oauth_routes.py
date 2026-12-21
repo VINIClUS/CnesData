@@ -1,4 +1,5 @@
 """Tests for /oauth/device_authorization + /oauth/token routes."""
+
 from typing import Any
 from unittest.mock import Mock
 
@@ -15,11 +16,16 @@ def _make_app(monkeypatch, *, fixed_now=None):
         from functools import partial
 
         from central_api import agent_runtime
+
         monkeypatch.setattr(
-            agent_runtime, "DeviceCodeStore", partial(DeviceCodeStore, now=fixed_now),
+            agent_runtime,
+            "DeviceCodeStore",
+            partial(DeviceCodeStore, now=fixed_now),
         )
         monkeypatch.setattr(
-            agent_runtime, "AccessTokenStore", partial(AccessTokenStore, now=fixed_now),
+            agent_runtime,
+            "AccessTokenStore",
+            partial(AccessTokenStore, now=fixed_now),
         )
     from typing import cast
 
@@ -124,7 +130,8 @@ async def test_token_retorna_access_token_apos_autorizacao(monkeypatch):
             json={"client_id": "agent", "scope": "agent.provision"},
         ).json()
         await app.state.device_code_store.redeem_user_code(
-            auth["user_code"], tenant_id=TenantId("presidente-epitacio"),
+            auth["user_code"],
+            tenant_id=TenantId("presidente-epitacio"),
         )
         r = client.post(
             "/oauth/token",

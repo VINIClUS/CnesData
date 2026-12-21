@@ -78,7 +78,6 @@ def _state_resource(state: Node, resource_type: str, name: str) -> Node:
 
 def _state_outputs(state: Node) -> dict[str, object]:
     return {
-
         name: output["value"]
         for name, output in state.get("values", {}).get("outputs", {}).items()
         if isinstance(output, dict) and "value" in output
@@ -109,7 +108,6 @@ def _route_machine(route_plan: Node) -> Node:
     return one_resource(
         [
             resource
-
             for resource in route_plan.get("resource_changes", [])
             if resource.get("type") == "aws_sfn_state_machine"
             and _configuration_address(resource.get("address", "")).endswith(
@@ -158,9 +156,7 @@ def _state_machine_definition(resource: Node) -> Node:
     return json.loads(resource["values"]["definition"])
 
 
-def _assert_sequence_stages(
-    plans: dict[str, Node], states: dict[str, Node]
-) -> tuple[Node, Node]:
+def _assert_sequence_stages(plans: dict[str, Node], states: dict[str, Node]) -> tuple[Node, Node]:
     phase_a = states["phase_a_register_a"]
     assert not _state_machine_resources(phase_a)
     candidates = _state_outputs(phase_a)["processor_task_definition_arns"]
@@ -192,9 +188,12 @@ def _assert_sequence_stages(
     assert create_definition == register_definition
     create_outputs = _state_outputs(create_state)["processor_task_definition_arns"]
     assert isinstance(create_outputs, dict)
-    assert _task_from_definition(
-        _state_machine_definition(_state_machine_resources(register_b)[0])
-    )["Parameters"]["TaskDefinition"] == create_outputs["unit"]
+    assert (
+        _task_from_definition(_state_machine_definition(_state_machine_resources(register_b)[0]))[
+            "Parameters"
+        ]["TaskDefinition"]
+        == create_outputs["unit"]
+    )
     return create_state, register_b
 
 
@@ -202,7 +201,6 @@ def _validate_definition_polarity(
     definition: Node, machine_arn: str, subnets: list[str], security_group: str
 ) -> None:
     client = boto3.client(
-
         "stepfunctions", region_name="us-east-2", config=Config(signature_version=UNSIGNED)
     )
     response = {
@@ -267,10 +265,16 @@ def _assert_task_contract(
     }
     assert next(item for item in environment if item["Name"] == "LEASE_SECONDS")["Value"] == "3600"
     assert task["TimeoutSeconds"] == 3600
-    assert task["Retry"] == [{
-        "ErrorEquals": ["AmazonECS.Unknown"], "IntervalSeconds": 3,
-        "BackoffRate": 2, "MaxAttempts": 3, "MaxDelaySeconds": 5, "JitterStrategy": "FULL",
-    }]
+    assert task["Retry"] == [
+        {
+            "ErrorEquals": ["AmazonECS.Unknown"],
+            "IntervalSeconds": 3,
+            "BackoffRate": 2,
+            "MaxAttempts": 3,
+            "MaxDelaySeconds": 5,
+            "JitterStrategy": "FULL",
+        }
+    ]
     assert "Catch" not in task
     assert "Catch" not in definition["States"]["RunUnits"]
     assert "Distributed" not in definition["States"]["RunUnits"]
@@ -306,7 +310,6 @@ def test_definition_production_tem_map_inline_e_retry_exato(
     assert network["SecurityGroups"] == [security_group]
     _validate_definition_polarity(
         definition,
-
         values["arn"],
         subnets,
         security_group,
@@ -345,7 +348,6 @@ def test_transicao_de_routing_apos_phase_a_muda_somente_machine(
     _, plans, states = _stateful_sequence(tofu, root, native)
     route_plan = plans["phase_b_route_plan"]
     changed = {
-
         resource["address"]: resource["change"]
         for resource in route_plan.get("resource_changes", [])
         if resource.get("change", {}).get("actions") != ["no-op"]

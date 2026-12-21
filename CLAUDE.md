@@ -79,7 +79,7 @@ don't fork it. Load on demand, never eagerly.
 
 - Build only what was requested. No speculative features, no premature abstractions.
 - Read before writing. Never assume file contents from memory.
-- Verify every change: `ruff check .` → `pyright` → `pytest` →
+- Verify every change: `ruff check .` → `ruff format --check .` → `pyright` → `pytest` →
   `bash scripts/quality/run_checks.sh scripts/quality/checks.d` → self-review.
 - Test names describe behavior in Portuguese: `test_rejeita_cpf_invalido`.
 - Mock at boundary (DB / HTTP / object store). Never deep inside code under test.

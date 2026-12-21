@@ -266,18 +266,29 @@ def test_aceita_companion_consistente_sem_guard_em_disabled():
 
 
 _QUOTAS = QuotaLimits(
-    max_tenants=3, max_agents=5, max_runs_per_period=100, max_concurrency=4,
-    retention_days=365, athena_scan_budget_bytes=1_000_000,
+    max_tenants=3,
+    max_agents=5,
+    max_runs_per_period=100,
+    max_concurrency=4,
+    retention_days=365,
+    athena_scan_budget_bytes=1_000_000,
 )
 
 
 def _snapshot(status: SubscriptionStatus, version: int, **overrides: Any) -> EntitlementSnapshot:
     values: dict[str, Any] = {
-        "billing_account_id": "acct-1", "stripe_subscription_id": "sub_1",
-        "subscription_status": status, "cancel_at_period_end": False,
-        "plan_version_id": "plan-1", "features": frozenset(), "quotas": _QUOTAS,
-        "period_start": NOW - timedelta(days=10), "period_end": LATER, "grace_until": None,
-        "valid_until": LATER, "entitlement_version": version,
+        "billing_account_id": "acct-1",
+        "stripe_subscription_id": "sub_1",
+        "subscription_status": status,
+        "cancel_at_period_end": False,
+        "plan_version_id": "plan-1",
+        "features": frozenset(),
+        "quotas": _QUOTAS,
+        "period_start": NOW - timedelta(days=10),
+        "period_end": LATER,
+        "grace_until": None,
+        "valid_until": LATER,
+        "entitlement_version": version,
         "updated_at": NOW - timedelta(days=10),
         "source_event_id": "evt_1",
     }
@@ -310,8 +321,10 @@ def test_snapshot_vigente_eh_aceito():
     [
         ({"valid_until": NOW - timedelta(microseconds=1)}, "snapshot_expired"),
         (
-            {"subscription_status": SubscriptionStatus.PAST_DUE,
-             "grace_until": NOW - timedelta(seconds=1)},
+            {
+                "subscription_status": SubscriptionStatus.PAST_DUE,
+                "grace_until": NOW - timedelta(seconds=1),
+            },
             "grace_expired",
         ),
         (
@@ -322,7 +335,8 @@ def test_snapshot_vigente_eh_aceito():
     ],
 )
 def test_snapshot_sem_acesso_no_instante_da_publicacao_eh_rejeitado(
-    overrides: dict[str, Any], reason: str,
+    overrides: dict[str, Any],
+    reason: str,
 ):
     snapshot = _snapshot(SubscriptionStatus.ACTIVE, 3, **overrides)
     with pytest.raises(PublishDenied, match=f"reason={reason}"):

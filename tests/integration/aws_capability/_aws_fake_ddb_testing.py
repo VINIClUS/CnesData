@@ -119,7 +119,7 @@ class DdbHandlers(DdbDataHandlers):
 
     def _dynamodb_batch_write_item(self, payload: dict, who: str) -> Reply:
         self.batch_calls += 1
-        (name, requests), = payload["RequestItems"].items()
+        ((name, requests),) = payload["RequestItems"].items()
         table = self._writable(name, "batch-write-item")
         if isinstance(table, Reply):
             return table

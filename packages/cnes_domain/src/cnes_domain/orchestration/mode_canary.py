@@ -1,4 +1,5 @@
 """Namespace reservado e binding imutável do canary de modo."""
+
 from __future__ import annotations
 
 import json
@@ -218,8 +219,12 @@ def _expect(condition: bool, field: str) -> None:
 
 _SHA64: Final = _hex(64)
 _LOCATOR_FIELDS: Final[dict[str, _Check]] = {
-    "tenant_id": _text, "run_ids": _unique_texts(1, MAX_SELECTED_RUNS),
-    "owner_sha256": _SHA64, "record_sha256": _SHA64, "phase": _text, "context_kind": _text,
+    "tenant_id": _text,
+    "run_ids": _unique_texts(1, MAX_SELECTED_RUNS),
+    "owner_sha256": _SHA64,
+    "record_sha256": _SHA64,
+    "phase": _text,
+    "context_kind": _text,
 }
 
 
@@ -262,9 +267,12 @@ class ModeCanaryBinding:
         """Raises: ValueError: JSON inválido, duplicado, com campos fora do fechado ou inválidos."""
         fields = _closed(_load_object(text), _LOCATOR_FIELDS, "locator")
         return cls(
-            tenant_id=fields["tenant_id"], run_ids=fields["run_ids"],
-            owner_sha256=fields["owner_sha256"], record_sha256=fields["record_sha256"],
-            phase=fields["phase"], context_kind=fields["context_kind"],
+            tenant_id=fields["tenant_id"],
+            run_ids=fields["run_ids"],
+            owner_sha256=fields["owner_sha256"],
+            record_sha256=fields["record_sha256"],
+            phase=fields["phase"],
+            context_kind=fields["context_kind"],
         )
 
     def permits(self, tenant_id: TenantId, run_id: str) -> bool:
@@ -291,35 +299,67 @@ _REVISIONS: Final = ("unit", "recovery", "audit")
 _COUNTERS: Final = ("unit_tasks", "recovery_resumes", "recovery_hangs")
 _RECORD_FIELDS: Final[dict[str, _Check]] = {
     "schema": _const("cnesdata.mode-canary/v2"),
-    "activation_sha256": _SHA64, "candidate_sha256": _SHA64, "source_sha": _hex(40),
-    "release_id": _text, "canary_id": _hex(32), "owner_sha256": _SHA64,
-    "promotion_id": _nullable(_text), "promotion_generation": _nullable(_int(1)),
-    "phase_receipt_sha256": _SHA64, "machine_arn": _text,
+    "activation_sha256": _SHA64,
+    "candidate_sha256": _SHA64,
+    "source_sha": _hex(40),
+    "release_id": _text,
+    "canary_id": _hex(32),
+    "owner_sha256": _SHA64,
+    "promotion_id": _nullable(_text),
+    "promotion_generation": _nullable(_int(1)),
+    "phase_receipt_sha256": _SHA64,
+    "machine_arn": _text,
     "revisions": _exact_map(_REVISIONS, _text),
     "run_ids": _unique_texts(1, MAX_SELECTED_RUNS),
-    "fixture_manifest_sha256": _SHA64, "seed_manifest_sha256": _SHA64,
-    "fixed_deadline": _nullable(_utc), "stage_deadline": _utc, "canary_deadline": _utc,
-    "phase": _enum(PHASES), "freeze_policy_sha256": _SHA64, "expires_at": _utc,
-    "context_kind": _enum(CONTEXT_KINDS), "context_manifest_sha256": _SHA64,
+    "fixture_manifest_sha256": _SHA64,
+    "seed_manifest_sha256": _SHA64,
+    "fixed_deadline": _nullable(_utc),
+    "stage_deadline": _utc,
+    "canary_deadline": _utc,
+    "phase": _enum(PHASES),
+    "freeze_policy_sha256": _SHA64,
+    "expires_at": _utc,
+    "context_kind": _enum(CONTEXT_KINDS),
+    "context_manifest_sha256": _SHA64,
     "scenario": _enum(frozenset(_SCENARIO_FAULTS)),
     "fault": _enum(frozenset({"none", "synthetic_read_failure", "hang_no_dispatch"})),
     "mode": _enum(_MODES),
 }
 _CONTROL_FIELDS: Final[dict[str, _Check]] = {
-    "schema": _const("cnesdata.mode-canary-control/v1"), "owner_sha256": _SHA64,
-    "generation": _int(1), "context_kind": _enum(CONTEXT_KINDS),
-    "context_manifest_sha256": _SHA64, "admission_state": _enum(frozenset({"ACTIVE", "SEALED"})),
-    "admitted_at": _utc, "deadline": _utc, "sealed_at": _nullable(_utc), "ledger_sha256": _SHA64,
+    "schema": _const("cnesdata.mode-canary-control/v1"),
+    "owner_sha256": _SHA64,
+    "generation": _int(1),
+    "context_kind": _enum(CONTEXT_KINDS),
+    "context_manifest_sha256": _SHA64,
+    "admission_state": _enum(frozenset({"ACTIVE", "SEALED"})),
+    "admitted_at": _utc,
+    "deadline": _utc,
+    "sealed_at": _nullable(_utc),
+    "ledger_sha256": _SHA64,
     "admitted_counts": _exact_map(_COUNTERS, _int(0)),
 }
 _TICKET_FIELDS: Final[dict[str, _Check]] = {
-    "schema": _const("cnesdata.mode-canary-effect/v1"), "effect_id": _SHA64,
-    "owner_sha256": _SHA64, "generation": _int(1), "context_manifest_sha256": _SHA64,
+    "schema": _const("cnesdata.mode-canary-effect/v1"),
+    "effect_id": _SHA64,
+    "owner_sha256": _SHA64,
+    "generation": _int(1),
+    "context_manifest_sha256": _SHA64,
     "phase_record_sha256": _SHA64,
-    "effect_kind": _enum(frozenset({
-        "native-mutation", "start-execution", "run-recovery", "run-hang", "settle-permit",
-    })),
-    "request_sha256": _SHA64, "target_sha256": _SHA64, "admitted_at": _utc, "deadline": _utc,
+    "effect_kind": _enum(
+        frozenset(
+            {
+                "native-mutation",
+                "start-execution",
+                "run-recovery",
+                "run-hang",
+                "settle-permit",
+            }
+        )
+    ),
+    "request_sha256": _SHA64,
+    "target_sha256": _SHA64,
+    "admitted_at": _utc,
+    "deadline": _utc,
     "state": _enum(frozenset({"PENDING", "UNKNOWN", "SETTLED"})),
     "receipt_sha256": _nullable(_SHA64),
 }
@@ -405,8 +445,10 @@ class ModeCanaryControl:
     def from_mapping(cls, mapping: Any) -> ModeCanaryControl:
         """Raises: ValueError: Campos fora do fechado, estado e sealed_at incoerentes."""
         checked = _closed(mapping, _CONTROL_FIELDS, "control")
-        _expect((checked["admission_state"] == "SEALED") is (checked["sealed_at"] is not None),
-                "sealed_at")
+        _expect(
+            (checked["admission_state"] == "SEALED") is (checked["sealed_at"] is not None),
+            "sealed_at",
+        )
         _expect(checked["deadline"] > checked["admitted_at"], "deadline")
         return cls(**checked)
 
@@ -433,8 +475,9 @@ class SyntheticEffectTicket:
     def from_mapping(cls, mapping: Any) -> SyntheticEffectTicket:
         """Raises: ValueError: Campos fora do fechado ou ticket liquidado sem recibo."""
         checked = _closed(mapping, _TICKET_FIELDS, "ticket")
-        _expect(checked["state"] != "SETTLED" or checked["receipt_sha256"] is not None,
-                "receipt_sha256")
+        _expect(
+            checked["state"] != "SETTLED" or checked["receipt_sha256"] is not None, "receipt_sha256"
+        )
         _expect(checked["deadline"] > checked["admitted_at"], "deadline")
         return cls(**checked)
 
@@ -455,7 +498,9 @@ class AuditObserveLocator:
 
 
 _AUDIT_LOCATOR_FIELDS: Final[dict[str, _Check]] = {
-    "event_ids": _unique_texts(1, 100), "owner_sha256": _SHA64, "record_sha256": _SHA64,
+    "event_ids": _unique_texts(1, 100),
+    "owner_sha256": _SHA64,
+    "record_sha256": _SHA64,
 }
 
 

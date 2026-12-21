@@ -51,9 +51,7 @@ def test_controle_dynamodb_repete_access_denied_exception_ate_ficar_verde(tmp_pa
         "UnrecognizedClientException",
     ],
 )
-def test_controle_dynamodb_nao_repete_outros_codigos_do_servico(
-    tmp_path: Path, code: str
-) -> None:
+def test_controle_dynamodb_nao_repete_outros_codigos_do_servico(tmp_path: Path, code: str) -> None:
     lab = make_probe_lab(tmp_path, "ddb-throughput")
     action, calls = sequence(code, "ok")
     with pytest.raises(ServiceFailure) as error:

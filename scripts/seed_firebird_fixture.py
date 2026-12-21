@@ -1,4 +1,5 @@
 """Popula fixture Firebird com schema CNES mínimo e N rows sintéticas."""
+
 import argparse
 import logging
 import random
@@ -60,7 +61,10 @@ def _popular(con, n_profs: int) -> None:
         "INSERT INTO LFCES004 VALUES (?, ?, ?, ?, ?, ?)",
         [
             (
-                i, f"{i:07d}", f"UBS_{i}"[:60], "02",
+                i,
+                f"{i:07d}",
+                f"UBS_{i}"[:60],
+                "02",
                 _COD_MUN_FIXTURE,
                 f"{random.randint(10**13, 10**14 - 1):014d}",
             )
@@ -71,9 +75,13 @@ def _popular(con, n_profs: int) -> None:
         "INSERT INTO LFCES018 VALUES (?, ?, ?, ?, ?, ?, ?)",
         [
             (
-                i, f"{i:011d}", f"7{i:014d}"[:15],
-                f"PROF_{i}"[:60], None,
-                random.choice(("F", "M")), "1990-01-01",
+                i,
+                f"{i:011d}",
+                f"7{i:014d}"[:15],
+                f"PROF_{i}"[:60],
+                None,
+                random.choice(("F", "M")),
+                "1990-01-01",
             )
             for i in range(n_profs)
         ],
@@ -82,10 +90,14 @@ def _popular(con, n_profs: int) -> None:
         "INSERT INTO LFCES021 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         [
             (
-                i % n_est, i,
+                i % n_est,
+                i,
                 f"{random.randint(100000, 999999):06d}",
-                "010101", "S",
-                random.randint(0, 40), 0, 0,
+                "010101",
+                "S",
+                random.randint(0, 40),
+                0,
+                0,
             )
             for i in range(n_profs)
         ],
@@ -106,7 +118,8 @@ def main() -> int:
 
     con = fdb.create_database(
         dsn=f"{args.host}/{args.port}:{args.db}",
-        user="SYSDBA", password=args.password,
+        user="SYSDBA",
+        password=args.password,
     )
     try:
         _popular(con, args.n_profs)

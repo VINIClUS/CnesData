@@ -116,9 +116,7 @@ def aws_app() -> Iterator[Any]:
 def national_service(app: Any, transport: FakeTransport) -> NationalIngestionService:
     control_plane = SpyControlPlane(app.control_plane)
     adapter = DatasusCnesRawAdapter(transport, app.object_store, now)
-    return NationalIngestionService(
-        cast("Any", control_plane), adapter, app.raw_ingestion, now
-    )
+    return NationalIngestionService(cast("Any", control_plane), adapter, app.raw_ingestion, now)
 
 
 def refresh_request(**updates: Any) -> NationalRefreshRequest:

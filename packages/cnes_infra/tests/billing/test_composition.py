@@ -213,7 +213,10 @@ def test_importar_composition_nao_carrega_sdk_remoto() -> None:
         "print([m for m in ('stripe','boto3','botocore') if m in sys.modules])"
     )
     result = subprocess.run(  # noqa: S603
-        [sys.executable, "-c", code], capture_output=True, text=True, check=True,
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=True,
     )
     assert result.stdout.strip() == "[]"
 
@@ -222,8 +225,12 @@ def test_build_webhook_recovery_propaga_o_enforcer_ao_projetor() -> None:
     components, _, _, storage, clock = _build()
     enforcer = Mock()
     dependencies = ProjectorDependencies(
-        components.inbox, components.catalog, components.gateway,
-        components.projection, clock, enforcer,
+        components.inbox,
+        components.catalog,
+        components.gateway,
+        components.projection,
+        clock,
+        enforcer,
     )
     recovery = build_webhook_recovery(storage, dependencies)
     assert cast("Any", recovery._deps.projector)._deps.enforcer is enforcer

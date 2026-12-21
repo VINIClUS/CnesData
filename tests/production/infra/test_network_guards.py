@@ -94,7 +94,8 @@ def test_suites_gerados_mockam_todo_provider_aws_da_raiz(
 ) -> None:
     providers = cast("dict[str, Node]", tofu_artifacts["configuration"]["provider_config"])
     roots = {
-        key for key, provider in providers.items()
+        key
+        for key, provider in providers.items()
         if provider["name"] == "aws" and "module_address" not in provider
     }
     suites = [*_suites(valid_shared_outputs).values(), SYNTHETIC_SUITE]

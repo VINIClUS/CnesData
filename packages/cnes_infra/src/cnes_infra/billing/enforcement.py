@@ -30,9 +30,7 @@ logger = logging.getLogger(__name__)
 
 @runtime_checkable
 class AccessLossEnforcerPort(Protocol):
-    def enforce_access_loss(
-        self, snapshot: EntitlementSnapshot, actor_id: str
-    ) -> RevocationResult:
+    def enforce_access_loss(self, snapshot: EntitlementSnapshot, actor_id: str) -> RevocationResult:
         raise NotImplementedError
 
     def resume_pending(self, billing_account_id: str, actor_id: str) -> RevocationResult | None:
@@ -46,9 +44,7 @@ class ShadowAccessLossEnforcer:
         self._audit = audit
         self._clock = clock
 
-    def enforce_access_loss(
-        self, snapshot: EntitlementSnapshot, actor_id: str
-    ) -> RevocationResult:
+    def enforce_access_loss(self, snapshot: EntitlementSnapshot, actor_id: str) -> RevocationResult:
         """Audita a perda de acesso sem revogar runs.
 
         Args: Snapshot que perdeu acesso e ator da decisão.
@@ -56,21 +52,24 @@ class ShadowAccessLossEnforcer:
         """
         account_id = snapshot.billing_account_id
         version = snapshot.entitlement_version
-        self._audit.append(BillingAuditEvent(
-            event_id=deterministic_id(SHADOW_ACCESS_LOSS_EVENT, account_id, str(version)),
-            event_type=SHADOW_ACCESS_LOSS_EVENT,
-            aggregate_id=account_id,
-            actor_id=actor_id,
-            reason_code=_SHADOW_REASON,
-            occurred_at=self._clock(),
-            attributes={
-                "entitlement_version": version,
-                "subscription_status": snapshot.subscription_status.value,
-            },
-        ))
+        self._audit.append(
+            BillingAuditEvent(
+                event_id=deterministic_id(SHADOW_ACCESS_LOSS_EVENT, account_id, str(version)),
+                event_type=SHADOW_ACCESS_LOSS_EVENT,
+                aggregate_id=account_id,
+                actor_id=actor_id,
+                reason_code=_SHADOW_REASON,
+                occurred_at=self._clock(),
+                attributes={
+                    "entitlement_version": version,
+                    "subscription_status": snapshot.subscription_status.value,
+                },
+            )
+        )
         logger.info(
             "billing_shadow_access_loss billing_account_id=%s entitlement_version=%d",
-            account_id, version,
+            account_id,
+            version,
         )
         return RevocationResult(version, (), ())
 

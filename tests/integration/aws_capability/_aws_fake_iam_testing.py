@@ -95,9 +95,7 @@ class IamHandlers:
             return denied("NoSuchEntity")
         document = json.loads(payload["PolicyDocument"])
         actions = frozenset(
-            action
-            for statement in document["Statement"]
-            for action in listed(statement["Action"])
+            action for statement in document["Statement"] for action in listed(statement["Action"])
         )
         role.policies[payload["PolicyName"]] = (actions, self.counter + self.policy_lag, document)
         return good()

@@ -104,7 +104,8 @@ class OutboxHarness:
         elif state == "position":
             self.put(evento("stale", 10))
         marker = encode_marker(
-            "STALE_OUTBOX", entity_key(_TENANT, "STALE_OUTBOX", "marker"),
+            "STALE_OUTBOX",
+            entity_key(_TENANT, "STALE_OUTBOX", "marker"),
             outbox_key("stale"),
             {"gsi6pk": "OUTBOX#PENDING", "gsi6sk": f"{base.created_at.isoformat()}#stale"},
         )

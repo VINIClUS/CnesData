@@ -117,9 +117,7 @@ class DynamoBillingMixin(DynamoBillingFencesMixin):
             result = self._claim_run_unit_once(command.model_copy(update={"now": self._clock()}))
         return None if result is ClaimDeferred.BIND_PENDING else result
 
-    def _claim_billing_checks(
-        self, dispatch_item: Item
-    ) -> list[Action] | ClaimDeferred | None:
+    def _claim_billing_checks(self, dispatch_item: Item) -> list[Action] | ClaimDeferred | None:
         from cnes_infra.billing.keys import run_billing_key
 
         dispatch = decode_model(dispatch_item, RunDispatch)

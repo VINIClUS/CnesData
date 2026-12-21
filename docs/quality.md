@@ -21,7 +21,7 @@ Um comentário de review que aparece duas vezes vira regra no menor nível poss�
 | Camada | Ferramenta | Gate | Status |
 |---|---|---|---|
 | Estática | `ruff check`, `pyright` (strict em `src`) | required `lint-test-coverage` | ativo |
-| Estática | `ruff format` | ratchet `ruff-format` em `checks.d` | ativo |
+| Estática | `ruff format` | `ruff format --check` em `ci_python_gate.sh`, required `lint-test-coverage` | ativo |
 | Estática | fronteiras Python: import-linter (`.importlinter`) | `checks.d`, required `lint-test-coverage` | ativo |
 | Estática | fronteiras Go: depguard + gofmt, inclusive `_windows.go` | "Gate Go" do Jenkins, só no release | ativo; hoje a fronteira Go só é checada no release, não em PR |
 | Estática | fronteiras web: eslint `import-x/no-restricted-paths` | job `ci` do `web-dashboard CI` | ativo, informativo (não é required) |
@@ -291,9 +291,7 @@ sem unidade abstrata nem concreta, A é indefinido; com qualquer um indefinido, 
 
 ## Formatação
 
-Em 2026-12-19, 752 arquivos Python estavam fora do `ruff format`. O reformat único ficou
-adiado para não conflitar com worktrees ativas. Até lá, o ratchet impede arquivo novo ou já
-formatado de regredir, e formatar um arquivo legado exige encolher a baseline no mesmo PR.
+O reformat único do repositório foi feito. `ruff format --check .` bloqueia no gate required (`scripts/ci_python_gate.sh`).
 
 ## Testes de comportamento
 

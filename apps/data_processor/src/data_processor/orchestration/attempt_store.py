@@ -1,4 +1,5 @@
 """Object store scoping stage writes to the current unit attempt."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
@@ -75,9 +76,7 @@ class AttemptObjectStore:
     def delete(self, key: str) -> None:
         self.delegate.delete(attempt_object_key(self.prefix, key))
 
-    def promote(
-        self, source_key: str, destination_key: str, expected_sha256: str
-    ) -> ObjectStat:
+    def promote(self, source_key: str, destination_key: str, expected_sha256: str) -> ObjectStat:
         raise RuntimeError("promote_forbidden")
 
     def with_inputs(self, inputs: Mapping[str, str]) -> AttemptObjectStore:

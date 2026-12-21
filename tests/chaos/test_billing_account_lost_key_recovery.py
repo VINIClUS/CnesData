@@ -82,14 +82,16 @@ class Env:
 def _app(env: SimpleNamespace) -> FastAPI:
     app = FastAPI()
     app.include_router(router)
-    app.dependency_overrides.update({
-        get_billing_mode: lambda: BillingMode.STRIPE,
-        get_billing_principal: env.caller.principal,
-        get_membership_authorizer: lambda: env.caller,
-        get_billing_catalog: lambda: env.catalog,
-        get_stripe_gateway: lambda: env.gateway,
-        get_billing_clock: lambda: env.clock.now,
-    })
+    app.dependency_overrides.update(
+        {
+            get_billing_mode: lambda: BillingMode.STRIPE,
+            get_billing_principal: env.caller.principal,
+            get_membership_authorizer: lambda: env.caller,
+            get_billing_catalog: lambda: env.catalog,
+            get_stripe_gateway: lambda: env.gateway,
+            get_billing_clock: lambda: env.clock.now,
+        }
+    )
     return app
 
 
@@ -134,10 +136,14 @@ def _assert_single_customer(env: Env, account_id: str, customer_id: str) -> None
 
 
 @pytest.mark.parametrize(
-    "delay", [timedelta(seconds=30), timedelta(hours=25)], ids=["chave-stripe-valida", "apos-24h"],
+    "delay",
+    [timedelta(seconds=30), timedelta(hours=25)],
+    ids=["chave-stripe-valida", "apos-24h"],
 )
 def test_chave_nova_apos_queda_no_anexo_recupera_conta_e_mesmo_customer(
-    env: Env, delay: timedelta, caplog: pytest.LogCaptureFixture,
+    env: Env,
+    delay: timedelta,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO)
     account_id, customer_id = _crash_before_attach(env)
@@ -183,7 +189,8 @@ def test_gestor_que_nao_e_dono_recupera_conta_do_tenant_vinculado(env: Env) -> N
 
 
 def test_criacoes_concorrentes_com_chaves_distintas_convergem_para_uma_conta(
-    env: Env, caplog: pytest.LogCaptureFixture,
+    env: Env,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO)
     keys = [f"client-key-race-{index:04d}-abcdef" for index in range(4)]

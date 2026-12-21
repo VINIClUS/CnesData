@@ -68,9 +68,7 @@ def audit_event(
 
 
 def canonical_body(event: OutboxEvent) -> bytes:
-    return json.dumps(
-        event.model_dump(mode="json"), sort_keys=True, separators=(",", ":")
-    ).encode()
+    return json.dumps(event.model_dump(mode="json"), sort_keys=True, separators=(",", ":")).encode()
 
 
 def _case_serializacao_canonica(probe: AuditSinkProbe) -> None:

@@ -1,4 +1,5 @@
 """Wiring compartilhado de fontes e política de publicação do processor."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -48,30 +49,44 @@ def build_source_registry(catalog: SourceCatalog | None = None) -> SourceRegistr
     resolved = catalog if catalog is not None else build_source_catalog()
     bundles = (
         SourcePipeline(
-            definition=resolved.for_pipeline("cnes"), normalize=normalize_cnes,
-            reconcile=reconcile_cnes, materialize=materialize_cnes,
+            definition=resolved.for_pipeline("cnes"),
+            normalize=normalize_cnes,
+            reconcile=reconcile_cnes,
+            materialize=materialize_cnes,
         ),
         SourcePipeline(
-            definition=resolved.for_pipeline("sihd"), normalize=normalize_sihd,
-            reconcile=reconcile_sihd, materialize=materialize_sihd,
+            definition=resolved.for_pipeline("sihd"),
+            normalize=normalize_sihd,
+            reconcile=reconcile_sihd,
+            materialize=materialize_sihd,
         ),
         SourcePipeline(
-            definition=resolved.for_pipeline("bpa"), normalize=normalize_bpa,
-            reconcile=reconcile_bpa, materialize=materialize_bpa,
+            definition=resolved.for_pipeline("bpa"),
+            normalize=normalize_bpa,
+            reconcile=reconcile_bpa,
+            materialize=materialize_bpa,
         ),
         SourcePipeline(
-            definition=resolved.for_pipeline("sia"), normalize=normalize_sia,
-            reconcile=reconcile_sia, materialize=materialize_sia,
+            definition=resolved.for_pipeline("sia"),
+            normalize=normalize_sia,
+            reconcile=reconcile_sia,
+            materialize=materialize_sia,
         ),
     )
     return SourceRegistry(resolved, bundles)
 
 
 def build_publication_policy(
-    billing: BillingSettings, control_plane: ControlPlanePort,
-    resources: BillingGateResources, clock: ClockPort,
+    billing: BillingSettings,
+    control_plane: ControlPlanePort,
+    resources: BillingGateResources,
+    clock: ClockPort,
 ) -> BillingPublicationPolicy:
-    return BillingPublicationPolicy(PublicationPolicyDependencies(
-        control_plane, build_entitlement_gate(billing, resources), clock,
-        billing.execution_mode,
-    ))
+    return BillingPublicationPolicy(
+        PublicationPolicyDependencies(
+            control_plane,
+            build_entitlement_gate(billing, resources),
+            clock,
+            billing.execution_mode,
+        )
+    )

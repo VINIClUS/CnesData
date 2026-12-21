@@ -83,11 +83,13 @@ def _raw_upload_body(
         token = int(x_fencing_token)
     except ValueError as error:
         raise validation_error(
-            "fencing_token_required", loc=["header", "X-Fencing-Token"],
+            "fencing_token_required",
+            loc=["header", "X-Fencing-Token"],
         ) from error
     if token < 0:
         raise validation_error(
-            "fencing_token_required", loc=["header", "X-Fencing-Token"],
+            "fencing_token_required",
+            loc=["header", "X-Fencing-Token"],
         )
     return _RawUploadBody(request, token, x_object_key)
 

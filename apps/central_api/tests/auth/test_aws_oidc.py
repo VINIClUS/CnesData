@@ -1,4 +1,5 @@
 """Testes do MembershipAuthorizer — autorização só pela membership na chave base."""
+
 from datetime import UTC, datetime
 from unittest.mock import Mock
 
@@ -19,10 +20,15 @@ def _principal(subject: str = "user-1", issuer: str = _ISSUER) -> OidcPrincipal:
 
 
 def _membership(
-    tenant_id: TenantId, user_id: str, oidc_issuer: str | None = None,
+    tenant_id: TenantId,
+    user_id: str,
+    oidc_issuer: str | None = None,
 ) -> Membership:
     return Membership(
-        tenant_id=tenant_id, user_id=user_id, role="gestor", created_at=_NOW,
+        tenant_id=tenant_id,
+        user_id=user_id,
+        role="gestor",
+        created_at=_NOW,
         oidc_issuer=oidc_issuer,
     )
 
@@ -65,7 +71,9 @@ def test_rejeita_membership_divergente_da_chave(membership: Membership) -> None:
 def test_rejeita_membership_de_outro_issuer() -> None:
     control_plane = Mock()
     control_plane.get_membership.return_value = _membership(
-        TenantId("tenant-a"), "user-1", oidc_issuer="https://outro-idp.example.test",
+        TenantId("tenant-a"),
+        "user-1",
+        oidc_issuer="https://outro-idp.example.test",
     )
     authorizer = MembershipAuthorizer(control_plane, Mock())
     assert _denied_code(authorizer, "tenant-a") == "membership_not_active"
@@ -74,7 +82,9 @@ def test_rejeita_membership_de_outro_issuer() -> None:
 def test_autoriza_membership_vinculada_ao_mesmo_issuer() -> None:
     control_plane = Mock()
     control_plane.get_membership.return_value = _membership(
-        TenantId("tenant-a"), "user-1", oidc_issuer=_ISSUER,
+        TenantId("tenant-a"),
+        "user-1",
+        oidc_issuer=_ISSUER,
     )
     result = MembershipAuthorizer(control_plane, Mock()).authorize(_principal(), "tenant-a")
     assert result.tenant_id == "tenant-a"
@@ -123,7 +133,8 @@ def test_propaga_erro_do_storage_ao_listar() -> None:
     candidates = Mock()
     candidates.list_candidates.return_value = ("tenant-a",)
     control_plane.get_membership.side_effect = ClientError(
-        {"Error": {"Code": "InternalServerError"}}, "GetItem",
+        {"Error": {"Code": "InternalServerError"}},
+        "GetItem",
     )
     with pytest.raises(ClientError):
         MembershipAuthorizer(control_plane, candidates).list_authorized(_principal())

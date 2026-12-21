@@ -176,7 +176,9 @@ def test_outbox_entrega_remove_pendencia_e_rejeita_redecisao(ctx: _DynamoContext
 
 
 def _assert_raw_outbox_pages(
-    adapter: DynamoDBControlPlane, client: Any, events: tuple[Any, ...],
+    adapter: DynamoDBControlPlane,
+    client: Any,
+    events: tuple[Any, ...],
 ) -> None:
     paginated = OneItemPageClient(client)
     adapter._client = paginated

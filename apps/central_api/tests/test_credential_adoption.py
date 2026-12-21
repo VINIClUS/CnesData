@@ -97,8 +97,11 @@ class _Host:
     def publish(self, key: str, seconds: int) -> None:
         expiration = datetime.now(UTC) + timedelta(seconds=seconds)
         document = {
-            "Version": 1, "AccessKeyId": key, "SecretAccessKey": _secret(key),
-            "SessionToken": _token(key), "Expiration": expiration.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "Version": 1,
+            "AccessKeyId": key,
+            "SecretAccessKey": _secret(key),
+            "SessionToken": _token(key),
+            "Expiration": expiration.strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
         staged = self.credentials.with_name(".write")
         staged.write_text(json.dumps(document), encoding="utf-8")
@@ -135,7 +138,8 @@ class _Api:
 def _image_config(tmp_path: Path, credentials: Path) -> Path:
     reader = tmp_path / "cnesdata-aws-credentials"
     reader.write_text(
-        READER_WRAPPER.format(python=sys.executable, source=READER_SOURCE), encoding="utf-8",
+        READER_WRAPPER.format(python=sys.executable, source=READER_SOURCE),
+        encoding="utf-8",
     )
     reader.chmod(0o755)
     config = tmp_path / "aws-config"
@@ -154,13 +158,15 @@ def _seed(values: dict[str, str]) -> dict[str, str]:
     location = {"LocationConstraint": REGION}
     s3.create_bucket(Bucket=values["AWS_DATA_BUCKET"], CreateBucketConfiguration=location)
     s3.create_bucket(
-        Bucket=values["AWS_AUDIT_BUCKET"], CreateBucketConfiguration=location,
+        Bucket=values["AWS_AUDIT_BUCKET"],
+        CreateBucketConfiguration=location,
         ObjectLockEnabledForBucket=True,
     )
     seed.client("stepfunctions").create_state_machine(
         name=PRODUCTION_STATE_MACHINE_ARN.rpartition(":")[2],
         definition=STATE_MACHINE_DEFINITION.read_text(encoding="utf-8"),
-        roleArn=f"arn:aws:iam::{ACCOUNT_ID}:role/cnesdata-prod-sfn", type="STANDARD",
+        roleArn=f"arn:aws:iam::{ACCOUNT_ID}:role/cnesdata-prod-sfn",
+        type="STANDARD",
     )
     secrets = seed.client("secretsmanager")
     return {
@@ -243,7 +249,8 @@ def _advance_botocore_clock(app: Any, seconds: int) -> None:
 
 
 def test_json_novo_assina_todos_os_clients_no_mesmo_processo_sem_novo_lifespan(
-    api: _Api, capsys: pytest.CaptureFixture[str],
+    api: _Api,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     app = _make_app()
     capsys.readouterr()
@@ -274,13 +281,15 @@ def test_json_novo_assina_todos_os_clients_no_mesmo_processo_sem_novo_lifespan(
     assert _signed(after_rotation, KEY_B) == SIGNING_NAMES
     assert len(api.sessions) == 1
     assert [event for event in boot + after_rotation if REFRESHED.fullmatch(event)] == [
-        boot[0], after_rotation[0],
+        boot[0],
+        after_rotation[0],
     ]
     assert all(str(pid) == match["pid"] for match in map(SIGNED.fullmatch, after_rotation) if match)
 
 
 def test_nenhuma_linha_do_stdout_leva_chave_secret_ou_token(
-    api: _Api, capsys: pytest.CaptureFixture[str],
+    api: _Api,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     app = _make_app()
     capsys.readouterr()

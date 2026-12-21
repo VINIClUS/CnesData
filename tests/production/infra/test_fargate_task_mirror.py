@@ -14,20 +14,47 @@ from tests.production.infra._processing_native import NativePlans, Node
 from tests.production.infra.test_processing_security import _witnesses
 
 TASK_KEYS = {
-    "family", "requiresCompatibilities", "networkMode", "cpu", "memory", "executionRoleArn",
-    "taskRoleArn", "runtimePlatform", "volumes", "containerDefinitions", "tags",
+    "family",
+    "requiresCompatibilities",
+    "networkMode",
+    "cpu",
+    "memory",
+    "executionRoleArn",
+    "taskRoleArn",
+    "runtimePlatform",
+    "volumes",
+    "containerDefinitions",
+    "tags",
 }
 MAPPED_VALUES = {
-    "requires_compatibilities", "network_mode", "cpu", "memory", "runtime_platform", "volume",
+    "requires_compatibilities",
+    "network_mode",
+    "cpu",
+    "memory",
+    "runtime_platform",
+    "volume",
 }
 IGNORED_VALUES = {
-    "family", "execution_role_arn", "task_role_arn", "tags", "tags_all", "id", "arn",
-    "arn_without_revision", "revision", "container_definitions", "skip_destroy", "track_latest",
+    "family",
+    "execution_role_arn",
+    "task_role_arn",
+    "tags",
+    "tags_all",
+    "id",
+    "arn",
+    "arn_without_revision",
+    "revision",
+    "container_definitions",
+    "skip_destroy",
+    "track_latest",
     "region",
 }
 ALLOWED_ENV_VALUES = {
-    "AWS_CONTROL_PLANE_TABLE", "AWS_DATA_BUCKET", "AWS_STATE_MACHINE_ARN",
-    "AWS_PUBLIC_SUBNET_IDS", "AWS_SECURITY_GROUP_ID",
+    "AWS_CONTROL_PLANE_TABLE",
+    "AWS_DATA_BUCKET",
+    "AWS_STATE_MACHINE_ARN",
+    "AWS_PUBLIC_SUBNET_IDS",
+    "AWS_SECURITY_GROUP_ID",
 }
 PLACEHOLDER = "<permitido>"
 ENTRY_POINT = ("python", "-c", "print(1)")
@@ -49,7 +76,10 @@ SETTINGS = TaskSettings(
 # Defaults que o ECS preenche no registro; o módulo os declara (forma canônica, #469) e o payload do
 # ensaio não, mas as duas revisões registradas ficam iguais.
 ECS_CONTAINER_DEFAULTS: Node = {
-    "essential": True, "portMappings": [], "systemControls": [], "volumesFrom": [],
+    "essential": True,
+    "portMappings": [],
+    "systemControls": [],
+    "volumesFrom": [],
 }
 
 
@@ -233,10 +263,12 @@ def values_of(built: Node) -> Node:
         "network_mode": built["networkMode"],
         "cpu": built["cpu"],
         "memory": built["memory"],
-        "runtime_platform": [{
-            "cpu_architecture": runtime["cpuArchitecture"],
-            "operating_system_family": runtime["operatingSystemFamily"],
-        }],
+        "runtime_platform": [
+            {
+                "cpu_architecture": runtime["cpuArchitecture"],
+                "operating_system_family": runtime["operatingSystemFamily"],
+            }
+        ],
         "volume": [{"name": item["name"]} for item in built["volumes"]],
         "family": built["family"],
         "ephemeral_storage": [],
@@ -249,7 +281,8 @@ TASK_MUTANTS = {
     "rede": ("networkMode", "bridge"),
     "compatibilidade": ("requiresCompatibilities", ["EC2"]),
     "plataforma": (
-        "runtimePlatform", {"cpuArchitecture": "ARM64", "operatingSystemFamily": "LINUX"}
+        "runtimePlatform",
+        {"cpuArchitecture": "ARM64", "operatingSystemFamily": "LINUX"},
     ),
     "volume_a_menos": ("volumes", [{"name": "tmp"}, {"name": "logs"}]),
     "volume_a_mais": ("volumes", [{"name": n} for n in ("tmp", "logs", "data", "extra")]),

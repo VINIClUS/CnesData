@@ -1,4 +1,5 @@
 """Matriz de billing da composição aws da central_api por modo."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -71,7 +72,10 @@ def session() -> Mock:
     ],
 )
 def test_aws_propaga_modo_efetivo_ao_control_plane_e_a_politica(
-    session: Mock, mode: str, enforcement: str, expected: BillingMode,
+    session: Mock,
+    mode: str,
+    enforcement: str,
+    expected: BillingMode,
 ) -> None:
     started = Mock(name="execution_started")
     values = _aws_values() | {"BILLING_MODE": mode, "BILLING_ENFORCEMENT_MODE": enforcement}

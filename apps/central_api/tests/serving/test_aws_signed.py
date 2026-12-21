@@ -121,13 +121,20 @@ def test_grant_nao_vaza_chave_no_repr() -> None:
     [
         ("../../raw/data.parquet", None, None, "serving_key_forbidden"),
         ("overview.json", None, None, "serving_object_missing"),
-        ("overview.json", ObjectStat(SERVING_KEY, 10, "a" * 64), NoCredentialsError(),
-         "serving_signing_failed"),
+        (
+            "overview.json",
+            ObjectStat(SERVING_KEY, 10, "a" * 64),
+            NoCredentialsError(),
+            "serving_signing_failed",
+        ),
     ],
     ids=["chave-proibida", "objeto-ausente", "assinatura"],
 )
 def test_erro_de_assinatura_carrega_so_o_codigo(
-    relative_name: str, stat: ObjectStat | None, failure: Exception | None, code: str,
+    relative_name: str,
+    stat: ObjectStat | None,
+    failure: Exception | None,
+    code: str,
 ) -> None:
     signer = _signer()
     signer.generate_presigned_url.side_effect = failure
@@ -213,7 +220,8 @@ def test_erro_da_policy_propaga_sem_stat_nem_assinatura(code: str) -> None:
     ids=["transporte", "cliente", "sistema"],
 )
 def test_falha_de_transporte_na_policy_gera_indisponivel_sem_causa_nem_chave(
-    failure: Exception, caplog: pytest.LogCaptureFixture,
+    failure: Exception,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     policy, store, signer = _policy(), _store(), _signer()
     policy.authorize.side_effect = failure

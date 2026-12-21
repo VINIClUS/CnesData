@@ -26,7 +26,9 @@ from tests.production.infra._root_native_identities import (
 from tests.production.infra._root_native_observation import NativeRootReport, observe_root_result
 
 ROOT_FIXTURE_CONTRACT = {
-    "account_id": "123456789012", "name_prefix": "cnesdata-prod", "region": "us-east-2",
+    "account_id": "123456789012",
+    "name_prefix": "cnesdata-prod",
+    "region": "us-east-2",
 }
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -249,8 +251,12 @@ def _shared_validation_run(case: ValidationCase) -> str:
 
 
 def shared_validation_suite(cases: Sequence[ValidationCase], seeds: Sequence[dict] = ()) -> str:
-    return (MOCK_AWS_PROVIDERS + _override_hcl(list(seeds)) + "\n"
-            + "\n".join(_shared_validation_run(case) for case in cases))
+    return (
+        MOCK_AWS_PROVIDERS
+        + _override_hcl(list(seeds))
+        + "\n"
+        + "\n".join(_shared_validation_run(case) for case in cases)
+    )
 
 
 @pytest.fixture(name="require_tool")
@@ -337,17 +343,25 @@ def tofu_artifacts(tofu_context: TofuContext) -> TofuArtifacts:
     artifacts = {"validation": validation, "configuration": configuration, "version": version}
     schema = _provider_schema(tofu_context, PROD_ROOT, artifacts)
     seeds = root_identity_seeds(configuration, schema, ROOT_FIXTURE_CONTRACT)
-    overrides = preserve_root_mock_defaults(seeds, configuration, schema, {
-        "value": BUCKET_REGIONAL_DOMAIN_NAME,
-        "source": "tests/production/infra/_aws_mock_defaults.py::BUCKET_REGIONAL_DOMAIN_NAME",
-    })
+    overrides = preserve_root_mock_defaults(
+        seeds,
+        configuration,
+        schema,
+        {
+            "value": BUCKET_REGIONAL_DOMAIN_NAME,
+            "source": "tests/production/infra/_aws_mock_defaults.py::BUCKET_REGIONAL_DOMAIN_NAME",
+        },
+    )
     records = {"seeds": seeds, "overrides": overrides}
     evidence = Path(tofu_context.environment["TF_DATA_DIR"])
     (evidence / "root-identity-records.json").write_text(
         json.dumps(records, indent=2), encoding="utf-8"
     )
-    return cast("TofuArtifacts", artifacts | {"schema": schema, "root_identities": records,
-        "evidence": {"directory": str(evidence)}})
+    return cast(
+        "TofuArtifacts",
+        artifacts
+        | {"schema": schema, "root_identities": records, "evidence": {"directory": str(evidence)}},
+    )
 
 
 @pytest.fixture(scope="session")
@@ -368,17 +382,27 @@ def native_contract_result(
             tofu_context.executable,
             (
                 "test",
-                "-no-color", "-json", "-verbose",
+                "-no-color",
+                "-json",
+                "-verbose",
                 "-test-directory=.terraform/contract-tests",
                 f"-var=shared_outputs={json.dumps(VALID_SHARED_OUTPUTS, separators=(',', ':'))}",
             ),
             tofu_context.environment,
         )
         yield observe_root_result(
-            result, ids["seeds"], {"test_file": ".terraform/contract-tests/composition.tftest.hcl",
-                            "positive_roots": frozenset({"evaluate_composition_contract"})},
-            {"directory": tofu_context.environment["TF_DATA_DIR"], "label": "composition",
-             "suite": suite.encode(), "metadata": {"artifacts": tofu_artifacts}},
+            result,
+            ids["seeds"],
+            {
+                "test_file": ".terraform/contract-tests/composition.tftest.hcl",
+                "positive_roots": frozenset({"evaluate_composition_contract"}),
+            },
+            {
+                "directory": tofu_context.environment["TF_DATA_DIR"],
+                "label": "composition",
+                "suite": suite.encode(),
+                "metadata": {"artifacts": tofu_artifacts},
+            },
         )
     finally:
         shutil.rmtree(test_directory)
@@ -405,16 +429,28 @@ def validate_shared_outputs(
         test_file.write_text(suite, encoding="utf-8")
         result = _run_tofu(
             tofu_context.executable,
-            ("test", "-no-color", "-json", "-verbose",
-             "-test-directory=.terraform/shared-output-tests"),
+            (
+                "test",
+                "-no-color",
+                "-json",
+                "-verbose",
+                "-test-directory=.terraform/shared-output-tests",
+            ),
             tofu_context.environment,
         )
         return observe_root_result(
-            result, ids["seeds"],
-            {"test_file": ".terraform/shared-output-tests/shared-outputs.tftest.hcl",
-                            "positive_roots": positive_roots},
-            {"directory": tofu_context.environment["TF_DATA_DIR"], "label": f"shared-{invocation}",
-             "suite": suite.encode(), "metadata": {"artifacts": tofu_artifacts}},
+            result,
+            ids["seeds"],
+            {
+                "test_file": ".terraform/shared-output-tests/shared-outputs.tftest.hcl",
+                "positive_roots": positive_roots,
+            },
+            {
+                "directory": tofu_context.environment["TF_DATA_DIR"],
+                "label": f"shared-{invocation}",
+                "suite": suite.encode(),
+                "metadata": {"artifacts": tofu_artifacts},
+            },
         )
 
     yield validate

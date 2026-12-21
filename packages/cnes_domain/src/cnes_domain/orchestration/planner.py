@@ -146,9 +146,7 @@ def plan_run(request: PlanRequest) -> RunPlan:
     run = request.run
     groups = _group_manifests(request.manifests, run.dependencies)
     required = {(dep.source_type, dep.file_subtype) for dep in run.dependencies if dep.required}
-    optional = {
-        (dep.source_type, dep.file_subtype) for dep in run.dependencies if not dep.required
-    }
+    optional = {(dep.source_type, dep.file_subtype) for dep in run.dependencies if not dep.required}
     missing_required = tuple(sorted(_dependency_key(*key) for key in required - groups.keys()))
     if missing_required:
         return RunPlan(run, (), missing_required, (), request.deployment_limit)

@@ -66,7 +66,9 @@ def _denial(client: TestClient, agent_id: str, tenant: TenantId = TENANT) -> tup
 
 
 UNMETERED = pytest.mark.parametrize(
-    "mode", [BillingEnforcementMode.OFF, BillingEnforcementMode.SHADOW], ids=["off", "shadow"],
+    "mode",
+    [BillingEnforcementMode.OFF, BillingEnforcementMode.SHADOW],
+    ids=["off", "shadow"],
 )
 
 
@@ -101,10 +103,17 @@ def test_rotacao_de_fingerprint_e_request_comum_nao_reservam(stack: ApiStack) ->
 
 
 def test_agente_revogado_continua_403(stack: ApiStack) -> None:
-    stack.plane.put_agent(Agent(
-        tenant_id=TENANT, agent_id="agent-1", state=AgentState.REVOKED, version="1.0",
-        certificate_fingerprint=FINGERPRINT, last_seen_at=None, created_at=NOW,
-    ))
+    stack.plane.put_agent(
+        Agent(
+            tenant_id=TENANT,
+            agent_id="agent-1",
+            state=AgentState.REVOKED,
+            version="1.0",
+            certificate_fingerprint=FINGERPRINT,
+            last_seen_at=None,
+            created_at=NOW,
+        )
+    )
     client = build_client(stack)
 
     response = client.get(NEXT_JOB_URL, headers=edge_headers("agent-1"))
@@ -148,7 +157,8 @@ def test_conta_sem_link_em_stripe_nega_agente_novo(single_slot: ApiStack) -> Non
 
 @UNMETERED
 def test_agentes_admitidos_em_shadow_contam_apos_virada(
-    tmp_path: Path, mode: BillingEnforcementMode,
+    tmp_path: Path,
+    mode: BillingEnforcementMode,
 ) -> None:
     case = replace(DYNAMO_STRIPE, enforcement=mode)
     with open_api_stack(case, tmp_path, default_snapshot(max_agents=2)) as stack:
@@ -166,7 +176,8 @@ def test_agentes_admitidos_em_shadow_contam_apos_virada(
 
 @UNMETERED
 def test_agente_de_tenant_sem_conta_conta_depois_da_criacao_da_conta(
-    tmp_path: Path, mode: BillingEnforcementMode,
+    tmp_path: Path,
+    mode: BillingEnforcementMode,
 ) -> None:
     case = replace(DYNAMO_STRIPE, enforcement=mode)
     with open_api_stack(case, tmp_path) as stack:

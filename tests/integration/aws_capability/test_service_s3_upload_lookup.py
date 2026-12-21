@@ -76,9 +76,7 @@ def assert_trace(lab: ReadLab, *names: str) -> None:
 
 
 @pytest.mark.parametrize("reply", ["parts", "parts_truncated", "parts_ids_only"])
-def test_lookup_presente_com_parts_vazias_prova_ids_exatos(
-    read_lab: ReadLab, reply: str
-) -> None:
+def test_lookup_presente_com_parts_vazias_prova_ids_exatos(read_lab: ReadLab, reply: str) -> None:
     enqueue(read_lab, "location", "tags", reply)
     assert read_lab.services.lookup(UPLOAD, read_lab.context) == owner()
     assert_process(read_lab, trace("location", "tags", "parts"))

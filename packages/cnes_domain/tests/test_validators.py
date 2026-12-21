@@ -1,4 +1,5 @@
 """Branch coverage for cnes_domain.validators."""
+
 from __future__ import annotations
 
 import pytest

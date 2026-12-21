@@ -1,4 +1,5 @@
 """Runtime AWS sobre os emuladores, raw submetido pelo Edge simulado e condução das ondas."""
+
 from __future__ import annotations
 
 import json
@@ -74,20 +75,28 @@ class SharedExecutorSession(RecordingSession):
 
 
 def build_aws_runtime(
-    resources: EmulatorResources, clock: MutableClock, session: RecordingSession,
+    resources: EmulatorResources,
+    clock: MutableClock,
+    session: RecordingSession,
 ) -> AwsTestRuntime:
     values = runtime_values(resources)
     boto = cast("Session", session)
     policy = AwsExecutionPolicy(BillingSettings.from_mapping(values), noop_execution_started)
     unit = build_aws_unit_runtime(AwsUnitSettings.from_mapping(values), boto, clock.now, policy)
     recovery = build_aws_recovery_runtime(
-        AwsRecoverySettings.from_mapping(recovery_runtime_values(resources)), boto, clock.now,
+        AwsRecoverySettings.from_mapping(recovery_runtime_values(resources)),
+        boto,
+        clock.now,
         policy,
     )
     return AwsTestRuntime(
-        api=build_runtime("aws", values, boto), processor=processor_view(unit, recovery),
-        clock=clock, resources=resources, s3=session.client("s3"),
-        step_functions=session.client("stepfunctions"), dynamodb=session.client("dynamodb"),
+        api=build_runtime("aws", values, boto),
+        processor=processor_view(unit, recovery),
+        clock=clock,
+        resources=resources,
+        s3=session.client("s3"),
+        step_functions=session.client("stepfunctions"),
+        dynamodb=session.client("dynamodb"),
     )
 
 
@@ -103,62 +112,111 @@ def raw_manifest(fields: dict[str, Any], frame: pl.DataFrame) -> tuple[RawManife
         f"raw/{fields['tenant_id']}/{fields['source_type']}/{fields['competencia']}/"
         f"{fields['snapshot_id']}/data.parquet"
     )
-    manifest = RawManifest.model_validate_json(json.dumps({
-        **fields, "object_key": key, "object_sha256": sha256(body).hexdigest(),
-        "size_bytes": len(body), "row_count": frame.height,
-    }))
+    manifest = RawManifest.model_validate_json(
+        json.dumps(
+            {
+                **fields,
+                "object_key": key,
+                "object_sha256": sha256(body).hexdigest(),
+                "size_bytes": len(body),
+                "row_count": frame.height,
+            }
+        )
+    )
     return manifest, body
 
 
 def _event(tenant_id: TenantId, event_id: str, runtime: AwsTestRuntime) -> OutboxEvent:
     return OutboxEvent(
-        tenant_id=tenant_id, event_id=event_id, event_type="mig015.seeded",
-        aggregate_id=event_id, payload={}, created_at=runtime.clock.now(), delivered_at=None,
+        tenant_id=tenant_id,
+        event_id=event_id,
+        event_type="mig015.seeded",
+        aggregate_id=event_id,
+        payload={},
+        created_at=runtime.clock.now(),
+        delivered_at=None,
     )
 
 
 def _create_job(runtime: AwsTestRuntime, manifest: RawManifest) -> Job:
     control_plane, now = runtime.api.control_plane, runtime.clock.now()
     tenant_id = TenantId(manifest.tenant_id)
-    control_plane.put_agent(Agent(
-        tenant_id=tenant_id, agent_id=manifest.agent_id, state=AgentState.ACTIVE,
-        version=manifest.agent_version, certificate_fingerprint="b" * 64, last_seen_at=None,
-        created_at=now,
-    ))
-    return control_plane.create_job(Job(
-        tenant_id=tenant_id, job_id=f"job-{manifest.manifest_id}",
-        agent_id=manifest.agent_id, source_type=manifest.source_type.value,
-        file_subtype=manifest.file_subtype, competencia=manifest.competencia,
-        requested_snapshot_mode=manifest.snapshot_mode.value, state=JobState.PENDING,
-        attempt=0, fencing_token=0, lease_owner=None, lease_until=None,
-        result_manifest_id=None, result_manifest_key=None, error_code=None, created_at=now,
-    ), _event(tenant_id, f"job.created:{manifest.manifest_id}", runtime))
+    control_plane.put_agent(
+        Agent(
+            tenant_id=tenant_id,
+            agent_id=manifest.agent_id,
+            state=AgentState.ACTIVE,
+            version=manifest.agent_version,
+            certificate_fingerprint="b" * 64,
+            last_seen_at=None,
+            created_at=now,
+        )
+    )
+    return control_plane.create_job(
+        Job(
+            tenant_id=tenant_id,
+            job_id=f"job-{manifest.manifest_id}",
+            agent_id=manifest.agent_id,
+            source_type=manifest.source_type.value,
+            file_subtype=manifest.file_subtype,
+            competencia=manifest.competencia,
+            requested_snapshot_mode=manifest.snapshot_mode.value,
+            state=JobState.PENDING,
+            attempt=0,
+            fencing_token=0,
+            lease_owner=None,
+            lease_until=None,
+            result_manifest_id=None,
+            result_manifest_key=None,
+            error_code=None,
+            created_at=now,
+        ),
+        _event(tenant_id, f"job.created:{manifest.manifest_id}", runtime),
+    )
 
 
 def submit_raw(runtime: AwsTestRuntime, manifest: RawManifest, body: bytes) -> RawAcceptance:
     """Edge simulado: grava o objeto, cria e reclama o job e registra o manifest raw."""
     runtime.api.object_store.put(manifest.object_key, BytesIO(body), manifest.object_sha256)
     job = _create_job(runtime, manifest)
-    claimed = runtime.api.control_plane.claim_job(ClaimJob(
-        tenant_id=job.tenant_id, job_id=job.job_id, owner=job.agent_id,
-        now=runtime.clock.now(), lease_seconds=LEASE_SECONDS,
-    ))
+    claimed = runtime.api.control_plane.claim_job(
+        ClaimJob(
+            tenant_id=job.tenant_id,
+            job_id=job.job_id,
+            owner=job.agent_id,
+            now=runtime.clock.now(),
+            lease_seconds=LEASE_SECONDS,
+        )
+    )
     assert claimed is not None, "raw_job_claim=missing"
-    return runtime.api.raw_ingestion.register(RegisterRawManifest(
-        tenant_id=job.tenant_id, agent_id=job.agent_id, job_id=job.job_id, owner=job.agent_id,
-        fencing_token=claimed.fencing_token, manifest=manifest,
-        manifest_bytes=manifest.model_dump_json(exclude_none=False, by_alias=False).encode(),
-        now=runtime.clock.now(),
-    ))
+    return runtime.api.raw_ingestion.register(
+        RegisterRawManifest(
+            tenant_id=job.tenant_id,
+            agent_id=job.agent_id,
+            job_id=job.job_id,
+            owner=job.agent_id,
+            fencing_token=claimed.fencing_token,
+            manifest=manifest,
+            manifest_bytes=manifest.model_dump_json(exclude_none=False, by_alias=False).encode(),
+            now=runtime.clock.now(),
+        )
+    )
 
 
 def launch_run(runtime: AwsTestRuntime, dataset: str, competencia: str, run_id: str) -> Run:
     definition = runtime.api.source_catalog.for_pipeline(dataset)
-    runtime.api.control_plane.put_run(Run(
-        tenant_id=TENANT, run_id=run_id, competencia=competencia, dataset_name=dataset,
-        state=RunState.PLANNED, dependencies=definition.dependencies, missing_sources=(),
-        created_at=runtime.clock.now(),
-    ))
+    runtime.api.control_plane.put_run(
+        Run(
+            tenant_id=TENANT,
+            run_id=run_id,
+            competencia=competencia,
+            dataset_name=dataset,
+            state=RunState.PLANNED,
+            dependencies=definition.dependencies,
+            missing_sources=(),
+            created_at=runtime.clock.now(),
+        )
+    )
     return runtime.api.run_planning.launch(TENANT, run_id).run
 
 
@@ -177,7 +235,10 @@ def drive_waves(runtime: AwsTestRuntime, run: Run) -> tuple[Run, Waves]:
 
 
 def read_serving(
-    runtime: AwsTestRuntime, dataset: str, document: str, user_id: str,
+    runtime: AwsTestRuntime,
+    dataset: str,
+    document: str,
+    user_id: str,
 ) -> tuple[str, Any]:
     """Lê o documento pelo caminho do dashboard: grant do pointer ativo e GET da URL assinada."""
     services = cast("AwsApiServices", runtime.api.services)

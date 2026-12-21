@@ -145,7 +145,9 @@ def _envelope_signed(
     except ServingSigningUnavailable as error:
         raise HTTPException(status_code=503, detail="active_serving_unavailable") from error
     envelope = ServingEnvelope(
-        url=grant.url, version_id=grant.version_id, expires_in=grant.expires_in,
+        url=grant.url,
+        version_id=grant.version_id,
+        expires_in=grant.expires_in,
     )
     headers = {"X-Dataset-Version": grant.version_id, "Cache-Control": _NO_STORE}
     return JSONResponse(envelope.model_dump(), headers=headers)

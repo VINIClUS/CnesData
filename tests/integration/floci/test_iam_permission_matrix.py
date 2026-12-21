@@ -1,4 +1,5 @@
 """Matrizes IAM no Floci: role de dispatch por dynamodb:LeadingKeys e roles por prefixo S3."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -79,7 +80,10 @@ def _seed(matrix: _Matrix) -> None:
     for key in (_SERVING, _RAW):
         s3.put_object(Bucket=matrix.bucket, Key=key, Body=b"{}")
     s3.put_object(
-        Bucket=matrix.bucket, Key=_AUDIT, Body=b"{}", ObjectLockMode="GOVERNANCE",
+        Bucket=matrix.bucket,
+        Key=_AUDIT,
+        Body=b"{}",
+        ObjectLockMode="GOVERNANCE",
         ObjectLockRetainUntilDate=datetime.now(UTC) + timedelta(hours=1),
     )
 
@@ -107,7 +111,8 @@ def _session(matrix: _Matrix, cleanup: ExitStack, statements: list[dict[str, Any
     sts = matrix.floci.client("sts", matrix.operator.credentials)
     credentials = assume(sts, role_arn, "sessao-cap")
     return _Session(
-        matrix.floci.client("dynamodb", credentials), matrix.floci.client("s3", credentials),
+        matrix.floci.client("dynamodb", credentials),
+        matrix.floci.client("s3", credentials),
     )
 
 
@@ -123,9 +128,13 @@ def _dispatch_statements(matrix: _Matrix) -> list[dict[str, Any]]:
         {**items, "Condition": _leading(_OUTBOX[0], _CURSOR[0])},
         {**pending, "Condition": _leading(_PENDING)},
         statement("Allow", ["s3:GetBucketObjectLockConfiguration"], [bucket]),
-        statement("Allow", ["s3:GetObject", "s3:PutObject", "s3:PutObjectRetention"], [
-            f"{bucket}/audit/*",
-        ]),
+        statement(
+            "Allow",
+            ["s3:GetObject", "s3:PutObject", "s3:PutObjectRetention"],
+            [
+                f"{bucket}/audit/*",
+            ],
+        ),
     ]
 
 
@@ -146,14 +155,19 @@ def _get(matrix: _Matrix, session: _Session, key: tuple[str, str]) -> str:
 
 def _update(matrix: _Matrix, session: _Session, key: tuple[str, str]) -> str:
     return outcome(
-        session.dynamodb.update_item, TableName=matrix.table, Key=_key(key),
-        UpdateExpression="SET v = :v", ExpressionAttributeValues={":v": {"N": "2"}},
+        session.dynamodb.update_item,
+        TableName=matrix.table,
+        Key=_key(key),
+        UpdateExpression="SET v = :v",
+        ExpressionAttributeValues={":v": {"N": "2"}},
     )
 
 
 def _transact_update(matrix: _Matrix, session: _Session, key: tuple[str, str]) -> str:
     update = {
-        "TableName": matrix.table, "Key": _key(key), "UpdateExpression": "SET v = :v",
+        "TableName": matrix.table,
+        "Key": _key(key),
+        "UpdateExpression": "SET v = :v",
         "ExpressionAttributeValues": {":v": {"N": "3"}},
     }
     return outcome(session.dynamodb.transact_write_items, TransactItems=[{"Update": update}])
@@ -161,7 +175,9 @@ def _transact_update(matrix: _Matrix, session: _Session, key: tuple[str, str]) -
 
 def _query(matrix: _Matrix, session: _Session, index: str, partition: str) -> str:
     return outcome(
-        session.dynamodb.query, TableName=matrix.table, IndexName=index,
+        session.dynamodb.query,
+        TableName=matrix.table,
+        IndexName=index,
         KeyConditionExpression=f"{index}pk = :p",
         ExpressionAttributeValues={":p": {"S": partition}},
     )
@@ -169,7 +185,9 @@ def _query(matrix: _Matrix, session: _Session, index: str, partition: str) -> st
 
 @pytest.mark.parametrize("key", [_OUTBOX, _CURSOR], ids=["outbox", "cursor"])
 def test_role_de_dispatch_le_e_atualiza_particoes_de_outbox_e_cursor(
-    matrix: _Matrix, dispatch: _Session, key: tuple[str, str],
+    matrix: _Matrix,
+    dispatch: _Session,
+    key: tuple[str, str],
 ) -> None:
     assert (_get(matrix, dispatch, key), _update(matrix, dispatch, key)) == ("OK", "OK")
 
@@ -180,7 +198,9 @@ def test_role_de_dispatch_nao_le_chave_de_fence(matrix: _Matrix, dispatch: _Sess
 
 @pytest.mark.parametrize("key", [_SEMAPHORE, _RUN], ids=["semaforo", "run"])
 def test_role_de_dispatch_nao_le_nem_atualiza_semaforo_ou_run(
-    matrix: _Matrix, dispatch: _Session, key: tuple[str, str],
+    matrix: _Matrix,
+    dispatch: _Session,
+    key: tuple[str, str],
 ) -> None:
     assert (_get(matrix, dispatch, key), _update(matrix, dispatch, key)) == (_DENIED, _DENIED)
 
@@ -188,9 +208,12 @@ def test_role_de_dispatch_nao_le_nem_atualiza_semaforo_ou_run(
 def test_role_de_dispatch_nao_cria_nao_apaga_nem_varre(matrix: _Matrix, dispatch: _Session) -> None:
     dynamodb = dispatch.dynamodb
     created = {"pk": {"S": _OUTBOX[0]}, "sk": {"S": "OUTBOX#novo"}}
-    base_query = {"KeyConditionExpression": "pk = :p", "ExpressionAttributeValues": {
-        ":p": {"S": _OUTBOX[0]},
-    }}
+    base_query = {
+        "KeyConditionExpression": "pk = :p",
+        "ExpressionAttributeValues": {
+            ":p": {"S": _OUTBOX[0]},
+        },
+    }
 
     assert outcome(dynamodb.put_item, TableName=matrix.table, Item=created) == _DENIED
     assert outcome(dynamodb.delete_item, TableName=matrix.table, Key=_key(_OUTBOX)) == _DENIED
@@ -199,20 +222,23 @@ def test_role_de_dispatch_nao_cria_nao_apaga_nem_varre(matrix: _Matrix, dispatch
 
 
 def test_floci_nega_query_no_gsi_exato_concedido_pelo_arn_do_indice(
-    matrix: _Matrix, dispatch: _Session,
+    matrix: _Matrix,
+    dispatch: _Session,
 ) -> None:
     assert _query(matrix, dispatch, "gsi6", _PENDING) == _DENIED
 
 
 def test_floci_nega_transacao_da_role_de_dispatch_em_particao_permitida(
-    matrix: _Matrix, dispatch: _Session,
+    matrix: _Matrix,
+    dispatch: _Session,
 ) -> None:
     assert _update(matrix, dispatch, _OUTBOX) == "OK"
     assert _transact_update(matrix, dispatch, _OUTBOX) == _DENIED
 
 
 def test_floci_autoriza_query_de_indice_pelo_arn_da_tabela(
-    matrix: _Matrix, cleanup: ExitStack,
+    matrix: _Matrix,
+    cleanup: ExitStack,
 ) -> None:
     table_query = statement("Allow", ["dynamodb:Query"], [matrix.table_arn])
     session = _session(matrix, cleanup, [{**table_query, "Condition": _leading(_PENDING)}])
@@ -223,27 +249,40 @@ def test_floci_autoriza_query_de_indice_pelo_arn_da_tabela(
 
 
 def test_floci_nao_aplica_deny_por_leading_keys_a_transacoes(
-    matrix: _Matrix, cleanup: ExitStack,
+    matrix: _Matrix,
+    cleanup: ExitStack,
 ) -> None:
     deny_fence = statement("Deny", ["dynamodb:*"], [matrix.table_arn])
-    guardrail = {**deny_fence, "Condition": {
-        "ForAnyValue:StringLike": {"dynamodb:LeadingKeys": ["FENCE#*"]},
-    }}
-    session = _session(matrix, cleanup, [
-        statement("Allow", ["dynamodb:*"], [matrix.table_arn]), guardrail,
-    ])
+    guardrail = {
+        **deny_fence,
+        "Condition": {
+            "ForAnyValue:StringLike": {"dynamodb:LeadingKeys": ["FENCE#*"]},
+        },
+    }
+    session = _session(
+        matrix,
+        cleanup,
+        [
+            statement("Allow", ["dynamodb:*"], [matrix.table_arn]),
+            guardrail,
+        ],
+    )
 
     assert _update(matrix, session, _FENCE) == _DENIED
     assert _transact_update(matrix, session, _FENCE) == "OK"
 
 
 def test_role_de_dispatch_grava_le_e_estende_retencao_em_audit(
-    matrix: _Matrix, dispatch: _Session,
+    matrix: _Matrix,
+    dispatch: _Session,
 ) -> None:
     s3, bucket, key = dispatch.s3, matrix.bucket, f"audit/{uuid4().hex}.json"
     until = datetime.now(UTC).replace(microsecond=0) + timedelta(hours=1)
     version = s3.put_object(
-        Bucket=bucket, Key=key, Body=b"{}", ObjectLockMode="GOVERNANCE",
+        Bucket=bucket,
+        Key=key,
+        Body=b"{}",
+        ObjectLockMode="GOVERNANCE",
         ObjectLockRetainUntilDate=until,
     )["VersionId"]
     extended = {"Mode": "GOVERNANCE", "RetainUntilDate": until + timedelta(hours=1)}
@@ -251,7 +290,9 @@ def test_role_de_dispatch_grava_le_e_estende_retencao_em_audit(
 
     lock = s3.get_object_lock_configuration(Bucket=bucket)["ObjectLockConfiguration"]
     stored = matrix.floci.client("s3", ADMIN).get_object_retention(
-        Bucket=bucket, Key=key, VersionId=version,
+        Bucket=bucket,
+        Key=key,
+        VersionId=version,
     )["Retention"]
 
     assert lock["ObjectLockEnabled"] == "Enabled"
@@ -260,7 +301,8 @@ def test_role_de_dispatch_grava_le_e_estende_retencao_em_audit(
 
 
 def test_role_de_dispatch_nao_apaga_audit_nem_faz_bypass(
-    matrix: _Matrix, dispatch: _Session,
+    matrix: _Matrix,
+    dispatch: _Session,
 ) -> None:
     s3, bucket = dispatch.s3, matrix.bucket
     version = matrix.floci.client("s3").head_object(Bucket=bucket, Key=_AUDIT)["VersionId"]
@@ -268,15 +310,23 @@ def test_role_de_dispatch_nao_apaga_audit_nem_faz_bypass(
 
     assert outcome(s3.delete_object, **target) == "AccessDenied"
     assert outcome(s3.delete_object, **target, VersionId=version) == "AccessDenied"
-    assert outcome(
-        s3.delete_object, **target, VersionId=version, BypassGovernanceRetention=True,
-    ) == "AccessDenied"
+    assert (
+        outcome(
+            s3.delete_object,
+            **target,
+            VersionId=version,
+            BypassGovernanceRetention=True,
+        )
+        == "AccessDenied"
+    )
     assert outcome(s3.list_objects_v2, Bucket=bucket) == "AccessDenied"
 
 
 @pytest.mark.parametrize("key", [_RAW, _SERVING], ids=["raw", "serving"])
 def test_role_de_dispatch_nao_le_fora_de_audit(
-    matrix: _Matrix, dispatch: _Session, key: str,
+    matrix: _Matrix,
+    dispatch: _Session,
+    key: str,
 ) -> None:
     assert outcome(dispatch.s3.get_object, Bucket=matrix.bucket, Key=key) == "AccessDenied"
 
@@ -287,7 +337,10 @@ def test_role_de_dispatch_nao_le_fora_de_audit(
     ids=["serving", "raw", "audit"],
 )
 def test_role_da_api_le_somente_serving(
-    matrix: _Matrix, api: _Session, key: str, expected: str,
+    matrix: _Matrix,
+    api: _Session,
+    key: str,
+    expected: str,
 ) -> None:
     assert outcome(api.s3.get_object, Bucket=matrix.bucket, Key=key) == expected
 
@@ -300,10 +353,15 @@ def test_role_da_api_nao_grava_em_serving(matrix: _Matrix, api: _Session) -> Non
 
 @pytest.mark.parametrize(("key", "status"), [(_SERVING, 200), (_RAW, 403)], ids=["serving", "raw"])
 def test_url_assinada_da_role_da_api_so_serve_o_prefixo_serving(
-    matrix: _Matrix, api: _Session, key: str, status: int,
+    matrix: _Matrix,
+    api: _Session,
+    key: str,
+    status: int,
 ) -> None:
     url = api.s3.generate_presigned_url(
-        "get_object", Params={"Bucket": matrix.bucket, "Key": key}, ExpiresIn=60,
+        "get_object",
+        Params={"Bucket": matrix.bucket, "Key": key},
+        ExpiresIn=60,
     )
 
     with http_client() as http:
@@ -319,7 +377,9 @@ def _policy_bucket(matrix: _Matrix, cleanup: ExitStack) -> tuple[Any, str]:
 
 
 def _principal_s3(
-    matrix: _Matrix, cleanup: ExitStack, statements: list[dict[str, Any]],
+    matrix: _Matrix,
+    cleanup: ExitStack,
+    statements: list[dict[str, Any]],
 ) -> tuple[Any, str]:
     user = create_user(matrix.iam, unique_name(), statements)
     cleanup.callback(delete_user, matrix.iam, user.name)
@@ -327,12 +387,17 @@ def _principal_s3(
 
 
 def test_floci_avalia_deny_da_bucket_policy_sobre_allow_de_identidade(
-    matrix: _Matrix, cleanup: ExitStack,
+    matrix: _Matrix,
+    cleanup: ExitStack,
 ) -> None:
     admin, bucket = _policy_bucket(matrix, cleanup)
-    reader, arn = _principal_s3(matrix, cleanup, [
-        statement("Allow", ["s3:GetObject"], [f"arn:aws:s3:::{bucket}/*"]),
-    ])
+    reader, arn = _principal_s3(
+        matrix,
+        cleanup,
+        [
+            statement("Allow", ["s3:GetObject"], [f"arn:aws:s3:::{bucket}/*"]),
+        ],
+    )
     before = outcome(reader.get_object, Bucket=bucket, Key=_SERVING)
     deny = statement("Deny", ["s3:GetObject"], [f"arn:aws:s3:::{bucket}/*"])
     admin.put_bucket_policy(Bucket=bucket, Policy=policy({**deny, "Principal": {"AWS": arn}}))
@@ -343,7 +408,8 @@ def test_floci_avalia_deny_da_bucket_policy_sobre_allow_de_identidade(
 
 
 def test_floci_concede_acesso_pela_bucket_policy_sem_politica_de_identidade(
-    matrix: _Matrix, cleanup: ExitStack,
+    matrix: _Matrix,
+    cleanup: ExitStack,
 ) -> None:
     admin, bucket = _policy_bucket(matrix, cleanup)
     writer, arn = _principal_s3(matrix, cleanup, [])

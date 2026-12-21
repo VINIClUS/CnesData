@@ -106,7 +106,8 @@ def test_reentrada_tardia_sem_bind_reancora_a_carencia(gate: _MemoryGate, probe:
 
 
 def test_reentrada_sem_bind_com_fence_fechado_e_execucao_ausente_adia_sem_reancorar(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     gate.hold(HOLDER, at=NOW)
     _close_fence(gate, at=5 * MINUTE)
@@ -123,7 +124,9 @@ def test_reentrada_sem_bind_com_fence_fechado_e_execucao_ausente_adia_sem_reanco
 
 @pytest.mark.parametrize("presence", [ExecutionPresence.RUNNING, ExecutionPresence.TERMINAL])
 def test_reentrada_sem_bind_com_fence_fechado_e_execucao_existente_reancora_e_segue(
-    gate: _MemoryGate, probe: _Probe, presence: ExecutionPresence,
+    gate: _MemoryGate,
+    probe: _Probe,
+    presence: ExecutionPresence,
 ) -> None:
     gate.hold(HOLDER, at=NOW)
     _close_fence(gate)
@@ -137,7 +140,8 @@ def test_reentrada_sem_bind_com_fence_fechado_e_execucao_existente_reancora_e_se
 
 
 def test_erro_do_probe_na_reentrada_com_fence_fechado_propaga_sem_reancorar(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     permit = gate.hold(HOLDER, at=NOW)
     _close_fence(gate)
@@ -154,28 +158,44 @@ def test_erro_do_probe_na_reentrada_com_fence_fechado_propaga_sem_reancorar(
     ("common", "expected", "calls", "probes"),
     [
         pytest.param(
-            _Common(None), UnitAdmission(ENV, 1), ["acquire", "consume"], [], id="acquired",
+            _Common(None),
+            UnitAdmission(ENV, 1),
+            ["acquire", "consume"],
+            [],
+            id="acquired",
         ),
         pytest.param(_Common(OTHER), PERMIT_HELD, ["acquire"], [OTHER], id="held"),
         pytest.param(
             _Common(OTHER, bound=True, presence=ExecutionPresence.TERMINAL),
-            UnitAdmission(ENV, 2), ["acquire", "release", "acquire", "consume"], [OTHER],
+            UnitAdmission(ENV, 2),
+            ["acquire", "release", "acquire", "consume"],
+            [OTHER],
             id="held-terminal",
         ),
         pytest.param(
             _Common(OTHER, bound=True, presence=ExecutionPresence.RUNNING),
-            PERMIT_HELD, ["acquire", "renew"], [OTHER], id="held-vivo",
+            PERMIT_HELD,
+            ["acquire", "renew"],
+            [OTHER],
+            id="held-vivo",
         ),
         pytest.param(_Common(None, fenced=True), FENCE_CLOSED, ["acquire"], [], id="fence"),
         pytest.param(_Common(OTHER, fenced=True), FENCE_CLOSED, ["acquire"], [], id="fence-held"),
         pytest.param(
-            _Common(HOLDER, bound=True, fenced=True), UnitAdmission(ENV, 1),
-            ["acquire", "consume"], [], id="reentrada-com-bind",
+            _Common(HOLDER, bound=True, fenced=True),
+            UnitAdmission(ENV, 1),
+            ["acquire", "consume"],
+            [],
+            id="reentrada-com-bind",
         ),
     ],
 )
 def test_caminho_comum_do_admit_nao_ganha_leitura_nem_probe(
-    gate: _MemoryGate, probe: _Probe, common: _Common, expected: object, calls: list[str],
+    gate: _MemoryGate,
+    probe: _Probe,
+    common: _Common,
+    expected: object,
+    calls: list[str],
     probes: list[PermitHolder],
 ) -> None:
     _arrange(gate, probe, common)
@@ -198,7 +218,9 @@ def test_reentrada_com_bind_segue_sem_reancorar(gate: _MemoryGate, probe: _Probe
 
 @pytest.mark.parametrize("lose", [_released, _taken_by_rival, _bound_elsewhere])
 def test_reancoragem_recusada_adia_a_reentrada(
-    gate: _MemoryGate, probe: _Probe, lose: Callable[[_MemoryGate], None],
+    gate: _MemoryGate,
+    probe: _Probe,
+    lose: Callable[[_MemoryGate], None],
 ) -> None:
     gate.hold(HOLDER, at=NOW)
     reanchor = gate.reanchor_unit_permit
@@ -233,8 +255,11 @@ def test_permit_vinculado_nao_e_liberado_por_ausencia(gate: _MemoryGate, probe: 
     ids=["bind", "sem-bind"],
 )
 def test_cada_observacao_de_permit_vinculado_sem_execucao_gera_alerta(
-    gate: _MemoryGate, probe: _Probe, caplog: pytest.LogCaptureFixture,
-    execution_ref: str | None, alerts: int,
+    gate: _MemoryGate,
+    probe: _Probe,
+    caplog: pytest.LogCaptureFixture,
+    execution_ref: str | None,
+    alerts: int,
 ) -> None:
     permit = gate.hold(OTHER, at=LATE, execution_ref=execution_ref)
     service = _service(gate, probe)
@@ -293,7 +318,9 @@ def test_reconcile_sem_permit_so_observa(gate: _MemoryGate, probe: _Probe) -> No
 
 @pytest.mark.parametrize("execution_ref", [None, _ref(OTHER.dispatch_id)], ids=["sem-bind", "bind"])
 def test_reconcile_libera_execucao_terminal_mesmo_com_fence_fechado(
-    gate: _MemoryGate, probe: _Probe, execution_ref: str | None,
+    gate: _MemoryGate,
+    probe: _Probe,
+    execution_ref: str | None,
 ) -> None:
     assert gate.close_promotion_fence(ClosePromotionFence(ENV, "release-1", NOW))
     gate.hold(OTHER, execution_ref=execution_ref)
@@ -308,7 +335,10 @@ def test_reconcile_libera_execucao_terminal_mesmo_com_fence_fechado(
 
 @pytest.mark.parametrize(("elapsed", "released"), [(GRACE - SECOND, False), (GRACE, True)])
 def test_reconcile_so_prova_ausencia_apos_a_carencia_desde_o_anchor(
-    gate: _MemoryGate, probe: _Probe, elapsed: timedelta, released: bool,
+    gate: _MemoryGate,
+    probe: _Probe,
+    elapsed: timedelta,
+    released: bool,
 ) -> None:
     gate.hold(OTHER, at=LATE)
 
@@ -359,7 +389,9 @@ def test_reconcile_propaga_erro_do_probe_sem_liberar(gate: _MemoryGate, probe: _
     ids=["execucao-viva", "ausencia-recente"],
 )
 def test_settle_sem_prova_mantem_o_permit(
-    gate: _MemoryGate, probe: _Probe, scenario: tuple[ExecutionPresence, timedelta, str | None],
+    gate: _MemoryGate,
+    probe: _Probe,
+    scenario: tuple[ExecutionPresence, timedelta, str | None],
 ) -> None:
     presence, elapsed, execution_ref = scenario
     permit = gate.hold(HOLDER)

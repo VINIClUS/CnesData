@@ -143,7 +143,8 @@ def test_cancelamento_agendado_seguido_de_cancelado_apos_o_fim_do_periodo_delega
         env.projector().process("evt_01")
         env.clock.advance(timedelta(days=31))
         env.stripe.get_current_state.return_value = make_state(
-            subscription_status=CANCELED, cancel_at_period_end=True,
+            subscription_status=CANCELED,
+            cancel_at_period_end=True,
         )
         env.projector(enforcer=spy).process("evt_02")
     assert len(spy.calls) == 1
@@ -178,7 +179,9 @@ def test_past_due_alem_da_carencia_delega():
     spy = SpyEnforcer()
     with projector_env() as env:
         _run_transition(
-            env, spy, make_state(subscription_status=SubscriptionStatus.PAST_DUE),
+            env,
+            spy,
+            make_state(subscription_status=SubscriptionStatus.PAST_DUE),
             timedelta(days=60),
         )
     assert len(spy.calls) == 1

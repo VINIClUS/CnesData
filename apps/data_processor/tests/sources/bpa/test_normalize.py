@@ -32,10 +32,20 @@ _COMPETENCIA = "2026-08"
 _RUN_ID = "fixture-bpa-run-v1"
 _NOW = datetime(2026, 9, 2, 12, 0, tzinfo=UTC)
 _PREFIX = f"normalized/{_TENANT}/BPA_MAG/{_COMPETENCIA}/{_RUN_ID}"
-_PII_COLUMNS = frozenset({
-    "prd_cnsmed", "prd_cnspac", "prd_cpf_pcnte", "prd_nmpac", "prd_dtnasc",
-    "nu_cns_prof", "nu_cns_pac", "nu_cpf_pac", "cns", "cpf",
-})
+_PII_COLUMNS = frozenset(
+    {
+        "prd_cnsmed",
+        "prd_cnspac",
+        "prd_cpf_pcnte",
+        "prd_nmpac",
+        "prd_dtnasc",
+        "nu_cns_prof",
+        "nu_cns_pac",
+        "nu_cpf_pac",
+        "cns",
+        "cpf",
+    }
+)
 
 
 @dataclass
@@ -54,8 +64,9 @@ class _FakeObjectStore:
         payload = self.objects.get(key)
         if payload is None:
             return None
-        return ObjectStat(key=key, size_bytes=len(payload),
-                          sha256=hashlib.sha256(payload).hexdigest())
+        return ObjectStat(
+            key=key, size_bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest()
+        )
 
     def delete(self, key: str) -> None:
         self.objects.pop(key, None)
@@ -87,16 +98,21 @@ def _raw_payload(rows: list[dict[str, object]]) -> bytes:
     return output.getvalue()
 
 
-def _put_raw(store: _FakeObjectStore, file_subtype: str,
-             rows: list[dict[str, object]] | None = None) -> RawManifest:
+def _put_raw(
+    store: _FakeObjectStore, file_subtype: str, rows: list[dict[str, object]] | None = None
+) -> RawManifest:
     template = _load(f"raw_manifest_{file_subtype.lower()}.json")
     if rows is None:
         rows = cast("list[dict[str, object]]", _load("raw_rows.json")[file_subtype])
     payload = _raw_payload(rows)
     digest = hashlib.sha256(payload).hexdigest()
     store.put(template["object_key"], BytesIO(payload), digest)
-    merged = {**template, "object_sha256": digest, "size_bytes": len(payload),
-              "row_count": len(rows)}
+    merged = {
+        **template,
+        "object_sha256": digest,
+        "size_bytes": len(payload),
+        "row_count": len(rows),
+    }
     return RawManifest.model_validate_json(json.dumps(merged))
 
 
@@ -105,11 +121,17 @@ def _target_keys(file_subtype: str) -> tuple[str, ...]:
     return tuple(f"{_PREFIX}/{name}" for name in layout.normalized_filenames)
 
 
-def _request(raw: tuple[RawManifest, ...], target_keys: tuple[str, ...],
-             unit_id: str = "unit-bpa-c") -> NormalizeRequest:
+def _request(
+    raw: tuple[RawManifest, ...], target_keys: tuple[str, ...], unit_id: str = "unit-bpa-c"
+) -> NormalizeRequest:
     return NormalizeRequest(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id=unit_id, attempt=1,
-        source_type=SourceType.BPA_MAG, raw_manifests=raw, target_keys=target_keys,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id=unit_id,
+        attempt=1,
+        source_type=SourceType.BPA_MAG,
+        raw_manifests=raw,
+        target_keys=target_keys,
         normalized_at=_NOW,
     )
 
@@ -117,8 +139,10 @@ def _request(raw: tuple[RawManifest, ...], target_keys: tuple[str, ...],
 def _read(store: _FakeObjectStore, key: str) -> list[dict[str, object]]:
     rows = pl.read_parquet(BytesIO(store.objects[key])).to_dicts()
     return [
-        {name: value.isoformat() if isinstance(value, date) else value
-         for name, value in row.items()}
+        {
+            name: value.isoformat() if isinstance(value, date) else value
+            for name, value in row.items()
+        }
         for row in rows
     ]
 
@@ -162,10 +186,12 @@ def test_normaliza_bpa_c_e_bpa_i_sem_chaves_sql(file_subtype: str) -> None:
     assert not any(name.startswith("sk_") for name in expected["rows"][0])
     assert [item.object_key for item in result.manifests] == [data_key, quality_key]
     assert [item.row_count for item in result.manifests] == [
-        len(expected["rows"]), len(expected["quality_issues"]),
+        len(expected["rows"]),
+        len(expected["quality_issues"]),
     ]
     assert [item.schema_version for item in result.manifests] == [
-        "bpa-normalized-v1", "bpa-quality-v1",
+        "bpa-normalized-v1",
+        "bpa-quality-v1",
     ]
     for item in result.manifests:
         assert item.object_sha256 == hashlib.sha256(store.objects[item.object_key]).hexdigest()
@@ -207,10 +233,15 @@ def test_preserva_linha_com_referencia_desconhecida_como_divergencia() -> None:
     assert invalid[0]["quantidade"] == 2
     record_id = invalid[0]["source_record_id"]
     matching = [item for item in issues if item["source_record_id"] == record_id]
-    assert matching == [{
-        "source_record_id": record_id, "file_subtype": "BPA_C",
-        "field": "sigtap", "code": "sigtap_invalido", "raw_value": "03010100",
-    }]
+    assert matching == [
+        {
+            "source_record_id": record_id,
+            "file_subtype": "BPA_C",
+            "field": "sigtap",
+            "code": "sigtap_invalido",
+            "raw_value": "03010100",
+        }
+    ]
 
 
 def test_source_record_id_e_deterministico_entre_execucoes() -> None:
@@ -242,15 +273,20 @@ def test_rejeita_source_type_diferente_de_bpa_mag() -> None:
     store = _FakeObjectStore()
     raw = _put_raw(store, "BPA_C")
     template = raw.model_dump(mode="json")
-    template.update(source_type="SIHD",
-                    object_key=f"raw/{_TENANT}/SIHD/{_COMPETENCIA}/fixture-bpa-c-v1/data.parquet")
-    sihd = RawManifest.model_validate_json(json.dumps(template))
-    keys = tuple(
-        key.replace("/BPA_MAG/", "/SIHD/") for key in _target_keys("BPA_C")
+    template.update(
+        source_type="SIHD",
+        object_key=f"raw/{_TENANT}/SIHD/{_COMPETENCIA}/fixture-bpa-c-v1/data.parquet",
     )
+    sihd = RawManifest.model_validate_json(json.dumps(template))
+    keys = tuple(key.replace("/BPA_MAG/", "/SIHD/") for key in _target_keys("BPA_C"))
     request = NormalizeRequest(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id="unit-bpa-c", attempt=1,
-        source_type=SourceType.SIHD, raw_manifests=(sihd,), target_keys=keys,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id="unit-bpa-c",
+        attempt=1,
+        source_type=SourceType.SIHD,
+        raw_manifests=(sihd,),
+        target_keys=keys,
         normalized_at=_NOW,
     )
 
@@ -270,8 +306,10 @@ def test_rejeita_cadeia_cross_tenant_na_construcao_do_request() -> None:
     store = _FakeObjectStore()
     raw = _put_raw(store, "BPA_C")
     template = raw.model_dump(mode="json")
-    template.update(tenant_id=TenantId("355030"),
-                    object_key=f"raw/355030/BPA_MAG/{_COMPETENCIA}/fixture-bpa-c-v1/data.parquet")
+    template.update(
+        tenant_id=TenantId("355030"),
+        object_key=f"raw/355030/BPA_MAG/{_COMPETENCIA}/fixture-bpa-c-v1/data.parquet",
+    )
     foreign = RawManifest.model_validate_json(json.dumps(template))
 
     with pytest.raises(ValidationError, match="raw_identity"):
@@ -282,8 +320,10 @@ def test_rejeita_competencia_mista_na_construcao_do_request() -> None:
     store = _FakeObjectStore()
     raw_c = _put_raw(store, "BPA_C")
     template = _put_raw(store, "BPA_I").model_dump(mode="json")
-    template.update(competencia="2026-07",
-                    object_key=f"raw/{_TENANT}/BPA_MAG/2026-07/fixture-bpa-i-v1/data.parquet")
+    template.update(
+        competencia="2026-07",
+        object_key=f"raw/{_TENANT}/BPA_MAG/2026-07/fixture-bpa-i-v1/data.parquet",
+    )
     other = RawManifest.model_validate_json(json.dumps(template))
 
     with pytest.raises(ValidationError, match="raw_identity"):
@@ -311,14 +351,23 @@ def test_aplica_delta_sobre_a_chave_de_linha() -> None:
     payload = _raw_payload([changed])
     key = f"raw/{_TENANT}/BPA_MAG/{_COMPETENCIA}/fixture-bpa-c-d1/data.parquet"
     store.put(key, BytesIO(payload), hashlib.sha256(payload).hexdigest())
-    delta = RawManifest.model_validate_json(json.dumps({
-        **full.model_dump(mode="json"), "manifest_id": "fixture-bpa-c-d1",
-        "snapshot_mode": "DELTA", "snapshot_id": "fixture-bpa-c-d1",
-        "base_snapshot_id": full.snapshot_id, "sequence": 2,
-        "previous_manifest_sha256": _manifest_sha(full), "row_count": 1,
-        "object_key": key, "object_sha256": hashlib.sha256(payload).hexdigest(),
-        "size_bytes": len(payload),
-    }))
+    delta = RawManifest.model_validate_json(
+        json.dumps(
+            {
+                **full.model_dump(mode="json"),
+                "manifest_id": "fixture-bpa-c-d1",
+                "snapshot_mode": "DELTA",
+                "snapshot_id": "fixture-bpa-c-d1",
+                "base_snapshot_id": full.snapshot_id,
+                "sequence": 2,
+                "previous_manifest_sha256": _manifest_sha(full),
+                "row_count": 1,
+                "object_key": key,
+                "object_sha256": hashlib.sha256(payload).hexdigest(),
+                "size_bytes": len(payload),
+            }
+        )
+    )
 
     normalize_bpa(_request((full, delta), _target_keys("BPA_C")), store)
 
@@ -374,14 +423,23 @@ def test_rejeita_delta_com_operacao_cdc_invalida(op: str | None, expected: str) 
     payload = _raw_payload([changed])
     key = f"raw/{_TENANT}/BPA_MAG/{_COMPETENCIA}/fixture-bpa-c-d1/data.parquet"
     store.put(key, BytesIO(payload), hashlib.sha256(payload).hexdigest())
-    delta = RawManifest.model_validate_json(json.dumps({
-        **full.model_dump(mode="json"), "manifest_id": "fixture-bpa-c-d1",
-        "snapshot_mode": "DELTA", "snapshot_id": "fixture-bpa-c-d1",
-        "base_snapshot_id": full.snapshot_id, "sequence": 2,
-        "previous_manifest_sha256": _manifest_sha(full), "row_count": 1,
-        "object_key": key, "object_sha256": hashlib.sha256(payload).hexdigest(),
-        "size_bytes": len(payload),
-    }))
+    delta = RawManifest.model_validate_json(
+        json.dumps(
+            {
+                **full.model_dump(mode="json"),
+                "manifest_id": "fixture-bpa-c-d1",
+                "snapshot_mode": "DELTA",
+                "snapshot_id": "fixture-bpa-c-d1",
+                "base_snapshot_id": full.snapshot_id,
+                "sequence": 2,
+                "previous_manifest_sha256": _manifest_sha(full),
+                "row_count": 1,
+                "object_key": key,
+                "object_sha256": hashlib.sha256(payload).hexdigest(),
+                "size_bytes": len(payload),
+            }
+        )
+    )
 
     with pytest.raises(ValueError, match=f"invalid_cdc_op {expected}"):
         normalize_bpa(_request((full, delta), _target_keys("BPA_C")), store)
@@ -396,9 +454,9 @@ def test_normaliza_raw_parquet_gzip_emitido_pelo_edge() -> None:
     payload = gzip.compress(_raw_payload(_load("raw_rows.json")["BPA_C"]), mtime=0)
     digest = hashlib.sha256(payload).hexdigest()
     store.put(template["object_key"], BytesIO(payload), digest)
-    raw = RawManifest.model_validate_json(json.dumps(
-        {**template, "object_sha256": digest, "size_bytes": len(payload)}
-    ))
+    raw = RawManifest.model_validate_json(
+        json.dumps({**template, "object_sha256": digest, "size_bytes": len(payload)})
+    )
 
     normalize_bpa(_request((raw,), _target_keys("BPA_C"), "unit-bpa-c"), store)
 

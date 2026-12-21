@@ -85,21 +85,31 @@ def _raise_transaction_conflict(_: list[dict[str, Any]]) -> None:
         "TransactWriteItems",
     )
 
+
 def _lose_transaction_response(_: list[dict[str, Any]]) -> None:
     raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
 
+
 def _submit_raw_record(adapter: DynamoDBControlPlane, record: Any, clock: MutableClock) -> None:
     job = _job(f"job-{record.agent_id}-{record.snapshot_id}", record.agent_id).model_copy(
-        update={"source_type": record.source_type, "file_subtype": record.file_subtype,
-                "competencia": record.competencia}
+        update={
+            "source_type": record.source_type,
+            "file_subtype": record.file_subtype,
+            "competencia": record.competencia,
+        }
     )
     adapter.put_agent(_agent(record.agent_id))
     adapter.create_job(job, _event(f"created-{job.job_id}"))
     claimed = adapter.claim_job(_claim_job(job.job_id, "raw-worker", clock))
     assert claimed is not None
     adapter.complete_job(
-        CompleteJob(tenant_id=_TENANT, job_id=job.job_id, owner="raw-worker",
-                    fencing_token=claimed.fencing_token, manifest=record),
+        CompleteJob(
+            tenant_id=_TENANT,
+            job_id=job.job_id,
+            owner="raw-worker",
+            fencing_token=claimed.fencing_token,
+            manifest=record,
+        ),
         _event(f"completed-{job.job_id}"),
     )
 
@@ -111,6 +121,7 @@ def ctx() -> Any:
         _create_table(client)
         clock = MutableClock(_NOW)
         yield client, clock, DynamoDBControlPlane(client, _TABLE_NAME, clock.now)
+
 
 def test_deduplica_candidatos_e_rele_base_antes_do_claim(ctx: _DynamoContext) -> None:
     client, clock, adapter = ctx
@@ -147,6 +158,7 @@ def test_deduplica_candidatos_e_rele_base_antes_do_claim(ctx: _DynamoContext) ->
     )
     assert adapter.claim_job(_claim_job("job-a", "worker-a", clock)) is not None
 
+
 def test_cadeia_raw_serializa_corrida(ctx: _DynamoContext) -> None:
     client, clock, adapter = ctx
     full = _raw_record("base", "agent-a", 1, clock.now() + timedelta(minutes=4))
@@ -157,6 +169,7 @@ def test_cadeia_raw_serializa_corrida(ctx: _DynamoContext) -> None:
 
     def linked(record: Any, **updates: Any) -> Any:
         return record.model_copy(update={"base_snapshot_id": "base", **updates})
+
     sibling_a = linked(sibling_a, manifest_sha256=_HASH_B)
     sibling_b = linked(sibling_b, manifest_sha256="c" * 64)
     sibling_c = linked(sibling_c, manifest_sha256="d" * 64)
@@ -221,6 +234,7 @@ def test_reparo_raw_rejeita_ancestry_ausente_e_excesso(ctx: _DynamoContext) -> N
     with pytest.raises(Conflict, match="transaction_limit"):
         adapter._raw_actions(base)
 
+
 def test_candidato_gsi_obsoleto_nao_reivindica_job_ou_run_terminal(ctx: _DynamoContext) -> None:
     client, clock, adapter = ctx
     adapter.put_agent(_agent("agent-a"))
@@ -249,6 +263,7 @@ def test_candidato_gsi_obsoleto_nao_reivindica_job_ou_run_terminal(ctx: _DynamoC
     adapter.put_run(tenant_z)
     adapter.put_run(tenant_a)
     assert adapter.list_recoverable_runs(clock.now(), 1) == (tenant_a,)
+
 
 def test_expiracao_logica_substitui_item_ttl_ainda_presente(ctx: _DynamoContext) -> None:
     client, clock, adapter = ctx
@@ -335,15 +350,25 @@ def test_chaves_compostas_isolam_run_com_delimitador(ctx: _DynamoContext) -> Non
 def test_tenant_com_delimitador_e_recusado_antes_da_chave_composta() -> None:
     assert run_partition(TenantId("a"), "b#RUN#c") != run_partition(TenantId("a#RUN#b"), "c")
     with pytest.raises(ValidationError, match="invalid_key_component"):
-        PutRunUnits.model_validate({
-            "tenant_id": "a#RUN#b", "run_id": "c", "expected_run_state": RunState.PROCESSING,
-            "units": (_unit("shared"),),
-        })
+        PutRunUnits.model_validate(
+            {
+                "tenant_id": "a#RUN#b",
+                "run_id": "c",
+                "expected_run_state": RunState.PROCESSING,
+                "units": (_unit("shared"),),
+            }
+        )
     with pytest.raises(ValidationError, match="invalid_key_component"):
-        ReserveRunDispatch.model_validate({
-            "tenant_id": "a#RUN#b", "run_id": "c", "wave_id": "a" * 16, "unit_ids": ("shared",),
-            "now": _NOW, "lease_seconds": 30,
-        })
+        ReserveRunDispatch.model_validate(
+            {
+                "tenant_id": "a#RUN#b",
+                "run_id": "c",
+                "wave_id": "a" * 16,
+                "unit_ids": ("shared",),
+                "now": _NOW,
+                "lease_seconds": 30,
+            }
+        )
 
 
 def test_claim_cas_perdedor_nao_desfaz_vencedor_persistido(ctx: _DynamoContext) -> None:
@@ -363,6 +388,7 @@ def test_claim_cas_perdedor_nao_desfaz_vencedor_persistido(ctx: _DynamoContext) 
     assert loser.claim_job(_claim_job("job-a", "worker-a", clock)) is None
     assert winners[0] is not None
     assert adapter.get_job(_TENANT, "job-a") == winners[0]
+
 
 def test_codec_nao_introduz_decimal_nos_itens(ctx: _DynamoContext) -> None:
     client, clock, adapter = ctx

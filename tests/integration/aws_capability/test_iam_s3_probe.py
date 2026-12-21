@@ -19,10 +19,18 @@ SEEDS = ["serving/x", "serving/blocked/x", "raw/x", "reconciliation/x", "tmp/x",
 UNIT_NAMES = ("raw", "tmp", "normalized", "reconciliation", "serving")
 RECOVERY_NAMES = UNIT_NAMES[1:]
 SECONDS = {
-    "assume_audit_seconds", "audit_put_ready_seconds", "audit_retention_extend_ready_seconds",
-    "audit_get_ready_seconds", "assume_unit_seconds", "unit_get_ready_seconds",
-    "assume_recovery_seconds", "recovery_get_ready_seconds", "assume_api_seconds",
-    "api_get_ready_seconds", "api_list_ready_seconds", "blocked_flip_seconds",
+    "assume_audit_seconds",
+    "audit_put_ready_seconds",
+    "audit_retention_extend_ready_seconds",
+    "audit_get_ready_seconds",
+    "assume_unit_seconds",
+    "unit_get_ready_seconds",
+    "assume_recovery_seconds",
+    "recovery_get_ready_seconds",
+    "assume_api_seconds",
+    "api_get_ready_seconds",
+    "api_list_ready_seconds",
+    "blocked_flip_seconds",
 }
 CODES = {
     "audit_put_lock": "ok",
@@ -92,13 +100,15 @@ STEPS = [
     ("operator", "put-role-policy", "unit", "cap-unit-s3"),
     *[
         ("role-unit", "head-object", f"{name}/{leaf}")
-        for name in UNIT_NAMES for leaf in ("x", "missing")
+        for name in UNIT_NAMES
+        for leaf in ("x", "missing")
     ],
     ("operator", "assume-role", "recovery"),
     ("operator", "put-role-policy", "recovery", "cap-recovery-s3"),
     *[
         ("role-recovery", "head-object", f"{name}/{leaf}")
-        for name in RECOVERY_NAMES for leaf in ("x", "missing")
+        for name in RECOVERY_NAMES
+        for leaf in ("x", "missing")
     ],
     ("role-recovery", "head-object", "serving/x"),
     ("role-recovery", "head-object", "raw/missing"),
@@ -141,14 +151,20 @@ def test_negacoes_de_prefixo_e_de_retencao_tem_controle_anterior_com_uma_unica_t
     calls = record(lab)
     run(lab)
     denials = [
-        i for i, c in enumerate(calls)
-        if not c.ok and c.who != "operator" and "missing" not in str(dims(c).get("key"))
+        i
+        for i, c in enumerate(calls)
+        if not c.ok
+        and c.who != "operator"
+        and "missing" not in str(dims(c).get("key"))
         and dims(c).get("key") != "serving/blocked/x"
         and c.operation not in {"delete-object", "put-object"}
         and not (c.operation == "list-objects-v2" and c.who == "role-audit")
     ]
     assert [calls[i].operation for i in denials] == [
-        "put-object-retention", "head-object", "head-object", "list-objects-v2",
+        "put-object-retention",
+        "head-object",
+        "head-object",
+        "list-objects-v2",
     ]
     assert [i for i in denials if not covered(calls, i)] == []
 
@@ -160,7 +176,8 @@ def test_retencao_encurtada_so_depois_da_estendida_e_so_difere_na_data(lab: Prob
     assert first.ok
     assert not second.ok
     assert (first.payload["Key"], first.payload["VersionId"]) == (
-        second.payload["Key"], second.payload["VersionId"],
+        second.payload["Key"],
+        second.payload["VersionId"],
     )
     first_until = first.payload["Retention"]["RetainUntilDate"]  # type: ignore[index]
     second_until = second.payload["Retention"]["RetainUntilDate"]  # type: ignore[index]
@@ -194,15 +211,18 @@ def test_acoes_nao_concedidas_vem_logo_depois_de_um_head_ok_da_mesma_sessao(
     calls = record(lab)
     observed = run(lab)
     assert {k for k in observed if k.endswith("_ungranted")} == {
-        "audit_delete_version_ungranted", "audit_list_ungranted", "api_put_object_ungranted",
+        "audit_delete_version_ungranted",
+        "audit_list_ungranted",
+        "api_put_object_ungranted",
     }
     for who, operation, key in (
         ("role-audit", "delete-object", "audit/a"),
         ("role-api", "put-object", "serving/y"),
     ):
         index = next(
-            i for i, c in enumerate(calls) if c.who == who and dims(c).get("key") == key
-            and c.operation == operation
+            i
+            for i, c in enumerate(calls)
+            if c.who == who and dims(c).get("key") == key and c.operation == operation
         )
         control = calls[index - 1]
         assert (control.who, control.operation, control.ok) == (who, "head-object", True)
@@ -213,7 +233,8 @@ def test_delete_ungranted_usa_a_versao_do_objeto_sem_retencao(lab: ProbeLab) -> 
     calls = record(lab)
     run(lab)
     put = next(
-        c for c in calls
+        c
+        for c in calls
         if c.who == "role-audit" and c.operation == "put-object" and c.payload["Key"] == "audit/a"
     )
     delete = next(c for c in calls if c.operation == "delete-object")
@@ -238,10 +259,12 @@ def test_policies_inline_espelham_task_roles_com_o_arn_do_bucket(lab: ProbeLab) 
     run(lab)
     puts = {c.payload["RoleName"]: c.payload for c in calls if c.operation == "put-role-policy"}
     assert json.loads(puts[AUDIT]["PolicyDocument"]) == {  # type: ignore[arg-type]
-        "Version": "2012-10-17", "Statement": policies.audit_s3(BUCKET_ARN),
+        "Version": "2012-10-17",
+        "Statement": policies.audit_s3(BUCKET_ARN),
     }
     assert json.loads(puts[API]["PolicyDocument"]) == {  # type: ignore[arg-type]
-        "Version": "2012-10-17", "Statement": policies.api_s3(BUCKET_ARN),
+        "Version": "2012-10-17",
+        "Statement": policies.api_s3(BUCKET_ARN),
     }
     for role in ("unit", "recovery"):
         document = json.loads(puts[f"{NAME}-{role}"]["PolicyDocument"])  # type: ignore[arg-type]
@@ -251,13 +274,22 @@ def test_policies_inline_espelham_task_roles_com_o_arn_do_bucket(lab: ProbeLab) 
 
 def test_prefixos_de_get_saem_do_espelho_em_ordem() -> None:
     assert policies.get_prefixes(policies.unit_s3(BUCKET_ARN), BUCKET_ARN) == (
-        "raw/", "tmp/", "normalized/", "reconciliation/", "serving/",
+        "raw/",
+        "tmp/",
+        "normalized/",
+        "reconciliation/",
+        "serving/",
     )
     assert policies.get_prefixes(policies.recovery_s3(BUCKET_ARN), BUCKET_ARN) == (
-        "tmp/", "normalized/", "reconciliation/", "serving/",
+        "tmp/",
+        "normalized/",
+        "reconciliation/",
+        "serving/",
     )
     assert policies.get_prefixes(policies.api_s3(BUCKET_ARN), BUCKET_ARN) == (
-        "raw/", "reconciliation/", "serving/",
+        "raw/",
+        "reconciliation/",
+        "serving/",
     )
     assert policies.get_prefixes(policies.audit_s3(BUCKET_ARN), BUCKET_ARN) == ("audit/",)
     assert policies.get_prefixes(policies.unit_s3(BUCKET_ARN), BUCKET_ARN + "2") == ()
@@ -282,7 +314,8 @@ def test_cada_prefixo_de_get_de_cada_espelho_recebe_head_de_chave_ausente_apos_c
         assert prefixes
         heads = [
             (c.ok, dims(c)["key"])
-            for c in calls if c.who == f"role-{role}" and c.operation == "head-object"
+            for c in calls
+            if c.who == f"role-{role}" and c.operation == "head-object"
         ]
         for prefix in prefixes:
             missing = heads.index((False, f"{prefix}missing"))
@@ -301,7 +334,11 @@ def test_todas_as_chamadas_de_objeto_levam_o_dono_esperado_do_bucket(lab: ProbeL
 def test_so_o_operador_e_as_quatro_sessoes_chamam(lab: ProbeLab) -> None:
     run(lab)
     assert {who for _, _, who in lab.aws.calls} == {
-        "operator", "role-audit", "role-unit", "role-recovery", "role-api",
+        "operator",
+        "role-audit",
+        "role-unit",
+        "role-recovery",
+        "role-api",
     }
 
 

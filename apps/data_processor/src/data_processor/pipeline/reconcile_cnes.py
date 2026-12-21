@@ -21,9 +21,20 @@ type NaturalKey = tuple[str, str, str, str]
 type ManifestIds = tuple[str, str | None]
 
 _SOURCE_COLUMNS = (
-    "CPF", "CNS", "NOME_PROFISSIONAL", "NOME_SOCIAL", "SEXO", "CBO", "CNES",
-    "TIPO_VINCULO", "SUS", "CH_TOTAL", "CH_AMBULATORIAL", "CH_OUTRAS",
-    "CH_HOSPITALAR", "FONTE",
+    "CPF",
+    "CNS",
+    "NOME_PROFISSIONAL",
+    "NOME_SOCIAL",
+    "SEXO",
+    "CBO",
+    "CNES",
+    "TIPO_VINCULO",
+    "SUS",
+    "CH_TOTAL",
+    "CH_AMBULATORIAL",
+    "CH_OUTRAS",
+    "CH_HOSPITALAR",
+    "FONTE",
 )
 _MERGED_COLUMNS = _SOURCE_COLUMNS[:-1]
 _RECONCILED_FIELDS = tuple(
@@ -31,11 +42,21 @@ _RECONCILED_FIELDS = tuple(
 )
 _SORT_FIELDS = ("CPF", "CNS", "CNES", "CBO")
 _GOLD_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
-    "CPF": pl.String, "CNS": pl.String, "NOME_PROFISSIONAL": pl.String,
-    "NOME_SOCIAL": pl.String, "SEXO": pl.String, "CBO": pl.String, "CNES": pl.String,
-    "TIPO_VINCULO": pl.String, "SUS": pl.String, "CH_TOTAL": pl.Int64,
-    "CH_AMBULATORIAL": pl.Int64, "CH_OUTRAS": pl.Int64, "CH_HOSPITALAR": pl.Int64,
-    "COMPETENCIA": pl.String, "_source_manifest_ids": pl.List(pl.String),
+    "CPF": pl.String,
+    "CNS": pl.String,
+    "NOME_PROFISSIONAL": pl.String,
+    "NOME_SOCIAL": pl.String,
+    "SEXO": pl.String,
+    "CBO": pl.String,
+    "CNES": pl.String,
+    "TIPO_VINCULO": pl.String,
+    "SUS": pl.String,
+    "CH_TOTAL": pl.Int64,
+    "CH_AMBULATORIAL": pl.Int64,
+    "CH_OUTRAS": pl.Int64,
+    "CH_HOSPITALAR": pl.Int64,
+    "COMPETENCIA": pl.String,
+    "_source_manifest_ids": pl.List(pl.String),
 }
 _DIVERGENCE_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "natural_key": pl.Struct(
@@ -192,15 +213,17 @@ def _field_divergences(
         national_value = national_row[field]
         if local_value is None or national_value is None or local_value == national_value:
             continue
-        divergences.append({
-            "natural_key": _natural_key_payload(key),
-            "field": field,
-            "local_value": local_value,
-            "national_value": national_value,
-            "selected_value": local_value,
-            "selected_source": _SELECTED_SOURCE,
-            "source_manifest_ids": [local_id, national_id],
-        })
+        divergences.append(
+            {
+                "natural_key": _natural_key_payload(key),
+                "field": field,
+                "local_value": local_value,
+                "national_value": national_value,
+                "selected_value": local_value,
+                "selected_source": _SELECTED_SOURCE,
+                "source_manifest_ids": [local_id, national_id],
+            }
+        )
     return divergences
 
 
@@ -230,7 +253,11 @@ def _kpis(
 def _serialize(frame: pl.DataFrame) -> bytes:
     output = BytesIO()
     frame.write_parquet(
-        output, compression="zstd", compression_level=3, statistics=True, row_group_size=64_000,
+        output,
+        compression="zstd",
+        compression_level=3,
+        statistics=True,
+        row_group_size=64_000,
     )
     return output.getvalue()
 
