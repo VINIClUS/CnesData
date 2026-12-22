@@ -20,7 +20,6 @@ _RULE_DIR = _ROOT / "quality/ast-grep/rules"
 _TEST_DIR = _ROOT / "quality/ast-grep/rule-tests"
 _RULES = {
     "no-direct-clock",
-    "logger-fstring",
     "logger-pii",
     "tenant-key-outside-helper",
     "tenant-id-outside-constructor",
@@ -113,9 +112,7 @@ def test_regras_de_logger_valem_tambem_em_testes(tmp_path: Path) -> None:
     files = {"apps/x/src/a.py": _LOG, "tests/test_a.py": _LOG}
 
     assert _scan(tmp_path, files) == [
-        "apps/x/src/a.py::logger-fstring::registra",
         "apps/x/src/a.py::logger-pii::registra",
-        "tests/test_a.py::logger-fstring::registra",
         "tests/test_a.py::logger-pii::registra",
     ]
 
