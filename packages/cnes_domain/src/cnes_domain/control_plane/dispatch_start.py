@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, cast
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from cnes_domain.control_plane.dispatch_identity import request_json_sha256
+from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -17,6 +18,8 @@ if TYPE_CHECKING:
     from cnes_domain.ports.control_plane import ControlPlanePort
     from cnes_domain.ports.environment_gate import DispatchDeferred, UnitAdmission
     from cnes_domain.ports.processing import ProcessorExecutorPort, StartRunExecution
+
+_BIND_ATTEMPTS = 5
 
 
 @dataclass(frozen=True)
@@ -178,3 +181,18 @@ def execute_dispatch_start(
     if claim is not None and callable(start_with_claim):
         return cast("str", start_with_claim(request, claim))
     return executor.start(request)
+
+
+def bind_started_dispatch(control_plane: ControlPlanePort, command: BindRunDispatch) -> RunDispatch:
+    """Vincula a execução iniciada, relendo o run quando outra escrita vence a corrida.
+
+    Raises:
+        Conflict: Bind recusado, ou corrida perdida em todas as tentativas.
+    """
+    for _ in range(_BIND_ATTEMPTS - 1):
+        try:
+            return control_plane.bind_run_dispatch(command)
+        except Conflict as error:
+            if error.code != ControlPlaneErrorCode.TRANSACTION_CONFLICT:
+                raise
+    return control_plane.bind_run_dispatch(command)

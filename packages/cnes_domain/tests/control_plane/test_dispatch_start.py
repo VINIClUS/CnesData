@@ -7,6 +7,7 @@ from cnes_domain.control_plane.commands import ClaimRunDispatchStart
 from cnes_domain.control_plane.dispatch_start import (
     DispatchStartClaim,
     StartAdmission,
+    bind_started_dispatch,
     claim_dispatch_start,
     claim_matches,
     execute_dispatch_start,
@@ -14,11 +15,13 @@ from cnes_domain.control_plane.dispatch_start import (
 )
 from cnes_domain.control_plane.entities import RunDispatch
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
+from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
 from cnes_domain.ports.environment_gate import DeferralReason, DispatchDeferred, UnitAdmission
 from cnes_domain.ports.processing import StartRunExecution
 from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
+    from cnes_domain.control_plane.commands import BindRunDispatch
     from cnes_domain.ports.control_plane import ControlPlanePort
     from cnes_domain.ports.processing import ProcessorExecutorPort
 
@@ -303,3 +306,45 @@ def test_executor_recebe_claim_quando_suportado(executor_type, claim, ref, sent_
     request = _request()
     assert execute_dispatch_start(cast("ProcessorExecutorPort", executor), request, claim) == ref
     assert executor.sent == [(request, sent_claim)]
+
+
+class _RacingBind:
+    def __init__(self, *errors: ControlPlaneErrorCode) -> None:
+        self.errors = list(errors)
+        self.commands: list[object] = []
+
+    def bind_run_dispatch(self, command: object) -> str:
+        self.commands.append(command)
+        if self.errors:
+            raise Conflict(self.errors.pop(0))
+        return "bound"
+
+
+def _bind(control_plane: _RacingBind) -> object:
+    return bind_started_dispatch(
+        cast("ControlPlanePort", control_plane), cast("BindRunDispatch", "command")
+    )
+
+
+@pytest.mark.parametrize("lost", [0, 1, 4])
+def test_bind_repete_o_mesmo_comando_quando_perde_a_corrida(lost: int) -> None:
+    control_plane = _RacingBind(*[ControlPlaneErrorCode.TRANSACTION_CONFLICT] * lost)
+
+    assert _bind(control_plane) == "bound"
+    assert control_plane.commands == ["command"] * (lost + 1)
+
+
+def test_bind_desiste_apos_cinco_corridas_perdidas() -> None:
+    control_plane = _RacingBind(*[ControlPlaneErrorCode.TRANSACTION_CONFLICT] * 9)
+
+    with pytest.raises(Conflict, match="transaction_conflict"):
+        _bind(control_plane)
+    assert len(control_plane.commands) == 5
+
+
+def test_bind_recusado_nao_e_repetido() -> None:
+    control_plane = _RacingBind(ControlPlaneErrorCode.RUN_NOT_PROCESSING)
+
+    with pytest.raises(Conflict, match="run_not_processing"):
+        _bind(control_plane)
+    assert len(control_plane.commands) == 1

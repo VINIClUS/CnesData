@@ -146,11 +146,6 @@ def _assert_publication_blocked(boundary: _PublishingBoundary) -> None:
     assert current.adapter.get_dataset_pointer(_TENANT, "cnes") is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="coordinator_dispatch_start._bind_dispatch suppresses only PARENT_NOT_PROCESSING; "
-    "DynamoDB bind raises RUN_NOT_PROCESSING",
-)
 @pytest.mark.parametrize(
     ("missing", "terminal", "recover"),
     [

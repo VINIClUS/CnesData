@@ -16,6 +16,7 @@ from cnes_domain.control_plane.commands import (
 )
 from cnes_domain.control_plane.dispatch_start import (
     StartAdmission,
+    bind_started_dispatch,
     claim_dispatch_start,
     execute_dispatch_start,
 )
@@ -246,7 +247,7 @@ def _start_and_bind(  # noqa: PLR0913
         execution.admission.settle(holder, now)
         raise
     try:
-        bound = control_plane.bind_run_dispatch(attempt.bind(dispatch, execution_ref, claim))
+        bound = bind_started_dispatch(control_plane, attempt.bind(dispatch, execution_ref, claim))
         execution.admission.confirm(admission, execution_ref, now)
         execution.callbacks.started(run, request, execution_ref, permit)
     except Exception:
