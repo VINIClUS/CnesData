@@ -78,8 +78,6 @@ _TENANT_SCOPED: Final = (
     "get_dataset_version",
     "publish_dataset",
     "query_raw_manifest_by_id",
-    "query_raw_manifest_chain",
-    "query_waiting_runs_for_dependency",
 )
 
 

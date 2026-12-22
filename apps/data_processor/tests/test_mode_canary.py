@@ -123,8 +123,8 @@ def test_facade_recusa_tenant_ou_run_fora_do_binding_e_metodos_globais() -> None
         "put_tenant",
         "create_job",
         "list_revocable_runs",
-        "list_raw_manifest_chain",
-        "list_waiting_runs_for_dependency",
+        "query_raw_manifest_chain",
+        "query_waiting_runs_for_dependency",
     ):
         with pytest.raises(AttributeError):
             getattr(facade, name)

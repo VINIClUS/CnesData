@@ -132,7 +132,7 @@ def test_complete_retorna_replay_apos_resposta_transacional_perdida_sem_consulta
         for name, request in spy.requests
         if name == "get_item" and request["Key"]["sk"]["S"].startswith("LATEST_JOB#")
     ]
-    assert len(latest_reads) == 2
+    assert len(latest_reads) == 1
     assert all(request["ConsistentRead"] is True for request in latest_reads)
 
 

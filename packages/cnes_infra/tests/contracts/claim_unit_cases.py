@@ -29,6 +29,7 @@ from packages.cnes_infra.tests.contracts.clock import (
     _claim_unit_command,
     _commit_command,
     _event,
+    _prepare_unit,
     _put_units,
     _reserve,
     _run,
@@ -320,6 +321,22 @@ def _commit_reconhece_transacao_ja_aplicada(
     _commit_exatamente_uma_vez(adapter, clock, faults.conflict_after_apply)
 
 
+def _falha_de_unidade_reconhece_escrita_ja_aplicada(
+    adapter: Any, clock: MutableClock, faults: ClaimFaults
+) -> None:
+    dispatch = _prepare_unit(adapter, clock, ("unit-a", "unit-b"))
+    for unit_id, arm in (("unit-a", faults.lose_response), ("unit-b", faults.conflict_after_apply)):
+        claim = _claim_unit_command(dispatch.dispatch_id, "worker-a", clock, unit_id)
+        claimed = adapter.claim_run_unit(claim)
+        lease = (dispatch.dispatch_id, "worker-a", claimed.fencing_token)
+        command = fail_unit_command(lease, False).model_copy(update={"unit_id": unit_id})
+        event = _event(f"failed-{unit_id}")
+        arm()
+        failed = adapter.fail_run_unit(command, event)
+        assert failed in adapter.list_run_units(_TENANT, "run-a")
+        assert (failed.lease_owner, outbox(adapter).count(event)) == (None, 1)
+
+
 UNIT_CASES: Final = (
     ClaimCase("commit_grava_saidas_e_evento", _commit_grava_saidas_e_evento),
     ClaimCase("fence_divergente_da_unidade_e_recusado", _fence_divergente_da_unidade_e_recusado),
@@ -356,4 +373,8 @@ UNIT_CASES: Final = (
     ),
     ClaimCase("commit_reconhece_resposta_perdida", _commit_reconhece_resposta_perdida),
     ClaimCase("commit_reconhece_transacao_ja_aplicada", _commit_reconhece_transacao_ja_aplicada),
+    ClaimCase(
+        "falha_de_unidade_reconhece_escrita_ja_aplicada",
+        _falha_de_unidade_reconhece_escrita_ja_aplicada,
+    ),
 )

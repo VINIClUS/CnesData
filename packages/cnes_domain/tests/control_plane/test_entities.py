@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta, timezone
-from typing import Any
 
 import pytest
 from pydantic import ValidationError
 
 from cnes_domain.control_plane.entities import (
-    AccessRequest,
     Agent,
     DatasetPointer,
     DatasetVersion,
@@ -24,7 +22,6 @@ from cnes_domain.control_plane.entities import (
     Tenant,
 )
 from cnes_domain.control_plane.enums import (
-    AccessRequestState,
     AgentState,
     DispatchOutcome,
     DispatchState,
@@ -233,17 +230,6 @@ def test_modelos_sao_estritos_imutaveis_e_sem_campos_extras() -> None:
                 "updated_at": NOW,
             },
         ),
-        (
-            AccessRequest,
-            {
-                "tenant_id": "354130",
-                "request_id": "request-1",
-                "user_id": "user-1",
-                "state": AccessRequestState.PENDING,
-                "decided_by": None,
-                "decided_at": None,
-            },
-        ),
         (IdempotencyRecord, idempotency_record().model_dump()),
         (OutboxEvent, outbox_event().model_dump()),
     ],
@@ -442,30 +428,7 @@ def test_dataset_version_vincula_run_e_manifesto() -> None:
         DatasetVersion.model_validate(values | {"run_manifest_key": "serving/overview.json"})
 
 
-def test_access_request_e_idempotencia_exigem_estado_temporal_coerente() -> None:
-    base: dict[str, Any] = {"tenant_id": "354130", "request_id": "request-1", "user_id": "user-1"}
-    with pytest.raises(ValidationError, match="decision_pair_required"):
-        AccessRequest(**base, state=AccessRequestState.PENDING, decided_by="admin", decided_at=None)
-    with pytest.raises(ValidationError, match="decision_required"):
-        AccessRequest(**base, state=AccessRequestState.REJECTED, decided_by=None, decided_at=None)
-    with pytest.raises(ValidationError, match="decision_forbidden"):
-        AccessRequest(
-            tenant_id=TenantId("354130"),
-            request_id="request-1",
-            user_id="user-1",
-            state=AccessRequestState.PENDING,
-            decided_by="admin",
-            decided_at=NOW,
-        )
-    approved = AccessRequest(
-        tenant_id=TenantId("354130"),
-        request_id="request-1",
-        user_id="user-1",
-        state=AccessRequestState.APPROVED,
-        decided_by="admin",
-        decided_at=NOW,
-    )
-    assert approved.decided_by == "admin"
+def test_idempotencia_exige_estado_temporal_coerente() -> None:
     with pytest.raises(ValidationError, match="invalid_expiry"):
         IdempotencyRecord.model_validate(idempotency_record().model_dump() | {"expires_at": NOW})
 

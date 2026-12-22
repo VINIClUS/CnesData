@@ -32,13 +32,13 @@ if TYPE_CHECKING:
     from packages.cnes_infra.tests.contracts.clock import MutableClock
 
 
-def _manifest(snapshot_id: str = "result", agent_id: str = "agent-a") -> Any:
+def manifest_of(snapshot_id: str = "result", agent_id: str = "agent-a") -> Any:
     return _raw_record(snapshot_id, agent_id, 1, _job("job-a").created_at)
 
 
 def _job_view(adapter: Any) -> tuple[Any, ...]:
     latest = LatestSucceededJobQuery(IDENTITY, "agent-a")
-    manifest = RawManifestByIdQuery(_TENANT, _manifest().manifest_id)
+    manifest = RawManifestByIdQuery(_TENANT, manifest_of().manifest_id)
     return (
         adapter.get_job(_TENANT, "job-a"),
         outbox(adapter),
@@ -64,7 +64,7 @@ def complete_command(owner: str, fence: int, manifest: Any = None) -> CompleteJo
         job_id="job-a",
         owner=owner,
         fencing_token=fence,
-        manifest=manifest or _manifest(),
+        manifest=manifest or manifest_of(),
     )
 
 
@@ -217,7 +217,7 @@ def _agente_revogado_perde_o_lease_do_job(
 
 
 def _assert_completed(adapter: Any, claimed: Any, event: Any) -> None:
-    manifest = _manifest()
+    manifest = manifest_of()
     expected = claimed.model_copy(
         update={
             "state": JobState.SUCCEEDED,
@@ -247,7 +247,7 @@ def _conclusao_recusa_manifesto_de_outra_identidade(
 ) -> None:
     claimed = leased_job(adapter, clock)
     adapter.put_agent(_agent("agent-b"))
-    foreign = _manifest(agent_id="agent-b")
+    foreign = manifest_of(agent_id="agent-b")
     command = complete_command("worker-a", claimed.fencing_token, foreign)
     before = _job_view(adapter)
     rejects(
@@ -326,6 +326,46 @@ def _falha_de_job_distingue_retentavel_de_final(
     assert (outbox(adapter).count(retry_event), outbox(adapter).count(final_event)) == (1, 1)
 
 
+def _leased_full(adapter: Any, clock: MutableClock, job: Any) -> Any:
+    adapter.create_job(job, _event(f"created-{job.job_id}"))
+    claimed = adapter.claim_job(_claim_job(job.job_id, "worker-a", clock))
+    return CompleteJob(
+        tenant_id=_TENANT,
+        job_id=job.job_id,
+        owner="worker-a",
+        fencing_token=claimed.fencing_token,
+        manifest=_raw_record(f"snap-{job.job_id}", "agent-a", 1, job.created_at),
+    )
+
+
+def _conclusao_reconhece_resposta_perdida(
+    adapter: Any, clock: MutableClock, faults: ClaimFaults
+) -> None:
+    adapter.put_agent(_agent("agent-a"))
+    new = _job("job-new")
+    old = _job("job-old").model_copy(update={"created_at": new.created_at - timedelta(hours=1)})
+    commands = [_leased_full(adapter, clock, job) for job in (new, old)]
+    for command in commands:
+        event = _event(f"done-{command.job_id}")
+        faults.lose_response()
+        completed = adapter.complete_job(command, event)
+        assert completed == adapter.get_job(_TENANT, command.job_id)
+        assert (completed.state, outbox(adapter).count(event)) == (JobState.SUCCEEDED, 1)
+
+
+def _falha_de_job_reconhece_escrita_ja_aplicada(
+    adapter: Any, clock: MutableClock, faults: ClaimFaults
+) -> None:
+    for arm, retryable in ((faults.lose_response, True), (faults.conflict_after_apply, False)):
+        claimed = leased_job(adapter, clock)
+        event = _event(f"failed-{claimed.fencing_token}")
+        arm()
+        command = fail_command("worker-a", claimed.fencing_token, retryable)
+        failed = adapter.fail_job(command, event)
+        assert failed == adapter.get_job(_TENANT, "job-a")
+        assert (failed.error_code, outbox(adapter).count(event)) == (command.error_code, 1)
+
+
 JOB_CASES: Final = (
     ClaimCase("claim_job_exige_agente_ativo", _claim_job_exige_agente_ativo),
     ClaimCase("claim_job_concede_lease_com_novo_fence", _claim_job_concede_lease_com_novo_fence),
@@ -354,5 +394,9 @@ JOB_CASES: Final = (
     ),
     ClaimCase(
         "falha_de_job_distingue_retentavel_de_final", _falha_de_job_distingue_retentavel_de_final
+    ),
+    ClaimCase("conclusao_reconhece_resposta_perdida", _conclusao_reconhece_resposta_perdida),
+    ClaimCase(
+        "falha_de_job_reconhece_escrita_ja_aplicada", _falha_de_job_reconhece_escrita_ja_aplicada
     ),
 )

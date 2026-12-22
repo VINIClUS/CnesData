@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel
 
 from cnes_domain.control_plane.entities import (
-    AccessRequest,
     Agent,
     Job,
     Membership,
@@ -449,58 +448,3 @@ class DynamoDBControlPlane(
         )
         expected = payload(unit_item(unit))
         return put_action(self._table_name, unit_item(canceled), expected)
-
-    def put_access_request(self, request: AccessRequest, event: OutboxEvent) -> None:
-        """Cria uma solicitação de acesso atomicamente."""
-        key = entity_key(request.tenant_id, "ACCESS", request.request_id)
-        item = encode_model(request, "ACCESSREQUEST", key)
-        existing = self._get_model(key, AccessRequest)
-        if existing is not None:
-            self._require_access_replay(request, event, existing)
-            return
-        try:
-            self._transact(
-                (
-                    put_action(self._table_name, item, None),
-                    self._event_action(request.tenant_id, event),
-                )
-            )
-        except Conflict:
-            winner = self._get_model(key, AccessRequest)
-            if winner is None:
-                raise
-            self._require_access_replay(request, event, winner)
-
-    def _require_access_replay(
-        self, request: AccessRequest, event: OutboxEvent, existing: AccessRequest
-    ) -> None:
-        if existing != request:
-            raise Conflict(ErrorCode.ACCESS_REQUEST_CONFLICT)
-        self._require_event_replay(request.tenant_id, event)
-
-    def get_access_request(self, tenant_id: TenantId, request_id: str) -> AccessRequest | None:
-        """Retorna a solicitação de acesso."""
-        return self._get_model(entity_key(tenant_id, "ACCESS", request_id), AccessRequest)
-
-    def decide_access_request(self, request: AccessRequest, event: OutboxEvent) -> AccessRequest:
-        """Persiste a decisão de acesso atomicamente."""
-        key = entity_key(request.tenant_id, "ACCESS", request.request_id)
-        item = self._get_item(key)
-        if item is None:
-            raise NotFound(ErrorCode.ACCESS_REQUEST_MISSING)
-        existing = decode_model(item, AccessRequest)
-        if existing == request:
-            self._require_event_replay(request.tenant_id, event)
-            return existing
-        original_identity = (existing.tenant_id, existing.request_id, existing.user_id)
-        requested_identity = (request.tenant_id, request.request_id, request.user_id)
-        if existing.state.value != "PENDING" or original_identity != requested_identity:
-            raise Conflict(ErrorCode.ACCESS_REQUEST_CONFLICT)
-        updated = encode_model(request, "ACCESSREQUEST", key)
-        self._transact(
-            (
-                put_action(self._table_name, updated, payload(item)),
-                self._event_action(request.tenant_id, event),
-            )
-        )
-        return request

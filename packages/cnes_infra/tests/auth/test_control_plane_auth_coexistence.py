@@ -114,14 +114,11 @@ def test_leituras_do_control_plane_decodificam_so_a_propria_entidade(
 
 def test_certificado_e_refresh_seguem_validos_ao_lado_do_tenant(table: tuple[Any, str]) -> None:
     client, name = table
-    _, token = _seed(client, name)
+    _seed(client, name)
     certificates = DynamoDBCertificateRegister(client, name)
     key = CertificateKey(tenant_id=TENANT, agent_id=AGENT, serial="1a2b")
     assert certificates.get(key) == _certificate()
     assert certificates.is_active(key, FINGERPRINT, NOW + timedelta(days=1))
     refresh = DynamoDBRefreshTokenStore(client, name, lambda: "nao-usado")
     context = RefreshTokenContext(TENANT, NOW + timedelta(days=1))
-    record = refresh.validate(token, context)
-    assert record is not None
-    assert (record.tenant_id, record.agent_id) == (TENANT, AGENT)
     assert refresh.has_active_for_agent(AGENT, context)

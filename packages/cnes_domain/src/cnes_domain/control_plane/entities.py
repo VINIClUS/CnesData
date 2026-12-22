@@ -18,7 +18,6 @@ from pydantic import (
 from cnes_domain.control_plane.dispatch_identity import require_dispatch_id
 from cnes_domain.control_plane.dispatch_start import DispatchStartClaim  # noqa: TC001
 from cnes_domain.control_plane.enums import (
-    AccessRequestState,
     AgentState,
     DispatchOutcome,
     DispatchState,
@@ -457,31 +456,6 @@ class DatasetPointer(ControlPlaneModel):
     updated_at: datetime
     _strings = field_validator("dataset_name", "pointer_name", "version_id")(require_non_blank)
     _updated_utc = field_validator("updated_at")(require_utc)
-
-
-class AccessRequest(ControlPlaneModel):
-    tenant_id: TenantId
-    request_id: str
-    user_id: str
-    state: AccessRequestState
-    decided_by: str | None
-    decided_at: datetime | None
-    _strings = field_validator("request_id", "user_id")(require_non_blank)
-
-    _decided_by_value = field_validator("decided_by")(optional_non_blank)
-    _decided_utc = field_validator("decided_at")(_optional_utc)
-
-    @model_validator(mode="after")
-    def _validate_decision(self) -> AccessRequest:
-        decided = self.decided_by is not None and self.decided_at is not None
-        partial = (self.decided_by is None) != (self.decided_at is None)
-        if partial:
-            raise ValueError("decision_pair_required")
-        if self.state is AccessRequestState.PENDING and decided:
-            raise ValueError("decision_forbidden")
-        if self.state is not AccessRequestState.PENDING and not decided:
-            raise ValueError("decision_required")
-        return self
 
 
 class IdempotencyRecord(ControlPlaneModel):

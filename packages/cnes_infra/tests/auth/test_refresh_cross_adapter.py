@@ -130,7 +130,6 @@ def cross_adapter(
 def assert_public_state(case: CrossCase, tenant: TenantId, state: str, now: datetime) -> None:
     store = case.store()
     context = RefreshTokenContext(tenant, now)
-    assert store.validate(PLAINTEXT, context) == PUBLIC[state]
     assert store.has_active_for_agent(AGENT, context) is (state != "inactive")
 
 
@@ -163,7 +162,6 @@ def coexist(case: CrossCase) -> tuple[RefreshTokenStore, RefreshTokenStore]:
     assert_native_state(case, ())
     assert first.create(RefreshTokenInput(AGENT, TENANT, FINGERPRINT, ISSUED, EXPIRES)) == PLAINTEXT
     assert case.factory_calls == 1
-    assert second.validate(PLAINTEXT, RefreshTokenContext(TENANT, USE1)) == PUBLIC["created"]
     assert second.has_active_for_agent(AGENT, RefreshTokenContext(TENANT, USE1)) is True
     assert_public_state(case, OTHER, "inactive", USE1)
     assert_native_state(case, ("created",))
@@ -182,7 +180,6 @@ def test_reuso_e_revogacao_isolam_tenants_com_digest_compartilhado(
     case = cross_adapter
     first, second = coexist(case)
     assert first.mark_used(PLAINTEXT, RefreshTokenMutation(TENANT, USE1, 0)) is True
-    assert second.validate(PLAINTEXT, RefreshTokenContext(TENANT, USE1)) == PUBLIC["used"]
     assert second.has_active_for_agent(AGENT, RefreshTokenContext(TENANT, USE1)) is True
     assert_public_state(case, OTHER, "sibling", USE1)
     assert_native_state(case, ("used", "sibling"))

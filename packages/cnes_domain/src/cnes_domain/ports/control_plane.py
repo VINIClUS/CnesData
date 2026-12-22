@@ -39,7 +39,6 @@ if TYPE_CHECKING:
         TransitionRun,
     )
     from cnes_domain.control_plane.entities import (
-        AccessRequest,
         Agent,
         DatasetPointer,
         DatasetVersion,
@@ -127,11 +126,6 @@ class ControlPlanePort(Protocol):
     def get_dataset_version(
         self, tenant_id: TenantId, dataset_name: str, version_id: str
     ) -> DatasetVersion | None: ...
-    def put_access_request(self, request: AccessRequest, event: OutboxEvent) -> None: ...
-    def get_access_request(self, tenant_id: TenantId, request_id: str) -> AccessRequest | None: ...
-    def decide_access_request(
-        self, request: AccessRequest, event: OutboxEvent
-    ) -> AccessRequest: ...
     def read_outbox_page(self, cursor: OutboxCursor | None, limit: int) -> OutboxPage: ...
     def advance_outbox_cursor(
         self,

@@ -41,6 +41,10 @@ class ClaimFaults(Protocol):
         """A próxima transação é aplicada e a resposta chega como conflito condicional."""
         ...
 
+    def preempt(self, competitor: Callable[[], object]) -> None:
+        """A escrita de um concorrente chega antes da próxima transação."""
+        ...
+
     def hold_start_permit(self, command: ClaimRunDispatchStart) -> None:
         """O dispatch do comando passa a deter o permit do ambiente."""
         ...
@@ -57,6 +61,10 @@ class NoFaults:
 
     def conflict_after_apply(self) -> None:
         """Não arma nada."""
+
+    def preempt(self, competitor: Callable[[], object]) -> None:
+        """Executa o concorrente de imediato: o fake não separa leitura de escrita."""
+        competitor()
 
     def hold_start_permit(self, command: ClaimRunDispatchStart) -> None:
         """O fake não exige permit para o start."""

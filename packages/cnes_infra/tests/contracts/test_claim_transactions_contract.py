@@ -10,11 +10,15 @@ from unittest.mock import patch
 import pytest
 
 from packages.cnes_infra.tests.contracts.claim_case import ClaimCase, NoFaults
+from packages.cnes_infra.tests.contracts.claim_race_cases import RACE_CASES
 from packages.cnes_infra.tests.contracts.claim_transactions_contract import (
     claim_transactions_cases,
 )
 from packages.cnes_infra.tests.contracts.claim_transactions_moto import moto_subject
-from packages.cnes_infra.tests.contracts.claim_transactions_mutants import MUTANTS
+from packages.cnes_infra.tests.contracts.claim_transactions_mutants import (
+    MUTANTS,
+    RACE_MUTANTS,
+)
 from packages.cnes_infra.tests.contracts.clock import _NOW, MutableClock
 from packages.cnes_infra.tests.contracts.test_contract_harness import FakeControlPlane
 
@@ -52,6 +56,29 @@ def test_adapter_dynamodb_conforme_ao_contrato(case: ClaimCase, moto: MotoSubjec
 def test_fake_em_memoria_conforme_ao_contrato(case: ClaimCase) -> None:
     clock = MutableClock(_NOW)
     case.run(FakeControlPlane(clock), clock, NoFaults())
+
+
+@pytest.mark.parametrize("case", RACE_CASES, ids=lambda case: case.name)
+def test_adapter_dynamodb_recusa_desfecho_de_concorrente(
+    case: ClaimCase, moto: MotoSubject
+) -> None:
+    case.run(*moto)
+    assert moto[2].client.competitors == []
+
+
+@pytest.mark.parametrize("case", RACE_CASES, ids=lambda case: case.name)
+def test_fake_em_memoria_recusa_desfecho_de_concorrente(case: ClaimCase) -> None:
+    clock = MutableClock(_NOW)
+    case.run(FakeControlPlane(clock), clock, NoFaults())
+
+
+@pytest.mark.parametrize("loosened", [0, 1], ids=["qualquer_desfecho", "so_o_evento"])
+@pytest.mark.parametrize("case", RACE_CASES, ids=lambda case: case.name)
+def test_replay_frouxo_e_morto_pelo_caso_de_concorrencia(case: ClaimCase, loosened: int) -> None:
+    mutant = RACE_MUTANTS[case.name][loosened]
+    with _subject(mutant.target) as (adapter, clock, faults), mutant.install(adapter):
+        with pytest.raises(pytest.fail.Exception):
+            case.run(adapter, clock, faults)
 
 
 def test_transacao_em_progresso_aguarda_antes_de_repetir(
@@ -111,6 +138,9 @@ def test_mutantes_de_producao_trocam_passos_do_claim_transactions() -> None:
         "full_antigo_sem_marcador_nao_regride_a_cabeca",
         "claim_de_unidade_recusa_dispatch_terminal",
         "conclusao_reconhece_transacao_ja_aplicada",
+        "conclusao_reconhece_resposta_perdida",
+        "falha_de_job_reconhece_escrita_ja_aplicada",
+        "falha_de_unidade_reconhece_escrita_ja_aplicada",
         "commit_repete_apos_transacao_em_progresso",
         "commit_reconhece_resposta_perdida",
         "commit_reconhece_transacao_ja_aplicada",
