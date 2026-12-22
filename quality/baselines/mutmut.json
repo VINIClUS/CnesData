@@ -28,7 +28,7 @@
     "packages/cnes_domain/src/cnes_domain/control_plane/dispatch_identity.py::mutmut::cnes_domain.control_plane.dispatch_identity": 80.0,
     "packages/cnes_domain/src/cnes_domain/control_plane/dispatch_start.py::mutmut::cnes_domain.control_plane.dispatch_start": 83.85,
     "packages/cnes_domain/src/cnes_domain/control_plane/entities.py::mutmut::cnes_domain.control_plane.entities": 71.33,
-    "packages/cnes_domain/src/cnes_domain/control_plane/environment_gate.py::mutmut::cnes_domain.control_plane.environment_gate": 85.95,
+    "packages/cnes_domain/src/cnes_domain/control_plane/environment_gate.py::mutmut::cnes_domain.control_plane.environment_gate": 87.15,
     "packages/cnes_domain/src/cnes_domain/control_plane/errors.py::mutmut::cnes_domain.control_plane.errors": 91.67,
     "packages/cnes_domain/src/cnes_domain/control_plane/execution_quota.py::mutmut::cnes_domain.control_plane.execution_quota": 100.0,
     "packages/cnes_domain/src/cnes_domain/control_plane/ids.py::mutmut::cnes_domain.control_plane.ids": 87.5,
