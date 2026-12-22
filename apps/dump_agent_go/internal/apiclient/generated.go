@@ -5151,11 +5151,18 @@ type AuthMeApiV1DashboardAuthMeGetResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AwsMeResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r AuthMeApiV1DashboardAuthMeGetResponse) GetJSON200() *AwsMeResponse {
 	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AuthMeApiV1DashboardAuthMeGetResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
 }
 
 // GetBody returns the raw response body bytes
@@ -5192,11 +5199,25 @@ type MembershipsApiV1DashboardMembershipsGetResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *[]MembershipResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r MembershipsApiV1DashboardMembershipsGetResponse) GetJSON200() *[]MembershipResponse {
 	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r MembershipsApiV1DashboardMembershipsGetResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r MembershipsApiV1DashboardMembershipsGetResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -7401,6 +7422,13 @@ func ParseAuthMeApiV1DashboardAuthMeGetResponse(rsp *http.Response) (*AuthMeApiV
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
 	}
 
 	return response, nil
@@ -7426,6 +7454,20 @@ func ParseMembershipsApiV1DashboardMembershipsGetResponse(rsp *http.Response) (*
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
