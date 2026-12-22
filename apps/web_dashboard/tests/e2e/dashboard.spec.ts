@@ -55,6 +55,11 @@ test("troca_atomica_do_pointer_renderiza_somente_a_nova_versao_sem_rotas_legadas
   context.on("request", (request) => {
     requested.push(new URL(request.url()).pathname);
   });
+  const versions: string[] = [];
+  context.on("response", (response) => {
+    const version = response.headers()["x-dataset-version"];
+    if (version) versions.push(version);
+  });
   await context.route(`**${SERVING_PATH}`, (r) =>
     authenticatedJson(r, {
       json: pointer.current,
@@ -82,8 +87,10 @@ test("troca_atomica_do_pointer_renderiza_somente_a_nova_versao_sem_rotas_legadas
   expect(apiCalls.filter((path) => LEGACY_PATHS.some((legacy) => path.startsWith(legacy)))).toEqual(
     [],
   );
-  expect(apiCalls.filter((path) => path.startsWith("/api/v1/dashboard/serving/"))).toEqual([
-    SERVING_PATH,
-    SERVING_PATH,
+  const servingCalls = apiCalls.filter((path) => path.startsWith("/api/v1/dashboard/serving/"));
+  expect([...new Set(servingCalls)]).toEqual([SERVING_PATH]);
+  expect(versions.filter((version, i) => version !== versions[i - 1])).toEqual([
+    "run-v1",
+    "run-v2",
   ]);
 });
