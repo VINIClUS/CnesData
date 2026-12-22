@@ -46,9 +46,7 @@ from cnes_infra.control_plane.dynamodb_codec import (
 from cnes_infra.control_plane.dynamodb_keys import (
     dispatch_key,
     entity_key,
-    key_component,
     raw_manifest_lookup_key,
-    raw_partition,
     run_entity_key,
     unit_key,
 )
@@ -173,10 +171,12 @@ class ClaimTransactions:
             updated, actions = self._complete_job_actions(command, event)
             try:
                 self._transact(*actions)
-            except Conflict as error:
-                conflict = error
-                if self._complete_job_replay(command, event, updated):
+            except (Conflict, *_TRANSPORT) as error:
+                if _is_retryable(error) and self._complete_job_replay(command, event, updated):
                     return updated
+                if not isinstance(error, Conflict):
+                    raise
+                conflict = error
                 continue
             return updated
         raise TimeoutError("transaction_contention") from conflict
@@ -201,7 +201,7 @@ class ClaimTransactions:
             now = self._store.clock()
             actions.append(resync_action(self._table, job, command.expected_resync_marker, now))
         actions.append(self._store.event_action(job.tenant_id, event))
-        self._transact(*actions)
+        self._write_once(tuple(actions), updated, event)
         return updated
 
     def claim_run_unit(self, command: ClaimRunUnit) -> RunUnit | ClaimDeferred | None:
@@ -265,11 +265,11 @@ class ClaimTransactions:
         """Raises: NotFound, FenceRejected, LeaseLost ou Conflict persistente."""
         updated, actions = self._fail_run_unit_actions(command, event)
         try:
-            self._transact(*actions)
+            self._write_once(actions, updated, event)
         except Conflict:
             self._fences.unit(command)
             updated, actions = self._fail_run_unit_actions(command, event)
-            self._transact(*actions)
+            self._write_once(actions, updated, event)
         return updated
 
     @property
@@ -278,6 +278,22 @@ class ClaimTransactions:
 
     def _transact(self, *actions: Action) -> None:
         self._store.transact(actions, None)
+
+    def _write_once(
+        self, actions: tuple[Action, ...], written: Job | RunUnit, event: OutboxEvent
+    ) -> None:
+        try:
+            self._transact(*actions)
+        except (Conflict, *_TRANSPORT) as error:
+            if not _is_retryable(error) or not self._applied(written, event):
+                raise
+
+    def _applied(self, written: Job | RunUnit, event: OutboxEvent) -> bool:
+        if isinstance(written, Job):
+            key = entity_key(written.tenant_id, "JOB", written.job_id)
+        else:
+            key = unit_key(written.tenant_id, written.run_id, written.unit_id)
+        return self._model(key, type(written)) == written and self._store.event_replayed(event)
 
     def _job_put(self, job: Job, expected: Item) -> Action:
         return put_action(self._table, job_item(job), payload(expected))
@@ -341,15 +357,10 @@ class ClaimTransactions:
 
     def _complete_job_replay(self, command: CompleteJob, event: OutboxEvent, updated: Job) -> bool:
         manifest = command.manifest
-        partition = raw_partition(
-            command.tenant_id, manifest.source_type, manifest.file_subtype, manifest.competencia
-        )
-        latest_key = partition, f"LATEST_JOB#{key_component(manifest.agent_id)}"
         lookup_key = raw_manifest_lookup_key(manifest.tenant_id, manifest.manifest_id)
         return (
             self._model(entity_key(command.tenant_id, "JOB", command.job_id), Job) == updated
             and self._model(lookup_key, type(manifest)) == manifest
-            and self._model(latest_key, Job) == updated
             and self._store.event_replayed(event)
         )
 

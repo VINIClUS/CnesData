@@ -20,7 +20,7 @@ from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
     from cnes_domain.control_plane.commands import ClaimRunDispatchStart
 
@@ -51,10 +51,13 @@ class FaultyClient:
         self.client = client
         self.armed: list[str] = []
         self.writes: list[dict[str, Any]] = []
+        self.competitors: list[Callable[[], object]] = []
         self._tokens: dict[str, Any] = {}
 
     def transact_write_items(self, **request: Any) -> Any:
         """Executa a transação sob a falta armada, se houver."""
+        if self.competitors:
+            self.competitors.pop()()
         self.writes.append({"operation": "transact_write_items", **request})
         fault = self.armed.pop(0) if self.armed else None
         if fault == "in_progress":
@@ -101,6 +104,10 @@ class MotoFaults:
     def conflict_after_apply(self) -> None:
         """A próxima transação é aplicada e responde como conflito condicional."""
         self._client.armed.append("conflict")
+
+    def preempt(self, competitor: Callable[[], object]) -> None:
+        """O concorrente escreve entre a leitura e a próxima transação."""
+        self._client.competitors.append(competitor)
 
     def hold_start_permit(self, command: ClaimRunDispatchStart) -> None:
         """Semeia o semáforo do ambiente detido pelo dispatch, fora do registro de escritas."""

@@ -16,10 +16,11 @@ from unittest.mock import patch
 
 from botocore.exceptions import ConnectionClosedError, ReadTimeoutError
 
+from cnes_domain.control_plane.entities import Job, RunUnit
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.enums import RunUnitState as UnitState
+from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_domain.control_plane.errors import FenceRejected, LeaseLost
 from cnes_infra.control_plane import dynamodb_claims
 from packages.cnes_infra.tests.contracts.claims_memory import MemoryClaims
 
@@ -31,6 +32,7 @@ if TYPE_CHECKING:
 
 _BASE: Final = MemoryClaims
 _RETRYABLE: Final = dynamodb_claims._is_retryable
+_APPLIED: Final = dynamodb_claims.ClaimTransactions._applied
 _LATEST_JOB_ACTION: Final = dynamodb_claims.latest_job_action
 
 
@@ -165,6 +167,55 @@ def _timeout_is_fatal(error: Exception) -> bool:
     return not timeout and _RETRYABLE(error)
 
 
+def _conflict_is_fatal(error: Exception) -> bool:
+    return not isinstance(error, Conflict) and _RETRYABLE(error)
+
+
+def _blind_to(operation: str, retryable: Callable[[Exception], bool]) -> Callable[..., Any]:
+    def mutated(claims: Any, command: Any, event: Any) -> Any:
+        method = getattr(dynamodb_claims.ClaimTransactions, operation)
+        with patch.object(dynamodb_claims, "_is_retryable", retryable):
+            return method(claims, command, event)
+
+    return mutated
+
+
+def _job_never_applied(claims: Any, written: Any, event: Any) -> bool:
+    return not isinstance(written, Job) and _APPLIED(claims, written, event)
+
+
+def _unit_never_applied(claims: Any, written: Any, event: Any) -> bool:
+    return not isinstance(written, RunUnit) and _APPLIED(claims, written, event)
+
+
+def _any_job_outcome_applied(claims: Any, written: Any, event: Any) -> bool:
+    return isinstance(written, Job) or _APPLIED(claims, written, event)
+
+
+def _any_unit_outcome_applied(claims: Any, written: Any, event: Any) -> bool:
+    return isinstance(written, RunUnit) or _APPLIED(claims, written, event)
+
+
+def _any_completion_applied(claims: Any, *_: Any) -> bool:
+    return True
+
+
+def _completion_by_event_only(claims: Any, command: Any, event: Any, updated: Any) -> bool:
+    return claims._store.event_replayed(event)
+
+
+def _job_by_event_only(claims: Any, written: Any, event: Any) -> bool:
+    if isinstance(written, Job):
+        return claims._store.event_replayed(event)
+    return _APPLIED(claims, written, event)
+
+
+def _unit_by_event_only(claims: Any, written: Any, event: Any) -> bool:
+    if isinstance(written, RunUnit):
+        return claims._store.event_replayed(event)
+    return _APPLIED(claims, written, event)
+
+
 def _absent_marker_moves_head(
     store: Any, job: Any, expected_head: str | None, marker_present: bool | None
 ) -> Any:
@@ -213,7 +264,14 @@ MUTANTS: Final[dict[str, Mutant]] = {
         "module", "latest_job_action", _absent_marker_moves_head
     ),
     "conclusao_reconhece_transacao_ja_aplicada": Mutant(
-        "claims", "_complete_job_replay", _never_replayed
+        "claims", "complete_job", _blind_to("complete_job", _conflict_is_fatal)
+    ),
+    "conclusao_reconhece_resposta_perdida": Mutant(
+        "claims", "complete_job", _blind_to("complete_job", _timeout_is_fatal)
+    ),
+    "falha_de_job_reconhece_escrita_ja_aplicada": Mutant("claims", "_applied", _job_never_applied),
+    "falha_de_unidade_reconhece_escrita_ja_aplicada": Mutant(
+        "claims", "_applied", _unit_never_applied
     ),
     "falha_de_job_distingue_retentavel_de_final": Mutant(
         "memory", "fail_job", _final_job_failure_stays_retryable
@@ -256,6 +314,23 @@ MUTANTS: Final[dict[str, Mutant]] = {
     "commit_repete_apos_transacao_em_progresso": Mutant(
         "claims", "_commit_with_retry", _single_commit_attempt
     ),
-    "commit_reconhece_resposta_perdida": Mutant("module", "_is_retryable", _timeout_is_fatal),
+    "commit_reconhece_resposta_perdida": Mutant(
+        "claims", "commit_run_unit", _blind_to("commit_run_unit", _timeout_is_fatal)
+    ),
     "commit_reconhece_transacao_ja_aplicada": Mutant("claims", "_commit_replayed", _never_replayed),
+}
+
+RACE_MUTANTS: Final[dict[str, tuple[Mutant, ...]]] = {
+    "conclusao_recusa_desfecho_de_outro": (
+        Mutant("claims", "_complete_job_replay", _any_completion_applied),
+        Mutant("claims", "_complete_job_replay", _completion_by_event_only),
+    ),
+    "falha_de_job_recusa_desfecho_de_outro": (
+        Mutant("claims", "_applied", _any_job_outcome_applied),
+        Mutant("claims", "_applied", _job_by_event_only),
+    ),
+    "falha_de_unidade_recusa_desfecho_de_outro": (
+        Mutant("claims", "_applied", _any_unit_outcome_applied),
+        Mutant("claims", "_applied", _unit_by_event_only),
+    ),
 }
