@@ -50,7 +50,7 @@ class ProducaoAmbulatorial(BaseModel):
 class Internacao(BaseModel):
     model_config = ConfigDict(frozen=True, strict=True)
 
-    num_aih: str = Field(pattern=r"^\d{13}$")
+    num_aih: str = Field(pattern=r"^[0-9]{13}$")
     sk_profissional_solicit: int | None = Field(default=None, gt=0)
     sk_estabelecimento: int = Field(gt=0)
     sk_competencia: int = Field(gt=0)

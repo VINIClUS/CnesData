@@ -6,14 +6,14 @@
       "type": "string"
     },
     "cnes": {
-      "pattern": "^\\d{7}$",
+      "pattern": "^[0-9]{7}$",
       "title": "Cnes",
       "type": "string"
     },
     "cnpj_mantenedora": {
       "anyOf": [
         {
-          "pattern": "^\\d{14}$",
+          "pattern": "^[0-9]{14}$",
           "type": "string"
         },
         {

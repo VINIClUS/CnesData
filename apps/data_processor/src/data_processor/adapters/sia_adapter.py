@@ -83,7 +83,7 @@ def clean_text(column: str) -> pl.Expr:
 def _competencia(column: str) -> pl.Expr:
     value = clean_text(column)
     iso = value.str.slice(0, 4) + "-" + value.str.slice(4, 2)
-    return pl.when(value.str.contains(r"^\d{6}$")).then(iso).otherwise(value)
+    return pl.when(value.str.contains(r"^[0-9]{6}$")).then(iso).otherwise(value)
 
 
 def _cnes(column: str) -> pl.Expr:

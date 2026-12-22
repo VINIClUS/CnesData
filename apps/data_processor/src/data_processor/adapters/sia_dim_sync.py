@@ -39,11 +39,11 @@ def build_reference_sigtap(frame: pl.DataFrame) -> pl.DataFrame:
     code = clean_text("co_procedimento")
     competencia = clean_text("dt_competencia")
     return frame.select(
-        pl.when(code.str.contains(r"^\d{10}$")).then(code).alias("cod_procedimento"),
+        pl.when(code.str.contains(r"^[0-9]{10}$")).then(code).alias("cod_procedimento"),
         clean_text("no_procedimento").alias("descricao"),
         clean_text("tp_complexidade").alias("complexidade"),
         clean_text("co_financiamento").alias("financiamento"),
-        pl.when(competencia.str.contains(r"^\d{6}$"))
+        pl.when(competencia.str.contains(r"^[0-9]{6}$"))
         .then(competencia.str.slice(0, 4) + "-" + competencia.str.slice(4, 2))
         .alias("competencia_sigtap"),
         code.alias("codigo_origem"),
@@ -59,10 +59,10 @@ def build_reference_municipio(frame: pl.DataFrame) -> pl.DataFrame:
     require_schema(frame, "DIM_MUNICIPIO", _CADMUN_SCHEMA)
     code = clean_text("codmunic")
     uf = clean_text("coduf")
-    numeric = code.str.contains(r"^\d+$")
+    numeric = code.str.contains(r"^[0-9]+$")
     length = code.str.len_chars()
     candidate = (
-        pl.when(numeric & (length == 4) & uf.str.contains(r"^\d{2}$"))
+        pl.when(numeric & (length == 4) & uf.str.contains(r"^[0-9]{2}$"))
         .then(uf + code)
         .when(numeric & (length == 6))
         .then(code)
