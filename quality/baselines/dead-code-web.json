@@ -2,7 +2,6 @@
   "tool": "dead-code-web",
   "kind": "violations",
   "entries": {
-    "apps/web_dashboard/eslint.config.js::unlisted::@eslint/js": 1,
     "apps/web_dashboard/src/api/hooks/useServingOverview.ts::types::ServingEnvelope": 1,
     "apps/web_dashboard/src/api/hooks/useServingOverview.ts::types::ServingKpis": 1,
     "apps/web_dashboard/src/api/marketingLeads.ts::exports::LEADS_PATH": 1,
