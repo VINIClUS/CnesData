@@ -13,6 +13,7 @@ cmd_changed() {
       || git fetch -q --no-tags --depth=1 origin "$base"; } \
     && git diff --quiet "$base" HEAD -- apps/dump_agent_go docs/contracts/openapi.json \
       apps/data_processor/tests/fixtures/sia/edge_golden tests/fixtures/delta_roundtrip \
+      docs/fixtures/data-plane docs/runbooks/dumpagent-install-windows.md \
       .github/workflows/ci.yml scripts/ci_go_gate.sh; then
     echo "run=false"
   else

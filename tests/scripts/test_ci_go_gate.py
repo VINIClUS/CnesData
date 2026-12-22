@@ -79,6 +79,8 @@ def _changed(repo: Path, base: str) -> str:
         "docs/contracts/openapi.json",
         "apps/data_processor/tests/fixtures/sia/edge_golden/x.parquet",
         "tests/fixtures/delta_roundtrip/x.parquet",
+        "docs/fixtures/data-plane/raw-manifest-v1.json",
+        "docs/runbooks/dumpagent-install-windows.md",
         ".github/workflows/ci.yml",
         "scripts/ci_go_gate.sh",
     ],
