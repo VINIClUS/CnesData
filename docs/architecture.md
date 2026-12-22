@@ -72,7 +72,8 @@ Current `dump_agent_go` production path includes:
 - One circuit breaker (`internal/breaker/`) over raw claim, object upload and
   manifest calls to `central_api`: opens after 5 consecutive network errors, 5xx
   or 429, probes again after about 1 minute; 4xx and cancellation do not count.
-  The lease heartbeat stays outside it.
+  Upload responses do not count either (they reflect the object store); only
+  network errors do. The lease heartbeat stays outside it.
 - `dumpagent diagnose` for cert, auth dir, outbox, log dir and optional live
   probes.
 - Source discovery into `%PROGRAMDATA%\dumpagent\config.yaml` with DPAPI-wrapped

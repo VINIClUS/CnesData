@@ -21,7 +21,7 @@ func (e *JobExecutor) auditRaw(ref delta.PendingRef, stage audit.Lifecycle) {
 }
 
 // Grava cada transição uma vez por envelope; committed e aborted são finais. Falha da
-// trilha só é logada, para nunca reter a entrega, e a transição é tentada no próximo drain.
+// trilha só é logada, para nunca reter a entrega.
 func recordRawStage(
 	logger *audit.Logger, out EnvelopeOutbox, item queue.Item, stage audit.Lifecycle,
 ) {

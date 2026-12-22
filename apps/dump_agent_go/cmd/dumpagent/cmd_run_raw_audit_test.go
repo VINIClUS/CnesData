@@ -26,6 +26,7 @@ type auditAPI struct {
 	mu       sync.Mutex
 	claimed  bool
 	down     bool
+	putDown  bool
 	refusals int
 	hits     map[string]int
 }
@@ -40,7 +41,9 @@ func (a *auditAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case kind == "heartbeat":
 		_, _ = w.Write([]byte(`{"lease_until":"2099-01-01T00:00:00Z"}`))
 	case a.down:
-		w.WriteHeader(http.StatusServiceUnavailable)
+		panic(http.ErrAbortHandler)
+	case kind == "raw-object" && a.putDown:
+		w.WriteHeader(http.StatusInternalServerError)
 	case kind == "next" && !a.claimed:
 		a.claimed = true
 		_, _ = w.Write([]byte(auditClaimBody))
@@ -170,4 +173,34 @@ func TestApiForaAbreOCircuitoSemAbortarNemCalarOHeartbeat(t *testing.T) {
 	require.Len(t, items, 1)
 	_, events := auditLines(t, boot.appData)
 	require.Equal(t, []string{"extracted"}, lifecycles(events))
+}
+
+func TestManifestoRecusandoAbreOCircuitoMesmoComUploadAceito(t *testing.T) {
+	api := &auditAPI{refusals: 100}
+	boot, db := newAuditRun(t, api)
+	run, closeRun, err := prepareRawRun(boot, db)
+	require.NoError(t, err)
+	defer closeRun()
+	claimAndProcess(t, run)
+	for range 5 {
+		require.Error(t, run.drain(context.Background()))
+	}
+	sent := api.total()
+
+	require.ErrorIs(t, run.drain(context.Background()), breaker.ErrOpen)
+	require.Equal(t, sent, api.total())
+}
+
+func TestFalhaDeArmazenamentoNoUploadNaoAbreOCircuito(t *testing.T) {
+	boot, db := newAuditRun(t, &auditAPI{putDown: true})
+	run, closeRun, err := prepareRawRun(boot, db)
+	require.NoError(t, err)
+	defer closeRun()
+	claimAndProcess(t, run)
+
+	for range 8 {
+		err := run.drain(context.Background())
+		require.Error(t, err)
+		require.NotErrorIs(t, err, breaker.ErrOpen)
+	}
 }

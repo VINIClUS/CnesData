@@ -132,5 +132,5 @@ check / self-update no agente ainda não existe (roadmap `Next`).
   Verificar com `dumpagent audit verify <path>` em shell elevado (ACL SYSTEM/
   Administrators) e com o mesmo `AGENT_APPDATA_DIR` do service; `verify` não cria chave.
 - **Circuit breaker:** 5 falhas seguidas (rede, 5xx, 429) abrem por ~1 min; 4xx e
-  cancelamento não contam. Aberto, o envelope fica no outbox e o drain não conta como
+  cancelamento não contam; do upload só erro de rede conta. Aberto, o envelope fica no outbox e o drain não conta como
   falha do `SettleRaw`.

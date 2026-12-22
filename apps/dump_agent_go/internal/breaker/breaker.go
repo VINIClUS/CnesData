@@ -26,7 +26,8 @@ const (
 )
 
 // CircuitBreaker tracks consecutive failures and blocks calls when OPEN.
-// Single instance shared across claim, upload and manifest keeps fate together.
+// Single instance shared across claim, upload and manifest keeps fate together;
+// upload responses do not move it (see UploadTransport).
 type CircuitBreaker struct {
 	mu          sync.Mutex
 	consecutive int

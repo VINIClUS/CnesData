@@ -134,7 +134,8 @@ func prepareRawRun(
 		return rawRun{}, nil, fmt.Errorf("env_required var=TENANT_ID")
 	}
 	apiURL := envOr("CENTRAL_API_URL", "http://localhost:8000")
-	client := rawclient.New(apiURL, guardedClient(httpClientFor(boot.mtls)))
+	apiHTTP, uploadHTTP := guardedClients(httpClientFor(boot.mtls))
+	client := rawclient.New(apiURL, apiHTTP)
 	outbox, err := queue.Open(filepath.Join(boot.appData, "queue", "outbox.db"))
 	if err != nil {
 		return rawRun{}, nil, err
@@ -147,7 +148,7 @@ func prepareRawRun(
 	spoolDir := filepath.Join(boot.appData, "queue", "raw-spool")
 	exe := &worker.JobExecutor{
 		DB: db.cnes, DeltaStore: store, RawOutbox: outbox,
-		RawSpoolDirectory: spoolDir, RawUploader: upload.NewHTTP(client.HTTPClient()),
+		RawSpoolDirectory: spoolDir, RawUploader: upload.NewHTTP(uploadHTTP),
 		RawPayload: worker.NewRawPayloadExtractor(worker.RawSourcesConfig{
 			SIHD: db.sihd, BPA: db.bpa, SIADir: db.sia,
 		}),
@@ -156,7 +157,7 @@ func prepareRawRun(
 	}
 	drainer := worker.NewRawDrainer(client, store)
 	drainer.SpoolDirectory = spoolDir
-	drainer.Uploader = upload.NewHTTP(client.HTTPClient())
+	drainer.Uploader = upload.NewHTTP(uploadHTTP)
 	drainer.AuditLogger = exe.AuditLogger
 	leases := rawclient.New(apiURL, httpClientFor(boot.mtls))
 	return rawRun{client, leases, outbox, exe, drainer, tenant}, func() {
@@ -165,15 +166,17 @@ func prepareRawRun(
 	}, nil
 }
 
-// Um único breaker para claim, upload e manifesto; o heartbeat usa o cliente sem ele.
-func guardedClient(base *http.Client) *http.Client {
+// Um único breaker: claim e manifesto o movem pela resposta, o upload só por erro de rede.
+// O heartbeat usa um cliente sem ele.
+func guardedClients(base *http.Client) (api, upload *http.Client) {
 	if base == nil {
 		base = http.DefaultClient
 	}
-	guarded := *base
-	guarded.Transport = breaker.Transport(
-		breaker.New(apiBreakerThreshold, apiBreakerReset, "central_api"), base.Transport)
-	return &guarded
+	shared := breaker.New(apiBreakerThreshold, apiBreakerReset, "central_api")
+	apiClient, uploadClient := *base, *base
+	apiClient.Transport = breaker.Transport(shared, base.Transport)
+	uploadClient.Transport = breaker.UploadTransport(shared, base.Transport)
+	return &apiClient, &uploadClient
 }
 
 func rawCnesExtractor(db *sql.DB) func(context.Context, worker.Job) ([]delta.Row, error) {
