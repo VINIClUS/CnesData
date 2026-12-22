@@ -292,6 +292,9 @@ class _World:
                 _require(held, "aceito_sem_lease_vivo", (step, before, now))
         self.check()
         self._record(step, token, before, (result, disturbed))
+        if op == "cancel" and not isinstance(result, Conflict):
+            holder = WORKERS.index(before.lease_owner)
+            self.apply(Step(holder, "job.complete", 3, False, None, 0))
 
     def _run_op(self, step: Step, call: Callable[[], Any]) -> tuple[Any, bool]:
         client = self.clients[step.worker]
