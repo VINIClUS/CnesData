@@ -8,7 +8,7 @@ from typing import NoReturn, TypeGuard, cast
 
 _LOWER_HEX_16 = re.compile(r"^[0-9a-f]{16}$")
 _LOWER_HEX_64 = re.compile(r"^[0-9a-f]{64}$")
-_COMPETENCIA = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+_COMPETENCIA = re.compile(r"^[0-9]{4}-(0[1-9]|1[0-2])$")
 _ATTRIBUTE_TYPES = (str, int, bool, type(None))
 
 

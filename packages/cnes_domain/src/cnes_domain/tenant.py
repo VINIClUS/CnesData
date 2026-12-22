@@ -24,5 +24,9 @@ class InvalidTenantError(ValueError):
 
 
 def validate_tenant_id(tid: str) -> None:
-    if not isinstance(cast("object", tid), str) or len(tid) != 6 or not tid.isdigit():
+    if (
+        not isinstance(cast("object", tid), str)
+        or len(tid) != 6
+        or not (tid.isascii() and tid.isdigit())
+    ):
         raise InvalidTenantError(f"tenant_invalid value={tid!r}")

@@ -43,7 +43,7 @@ if TYPE_CHECKING:
     from cnes_infra.control_plane.dynamodb_codec import Action, Item
 
 OUTBOX_CURSOR_KEY: Final = ("OUTBOX#CURSOR", "CURSOR")
-_PERIOD = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+_PERIOD = re.compile(r"^[0-9]{4}-(0[1-9]|1[0-2])$")
 _ATTEMPTS = 3
 _FENCE_ENTITY = "PROMOTIONFENCE"
 _SEMAPHORE_ENTITY = "UNITSEMAPHORE"
