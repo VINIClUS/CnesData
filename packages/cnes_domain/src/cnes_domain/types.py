@@ -13,4 +13,7 @@ def parse_tenant_id(raw: str) -> TenantId:
     Raises:
         ValueError: `blank_value` ou `invalid_key_component`.
     """
-    return TenantId(require_key_component(raw))
+    tenant_id = require_key_component(raw)
+    if not (tenant_id.isascii() and tenant_id.isprintable()):
+        raise ValueError("invalid_key_component")
+    return TenantId(tenant_id)
