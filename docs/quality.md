@@ -106,6 +106,8 @@ próprio checkout.
 - O nightly de ordem aleatória registra `random_order_seed=<n>`; reproduza com
   `RANDOM_ORDER_SEED=<n> bash scripts/quality/nightly.d/50-random-order.sh`.
 
+Para levar o ratchet a outro repo: `quality-kit/README.md`.
+
 ## Como adicionar um check
 
 1. Adapter em `scripts/quality/adapters/<tool>.py` que converte a saída da ferramenta em
