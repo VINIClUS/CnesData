@@ -3,9 +3,9 @@
 \* confirm or of the started callback after the bind is only modelled with the wave unfinished.
 \* A bind that loses the write race reads again. The code stops at 5 attempts and then treats the
 \* conflict as a bind error; the model retries without bound and does not cover that exhaustion.
-\* A Run in CANCEL_REQUESTED refuses the bind and is compensated even with the wave done; a
-\* CANCELED Run accepts a late bind like any other finished Run. Units that finish after the
-\* completed check of a refused bind can still be recorded as CANCELED.
+\* A Run in CANCEL_REQUESTED refuses the bind and is compensated even with the wave done. A late
+\* bind accepts PUBLISHING and every finished Run once the whole wave is done. Units that finish
+\* after the completed check can still be recorded as CANCELED.
 EXTENDS Naturals
 
 CONSTANTS Units, OptionalUnits
@@ -15,27 +15,27 @@ RunFinished == {"PUBLISHED", "PUBLISHED_DEGRADED", "FAILED", "CANCELED"}
 RunSettled == RunFinished \cup {"PUBLISHING"}
 
 VARIABLES run, runVersion, unit, dispatch, pc, snapshot,
-          doneBeforeBind, finishedBeforeBind, lateEligible, lateCommit, conflicted,
+          doneBeforeBind, finishedBeforeBind, lateCommit, conflicted,
           canceledAtCheck, healthyCanceled
 
-bindSeen == <<doneBeforeBind, finishedBeforeBind, lateEligible>>
+bindSeen == <<doneBeforeBind, finishedBeforeBind>>
 history == <<bindSeen, lateCommit, conflicted, canceledAtCheck, healthyCanceled>>
 vars == <<run, runVersion, unit, dispatch, pc, snapshot, history>>
 
 AllDone == \A u \in Units : unit[u] \in Done
 DispatchLive == dispatch \in {"OPEN", "STARTED"}
 CommitAllowed == run = "PROCESSING" /\ DispatchLive
-LateBind == run \in RunFinished /\ AllDone
+BindStates == RunSettled
+LateBind == run \in BindStates /\ AllDone
 BindAccepts == run = "PROCESSING" \/ LateBind
 CompletedObserved == run \in RunSettled /\ DispatchLive /\ AllDone
 AfterStaleWrite == "bind_read"
-RefusedButCompleted == "accepted"
 
 Init ==
     /\ run = "PROCESSING" /\ runVersion = 0
     /\ unit = [u \in Units |-> "PENDING"]
     /\ dispatch = "OPEN" /\ pc = "start" /\ snapshot = <<"PROCESSING", 0>>
-    /\ doneBeforeBind = FALSE /\ finishedBeforeBind = FALSE /\ lateEligible = FALSE
+    /\ doneBeforeBind = FALSE /\ finishedBeforeBind = FALSE
     /\ lateCommit = FALSE /\ conflicted = FALSE
     /\ canceledAtCheck = FALSE /\ healthyCanceled = FALSE
 
@@ -77,11 +77,10 @@ Publish ==
 
 BindRead ==
     /\ pc = "bind_read"
-    /\ pc' = IF BindAccepts THEN "bind_write" ELSE "check_refused"
+    /\ pc' = IF BindAccepts THEN "bind_write" ELSE "check"
     /\ snapshot' = <<run, runVersion>>
     /\ doneBeforeBind' = AllDone
     /\ finishedBeforeBind' = (run \in RunSettled /\ AllDone)
-    /\ lateEligible' = (run \in RunFinished /\ AllDone)
     /\ UNCHANGED <<run, runVersion, unit, dispatch, lateCommit, conflicted, canceledAtCheck,
                    healthyCanceled>>
 
@@ -94,9 +93,8 @@ BindWrite ==
                    healthyCanceled>>
 
 Check ==
-    /\ pc \in {"check_refused", "check_conflict"}
-    /\ pc' = IF ~CompletedObserved THEN "cancel"
-             ELSE IF pc = "check_refused" THEN RefusedButCompleted ELSE "raised"
+    /\ pc = "check"
+    /\ pc' = IF CompletedObserved THEN "raised" ELSE "cancel"
     /\ canceledAtCheck' = (run = "CANCEL_REQUESTED")
     /\ healthyCanceled' =
          (~CompletedObserved /\ run \notin {"FAILED", "CANCEL_REQUESTED", "CANCELED"})
@@ -124,7 +122,6 @@ Spec == Init /\ [][Next]_vars
 CompletedBeforeBindNotCanceled ==
     doneBeforeBind /\ ~canceledAtCheck => dispatch /= "CANCELED"
 FinishedRunBindsWithoutError == finishedBeforeBind => pc /= "raised"
-FinishedRunRecordsBind == lateEligible => pc /= "accepted"
 HealthyRunNeverCompensated == ~healthyCanceled
 NoCommitAfterCancel == ~lateCommit
 FinishedRunFinal == [][(run \in RunFinished) => (run' = run)]_vars

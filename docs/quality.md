@@ -42,7 +42,7 @@ recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam 
 | Testes | ordem aleatória (`pytest-randomly`) | `nightly.d` | ativo |
 | Formal | TLA+/TLC: claims e leases, bind de dispatch, outbox (`formal/control_plane/`) | `nightly.d/60`; conformidade das transições na suíte rápida | ativo |
 | Formal | CrossHair | `nightly.d/70` | ativo |
-| Formal | Lean | `nightly.d` | planejado (WS9) |
+| Formal | modelo Lean 4 da reconstrução CDC, com provas e vetores | `nightly.d/65`; vetores na suíte rápida | ativo |
 | Runtime | simulação determinística, invariantes | suíte rápida + `nightly.d` | planejado (WS8, WS10) |
 | Runtime | simulação por seed de claims e outbox com falhas combinadas (`contracts/claim_simulation.py`) | suíte rápida + `nightly.d/73` | ativo |
 | Agente | skills `.claude/`, prompt de review | sem gate | planejado (WS12) |
