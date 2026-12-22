@@ -13,7 +13,7 @@ import boto3
 from botocore.exceptions import ReadTimeoutError
 from moto import mock_aws
 
-from cnes_domain.control_plane.commands import ReserveRunDispatch
+from cnes_domain.control_plane.commands import CancelJob, ReserveRunDispatch
 from cnes_domain.control_plane.entities import OutboxEvent
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.outbox_dispatcher import dispatch_once
@@ -32,15 +32,16 @@ WORKERS: Final = ("worker-a", "worker-b", "worker-c")
 _OPS: Final = {
     "job.claim": 4,
     "job.renew": 1,
-    "job.complete": 2,
+    "job.complete": 3,
     "job.fail": 2,
+    "job.cancel": 0.3,
     "unit.claim": 4,
-    "unit.commit": 1,
+    "unit.commit": 3,
     "unit.fail": 2,
     "outbox.deliver": 3,
 }
-_SETTLED: Final = frozenset({"SUCCEEDED", "FAILED_FINAL", "FAILED_RETRYABLE"})
-_TERMINAL: Final = frozenset({"SUCCEEDED", "FAILED_FINAL"})
+_TERMINAL: Final = frozenset({"SUCCEEDED", "FAILED_FINAL", "CANCEL_REQUESTED"})
+_SETTLED: Final = _TERMINAL | {"FAILED_RETRYABLE"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,7 +84,7 @@ def _step(rng: Random, rival: bool = False) -> Step:
     return Step(
         rng.randrange(len(WORKERS)),
         op,
-        rng.choice((0, 0, 1, 2)),
+        rng.choice((0, 0, 1, 2, 3)),
         rng.random() < 0.1,
         fault,
         rng.choice((0, 0, 0, 5, 31)),
@@ -100,12 +101,17 @@ def scenario(seed: int, index: int, length: int) -> Scenario:
 
 class _RacingClient(FaultyClient):
     before: Callable[[], None] | None = None
+    lost: int = 0
 
     def transact_write_items(self, **request: Any) -> Any:
         hook, self.before = self.before, None
         if hook is not None:
             hook()
-        return super().transact_write_items(**request)
+        try:
+            return super().transact_write_items(**request)
+        except ReadTimeoutError:
+            self.lost += 1
+            raise
 
 
 class _Sink:
@@ -234,6 +240,9 @@ class _World:
 
     def _finish_job(self, step: Step, token: int) -> tuple[Any, Any]:
         plane, owner = self.planes[step.worker], WORKERS[step.worker]
+        if step.op == "job.cancel":
+            cancel = CancelJob(tenant_id=fx._TENANT, job_id="job-a", requested_by=owner)
+            return plane.cancel_job, cancel
         if step.op == "job.fail":
             return plane.fail_job, fail_command(owner, token, not step.final)
         record = fx._raw_record(f"{owner}-{token}", "agent-a", 1, fx._NOW)
@@ -258,49 +267,62 @@ class _World:
             self.deliver(step)
             self.check()
             return
-        target = step.op.split(".")[0]
+        target, op = step.op.split(".")
         holder = self.rows[target].lease_owner
-        if step.age == 0 and holder and not step.op.endswith(".claim"):
+        if step.age == 0 and holder and op != "claim":
             step = replace(step, worker=WORKERS.index(holder))
         known = self.grants.get((step.worker, target), [])
-        claim = step.op.endswith(".claim")
-        if not claim and not known:
+        before, now = self.rows[target], self.now(step.worker)
+        if op == "claim":
+            token = 0
+        elif step.age == 3 or op == "cancel":
+            token = before.fencing_token
+        elif known:
+            token = known[-1 - min(step.age // 2, len(known) - 1)]
+        else:
             return
-        token = 0 if claim else known[-1 - min(step.age // 2, len(known) - 1)]
-        before = self.rows[target]
-        result = self._run_op(step, self._call(step, token))
-        if not claim and not isinstance(result, Conflict):
+        result, disturbed = self._run_op(step, self._call(step, token))
+        if op != "claim" and not isinstance(result, Conflict):
             row = self._read()[target]
             _require(row.fencing_token == token, "token_velho_aceito", (step, token, row))
+            if op == "cancel":
+                _require(row.state == "CANCEL_REQUESTED", "cancelamento_ignorado", (step, row))
+            else:
+                held = before.lease_owner == WORKERS[step.worker] and before.lease_until > now
+                _require(held, "aceito_sem_lease_vivo", (step, before, now))
         self.check()
-        self._record(step, token, before, result)
+        self._record(step, token, before, (result, disturbed))
 
-    def _run_op(self, step: Step, call: Callable[[], Any]) -> Any:
+    def _run_op(self, step: Step, call: Callable[[], Any]) -> tuple[Any, bool]:
         client = self.clients[step.worker]
+        lost, hook = client.lost, None
         if step.rival is not None:
-            client.before = partial(self.apply, step.rival)
+            client.before = hook = partial(self.apply, step.rival)
         if step.fault == "lost":
             client.armed.append("lost")
         try:
             try:
-                return call()
+                result = call()
             except ReadTimeoutError:
-                self.result.seen[f"lost.{step.op.split('.')[0]}"] += 1
-                return call()
+                result = call()
         except Conflict as error:
-            return error
+            result = error
         finally:
+            raced = hook is not None and client.before is not hook
             client.armed.clear()
             client.before = None
+        dropped = step.fault == "lost" and client.lost > lost
+        self.result.seen[f"lost.{step.op}"] += dropped
+        return result, raced or dropped
 
-    def _record(self, step: Step, token: int, before: Any, result: Any) -> None:
+    def _record(self, step: Step, token: int, before: Any, outcome: tuple[Any, bool]) -> None:
+        result, disturbed = outcome
         target, op = step.op.split(".")
         row, seen = self.rows[target], self.result.seen
         if result is None or isinstance(result, Conflict):
             seen[f"stale.{target}"] += 0 < token < before.fencing_token
             seen[f"cas_lost.{target}"] += step.rival is not None and row != before
-            untouched = step.fault is not None or row == before
-            _require(untouched, "recusa_com_efeito", (step, before, row))
+            _require(disturbed or row == before, "recusa_com_efeito", (step, before, row))
         elif op == "claim":
             self.grants.setdefault((step.worker, target), []).append(result.fencing_token)
             seen[f"reclaim.{target}"] += before.lease_owner is not None

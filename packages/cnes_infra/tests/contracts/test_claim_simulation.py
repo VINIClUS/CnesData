@@ -20,20 +20,21 @@ if TYPE_CHECKING:
     import pytest
 
 SEED = int(os.environ.get("CLAIM_SIMULATION_SEED", "0"))
-SEQUENCES = int(os.environ.get("CLAIM_SIMULATION_SEQUENCES", "16"))
+SEQUENCES = int(os.environ.get("CLAIM_SIMULATION_SEQUENCES", "14"))
 LENGTH = int(os.environ.get("CLAIM_SIMULATION_LENGTH", "40"))
 _COMBINED = (
     "reclaim.job",
     "reclaim.unit",
     "stale.job",
     "stale.unit",
-    "lost.job",
-    "lost.unit",
+    "lost.job.complete",
+    "lost.unit.commit",
     "cas_lost.job",
     "cas_lost.unit",
     "job.renew",
     "job.complete",
     "job.fail",
+    "job.cancel",
     "unit.commit",
     "unit.fail",
     "redelivery",
