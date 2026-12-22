@@ -22,7 +22,7 @@ class Settings(Protocol):
 
 
 def validar_formato(nome: str, valor: str, padrao: re.Pattern[str]) -> str:
-    if not padrao.match(valor):
+    if not padrao.fullmatch(valor):
         raise OSError(f"variavel={nome} valor='{valor}' formato_invalido")
     return valor
 

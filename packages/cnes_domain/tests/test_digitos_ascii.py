@@ -46,3 +46,8 @@ def test_rejeita_chave_de_run_manifest_com_digito_nao_ascii() -> None:
     }
     with pytest.raises(ValidationError, match="invalid_run_manifest_key"):
         DatasetVersion.model_validate(values)
+
+
+def test_rejeita_configuracao_com_quebra_de_linha_final() -> None:
+    with pytest.raises(OSError, match="formato_invalido"):
+        validar_formato("VAR", "354130\n", _RE_COD_MUN_6)
