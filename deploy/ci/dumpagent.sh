@@ -116,7 +116,7 @@ require_c_compiler() {
 
 # Tags cut before the import boundaries have no depguard rules or formatter in their tree.
 lint_boundaries() {
-  if ! grep -qs 'dominio-sem-http' .golangci.yml; then
+  if ! grep -qs 'depguard' .golangci.yml; then
     printf 'gate_go_lint_skipped reason=tree_without_rules\n'
     return 0
   fi
