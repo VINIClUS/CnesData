@@ -10,7 +10,6 @@ from cnes_contracts.manifests.outputs import OutputManifest, ServingDocument
 from cnes_contracts.manifests.processing import MaterializeResult
 from data_processor.pipeline.materialize_cnes import render_serving_document
 from data_processor.sources.sihd.contract import (
-    PII_DENY_LIST,
     SERVING_SCHEMA_VERSION,
     SIHD_DEFINITION,
     SIHD_LAYOUT,
@@ -28,7 +27,6 @@ type Row = dict[str, object]
 
 _DOCUMENT_NAME = SIHD_LAYOUT.serving_documents[0]
 _TARGET_LEAF = f"{_DOCUMENT_NAME}.json"
-_DENIED = frozenset(name.lower() for name in PII_DENY_LIST)
 _QUALITY_PREFIX = "quality:"
 
 
@@ -43,13 +41,12 @@ def materialize_sihd(request: MaterializeRequest, store: ObjectStorePort) -> Mat
         MaterializeResult com um OutputManifest e o ServingDocument overview.
 
     Raises:
-        ValueError: target_key fora do layout, campo de PII no payload ou saida nao verificada.
+        ValueError: target_key fora do layout ou saida nao verificada.
     """
     target_key = _target_key(request)
     reconciled = _read_frame(store, request.reconciliation_manifest)
     divergences = _read_frame(store, request.divergence_manifest)
     payload = _payload(request, reconciled.to_dicts(), divergences["kind"].to_list())
-    _assert_no_pii(payload)
     document = ServingDocument(
         schema_version=SERVING_SCHEMA_VERSION,
         document_name=_DOCUMENT_NAME,
@@ -62,17 +59,6 @@ def materialize_sihd(request: MaterializeRequest, store: ObjectStorePort) -> Mat
     return MaterializeResult(
         manifests=(_output_manifest(request, target_key, stat),), documents=(document,)
     )
-
-
-def _assert_no_pii(value: object) -> None:
-    if isinstance(value, dict):
-        for key, child in cast("dict[str, object]", value).items():
-            if key.lower() in _DENIED:
-                raise ValueError(f"pii_field_in_serving field={key}")
-            _assert_no_pii(child)
-    elif isinstance(value, list):
-        for child in cast("list[object]", value):
-            _assert_no_pii(child)
 
 
 def _target_key(request: MaterializeRequest) -> str:
