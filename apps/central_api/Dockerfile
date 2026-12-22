@@ -1,4 +1,4 @@
-FROM python:3.13-slim AS builder
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS builder
 RUN apt-get update && \
     apt-get install --no-install-recommends -y cargo gcc rustc && \
     rm -rf /var/lib/apt/lists/*
@@ -23,7 +23,7 @@ RUN uv build --wheel --out-dir /wheels packages/cnes_contracts && \
     uv build --wheel --out-dir /wheels apps/central_api && \
     uv pip install --system --no-deps /wheels/*.whl
 
-FROM python:3.13-slim AS production
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS production
 ARG AWS_SIGNING_HELPER_VERSION=1.8.7
 ARG AWS_SIGNING_HELPER_SHA256=f11193c03ec71aec6f0f7523b734ba8d439f7c85dc09fa77011ea5e67ae33061
 RUN groupadd --system --gid 10001 app && \

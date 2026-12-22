@@ -219,7 +219,7 @@ def test_job_nativo_mantem_cache_de_providers_no_workspace_chaveado_pelo_lock() 
     cache = _step(_NATIVE, "Cache OpenTofu providers")
 
     assert job["env"]["TF_PLUGIN_CACHE_DIR"] == "${{ github.workspace }}/.tofu-plugin-cache"
-    assert cache["uses"] == "actions/cache@v4"
+    assert re.fullmatch(r"actions/cache@[0-9a-f]{40}", cache["uses"])
     assert cache["with"]["path"] == "${{ env.TF_PLUGIN_CACHE_DIR }}"
     assert f"hashFiles('{_LOCK}')" in cache["with"]["key"]
 
