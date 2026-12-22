@@ -77,6 +77,7 @@ def reconstructVectors : List Json :=
     (words (entries [a, b]) 2).map (fun w =>
       reconstructVector (bases.getD 2 []) (w.map ([·]))) ++
     [reconstructVector [row "a" "\x1fb" 1] [[collision]],
+      reconstructVector [row "ab" "" 1] [[(Op.U, row "a" "b" 0)]],
       reconstructVector (bases.getD 1 []) []]
 
 def guardedVectors : List Json :=
