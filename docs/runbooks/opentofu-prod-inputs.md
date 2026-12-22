@@ -246,11 +246,10 @@ Rollback depois do passo 2:
   - Registro de agentes (#280): `AUTH_CA_CERT_PATH`/`AUTH_CA_KEY_PATH` apontam para
     `/run/app-secrets/agent-ca.{crt,key}`, diretório read-only que o host monta no container;
     `AUTH_DEVICE_VERIFICATION_URI` é o `/activate` do dashboard no apex;
-    `TRUSTED_PROXY_CIDRS` é a subnet da rede Docker `cnesdata`, onde ficam só o Caddy e as cores
-    da API (o IP do Caddy muda a cada recreate, por isso a subnet e não um /32). Nenhuma config
-    versionada fixa essa subnet: ela veio do `docker network inspect cnesdata` do host, e o
-    `caddy_ip` do inventário só precisa estar dentro dela. Rede recriada com outra subnet faz o
-    `agent_auth` ignorar `X-SSL-Client-Cert`, e todo agente recebe 401. Sem os dois PEM
+    `TRUSTED_PROXY_CIDRS` é o /32 do Caddy na rede Docker `cnesdata`. O IP é fixo
+    (`ipv4_address: 10.241.73.250` no compose do Caddy no host, fora do pool `10.241.73.0/25`, e
+    `caddy_ip` no inventário). Rede ou Caddy recriado com outro IP faz o `agent_auth` ignorar
+    `X-SSL-Client-Cert`, e todo agente recebe 401. Sem os dois PEM
     legíveis pelo uid 10001, o lifespan da API falha no boot: o host monta antes do promote.
   - O JSON compacto com chaves ordenadas (`json.dumps(sort_keys=True, separators=(",", ":"))`,
     sem newline final) reproduzia o config vivo da S57 (sha256 `fc4444a3…`) até as chaves de
