@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -100,7 +100,10 @@ def signed_serving_delivery(
     return partial(_envelope_signed, signed, clock)
 
 
-def _validated_document(dataset_name: str, document_name: str) -> _DocumentPath:
+def _validated_document(
+    dataset_name: str,
+    document_name: Annotated[str, Path(json_schema_extra={"pattern": _SAFE_SEGMENT.pattern})],
+) -> _DocumentPath:
     if dataset_name not in _KNOWN_DATASETS:
         raise HTTPException(status_code=404, detail="dataset_unknown")
     if not _SAFE_SEGMENT.fullmatch(document_name):

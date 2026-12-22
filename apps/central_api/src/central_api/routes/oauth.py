@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from central_api.openapi_responses import detail_errors, mixed_errors
 from central_api.ratelimit import limiter
 from cnes_domain.tenant import set_tenant_id
 from cnes_domain.types import TenantId
@@ -44,7 +45,11 @@ def get_activation_gate() -> ActivationGate:
     raise HTTPException(status_code=401, detail="auth_required")
 
 
-@router.post("/oauth/device_authorization", response_model=DeviceAuthorizationResponse)
+@router.post(
+    "/oauth/device_authorization",
+    response_model=DeviceAuthorizationResponse,
+    responses=detail_errors(400),
+)
 async def device_authorization(
     body: DeviceAuthorizationRequest,
     request: Request,
@@ -67,12 +72,12 @@ async def device_authorization(
     )
 
 
-@router.post("/oauth/token", response_model=TokenResponse)
+@router.post("/oauth/token", response_model=TokenResponse, responses=mixed_errors(400))
 async def token(
     request: Request,
-    grant_type: str = Form(...),
-    device_code: str = Form(...),
-    client_id: str = Form(...),
+    grant_type: str = Form(..., json_schema_extra={"minLength": 1}),
+    device_code: str = Form(..., json_schema_extra={"minLength": 1}),
+    client_id: str = Form(..., json_schema_extra={"minLength": 1}),
 ) -> TokenResponse:
     if grant_type != _DEVICE_CODE_GRANT:
         raise OAuthError("unsupported_grant_type")

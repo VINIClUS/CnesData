@@ -178,7 +178,14 @@ calada.
 - `checks.d/50-schemathesis-smoke.sh` e `nightly.d/45-schemathesis.sh`: toda operação do
   OpenAPI do `central_api` (app aws em processo, sob moto) responde sem 5xx e conforme o
   schema. O smoke usa 10 exemplos fixos; o nightly usa `API_FUZZ_MAX_EXAMPLES` e registra
-  `api_fuzz_seed`.
+  `api_fuzz_seed`. Também reprova status não documentado, request fora do schema aceita e
+  request válida recusada. Exceções, por operação, status e check (`LEGITIMATE`):
+  - `POST /oauth/token` 400, `positive_data_acceptance`: RFC 8628 recusa `device_code` ou grant
+    desconhecido, o que o schema não expressa.
+  - `POST /api/v1/activate/confirm` 400, `positive_data_acceptance`: `user_code` válido no schema
+    pode não existir.
+  - `GET /api/v1/billing/status` 200, `negative_data_rejection`: com billing desabilitado a rota
+    responde antes de validar a query.
 
 ## Fitness de arquitetura
 

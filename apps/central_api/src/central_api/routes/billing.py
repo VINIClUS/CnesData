@@ -13,6 +13,7 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
 from central_api.auth.aws_oidc import AuthorizedTenant, TenantAccessDenied
+from central_api.openapi_responses import STRING_OR_VALIDATION_422
 from central_api.routes.billing_checkout import (
     get_checkout_reservation_ttl,
     pending_checkout,
@@ -350,7 +351,12 @@ def _validate_transfer_target(cp: ControlPlanePort, tenant_id: TenantId, new_own
 _TRANSFER = "/accounts/{billing_account_id}/transfer"
 
 
-@router.post(_TRANSFER, response_model=BillingAccountOut, dependencies=_ENABLED)
+@router.post(
+    _TRANSFER,
+    response_model=BillingAccountOut,
+    dependencies=_ENABLED,
+    responses=STRING_OR_VALIDATION_422,
+)
 def transfer_billing_account(
     billing_account_id: Annotated[str, Path(min_length=1, max_length=128)],
     body: BillingAccountTransfer,

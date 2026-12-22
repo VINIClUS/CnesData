@@ -4,7 +4,7 @@ import logging
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from central_api.ratelimit import limiter
 from cnes_domain.public_leads import PublicLeadInput, PublicLeadUnavailable
@@ -28,7 +28,7 @@ class LeadCreate(BaseModel):
     source_path: str = Field(default="", max_length=200)
     source_cta: str = Field(default="", max_length=50)
     privacy_notice_version: str = Field(min_length=1, max_length=10)
-    newsletter_opt_in: bool = False
+    newsletter_opt_in: StrictBool = False
 
 
 class LeadReceived(BaseModel):
