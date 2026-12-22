@@ -170,7 +170,7 @@ calada.
   `QUALITY_SKIP_MUTATION=1`.
 - O ratchet de score usa tolerância de 1,0 ponto percentual
   (`ratchet_run scores ... --tolerance 1.0`). Uma queda maior que 1 ponto é regressão; uma
-  subida maior que 1 ponto é stale e pede `RATCHET_MODE=update`. Editar um módulo muda a
+  subida só avisa (`ratchet_score_up`). Editar um módulo muda a
   contagem de mutantes e mexe alguns centésimos no score, e isso não deve reprovar o PR.
 - O `update` de score só sobe um valor, grava chave nova e remove chave que sumiu. Uma queda,
   mesmo dentro da tolerância, só entra na baseline com `RATCHET_ACCEPT_REGRESSION=1`. Assim a
