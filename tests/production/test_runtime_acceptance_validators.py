@@ -135,8 +135,8 @@ _MUTANTS = {
     "ativacao_prefixo_removido": (
         1,
         APP,
-        'app.include_router(oauth.activation_router, prefix="/api/v1")',
-        "app.include_router(oauth.activation_router)",
+        'app.include_router(oauth.activation_router, prefix="/api/v1"',
+        "app.include_router(oauth.activation_router",
     ),
     "ativacao_router_raiz": (
         1,
