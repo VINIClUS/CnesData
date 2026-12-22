@@ -43,7 +43,7 @@ recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam 
 | Formal | TLA+/TLC, CrossHair, Lean | `nightly.d` | planejado (WS6, WS7, WS9) |
 | Runtime | simulação determinística, invariantes | suíte rápida + `nightly.d` | planejado (WS8, WS10) |
 | Runtime | simulação por seed de claims e outbox com falhas combinadas (`contracts/claim_simulation.py`) | suíte rápida + `nightly.d/73` | ativo |
-| Agente | skills `.claude/`, prompt de review | sem gate | planejado (WS12) |
+| Agente | skills `.claude/`, hook de formatação (`.claude/settings.json`), prompt de review (só PRs para `main`; workflow desabilitado no GitHub) | sem gate; o hook nunca bloqueia | ativo (review inativo) |
 
 ## Comandos
 
