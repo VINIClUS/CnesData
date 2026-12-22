@@ -34,15 +34,16 @@ recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam 
 | Estática | tamanho de arquivo e de função, regras ast-grep do repo | ratchets `limits` e `ast-grep` (`checks.d/30`, `32`), required `lint-test-coverage` | ativo |
 | Estática | código morto: vulture (Python), knip (web), deadcode (Go) | ratchet `dead-code-py` (`checks.d/40`, required `lint-test-coverage`); `dead-code-web` e `dead-code-go` (`nightly.d/40` e `41`) | ativo |
 | Arquitetura | fitness function: ciclos entre componentes | ratchet `fitness-cycles` (`checks.d/33`, só Python) | ativo |
-| Forma | `NewType` de domínio + codemod LibCST | pyright + drift de contratos | planejado (WS4) |
+| Forma | `NewType` de domínio + codemod LibCST | pyright + drift de contratos | ativo |
 | Testes | pytest + cobertura (100% branch packages, 90% apps) | required | ativo |
 | Testes | contratos JSON Schema/OpenAPI | drift em `ci_python_gate.sh` | ativo |
 | Testes | stateful, diferencial, golden Go→Python, `inline-snapshot`; contrato e diferencial do gate de ambiente; contrato do livro de cota | `checks.d/45-behavior.sh` (perfil `ci`), `nightly.d/20` (perfil `nightly`), `nightly.d/71` (gate), `nightly.d/72` (cota); snapshots na fase `apps` | ativo |
 | Testes | mutmut, schemathesis | ratchet de score `mutmut` (job `mutation` do `Quality nightly`); schemathesis em `checks.d/50` (amostra) e `nightly.d/45` | ativo |
 | Testes | ordem aleatória (`pytest-randomly`) | `nightly.d` | ativo |
-| Formal | TLA+/TLC, CrossHair | `nightly.d` | planejado (WS6, WS7) |
+| Formal | TLA+/TLC: claims e leases, bind de dispatch, outbox (`formal/control_plane/`) | `nightly.d/60`; conformidade das transições na suíte rápida | ativo |
+| Formal | CrossHair | `nightly.d/70` | ativo |
 | Formal | modelo Lean 4 da reconstrução CDC, com provas e vetores | `nightly.d/65`; vetores na suíte rápida | ativo |
-| Runtime | simulação determinística, invariantes | suíte rápida + `nightly.d` | planejado (WS8, WS10) |
+| Runtime | pós-condição de PII em todo documento de serving (`pii_field_in_serving`) | na própria escrita do serving | ativo |
 | Runtime | simulação por seed de claims e outbox com falhas combinadas (`contracts/claim_simulation.py`) | suíte rápida + `nightly.d/73` | ativo |
 | Agente | skills `.claude/`, hook de formatação (`.claude/settings.json`), prompt de review (só PRs para `main`; workflow desabilitado no GitHub) | sem gate; o hook nunca bloqueia | ativo (review inativo) |
 
@@ -266,8 +267,7 @@ O reformat único do repositório foi feito. `ruff format --check .` bloqueia no
   `_HarnessState` de `packages/cnes_infra/tests/contracts/clock.py`, o control plane in-memory
   do harness de contratos; renomeá-lo exige ajustar a máquina.
 - `tests/differential/`: `reconstruct_from_deltas` contra uma referência em dict, e o golden
-  Go→Python de `tests/fixtures/delta_roundtrip/`. O cenário `delete` fica em
-  `xfail(strict=True)` até o conserto de #751.
+  Go→Python de `tests/fixtures/delta_roundtrip/`.
 - Golden desatualizado falha e diz como atualizar:
   - delta: `go test ./internal/worker -update-delta-golden`;
   - serving: `uv run pytest <arquivo> --inline-snapshot=fix`;
