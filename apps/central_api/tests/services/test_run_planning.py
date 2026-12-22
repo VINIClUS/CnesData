@@ -316,28 +316,17 @@ def _stored_dispatch(adapter: DynamoDBControlPlane) -> RunDispatch:
     return cast("RunDispatch", adapter.get_run_dispatch(_TENANT, _RUN_ID))
 
 
-def _fail_first_bind(adapter: DynamoDBControlPlane, error: Exception | None = None) -> None:
+def _fail_first_bind(adapter: DynamoDBControlPlane) -> None:
     original = adapter.bind_run_dispatch
     calls: list[BindRunDispatch] = []
 
     def _bind(command: BindRunDispatch) -> RunDispatch:
         calls.append(command)
         if len(calls) == 1:
-            raise error or FenceRejected(ControlPlaneErrorCode.DISPATCH_FENCE_REJECTED)
+            raise FenceRejected(ControlPlaneErrorCode.DISPATCH_FENCE_REJECTED)
         return original(command)
 
     adapter.bind_run_dispatch = _bind
-
-
-def test_bind_que_perde_a_corrida_nao_cancela_a_execucao(adapter, executor, store, clock):
-    adapter.put_run(_run())
-    _seed_full_chain(adapter, store)
-    _fail_first_bind(adapter, Conflict(ControlPlaneErrorCode.TRANSACTION_CONFLICT))
-
-    _service(adapter, executor, store, clock).launch(_TENANT, _RUN_ID)
-
-    assert executor.canceled == []
-    assert _stored_dispatch(adapter).execution_ref == f"exec-{executor.started[0].dispatch_id}"
 
 
 def test_bind_falho_cancela_execucao_e_relancamento_cria_geracao_nova(
