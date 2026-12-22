@@ -24,6 +24,7 @@ type EnvelopeOutbox interface {
 	Delete(...[]byte) error
 	RawTerminal([]byte) (bool, error)
 	MarkRawTerminal([]byte) error
+	UpdateRawStage([]byte, func(uint8) uint8) error
 }
 
 type rawCycle struct {

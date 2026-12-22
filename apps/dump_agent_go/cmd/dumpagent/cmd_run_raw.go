@@ -5,12 +5,14 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/cnesdata/dumpagent/internal/breaker"
 	"github.com/cnesdata/dumpagent/internal/delta"
 	"github.com/cnesdata/dumpagent/internal/extractor"
 	"github.com/cnesdata/dumpagent/internal/manifest"
@@ -24,6 +26,7 @@ import (
 
 type rawRun struct {
 	client  *rawclient.Client
+	leases  *rawclient.Client
 	outbox  *queue.Outbox
 	exe     *worker.JobExecutor
 	drainer *worker.RawDrainer
@@ -130,8 +133,8 @@ func prepareRawRun(
 	if tenant == "" {
 		return rawRun{}, nil, fmt.Errorf("env_required var=TENANT_ID")
 	}
-	client := rawclient.New(envOr("CENTRAL_API_URL", "http://localhost:8000"),
-		httpClientFor(boot.mtls))
+	apiURL := envOr("CENTRAL_API_URL", "http://localhost:8000")
+	client := rawclient.New(apiURL, guardedClient(httpClientFor(boot.mtls)))
 	outbox, err := queue.Open(filepath.Join(boot.appData, "queue", "outbox.db"))
 	if err != nil {
 		return rawRun{}, nil, err
@@ -148,15 +151,29 @@ func prepareRawRun(
 		RawPayload: worker.NewRawPayloadExtractor(worker.RawSourcesConfig{
 			SIHD: db.sihd, BPA: db.bpa, SIADir: db.sia,
 		}),
-		RawExtract: rawCnesExtractor(db.cnes),
+		RawExtract:  rawCnesExtractor(db.cnes),
+		AuditLogger: newAuditLogger(boot.appData, boot.machineID, tenant),
 	}
 	drainer := worker.NewRawDrainer(client, store)
 	drainer.SpoolDirectory = spoolDir
 	drainer.Uploader = upload.NewHTTP(client.HTTPClient())
-	return rawRun{client, outbox, exe, drainer, tenant}, func() {
+	drainer.AuditLogger = exe.AuditLogger
+	leases := rawclient.New(apiURL, httpClientFor(boot.mtls))
+	return rawRun{client, leases, outbox, exe, drainer, tenant}, func() {
 		_ = store.Close()
 		_ = outbox.Close()
 	}, nil
+}
+
+// Um único breaker para claim, upload e manifesto; o heartbeat usa o cliente sem ele.
+func guardedClient(base *http.Client) *http.Client {
+	if base == nil {
+		base = http.DefaultClient
+	}
+	guarded := *base
+	guarded.Transport = breaker.Transport(
+		breaker.New(apiBreakerThreshold, apiBreakerReset, "central_api"), base.Transport)
+	return &guarded
 }
 
 func rawCnesExtractor(db *sql.DB) func(context.Context, worker.Job) ([]delta.Row, error) {
@@ -183,6 +200,9 @@ const (
 	rawLeaseFloor   = 5 * time.Second
 	rawLeaseCeiling = 60 * time.Second
 	rawSettlePause  = 5 * time.Second
+
+	apiBreakerThreshold = 5
+	apiBreakerReset     = time.Minute
 )
 
 func (r rawRun) loop(ctx context.Context) int {
@@ -207,7 +227,7 @@ func (r rawRun) drain(ctx context.Context) error {
 }
 
 func (r rawRun) claimBatch(ctx context.Context) []worker.LeasedJob {
-	lease := worker.RawLease{Renewer: r.client, Floor: rawLeaseFloor, Ceiling: rawLeaseCeiling}
+	lease := worker.RawLease{Renewer: r.leases, Floor: rawLeaseFloor, Ceiling: rawLeaseCeiling}
 	var jobs []worker.LeasedJob
 	for len(jobs) < 10 {
 		claim, err := r.client.Next(ctx)

@@ -16,6 +16,7 @@ import (
 const bucketName = "outbox"
 const rawIndexBucket = "raw_job_fence"
 const rawTerminalBucket = "raw_terminal"
+const rawStageBucket = "raw_audit_stage"
 
 // Outbox wraps *bbolt.DB with FIFO semantics over a single bucket.
 // Keys are 12 bytes: BigEndian(unix_ns)[8] || durable_seq[4]. Values are
@@ -45,7 +46,8 @@ func Open(path string) (*Outbox, error) {
 		return nil, fmt.Errorf("outbox: open: %w", err)
 	}
 	if err := db.Update(func(tx *bbolt.Tx) error {
-		for _, name := range []string{bucketName, rawIndexBucket, rawTerminalBucket} {
+		names := []string{bucketName, rawIndexBucket, rawTerminalBucket, rawStageBucket}
+		for _, name := range names {
 			if _, err := tx.CreateBucketIfNotExists([]byte(name)); err != nil {
 				return err
 			}
@@ -203,6 +205,21 @@ func (o *Outbox) MarkRawTerminal(key []byte) error {
 	})
 }
 
+// UpdateRawStage lê e grava, na mesma transação, o estágio de auditoria do envelope.
+func (o *Outbox) UpdateRawStage(key []byte, update func(uint8) uint8) error {
+	return o.db.Update(func(tx *bbolt.Tx) error {
+		bucket := tx.Bucket([]byte(rawStageBucket))
+		var current uint8
+		if value := bucket.Get(key); len(value) == 1 {
+			current = value[0]
+		}
+		if next := update(current); next != current {
+			return bucket.Put(key, []byte{next})
+		}
+		return nil
+	})
+}
+
 func deleteEnvelope(tx *bbolt.Tx, key []byte) error {
 	b := tx.Bucket([]byte(bucketName))
 	var env Envelope
@@ -211,8 +228,10 @@ func deleteEnvelope(tx *bbolt.Tx, key []byte) error {
 			return err
 		}
 	}
-	if err := tx.Bucket([]byte(rawTerminalBucket)).Delete(key); err != nil {
-		return err
+	for _, name := range []string{rawTerminalBucket, rawStageBucket} {
+		if err := tx.Bucket([]byte(name)).Delete(key); err != nil {
+			return err
+		}
 	}
 	return b.Delete(key)
 }

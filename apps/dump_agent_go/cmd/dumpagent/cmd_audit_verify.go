@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 
@@ -21,8 +22,21 @@ func defaultAuditKeyLoader() ([]byte, error) {
 	if err != nil {
 		return nil, errAuditKeyMissing
 	}
-	store := secrets.NewStore(filepath.Join(app, "secrets"))
-	return audit.LoadOrCreate(store)
+	return audit.Load(auditKeyStore(app))
+}
+
+func auditKeyStore(appData string) *secrets.Store {
+	return secrets.NewStore(filepath.Join(appData, "secrets"))
+}
+
+// Sem chave a entrega segue sem trilha, como no protocolo legado.
+func newAuditLogger(appData, machineID, tenant string) *audit.Logger {
+	key, err := audit.LoadOrCreate(auditKeyStore(appData))
+	if err != nil {
+		slog.Error("audit_hmac_init_failed", "err", err.Error())
+		return nil
+	}
+	return audit.New(filepath.Join(appData, "audit"), machineID, tenant, key)
 }
 
 func cmdAudit(args []string) int {

@@ -26,7 +26,7 @@ const (
 )
 
 // CircuitBreaker tracks consecutive failures and blocks calls when OPEN.
-// Single instance shared across drain + RegisterJob keeps fate together.
+// Single instance shared across claim, upload and manifest keeps fate together.
 type CircuitBreaker struct {
 	mu          sync.Mutex
 	consecutive int
@@ -100,6 +100,9 @@ func (b *CircuitBreaker) gateBefore() bool {
 func (b *CircuitBreaker) gateAfter(err error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if errors.Is(err, errUncounted) {
+		return
+	}
 	if err == nil {
 		if b.state == stateHalfOpen {
 			slog.Info("breaker_closed",

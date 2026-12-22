@@ -26,7 +26,7 @@ Parquet e confirma o manifesto pelo outbox; panic recovery sandboxed.
   fingerprint/compute/store/writer)
 - `internal/auth/` — mTLS cert lifecycle: CA pin, rotation (`rotate.go`)
 - `internal/queue/` — bbolt outbox de manifests raw
-- `internal/breaker/` — circuit breaker CLOSED/OPEN/HALF_OPEN (não ligado no caminho raw)
+- `internal/breaker/` — circuit breaker de claim, upload e manifesto raw (heartbeat fora)
 - `internal/writer/` — Parquet+gzip streaming via io.Pipe
 - `internal/upload/` — HTTP PUT streaming
 - `internal/rawclient/` — claim, heartbeat e manifests `/api/v1/edge/*`
@@ -126,8 +126,11 @@ check / self-update no agente ainda não existe (roadmap `Next`).
   relógio atrasado); 409 de lease (`job_fence_rejected`/`job_owner_lost`/
   `job_lease_expired`/`job_not_leased`) ou 404 cancela o contexto do job.
   Ver `docs/runbooks/raw-edge-jobs.md`.
-- **Audit trail HMAC-JSONL:** `%PROGRAMDATA%\dumpagent\audit\events-*.jsonl`,
-  lifecycle extracted→uploaded→committed/aborted. Verificar com
-  `dumpagent audit verify <path>`.
-  O caminho raw ainda não emite eventos (o writer `audit.Logger` só era ligado
-  no protocolo legado); `audit verify` continua lendo arquivos existentes.
+- **Audit trail HMAC-JSONL:** `%PROGRAMDATA%\CnesAgent\audit\events-*.jsonl`,
+  lifecycle extracted→uploaded→committed/aborted, uma vez por envelope do outbox
+  (bucket `raw_audit_stage`). Falha de escrita só loga e não retém a entrega.
+  Verificar com `dumpagent audit verify <path>` em shell elevado (ACL SYSTEM/
+  Administrators) e com o mesmo `AGENT_APPDATA_DIR` do service; `verify` não cria chave.
+- **Circuit breaker:** 5 falhas seguidas (rede, 5xx, 429) abrem por ~1 min; 4xx e
+  cancelamento não contam. Aberto, o envelope fica no outbox e o drain não conta como
+  falha do `SettleRaw`.
