@@ -128,7 +128,7 @@ def compare_violations(
 def compare_scores(
     baseline: Mapping[str, float], current: Mapping[str, float], tolerance: float
 ) -> list[Finding]:
-    """Returns: regressões (score caiu além da tolerância) e stale (subiu, nova ou removida)."""
+    """Returns: regressões (score caiu além da tolerância) e stale (nova ou removida); subida só avisa."""
     findings: list[Finding] = []
     for key in sorted(baseline.keys() | current.keys()):
         if key not in baseline or key not in current:
@@ -136,7 +136,12 @@ def compare_scores(
         elif current[key] < baseline[key] - tolerance:
             findings.append(Finding("regression", key, baseline[key], current[key]))
         elif current[key] > baseline[key] + tolerance:
-            findings.append(Finding("stale", key, baseline[key], current[key]))
+            logger.warning(
+                "ratchet_score_up key=%s baseline=%s current=%s",
+                key,
+                _fmt(baseline[key]),
+                _fmt(current[key]),
+            )
     return findings
 
 

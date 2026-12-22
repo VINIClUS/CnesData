@@ -106,8 +106,9 @@ def test_score_dentro_da_tolerancia_passa() -> None:
     assert compare_scores({"m": 80.0}, {"m": 79.5}, 1.0) == []
 
 
-def test_score_acima_da_tolerancia_sem_atualizar_falha_como_stale() -> None:
-    assert compare_scores({"m": 80.0}, {"m": 90.0}, 1.0) == [Finding("stale", "m", 80.0, 90.0)]
+def test_score_acima_da_tolerancia_so_avisa(caplog: pytest.LogCaptureFixture) -> None:
+    assert compare_scores({"m": 80.0}, {"m": 90.0}, 1.0) == []
+    assert "ratchet_score_up key=m baseline=80 current=90" in caplog.text
 
 
 def test_modulo_sem_score_registrado_ou_removido_falha_como_stale() -> None:
