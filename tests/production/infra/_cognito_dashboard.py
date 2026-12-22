@@ -11,7 +11,8 @@ OIDC_SETTINGS = REPO_ROOT / "apps/web_dashboard/src/auth/oidcSettings.ts"
 DASHBOARD_ENV = REPO_ROOT / "apps/web_dashboard/src/lib/env.ts"
 DOCKERFILE = REPO_ROOT / "apps/web_dashboard/Dockerfile"
 DASHBOARD_ENDPOINTS = {
-    "authorization_endpoint": "authorize_url", "token_endpoint": "token_url",
+    "authorization_endpoint": "authorize_url",
+    "token_endpoint": "token_url",
     "end_session_endpoint": "logout_url",
 }
 
@@ -56,8 +57,10 @@ def _assert_dashboard_env(outputs: Mapping[str, str], client: Mapping[str, Any])
     deployed = _deployed_env()
     redirect = urlsplit(deployed["VITE_OIDC_REDIRECT_URI"])
     public_env = {
-        "VITE_OIDC_AUTHORITY": outputs["issuer"], "VITE_OIDC_CLIENT_ID": outputs["client_id"],
-        "VITE_OIDC_REDIRECT_URI": client["callback_urls"][0], "VITE_OIDC_DOMAIN": outputs["domain"],
+        "VITE_OIDC_AUTHORITY": outputs["issuer"],
+        "VITE_OIDC_CLIENT_ID": outputs["client_id"],
+        "VITE_OIDC_REDIRECT_URI": client["callback_urls"][0],
+        "VITE_OIDC_DOMAIN": outputs["domain"],
     }
 
     assert set(public_env) == keys

@@ -202,7 +202,7 @@ output "api_runtime_config" {
       OIDC_AUDIENCE                = module.cognito.audience
       OIDC_DOMAIN                  = module.cognito.domain
       OIDC_ISSUER                  = module.cognito.issuer
-      TRUSTED_PROXY_CIDRS          = "10.241.73.0/24"
+      TRUSTED_PROXY_CIDRS          = "10.241.73.250/32"
     },
   )
 }

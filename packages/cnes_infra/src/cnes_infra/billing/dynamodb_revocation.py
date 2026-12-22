@@ -28,6 +28,7 @@ from cnes_domain.billing.revocation import (
 from cnes_domain.control_plane.entities import OutboxEvent, Run, RunDispatch
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.control_plane.transitions import transition_run
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import (
     UNAVAILABLE_CODE,
     canonical_json,
@@ -37,10 +38,7 @@ from cnes_infra.billing.dynamodb_items import (
     put_new,
     transact,
 )
-from cnes_infra.billing.dynamodb_quota_items import (
-    RUN_LOOKUP_ENTITY,
-    encode_run_billing_state,
-)
+from cnes_infra.billing.dynamodb_quota_actions import run_of_lookup
 from cnes_infra.billing.dynamodb_revocation_publication import PublicationDenial
 from cnes_infra.billing.dynamodb_revocation_units import (
     RunCancellation,
@@ -50,7 +48,6 @@ from cnes_infra.billing.dynamodb_revocation_units import (
 from cnes_infra.billing.keys import (
     billing_partition,
     revocation_progress_key,
-    run_lookup_key,
     run_lookup_partition,
 )
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
@@ -90,21 +87,6 @@ def _partition_query(table: str, partition: str, prefix: str) -> dict[str, Any]:
         "ExpressionAttributeValues": {":partition": _text(partition), ":prefix": _text(prefix)},
         "ConsistentRead": True,
     }
-
-
-def _decode_lookup(item: Item, billing_account_id: str) -> tuple[str, str]:
-    try:
-        data = json.loads(item["payload"]["S"])
-        tenant_id, run_id = data["tenant_id"], data["run_id"]
-        identity = (
-            item["entity"]["S"], data["billing_account_id"], item["pk"]["S"], item["sk"]["S"]
-        )
-        key = run_lookup_key(billing_account_id, tenant_id, run_id)
-        if identity == (RUN_LOOKUP_ENTITY, billing_account_id, *key):
-            return tenant_id, run_id
-    except _DECODE_ERRORS as error:
-        raise corrupt_item(RUN_LOOKUP_ENTITY) from error
-    raise corrupt_item(RUN_LOOKUP_ENTITY)
 
 
 def _progress_item(progress: RevocationProgress) -> Item:
@@ -164,25 +146,28 @@ class DynamoRevocationStore:
         self._cancellation = RunCancellation(client, table_name, self._plane, clock)
         self._denial = PublicationDenial(client, table_name, clock)
 
-    def get_run(self, tenant_id: str, run_id: str) -> Run | None:
+    def get_run(self, tenant_id: TenantId, run_id: str) -> Run | None:
         """Lê o Run canônico."""
         return self._plane.get_run(tenant_id, run_id)
 
-    def get_run_billing_state(self, tenant_id: str, run_id: str) -> RunBillingState | None:
+    def get_run_billing_state(self, tenant_id: TenantId, run_id: str) -> RunBillingState | None:
         """Lê o companion de billing do Run."""
         return self._plane.get_run_billing_state(tenant_id, run_id)
 
-    def get_active_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_active_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         """Lê o dispatch ativo do Run."""
         return self._plane.get_active_run_dispatch(tenant_id, run_id)
 
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         """Lê com consistência forte o dispatch canônico, em qualquer estado ou lease."""
         item = get_item(self._client, self._table, dispatch_key(tenant_id, run_id), True)
         return None if item is None else decode_model(item, RunDispatch)
 
     def list_revocable_runs(
-        self, billing_account_id: str, limit: int, cursor: str | None,
+        self,
+        billing_account_id: str,
+        limit: int,
+        cursor: str | None,
     ) -> RevocableRunPage:
         """Lista, com leitura forte, os Runs revogáveis, em publicação ou cancelados com fence.
 
@@ -203,7 +188,7 @@ class DynamoRevocationStore:
         return RevocableRunPage(tuple(state for state in states if state), next_cursor)
 
     def _revocable(self, billing_account_id: str, lookup: Item) -> RunBillingState | None:
-        tenant_id, run_id = _decode_lookup(lookup, billing_account_id)
+        tenant_id, run_id = run_of_lookup(lookup, billing_account_id)
         state = self.get_run_billing_state(tenant_id, run_id)
         run = self.get_run(tenant_id, run_id)
         if state is None or run is None:
@@ -214,7 +199,9 @@ class DynamoRevocationStore:
         return state if run.state in listed or fenced_cancel else None
 
     def request_run_revocation(
-        self, command: RevokeRunCommand, event: OutboxEvent,
+        self,
+        command: RevokeRunCommand,
+        event: OutboxEvent,
     ) -> RunBillingState:
         """Cerca o Run: cancel_requested, fence+1 e evento em uma transação.
 
@@ -240,9 +227,7 @@ class DynamoRevocationStore:
         )
         actions = (
             self._run_fence_action(context),
-            put_action(
-                self._table, encode_run_billing_state(updated), payload(context.companion_item)
-            ),
+            context.companion.replace(self._table, updated),
             put_new(self._table, outbox_item(event)),
         )
         if not transact(self._client, actions):
@@ -256,7 +241,9 @@ class DynamoRevocationStore:
         return put_action(self._table, run_item(requested), payload(context.run_item))
 
     def fail_denied_publication(
-        self, command: FailDeniedPublicationCommand, event: OutboxEvent,
+        self,
+        command: FailDeniedPublicationCommand,
+        event: OutboxEvent,
     ) -> bool:
         """Move o Run PUBLISHING para FAILED e libera a reserva em uma transação.
 
@@ -287,7 +274,9 @@ class DynamoRevocationStore:
         return _decode_progress(items[0]) if items else None
 
     def save_revocation_progress(
-        self, expected: RevocationProgress | None, replacement: RevocationProgress,
+        self,
+        expected: RevocationProgress | None,
+        replacement: RevocationProgress,
     ) -> bool:
         """Grava o progresso por compare-and-set sobre o payload esperado.
 

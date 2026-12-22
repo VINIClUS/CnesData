@@ -44,6 +44,7 @@ from data_processor.orchestration.coordinator import noop_execution_started
 if TYPE_CHECKING:
     from data_processor.aws_composition import AwsModeRuntime
 
+
 def _profile_is_aws() -> bool:
     return os.environ.get("PROFILE", "").strip().lower() == "aws"
 
@@ -120,7 +121,10 @@ def _run_validated_aws(
             runtime = _build_aws_runtime(settings, session, policy)
             if not isinstance(runtime, AwsAuditRuntime):
                 enforce_mode_canary(
-                    runtime.mode_canary, invocation.mode, _utc_now, threading.Event().wait,
+                    runtime.mode_canary,
+                    invocation.mode,
+                    _utc_now,
+                    threading.Event().wait,
                 )
             return run_aws_entrypoint(invocation, runtime)
         except Exception as error:

@@ -36,7 +36,10 @@ _CONDITION: Final = (
     "AND (attribute_not_exists(#ids) OR NOT contains(#ids, :id))"
 )
 _NAMES: Final = {
-    "#entity": "entity", "#expires": "expires_at", "#count": _ATTEMPTS, "#ids": _DISPATCH_IDS,
+    "#entity": "entity",
+    "#expires": "expires_at",
+    "#count": _ATTEMPTS,
+    "#ids": _DISPATCH_IDS,
 }
 _EMPTY_MONTH: Final[Item] = {_ATTEMPTS: {"N": "0"}, _DISPATCH_IDS: {"SS": []}}
 
@@ -97,11 +100,15 @@ class DynamoDBExecutionQuota(DynamoDBHost):
         raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
 
     def _attempt_write(
-        self, key: dict[str, dict[str, str]], command: ConsumeExecutionAttempt,
+        self,
+        key: dict[str, dict[str, str]],
+        command: ConsumeExecutionAttempt,
     ) -> AttemptOutcome | None:
         try:
             response = self._client.update_item(
-                TableName=self._table_name, Key=key, **_attempt_update(command),
+                TableName=self._table_name,
+                Key=key,
+                **_attempt_update(command),
             )
         except ClientError as error:
             code = error.response.get("Error", {}).get("Code")

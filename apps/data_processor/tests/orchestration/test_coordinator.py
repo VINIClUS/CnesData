@@ -1,4 +1,5 @@
 """TDD do PipelineCoordinator: protocolo reserve->start->bind + fan-in CND-041."""
+
 from __future__ import annotations
 
 import hashlib
@@ -44,6 +45,7 @@ from cnes_domain.ports.processing import (
     ExecutionStatus,
     StartRunExecution,
 )
+from cnes_domain.types import TenantId
 from data_processor.orchestration.coordinator import (
     CoordinatorDependencies,
     CoordinatorResult,
@@ -69,7 +71,7 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.commands import BindRunDispatch
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _RUN_ID = "run-a"
 _COMPETENCIA = "2026-01"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
@@ -172,12 +174,15 @@ def _dependencies_cnes() -> tuple[RunDependency, ...]:
     )
 
 
-def _run(
-    *, state: RunState = RunState.PROCESSING, missing_sources: tuple[str, ...] = ()
-) -> Run:
+def _run(*, state: RunState = RunState.PROCESSING, missing_sources: tuple[str, ...] = ()) -> Run:
     return Run(
-        tenant_id=_TENANT, run_id=_RUN_ID, competencia=_COMPETENCIA, dataset_name="cnes",
-        state=state, dependencies=_dependencies_cnes(), missing_sources=missing_sources,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        competencia=_COMPETENCIA,
+        dataset_name="cnes",
+        state=state,
+        dependencies=_dependencies_cnes(),
+        missing_sources=missing_sources,
         created_at=_NOW,
     )
 
@@ -186,7 +191,9 @@ def _raw_ref(source_type: str, suffix: str) -> RawManifestRef:
     return RawManifestRef(
         manifest_id=f"raw-{suffix}",
         manifest_key=f"raw/{_TENANT}/{source_type}/{_COMPETENCIA}/{suffix}/manifest.json",
-        source_type=source_type, file_subtype="CNES_VINCULO", partition=_COMPETENCIA,
+        source_type=source_type,
+        file_subtype="CNES_VINCULO",
+        partition=_COMPETENCIA,
     )
 
 
@@ -199,15 +206,23 @@ def _local_only_manifests() -> tuple[RawManifestRef, ...]:
 
 
 def _seed(
-    adapter: DynamoDBControlPlane, *, manifests: tuple[RawManifestRef, ...],
-    missing_sources: tuple[str, ...] = (), deployment_limit: int = 2,
+    adapter: DynamoDBControlPlane,
+    *,
+    manifests: tuple[RawManifestRef, ...],
+    missing_sources: tuple[str, ...] = (),
+    deployment_limit: int = 2,
 ) -> Run:
     run = _run(missing_sources=missing_sources)
     adapter.put_run(run)
     plan = plan_run(PlanRequest(run=run, manifests=manifests, deployment_limit=deployment_limit))
-    adapter.put_run_units(PutRunUnits(
-        tenant_id=_TENANT, run_id=_RUN_ID, expected_run_state=RunState.PROCESSING, units=plan.units,
-    ))
+    adapter.put_run_units(
+        PutRunUnits(
+            tenant_id=_TENANT,
+            run_id=_RUN_ID,
+            expected_run_state=RunState.PROCESSING,
+            units=plan.units,
+        )
+    )
     return run
 
 
@@ -216,7 +231,10 @@ def _reconstruct_plan(
 ) -> RunPlan:
     units = adapter.list_run_units(_TENANT, _RUN_ID)
     return RunPlan(
-        run=run, units=units, missing_required=(), missing_optional=run.missing_sources,
+        run=run,
+        units=units,
+        missing_required=(),
+        missing_optional=run.missing_sources,
         deployment_limit=deployment_limit,
     )
 
@@ -244,11 +262,20 @@ def _manifest_for_unit(unit: RunUnit, store: _FakeObjectStore, suffix: str) -> O
     key = _object_key(layer, unit, suffix)
     store.put(key, BytesIO(body), digest)
     return OutputManifest(
-        manifest_version=1, manifest_id=f"manifest-{unit.unit_id}-{suffix}",
-        tenant_id=unit.tenant_id, layer=layer,
+        manifest_version=1,
+        manifest_id=f"manifest-{unit.unit_id}-{suffix}",
+        tenant_id=unit.tenant_id,
+        layer=layer,
         source_type=SourceType(unit.source_type) if layer == "normalized" else None,
-        competencia=_COMPETENCIA, run_id=unit.run_id, unit_id=unit.unit_id, attempt=unit.attempt,
-        schema_version="v1", object_key=key, object_sha256=digest, row_count=1, created_at=_NOW,
+        competencia=_COMPETENCIA,
+        run_id=unit.run_id,
+        unit_id=unit.unit_id,
+        attempt=unit.attempt,
+        schema_version="v1",
+        object_key=key,
+        object_sha256=digest,
+        row_count=1,
+        created_at=_NOW,
     )
 
 
@@ -261,36 +288,59 @@ def _fails_always(unit: RunUnit, store: object) -> tuple[OutputManifest, ...]:
 
 
 def _dependencies(
-    adapter: DynamoDBControlPlane, executor: _FakeExecutor, store: _FakeObjectStore,
+    adapter: DynamoDBControlPlane,
+    executor: _FakeExecutor,
+    store: _FakeObjectStore,
     clock: _MutableClock,
 ) -> CoordinatorDependencies:
     return CoordinatorDependencies(
-        control_plane=adapter, executor=executor,
-        publisher=DatasetPublisher(store=store, control_plane=adapter), clock=clock.now,
+        control_plane=adapter,
+        executor=executor,
+        publisher=DatasetPublisher(store=store, control_plane=adapter),
+        clock=clock.now,
     )
 
 
 def _execution(
-    *, policy=allow_execution, started=noop_execution_started, limit: int = 2,
+    *,
+    policy=allow_execution,
+    started=noop_execution_started,
+    limit: int = 2,
     lease_seconds: int = 300,
 ) -> ExecutionPolicyConfig:
     return ExecutionPolicyConfig(limit, lease_seconds, ExecutionCallbacks(policy, started))
 
 
-def _complete_dispatch(
-    adapter: DynamoDBControlPlane, executor: _FakeExecutor, store: _FakeObjectStore,
-    clock: _MutableClock, *, processor=_processor, max_attempts: int = 3,
+def _complete_dispatch(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _FakeExecutor,
+    store: _FakeObjectStore,
+    clock: _MutableClock,
+    *,
+    processor=_processor,
+    max_attempts: int = 3,
 ) -> None:
     dispatch = cast("RunDispatch", adapter.get_active_run_dispatch(_TENANT, _RUN_ID))
     policy = UnitWorkerPolicy(max_attempts=max_attempts)
     for unit_id in dispatch.unit_ids:
         claim = ClaimRunUnit(
-            tenant_id=_TENANT, run_id=_RUN_ID, unit_id=unit_id, dispatch_id=dispatch.dispatch_id,
-            owner="worker-a", now=clock.now(), lease_seconds=300,
+            tenant_id=_TENANT,
+            run_id=_RUN_ID,
+            unit_id=unit_id,
+            dispatch_id=dispatch.dispatch_id,
+            owner="worker-a",
+            now=clock.now(),
+            lease_seconds=300,
         )
-        worker = UnitWorker(UnitWorkerDependencies(
-            control_plane=adapter, store=store, processor=processor, clock=clock.now,
-        ), policy)
+        worker = UnitWorker(
+            UnitWorkerDependencies(
+                control_plane=adapter,
+                store=store,
+                processor=processor,
+                clock=clock.now,
+            ),
+            policy,
+        )
         worker.execute(claim)
     executor.set_status(cast("str", dispatch.execution_ref), ExecutionStatus.SUCCEEDED)
 
@@ -329,12 +379,22 @@ def test_reconciliacao_nao_comeca_antes_das_duas_normalizacoes(adapter, executor
     dispatch = adapter.get_active_run_dispatch(_TENANT, _RUN_ID)
     only_unit = dispatch.unit_ids[0]
     claim = ClaimRunUnit(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id=only_unit, dispatch_id=dispatch.dispatch_id,
-        owner="worker-a", now=clock.now(), lease_seconds=300,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id=only_unit,
+        dispatch_id=dispatch.dispatch_id,
+        owner="worker-a",
+        now=clock.now(),
+        lease_seconds=300,
     )
-    worker = UnitWorker(UnitWorkerDependencies(
-        control_plane=adapter, store=store, processor=_processor, clock=clock.now,
-    ))
+    worker = UnitWorker(
+        UnitWorkerDependencies(
+            control_plane=adapter,
+            store=store,
+            processor=_processor,
+            clock=clock.now,
+        )
+    )
     worker.execute(claim)
     executor.set_status(dispatch.execution_ref, ExecutionStatus.SUCCEEDED)
 
@@ -393,9 +453,7 @@ def _fail_first_bind(adapter: DynamoDBControlPlane) -> None:
     adapter.bind_run_dispatch = _bind
 
 
-def test_bind_falho_cancela_execucao_e_retomada_cria_geracao_nova(
-    adapter, executor, store, clock
-):
+def test_bind_falho_cancela_execucao_e_retomada_cria_geracao_nova(adapter, executor, store, clock):
     _seed(adapter, manifests=_full_manifests())
     _fail_first_bind(adapter)
     coordinator = PipelineCoordinator(_dependencies(adapter, executor, store, clock), _execution())
@@ -406,9 +464,13 @@ def test_bind_falho_cancela_execucao_e_retomada_cria_geracao_nova(
     failed = _stored_dispatch(adapter)
     assert failed.state is DispatchState.TERMINAL
     assert failed.terminal_outcome is DispatchOutcome.CANCELED
-    assert executor.canceled == [CancelRunExecution(
-        tenant_id=_TENANT, run_id=_RUN_ID, execution_ref=f"exec-{failed.dispatch_id}",
-    )]
+    assert executor.canceled == [
+        CancelRunExecution(
+            tenant_id=_TENANT,
+            run_id=_RUN_ID,
+            execution_ref=f"exec-{failed.dispatch_id}",
+        )
+    ]
 
     coordinator.resume(_TENANT, _RUN_ID)
 
@@ -426,7 +488,8 @@ def test_callback_started_falho_cancela_execucao_vinculada(adapter, executor, st
         raise RuntimeError("callback=down")
 
     coordinator = PipelineCoordinator(
-        _dependencies(adapter, executor, store, clock), _execution(started=_started),
+        _dependencies(adapter, executor, store, clock),
+        _execution(started=_started),
     )
 
     with pytest.raises(RuntimeError, match="callback=down"):
@@ -447,14 +510,27 @@ def test_bind_contra_geracao_mais_nova_cancela_so_a_propria_execucao(
 
     def _bind_after_concurrent_redispatch(command: BindRunDispatch) -> RunDispatch:
         stale = _stored_dispatch(adapter)
-        adapter.finish_run_dispatch(FinishRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, dispatch_id=stale.dispatch_id,
-            outcome=DispatchOutcome.FAILED, finished_at=clock.now(),
-        ))
-        newer.append(adapter.reserve_run_dispatch(ReserveRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, wave_id=stale.wave_id, unit_ids=stale.unit_ids,
-            now=clock.now(), lease_seconds=300,
-        )))
+        adapter.finish_run_dispatch(
+            FinishRunDispatch(
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                dispatch_id=stale.dispatch_id,
+                outcome=DispatchOutcome.FAILED,
+                finished_at=clock.now(),
+            )
+        )
+        newer.append(
+            adapter.reserve_run_dispatch(
+                ReserveRunDispatch(
+                    tenant_id=_TENANT,
+                    run_id=_RUN_ID,
+                    wave_id=stale.wave_id,
+                    unit_ids=stale.unit_ids,
+                    now=clock.now(),
+                    lease_seconds=300,
+                )
+            )
+        )
         return original(command)
 
     adapter.bind_run_dispatch = _bind_after_concurrent_redispatch
@@ -473,10 +549,16 @@ def test_dispatch_reserved_e_recuperado_sem_nova_reserva(adapter, executor, stor
     plan = _reconstruct_plan(adapter, run)
     ready = ready_units(plan, clock.now())
     wave = logical_wave_id(ready)
-    pre_reserved = adapter.reserve_run_dispatch(ReserveRunDispatch(
-        tenant_id=_TENANT, run_id=_RUN_ID, wave_id=wave,
-        unit_ids=tuple(sorted(unit.unit_id for unit in ready)), now=clock.now(), lease_seconds=300,
-    ))
+    pre_reserved = adapter.reserve_run_dispatch(
+        ReserveRunDispatch(
+            tenant_id=_TENANT,
+            run_id=_RUN_ID,
+            wave_id=wave,
+            unit_ids=tuple(sorted(unit.unit_id for unit in ready)),
+            now=clock.now(),
+            lease_seconds=300,
+        )
+    )
     coordinator = PipelineCoordinator(_dependencies(adapter, executor, store, clock), _execution())
 
     coordinator.resume(_TENANT, _RUN_ID)
@@ -566,7 +648,8 @@ def test_publicacao_unica_sob_cas(adapter, executor, store, clock):
 
 def test_publicacao_degradada_quando_fonte_opcional_ausente(adapter, executor, store, clock):
     _seed(
-        adapter, manifests=_local_only_manifests(),
+        adapter,
+        manifests=_local_only_manifests(),
         missing_sources=("CNES_NACIONAL/CNES_VINCULO",),
     )
     coordinator = PipelineCoordinator(_dependencies(adapter, executor, store, clock), _execution())
@@ -596,8 +679,12 @@ def test_resume_de_run_terminal_e_read_only(adapter, executor, store, clock):
 def test_permit_e_a_mesma_instancia_entregue_ao_callback(adapter, executor, store, clock):
     run = _seed(adapter, manifests=_full_manifests())
     permit = ExecutionPermit(
-        tenant_id=run.tenant_id, run_id=run.run_id, max_concurrency=2,
-        policy_version=7, fencing_token=11, binding_context=object(),
+        tenant_id=run.tenant_id,
+        run_id=run.run_id,
+        max_concurrency=2,
+        policy_version=7,
+        fencing_token=11,
+        binding_context=object(),
     )
     received: list[object] = []
 
@@ -633,10 +720,14 @@ def test_recover_nao_deixa_waiting_runs_bloquearem_runs_do_processor(
     run = _run().model_copy(update={"run_id": "z-processing"})
     adapter.put_run(run)
     plan = plan_run(PlanRequest(run=run, manifests=_full_manifests(), deployment_limit=2))
-    adapter.put_run_units(PutRunUnits(
-        tenant_id=_TENANT, run_id=run.run_id, expected_run_state=RunState.PROCESSING,
-        units=plan.units,
-    ))
+    adapter.put_run_units(
+        PutRunUnits(
+            tenant_id=_TENANT,
+            run_id=run.run_id,
+            expected_run_state=RunState.PROCESSING,
+            units=plan.units,
+        )
+    )
     for index in range(100):
         waiting = _run(state=RunState.WAITING_INPUTS).model_copy(
             update={"run_id": f"waiting-{index:03d}"}
@@ -653,7 +744,7 @@ def test_recover_com_limite_zero_retorna_vazio(adapter, clock):
     assert _processor_recoverable_runs(adapter, clock.now(), 0, set()) == ()
 
 
-def test_recover_isola_falha_de_um_run_e_falha_a_passada_depois_dos_demais(
+def test_recover_isola_falha_de_um_run_e_falha_a_passada_depois_dos_demais(  # noqa: PLR0913
     adapter, executor, store, clock, monkeypatch, caplog
 ):
     failed = _run().model_copy(update={"run_id": "a-failed"})
@@ -661,11 +752,9 @@ def test_recover_isola_falha_de_um_run_e_falha_a_passada_depois_dos_demais(
     adapter.put_run(failed)
     adapter.put_run(healthy)
     coordinator = PipelineCoordinator(_dependencies(adapter, executor, store, clock), _execution())
-    expected = CoordinatorResult(
-        state=RunState.PROCESSING, execution_ref=None, published=False
-    )
+    expected = CoordinatorResult(state=RunState.PROCESSING, execution_ref=None, published=False)
 
-    def resume(tenant_id: str, run_id: str) -> CoordinatorResult:
+    def resume(tenant_id: TenantId, run_id: str) -> CoordinatorResult:
         if run_id == failed.run_id:
             raise ValueError("missing_output")
         return expected
@@ -680,23 +769,20 @@ def test_recover_isola_falha_de_um_run_e_falha_a_passada_depois_dos_demais(
     assert "recover_run_error tenant_id=354130 run_id=a-failed" in caplog.text
 
 
-def test_recover_avanca_alem_de_candidatos_com_falha_persistente(
+def test_recover_avanca_alem_de_candidatos_com_falha_persistente(  # noqa: PLR0913
     adapter, executor, store, clock, monkeypatch
 ):
     failed_runs = tuple(
-        _run().model_copy(update={"run_id": f"a-failed-{index:03d}"})
-        for index in range(100)
+        _run().model_copy(update={"run_id": f"a-failed-{index:03d}"}) for index in range(100)
     )
     healthy = _run().model_copy(update={"run_id": "z-healthy"})
     for run in (*failed_runs, healthy):
         adapter.put_run(run)
     coordinator = PipelineCoordinator(_dependencies(adapter, executor, store, clock), _execution())
-    expected = CoordinatorResult(
-        state=RunState.PROCESSING, execution_ref=None, published=False
-    )
+    expected = CoordinatorResult(state=RunState.PROCESSING, execution_ref=None, published=False)
     resumed: list[str] = []
 
-    def resume(tenant_id: str, run_id: str) -> CoordinatorResult:
+    def resume(tenant_id: TenantId, run_id: str) -> CoordinatorResult:
         del tenant_id
         resumed.append(run_id)
         if run_id.startswith("a-failed-"):
@@ -712,7 +798,13 @@ def test_recover_avanca_alem_de_candidatos_com_falha_persistente(
     assert resumed[-1] == "z-healthy"
 
 
-def test_resume_propaga_erro_de_status_desconhecido(adapter, executor, store, clock, monkeypatch):
+def test_resume_propaga_erro_de_status_desconhecido(  # noqa: PLR0913
+    adapter,
+    executor,
+    store,
+    clock,
+    monkeypatch,
+):
     _seed(adapter, manifests=_full_manifests())
     coordinator = PipelineCoordinator(_dependencies(adapter, executor, store, clock), _execution())
     coordinator.resume(_TENANT, _RUN_ID)
@@ -726,9 +818,7 @@ def test_resume_propaga_erro_de_status_desconhecido(adapter, executor, store, cl
         coordinator.resume(_TENANT, _RUN_ID)
 
 
-def test_recover_reinicia_dispatch_sem_referencia_do_pool_anterior(
-    adapter, executor, store, clock
-):
+def test_recover_reinicia_dispatch_sem_referencia_do_pool_anterior(adapter, executor, store, clock):
     _seed(adapter, manifests=_full_manifests())
     first_coordinator = PipelineCoordinator(
         _dependencies(adapter, executor, store, clock), _execution()
@@ -776,10 +866,14 @@ def test_publicacao_resolve_pointer_existente_para_segundo_run(adapter, executor
     other_run = _run().model_copy(update={"run_id": "run-b"})
     adapter.put_run(other_run)
     plan = plan_run(PlanRequest(run=other_run, manifests=_full_manifests(), deployment_limit=2))
-    adapter.put_run_units(PutRunUnits(
-        tenant_id=_TENANT, run_id="run-b", expected_run_state=RunState.PROCESSING,
-        units=plan.units,
-    ))
+    adapter.put_run_units(
+        PutRunUnits(
+            tenant_id=_TENANT,
+            run_id="run-b",
+            expected_run_state=RunState.PROCESSING,
+            units=plan.units,
+        )
+    )
     for _ in range(3):
         coordinator.resume(_TENANT, "run-b")
         _advance_other_run(adapter, executor, store, clock)
@@ -795,11 +889,21 @@ def _advance_other_run(adapter, executor, store, clock) -> None:
     dispatch = adapter.get_active_run_dispatch(_TENANT, "run-b")
     for unit_id in dispatch.unit_ids:
         claim = ClaimRunUnit(
-            tenant_id=_TENANT, run_id="run-b", unit_id=unit_id, dispatch_id=dispatch.dispatch_id,
-            owner="worker-a", now=clock.now(), lease_seconds=300,
+            tenant_id=_TENANT,
+            run_id="run-b",
+            unit_id=unit_id,
+            dispatch_id=dispatch.dispatch_id,
+            owner="worker-a",
+            now=clock.now(),
+            lease_seconds=300,
         )
-        worker = UnitWorker(UnitWorkerDependencies(
-            control_plane=adapter, store=store, processor=_processor, clock=clock.now,
-        ))
+        worker = UnitWorker(
+            UnitWorkerDependencies(
+                control_plane=adapter,
+                store=store,
+                processor=_processor,
+                clock=clock.now,
+            )
+        )
         worker.execute(claim)
     executor.set_status(dispatch.execution_ref, ExecutionStatus.SUCCEEDED)

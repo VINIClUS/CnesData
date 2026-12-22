@@ -246,6 +246,11 @@ type EdgeJobResponse struct {
 	SourceType            string    `json:"source_type"`
 }
 
+// ErrorDetail defines model for ErrorDetail.
+type ErrorDetail struct {
+	Detail string `json:"detail"`
+}
+
 // HTTPValidationError defines model for HTTPValidationError.
 type HTTPValidationError struct {
 	Detail *[]ValidationError `json:"detail,omitempty"`
@@ -306,6 +311,12 @@ type MembershipResponse struct {
 	TenantId         string `json:"tenant_id"`
 }
 
+// OAuthErrorBody defines model for OAuthErrorBody.
+type OAuthErrorBody struct {
+	Error            string  `json:"error"`
+	ErrorDescription *string `json:"error_description,omitempty"`
+}
+
 // PortalCreate defines model for PortalCreate.
 type PortalCreate struct {
 	BillingAccountId string `json:"billing_account_id"`
@@ -316,6 +327,12 @@ type PortalCreate struct {
 type ProvisionCertRequest struct {
 	CsrPem             string `json:"csr_pem"`
 	MachineFingerprint string `json:"machine_fingerprint"`
+}
+
+// RateLimitedBody defines model for RateLimitedBody.
+type RateLimitedBody struct {
+	Detail     string `json:"detail"`
+	RetryAfter int    `json:"retry_after"`
 }
 
 // RawEnqueueRequest defines model for RawEnqueueRequest.
@@ -457,6 +474,21 @@ type EnqueueRawJobsApiV1AdminRawJobsEnqueuePostParams struct {
 	XAdminToken    *string `json:"x-admin-token,omitempty"`
 }
 
+// EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1 defines parameters for EnqueueRawJobsApiV1AdminRawJobsEnqueuePost.
+type EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1 struct {
+	Detail string `json:"detail"`
+}
+
+// EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody defines parameters for EnqueueRawJobsApiV1AdminRawJobsEnqueuePost.
+type EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody struct {
+	union json.RawMessage
+}
+
+// GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody defines parameters for GetAgentWhoamiApiV1AgentsWhoamiGet.
+type GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody struct {
+	union json.RawMessage
+}
+
 // CreateBillingAccountApiV1BillingAccountsPostParams defines parameters for CreateBillingAccountApiV1BillingAccountsPost.
 type CreateBillingAccountApiV1BillingAccountsPostParams struct {
 	XTenantId *string `json:"X-Tenant-Id,omitempty"`
@@ -470,6 +502,16 @@ type CreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostParams str
 // TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPostParams defines parameters for TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost.
 type TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPostParams struct {
 	XTenantId *string `json:"X-Tenant-Id,omitempty"`
+}
+
+// TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1 defines parameters for TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost.
+type TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1 struct {
+	Detail string `json:"detail"`
+}
+
+// TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody defines parameters for TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost.
+type TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody struct {
+	union json.RawMessage
 }
 
 // CreateCheckoutSessionApiV1BillingCheckoutPostParams defines parameters for CreateCheckoutSessionApiV1BillingCheckoutPost.
@@ -493,11 +535,46 @@ type ReceiveStripeWebhookApiV1BillingWebhooksStripePostParams struct {
 	StripeSignature *string `json:"Stripe-Signature,omitempty"`
 }
 
+// NextJobApiV1EdgeJobsNextGet401JSONResponseBody defines parameters for NextJobApiV1EdgeJobsNextGet.
+type NextJobApiV1EdgeJobsNextGet401JSONResponseBody struct {
+	union json.RawMessage
+}
+
+// NextJobApiV1EdgeJobsNextGet503JSONResponseBody defines parameters for NextJobApiV1EdgeJobsNextGet.
+type NextJobApiV1EdgeJobsNextGet503JSONResponseBody struct {
+	union json.RawMessage
+}
+
+// HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody defines parameters for HeartbeatApiV1EdgeJobsJobIdHeartbeatPost.
+type HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody struct {
+	union json.RawMessage
+}
+
+// HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody defines parameters for HeartbeatApiV1EdgeJobsJobIdHeartbeatPost.
+type HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody struct {
+	union json.RawMessage
+}
+
 // UploadRawObjectApiV1EdgeJobsJobIdRawObjectPutParams defines parameters for UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut.
 type UploadRawObjectApiV1EdgeJobsJobIdRawObjectPutParams struct {
 	XFencingToken string `json:"X-Fencing-Token"`
 	XObjectKey    string `json:"X-Object-Key"`
 	ContentType   string `json:"Content-Type"`
+}
+
+// UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody defines parameters for UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut.
+type UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody struct {
+	union json.RawMessage
+}
+
+// UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody defines parameters for UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut.
+type UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody struct {
+	union json.RawMessage
+}
+
+// RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody defines parameters for RegisterRawManifestApiV1EdgeRawManifestsPost.
+type RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody struct {
+	union json.RawMessage
 }
 
 // RegisterRawManifestApiV1EdgeRawManifestsPost409JSONResponseBody1 defines parameters for RegisterRawManifestApiV1EdgeRawManifestsPost.
@@ -507,6 +584,26 @@ type RegisterRawManifestApiV1EdgeRawManifestsPost409JSONResponseBody1 struct {
 
 // RegisterRawManifestApiV1EdgeRawManifestsPost409JSONResponseBody defines parameters for RegisterRawManifestApiV1EdgeRawManifestsPost.
 type RegisterRawManifestApiV1EdgeRawManifestsPost409JSONResponseBody struct {
+	union json.RawMessage
+}
+
+// RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody defines parameters for RegisterRawManifestApiV1EdgeRawManifestsPost.
+type RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody struct {
+	union json.RawMessage
+}
+
+// TokenOauthTokenPost400JSONResponseBody defines parameters for TokenOauthTokenPost.
+type TokenOauthTokenPost400JSONResponseBody struct {
+	union json.RawMessage
+}
+
+// ProvisionCertProvisionCertPost400JSONResponseBody defines parameters for ProvisionCertProvisionCertPost.
+type ProvisionCertProvisionCertPost400JSONResponseBody struct {
+	union json.RawMessage
+}
+
+// ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody defines parameters for ProvisionCertRotateProvisionCertRotatePost.
+type ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody struct {
 	union json.RawMessage
 }
 
@@ -617,6 +714,626 @@ func (t *ValidationError_Loc_Item) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsHTTPValidationError returns the union data inside the EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody as a HTTPValidationError
+func (t EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody) AsHTTPValidationError() (HTTPValidationError, error) {
+	var body HTTPValidationError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromHTTPValidationError overwrites any union data inside the EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody as the provided HTTPValidationError
+func (t *EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody) FromHTTPValidationError(v HTTPValidationError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeHTTPValidationError performs a merge with any union data inside the EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody, using the provided HTTPValidationError
+func (t *EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody) MergeHTTPValidationError(v HTTPValidationError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsEnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1 returns the union data inside the EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody as a EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1
+func (t EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody) AsEnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1() (EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1, error) {
+	var body EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromEnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1 overwrites any union data inside the EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody as the provided EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1
+func (t *EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody) FromEnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1(v EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeEnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1 performs a merge with any union data inside the EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody, using the provided EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1
+func (t *EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody) MergeEnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1(v EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsErrorDetail returns the union data inside the GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody as a ErrorDetail
+func (t GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody) AsErrorDetail() (ErrorDetail, error) {
+	var body ErrorDetail
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromErrorDetail overwrites any union data inside the GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody as the provided ErrorDetail
+func (t *GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody) FromErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeErrorDetail performs a merge with any union data inside the GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody, using the provided ErrorDetail
+func (t *GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody) MergeErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOAuthErrorBody returns the union data inside the GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody as a OAuthErrorBody
+func (t GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody) AsOAuthErrorBody() (OAuthErrorBody, error) {
+	var body OAuthErrorBody
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOAuthErrorBody overwrites any union data inside the GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody as the provided OAuthErrorBody
+func (t *GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody) FromOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOAuthErrorBody performs a merge with any union data inside the GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody, using the provided OAuthErrorBody
+func (t *GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody) MergeOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsHTTPValidationError returns the union data inside the TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody as a HTTPValidationError
+func (t TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody) AsHTTPValidationError() (HTTPValidationError, error) {
+	var body HTTPValidationError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromHTTPValidationError overwrites any union data inside the TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody as the provided HTTPValidationError
+func (t *TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody) FromHTTPValidationError(v HTTPValidationError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeHTTPValidationError performs a merge with any union data inside the TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody, using the provided HTTPValidationError
+func (t *TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody) MergeHTTPValidationError(v HTTPValidationError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1 returns the union data inside the TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody as a TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1
+func (t TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody) AsTransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1() (TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1, error) {
+	var body TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1 overwrites any union data inside the TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody as the provided TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1
+func (t *TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody) FromTransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1(v TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1 performs a merge with any union data inside the TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody, using the provided TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1
+func (t *TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody) MergeTransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1(v TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsErrorDetail returns the union data inside the NextJobApiV1EdgeJobsNextGet401JSONResponseBody as a ErrorDetail
+func (t NextJobApiV1EdgeJobsNextGet401JSONResponseBody) AsErrorDetail() (ErrorDetail, error) {
+	var body ErrorDetail
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromErrorDetail overwrites any union data inside the NextJobApiV1EdgeJobsNextGet401JSONResponseBody as the provided ErrorDetail
+func (t *NextJobApiV1EdgeJobsNextGet401JSONResponseBody) FromErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeErrorDetail performs a merge with any union data inside the NextJobApiV1EdgeJobsNextGet401JSONResponseBody, using the provided ErrorDetail
+func (t *NextJobApiV1EdgeJobsNextGet401JSONResponseBody) MergeErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOAuthErrorBody returns the union data inside the NextJobApiV1EdgeJobsNextGet401JSONResponseBody as a OAuthErrorBody
+func (t NextJobApiV1EdgeJobsNextGet401JSONResponseBody) AsOAuthErrorBody() (OAuthErrorBody, error) {
+	var body OAuthErrorBody
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOAuthErrorBody overwrites any union data inside the NextJobApiV1EdgeJobsNextGet401JSONResponseBody as the provided OAuthErrorBody
+func (t *NextJobApiV1EdgeJobsNextGet401JSONResponseBody) FromOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOAuthErrorBody performs a merge with any union data inside the NextJobApiV1EdgeJobsNextGet401JSONResponseBody, using the provided OAuthErrorBody
+func (t *NextJobApiV1EdgeJobsNextGet401JSONResponseBody) MergeOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t NextJobApiV1EdgeJobsNextGet401JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *NextJobApiV1EdgeJobsNextGet401JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsErrorDetail returns the union data inside the NextJobApiV1EdgeJobsNextGet503JSONResponseBody as a ErrorDetail
+func (t NextJobApiV1EdgeJobsNextGet503JSONResponseBody) AsErrorDetail() (ErrorDetail, error) {
+	var body ErrorDetail
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromErrorDetail overwrites any union data inside the NextJobApiV1EdgeJobsNextGet503JSONResponseBody as the provided ErrorDetail
+func (t *NextJobApiV1EdgeJobsNextGet503JSONResponseBody) FromErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeErrorDetail performs a merge with any union data inside the NextJobApiV1EdgeJobsNextGet503JSONResponseBody, using the provided ErrorDetail
+func (t *NextJobApiV1EdgeJobsNextGet503JSONResponseBody) MergeErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOAuthErrorBody returns the union data inside the NextJobApiV1EdgeJobsNextGet503JSONResponseBody as a OAuthErrorBody
+func (t NextJobApiV1EdgeJobsNextGet503JSONResponseBody) AsOAuthErrorBody() (OAuthErrorBody, error) {
+	var body OAuthErrorBody
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOAuthErrorBody overwrites any union data inside the NextJobApiV1EdgeJobsNextGet503JSONResponseBody as the provided OAuthErrorBody
+func (t *NextJobApiV1EdgeJobsNextGet503JSONResponseBody) FromOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOAuthErrorBody performs a merge with any union data inside the NextJobApiV1EdgeJobsNextGet503JSONResponseBody, using the provided OAuthErrorBody
+func (t *NextJobApiV1EdgeJobsNextGet503JSONResponseBody) MergeOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t NextJobApiV1EdgeJobsNextGet503JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *NextJobApiV1EdgeJobsNextGet503JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsErrorDetail returns the union data inside the HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody as a ErrorDetail
+func (t HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody) AsErrorDetail() (ErrorDetail, error) {
+	var body ErrorDetail
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromErrorDetail overwrites any union data inside the HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody as the provided ErrorDetail
+func (t *HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody) FromErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeErrorDetail performs a merge with any union data inside the HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody, using the provided ErrorDetail
+func (t *HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody) MergeErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOAuthErrorBody returns the union data inside the HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody as a OAuthErrorBody
+func (t HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody) AsOAuthErrorBody() (OAuthErrorBody, error) {
+	var body OAuthErrorBody
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOAuthErrorBody overwrites any union data inside the HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody as the provided OAuthErrorBody
+func (t *HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody) FromOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOAuthErrorBody performs a merge with any union data inside the HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody, using the provided OAuthErrorBody
+func (t *HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody) MergeOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsErrorDetail returns the union data inside the HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody as a ErrorDetail
+func (t HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody) AsErrorDetail() (ErrorDetail, error) {
+	var body ErrorDetail
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromErrorDetail overwrites any union data inside the HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody as the provided ErrorDetail
+func (t *HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody) FromErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeErrorDetail performs a merge with any union data inside the HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody, using the provided ErrorDetail
+func (t *HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody) MergeErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOAuthErrorBody returns the union data inside the HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody as a OAuthErrorBody
+func (t HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody) AsOAuthErrorBody() (OAuthErrorBody, error) {
+	var body OAuthErrorBody
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOAuthErrorBody overwrites any union data inside the HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody as the provided OAuthErrorBody
+func (t *HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody) FromOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOAuthErrorBody performs a merge with any union data inside the HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody, using the provided OAuthErrorBody
+func (t *HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody) MergeOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsErrorDetail returns the union data inside the UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody as a ErrorDetail
+func (t UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody) AsErrorDetail() (ErrorDetail, error) {
+	var body ErrorDetail
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromErrorDetail overwrites any union data inside the UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody as the provided ErrorDetail
+func (t *UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody) FromErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeErrorDetail performs a merge with any union data inside the UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody, using the provided ErrorDetail
+func (t *UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody) MergeErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOAuthErrorBody returns the union data inside the UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody as a OAuthErrorBody
+func (t UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody) AsOAuthErrorBody() (OAuthErrorBody, error) {
+	var body OAuthErrorBody
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOAuthErrorBody overwrites any union data inside the UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody as the provided OAuthErrorBody
+func (t *UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody) FromOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOAuthErrorBody performs a merge with any union data inside the UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody, using the provided OAuthErrorBody
+func (t *UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody) MergeOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsErrorDetail returns the union data inside the UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody as a ErrorDetail
+func (t UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody) AsErrorDetail() (ErrorDetail, error) {
+	var body ErrorDetail
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromErrorDetail overwrites any union data inside the UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody as the provided ErrorDetail
+func (t *UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody) FromErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeErrorDetail performs a merge with any union data inside the UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody, using the provided ErrorDetail
+func (t *UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody) MergeErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOAuthErrorBody returns the union data inside the UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody as a OAuthErrorBody
+func (t UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody) AsOAuthErrorBody() (OAuthErrorBody, error) {
+	var body OAuthErrorBody
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOAuthErrorBody overwrites any union data inside the UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody as the provided OAuthErrorBody
+func (t *UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody) FromOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOAuthErrorBody performs a merge with any union data inside the UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody, using the provided OAuthErrorBody
+func (t *UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody) MergeOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsErrorDetail returns the union data inside the RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody as a ErrorDetail
+func (t RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody) AsErrorDetail() (ErrorDetail, error) {
+	var body ErrorDetail
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromErrorDetail overwrites any union data inside the RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody as the provided ErrorDetail
+func (t *RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody) FromErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeErrorDetail performs a merge with any union data inside the RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody, using the provided ErrorDetail
+func (t *RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody) MergeErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOAuthErrorBody returns the union data inside the RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody as a OAuthErrorBody
+func (t RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody) AsOAuthErrorBody() (OAuthErrorBody, error) {
+	var body OAuthErrorBody
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOAuthErrorBody overwrites any union data inside the RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody as the provided OAuthErrorBody
+func (t *RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody) FromOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOAuthErrorBody performs a merge with any union data inside the RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody, using the provided OAuthErrorBody
+func (t *RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody) MergeOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsRawManifestResponse returns the union data inside the RegisterRawManifestApiV1EdgeRawManifestsPost409JSONResponseBody as a RawManifestResponse
 func (t RegisterRawManifestApiV1EdgeRawManifestsPost409JSONResponseBody) AsRawManifestResponse() (RawManifestResponse, error) {
 	var body RawManifestResponse
@@ -675,6 +1392,254 @@ func (t RegisterRawManifestApiV1EdgeRawManifestsPost409JSONResponseBody) Marshal
 }
 
 func (t *RegisterRawManifestApiV1EdgeRawManifestsPost409JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsErrorDetail returns the union data inside the RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody as a ErrorDetail
+func (t RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody) AsErrorDetail() (ErrorDetail, error) {
+	var body ErrorDetail
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromErrorDetail overwrites any union data inside the RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody as the provided ErrorDetail
+func (t *RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody) FromErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeErrorDetail performs a merge with any union data inside the RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody, using the provided ErrorDetail
+func (t *RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody) MergeErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOAuthErrorBody returns the union data inside the RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody as a OAuthErrorBody
+func (t RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody) AsOAuthErrorBody() (OAuthErrorBody, error) {
+	var body OAuthErrorBody
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOAuthErrorBody overwrites any union data inside the RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody as the provided OAuthErrorBody
+func (t *RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody) FromOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOAuthErrorBody performs a merge with any union data inside the RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody, using the provided OAuthErrorBody
+func (t *RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody) MergeOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsErrorDetail returns the union data inside the TokenOauthTokenPost400JSONResponseBody as a ErrorDetail
+func (t TokenOauthTokenPost400JSONResponseBody) AsErrorDetail() (ErrorDetail, error) {
+	var body ErrorDetail
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromErrorDetail overwrites any union data inside the TokenOauthTokenPost400JSONResponseBody as the provided ErrorDetail
+func (t *TokenOauthTokenPost400JSONResponseBody) FromErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeErrorDetail performs a merge with any union data inside the TokenOauthTokenPost400JSONResponseBody, using the provided ErrorDetail
+func (t *TokenOauthTokenPost400JSONResponseBody) MergeErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOAuthErrorBody returns the union data inside the TokenOauthTokenPost400JSONResponseBody as a OAuthErrorBody
+func (t TokenOauthTokenPost400JSONResponseBody) AsOAuthErrorBody() (OAuthErrorBody, error) {
+	var body OAuthErrorBody
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOAuthErrorBody overwrites any union data inside the TokenOauthTokenPost400JSONResponseBody as the provided OAuthErrorBody
+func (t *TokenOauthTokenPost400JSONResponseBody) FromOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOAuthErrorBody performs a merge with any union data inside the TokenOauthTokenPost400JSONResponseBody, using the provided OAuthErrorBody
+func (t *TokenOauthTokenPost400JSONResponseBody) MergeOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t TokenOauthTokenPost400JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *TokenOauthTokenPost400JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsErrorDetail returns the union data inside the ProvisionCertProvisionCertPost400JSONResponseBody as a ErrorDetail
+func (t ProvisionCertProvisionCertPost400JSONResponseBody) AsErrorDetail() (ErrorDetail, error) {
+	var body ErrorDetail
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromErrorDetail overwrites any union data inside the ProvisionCertProvisionCertPost400JSONResponseBody as the provided ErrorDetail
+func (t *ProvisionCertProvisionCertPost400JSONResponseBody) FromErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeErrorDetail performs a merge with any union data inside the ProvisionCertProvisionCertPost400JSONResponseBody, using the provided ErrorDetail
+func (t *ProvisionCertProvisionCertPost400JSONResponseBody) MergeErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOAuthErrorBody returns the union data inside the ProvisionCertProvisionCertPost400JSONResponseBody as a OAuthErrorBody
+func (t ProvisionCertProvisionCertPost400JSONResponseBody) AsOAuthErrorBody() (OAuthErrorBody, error) {
+	var body OAuthErrorBody
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOAuthErrorBody overwrites any union data inside the ProvisionCertProvisionCertPost400JSONResponseBody as the provided OAuthErrorBody
+func (t *ProvisionCertProvisionCertPost400JSONResponseBody) FromOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOAuthErrorBody performs a merge with any union data inside the ProvisionCertProvisionCertPost400JSONResponseBody, using the provided OAuthErrorBody
+func (t *ProvisionCertProvisionCertPost400JSONResponseBody) MergeOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ProvisionCertProvisionCertPost400JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ProvisionCertProvisionCertPost400JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsErrorDetail returns the union data inside the ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody as a ErrorDetail
+func (t ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody) AsErrorDetail() (ErrorDetail, error) {
+	var body ErrorDetail
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromErrorDetail overwrites any union data inside the ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody as the provided ErrorDetail
+func (t *ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody) FromErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeErrorDetail performs a merge with any union data inside the ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody, using the provided ErrorDetail
+func (t *ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody) MergeErrorDetail(v ErrorDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOAuthErrorBody returns the union data inside the ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody as a OAuthErrorBody
+func (t ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody) AsOAuthErrorBody() (OAuthErrorBody, error) {
+	var body OAuthErrorBody
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOAuthErrorBody overwrites any union data inside the ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody as the provided OAuthErrorBody
+func (t *ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody) FromOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOAuthErrorBody performs a merge with any union data inside the ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody, using the provided OAuthErrorBody
+func (t *ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody) MergeOAuthErrorBody(v OAuthErrorBody) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -3217,8 +4182,16 @@ type ActivateConfirmApiV1ActivateConfirmPostResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ActivateConfirmResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitedBody
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -3226,9 +4199,29 @@ func (r ActivateConfirmApiV1ActivateConfirmPostResponse) GetJSON200() *ActivateC
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ActivateConfirmApiV1ActivateConfirmPostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ActivateConfirmApiV1ActivateConfirmPostResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ActivateConfirmApiV1ActivateConfirmPostResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r ActivateConfirmApiV1ActivateConfirmPostResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ActivateConfirmApiV1ActivateConfirmPostResponse) GetJSON429() *RateLimitedBody {
+	return r.JSON429
 }
 
 // GetBody returns the raw response body bytes
@@ -3265,8 +4258,22 @@ type RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostResponse str
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *RevocationOut
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ErrorDetail
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -3274,9 +4281,44 @@ func (r RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostResponse)
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostResponse) GetJSON409() *ErrorDetail {
+	return r.JSON409
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostResponse) GetJSON502() *ErrorDetail {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -3313,8 +4355,16 @@ type EnqueueRawJobsApiV1AdminRawJobsEnqueuePostResponse struct {
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *RawEnqueueResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
+	JSON422 *EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -3322,9 +4372,29 @@ func (r EnqueueRawJobsApiV1AdminRawJobsEnqueuePostResponse) GetJSON201() *RawEnq
 	return r.JSON201
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r EnqueueRawJobsApiV1AdminRawJobsEnqueuePostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r EnqueueRawJobsApiV1AdminRawJobsEnqueuePostResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r EnqueueRawJobsApiV1AdminRawJobsEnqueuePostResponse) GetJSON409() *ErrorDetail {
+	return r.JSON409
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r EnqueueRawJobsApiV1AdminRawJobsEnqueuePostResponse) GetJSON422() *HTTPValidationError {
+func (r EnqueueRawJobsApiV1AdminRawJobsEnqueuePostResponse) GetJSON422() *EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody {
 	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r EnqueueRawJobsApiV1AdminRawJobsEnqueuePostResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -3361,11 +4431,25 @@ type GetAgentWhoamiApiV1AgentsWhoamiGetResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AgentWhoamiResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *OAuthErrorBody
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetAgentWhoamiApiV1AgentsWhoamiGetResponse) GetJSON200() *AgentWhoamiResponse {
 	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetAgentWhoamiApiV1AgentsWhoamiGetResponse) GetJSON401() *GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetAgentWhoamiApiV1AgentsWhoamiGetResponse) GetJSON503() *OAuthErrorBody {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -3402,8 +4486,22 @@ type CreateBillingAccountApiV1BillingAccountsPostResponse struct {
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *BillingAccountOut
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ErrorDetail
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -3411,9 +4509,44 @@ func (r CreateBillingAccountApiV1BillingAccountsPostResponse) GetJSON201() *Bill
 	return r.JSON201
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateBillingAccountApiV1BillingAccountsPostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateBillingAccountApiV1BillingAccountsPostResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateBillingAccountApiV1BillingAccountsPostResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateBillingAccountApiV1BillingAccountsPostResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateBillingAccountApiV1BillingAccountsPostResponse) GetJSON409() *ErrorDetail {
+	return r.JSON409
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r CreateBillingAccountApiV1BillingAccountsPostResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r CreateBillingAccountApiV1BillingAccountsPostResponse) GetJSON502() *ErrorDetail {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateBillingAccountApiV1BillingAccountsPostResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -3450,8 +4583,22 @@ type CreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostResponse s
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *TenantOut
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ErrorDetail
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -3459,9 +4606,44 @@ func (r CreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostRespons
 	return r.JSON201
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostResponse) GetJSON409() *ErrorDetail {
+	return r.JSON409
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r CreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r CreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostResponse) GetJSON502() *ErrorDetail {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -3498,8 +4680,22 @@ type TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPostRespo
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *BillingAccountOut
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
+	JSON422 *TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ErrorDetail
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -3507,9 +4703,44 @@ func (r TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPostRe
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPostResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPostResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPostResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPostResponse) GetJSON409() *ErrorDetail {
+	return r.JSON409
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPostResponse) GetJSON422() *HTTPValidationError {
+func (r TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPostResponse) GetJSON422() *TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody {
 	return r.JSON422
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPostResponse) GetJSON502() *ErrorDetail {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPostResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -3546,8 +4777,22 @@ type CreateCheckoutSessionApiV1BillingCheckoutPostResponse struct {
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *HostedSessionOut
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ErrorDetail
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -3555,9 +4800,44 @@ func (r CreateCheckoutSessionApiV1BillingCheckoutPostResponse) GetJSON201() *Hos
 	return r.JSON201
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateCheckoutSessionApiV1BillingCheckoutPostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateCheckoutSessionApiV1BillingCheckoutPostResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateCheckoutSessionApiV1BillingCheckoutPostResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateCheckoutSessionApiV1BillingCheckoutPostResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateCheckoutSessionApiV1BillingCheckoutPostResponse) GetJSON409() *ErrorDetail {
+	return r.JSON409
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r CreateCheckoutSessionApiV1BillingCheckoutPostResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r CreateCheckoutSessionApiV1BillingCheckoutPostResponse) GetJSON502() *ErrorDetail {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateCheckoutSessionApiV1BillingCheckoutPostResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -3594,8 +4874,22 @@ type CreatePortalSessionApiV1BillingPortalPostResponse struct {
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *HostedSessionOut
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ErrorDetail
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -3603,9 +4897,44 @@ func (r CreatePortalSessionApiV1BillingPortalPostResponse) GetJSON201() *HostedS
 	return r.JSON201
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreatePortalSessionApiV1BillingPortalPostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreatePortalSessionApiV1BillingPortalPostResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreatePortalSessionApiV1BillingPortalPostResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreatePortalSessionApiV1BillingPortalPostResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreatePortalSessionApiV1BillingPortalPostResponse) GetJSON409() *ErrorDetail {
+	return r.JSON409
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r CreatePortalSessionApiV1BillingPortalPostResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r CreatePortalSessionApiV1BillingPortalPostResponse) GetJSON502() *ErrorDetail {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreatePortalSessionApiV1BillingPortalPostResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -3642,8 +4971,22 @@ type GetBillingStatusApiV1BillingStatusGetResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *BillingStatusOut
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ErrorDetail
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -3651,9 +4994,44 @@ func (r GetBillingStatusApiV1BillingStatusGetResponse) GetJSON200() *BillingStat
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetBillingStatusApiV1BillingStatusGetResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetBillingStatusApiV1BillingStatusGetResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetBillingStatusApiV1BillingStatusGetResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetBillingStatusApiV1BillingStatusGetResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r GetBillingStatusApiV1BillingStatusGetResponse) GetJSON409() *ErrorDetail {
+	return r.JSON409
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r GetBillingStatusApiV1BillingStatusGetResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetBillingStatusApiV1BillingStatusGetResponse) GetJSON502() *ErrorDetail {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetBillingStatusApiV1BillingStatusGetResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -3690,8 +5068,18 @@ type ReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *map[string]bool
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -3699,9 +5087,34 @@ func (r ReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse) GetJSON200()
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r ReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse) GetJSON413() *ErrorDetail {
+	return r.JSON413
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r ReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -3738,11 +5151,18 @@ type AuthMeApiV1DashboardAuthMeGetResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AwsMeResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r AuthMeApiV1DashboardAuthMeGetResponse) GetJSON200() *AwsMeResponse {
 	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AuthMeApiV1DashboardAuthMeGetResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
 }
 
 // GetBody returns the raw response body bytes
@@ -3779,11 +5199,25 @@ type MembershipsApiV1DashboardMembershipsGetResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *[]MembershipResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r MembershipsApiV1DashboardMembershipsGetResponse) GetJSON200() *[]MembershipResponse {
 	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r MembershipsApiV1DashboardMembershipsGetResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r MembershipsApiV1DashboardMembershipsGetResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -3820,8 +5254,20 @@ type ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse 
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *interface{}
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *HTTPValidationError
+	JSON422 *struct {
+		Detail string `json:"detail"`
+	}
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -3829,9 +5275,36 @@ func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetRespon
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse) GetJSON422() *HTTPValidationError {
+func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse) GetJSON422() *struct {
+	Detail string `json:"detail"`
+} {
 	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -3868,11 +5341,39 @@ type NextJobApiV1EdgeJobsNextGetResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *EdgeJobResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *NextJobApiV1EdgeJobsNextGet401JSONResponseBody
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorDetail
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *NextJobApiV1EdgeJobsNextGet503JSONResponseBody
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r NextJobApiV1EdgeJobsNextGetResponse) GetJSON200() *EdgeJobResponse {
 	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r NextJobApiV1EdgeJobsNextGetResponse) GetJSON401() *NextJobApiV1EdgeJobsNextGet401JSONResponseBody {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r NextJobApiV1EdgeJobsNextGetResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r NextJobApiV1EdgeJobsNextGetResponse) GetJSON409() *ErrorDetail {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r NextJobApiV1EdgeJobsNextGetResponse) GetJSON503() *NextJobApiV1EdgeJobsNextGet503JSONResponseBody {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -3909,8 +5410,20 @@ type HeartbeatApiV1EdgeJobsJobIdHeartbeatPostResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *HeartbeatResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -3918,9 +5431,39 @@ func (r HeartbeatApiV1EdgeJobsJobIdHeartbeatPostResponse) GetJSON200() *Heartbea
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r HeartbeatApiV1EdgeJobsJobIdHeartbeatPostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r HeartbeatApiV1EdgeJobsJobIdHeartbeatPostResponse) GetJSON401() *HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r HeartbeatApiV1EdgeJobsJobIdHeartbeatPostResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r HeartbeatApiV1EdgeJobsJobIdHeartbeatPostResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r HeartbeatApiV1EdgeJobsJobIdHeartbeatPostResponse) GetJSON409() *ErrorDetail {
+	return r.JSON409
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r HeartbeatApiV1EdgeJobsJobIdHeartbeatPostResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r HeartbeatApiV1EdgeJobsJobIdHeartbeatPostResponse) GetJSON503() *HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -3957,8 +5500,22 @@ type UploadRawObjectApiV1EdgeJobsJobIdRawObjectPutResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *RawUploadResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorDetail
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *ErrorDetail
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -3966,9 +5523,44 @@ func (r UploadRawObjectApiV1EdgeJobsJobIdRawObjectPutResponse) GetJSON200() *Raw
 	return r.JSON200
 }
 
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UploadRawObjectApiV1EdgeJobsJobIdRawObjectPutResponse) GetJSON401() *UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UploadRawObjectApiV1EdgeJobsJobIdRawObjectPutResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UploadRawObjectApiV1EdgeJobsJobIdRawObjectPutResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UploadRawObjectApiV1EdgeJobsJobIdRawObjectPutResponse) GetJSON409() *ErrorDetail {
+	return r.JSON409
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r UploadRawObjectApiV1EdgeJobsJobIdRawObjectPutResponse) GetJSON413() *ErrorDetail {
+	return r.JSON413
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r UploadRawObjectApiV1EdgeJobsJobIdRawObjectPutResponse) GetJSON415() *ErrorDetail {
+	return r.JSON415
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r UploadRawObjectApiV1EdgeJobsJobIdRawObjectPutResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UploadRawObjectApiV1EdgeJobsJobIdRawObjectPutResponse) GetJSON503() *UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -4005,15 +5597,45 @@ type RegisterRawManifestApiV1EdgeRawManifestsPostResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *RawManifestResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *RegisterRawManifestApiV1EdgeRawManifestsPost409JSONResponseBody
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r RegisterRawManifestApiV1EdgeRawManifestsPostResponse) GetJSON200() *RawManifestResponse {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RegisterRawManifestApiV1EdgeRawManifestsPostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RegisterRawManifestApiV1EdgeRawManifestsPostResponse) GetJSON401() *RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RegisterRawManifestApiV1EdgeRawManifestsPostResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RegisterRawManifestApiV1EdgeRawManifestsPostResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
 }
 
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
@@ -4024,6 +5646,11 @@ func (r RegisterRawManifestApiV1EdgeRawManifestsPostResponse) GetJSON409() *Regi
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r RegisterRawManifestApiV1EdgeRawManifestsPostResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RegisterRawManifestApiV1EdgeRawManifestsPostResponse) GetJSON503() *RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -4060,8 +5687,14 @@ type CreateLeadApiV1PublicLeadsPostResponse struct {
 	HTTPResponse *http.Response
 	// JSON202 the response for an HTTP 202 `application/json` response
 	JSON202 *LeadReceived
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitedBody
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
 }
 
 // GetJSON202 returns the response for an HTTP 202 `application/json` response
@@ -4069,9 +5702,24 @@ func (r CreateLeadApiV1PublicLeadsPostResponse) GetJSON202() *LeadReceived {
 	return r.JSON202
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateLeadApiV1PublicLeadsPostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r CreateLeadApiV1PublicLeadsPostResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateLeadApiV1PublicLeadsPostResponse) GetJSON429() *RateLimitedBody {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateLeadApiV1PublicLeadsPostResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -4149,6 +5797,8 @@ type DeviceAuthorizationOauthDeviceAuthorizationPostResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *DeviceAuthorizationResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -4156,6 +5806,11 @@ type DeviceAuthorizationOauthDeviceAuthorizationPostResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r DeviceAuthorizationOauthDeviceAuthorizationPostResponse) GetJSON200() *DeviceAuthorizationResponse {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeviceAuthorizationOauthDeviceAuthorizationPostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -4197,6 +5852,8 @@ type TokenOauthTokenPostResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *TokenResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *TokenOauthTokenPost400JSONResponseBody
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -4204,6 +5861,11 @@ type TokenOauthTokenPostResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r TokenOauthTokenPostResponse) GetJSON200() *TokenResponse {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r TokenOauthTokenPostResponse) GetJSON400() *TokenOauthTokenPost400JSONResponseBody {
+	return r.JSON400
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -4245,8 +5907,14 @@ type ProvisionCertProvisionCertPostResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *CertProvisionResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ProvisionCertProvisionCertPost400JSONResponseBody
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *OAuthErrorBody
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *OAuthErrorBody
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -4254,9 +5922,24 @@ func (r ProvisionCertProvisionCertPostResponse) GetJSON200() *CertProvisionRespo
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ProvisionCertProvisionCertPostResponse) GetJSON400() *ProvisionCertProvisionCertPost400JSONResponseBody {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ProvisionCertProvisionCertPostResponse) GetJSON401() *OAuthErrorBody {
+	return r.JSON401
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r ProvisionCertProvisionCertPostResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ProvisionCertProvisionCertPostResponse) GetJSON503() *OAuthErrorBody {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -4293,8 +5976,14 @@ type ProvisionCertRotateProvisionCertRotatePostResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *CertRotateResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *OAuthErrorBody
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *OAuthErrorBody
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -4302,9 +5991,24 @@ func (r ProvisionCertRotateProvisionCertRotatePostResponse) GetJSON200() *CertRo
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ProvisionCertRotateProvisionCertRotatePostResponse) GetJSON400() *ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ProvisionCertRotateProvisionCertRotatePostResponse) GetJSON401() *OAuthErrorBody {
+	return r.JSON401
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r ProvisionCertRotateProvisionCertRotatePostResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ProvisionCertRotateProvisionCertRotatePostResponse) GetJSON503() *OAuthErrorBody {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -4914,12 +6618,40 @@ func ParseActivateConfirmApiV1ActivateConfirmPostResponse(rsp *http.Response) (*
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitedBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	}
 
@@ -4947,12 +6679,61 @@ func ParseRevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostRespons
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -4980,12 +6761,40 @@ func ParseEnqueueRawJobsApiV1AdminRawJobsEnqueuePostResponse(rsp *http.Response)
 		}
 		response.JSON201 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
+		var dest EnqueueRawJobsApiV1AdminRawJobsEnqueuePost422JSONResponseBody
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5013,6 +6822,20 @@ func ParseGetAgentWhoamiApiV1AgentsWhoamiGetResponse(rsp *http.Response) (*GetAg
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest GetAgentWhoamiApiV1AgentsWhoamiGet401JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest OAuthErrorBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
 	}
 
 	return response, nil
@@ -5039,12 +6862,61 @@ func ParseCreateBillingAccountApiV1BillingAccountsPostResponse(rsp *http.Respons
 		}
 		response.JSON201 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5072,12 +6944,61 @@ func ParseCreateBilledTenantApiV1BillingAccountsBillingAccountIdTenantsPostRespo
 		}
 		response.JSON201 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5105,12 +7026,61 @@ func ParseTransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
+		var dest TransferBillingAccountApiV1BillingAccountsBillingAccountIdTransferPost422JSONResponseBody
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5138,12 +7108,61 @@ func ParseCreateCheckoutSessionApiV1BillingCheckoutPostResponse(rsp *http.Respon
 		}
 		response.JSON201 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5171,12 +7190,61 @@ func ParseCreatePortalSessionApiV1BillingPortalPostResponse(rsp *http.Response) 
 		}
 		response.JSON201 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5204,12 +7272,61 @@ func ParseGetBillingStatusApiV1BillingStatusGetResponse(rsp *http.Response) (*Ge
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5237,12 +7354,47 @@ func ParseReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse(rsp *http.R
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5270,6 +7422,13 @@ func ParseAuthMeApiV1DashboardAuthMeGetResponse(rsp *http.Response) (*AuthMeApiV
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
 	}
 
 	return response, nil
@@ -5295,6 +7454,20 @@ func ParseMembershipsApiV1DashboardMembershipsGetResponse(rsp *http.Response) (*
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5322,12 +7495,49 @@ func ParseReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResp
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest HTTPValidationError
+		var dest struct {
+			Detail string `json:"detail"`
+		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5358,6 +7568,34 @@ func ParseNextJobApiV1EdgeJobsNextGetResponse(rsp *http.Response) (*NextJobApiV1
 	case rsp.StatusCode == 204:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest NextJobApiV1EdgeJobsNextGet401JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest NextJobApiV1EdgeJobsNextGet503JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
 	}
 
 	return response, nil
@@ -5384,12 +7622,54 @@ func ParseHeartbeatApiV1EdgeJobsJobIdHeartbeatPostResponse(rsp *http.Response) (
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest HeartbeatApiV1EdgeJobsJobIdHeartbeatPost401JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest HeartbeatApiV1EdgeJobsJobIdHeartbeatPost503JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5417,12 +7697,61 @@ func ParseUploadRawObjectApiV1EdgeJobsJobIdRawObjectPutResponse(rsp *http.Respon
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut401JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest UploadRawObjectApiV1EdgeJobsJobIdRawObjectPut503JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5450,6 +7779,34 @@ func ParseRegisterRawManifestApiV1EdgeRawManifestsPostResponse(rsp *http.Respons
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest RegisterRawManifestApiV1EdgeRawManifestsPost401JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
 		var dest RegisterRawManifestApiV1EdgeRawManifestsPost409JSONResponseBody
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -5463,6 +7820,13 @@ func ParseRegisterRawManifestApiV1EdgeRawManifestsPostResponse(rsp *http.Respons
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest RegisterRawManifestApiV1EdgeRawManifestsPost503JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5490,12 +7854,33 @@ func ParseCreateLeadApiV1PublicLeadsPostResponse(rsp *http.Response) (*CreateLea
 		}
 		response.JSON202 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitedBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5549,6 +7934,13 @@ func ParseDeviceAuthorizationOauthDeviceAuthorizationPostResponse(rsp *http.Resp
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -5581,6 +7973,13 @@ func ParseTokenOauthTokenPostResponse(rsp *http.Response) (*TokenOauthTokenPostR
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest TokenOauthTokenPost400JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -5615,12 +8014,33 @@ func ParseProvisionCertProvisionCertPostResponse(rsp *http.Response) (*Provision
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ProvisionCertProvisionCertPost400JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest OAuthErrorBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest OAuthErrorBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -5648,12 +8068,33 @@ func ParseProvisionCertRotateProvisionCertRotatePostResponse(rsp *http.Response)
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest OAuthErrorBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest OAuthErrorBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

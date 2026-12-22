@@ -23,6 +23,7 @@ from cnes_domain.billing.shadow import (
     linked_billing_account,
     shadow_bucket_id,
 )
+from cnes_domain.types import TenantId
 from packages.cnes_domain.tests.billing.shadow_fakes import (
     ACCOUNT,
     LOGGER,
@@ -55,7 +56,7 @@ def test_tenant_sem_link_registra_billing_account_missing():
 
 
 def test_link_de_outro_tenant_conta_como_conta_ausente():
-    harness = Harness(catalog=FakeCatalog(make_link("outro")))
+    harness = Harness(catalog=FakeCatalog(make_link(TenantId("outro"))))
 
     observe(harness, agent_observation())
 
@@ -65,7 +66,7 @@ def test_link_de_outro_tenant_conta_como_conta_ausente():
 def test_conta_explicita_nao_consulta_link_reverso():
     harness = Harness(capacity=FakeCapacity({CapacityKind.TENANT: 0}))
 
-    observe(harness, ShadowObservation(_A.TENANT_CREATION, "novo", ACCOUNT))
+    observe(harness, ShadowObservation(_A.TENANT_CREATION, TenantId("novo"), ACCOUNT))
 
     assert harness.reasons() == []
     assert ("account", "novo", "strong") not in harness.catalog.calls
@@ -116,7 +117,7 @@ def test_capacidade_no_limite_registra_excedido_com_limite_e_uso(action, kind, r
     limit = cast("int", QUOTAS.max_agents if kind is CapacityKind.AGENT else QUOTAS.max_tenants)
     harness = Harness(capacity=FakeCapacity({kind: limit}))
 
-    observe(harness, ShadowObservation(action, "novo", ACCOUNT))
+    observe(harness, ShadowObservation(action, TenantId("novo"), ACCOUNT))
 
     [event] = harness.audit.events
     assert event.reason_code == reason
@@ -146,10 +147,10 @@ def test_contador_ausente_registra_capacity_not_seeded():
 
 
 def test_replay_de_tenant_ja_ligado_pula_capacidade():
-    catalog = FakeCatalog(tenant_link=make_link("novo"))
+    catalog = FakeCatalog(tenant_link=make_link(TenantId("novo")))
     harness = Harness(catalog=catalog, capacity=FakeCapacity({CapacityKind.TENANT: 99}))
 
-    observe(harness, ShadowObservation(_A.TENANT_CREATION, "novo", ACCOUNT))
+    observe(harness, ShadowObservation(_A.TENANT_CREATION, TenantId("novo"), ACCOUNT))
 
     assert harness.reasons() == []
     assert harness.capacity.calls == []
@@ -202,7 +203,9 @@ def test_serving_read_only_exatamente_no_limite_da_retencao_nao_registra():
 def test_serving_full_nao_le_ancora_de_retencao():
     reads: list[int] = []
     observation = ShadowObservation(
-        _A.SERVING_ACCESS, TENANT, retention_anchor=lambda: reads.append(1) or NOW,
+        _A.SERVING_ACCESS,
+        TENANT,
+        retention_anchor=lambda: reads.append(1) or NOW,
     )
     harness = Harness()
 
@@ -281,11 +284,13 @@ def test_id_estavel_na_mesma_hora_e_muda_com_hora_acao_ou_motivo():
     base = shadow_bucket_id(TENANT, _A.REGISTER_AGENT, "admin_revoked", NOW)
 
     assert shadow_bucket_id(TENANT, _A.REGISTER_AGENT, "admin_revoked", later) == base
-    assert shadow_bucket_id(TENANT, _A.REGISTER_AGENT, "admin_revoked",
-                            NOW + timedelta(hours=1)) != base
+    assert (
+        shadow_bucket_id(TENANT, _A.REGISTER_AGENT, "admin_revoked", NOW + timedelta(hours=1))
+        != base
+    )
     assert shadow_bucket_id(TENANT, _A.SERVING_ACCESS, "admin_revoked", NOW) != base
     assert shadow_bucket_id(TENANT, _A.REGISTER_AGENT, "status_unpaid", NOW) != base
-    assert shadow_bucket_id("outro", _A.REGISTER_AGENT, "admin_revoked", NOW) != base
+    assert shadow_bucket_id(TenantId("outro"), _A.REGISTER_AGENT, "admin_revoked", NOW) != base
 
 
 def test_negacao_emite_metrica_e_log_sem_identificadores(caplog):
@@ -322,7 +327,7 @@ def test_link_reverso_resolve_conta_com_leitura_forte():
     assert catalog.calls == [("account", TENANT, "strong")]
 
 
-@pytest.mark.parametrize("link", [None, make_link("outro")])
+@pytest.mark.parametrize("link", [None, make_link(TenantId("outro"))])
 def test_link_reverso_ausente_ou_divergente_devolve_none(link):
     assert linked_billing_account(FakeCatalog(link), TENANT) is None
 

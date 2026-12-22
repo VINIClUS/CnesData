@@ -18,7 +18,7 @@ from cnes_domain.control_plane.environment_gate import (
     ReopenPromotionFence,
 )
 from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_domain.ports.environment_gate import ExecutionObservation, ExecutionPresence
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.contracts.clock import MutableClock, _prepare_unit
@@ -126,7 +126,9 @@ def test_terminal_libera_permit(ddb):
         def probe(self, dispatch_id):
             return ExecutionObservation(ExecutionPresence.TERMINAL, "exec-a")
 
-    EnvironmentAdmission(adapter, Probe(), "prod", 300, adapter).settle(holder, NOW)
+    EnvironmentAdmission(AdmissionDependencies(adapter, Probe(), adapter), "prod", 300).settle(
+        holder, NOW
+    )
     assert adapter.observe_environment_gate("prod").permit is None
 
 
@@ -136,8 +138,10 @@ def test_caller_nativo_nao_envia_apos_close(ddb, caller):
     from cnes_domain.orchestration.planner import RunPlan, logical_wave_id
     from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig
     from cnes_infra.executor.step_functions import StepFunctionsExecutor
-    from data_processor.orchestration.coordinator import _start_and_bind as processor_start
     from data_processor.orchestration.coordinator import allow_execution, noop_execution_started
+    from data_processor.orchestration.coordinator_dispatch_start import (
+        _start_and_bind as processor_start,
+    )
 
     adapter, _ = ddb
     dispatch = _prepare_unit(adapter, MutableClock(NOW))
@@ -163,7 +167,7 @@ def test_caller_nativo_nao_envia_apos_close(ddb, caller):
     executor = StepFunctionsExecutor(
         cast("Any", client), "arn:aws:states:us-east-1:123456789012:stateMachine:processor"
     )
-    admission = PausedAdmission(adapter, Probe(), "prod", 300, adapter)
+    admission = PausedAdmission(AdmissionDependencies(adapter, Probe(), adapter), "prod", 300)
     execution = ExecutionPolicyConfig(
         1, 300, ExecutionCallbacks(allow_execution, noop_execution_started), admission
     )

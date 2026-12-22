@@ -15,6 +15,14 @@ from pathlib import Path
 from typing import Any
 
 TIME_SCALE = 0.02
+_REPO = Path(__file__).resolve().parents[2]
+_QUALITY_CHECK = """#!/usr/bin/env bash
+if [ "$GATE_CASE" = quality_fail ]; then
+  printf '{"phase": "quality", "event": "failure"}\\n' >>"$GATE_EVENTS"
+  exit 5
+fi
+printf '{"phase": "quality", "event": "complete"}\\n' >>"$GATE_EVENTS"
+"""
 _EXTERNAL_DEADLINE = 25.0
 
 _UV = """import json, os, shutil, signal, sys, time
@@ -44,13 +52,17 @@ elif "ruff" in args or "pyright" in args:
     phase = "ruff" if "ruff" in args else "pyright"
     emit("complete", argv=args)
 elif "pytest" in args:
-    phase = "packages" if "packages/cnes_domain" in args else "apps"
+    phase = ("packages" if "packages/cnes_domain" in args
+             else "apps" if "apps/" in args else "root")
     emit("start", argv=args)
     case = os.environ["GATE_CASE"]
     if case == phase + "_hang":
         while True:
             time.sleep(60)
     if phase == "packages" and case == "packages_fail":
+        emit("failure")
+        raise SystemExit(7)
+    if phase == "root" and case == "root_fail":
         emit("failure")
         raise SystemExit(7)
     if phase == "packages" and case == "finite":
@@ -181,15 +193,23 @@ def _tools() -> tuple[str, str, dict[str, str]]:
 
 def _workspace(root: Path) -> tuple[Path, dict[str, str]]:
     work = root / "gate"
-    for name in ("scripts", "bin", "temp", "docs/contracts/schemas", "packages/cnes_infra"):
+    for name in (
+        "scripts/quality/checks.d",
+        "bin",
+        "temp",
+        "docs/contracts/schemas",
+        "packages/cnes_infra",
+    ):
         (work / name).mkdir(parents=True)
     source = Path(
         os.environ.get(
             "S3_GATE_SCRIPT",
-            str(Path(__file__).resolve().parents[2] / "scripts/ci_python_gate.sh"),
+            str(_REPO / "scripts/ci_python_gate.sh"),
         )
     )
     shutil.copyfile(source, work / "scripts/ci_python_gate.sh")
+    shutil.copyfile(_REPO / "scripts/quality/run_checks.sh", work / "scripts/quality/run_checks.sh")
+    (work / "scripts/quality/checks.d/50-synthetic.sh").write_text(_QUALITY_CHECK)
     (work / "docs/contracts/openapi.json").write_text('{"synthetic":"openapi"}\n')
     (work / "docs/contracts/schemas/fixture.json").write_text('{"synthetic":"schema"}\n')
     for name, body in (("uv", _UV), ("timeout", _TIMEOUT)):
@@ -214,7 +234,7 @@ def _records(path: Path) -> list[dict[str, Any]]:
 def _phase_durations(rows: list[dict[str, Any]]) -> tuple[tuple[str, float], ...]:
     phases: dict[str, list[float]] = {}
     for row in rows:
-        if row["phase"] in {"packages", "apps"}:
+        if row["phase"] in {"packages", "apps", "root"}:
             phases.setdefault(row["phase"], []).append(row["observed_monotonic"])
     return tuple((phase, times[-1] - times[0]) for phase, times in phases.items())
 
@@ -262,7 +282,11 @@ def run_gate(root: Path, scenario: str) -> GateRun:
         survivors,
         output,
         tuple(tuple(row["argv"]) for row in rows if row["event"] == "start"),
-        tuple(tuple(row["original_argv"]) for row in _records(root / "timeouts.jsonl")),
+        tuple(
+            tuple(row["original_argv"])
+            for row in _records(root / "timeouts.jsonl")
+            if "pytest" in row["original_argv"]
+        ),
         (wall_started, time.time()),
         _phase_durations(rows),
     )

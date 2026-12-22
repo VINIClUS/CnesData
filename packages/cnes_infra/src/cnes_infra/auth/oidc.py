@@ -1,4 +1,5 @@
 """Verificação OIDC genérica: discovery, JWKS RS256 e identidade sem tenant."""
+
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
@@ -27,7 +28,11 @@ class OidcPrincipal:
 
 class OidcVerifier:
     def __init__(
-        self, issuer: str, audience: str, client: httpx.Client, cache_ttl_seconds: int = 600,
+        self,
+        issuer: str,
+        audience: str,
+        client: httpx.Client,
+        cache_ttl_seconds: int = 600,
     ) -> None:
         self._issuer = issuer
         self._audience = audience
@@ -68,7 +73,11 @@ class OidcVerifier:
         key = self._signing_key(header)
         try:
             return jose_jwt.decode(
-                token, key, algorithms=["RS256"], audience=self._audience, issuer=self._issuer,
+                token,
+                key,
+                algorithms=["RS256"],
+                audience=self._audience,
+                issuer=self._issuer,
             )
         except ExpiredSignatureError:
             raise TokenInvalid("expired") from None

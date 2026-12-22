@@ -1,4 +1,5 @@
 """Mapeamento de erros de /provision/cert para OAuth 400/401/503."""
+
 from __future__ import annotations
 
 import asyncio
@@ -17,6 +18,7 @@ from cnes_domain.refresh_tokens import (
     RefreshTokenInvalid,
     RefreshTokenUnavailable,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.auth import AccessTokenStore, CertAuthority
 from cnes_infra.auth.errors import OAuthError
 
@@ -36,7 +38,8 @@ def stack(session_root_ca):
     app.include_router(provision.router)
     state = app.state
     state.cert_authority = CertAuthority(
-        root_cert_pem=cert_path.read_bytes(), root_key_pem=key_path.read_bytes(),
+        root_cert_pem=cert_path.read_bytes(),
+        root_key_pem=key_path.read_bytes(),
     )
     state.cert_ttl_days = 90
     state.access_token_store = AccessTokenStore()
@@ -48,7 +51,7 @@ def stack(session_root_ca):
 
 def _post(app: FastAPI, *, token: str | None = None, csr: str | None = None):
     if token is None:
-        token = asyncio.run(app.state.access_token_store.issue(tenant_id="354130"))
+        token = asyncio.run(app.state.access_token_store.issue(tenant_id=TenantId("354130")))
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     body = {"csr_pem": csr or csr_pem(), "machine_fingerprint": _BODY_FINGERPRINT}
     return TestClient(app).post("/provision/cert", headers=headers, json=body)
@@ -75,7 +78,7 @@ def test_access_token_desconhecido_responde_401(stack: FastAPI) -> None:
 
 
 def test_sem_ca_responde_503_sem_consumir_o_access_token(stack: FastAPI) -> None:
-    token = asyncio.run(stack.state.access_token_store.issue(tenant_id="354130"))
+    token = asyncio.run(stack.state.access_token_store.issue(tenant_id=TenantId("354130")))
     authority = stack.state.cert_authority
     stack.state.cert_authority = None
     response = _post(stack, token=token)
@@ -93,7 +96,8 @@ def test_csr_invalido_responde_400(stack: FastAPI) -> None:
 
 @pytest.mark.parametrize("error", [CertificateStoreUnavailable(), CertificateConflict()])
 def test_registro_de_certificado_indisponivel_responde_503(
-    stack: FastAPI, error: Exception,
+    stack: FastAPI,
+    error: Exception,
 ) -> None:
     stack.state.certificates.record.side_effect = error
     response = _post(stack)

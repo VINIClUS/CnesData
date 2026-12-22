@@ -22,6 +22,7 @@ from cnes_contracts.manifests.processing import (
 )
 from cnes_contracts.manifests.raw import RawManifest, SourceType
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 from data_processor.sources.sia.contract import SIA_LAYOUT
 from data_processor.sources.sia.normalize import normalize_sia
 from data_processor.sources.sia.reconcile import reconcile_sia
@@ -34,21 +35,34 @@ if TYPE_CHECKING:
     from cnes_contracts.manifests.processing import ReconcileResult
 
 FIXTURES_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "sia"
-TENANT = "354130"
+TENANT = TenantId("354130")
 COMPETENCIA = "2026-01"
 RUN_ID = "run-sia-1"
 NOW = datetime(2026, 2, 1, 4, tzinfo=UTC)
 SUBTYPES = tuple(item.file_subtype for item in SIA_LAYOUT.normalized)
 
 _APA_DTYPES = {
-    **dict.fromkeys(("prd_uid", "prd_cmp", "prd_apanum", "prd_pa", "prd_cbo", "prd_cidpri"),
-                    pl.String),
+    **dict.fromkeys(
+        ("prd_uid", "prd_cmp", "prd_apanum", "prd_pa", "prd_cbo", "prd_cidpri"), pl.String
+    ),
     **dict.fromkeys(("prd_qt_p", "prd_qt_a", "prd_vl_p", "prd_vl_a"), pl.Int64),
     **dict.fromkeys(("apa_dtinic", "apa_dtfim", "apa_cnsexe"), pl.String),
 }
 _BPI_DTYPES = {
-    **dict.fromkeys(("bpi_uid", "bpi_cmp", "bpi_cnsmed", "bpi_cbo", "bpi_flh", "bpi_seq",
-                     "bpi_pa", "bpi_cid", "bpi_dtaten"), pl.String),
+    **dict.fromkeys(
+        (
+            "bpi_uid",
+            "bpi_cmp",
+            "bpi_cnsmed",
+            "bpi_cbo",
+            "bpi_flh",
+            "bpi_seq",
+            "bpi_pa",
+            "bpi_cid",
+            "bpi_dtaten",
+        ),
+        pl.String,
+    ),
     **dict.fromkeys(("bpi_qt_p", "bpi_qt_a"), pl.Int64),
 }
 RAW_DTYPES: dict[str, dict[str, Any]] = {
@@ -56,13 +70,22 @@ RAW_DTYPES: dict[str, dict[str, Any]] = {
     "SIA_BPI": _BPI_DTYPES,
     "SIA_BPIHST": _BPI_DTYPES,
     "DIM_SIGTAP": dict.fromkeys(
-        ("co_procedimento", "no_procedimento", "tp_complexidade", "co_financiamento",
-         "dt_competencia"),
+        (
+            "co_procedimento",
+            "no_procedimento",
+            "tp_complexidade",
+            "co_financiamento",
+            "dt_competencia",
+        ),
         pl.String,
     ),
     "DIM_MUNICIPIO": {
-        "coduf": pl.String, "codmunic": pl.String, "nome": pl.String,
-        "condic": pl.String, "tetopab": pl.Float64, "calcpab": pl.Float64,
+        "coduf": pl.String,
+        "codmunic": pl.String,
+        "nome": pl.String,
+        "condic": pl.String,
+        "tetopab": pl.Float64,
+        "calcpab": pl.Float64,
     },
 }
 
@@ -103,8 +126,11 @@ def load_fixture(name: str) -> Any:
 
 def frame_rows(frame: pl.DataFrame) -> list[dict[str, Any]]:
     return [
-        {name: value.isoformat() if isinstance(value, date) else value
-         for name, value in row.items() if name != "_source_manifest_sha256"}
+        {
+            name: value.isoformat() if isinstance(value, date) else value
+            for name, value in row.items()
+            if name != "_source_manifest_sha256"
+        }
         for row in frame.iter_rows(named=True)
     ]
 
@@ -126,26 +152,36 @@ class SiaHarness:
         return pl.read_parquet(BytesIO(self.store.objects[key]))
 
     def put_raw(self, subtype: str, frame: pl.DataFrame, *, gzipped: bool = False) -> RawManifest:
-        template = next(m for m in load_fixture("raw_manifests.json")
-                        if m["file_subtype"] == subtype)
+        template = next(
+            m for m in load_fixture("raw_manifests.json") if m["file_subtype"] == subtype
+        )
         output = BytesIO()
         frame.write_parquet(output)
         payload = gzip.compress(output.getvalue()) if gzipped else output.getvalue()
         digest = hashlib.sha256(payload).hexdigest()
         self.store.put(template["object_key"], BytesIO(payload), digest)
-        body = {**template, "object_sha256": digest, "row_count": frame.height,
-                "size_bytes": len(payload)}
+        body = {
+            **template,
+            "object_sha256": digest,
+            "row_count": frame.height,
+            "size_bytes": len(payload),
+        }
         raw = RawManifest.model_validate_json(json.dumps(body))
         self.raws.append(raw)
         return raw
 
     def normalize_request(self, raw: RawManifest, **overrides: Any) -> NormalizeRequest:
-        layout = next(item for item in SIA_LAYOUT.normalized
-                      if item.file_subtype == raw.file_subtype)
+        layout = next(
+            item for item in SIA_LAYOUT.normalized if item.file_subtype == raw.file_subtype
+        )
         prefix = f"normalized/{TENANT}/SIA_LOCAL/{COMPETENCIA}/{RUN_ID}"
         fields: dict[str, Any] = {
-            "tenant_id": TENANT, "run_id": RUN_ID, "unit_id": f"unit-{raw.file_subtype}",
-            "attempt": 1, "source_type": SourceType.SIA_LOCAL, "raw_manifests": (raw,),
+            "tenant_id": TENANT,
+            "run_id": RUN_ID,
+            "unit_id": f"unit-{raw.file_subtype}",
+            "attempt": 1,
+            "source_type": SourceType.SIA_LOCAL,
+            "raw_manifests": (raw,),
             "target_keys": tuple(f"{prefix}/{name}" for name in layout.normalized_filenames),
             "normalized_at": NOW,
         }
@@ -169,8 +205,12 @@ class SiaHarness:
     def reconcile_request(self, manifests: tuple[OutputManifest, ...]) -> ReconcileRequest:
         prefix = f"reconciliation/{TENANT}/{COMPETENCIA}/{RUN_ID}"
         return ReconcileRequest(
-            tenant_id=TENANT, competencia=COMPETENCIA, run_id=RUN_ID, unit_id="unit-reconcile",
-            attempt=1, normalized_manifests=manifests,
+            tenant_id=TENANT,
+            competencia=COMPETENCIA,
+            run_id=RUN_ID,
+            unit_id="unit-reconcile",
+            attempt=1,
+            normalized_manifests=manifests,
             reconciliation_key=f"{prefix}/{SIA_LAYOUT.reconciliation_filename}",
             divergence_key=f"{prefix}/{SIA_LAYOUT.divergence_filename}",
             reconciled_at=NOW,
@@ -184,10 +224,14 @@ class SiaHarness:
 
     def materialize_request(self, result: ReconcileResult, **overrides: Any) -> MaterializeRequest:
         fields: dict[str, Any] = {
-            "tenant_id": TENANT, "competencia": COMPETENCIA, "run_id": RUN_ID,
-            "unit_id": "unit-materialize", "attempt": 1,
+            "tenant_id": TENANT,
+            "competencia": COMPETENCIA,
+            "run_id": RUN_ID,
+            "unit_id": "unit-materialize",
+            "attempt": 1,
             "reconciliation_manifest": result.reconciliation_manifest,
-            "divergence_manifest": result.divergence_manifest, "missing_sources": (),
+            "divergence_manifest": result.divergence_manifest,
+            "missing_sources": (),
             "target_keys": tuple(
                 f"serving/{TENANT}/{RUN_ID}/{name}.json" for name in SIA_LAYOUT.serving_documents
             ),

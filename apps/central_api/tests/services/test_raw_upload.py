@@ -25,6 +25,7 @@ from cnes_domain.control_plane.entities import Job
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.ports.control_plane import ControlPlanePort
@@ -65,7 +66,7 @@ class ControlPlane:
         self.jobs = jobs
         self.calls = 0
 
-    def get_job(self, tenant_id: str, job_id: str) -> Job | None:
+    def get_job(self, tenant_id: TenantId, job_id: str) -> Job | None:
         self.calls += 1
         current = self.jobs[min(self.calls - 1, len(self.jobs) - 1)]
         if current is None:
@@ -194,7 +195,7 @@ async def test_upload_consulta_control_plane_fora_da_thread_do_event_loop() -> N
             super().__init__(jobs)
             self.thread_ids: list[int] = []
 
-        def get_job(self, tenant_id: str, job_id: str) -> Job | None:
+        def get_job(self, tenant_id: TenantId, job_id: str) -> Job | None:
             self.thread_ids.append(get_ident())
             return super().get_job(tenant_id, job_id)
 

@@ -1,4 +1,5 @@
 """Composição do billing no lifespan aws."""
+
 import dataclasses
 import hashlib
 import hmac
@@ -11,10 +12,12 @@ from unittest.mock import Mock, patch
 
 import pytest
 
+from cnes_domain.types import TenantId
+
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
-AWS_TENANT = "354130"
+AWS_TENANT = TenantId("354130")
 AWS_ISSUER = "https://id.example.test"
 ACCEPTED_BEARER = "valid"
 SECRET_API = "sk_test_SEGREDO_API"  # noqa: S105
@@ -24,7 +27,9 @@ WEBHOOK_ARN = "arn:aws:secretsmanager:us-east-1:000000000000:secret:webhook"
 TABLE = "cnesdata-test-control-plane"
 KEY = "k" * 16
 CHECKOUT_BODY = {
-    "billing_account_id": "ba_x", "plan_version_id": "pv_x", "idempotency_key": KEY,
+    "billing_account_id": "ba_x",
+    "plan_version_id": "pv_x",
+    "idempotency_key": KEY,
 }
 
 
@@ -33,10 +38,11 @@ def _make_app():
         patch("central_api.app.init_telemetry"),
     ):
         from central_api.app import create_app
+
         return create_app()
 
 
-def _bearer(tenant: str = AWS_TENANT) -> dict[str, str]:
+def _bearer(tenant: TenantId = AWS_TENANT) -> dict[str, str]:
     return {"Authorization": f"Bearer {ACCEPTED_BEARER}", "X-Tenant-Id": tenant}
 
 
@@ -47,7 +53,7 @@ class _Verifier:
         return OidcPrincipal(issuer=AWS_ISSUER, subject="user-1", email=None, display_name=None)
 
 
-def _membership(tenant_id: str, user_id: str):
+def _membership(tenant_id: TenantId, user_id: str):
     from datetime import UTC, datetime
 
     from cnes_domain.control_plane.entities import Membership
@@ -55,8 +61,11 @@ def _membership(tenant_id: str, user_id: str):
     if tenant_id != AWS_TENANT:
         return None
     return Membership(
-        tenant_id=tenant_id, user_id=user_id, role="viewer",
-        created_at=datetime(2026, 9, 1, tzinfo=UTC), oidc_issuer=AWS_ISSUER,
+        tenant_id=tenant_id,
+        user_id=user_id,
+        role="viewer",
+        created_at=datetime(2026, 9, 1, tzinfo=UTC),
+        oidc_issuer=AWS_ISSUER,
     )
 
 
@@ -67,8 +76,12 @@ def _aws_runtime(billing_storage):
     control_plane = Mock(name="control_plane")
     control_plane.get_membership.side_effect = _membership
     return RuntimeComponents(
-        control_plane=control_plane, object_store=Mock(), executor=Mock(),
-        raw_ingestion=Mock(), source_catalog=Mock(), run_planning=Mock(),
+        control_plane=control_plane,
+        object_store=Mock(),
+        executor=Mock(),
+        raw_ingestion=Mock(),
+        source_catalog=Mock(),
+        run_planning=Mock(),
         services=AwsApiServices(
             membership_authorizer=MembershipAuthorizer(control_plane, Mock()),
             serving_access=Mock(),
@@ -151,10 +164,13 @@ def test_aws_disabled_nao_toca_secrets_manager_e_responde_404(monkeypatch, expli
     build, verifier, sess, client = _harness(monkeypatch, session)
     with build, verifier, sess, client:
         checkout = client.post(
-            "/api/v1/billing/checkout", json=CHECKOUT_BODY, headers=_bearer(),
+            "/api/v1/billing/checkout",
+            json=CHECKOUT_BODY,
+            headers=_bearer(),
         )
         status = client.get(
-            "/api/v1/billing/status?billing_account_id=x", headers=_bearer(),
+            "/api/v1/billing/status?billing_account_id=x",
+            headers=_bearer(),
         )
         webhook = client.post("/api/v1/billing/webhooks/stripe", content=b"{}")
 
@@ -175,7 +191,8 @@ def test_aws_stripe_le_segredos_uma_vez_e_valida_assinatura_do_webhook(monkeypat
     session, (build, verifier, sess, client) = _stripe_client(monkeypatch)
     with build as built, verifier, sess, client:
         invalid = client.post(
-            "/api/v1/billing/webhooks/stripe", content=b"{}",
+            "/api/v1/billing/webhooks/stripe",
+            content=b"{}",
             headers={"Stripe-Signature": "t=1,v1=abc"},
         )
         missing = client.post("/api/v1/billing/webhooks/stripe", content=b"{}")
@@ -183,7 +200,8 @@ def test_aws_stripe_le_segredos_uma_vez_e_valida_assinatura_do_webhook(monkeypat
     assert len(_secretsmanager_calls(session)) == 1
     assert built.call_args.args[2] is session
     assert (invalid.status_code, invalid.json()) == (
-        400, {"detail": "stripe_signature_invalid"},
+        400,
+        {"detail": "stripe_signature_invalid"},
     )
     assert missing.status_code == 400
 
@@ -193,8 +211,7 @@ def test_aws_stripe_le_segredos_uma_vez_e_valida_assinatura_do_webhook(monkeypat
     [
         ("post", "/api/v1/billing/accounts", {"idempotency_key": KEY}),
         ("post", "/api/v1/billing/checkout", CHECKOUT_BODY),
-        ("post", "/api/v1/billing/portal",
-         {"billing_account_id": "ba_x", "idempotency_key": KEY}),
+        ("post", "/api/v1/billing/portal", {"billing_account_id": "ba_x", "idempotency_key": KEY}),
         ("get", "/api/v1/billing/status?billing_account_id=x", None),
     ],
 )
@@ -211,7 +228,8 @@ def test_aws_stripe_tenant_sem_membership_retorna_403(monkeypatch) -> None:
     _, (build, verifier, sess, client) = _stripe_client(monkeypatch)
     with build, verifier, sess, client:
         response = client.get(
-            "/api/v1/billing/status?billing_account_id=x", headers=_bearer("999999"),
+            "/api/v1/billing/status?billing_account_id=x",
+            headers=_bearer(TenantId("999999")),
         )
 
     assert response.status_code == 403
@@ -219,12 +237,14 @@ def test_aws_stripe_tenant_sem_membership_retorna_403(monkeypatch) -> None:
 
 
 def test_aws_stripe_nao_vaza_segredos_em_estado_logs_ou_runtime(
-    monkeypatch, caplog,
+    monkeypatch,
+    caplog,
 ) -> None:
     _, (build, verifier, sess, client) = _stripe_client(monkeypatch)
     with caplog.at_level(logging.DEBUG), build as built, verifier, sess, client:
         client.post(
-            "/api/v1/billing/webhooks/stripe", content=b"{}",
+            "/api/v1/billing/webhooks/stripe",
+            content=b"{}",
             headers={"Stripe-Signature": "t=1,v1=abc"},
         )
         state_text = "".join(
@@ -258,7 +278,10 @@ def test_create_aws_clients_mantem_assinatura() -> None:
 
     assert list(inspect.signature(create_aws_clients).parameters) == ["settings", "session"]
     assert list(inspect.signature(build_runtime).parameters) == [
-        "profile", "values", "session", "execution_started",
+        "profile",
+        "values",
+        "session",
+        "execution_started",
     ]
 
 
@@ -300,20 +323,32 @@ def _owned_catalog() -> Mock:
     moment = datetime(2026, 9, 1, tzinfo=UTC)
     catalog = Mock(name="catalog")
     catalog.get_account.return_value = BillingAccount(
-        "ba_x", "cus_x", "user-1", BillingAccountStatus.ACTIVE, moment, moment,
+        "ba_x",
+        "cus_x",
+        "user-1",
+        BillingAccountStatus.ACTIVE,
+        moment,
+        moment,
     )
     return catalog
 
 
 def _signed_event(event_id: str) -> tuple[bytes, str]:
-    payload = json.dumps({
-        "id": event_id, "object": "event", "type": "customer.subscription.updated",
-        "created": int(time.time()), "livemode": False,
-        "data": {"object": {"id": "sub_x", "object": "subscription", "customer": "cus_x"}},
-    }).encode()
+    payload = json.dumps(
+        {
+            "id": event_id,
+            "object": "event",
+            "type": "customer.subscription.updated",
+            "created": int(time.time()),
+            "livemode": False,
+            "data": {"object": {"id": "sub_x", "object": "subscription", "customer": "cus_x"}},
+        }
+    ).encode()
     timestamp = str(int(time.time()))
     digest = hmac.new(
-        SECRET_WEBHOOK.encode(), f"{timestamp}.".encode() + payload, hashlib.sha256,
+        SECRET_WEBHOOK.encode(),
+        f"{timestamp}.".encode() + payload,
+        hashlib.sha256,
     ).hexdigest()
     return payload, f"t={timestamp},v1={digest}"
 
@@ -325,7 +360,8 @@ def test_aws_stripe_compoe_rota_admin_raw_jobs_com_control_plane_do_runtime(monk
     _, (build, verifier, sess, client) = _stripe_client(monkeypatch)
     with build as built, verifier, sess, client:
         response = client.post(
-            "/api/v1/admin/raw-jobs/enqueue", json=ENQUEUE_BODY,
+            "/api/v1/admin/raw-jobs/enqueue",
+            json=ENQUEUE_BODY,
             headers={**_bearer(), "X-Admin-Token": ADMIN_TOKEN, "Idempotency-Key": KEY},
         )
 
@@ -342,7 +378,8 @@ def test_aws_stripe_status_alcanca_projecao_com_catalogo_e_projecao_compostos(
     components = _components_patch(catalog=_owned_catalog(), projection=projection)
     with build, verifier, sess, components, client:
         response = client.get(
-            "/api/v1/billing/status?billing_account_id=ba_x", headers=_bearer(),
+            "/api/v1/billing/status?billing_account_id=ba_x",
+            headers=_bearer(),
         )
 
     assert response.status_code == 200
@@ -359,7 +396,8 @@ def test_aws_stripe_webhook_assinado_e_aceito_no_inbox(monkeypatch) -> None:
     _, (build, verifier, sess, client) = _stripe_client(monkeypatch)
     with build, verifier, sess, _components_patch(inbox=inbox), client:
         response = client.post(
-            "/api/v1/billing/webhooks/stripe", content=payload,
+            "/api/v1/billing/webhooks/stripe",
+            content=payload,
             headers={"Stripe-Signature": signature},
         )
 

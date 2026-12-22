@@ -28,14 +28,12 @@ from cnes_domain.control_plane.entities import Run
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.ports.control_plane import ControlPlanePort
 from cnes_domain.profiles import BillingMode
-from cnes_infra.billing.dynamodb_quota_items import (
-    decode_run_billing_state,
-    encode_run_billing_state,
-)
+from cnes_infra.billing.dynamodb_quota_actions import stored_companion
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key, item_key, run_entity_key
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME, create_table
+from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
     DEPENDENCIES,
@@ -114,10 +112,18 @@ def authorized(**changes: Any) -> AuthorizedRunCommand:
 
 def binding(**changes: Any) -> RunExecutionBindingCommand:
     command = RunExecutionBindingCommand(
-        tenant_id=TENANT, run_id="run-01", wave_id=WAVE, dispatch_id=DISPATCH, generation=1,
-        execution_ref="exec-1", unit_ids=("unit-001",), expected_previous_dispatch_id=None,
-        expected_previous_execution_ref=None, expected_entitlement_version=1,
-        expected_fencing_token=0, bound_at=NOW,
+        tenant_id=TENANT,
+        run_id="run-01",
+        wave_id=WAVE,
+        dispatch_id=DISPATCH,
+        generation=1,
+        execution_ref="exec-1",
+        unit_ids=("unit-001",),
+        expected_previous_dispatch_id=None,
+        expected_previous_execution_ref=None,
+        expected_entitlement_version=1,
+        expected_fencing_token=0,
+        bound_at=NOW,
     )
     return replace(command, **changes)
 
@@ -130,9 +136,7 @@ def read_item(env: Env, key: tuple[str, str]) -> dict[str, Any] | None:
 def overwrite_companion(env: Env, **changes: Any) -> None:
     state = env.plane.get_run_billing_state(TENANT, "run-01")
     assert state is not None
-    env.client.put_item(
-        TableName=TABLE_NAME, Item=encode_run_billing_state(replace(state, **changes))
-    )
+    put_companion(env.client, TABLE_NAME, replace(state, **changes))
 
 
 def test_cria_run_sem_medicao_em_uma_unica_transacao(env: Env) -> None:
@@ -200,8 +204,13 @@ def test_idempotencia_expirada_e_sobrescrita(env: Env) -> None:
 def test_run_existente_sob_outra_chave_e_conflito_sem_gravar_nada(env: Env) -> None:
     env.plane.put_run(
         Run(
-            tenant_id=TENANT, run_id="run-01", competencia="2026-08", dataset_name="cnes_vinculos",
-            state=RunState.WAITING_INPUTS, dependencies=DEPENDENCIES, missing_sources=(),
+            tenant_id=TENANT,
+            run_id="run-01",
+            competencia="2026-08",
+            dataset_name="cnes_vinculos",
+            state=RunState.WAITING_INPUTS,
+            dependencies=DEPENDENCIES,
+            missing_sources=(),
             created_at=NOW,
         )
     )
@@ -257,7 +266,7 @@ def test_estado_de_billing_decodifica_o_companion(env: Env) -> None:
     item = read_item(env, run_billing_key(TENANT, "run-01"))
     assert item is not None
 
-    assert env.plane.get_run_billing_state(TENANT, "run-01") == decode_run_billing_state(item)
+    assert env.plane.get_run_billing_state(TENANT, "run-01") == stored_companion(item).state
 
 
 def test_primeira_vinculacao_persiste_a_execucao(env: Env) -> None:
@@ -361,7 +370,7 @@ def test_replay_resolve_o_run_pelo_recurso_gravado(env: Env) -> None:
 def test_consumo_e_liberacao_delegam_as_reservas_de_quota(env: Env, operation: str) -> None:
     consume = ConsumeReservationCommand(ACCOUNT, "res-1", 0, NOW)
     release = ReleaseReservationCommand(ACCOUNT, "res-1", NOW, "run_failed")
-    with patch("cnes_infra.billing.dynamodb_quota.DynamoQuotaReservations") as quota:
+    with patch("cnes_infra.billing.dynamodb_quota_ledger.QuotaLedger") as quota:
         if operation == "consume":
             result = env.plane.consume_reservation(consume)
             expected = quota.return_value.consume

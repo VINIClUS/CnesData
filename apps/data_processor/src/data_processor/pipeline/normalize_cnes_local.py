@@ -19,21 +19,47 @@ if TYPE_CHECKING:
     from cnes_domain.ports.object_store import ObjectStorePort
 
 _SOURCE_COLUMNS = (
-    "CPF", "CNS", "NOME_PROFISSIONAL", "NOME_SOCIAL", "SEXO", "CBO", "CNES",
-    "TIPO_VINCULO", "SUS", "CH_TOTAL", "CH_AMBULATORIAL", "CH_OUTRAS",
-    "CH_HOSPITALAR", "FONTE",
+    "CPF",
+    "CNS",
+    "NOME_PROFISSIONAL",
+    "NOME_SOCIAL",
+    "SEXO",
+    "CBO",
+    "CNES",
+    "TIPO_VINCULO",
+    "SUS",
+    "CH_TOTAL",
+    "CH_AMBULATORIAL",
+    "CH_OUTRAS",
+    "CH_HOSPITALAR",
+    "FONTE",
 )
 _PROVENANCE_COLUMNS = (
-    "_source_manifest_id", "_source_snapshot_id", "_source_type", "_normalized_at",
+    "_source_manifest_id",
+    "_source_snapshot_id",
+    "_source_type",
+    "_normalized_at",
 )
 _NORMALIZED_COLUMNS = (*_SOURCE_COLUMNS, *_PROVENANCE_COLUMNS)
 _NATURAL_KEY = ("CPF", "CNS", "CNES", "CBO")
+_DELTA_KEY = ("CPF", "CNES", "CBO", "TIPO_VINCULO", "SUS")
 _SCHEMA_VERSION = "cnes-normalized-v1"
+# Canonical form of the Edge identity codes, mirrored by CnesRawRow in dump_agent_go (RQ-012).
+_CANONICAL_WIDTHS = {"CPF": 11, "CNS": 0, "CNES": 7, "CBO": 6, "TIPO_VINCULO": 0, "SUS": 0}
 _FRAME_SCHEMA: dict[str, type[pl.DataType]] = {
-    "CPF": pl.String, "CNS": pl.String, "NOME_PROFISSIONAL": pl.String,
-    "NOME_SOCIAL": pl.String, "SEXO": pl.String, "CBO": pl.String, "CNES": pl.String,
-    "TIPO_VINCULO": pl.String, "SUS": pl.String, "CH_TOTAL": pl.Int64,
-    "CH_AMBULATORIAL": pl.Int64, "CH_OUTRAS": pl.Int64, "CH_HOSPITALAR": pl.Int64,
+    "CPF": pl.String,
+    "CNS": pl.String,
+    "NOME_PROFISSIONAL": pl.String,
+    "NOME_SOCIAL": pl.String,
+    "SEXO": pl.String,
+    "CBO": pl.String,
+    "CNES": pl.String,
+    "TIPO_VINCULO": pl.String,
+    "SUS": pl.String,
+    "CH_TOTAL": pl.Int64,
+    "CH_AMBULATORIAL": pl.Int64,
+    "CH_OUTRAS": pl.Int64,
+    "CH_HOSPITALAR": pl.Int64,
     "FONTE": pl.String,
 }
 
@@ -49,19 +75,50 @@ def normalize_cnes_local(request: NormalizeRequest, store: ObjectStorePort) -> N
         NormalizeResult com um único OutputManifest, schema cnes-normalized-v1.
 
     Raises:
-        ValueError: mais de um target_key, ou objeto não encontrado após put.
+        ValueError: mais de um target_key, delta que toca ou cria identidade repetida
+            do Edge, ou objeto não encontrado após put.
     """
     if len(request.target_keys) != 1:
         raise ValueError("target_keys_must_be_single")
     manifests = request.raw_manifests
     base_manifest = manifests[0]
     frames = [_canonicalize(_read_frame(store, manifest)) for manifest in manifests]
-    current = reconstruct_from_deltas(frames[0], frames[1:], _NATURAL_KEY)
+    current = _replay(frames, manifests)
     normalized = _with_provenance(current, request, base_manifest)
     normalized = normalized.sort(list(_NATURAL_KEY), nulls_last=True, maintain_order=True)
     normalized = normalized.select(list(_NORMALIZED_COLUMNS))
     manifest = _write_and_build_manifest(normalized, request, base_manifest, store)
     return NormalizeResult(manifests=(manifest,))
+
+
+def _replay(frames: list[pl.DataFrame], manifests: tuple[RawManifest, ...]) -> pl.DataFrame:
+    current = frames[0]
+    for manifest, delta in zip(manifests[1:], frames[1:], strict=True):
+        _require_unique_identity(current, delta, manifest.snapshot_id)
+        current = reconstruct_from_deltas(current, [delta], _DELTA_KEY)
+    return current
+
+
+def _edge_identity(frame: pl.DataFrame) -> pl.DataFrame:
+    return frame.select([pl.col(name).fill_null("") for name in _DELTA_KEY])
+
+
+# The Edge delta carries no occurrence index, so a delta that touches or creates a repeated
+# identity is refused instead of replayed.
+def _require_unique_identity(current: pl.DataFrame, delta: pl.DataFrame, snapshot_id: str) -> None:
+    keys = list(_DELTA_KEY)
+    touched = _edge_identity(delta)
+    inserted = _edge_identity(delta.filter(pl.col("_op") == "I"))
+    state = _edge_identity(current)
+    repeated = state.filter(state.is_duplicated()).join(touched, on=keys, how="semi")
+    conflicting = pl.concat([repeated, inserted]).unique()
+    delta_rows = int(touched.is_duplicated().sum())
+    state_rows = state.join(conflicting, on=keys, how="semi").height
+    if delta_rows or state_rows:
+        raise ValueError(
+            f"delta_identity_repeated snapshot_id={snapshot_id} "
+            f"delta_rows={delta_rows} state_rows={state_rows}"
+        )
 
 
 def _read_frame(store: ObjectStorePort, manifest: RawManifest) -> pl.DataFrame:
@@ -78,20 +135,19 @@ def _materialize_missing_columns(frame: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+def _canonical_code(name: str, width: int) -> pl.Expr:
+    text = pl.col(name).str.strip_chars()
+    padded = text.str.pad_start(width, "0")
+    return pl.when(text.str.len_chars() > 0).then(padded).otherwise(text).alias(name)
+
+
 def _canonicalize(frame: pl.DataFrame) -> pl.DataFrame:
     frame = frame.rename({k: v for k, v in MAP_PROFISSIONAL_RAW.items() if k in frame.columns})
     frame = _materialize_missing_columns(frame)
+    frame = frame.with_columns([pl.col(name).cast(dtype) for name, dtype in _FRAME_SCHEMA.items()])
     frame = frame.with_columns(
-        [pl.col(name).cast(dtype) for name, dtype in _FRAME_SCHEMA.items()]
-    )
-    frame = frame.with_columns(
-        pl.col("CPF").str.strip_chars(),
-        pl.col("CNS").str.strip_chars(),
+        *(_canonical_code(name, width) for name, width in _CANONICAL_WIDTHS.items()),
         pl.col("SEXO").str.strip_chars(),
-        pl.col("SUS").str.strip_chars(),
-        pl.col("TIPO_VINCULO").str.strip_chars(),
-        pl.col("CNES").str.strip_chars().str.pad_start(7, "0"),
-        pl.col("CBO").str.strip_chars().str.pad_start(6, "0"),
         normalizar_nfkd(pl.col("NOME_PROFISSIONAL")).alias("NOME_PROFISSIONAL"),
         normalizar_nfkd(pl.col("NOME_SOCIAL")).alias("NOME_SOCIAL"),
         pl.lit("LOCAL").alias("FONTE"),
@@ -114,7 +170,11 @@ def _with_provenance(
 def _serialize(frame: pl.DataFrame) -> bytes:
     output = BytesIO()
     frame.write_parquet(
-        output, compression="zstd", compression_level=3, statistics=True, row_group_size=64_000,
+        output,
+        compression="zstd",
+        compression_level=3,
+        statistics=True,
+        row_group_size=64_000,
     )
     return output.getvalue()
 

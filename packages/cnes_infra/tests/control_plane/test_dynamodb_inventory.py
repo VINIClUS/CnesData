@@ -149,9 +149,7 @@ def test_ttl_do_inventario_e_gravado_como_numero_pelos_adapters() -> None:
     assert _written_type_tags(attribute) == {_TTL_NUMBER_TYPE}
 
 
-@pytest.mark.parametrize(
-    "index", CONTROL_PLANE_INVENTORY.indexes, ids=lambda index: index.name
-)
+@pytest.mark.parametrize("index", CONTROL_PLANE_INVENTORY.indexes, ids=lambda index: index.name)
 def test_codec_le_candidatos_pelas_chaves_e_projecao_do_inventario(
     index: GlobalSecondaryIndex,
 ) -> None:

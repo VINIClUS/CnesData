@@ -52,8 +52,10 @@ class CoordinatorExecutor(RecordingExecutor):
             delivered_at=None,
         )
         finalize = FinalizeRunCancellation(
-            tenant_id=TENANT, run_id=request.run_id,
-            expected_state=RunState.CANCEL_REQUESTED, canceled_at=self.env.clock.now(),
+            tenant_id=TENANT,
+            run_id=request.run_id,
+            expected_state=RunState.CANCEL_REQUESTED,
+            canceled_at=self.env.clock.now(),
         )
         self.env.plane.finalize_run_cancellation(finalize, event)
 

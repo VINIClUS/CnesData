@@ -25,6 +25,7 @@ from cnes_domain.billing.errors import (
 )
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from central_api.services.agent_admission import EdgeAgentRegistry
@@ -42,7 +43,7 @@ class Resolver:
     def __init__(self, error: Exception | None = None) -> None:
         self.error = error
 
-    def resolve(self, tenant_id: str) -> str:
+    def resolve(self, tenant_id: TenantId) -> str:
         if self.error is not None:
             raise self.error
         return "acct-1"
@@ -64,7 +65,9 @@ def client(control: ControlPlane, resolver: Resolver, gate: Gate) -> TestClient:
     app = FastAPI()
     app.include_router(router)
     identity = EdgeIdentity(
-        tenant_id="354130", agent_id="agent-1", certificate_fingerprint=FINGERPRINT,
+        tenant_id=TenantId("354130"),
+        agent_id="agent-1",
+        certificate_fingerprint=FINGERPRINT,
     )
     gates = ApiBillingGates(
         BillingMode.STRIPE,
@@ -129,10 +132,17 @@ def test_dependencia_padrao_usa_control_plane_sem_gates() -> None:
 
     admission = get_agent_admission(cast("ControlPlanePort", control))
 
-    assert admission.admit(
-        EdgeIdentity(tenant_id="354130", agent_id="agent-1", certificate_fingerprint=FINGERPRINT),
-        NOW,
-    ).agent_id == "agent-1"
+    assert (
+        admission.admit(
+            EdgeIdentity(
+                tenant_id=TenantId("354130"),
+                agent_id="agent-1",
+                certificate_fingerprint=FINGERPRINT,
+            ),
+            NOW,
+        ).agent_id
+        == "agent-1"
+    )
     assert control.calls == ["register_agent"]
 
 
@@ -168,7 +178,9 @@ def test_agente_revogado_continua_403_pelo_codigo() -> None:
 
 def test_idempotencia_conflitante_409() -> None:
     response = client(
-        ControlPlane(None), Resolver(), Gate(IdempotencyConflict("key=x")),
+        ControlPlane(None),
+        Resolver(),
+        Gate(IdempotencyConflict("key=x")),
     ).get("/api/v1/edge/jobs/next")
 
     assert response.status_code == 409
@@ -177,7 +189,9 @@ def test_idempotencia_conflitante_409() -> None:
 
 def test_erro_de_billing_generico_503() -> None:
     response = client(
-        ControlPlane(None), Resolver(), Gate(PublishDenied("reason=x")),
+        ControlPlane(None),
+        Resolver(),
+        Gate(PublishDenied("reason=x")),
     ).get("/api/v1/edge/jobs/next")
 
     assert response.status_code == 503

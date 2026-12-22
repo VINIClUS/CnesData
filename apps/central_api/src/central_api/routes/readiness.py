@@ -58,10 +58,15 @@ class StsReadiness:
 
 def sts_readiness(session: Session, settings: AwsRuntimeSettings) -> StsReadiness:
     """Returns: StsReadiness sobre um cliente STS da sessão boto3 do lifespan aws."""
-    client = cast("StsClient", session.client(  # pyright: ignore[reportUnknownMemberType]
-        "sts", region_name=settings.region, endpoint_url=settings.service_endpoint_url,
-        config=_STS_CONFIG,
-    ))
+    client = cast(
+        "StsClient",
+        session.client(  # pyright: ignore[reportUnknownMemberType]
+            "sts",
+            region_name=settings.region,
+            endpoint_url=settings.service_endpoint_url,
+            config=_STS_CONFIG,
+        ),
+    )
     return StsReadiness(client)
 
 

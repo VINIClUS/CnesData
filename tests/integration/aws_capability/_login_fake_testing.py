@@ -142,7 +142,11 @@ class FakeIdp:
         grant = form.get("grant_type")
         keys = {
             "authorization_code": {
-                "grant_type", "client_id", "code", "redirect_uri", "code_verifier",
+                "grant_type",
+                "client_id",
+                "code",
+                "redirect_uri",
+                "code_verifier",
             },
             "refresh_token": {"grant_type", "client_id", "refresh_token"},
         }

@@ -12,10 +12,10 @@ from cnes_domain.control_plane.entities import ManifestRef, OutboxEvent, RunUnit
 from cnes_domain.control_plane.enums import RunState, RunUnitState
 from cnes_domain.control_plane.errors import FenceRejected
 from cnes_domain.profiles import BillingMode
-from cnes_infra.billing.dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
+from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import TENANT
 from packages.cnes_infra.tests.billing.test_control_plane_extensions import (
     OTHER_DISPATCH,
@@ -36,9 +36,7 @@ from packages.cnes_infra.tests.billing.test_control_plane_extensions_claims impo
 STRIPE = BillingMode.STRIPE
 DISABLED = BillingMode.DISABLED
 ENFORCE = BillingEnforcementMode.ENFORCE
-OUTPUT = ManifestRef(
-    manifest_id="out", manifest_key=f"raw/{TENANT}/CNES/2026-08/out/manifest.json"
-)
+OUTPUT = ManifestRef(manifest_id="out", manifest_key=f"raw/{TENANT}/CNES/2026-08/out/manifest.json")
 
 
 @pytest.fixture
@@ -50,9 +48,7 @@ def env() -> Iterator[Env]:
 def overwrite(env: Env, plane: DynamoDBControlPlane, **changes: Any) -> None:
     state = plane.get_run_billing_state(TENANT, "run-01")
     assert state is not None
-    env.client.put_item(
-        TableName=TABLE_NAME, Item=encode_run_billing_state(replace(state, **changes))
-    )
+    put_companion(env.client, TABLE_NAME, replace(state, **changes))
 
 
 def bind_other_dispatch(env: Env, plane: DynamoDBControlPlane) -> None:
@@ -84,17 +80,26 @@ def leased(env: Env, mode: BillingMode) -> tuple[DynamoDBControlPlane, RunUnit]:
 
 def event() -> OutboxEvent:
     return OutboxEvent(
-        tenant_id=TENANT, event_id="evt-unit", event_type="unit.finished",
-        aggregate_id="run-01", payload={}, created_at=NOW, delivered_at=None,
+        tenant_id=TENANT,
+        event_id="evt-unit",
+        event_type="unit.finished",
+        aggregate_id="run-01",
+        payload={},
+        created_at=NOW,
+        delivered_at=None,
     )
 
 
 def commit(plane: DynamoDBControlPlane, unit: RunUnit) -> RunUnit:
     return plane.commit_run_unit(
         CommitRunUnit(
-            tenant_id=TENANT, run_id="run-01", unit_id=UNIT_ID,
+            tenant_id=TENANT,
+            run_id="run-01",
+            unit_id=UNIT_ID,
             dispatch_id=cast("str", unit.dispatch_id),
-            owner="worker-a", fencing_token=unit.fencing_token, output_manifests=(OUTPUT,),
+            owner="worker-a",
+            fencing_token=unit.fencing_token,
+            output_manifests=(OUTPUT,),
         ),
         event(),
     )
@@ -103,9 +108,13 @@ def commit(plane: DynamoDBControlPlane, unit: RunUnit) -> RunUnit:
 def fail(plane: DynamoDBControlPlane, unit: RunUnit) -> RunUnit:
     return plane.fail_run_unit(
         FailRunUnit(
-            tenant_id=TENANT, run_id="run-01", unit_id=UNIT_ID,
+            tenant_id=TENANT,
+            run_id="run-01",
+            unit_id=UNIT_ID,
             dispatch_id=cast("str", unit.dispatch_id),
-            owner="worker-a", fencing_token=unit.fencing_token, error_code="boom",
+            owner="worker-a",
+            fencing_token=unit.fencing_token,
+            error_code="boom",
             retryable=True,
         ),
         event(),
@@ -130,8 +139,12 @@ def stored_state(plane: DynamoDBControlPlane) -> RunUnitState:
 
 @pytest.mark.parametrize("action", sorted(FINISH))
 @pytest.mark.parametrize(("mode", "mutation", "allowed"), CASES)
-def test_unidade_respeita_o_companion_ao_finalizar(
-    env: Env, action: str, mode: BillingMode, mutation: str, allowed: bool,
+def test_unidade_respeita_o_companion_ao_finalizar(  # noqa: PLR0913
+    env: Env,
+    action: str,
+    mode: BillingMode,
+    mutation: str,
+    allowed: bool,
 ) -> None:
     plane, unit = leased(env, mode)
     mutate(env, plane, mutation)
@@ -191,8 +204,11 @@ def revoke_before_transaction(env: Env, plane: DynamoDBControlPlane) -> None:
         overwrite(env, plane, cancel_requested=True)
         plane.transition_run(
             TransitionRun(
-                tenant_id=TENANT, run_id="run-01", expected_state=RunState.PROCESSING,
-                new_state=RunState.CANCEL_REQUESTED, missing_sources=(),
+                tenant_id=TENANT,
+                run_id="run-01",
+                expected_state=RunState.PROCESSING,
+                new_state=RunState.CANCEL_REQUESTED,
+                missing_sources=(),
             ),
             event().model_copy(update={"event_id": "evt-cancel"}),
         )
@@ -202,7 +218,8 @@ def revoke_before_transaction(env: Env, plane: DynamoDBControlPlane) -> None:
 
 @pytest.mark.parametrize("action", sorted(FINISH))
 def test_revogacao_entre_leitura_e_transacao_e_classificada_como_fence(
-    env: Env, action: str,
+    env: Env,
+    action: str,
 ) -> None:
     plane, unit = leased(env, STRIPE)
     revoke_before_transaction(env, plane)

@@ -24,6 +24,7 @@ from cnes_domain.control_plane.commands import PublicationPermit, PublishDataset
 from cnes_domain.control_plane.entities import DatasetVersion, Membership, OutboxEvent, Run
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.orchestration.source_catalog import build_source_catalog
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.aws_backend import (
     TEST_BUCKET,
     open_dynamodb_plane,
@@ -37,7 +38,7 @@ if TYPE_CHECKING:
     from cnes_domain.ports.serving import ServingGrant, ServingRequest
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
-TENANT = "354130"
+TENANT = TenantId("354130")
 USER = "user-1"
 COMPETENCIA = "2026-07"
 DOCUMENT = "overview"
@@ -75,16 +76,30 @@ def manifest_key(run_id: str) -> str:
 
 def _run_manifest(publication: Publication, digest: str) -> RunManifest:
     output = OutputManifest(
-        manifest_version=1, manifest_id=f"serving-{publication.run_id}", tenant_id=TENANT,
-        layer="serving", source_type=None, competencia=COMPETENCIA, run_id=publication.run_id,
-        unit_id="unit-materialize", attempt=1, schema_version="cnes-serving-v1",
-        object_key=serving_key(publication.run_id), object_sha256=digest, row_count=1,
+        manifest_version=1,
+        manifest_id=f"serving-{publication.run_id}",
+        tenant_id=TENANT,
+        layer="serving",
+        source_type=None,
+        competencia=COMPETENCIA,
+        run_id=publication.run_id,
+        unit_id="unit-materialize",
+        attempt=1,
+        schema_version="cnes-serving-v1",
+        object_key=serving_key(publication.run_id),
+        object_sha256=digest,
+        row_count=1,
         created_at=NOW,
     )
     return RunManifest(
-        manifest_version=1, tenant_id=TENANT, dataset_name=publication.dataset,
-        run_id=publication.run_id, competencia=COMPETENCIA, outputs=(output,),
-        missing_sources=(), published_at=NOW,
+        manifest_version=1,
+        tenant_id=TENANT,
+        dataset_name=publication.dataset,
+        run_id=publication.run_id,
+        competencia=COMPETENCIA,
+        outputs=(output,),
+        missing_sources=(),
+        published_at=NOW,
     )
 
 
@@ -101,28 +116,47 @@ def _stage_objects(store: ObjectStorePort, publication: Publication) -> None:
 
 def _publishing_run(publication: Publication) -> Run:
     return Run(
-        tenant_id=TENANT, run_id=publication.run_id, competencia=COMPETENCIA,
-        dataset_name=publication.dataset, state=RunState.PUBLISHING,
-        dependencies=RUN_DEPENDENCIES, missing_sources=(), created_at=NOW,
+        tenant_id=TENANT,
+        run_id=publication.run_id,
+        competencia=COMPETENCIA,
+        dataset_name=publication.dataset,
+        state=RunState.PUBLISHING,
+        dependencies=RUN_DEPENDENCIES,
+        missing_sources=(),
+        created_at=NOW,
     )
 
 
 def _publish_command(publication: Publication) -> PublishDataset:
     run_id = publication.run_id
     version = DatasetVersion(
-        tenant_id=TENANT, dataset_name=publication.dataset, version_id=run_id, run_id=run_id,
-        run_manifest_key=manifest_key(run_id), created_at=NOW,
+        tenant_id=TENANT,
+        dataset_name=publication.dataset,
+        version_id=run_id,
+        run_id=run_id,
+        run_manifest_key=manifest_key(run_id),
+        created_at=NOW,
     )
     event = OutboxEvent(
-        tenant_id=TENANT, event_id=f"published:{run_id}", event_type="reconciliation.published",
-        aggregate_id=run_id, payload={"dataset_name": publication.dataset, "version_id": run_id},
-        created_at=NOW, delivered_at=None,
+        tenant_id=TENANT,
+        event_id=f"published:{run_id}",
+        event_type="reconciliation.published",
+        aggregate_id=run_id,
+        payload={"dataset_name": publication.dataset, "version_id": run_id},
+        created_at=NOW,
+        delivered_at=None,
     )
     return PublishDataset(
-        version=version, pointer_name="current", expected_version_id=publication.expected,
-        final_state=RunState.PUBLISHED, missing_sources=(),
+        version=version,
+        pointer_name="current",
+        expected_version_id=publication.expected,
+        final_state=RunState.PUBLISHED,
+        missing_sources=(),
         publication_permit=PublicationPermit(
-            tenant_id=TENANT, run_id=run_id, policy_version=0, fencing_token=0,
+            tenant_id=TENANT,
+            run_id=run_id,
+            policy_version=0,
+            fencing_token=0,
         ),
         event=event,
     )
@@ -130,11 +164,16 @@ def _publish_command(publication: Publication) -> PublishDataset:
 
 def build_app(access: RecordingAccess, store: ObjectStorePort) -> FastAPI:
     signer = boto3.client(
-        "s3", region_name="us-east-1",
-        aws_access_key_id="testing", aws_secret_access_key="testing",  # noqa: S106
+        "s3",
+        region_name="us-east-1",
+        aws_access_key_id="testing",
+        aws_secret_access_key="testing",  # noqa: S106
     )
     signed = S3SignedServingAccess(
-        access, store, signer, SignedServingSettings(bucket=TEST_BUCKET, ttl_seconds=300),
+        access,
+        store,
+        signer,
+        SignedServingSettings(bucket=TEST_BUCKET, ttl_seconds=300),
     )
     delivery = serving.signed_serving_delivery(signed, lambda: NOW)
     app = FastAPI()

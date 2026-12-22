@@ -31,8 +31,11 @@ class RawAWSConfig:
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> RawAWSConfig:
         names = (
-            "RAW_DYNAMODB_TABLE", "RAW_S3_BUCKET", "RAW_AWS_REGION",
-            "RAW_AWS_ACCESS_KEY_ID", "RAW_AWS_SECRET_ACCESS_KEY",
+            "RAW_DYNAMODB_TABLE",
+            "RAW_S3_BUCKET",
+            "RAW_AWS_REGION",
+            "RAW_AWS_ACCESS_KEY_ID",
+            "RAW_AWS_SECRET_ACCESS_KEY",
         )
         if any(not env.get(name, "").strip() for name in names):
             raise ValueError("raw_aws_config_missing")
@@ -51,6 +54,12 @@ def build_raw_aws_runtime(config: RawAWSConfig, clock: Callable[[], datetime]):
     s3.head_bucket(Bucket=config.bucket, ExpectedBucketOwner=_RAW_BUCKET_OWNER)
     control = DynamoDBControlPlane(dynamodb, config.table, clock)
     objects = S3ObjectStore(s3, config.bucket)
-    return control, RawUploadService(control, objects, clock), RawIngestionService(
-        control, objects, DeltaPolicy(),
+    return (
+        control,
+        RawUploadService(control, objects, clock),
+        RawIngestionService(
+            control,
+            objects,
+            DeltaPolicy(),
+        ),
     )

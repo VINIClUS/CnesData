@@ -187,7 +187,10 @@ def test_redige_argumento_posicional_rotulado_como_sensivel() -> None:
 
     logger.info(
         "user_created user_id=%s email=%s tenant_id=%s role=%s",
-        "user-1", "secret-value", "354130", "admin",
+        "user-1",
+        "secret-value",
+        "354130",
+        "admin",
     )
     logger.info("download Signed_URL='%s' ok=100%% n=%d", "secret-value", 3)
     logger.info("header Authorization: %r", "secret-value")

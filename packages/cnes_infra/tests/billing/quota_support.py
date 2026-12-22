@@ -18,8 +18,9 @@ from cnes_domain.billing.commands import (
 )
 from cnes_domain.billing.models import CapacityKind, EntitlementSnapshot, QuotaLimits
 from cnes_domain.control_plane.entities import RunDependency
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import encode_snapshot
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import capacity_usage_key
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import (
@@ -31,7 +32,7 @@ from packages.cnes_infra.tests.billing.billing_factories import (
 from packages.cnes_infra.tests.contracts.clock import MutableClock
 
 ACCOUNT = "ba_01"
-TENANT = "354130"
+TENANT = TenantId("354130")
 HASH_A = "a" * 64
 HASH_B = "b" * 64
 RESERVATION_TTL = timedelta(minutes=15)
@@ -44,7 +45,7 @@ DEPENDENCIES = (
 @dataclass(frozen=True, slots=True)
 class QuotaEnv:
     client: Any
-    repo: DynamoQuotaReservations
+    repo: QuotaLedger
     control_plane: DynamoDBControlPlane
     clock: MutableClock
 
@@ -74,10 +75,16 @@ def seed_snapshot(client: Any, snapshot: EntitlementSnapshot) -> None:
 
 def seed_capacity(client: Any, tenants: int = 0, agents: int = 0, account: str = ACCOUNT) -> None:
     pk, sk = capacity_usage_key(account)
-    client.put_item(TableName=TABLE_NAME, Item={
-        "pk": {"S": pk}, "sk": {"S": sk}, "entity": {"S": "BILLINGUSAGE"},
-        "tenant_count": {"N": str(tenants)}, "agent_count": {"N": str(agents)},
-    })
+    client.put_item(
+        TableName=TABLE_NAME,
+        Item={
+            "pk": {"S": pk},
+            "sk": {"S": sk},
+            "entity": {"S": "BILLINGUSAGE"},
+            "tenant_count": {"N": str(tenants)},
+            "agent_count": {"N": str(agents)},
+        },
+    )
 
 
 @contextmanager
@@ -91,7 +98,7 @@ def quota_env(
         if seeded:
             seed_capacity(client)
         clock = MutableClock(NOW)
-        repo = DynamoQuotaReservations(client, TABLE_NAME, clock.now)
+        repo = QuotaLedger(client, TABLE_NAME, clock.now)
         control_plane = DynamoDBControlPlane(client, TABLE_NAME, clock.now)
         yield QuotaEnv(client, repo, control_plane, clock)
 

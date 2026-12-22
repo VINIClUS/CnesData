@@ -1,4 +1,5 @@
 """Gate de entitlement do serving: ordem, retenção, cache e auditoria sem ids."""
+
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import Mock
@@ -36,6 +37,7 @@ from cnes_domain.billing.policy import EntitlementPolicy
 from cnes_domain.control_plane.entities import DatasetVersion
 from cnes_domain.ports.serving import ServingAccessPort, ServingGrant, ServingRequest
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.billing.cache import LocalEntitlementCache
 from cnes_infra.billing.disabled import DisabledQuotaReservations, disabled_snapshot
 
@@ -43,7 +45,7 @@ if TYPE_CHECKING:
     from cnes_domain.billing.ports import EntitlementProjectionPort
 
 NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)
-TENANT = "tenant-a"
+TENANT = TenantId("tenant-a")
 USER = "user-secret-1"
 ACCOUNT = "ba_secret_01"
 RUN_ID = "run-01"
@@ -58,9 +60,20 @@ def _snapshot(
     features: frozenset[str] = frozenset({"serving_history"}),
 ) -> EntitlementSnapshot:
     return EntitlementSnapshot(
-        ACCOUNT, "sub_1", status, False, "plan-1", features,
+        ACCOUNT,
+        "sub_1",
+        status,
+        False,
+        "plan-1",
+        features,
         QuotaLimits(1, 1, 1, 1, retention_days, 1),
-        NOW, NOW, None, NOW + timedelta(days=1), 3, NOW, "evt_1",
+        NOW,
+        NOW,
+        None,
+        NOW + timedelta(days=1),
+        3,
+        NOW,
+        "evt_1",
     )
 
 
@@ -82,7 +95,7 @@ class FakeVersions:
         self.version = version
         self.calls: list[tuple[str, str, str]] = []
 
-    def get_dataset_version(self, tenant_id: str, dataset_name: str, version_id: str):
+    def get_dataset_version(self, tenant_id: TenantId, dataset_name: str, version_id: str):
         self.calls.append((tenant_id, dataset_name, version_id))
         return self.version
 
@@ -94,14 +107,16 @@ def _gates(
     resolver: Mock | TenantAccountResolver | None = None,
 ) -> ApiBillingGates:
     quotas = DisabledQuotaReservations(lambda: NOW)
-    gate = EntitlementGate(EntitlementGateDependencies(
-        projection=cast("EntitlementProjectionPort", projection),
-        quotas=quotas,
-        clock=lambda: NOW,
-        run_settings=RunReservationSettings(1, lambda: "res-1", timedelta(minutes=5)),
-        policy=EntitlementPolicy(mode),
-        cache=cache,
-    ))
+    gate = EntitlementGate(
+        EntitlementGateDependencies(
+            projection=cast("EntitlementProjectionPort", projection),
+            quotas=quotas,
+            clock=lambda: NOW,
+            run_settings=RunReservationSettings(1, lambda: "res-1", timedelta(minutes=5)),
+            policy=EntitlementPolicy(mode),
+            cache=cache,
+        )
+    )
     accounts = resolver or Mock(spec=TenantAccountResolver)
     if resolver is None:
         cast("Mock", accounts.resolve).return_value = ACCOUNT
@@ -110,7 +125,10 @@ def _gates(
 
 def _version(created_at: datetime) -> DatasetVersion:
     return DatasetVersion(
-        tenant_id=TENANT, dataset_name="cnes", version_id=RUN_ID, run_id=RUN_ID,
+        tenant_id=TENANT,
+        dataset_name="cnes",
+        version_id=RUN_ID,
+        run_id=RUN_ID,
         run_manifest_key=f"reconciliation/{TENANT}/2026-09/{RUN_ID}/run-manifest.json",
         created_at=created_at,
     )
@@ -122,7 +140,10 @@ def _inner(error: ServingUnavailable | None = None) -> Mock:
         inner.authorize.side_effect = error
     else:
         inner.authorize.return_value = ServingGrant(
-            tenant_id=TENANT, run_id=RUN_ID, version_id=RUN_ID, object_keys=(KEY,),
+            tenant_id=TENANT,
+            run_id=RUN_ID,
+            version_id=RUN_ID,
+            object_keys=(KEY,),
         )
     return inner
 
@@ -133,7 +154,10 @@ def _request() -> ServingRequest:
 
 def _access(gates: ApiBillingGates, versions=None, inner=None) -> EntitledServingAccess:
     return EntitledServingAccess(
-        inner or _inner(), gates, versions or FakeVersions(None), lambda: NOW,
+        inner or _inner(),
+        gates,
+        versions or FakeVersions(None),
+        lambda: NOW,
     )
 
 
@@ -158,9 +182,7 @@ def test_admin_revoked_nega_na_hora_mesmo_com_snapshot_anterior_em_cache(caplog)
 
     assert captured.value.code == "entitlement_denied"
     assert projection.calls == [(ACCOUNT, ReadConsistency.STRONG)]
-    assert _audit_lines(caplog) == [
-        "serving_denied reason=admin_revoked access_level=blocked"
-    ]
+    assert _audit_lines(caplog) == ["serving_denied reason=admin_revoked access_level=blocked"]
     _assert_sem_ids(caplog)
 
 
@@ -257,8 +279,7 @@ def test_conta_ausente_em_stripe_nega(caplog) -> None:
     assert captured.value.code == "billing_account_missing"
     assert projection.calls == []
     assert _audit_lines(caplog) == [
-        "serving_denied reason=billing_account_missing "
-        "access_level=blocked"
+        "serving_denied reason=billing_account_missing access_level=blocked"
     ]
     _assert_sem_ids(caplog)
 
@@ -270,9 +291,7 @@ def test_snapshot_ausente_nega_com_motivo_do_dominio(caplog) -> None:
         _access(_gates(FakeProjection(None))).authorize(_request())
 
     assert captured.value.code == "entitlement_denied"
-    assert _audit_lines(caplog) == [
-        "serving_denied reason=snapshot_missing access_level=blocked"
-    ]
+    assert _audit_lines(caplog) == ["serving_denied reason=snapshot_missing access_level=blocked"]
 
 
 def test_negacao_sem_reason_no_dominio_usa_codigo_padrao(caplog) -> None:
@@ -286,11 +305,14 @@ def test_negacao_sem_reason_no_dominio_usa_codigo_padrao(caplog) -> None:
     assert "reason=entitlement_denied access_level=blocked" in caplog.text
 
 
-@pytest.mark.parametrize("error", [
-    RetryableBillingError("dynamodb_throttled"),
-    BillingDependencyError("dynamodb_unavailable"),
-    PermanentBillingError("billing_item_corrupt"),
-])
+@pytest.mark.parametrize(
+    "error",
+    [
+        RetryableBillingError("dynamodb_throttled"),
+        BillingDependencyError("dynamodb_unavailable"),
+        PermanentBillingError("billing_item_corrupt"),
+    ],
+)
 def test_projecao_indisponivel_503(error, caplog) -> None:
     caplog.set_level("INFO", logger=LOGGER)
 

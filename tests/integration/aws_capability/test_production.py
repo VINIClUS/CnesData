@@ -115,7 +115,8 @@ def test_receive_le_uma_linha_json_com_timeout_limitado() -> None:
 
 
 @pytest.mark.parametrize(
-    "chunks", [[], [b"not-json\n"], [b"[1, 2]\n"], [b"x" * 100_000], [b'{"a": 1}']],
+    "chunks",
+    [[], [b"not-json\n"], [b"[1, 2]\n"], [b"x" * 100_000], [b'{"a": 1}']],
     ids=["eof", "invalido", "nao_objeto", "grande_demais", "sem_quebra_de_linha"],
 )
 def test_receive_retorna_none_para_ack_ausente_invalido_ou_incompleto(

@@ -1,4 +1,5 @@
 """Registro, controle, ticket e locators do canary de modo: campos fechados e uniões."""
+
 from __future__ import annotations
 
 import json
@@ -14,6 +15,7 @@ from cnes_domain.orchestration.mode_canary import (
     ModeCanaryRecord,
     SyntheticEffectTicket,
 )
+from cnes_domain.types import TenantId
 
 H = "a" * 64
 G = "b" * 64
@@ -53,44 +55,83 @@ RECORD_FIELDS = (
 
 def _promotion() -> dict[str, Any]:
     return {
-        "schema": "cnesdata.mode-canary/v2", "activation_sha256": H, "candidate_sha256": G,
-        "source_sha": "d" * 40, "release_id": "r-499", "canary_id": CANARY_ID,
-        "owner_sha256": H, "promotion_id": "promo-1", "promotion_generation": 3,
-        "phase_receipt_sha256": G, "machine_arn": "arn:aws:states:us-east-2:0:stateMachine:m",
+        "schema": "cnesdata.mode-canary/v2",
+        "activation_sha256": H,
+        "candidate_sha256": G,
+        "source_sha": "d" * 40,
+        "release_id": "r-499",
+        "canary_id": CANARY_ID,
+        "owner_sha256": H,
+        "promotion_id": "promo-1",
+        "promotion_generation": 3,
+        "phase_receipt_sha256": G,
+        "machine_arn": "arn:aws:states:us-east-2:0:stateMachine:m",
         "revisions": {"unit": "u:1", "recovery": "r:1", "audit": "a:1"},
-        "run_ids": ["unit-aaaaaaaaaaaaaaaa"], "fixture_manifest_sha256": H,
-        "seed_manifest_sha256": G, "fixed_deadline": T2, "stage_deadline": T1,
-        "canary_deadline": T1, "phase": "unit", "freeze_policy_sha256": H, "expires_at": T2,
-        "context_kind": "promotion", "context_manifest_sha256": G, "scenario": "unit_wave",
-        "fault": "none", "mode": "unit",
+        "run_ids": ["unit-aaaaaaaaaaaaaaaa"],
+        "fixture_manifest_sha256": H,
+        "seed_manifest_sha256": G,
+        "fixed_deadline": T2,
+        "stage_deadline": T1,
+        "canary_deadline": T1,
+        "phase": "unit",
+        "freeze_policy_sha256": H,
+        "expires_at": T2,
+        "context_kind": "promotion",
+        "context_manifest_sha256": G,
+        "scenario": "unit_wave",
+        "fault": "none",
+        "mode": "unit",
     }
 
 
 def _readiness() -> dict[str, Any]:
     record = _promotion()
-    record.update({
-        "context_kind": "readiness", "phase": "readiness", "fixed_deadline": None,
-        "stage_deadline": T2, "canary_deadline": T2, "scenario": "readiness_pipeline",
-        "promotion_id": None, "promotion_generation": None,
-    })
+    record.update(
+        {
+            "context_kind": "readiness",
+            "phase": "readiness",
+            "fixed_deadline": None,
+            "stage_deadline": T2,
+            "canary_deadline": T2,
+            "scenario": "readiness_pipeline",
+            "promotion_id": None,
+            "promotion_generation": None,
+        }
+    )
     return record
 
 
 def _control() -> dict[str, Any]:
     return {
-        "schema": "cnesdata.mode-canary-control/v1", "owner_sha256": H, "generation": 3,
-        "context_kind": "promotion", "context_manifest_sha256": G, "admission_state": "ACTIVE",
-        "admitted_at": T0, "deadline": T2, "sealed_at": None, "ledger_sha256": H,
+        "schema": "cnesdata.mode-canary-control/v1",
+        "owner_sha256": H,
+        "generation": 3,
+        "context_kind": "promotion",
+        "context_manifest_sha256": G,
+        "admission_state": "ACTIVE",
+        "admitted_at": T0,
+        "deadline": T2,
+        "sealed_at": None,
+        "ledger_sha256": H,
         "admitted_counts": {"unit_tasks": 0, "recovery_resumes": 0, "recovery_hangs": 0},
     }
 
 
 def _ticket() -> dict[str, Any]:
     return {
-        "schema": "cnesdata.mode-canary-effect/v1", "effect_id": H, "owner_sha256": G,
-        "generation": 3, "context_manifest_sha256": H, "phase_record_sha256": G,
-        "effect_kind": "start-execution", "request_sha256": H, "target_sha256": G,
-        "admitted_at": T0, "deadline": T2, "state": "PENDING", "receipt_sha256": None,
+        "schema": "cnesdata.mode-canary-effect/v1",
+        "effect_id": H,
+        "owner_sha256": G,
+        "generation": 3,
+        "context_manifest_sha256": H,
+        "phase_record_sha256": G,
+        "effect_kind": "start-execution",
+        "request_sha256": H,
+        "target_sha256": G,
+        "admitted_at": T0,
+        "deadline": T2,
+        "state": "PENDING",
+        "receipt_sha256": None,
     }
 
 
@@ -219,8 +260,10 @@ def test_controle_ativo_e_selado_validos() -> None:
         ({"generation": 0}, "generation"),
         ({"deadline": T0}, "deadline"),
         ({"admitted_counts": {"unit_tasks": 0}}, "admitted_counts"),
-        ({"admitted_counts": {"unit_tasks": -1, "recovery_resumes": 0, "recovery_hangs": 0}},
-         "admitted_counts"),
+        (
+            {"admitted_counts": {"unit_tasks": -1, "recovery_resumes": 0, "recovery_hangs": 0}},
+            "admitted_counts",
+        ),
         ({"schema": "x"}, "schema"),
     ],
 )
@@ -267,23 +310,32 @@ def test_ticket_rejeita_campos_extras() -> None:
 
 def _locator() -> dict[str, Any]:
     return {
-        "tenant_id": f"prod-canary-{CANARY_ID}", "run_ids": ["unit-aaaaaaaaaaaaaaaa"],
-        "owner_sha256": H, "record_sha256": G, "phase": "unit", "context_kind": "promotion",
+        "tenant_id": f"prod-canary-{CANARY_ID}",
+        "run_ids": ["unit-aaaaaaaaaaaaaaaa"],
+        "owner_sha256": H,
+        "record_sha256": G,
+        "phase": "unit",
+        "context_kind": "promotion",
     }
 
 
 def test_locator_de_binding_valido_vira_binding_imutavel() -> None:
     binding = ModeCanaryBinding.from_locator(json.dumps(_locator()))
 
-    assert binding.permits(f"prod-canary-{CANARY_ID}", "unit-aaaaaaaaaaaaaaaa")
+    assert binding.permits(TenantId(f"prod-canary-{CANARY_ID}"), "unit-aaaaaaaaaaaaaaaa")
 
 
 @pytest.mark.parametrize(
     "text",
     [
-        "", "[]", "null", "{", json.dumps(_with(_locator(), extra=1)),
+        "",
+        "[]",
+        "null",
+        "{",
+        json.dumps(_with(_locator(), extra=1)),
         json.dumps({k: v for k, v in _locator().items() if k != "phase"}),
-        '{"tenant_id":"a","tenant_id":"b"}', json.dumps(_with(_locator(), phase="x")),
+        '{"tenant_id":"a","tenant_id":"b"}',
+        json.dumps(_with(_locator(), phase="x")),
     ],
 )
 def test_locator_de_binding_rejeita_texto_invalido(text: str) -> None:

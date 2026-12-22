@@ -24,7 +24,7 @@ git push origin dumpagent-go-v0.1.0
 |---|---|
 | Resolve | Valida a tag e o canal; o commit da tag precisa ser ancestral de `origin/main`. Cria um worktree da tag em `out/src` e faz `git lfs pull` (fixtures DBF dos testes Go). |
 | Preflight R2 | `head-object` de `release.json` e do zip no prefixo de destino precisa dar 404. Qualquer outro erro bloqueia. |
-| Gate Go | No worktree da tag, com o toolchain fixado (abaixo): tidy, drift do OpenAPI, `golangci-lint`, `go vet`, `go test -race` (só ele com `CGO_ENABLED=1`) com cobertura ≥ 65% no conjunto filtrado. A integração Firebird no Windows continua no `dump-agent-go.yml` de PR. |
+| Gate Go | No worktree da tag, com o toolchain fixado (abaixo): tidy, drift do OpenAPI, `golangci-lint run`, fronteiras de import (`GOOS=windows golangci-lint run --enable-only depguard` e `golangci-lint fmt --diff`, só quando o `.golangci.yml` da tag declara as regras; tag anterior a elas loga `gate_go_lint_skipped reason=tree_without_rules`), `go vet`, `go test -race` (só ele com `CGO_ENABLED=1`) com cobertura ≥ 65% no conjunto filtrado. A integração Firebird no Windows continua no `dump-agent-go.yml` de PR. |
 | Build | Mesmo toolchain fixado. `CGO_ENABLED=0 GOOS=windows GOARCH=amd64 -trimpath`, zip só com o exe, sha256 e `release.json` validado contra `docs/contracts/dumpagent-update-manifest.schema.json`. |
 | GitHub draft | Release em draft (`--prerelease` no canal `rc`, notas geradas) com os 3 assets. Release já publicado é recusado. |
 | R2 objects | Zip, sha256 e `release.json` imutáveis (`max-age=31536000, immutable`). |
@@ -91,6 +91,85 @@ automaticamente — abaixo dela, presume-se mudança de config/protocolo incompa
 agente deve seguir o runbook manual (`dumpagent-install-windows.md`). Bump deliberado,
 revisado em PR, junto com a mudança que quebra compatibilidade — nunca calculado
 automaticamente pelo job.
+
+## Upgrade de agentes que rodaram a `dumpagent-go-v0.1.3-rc.1` (#764)
+
+A rc.1 gravou o raw CNES_LOCAL (`CNES_VINCULO`) com nomes de coluna Firebird. O raw saiu
+nulo, exceto `SEXO` e `CNES`, e o delta store do agente confirmou a identidade colapsada
+`(null, CNES, null, null, null)`. A primeira release com o conserto (#765) não muda
+`MIN_SUPPORTED_VERSION` nem força FULL no upgrade, porque os agentes `v0.1.2` não têm o
+caminho raw CNES. O que segue vale só para agentes que rodaram a rc.1 com CNES_LOCAL.
+
+O extrator CNES lê o estado **corrente** do CNES.GDB. O SQL só filtra `CODMUNGEST`, e a
+competência do job só rotula o store e o manifest. Por isso:
+
+- **Competência corrente:** refazer pelo procedimento abaixo.
+- **Competências passadas com raw da rc.1:** reextrair não recupera o estado daquele mês. Um
+  FULL enfileirado para elas gravaria o estado de hoje com o rótulo do mês passado, então não
+  enfileire nenhum job CNES_LOCAL para elas. O raw, o normalizado e o serving dessas
+  competências derivados da rc.1 são inválidos: descarte-os ou marque-os como inválidos, e
+  não reprocesse a partir deles.
+  Hoje não há mecanismo nem rota para marcar normalizado e serving como inválidos; até existir,
+  isso é ação manual do operador.
+
+Procedimento para a competência corrente, nesta ordem:
+
+1. Depois do upgrade, conferir que o outbox do agente drenou. O log do boot não pode ter
+   `raw_replay_pending` nem `raw_drain_pending`, e os jobs da rc.1 dessa competência devem
+   estar terminais no control plane (`SUCCEEDED`, `FAILED_FINAL` ou `CANCELED`).
+2. Conferir se há job CNES_LOCAL com `requested_snapshot_mode=DELTA` em `PENDING` ou
+   `LEASED` para a competência. Um DELTA `PENDING` não pode ser cancelado (`cancel_job` só
+   aceita `LEASED`). Esperar que ele fique terminal (`SUCCEEDED`, `FAILED_FINAL` ou
+   `CANCELED`) e só então seguir para o passo 3. O FULL do passo 3 abre uma cadeia nova
+   (`sequence` 1) e substitui o que esse DELTA produziu.
+3. Enfileirar o FULL só de CNES_LOCAL (ver "Enqueue" em `raw-edge-jobs.md`). O FULL
+   substitui o estado confirmado no delta store do agente. Use uma `Idempotency-Key` nova a
+   cada tentativa (`refaz-764-AAAA-MM-<n>`). Repetir a mesma chave dentro de 24 h devolve os
+   jobs já criados e não enfileira nada.
+
+   ```bash
+   curl -fsS -X POST "$CENTRAL_API_URL/api/v1/admin/raw-jobs/enqueue" \
+     -H "X-Admin-Token: $ADMIN_TOKEN" \
+     -H 'Idempotency-Key: refaz-764-AAAA-MM-<n>' \
+     -H 'Content-Type: application/json' \
+     -d '{"tenant_id":"354130","agent_id":"AGENT_ID","competencia":"AAAA-MM",
+          "sources":["CNES_LOCAL"],"cnes_snapshot_mode":"FULL"}'
+   ```
+
+4. Criar o run de reprocessamento da competência, que refaz o normalizado e o serving. Ele
+   não é automático: um manifest aceito só lança os runs que já esperam por ele
+   (`on_raw_manifest_accepted`). Também não há rota admin; a criação passa por
+   `RunAuthorizationService.authorize_and_create`.
+
+**Sintoma:** `delta_identity_repeated` no normalize CNES_LOCAL de uma competência indica que
+um DELTA rodou sobre o estado da rc.1 antes do FULL. Na competência corrente, refazer os
+passos 2 a 4. Numa competência passada, descartar como descrito acima.
+
+## Upgrade sobre identidade CNES_LOCAL fora da forma canônica (PR #773)
+
+O agente com o PR #773 grava o raw CNES_LOCAL na forma canônica (RQ-012 em
+`docs/data-dictionary-firebird-bigquery.md`) e trata vazio e nulo como o mesmo valor na chave da
+identidade. Um delta store confirmado por um build anterior guarda a identidade como veio do
+Firebird. A chave muda em cada linha com um campo da identidade (CPF, CNES, CBO, TIPO_VINCULO,
+SUS) fora da forma canônica (CPF com 10 dígitos, CNES com 6, espaço no fim) ou vazio (`''`).
+Campo nulo não muda a chave. O CNS não é identidade e só tem trim: uma linha com só o CNS fora
+da forma sai como `U` e não é recusada. Onde a chave muda, o primeiro DELTA depois do upgrade
+emite `D` da identidade antiga e `I` da nova, e o normalize recusa o delta com
+`delta_identity_repeated`. Não é uma recusa só: o store do agente já fica canônico, mas todo
+normalize seguinte reaplica a cadeia por esse delta e é recusado até um FULL abrir a
+`sequence` 1. Por isso, o primeiro CNES_LOCAL da competência corrente depois do upgrade é FULL
+(o padrão do enqueue); não enfileire DELTA antes dele.
+
+Só builds de desenvolvimento são afetados: os feitos de um commit que contém o `b2e2daf1`
+(#765) e não contém o `714db1c5` (squash do PR #773). O `agent_version` deles é `dev` (build
+sem `-X main.Version`) ou `v0.1.2-<n>-g<sha>` (`make build`, via `git describe`). Os agentes
+`v0.1.2` não têm o
+caminho raw CNES, os da `v0.1.3-rc.1` já refazem o FULL pela seção anterior, e nenhuma tag
+`dumpagent-go-*` contém o `b2e2daf1`.
+
+Se o sintoma aparecer na competência corrente, seguir os passos 2 a 4 da seção anterior. Numa
+competência passada, vale a regra da rc.1 na seção anterior: não se reextrai nem se enfileira
+job CNES_LOCAL para ela, e o normalize dela continua recusado.
 
 ## Verificação pós-release
 

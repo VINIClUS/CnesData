@@ -16,6 +16,7 @@ from cnes_contracts.manifests.processing import NormalizeRequest
 from cnes_contracts.manifests.raw import RawManifest, SnapshotMode, SourceType
 from cnes_contracts.manifests.validation import manifest_sha256
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 from data_processor.pipeline.normalize_cnes_local import normalize_cnes_local
 from data_processor.pipeline.normalize_cnes_nacional import (
     _NORMALIZED_COLUMNS,
@@ -27,17 +28,26 @@ if TYPE_CHECKING:
     from contextlib import AbstractContextManager as ContextManager
     from typing import BinaryIO
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _COMPETENCIA = "2026-01"
 _RUN_ID = "run-1"
 _UNIT_ID = "unit-1"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
 _TARGET_KEY = f"normalized/{_TENANT}/CNES_NACIONAL/{_COMPETENCIA}/{_RUN_ID}/cnes_nacional.parquet"
 _SCHEMA_FONTE: dict[str, type[pl.DataType]] = {
-    "CPF": pl.String, "CNS": pl.String, "NOME_PROFISSIONAL": pl.String,
-    "NOME_SOCIAL": pl.String, "SEXO": pl.String, "CBO": pl.String, "CNES": pl.String,
-    "TIPO_VINCULO": pl.String, "SUS": pl.String, "CH_TOTAL": pl.Int64,
-    "CH_AMBULATORIAL": pl.Int64, "CH_OUTRAS": pl.Int64, "CH_HOSPITALAR": pl.Int64,
+    "CPF": pl.String,
+    "CNS": pl.String,
+    "NOME_PROFISSIONAL": pl.String,
+    "NOME_SOCIAL": pl.String,
+    "SEXO": pl.String,
+    "CBO": pl.String,
+    "CNES": pl.String,
+    "TIPO_VINCULO": pl.String,
+    "SUS": pl.String,
+    "CH_TOTAL": pl.Int64,
+    "CH_AMBULATORIAL": pl.Int64,
+    "CH_OUTRAS": pl.Int64,
+    "CH_HOSPITALAR": pl.Int64,
     "FONTE": pl.String,
 }
 
@@ -78,12 +88,28 @@ class _BlindStatStore(_FakeObjectStore):
         return None
 
 
-def _row(cpf: str, cns: str | None, cnes: str = "0000001", cbo: str = "000001",
-         nome: str = "Ana", **overrides: object) -> dict[str, object]:
+def _row(  # noqa: PLR0913
+    cpf: str,
+    cns: str | None,
+    cnes: str = "0000001",
+    cbo: str = "000001",
+    nome: str = "Ana",
+    **overrides: object,
+) -> dict[str, object]:
     base = {
-        "CPF": cpf, "CNS": cns, "NOME_PROFISSIONAL": nome, "NOME_SOCIAL": None,
-        "SEXO": None, "CBO": cbo, "CNES": cnes, "TIPO_VINCULO": "1", "SUS": "S",
-        "CH_TOTAL": 40, "CH_AMBULATORIAL": 40, "CH_OUTRAS": 0, "CH_HOSPITALAR": 0,
+        "CPF": cpf,
+        "CNS": cns,
+        "NOME_PROFISSIONAL": nome,
+        "NOME_SOCIAL": None,
+        "SEXO": None,
+        "CBO": cbo,
+        "CNES": cnes,
+        "TIPO_VINCULO": "1",
+        "SUS": "S",
+        "CH_TOTAL": 40,
+        "CH_AMBULATORIAL": 40,
+        "CH_OUTRAS": 0,
+        "CH_HOSPITALAR": 0,
         "FONTE": "NACIONAL",
     }
     base.update(overrides)
@@ -104,12 +130,17 @@ def _put_raw(store: _FakeObjectStore, key: str, rows: list[dict[str, object]]) -
     return digest
 
 
-def _raw_manifest(
-    snapshot_id: str, object_key: str, digest: str, row_count: int,
+def _raw_manifest(  # noqa: PLR0913
+    snapshot_id: str,
+    object_key: str,
+    digest: str,
+    row_count: int,
     source_type: SourceType = SourceType.CNES_NACIONAL,
     snapshot_mode: SnapshotMode = SnapshotMode.FULL,
-    sequence: int = 1, competencia: str = _COMPETENCIA,
-    base_snapshot_id: str | None = None, previous_manifest_sha256: str | None = None,
+    sequence: int = 1,
+    competencia: str = _COMPETENCIA,
+    base_snapshot_id: str | None = None,
+    previous_manifest_sha256: str | None = None,
 ) -> RawManifest:
     return RawManifest(
         manifest_version=1,
@@ -182,8 +213,14 @@ def test_rejeita_cadeia_full_delta() -> None:
     delta_key = f"raw/{_TENANT}/CNES_NACIONAL/{_COMPETENCIA}/delta-1/data.parquet"
     digest = _put_raw(store, delta_key, [_row("22222222222", "222222222222222")])
     delta = _raw_manifest(
-        "delta-1", delta_key, digest, 1, snapshot_mode=SnapshotMode.DELTA, sequence=2,
-        base_snapshot_id=full.snapshot_id, previous_manifest_sha256=manifest_sha256(full),
+        "delta-1",
+        delta_key,
+        digest,
+        1,
+        snapshot_mode=SnapshotMode.DELTA,
+        sequence=2,
+        base_snapshot_id=full.snapshot_id,
+        previous_manifest_sha256=manifest_sha256(full),
     )
     request = _request((full, delta))
 
@@ -196,13 +233,24 @@ def test_rejeita_manifesto_unico_delta() -> None:
     key = f"raw/{_TENANT}/CNES_NACIONAL/{_COMPETENCIA}/delta-1/data.parquet"
     digest = _put_raw(store, key, [_row("11111111111", "111111111111111")])
     delta = _raw_manifest(
-        "delta-1", key, digest, 1, snapshot_mode=SnapshotMode.DELTA, sequence=2,
-        base_snapshot_id="full-1", previous_manifest_sha256="a" * 64,
+        "delta-1",
+        key,
+        digest,
+        1,
+        snapshot_mode=SnapshotMode.DELTA,
+        sequence=2,
+        base_snapshot_id="full-1",
+        previous_manifest_sha256="a" * 64,
     )
     request = NormalizeRequest.model_construct(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id=_UNIT_ID, attempt=1,
-        source_type=SourceType.CNES_NACIONAL, raw_manifests=(delta,),
-        target_keys=(_TARGET_KEY,), normalized_at=_NOW,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id=_UNIT_ID,
+        attempt=1,
+        source_type=SourceType.CNES_NACIONAL,
+        raw_manifests=(delta,),
+        target_keys=(_TARGET_KEY,),
+        normalized_at=_NOW,
     )
 
     with pytest.raises(ValueError, match="unexpected_raw_manifest_shape"):
@@ -215,9 +263,14 @@ def test_rejeita_source_type_diferente_de_nacional() -> None:
     digest = _put_raw(store, key, [_row("11111111111", "111111111111111")])
     full = _raw_manifest("full-1", key, digest, 1, source_type=SourceType.CNES_LOCAL)
     request = NormalizeRequest.model_construct(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id=_UNIT_ID, attempt=1,
-        source_type=SourceType.CNES_NACIONAL, raw_manifests=(full,),
-        target_keys=(_TARGET_KEY,), normalized_at=_NOW,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id=_UNIT_ID,
+        attempt=1,
+        source_type=SourceType.CNES_NACIONAL,
+        raw_manifests=(full,),
+        target_keys=(_TARGET_KEY,),
+        normalized_at=_NOW,
     )
 
     with pytest.raises(ValueError, match="unexpected_raw_manifest_shape"):
@@ -258,20 +311,38 @@ def test_ordenacao_e_schema_identicos_a_normalizacao_local() -> None:
     ]
     local_digest = _put_raw(local_store, local_key, local_rows)
     local_manifest = RawManifest(
-        manifest_version=1, manifest_id="cnes-local-full-1", tenant_id=_TENANT,
-        source_type=SourceType.CNES_LOCAL, file_subtype="ST", competencia=_COMPETENCIA,
-        agent_id="agent-1", agent_version="1", schema_version="cnes-local-raw-v1",
-        snapshot_mode=SnapshotMode.FULL, snapshot_id="full-1", base_snapshot_id=None,
-        sequence=1, previous_manifest_sha256=None, object_sha256=local_digest,
-        row_count=len(local_rows), size_bytes=1, object_key=local_key, created_at=_NOW,
+        manifest_version=1,
+        manifest_id="cnes-local-full-1",
+        tenant_id=_TENANT,
+        source_type=SourceType.CNES_LOCAL,
+        file_subtype="ST",
+        competencia=_COMPETENCIA,
+        agent_id="agent-1",
+        agent_version="1",
+        schema_version="cnes-local-raw-v1",
+        snapshot_mode=SnapshotMode.FULL,
+        snapshot_id="full-1",
+        base_snapshot_id=None,
+        sequence=1,
+        previous_manifest_sha256=None,
+        object_sha256=local_digest,
+        row_count=len(local_rows),
+        size_bytes=1,
+        object_key=local_key,
+        created_at=_NOW,
     )
     local_target_key = (
         f"normalized/{_TENANT}/CNES_LOCAL/{_COMPETENCIA}/{_RUN_ID}/cnes_local.parquet"
     )
     local_request = NormalizeRequest(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id=_UNIT_ID, attempt=1,
-        source_type=SourceType.CNES_LOCAL, raw_manifests=(local_manifest,),
-        target_keys=(local_target_key,), normalized_at=_NOW,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id=_UNIT_ID,
+        attempt=1,
+        source_type=SourceType.CNES_LOCAL,
+        raw_manifests=(local_manifest,),
+        target_keys=(local_target_key,),
+        normalized_at=_NOW,
     )
     normalize_cnes_local(local_request, local_store)
     local_frame = pl.read_parquet(BytesIO(local_store.objects[local_target_key]))
@@ -289,9 +360,14 @@ def test_rejeita_mais_de_um_target_key() -> None:
     store = _FakeObjectStore()
     full = _full_manifest(store, [_row("11111111111", "111111111111111")])
     request = NormalizeRequest(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id=_UNIT_ID, attempt=1,
-        source_type=SourceType.CNES_NACIONAL, raw_manifests=(full,),
-        target_keys=(_TARGET_KEY, f"{_TARGET_KEY}.bak"), normalized_at=_NOW,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id=_UNIT_ID,
+        attempt=1,
+        source_type=SourceType.CNES_NACIONAL,
+        raw_manifests=(full,),
+        target_keys=(_TARGET_KEY, f"{_TARGET_KEY}.bak"),
+        normalized_at=_NOW,
     )
 
     with pytest.raises(ValueError, match="target_keys_must_be_single"):

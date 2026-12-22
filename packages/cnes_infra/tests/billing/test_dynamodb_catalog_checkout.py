@@ -60,7 +60,7 @@ def client_error(code: str, operation: str) -> ClientError:
 
 
 class FaultyClient:
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         inner: Any,
         blind_reads: int = 0,

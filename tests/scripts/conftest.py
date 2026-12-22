@@ -1,4 +1,5 @@
 """Ensure repo root is importable so `scripts.*` resolves."""
+
 from __future__ import annotations
 
 import sys

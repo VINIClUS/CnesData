@@ -1,4 +1,5 @@
 """Contrato do workflow de CI que roda a suíte nativa OpenTofu e o piso de versão."""
+
 from __future__ import annotations
 
 import json
@@ -75,9 +76,7 @@ _BIND = "Bind processing sources"
 _PRODUCER = "tests/production/infra/bind_processing_sources.py"
 _BIND_COMMAND = "python -I " + _PRODUCER + ' "${PROCESSING_SOURCE_BINDINGS}"'
 _DOCS = _ROOT / "docs/development.md"
-_BINDINGS_ENV = {
-    "PROCESSING_SOURCE_BINDINGS": "${{ runner.temp }}/processing-source-bindings.json"
-}
+_BINDINGS_ENV = {"PROCESSING_SOURCE_BINDINGS": "${{ runner.temp }}/processing-source-bindings.json"}
 _SOURCE_ROOTS = (
     ("apps/data_processor/src", "data_processor"),
     ("packages/cnes_contracts/src", "cnes_contracts"),
@@ -220,7 +219,7 @@ def test_job_nativo_mantem_cache_de_providers_no_workspace_chaveado_pelo_lock() 
     cache = _step(_NATIVE, "Cache OpenTofu providers")
 
     assert job["env"]["TF_PLUGIN_CACHE_DIR"] == "${{ github.workspace }}/.tofu-plugin-cache"
-    assert cache["uses"] == "actions/cache@v4"
+    assert re.fullmatch(r"actions/cache@[0-9a-f]{40}", cache["uses"])
     assert cache["with"]["path"] == "${{ env.TF_PLUGIN_CACHE_DIR }}"
     assert f"hashFiles('{_LOCK}')" in cache["with"]["key"]
 
@@ -234,9 +233,12 @@ def test_job_nativo_cria_e_aquece_cache_antes_da_suite() -> None:
     )
     assert _command(warm) == f"timeout --signal=INT --kill-after=15s 240 {_PROD_INIT}"
     assert warm["env"] == {"TF_DATA_DIR": "${{ runner.temp }}/tofu-warm"}
-    assert names.index("Create provider cache directory") < names.index(
-        "Cache OpenTofu providers"
-    ) < names.index(_WARM) < names.index(_SUITE)
+    assert (
+        names.index("Create provider cache directory")
+        < names.index("Cache OpenTofu providers")
+        < names.index(_WARM)
+        < names.index(_SUITE)
+    )
 
 
 def test_job_nativo_instala_trivy_fixado_por_versao_e_checksum() -> None:
@@ -400,10 +402,22 @@ def test_todo_passo_apos_a_deteccao_so_roda_com_infra_alterada(job: str) -> None
 
 def _git(cwd: Path, *arguments: str) -> None:
     subprocess.run(  # noqa: S603
-        [str(shutil.which("git")), "-c", "user.name=teste",
-         "-c", "user.email=teste@example.invalid", "-c", "commit.gpgsign=false",
-         "-c", "init.defaultBranch=main", *arguments],
-        check=True, capture_output=True, cwd=cwd, text=True,
+        [
+            str(shutil.which("git")),
+            "-c",
+            "user.name=teste",
+            "-c",
+            "user.email=teste@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "init.defaultBranch=main",
+            *arguments,
+        ],
+        check=True,
+        capture_output=True,
+        cwd=cwd,
+        text=True,
     )
 
 
@@ -439,7 +453,10 @@ def _detected(repo: Path, event: str, output: Path) -> str:
     environment = {"PATH": os.environ["PATH"], "EVENT_NAME": event, "GITHUB_OUTPUT": str(output)}
     subprocess.run(  # noqa: S603
         [str(shutil.which("bash")), "-e", "-c", script],
-        check=True, capture_output=True, cwd=repo, env=environment,
+        check=True,
+        capture_output=True,
+        cwd=repo,
+        env=environment,
     )
     return output.read_text(encoding="utf-8").strip()
 

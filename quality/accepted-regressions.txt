@@ -1,0 +1,6 @@
+# Accepted baseline growth on pull requests, one per line: <tool> <key> <count> <reason>.
+# Score tools (mutmut) take a decimal floor (0-100) instead
+# of the count.
+# Only lines added by the PR count; lines inherited from the base branch are ignored.
+limits apps/data_processor/tests/orchestration/test_coordinator.py::file-length::file 409 assinatura quebrada para o noqa do ruff caber em 100 colunas
+limits tests/scripts/test_opentofu_prod_gates.py::file-length::file 31 assinatura quebrada para o noqa do ruff caber em 100 colunas

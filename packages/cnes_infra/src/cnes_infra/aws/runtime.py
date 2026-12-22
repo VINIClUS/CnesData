@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, cast
 
 from botocore.config import Config
 
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_domain.ports.environment_gate import UNGATED_ADMISSION, EnvironmentGatePort
 from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
 from cnes_infra.aws.settings import AwsRuntimeConfigurationError
@@ -47,33 +47,44 @@ class AwsRuntimeComponents:
 
 
 def create_aws_clients(
-    settings: AwsRuntimeSettings | AwsUnitSettings, session: Session,
+    settings: AwsRuntimeSettings | AwsUnitSettings,
+    session: Session,
 ) -> AwsClients:
     """Args: settings: Configuração do profile aws. session: Sessão boto3 da provider chain.
     Returns: Clientes DynamoDB, S3 (SigV4) e Step Functions.
     """
     return AwsClients(
-        dynamodb=cast("BaseClient", session.client(  # pyright: ignore[reportUnknownMemberType]
-            "dynamodb", region_name=settings.region,
-            endpoint_url=settings.dynamodb_endpoint_url,
-        )),
+        dynamodb=cast(
+            "BaseClient",
+            session.client(  # pyright: ignore[reportUnknownMemberType]
+                "dynamodb",
+                region_name=settings.region,
+                endpoint_url=settings.dynamodb_endpoint_url,
+            ),
+        ),
         # With endpoint_url set, boto3 may fall back to SigV2 presigning. Without it, "auto"
         # addressing presigns on the global host, which answers 307 outside us-east-1.
-        s3=cast("BaseClient", session.client(  # pyright: ignore[reportUnknownMemberType]
-            "s3", region_name=settings.region,
-            endpoint_url=settings.service_endpoint_url,
-            config=Config(
-                signature_version="s3v4",
-                s3=(
-                    {"addressing_style": "virtual"}
-                    if settings.service_endpoint_url is None else None
+        s3=cast(
+            "BaseClient",
+            session.client(  # pyright: ignore[reportUnknownMemberType]
+                "s3",
+                region_name=settings.region,
+                endpoint_url=settings.service_endpoint_url,
+                config=Config(
+                    signature_version="s3v4",
+                    s3=(
+                        {"addressing_style": "virtual"}
+                        if settings.service_endpoint_url is None
+                        else None
+                    ),
                 ),
             ),
-        )),
+        ),
         step_functions=cast(
             "BaseClient",
             session.client(  # pyright: ignore[reportUnknownMemberType]
-                "stepfunctions", region_name=settings.region,
+                "stepfunctions",
+                region_name=settings.region,
                 endpoint_url=settings.service_endpoint_url,
             ),
         ),
@@ -87,15 +98,19 @@ class AwsProcessorCore:
 
 
 def build_aws_processor_core(
-    settings: AwsRuntimeSettings | AwsUnitSettings, clients: AwsClients,
-    clock: Callable[[], datetime], billing: BillingSettings,
+    settings: AwsRuntimeSettings | AwsUnitSettings,
+    clients: AwsClients,
+    clock: Callable[[], datetime],
+    billing: BillingSettings,
 ) -> AwsProcessorCore:
     """Args: settings: Configuração. clients: Clientes. clock: Relógio. billing: Política.
     Returns: Control plane e object store sem sink de auditoria.
     """
     return AwsProcessorCore(
         control_plane=DynamoDBControlPlane(
-            client=clients.dynamodb, table_name=settings.control_plane_table, clock=clock,
+            client=clients.dynamodb,
+            table_name=settings.control_plane_table,
+            clock=clock,
             billing=billing,
         ),
         object_store=S3ObjectStore(client=clients.s3, bucket=settings.data_bucket, prefix=""),
@@ -103,7 +118,9 @@ def build_aws_processor_core(
 
 
 def build_aws_runtime(
-    settings: AwsRuntimeSettings, clients: AwsClients, clock: Callable[[], datetime],
+    settings: AwsRuntimeSettings,
+    clients: AwsClients,
+    clock: Callable[[], datetime],
     billing: BillingSettings = LOCAL_BILLING_SETTINGS,
 ) -> AwsRuntimeComponents:
     """Args: settings: Configuração. clients: Clientes boto3. clock: Relógio injetado.
@@ -124,7 +141,8 @@ def build_aws_runtime(
 
 
 def build_dispatch_admission(
-    settings: AwsRuntimeSettings | AwsUnitSettings, clients: AwsClients,
+    settings: AwsRuntimeSettings | AwsUnitSettings,
+    clients: AwsClients,
     control_plane: ControlPlanePort,
     mode_canary: ModeCanaryAdmissionProvider | None = None,
 ) -> DispatchAdmissionPort:
@@ -142,13 +160,11 @@ def build_dispatch_admission(
     if not isinstance(control_plane, EnvironmentGatePort):
         raise AwsRuntimeConfigurationError("environment_gate_unsupported")
     probe = StepFunctionsExecutionProbe(clients.step_functions, settings.state_machine_arn)
+    dependencies = AdmissionDependencies(control_plane, probe, control_plane, mode_canary)
     return EnvironmentAdmission(
-        control_plane,
-        probe,
+        dependencies,
         settings.environment,
         settings.processor_lease_seconds,
-        control_plane,
-        mode_canary=mode_canary,
     )
 
 

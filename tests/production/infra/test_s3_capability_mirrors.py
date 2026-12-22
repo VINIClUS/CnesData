@@ -58,15 +58,28 @@ def test_espelho_do_ensaio_reproduz_as_statements_do_data_bucket(
 
 
 def test_filtro_ignora_outro_bucket_e_bucket_irmao_e_preserva_a_ordem() -> None:
-    document = json.dumps({"Version": "2012-10-17", "Statement": [
-        {"Effect": "Allow", "Action": "s3:GetObject", "Resource": f"{DATA}/b/*"},
-        {"Effect": "Allow", "Action": "s3:GetObject", "Resource": f"{DATA}2/a/*"},
-        {"Effect": "Allow", "Action": "dynamodb:GetItem", "Resource": "arn:aws:dynamodb:x"},
-        {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": [DATA, f"{DATA}2"],
-         "Condition": {"StringLike": {"s3:prefix": [f"{DATA}/literal"]}}},
-    ]})
+    document = json.dumps(
+        {
+            "Version": "2012-10-17",
+            "Statement": [
+                {"Effect": "Allow", "Action": "s3:GetObject", "Resource": f"{DATA}/b/*"},
+                {"Effect": "Allow", "Action": "s3:GetObject", "Resource": f"{DATA}2/a/*"},
+                {"Effect": "Allow", "Action": "dynamodb:GetItem", "Resource": "arn:aws:dynamodb:x"},
+                {
+                    "Effect": "Allow",
+                    "Action": "s3:ListBucket",
+                    "Resource": [DATA, f"{DATA}2"],
+                    "Condition": {"StringLike": {"s3:prefix": [f"{DATA}/literal"]}},
+                },
+            ],
+        }
+    )
     assert data_statements(document, DATA) == [
         {"Effect": "Allow", "Action": "s3:GetObject", "Resource": f"{CAP}/b/*"},
-        {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": [CAP, f"{DATA}2"],
-         "Condition": {"StringLike": {"s3:prefix": [f"{CAP}/literal"]}}},
+        {
+            "Effect": "Allow",
+            "Action": "s3:ListBucket",
+            "Resource": [CAP, f"{DATA}2"],
+            "Condition": {"StringLike": {"s3:prefix": [f"{CAP}/literal"]}},
+        },
     ]

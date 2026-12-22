@@ -1,4 +1,5 @@
 """SIA adapter: Parquet raw (S_PRD+S_APA, S_BPI) -> canônico e ProducaoAmbulatorial."""
+
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -27,17 +28,32 @@ def _is_integer(dtype: pl.DataType) -> bool:
 
 
 _APA_SCHEMA: dict[str, DtypeCheck] = {
-    "prd_uid": _is_text, "prd_cmp": _is_text, "prd_apanum": _is_text,
-    "prd_pa": _is_text, "prd_cbo": _is_text, "prd_cidpri": _is_text,
-    "prd_qt_p": _is_integer, "prd_qt_a": _is_integer,
-    "prd_vl_p": _is_integer, "prd_vl_a": _is_integer,
-    "apa_dtinic": _is_text, "apa_dtfim": _is_text, "apa_cnsexe": _is_text,
+    "prd_uid": _is_text,
+    "prd_cmp": _is_text,
+    "prd_apanum": _is_text,
+    "prd_pa": _is_text,
+    "prd_cbo": _is_text,
+    "prd_cidpri": _is_text,
+    "prd_qt_p": _is_integer,
+    "prd_qt_a": _is_integer,
+    "prd_vl_p": _is_integer,
+    "prd_vl_a": _is_integer,
+    "apa_dtinic": _is_text,
+    "apa_dtfim": _is_text,
+    "apa_cnsexe": _is_text,
 }
 _BPI_SCHEMA: dict[str, DtypeCheck] = {
-    "bpi_uid": _is_text, "bpi_cmp": _is_text, "bpi_cnsmed": _is_text,
-    "bpi_cbo": _is_text, "bpi_flh": _is_text, "bpi_seq": _is_text,
-    "bpi_pa": _is_text, "bpi_cid": _is_text, "bpi_dtaten": _is_text,
-    "bpi_qt_p": _is_integer, "bpi_qt_a": _is_integer,
+    "bpi_uid": _is_text,
+    "bpi_cmp": _is_text,
+    "bpi_cnsmed": _is_text,
+    "bpi_cbo": _is_text,
+    "bpi_flh": _is_text,
+    "bpi_seq": _is_text,
+    "bpi_pa": _is_text,
+    "bpi_cid": _is_text,
+    "bpi_dtaten": _is_text,
+    "bpi_qt_p": _is_integer,
+    "bpi_qt_a": _is_integer,
 }
 
 
@@ -67,7 +83,7 @@ def clean_text(column: str) -> pl.Expr:
 def _competencia(column: str) -> pl.Expr:
     value = clean_text(column)
     iso = value.str.slice(0, 4) + "-" + value.str.slice(4, 2)
-    return pl.when(value.str.contains(r"^\d{6}$")).then(iso).otherwise(value)
+    return pl.when(value.str.contains(r"^[0-9]{6}$")).then(iso).otherwise(value)
 
 
 def _cnes(column: str) -> pl.Expr:
@@ -158,24 +174,26 @@ def map_apa_to_fato(
         sk_cid = lookup.cid10_sk(row.get("prd_cidpri") or "")
         qtd = int(row["prd_qt_p"] or 0)
         valor = int(row["prd_vl_a"] or 0)
-        fatos.append(ProducaoAmbulatorial(
-            sk_profissional=sk_prof,
-            sk_estabelecimento=sk_estab,
-            sk_procedimento=sk_proc,
-            sk_competencia=sk_comp,
-            sk_cid_principal=sk_cid,
-            qtd=qtd,
-            valor_aprov_cents=valor,
-            dt_atendimento=_parse_dbf_date(row["apa_dtfim"]),
-            job_id=job_id,
-            fonte_sistema="SIA_APA",
-            extracao_ts=extracao_ts,
-            fontes_reportadas={"SIA": {"apa_qt": qtd, "apa_vl": valor}},
-        ))
+        fatos.append(
+            ProducaoAmbulatorial(
+                sk_profissional=sk_prof,
+                sk_estabelecimento=sk_estab,
+                sk_procedimento=sk_proc,
+                sk_competencia=sk_comp,
+                sk_cid_principal=sk_cid,
+                qtd=qtd,
+                valor_aprov_cents=valor,
+                dt_atendimento=_parse_dbf_date(row["apa_dtfim"]),
+                job_id=job_id,
+                fonte_sistema="SIA_APA",
+                extracao_ts=extracao_ts,
+                fontes_reportadas={"SIA": {"apa_qt": qtd, "apa_vl": valor}},
+            )
+        )
     return fatos
 
 
-def map_bpi_to_fato(
+def map_bpi_to_fato(  # noqa: PLR0913
     df: pl.DataFrame,
     lookup: _SIADimLookup,
     *,
@@ -194,18 +212,20 @@ def map_bpi_to_fato(
             continue
         sk_cid = lookup.cid10_sk(row.get("bpi_cid") or "")
         qtd = int(row["bpi_qt_p"] or 0)
-        fatos.append(ProducaoAmbulatorial(
-            sk_profissional=sk_prof,
-            sk_estabelecimento=sk_estab,
-            sk_procedimento=sk_proc,
-            sk_competencia=sk_comp,
-            sk_cid_principal=sk_cid,
-            qtd=qtd,
-            valor_aprov_cents=0,
-            dt_atendimento=_parse_dbf_date(row["bpi_dtaten"]),
-            job_id=job_id,
-            fonte_sistema=fonte,
-            extracao_ts=extracao_ts,
-            fontes_reportadas={"SIA": {"bpi_qt": qtd}},
-        ))
+        fatos.append(
+            ProducaoAmbulatorial(
+                sk_profissional=sk_prof,
+                sk_estabelecimento=sk_estab,
+                sk_procedimento=sk_proc,
+                sk_competencia=sk_comp,
+                sk_cid_principal=sk_cid,
+                qtd=qtd,
+                valor_aprov_cents=0,
+                dt_atendimento=_parse_dbf_date(row["bpi_dtaten"]),
+                job_id=job_id,
+                fonte_sistema=fonte,
+                extracao_ts=extracao_ts,
+                fontes_reportadas={"SIA": {"bpi_qt": qtd}},
+            )
+        )
     return fatos

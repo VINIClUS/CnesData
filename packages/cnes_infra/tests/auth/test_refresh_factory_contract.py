@@ -11,18 +11,18 @@ from moto import mock_aws
 
 from cnes_domain.ports.refresh_tokens import RefreshTokenStore
 from cnes_domain.refresh_tokens import (
-    RefreshTokenContext,
     RefreshTokenInput,
-    RefreshTokenRecord,
+    RefreshTokenMutation,
     RefreshTokenUnavailable,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient
 
 _TABLE = "refresh-factory-contract"
-_TENANT = "11111111-1111-4111-8111-111111111111"
+_TENANT = TenantId("11111111-1111-4111-8111-111111111111")
 _AGENT = "33333333-3333-4333-8333-333333333333"
 _DIGEST = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 _INPUT = RefreshTokenInput(
@@ -98,19 +98,7 @@ def _boundary() -> Iterator[_DynamoBoundary]:
 def _positive_control(boundary: _DynamoBoundary) -> None:
     store = boundary.store(lambda: "abc")
     assert store.create(_INPUT) == "abc"
-    assert store.validate("abc", RefreshTokenContext(_TENANT, _INPUT.issued_at)) == (
-        RefreshTokenRecord(
-            _DIGEST,
-            _AGENT,
-            _TENANT,
-            _INPUT.machine_fingerprint,
-            _INPUT.issued_at,
-            _INPUT.expires_at,
-            None,
-            None,
-            0,
-        )
-    )
+    assert store.mark_used("abc", RefreshTokenMutation(_TENANT, _INPUT.issued_at, 0))
     assert boundary.snapshot()
     assert boundary.attempts > 0
 

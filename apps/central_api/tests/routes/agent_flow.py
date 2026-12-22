@@ -1,4 +1,5 @@
 """Passos HTTP do provisionamento de agente compartilhados pelos testes de perfil."""
+
 from __future__ import annotations
 
 import base64
@@ -9,12 +10,14 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
+from cnes_domain.types import TenantId
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from fastapi.testclient import TestClient
 
-TENANT = "354130"
+TENANT = TenantId("354130")
 PROXY_PEER = ("172.20.0.2", 50000)
 UNTRUSTED_PEER = ("203.0.113.7", 50000)
 DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
@@ -39,7 +42,8 @@ def cert_header(cert_pem: str) -> dict[str, str]:
 
 def access_token(client: TestClient, activate: Callable[[str], Any]) -> str:
     auth = client.post(
-        "/oauth/device_authorization", json={"client_id": "agent", "scope": "agent.provision"},
+        "/oauth/device_authorization",
+        json={"client_id": "agent", "scope": "agent.provision"},
     ).json()
     confirmed = activate(auth["user_code"])
     assert confirmed.status_code == 200, confirmed.text

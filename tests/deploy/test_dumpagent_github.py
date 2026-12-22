@@ -31,8 +31,13 @@ class FakeGithub:
             page = int(url.rsplit("page=", 1)[1])
             return 200, self.releases if page == 1 else []
         if method == "POST" and url == f"{API}/releases":
-            release = {"id": 5, "tag_name": TAG, "draft": True, "assets": [],
-                       "upload_url": "https://uploads.github.com/repos/x/releases/5/assets{?name}"}
+            release = {
+                "id": 5,
+                "tag_name": TAG,
+                "draft": True,
+                "assets": [],
+                "upload_url": "https://uploads.github.com/repos/x/releases/5/assets{?name}",
+            }
             self.releases.append(release)
             return 201, release
         if method == "PATCH":
@@ -41,8 +46,11 @@ class FakeGithub:
 
 
 def _dist(tmp_path: Path) -> Path:
-    for name in ("dumpagent-v0.1.3-rc.1-windows-amd64.zip",
-                 "dumpagent-v0.1.3-rc.1-windows-amd64.zip.sha256", "release.json"):
+    for name in (
+        "dumpagent-v0.1.3-rc.1-windows-amd64.zip",
+        "dumpagent-v0.1.3-rc.1-windows-amd64.zip.sha256",
+        "release.json",
+    ):
         (tmp_path / name).write_bytes(b"x")
     return tmp_path
 
@@ -51,9 +59,15 @@ def test_cria_draft_prerelease_com_notas_e_envia_os_tres_assets(tmp_path: Path) 
     github = FakeGithub()
     upload_draft(github, REPOSITORY, TAG, _dist(tmp_path))
     create = next(
-        call for call in github.calls if call[0] == "POST" and call[1].endswith("/releases"))
-    assert create[2] == {"tag_name": TAG, "name": f"dumpagent {TAG}", "draft": True,
-                         "prerelease": True, "generate_release_notes": True}
+        call for call in github.calls if call[0] == "POST" and call[1].endswith("/releases")
+    )
+    assert create[2] == {
+        "tag_name": TAG,
+        "name": f"dumpagent {TAG}",
+        "draft": True,
+        "prerelease": True,
+        "generate_release_notes": True,
+    }
     uploads = [call[1] for call in github.calls if call[1].startswith("https://uploads.")]
     assert [url.rsplit("name=", 1)[1] for url in uploads] == [
         "dumpagent-v0.1.3-rc.1-windows-amd64.zip",
@@ -63,9 +77,13 @@ def test_cria_draft_prerelease_com_notas_e_envia_os_tres_assets(tmp_path: Path) 
 
 
 def test_draft_existente_e_reusado_e_asset_homonimo_e_substituido(tmp_path: Path) -> None:
-    draft = {"id": 5, "tag_name": TAG, "draft": True,
-             "upload_url": "https://uploads.github.com/repos/x/releases/5/assets{?name}",
-             "assets": [{"id": 77, "name": "release.json"}]}
+    draft = {
+        "id": 5,
+        "tag_name": TAG,
+        "draft": True,
+        "upload_url": "https://uploads.github.com/repos/x/releases/5/assets{?name}",
+        "assets": [{"id": 77, "name": "release.json"}],
+    }
     github = FakeGithub([draft])
     upload_draft(github, REPOSITORY, TAG, _dist(tmp_path))
     methods = [(method, url) for method, url, _ in github.calls]

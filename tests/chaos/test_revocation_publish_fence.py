@@ -72,9 +72,11 @@ def test_pausa_apos_policy_e_revogacao_antes_do_publish_preserva_pointer(stripe:
     assert run_of(stripe).state is RunState.FAILED
     assert reservation_of(stripe).status is ReservationStatus.RELEASED
     assert any(key.endswith("run-manifest.json") for key in stripe.store.objects)
-    promoted = {f"normalized/{TENANT}/CNES_LOCAL/2026-01/{RUN_ID}/a.bin",
-                f"reconciliation/{TENANT}/2026-01/{RUN_ID}/a.bin",
-                f"serving/{TENANT}/{RUN_ID}/a.json"}
+    promoted = {
+        f"normalized/{TENANT}/CNES_LOCAL/2026-01/{RUN_ID}/a.bin",
+        f"reconciliation/{TENANT}/2026-01/{RUN_ID}/a.bin",
+        f"serving/{TENANT}/{RUN_ID}/a.json",
+    }
     assert promoted <= set(stripe.store.objects)
     assert any(key.startswith(f"tmp/{TENANT}/{RUN_ID}/") for key in stripe.store.objects)
     with pytest.raises(PublishDenied, match="reason=admin_revoked"):

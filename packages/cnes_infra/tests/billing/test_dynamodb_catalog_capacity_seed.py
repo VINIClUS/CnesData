@@ -6,8 +6,9 @@ from typing import Any
 import pytest
 
 from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingError
-from cnes_infra.billing.capacity_counters import PENDING_CAPACITY_ENTITY
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.dynamodb_quota_counters import PENDING_CAPACITY_ENTITY
 from cnes_infra.billing.keys import (
     billing_account_key,
     capacity_usage_key,
@@ -46,12 +47,17 @@ class _HookedClient:
         return self._inner.transact_write_items(**request)
 
 
-def _pending(client: Any, tenant_id: str, agents: int) -> None:
+def _pending(client: Any, tenant_id: TenantId, agents: int) -> None:
     pk, sk = pending_capacity_key(tenant_id)
-    put(client, {
-        "pk": {"S": pk}, "sk": {"S": sk}, "entity": {"S": PENDING_CAPACITY_ENTITY},
-        "agent_count": {"N": str(agents)},
-    })
+    put(
+        client,
+        {
+            "pk": {"S": pk},
+            "sk": {"S": sk},
+            "entity": {"S": PENDING_CAPACITY_ENTITY},
+            "agent_count": {"N": str(agents)},
+        },
+    )
 
 
 def _capacity(client: Any) -> dict[str, Any]:
@@ -76,28 +82,28 @@ def test_cria_conta_semeia_capacidade_contando_o_tenant_inicial(env: Any) -> Non
 
 def test_cria_conta_transfere_contador_pendente_do_tenant(env: Any) -> None:
     client, _, catalog = env
-    _pending(client, "tenant-a", 2)
+    _pending(client, TenantId("tenant-a"), 2)
 
     catalog.create_account(make_create_command())
 
     assert _counters(client) == (1, 2)
-    assert get_stored(client, pending_capacity_key("tenant-a")) is None
+    assert get_stored(client, pending_capacity_key(TenantId("tenant-a"))) is None
 
 
 def test_pendente_de_outro_tenant_nao_e_transferido(env: Any) -> None:
     client, _, catalog = env
-    _pending(client, "tenant-b", 4)
+    _pending(client, TenantId("tenant-b"), 4)
 
     catalog.create_account(make_create_command())
 
     assert _counters(client) == (1, 0)
-    assert get_stored(client, pending_capacity_key("tenant-b")) is not None
+    assert get_stored(client, pending_capacity_key(TenantId("tenant-b"))) is not None
 
 
 def test_pendente_alterado_por_admissao_concorrente_e_retentavel(env: Any) -> None:
     client, clock, _ = env
-    _pending(client, "tenant-a", 1)
-    hooked = _HookedClient(client, lambda: _pending(client, "tenant-a", 2))
+    _pending(client, TenantId("tenant-a"), 1)
+    hooked = _HookedClient(client, lambda: _pending(client, TenantId("tenant-a"), 2))
     catalog = DynamoBillingCatalog(hooked, TABLE_NAME, clock.now)
 
     with pytest.raises(RetryableBillingError, match="billing_transaction_conflict"):
@@ -111,22 +117,22 @@ def test_pendente_alterado_por_admissao_concorrente_e_retentavel(env: Any) -> No
 
 def test_pendente_criado_por_admissao_concorrente_e_retentavel(env: Any) -> None:
     client, clock, _ = env
-    hooked = _HookedClient(client, lambda: _pending(client, "tenant-a", 1))
+    hooked = _HookedClient(client, lambda: _pending(client, TenantId("tenant-a"), 1))
     catalog = DynamoBillingCatalog(hooked, TABLE_NAME, clock.now)
 
     with pytest.raises(RetryableBillingError, match="billing_transaction_conflict"):
         catalog.create_account(make_create_command())
 
-    assert get_stored(client, tenant_account_key("tenant-a")) is None
+    assert get_stored(client, tenant_account_key(TenantId("tenant-a"))) is None
     catalog.create_account(make_create_command())
     assert _counters(client) == (1, 1)
-    assert get_stored(client, pending_capacity_key("tenant-a")) is None
+    assert get_stored(client, pending_capacity_key(TenantId("tenant-a"))) is None
 
 
 def test_replay_da_criacao_nao_ressemeia_capacidade(env: Any) -> None:
     client, _, catalog = env
     catalog.create_account(make_create_command())
-    _pending(client, "tenant-a", 3)
+    _pending(client, TenantId("tenant-a"), 3)
 
     catalog.create_account(make_create_command())
 

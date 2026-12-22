@@ -1,4 +1,5 @@
 """Corridas do gate de ambiente (fence de promoção + semáforo) no DynamoDB Local compartilhado."""
+
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
@@ -27,7 +28,7 @@ from cnes_domain.control_plane.execution_quota import (
     ConsumeExecutionAttempt,
     execution_period,
 )
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_domain.ports.environment_gate import (
     DeferralReason,
     DispatchDeferred,
@@ -35,6 +36,7 @@ from cnes_domain.ports.environment_gate import (
     ExecutionPresence,
     UnitAdmission,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_environment_gate import attempts_key
 from cnes_infra.control_plane.dynamodb_keys import item_key
@@ -66,7 +68,7 @@ def gate(emulator_endpoints: Any) -> Iterator[DynamoDBControlPlane]:
 
 
 def _holder(index: int) -> PermitHolder:
-    return PermitHolder("354130", f"run-{index:02d}", f"{index:016x}")
+    return PermitHolder(TenantId("354130"), f"run-{index:02d}", f"{index:016x}")
 
 
 def _acquire(environment: str, index: int) -> AcquireUnitPermit:
@@ -86,7 +88,8 @@ def _race(*actions: Callable[[], object]) -> list[object]:
 
 
 def _acquire_against_close(
-    gate: DynamoDBControlPlane, environment: str,
+    gate: DynamoDBControlPlane,
+    environment: str,
 ) -> tuple[PermitAcquisition, bool]:
     close = ClosePromotionFence(environment, PROMOTION, NOW)
     acquisition, closed = _race(
@@ -102,39 +105,46 @@ class _AbsentProbe:
 
 
 def _reanchor_against_absence_release(
-    gate: DynamoDBControlPlane, environment: str,
+    gate: DynamoDBControlPlane,
+    environment: str,
 ) -> tuple[UnitPermit, bool, bool]:
     permit = cast("UnitPermit", gate.acquire_unit_permit(_acquire(environment, 1)).permit)
     reanchor = ReanchorUnitPermit(environment, permit.token, LATE)
     release = ReleaseUnitPermit(environment, permit.token, LATE, permit.acquired_at)
     reanchored, released = _race(
-        lambda: gate.reanchor_unit_permit(reanchor), lambda: gate.release_unit_permit(release),
+        lambda: gate.reanchor_unit_permit(reanchor),
+        lambda: gate.release_unit_permit(release),
     )
     return permit, cast("bool", reanchored), cast("bool", released)
 
 
 def _reanchors_out_of_order(
-    gate: DynamoDBControlPlane, environment: str,
+    gate: DynamoDBControlPlane,
+    environment: str,
 ) -> tuple[UnitPermit, list[object]]:
     permit = cast("UnitPermit", gate.acquire_unit_permit(_acquire(environment, 1)).permit)
     late = ReanchorUnitPermit(environment, permit.token, LATE)
     middle = ReanchorUnitPermit(environment, permit.token, MIDDLE)
     results = _race(
-        lambda: gate.reanchor_unit_permit(late), lambda: gate.reanchor_unit_permit(middle),
+        lambda: gate.reanchor_unit_permit(late),
+        lambda: gate.reanchor_unit_permit(middle),
     )
     return permit, results
 
 
 def _late_reentry_against_rival(gate: DynamoDBControlPlane, environment: str) -> list[object]:
     gate.acquire_unit_permit(_acquire(environment, 1))
-    admission = EnvironmentAdmission(gate, _AbsentProbe(), environment, 300)
+    admission = EnvironmentAdmission(AdmissionDependencies(gate, _AbsentProbe()), environment, 300)
     return _race(
-        lambda: admission.admit(_holder(1), LATE), lambda: admission.admit(_holder(2), LATE),
+        lambda: admission.admit(_holder(1), LATE),
+        lambda: admission.admit(_holder(2), LATE),
     )
 
 
 def _attempt(
-    caller: DynamoDBControlPlane, environment: str, index: int,
+    caller: DynamoDBControlPlane,
+    environment: str,
+    index: int,
 ) -> Callable[[], AttemptOutcome]:
     command = ConsumeExecutionAttempt(environment, execution_period(NOW), f"{index:016x}", NOW)
     return lambda: caller.consume_execution_attempt(command)
@@ -151,8 +161,9 @@ def test_acquires_concorrentes_tem_no_maximo_um_vencedor(gate: DynamoDBControlPl
         environment = f"race-acquire-{round_index}"
         commands = [_acquire(environment, index) for index in range(1, _CONTENDERS + 1)]
 
-        results = _race(*(lambda command=command: gate.acquire_unit_permit(command)
-                          for command in commands))
+        results = _race(
+            *(lambda command=command: gate.acquire_unit_permit(command) for command in commands)
+        )
 
         acquisitions = [cast("PermitAcquisition", result) for result in results]
         winners = [item for item in acquisitions if item.status is AcquisitionStatus.ACQUIRED]
@@ -219,10 +230,13 @@ def test_reentrada_tardia_em_corrida_com_rival_admite_no_maximo_um(
 
 
 def test_inicial_e_recovery_somam_exatamente_200(
-    gate: DynamoDBControlPlane, emulator_endpoints: Any,
+    gate: DynamoDBControlPlane,
+    emulator_endpoints: Any,
 ) -> None:
     recovery = DynamoDBControlPlane(
-        _client("dynamodb", emulator_endpoints.dynamodb), gate._table_name, lambda: NOW,
+        _client("dynamodb", emulator_endpoints.dynamodb),
+        gate._table_name,
+        lambda: NOW,
     )
     callers = (gate, recovery) * _ATTEMPT_CONTENDERS
     environment = "race-attempts"

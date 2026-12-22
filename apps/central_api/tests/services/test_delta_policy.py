@@ -6,6 +6,7 @@ import pytest
 from central_api.services.delta_policy import DeltaPolicy, ResyncReason, _DeltaContext
 from cnes_contracts import RawManifest, SnapshotMode, SourceType, manifest_sha256
 from cnes_domain.control_plane.entities import RawResyncState
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 HASH = "a" * 64
@@ -22,7 +23,7 @@ def manifest(
     return RawManifest(
         manifest_version=1,
         manifest_id=f"manifest-{snapshot_id}",
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         source_type=SourceType.CNES_LOCAL,
         file_subtype="CNES_VINCULO",
         competencia="2026-07",
@@ -75,7 +76,7 @@ def old_base_context(_: RawManifest) -> _DeltaContext:
                 manifest(9),
                 (),
                 RawResyncState(
-                    tenant_id="354130",
+                    tenant_id=TenantId("354130"),
                     agent_id="agent-1",
                     source_type="CNES_LOCAL",
                     file_subtype="CNES_VINCULO",

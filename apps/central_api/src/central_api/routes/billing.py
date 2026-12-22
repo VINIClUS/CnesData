@@ -13,6 +13,7 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
 from central_api.auth.aws_oidc import AuthorizedTenant, TenantAccessDenied
+from central_api.openapi_responses import STRING_OR_VALIDATION_422
 from central_api.routes.billing_checkout import (
     get_checkout_reservation_ttl,
     pending_checkout,
@@ -57,6 +58,7 @@ from cnes_domain.billing.ports import (
 )
 from cnes_domain.ports.control_plane import ControlPlanePort
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.auth.oidc import OidcPrincipal
 from cnes_infra.billing.disabled import LOCAL_UNMETERED_PLAN_VERSION_ID
 
@@ -91,7 +93,7 @@ router = APIRouter(prefix="/api/v1/billing", tags=["billing"], route_class=_Bill
 
 
 class TenantAuthorizer(Protocol):
-    def authorize(self, principal: OidcPrincipal, tenant_id: str) -> AuthorizedTenant: ...
+    def authorize(self, principal: OidcPrincipal, requested_tenant_id: str) -> AuthorizedTenant: ...
 
 
 def _unavailable() -> HTTPException:
@@ -209,7 +211,9 @@ def _is_billing_admin(principal: OidcPrincipal, tenant: AuthorizedTenant | None)
 
 
 def _read_link(
-    account: BillingAccount, tenant: AuthorizedTenant, catalog: BillingCatalogPort,
+    account: BillingAccount,
+    tenant: AuthorizedTenant,
+    catalog: BillingCatalogPort,
 ) -> BillingAccountTenantLink:
     id_, tenant_id = account.billing_account_id, tenant.tenant_id
     link = catalog.get_tenant_link(id_, tenant_id, ReadConsistency.STRONG)
@@ -259,13 +263,16 @@ def _hosted_account(ctx: BillingContext, billing_account_id: str) -> tuple[str, 
 
 
 def _create_account(
-    ctx: BillingContext, tenant: AuthorizedTenant | None, id_: str,
+    ctx: BillingContext,
+    tenant: AuthorizedTenant | None,
+    id_: str,
 ) -> BillingAccount:
     owner = ctx.principal.subject
     now = ctx.clock()
     account = BillingAccount(id_, None, owner, BillingAccountStatus.ACTIVE, now, now)
     link = (
-        None if tenant is None
+        None
+        if tenant is None
         else BillingAccountTenantLink(id_, tenant.tenant_id, owner, "account_created", now)
     )
     return ctx.catalog.create_account(CreateBillingAccountCommand(account, link, id_))
@@ -278,13 +285,16 @@ def _recovered_account(ctx: BillingContext, tenant: AuthorizedTenant) -> Billing
         require_billing_owner(account, ctx.principal, tenant, ctx.catalog)
         logger.info(
             "billing_account_recovered billing_account_id=%s tenant_id=%s",
-            account.billing_account_id, tenant.tenant_id,
+            account.billing_account_id,
+            tenant.tenant_id,
         )
     return account
 
 
 def _create_or_recover(
-    ctx: BillingContext, tenant: AuthorizedTenant, id_: str,
+    ctx: BillingContext,
+    tenant: AuthorizedTenant,
+    id_: str,
 ) -> BillingAccount:
     try:
         return _create_account(ctx, tenant, id_)
@@ -319,14 +329,15 @@ def create_billing_account(
             raise HTTPException(status_code=409, detail="idempotency_conflict")
         if account is None:
             account = (
-                _create_account(ctx, None, account_id) if tenant is None
+                _create_account(ctx, None, account_id)
+                if tenant is None
                 else _create_or_recover(ctx, tenant, account_id)
             )
         account = ensure_customer(ctx.catalog, gateway, account)
     return _dump(BillingAccountOut, account)
 
 
-def _validate_transfer_target(cp: ControlPlanePort, tenant_id: str, new_owner: str) -> None:
+def _validate_transfer_target(cp: ControlPlanePort, tenant_id: TenantId, new_owner: str) -> None:
     membership = cp.get_membership(tenant_id, new_owner)
     if (
         membership is None
@@ -340,7 +351,12 @@ def _validate_transfer_target(cp: ControlPlanePort, tenant_id: str, new_owner: s
 _TRANSFER = "/accounts/{billing_account_id}/transfer"
 
 
-@router.post(_TRANSFER, response_model=BillingAccountOut, dependencies=_ENABLED)
+@router.post(
+    _TRANSFER,
+    response_model=BillingAccountOut,
+    dependencies=_ENABLED,
+    responses=STRING_OR_VALIDATION_422,
+)
 def transfer_billing_account(
     billing_account_id: Annotated[str, Path(min_length=1, max_length=128)],
     body: BillingAccountTransfer,
@@ -359,14 +375,21 @@ def transfer_billing_account(
         if body.new_owner_user_id == account.owner_user_id:
             raise HTTPException(status_code=409, detail="owner_unchanged")
         command = TransferOwnerCommand(
-            account.billing_account_id, account.owner_user_id, body.new_owner_user_id,
-            ctx.principal.subject, body.reason_code, ctx.clock(),
+            account.billing_account_id,
+            account.owner_user_id,
+            body.new_owner_user_id,
+            ctx.principal.subject,
+            body.reason_code,
+            ctx.clock(),
         )
         return _dump(BillingAccountOut, ctx.catalog.transfer_owner(command))
 
 
 def _checkout_audit_event(
-    ctx: BillingContext, account_id: str, session: HostedSession, attributes: dict[str, str],
+    ctx: BillingContext,
+    account_id: str,
+    session: HostedSession,
+    attributes: dict[str, str],
 ) -> BillingAuditEvent:
     return BillingAuditEvent(
         event_id=f"checkout:{session.session_id}",

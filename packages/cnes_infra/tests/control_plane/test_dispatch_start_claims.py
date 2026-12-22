@@ -176,9 +176,14 @@ def _settle_unit(adapter, dispatch, claimed, failure):
     event = _event("starting-unit-finished")
     if failure:
         failed = FailRunUnit(
-            tenant_id=command.tenant_id, run_id=command.run_id, unit_id=command.unit_id,
-            dispatch_id=command.dispatch_id, owner=command.owner,
-            fencing_token=command.fencing_token, error_code="processing_failed", retryable=False,
+            tenant_id=command.tenant_id,
+            run_id=command.run_id,
+            unit_id=command.unit_id,
+            dispatch_id=command.dispatch_id,
+            owner=command.owner,
+            fencing_token=command.fencing_token,
+            error_code="processing_failed",
+            retryable=False,
         )
         result = adapter.fail_run_unit(failed, event)
         assert result.error_code == "processing_failed"
@@ -193,9 +198,13 @@ def _settle_unit(adapter, dispatch, claimed, failure):
 def test_unidade_starting_persiste_antes_do_ack_sem_alterar_dispatch(started_store, failure):
     adapter, (dispatch, _, _, _, command) = started_store
     starting = adapter.claim_run_dispatch_start(command)
-    claimed = adapter.claim_run_unit(_claim_unit_command(
-        dispatch.dispatch_id, "worker-a", MutableClock(NOW),
-    ))
+    claimed = adapter.claim_run_unit(
+        _claim_unit_command(
+            dispatch.dispatch_id,
+            "worker-a",
+            MutableClock(NOW),
+        )
+    )
     assert claimed is not None
     result = _settle_unit(adapter, dispatch, claimed, failure)
     assert result.state is (RunUnitState.FAILED_FINAL if failure else RunUnitState.SUCCEEDED)

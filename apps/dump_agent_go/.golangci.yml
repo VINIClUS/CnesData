@@ -4,6 +4,7 @@ run:
 linters:
   default: none
   enable:
+    - depguard
     - errcheck
     - gocognit
     - gocritic
@@ -17,6 +18,84 @@ linters:
     - unparam
     - unused
   settings:
+    depguard:
+      rules:
+        driver-firebird-so-no-cmd:
+          list-mode: lax
+          files:
+            - $all
+            - "!$test"
+            - "!**/cmd/**"
+          deny:
+            - pkg: github.com/nakagami/firebirdsql
+              desc: driver Firebird so no composition root (cmd/); internal usa database/sql
+        dominio-sem-http:
+          list-mode: lax
+          files:
+            - "**/internal/manifest/**"
+            - "**/internal/integrity/**"
+            - "**/internal/delta/**"
+            - "**/internal/extractor/**"
+            - "**/internal/writer/**"
+            - "**/internal/queue/**"
+          deny:
+            - pkg: net/http
+              desc: dominio nao fala HTTP; transporte fica em upload, rawclient e apiclient
+            - pkg: github.com/oapi-codegen/runtime
+              desc: cliente gerado fica em internal/apiclient
+            - pkg: github.com/cnesdata/dumpagent/internal/apiclient
+              desc: dominio nao depende de cliente HTTP
+            - pkg: github.com/cnesdata/dumpagent/internal/rawclient
+              desc: dominio nao depende de cliente HTTP
+            - pkg: github.com/cnesdata/dumpagent/internal/transport
+              desc: dominio nao depende de transporte mTLS
+            - pkg: github.com/cnesdata/dumpagent/internal/upload
+              desc: dominio nao depende de upload HTTP
+            - pkg: github.com/cnesdata/dumpagent/internal/auth
+              desc: dominio nao depende de credenciais
+            - pkg: github.com/cnesdata/dumpagent/internal/worker
+              desc: dominio nao depende do orquestrador
+            - pkg: github.com/cnesdata/dumpagent/internal/diagnose
+              desc: dominio nao depende do diagnostico (puxa net/http)
+        fundacao-sem-pacote-interno:
+          list-mode: lax
+          files:
+            - "**/internal/manifest/**"
+            - "**/internal/integrity/**"
+            - "**/internal/platform/**"
+            - "**/internal/obs/**"
+            - "**/internal/fbdriver/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/cnesdata/dumpagent/internal
+              desc: pacote de fundacao nao importa outro pacote interno
+        parquet-so-no-writer:
+          list-mode: lax
+          files:
+            - $all
+            - "!$test"
+            - "!**/internal/writer/**"
+          deny:
+            - pkg: github.com/parquet-go/parquet-go
+              desc: serializacao Parquet so em internal/writer
+        dbf-so-no-extractor:
+          list-mode: lax
+          files:
+            - $all
+            - "!**/internal/extractor/**"
+          deny:
+            - pkg: github.com/LindsayBradford/go-dbf
+              desc: leitura DBF so em internal/extractor
+        bbolt-so-no-estado-local:
+          list-mode: lax
+          files:
+            - $all
+            - "!**/internal/delta/**"
+            - "!**/internal/queue/**"
+            - "!**/internal/diagnose/**"
+          deny:
+            - pkg: go.etcd.io/bbolt
+              desc: bbolt so em delta, queue e diagnose
     gocognit:
       min-complexity: 20
     gocyclo:
@@ -56,6 +135,11 @@ linters:
       - builtin$
       - examples$
 formatters:
+  enable:
+    - gofmt
+  settings:
+    gofmt:
+      simplify: true
   exclusions:
     generated: lax
     paths:

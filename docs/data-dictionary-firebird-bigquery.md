@@ -217,6 +217,7 @@ Usada como lookup para enriquecimento: `extrair_lookup_cbo()` em `cnes_client.py
 
 - **CPF:** Firebird pode retornar CPFs com 9-10 dígitos quando o valor começa com zero. Pipeline aplica `zfill(11)` no transformer ANTES do RQ-002. Corrigido em 2026-03-22 (ALERTA-1 da validação).
 - **CNES:** Firebird pode retornar CNES com 6 dígitos. Pipeline aplica `zfill(7)` no CnesLocalAdapter. Corrigido em 2026-03-22 (ALERTA-2).
+- **Identidade do delta CNES_LOCAL (agente com o PR #773):** forma canônica = trim e, se o valor não for vazio, zeros à esquerda até a largura: CPF 11, CNES 7, CBO 6; TIPO_VINCULO (`IND_VINC`), SUS e CNS só trim. TIPO_VINCULO fica sem pad de propósito: o `IND_VINC` real já tem 6 dígitos (FK para NFCES058), e o golden CND-002 usa vínculo sintético `01` nos dois lados. Uma mudança só de formatação no vínculo vira D+I, igual no Go e no Python. Nulo continua nulo e vazio continua vazio no valor; nada é truncado. Na chave da identidade, nulo e vazio (depois do trim) são o mesmo valor nos dois lados: o Go grava vazio como nulo (`rawIdentityKey`), e o Python faz `fill_null("")`. O pad funde CPFs que só diferem por zeros à esquerda (`1234567890` e `01234567890`) numa identidade só, e um delta que toque essa identidade repetida é recusado; aceito porque o CPF real tem 11 dígitos. O Go aplica em `CnesRawRow` (`dump_agent_go`), antes do fingerprint; o Python aplica em `normalize_cnes_local` (`_CANONICAL_WIDTHS`), antes da chave.
 
 ### RQ-003 — Vínculo sem Carga Horária ("Vínculo Zumbi")
 

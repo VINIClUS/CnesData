@@ -28,19 +28,40 @@ def _definitions(digest: str) -> str:
 
 def _state(digests: dict[str, str]) -> Node:
     resources = [
-        {"address": TASK.format(mode), "type": "aws_ecs_task_definition",
-         "values": {"container_definitions": _definitions(digest)}}
+        {
+            "address": TASK.format(mode),
+            "type": "aws_ecs_task_definition",
+            "values": {"container_definitions": _definitions(digest)},
+        }
         for mode, digest in digests.items()
     ]
-    return {"values": {"root_module": {"child_modules": [
-        {"address": "module.processing", "resources": resources},
-    ]}}}
+    return {
+        "values": {
+            "root_module": {
+                "child_modules": [
+                    {"address": "module.processing", "resources": resources},
+                ]
+            }
+        }
+    }
 
 
-def _change(address: str, actions: list[str], before: Node, after: Node, unknown: Node) -> Node:
-    return {"address": address, "change": {
-        "actions": actions, "before": before, "after": after, "after_unknown": unknown,
-    }}
+def _change(  # noqa: PLR0913
+    address: str,
+    actions: list[str],
+    before: Node,
+    after: Node,
+    unknown: Node,
+) -> Node:
+    return {
+        "address": address,
+        "change": {
+            "actions": actions,
+            "before": before,
+            "after": after,
+            "after_unknown": unknown,
+        },
+    }
 
 
 def _replace(mode: str, digest: str = NEXT) -> Node:
@@ -51,19 +72,35 @@ def _replace(mode: str, digest: str = NEXT) -> Node:
 
 def _provider_task(mode: str, digest: str) -> Node:
     role = "arn:aws:iam::111122223333:role/cnesdata-prod-processor"
-    volumes = [{
-        "docker_volume_configuration": [], "efs_volume_configuration": [],
-        "fsx_windows_file_server_volume_configuration": [], "host_path": "", "name": name,
-        "s3files_volume_configuration": [],
-    } for name in ("data", "logs", "tmp")]
+    volumes = [
+        {
+            "docker_volume_configuration": [],
+            "efs_volume_configuration": [],
+            "fsx_windows_file_server_volume_configuration": [],
+            "host_path": "",
+            "name": name,
+            "s3files_volume_configuration": [],
+        }
+        for name in ("data", "logs", "tmp")
+    ]
     return {
-        "container_definitions": _definitions(digest), "cpu": "256", "ephemeral_storage": [],
-        "execution_role_arn": f"{role}-execution", "family": f"cnesdata-prod-processor-{mode}",
-        "memory": "512", "network_mode": "awsvpc", "placement_constraints": [],
-        "proxy_configuration": [], "region": "us-east-2", "requires_compatibilities": ["FARGATE"],
+        "container_definitions": _definitions(digest),
+        "cpu": "256",
+        "ephemeral_storage": [],
+        "execution_role_arn": f"{role}-execution",
+        "family": f"cnesdata-prod-processor-{mode}",
+        "memory": "512",
+        "network_mode": "awsvpc",
+        "placement_constraints": [],
+        "proxy_configuration": [],
+        "region": "us-east-2",
+        "requires_compatibilities": ["FARGATE"],
         "runtime_platform": [{"cpu_architecture": "X86_64", "operating_system_family": "LINUX"}],
-        "skip_destroy": True, "tags_all": {"Environment": "prod", "Project": "cnesdata"},
-        "task_role_arn": f"{role}-{mode}", "track_latest": False, "volume": volumes,
+        "skip_destroy": True,
+        "tags_all": {"Environment": "prod", "Project": "cnesdata"},
+        "task_role_arn": f"{role}-{mode}",
+        "track_latest": False,
+        "volume": volumes,
     }
 
 
@@ -71,21 +108,37 @@ def _provider_replace(mode: str, digest: str = NEXT) -> Node:
     """Forma do replace nos plans reais do env/prod: o state guarda "" e {}, a config é null."""
     arn = f"arn:aws:ecs:us-east-2:111122223333:task-definition/cnesdata-prod-processor-{mode}"
     before = _provider_task(mode, LIVE) | {
-        "arn": f"{arn}:53", "arn_without_revision": arn, "enable_fault_injection": False,
-        "id": f"cnesdata-prod-processor-{mode}", "ipc_mode": "", "pid_mode": "", "revision": 53,
+        "arn": f"{arn}:53",
+        "arn_without_revision": arn,
+        "enable_fault_injection": False,
+        "id": f"cnesdata-prod-processor-{mode}",
+        "ipc_mode": "",
+        "pid_mode": "",
+        "revision": 53,
         "tags": {},
     }
     for volume in before["volume"]:
         volume["configure_at_launch"] = False
     after = _provider_task(mode, digest) | {"ipc_mode": None, "pid_mode": None, "tags": None}
-    unknown = dict.fromkeys(("arn", "arn_without_revision", "enable_fault_injection", "id",
-                             "revision"), True) | {
-        "ephemeral_storage": [], "placement_constraints": [], "proxy_configuration": [],
-        "requires_compatibilities": [False], "runtime_platform": [{}], "tags_all": {},
-        "volume": [{"configure_at_launch": True, "docker_volume_configuration": [],
-                    "efs_volume_configuration": [],
-                    "fsx_windows_file_server_volume_configuration": [],
-                    "s3files_volume_configuration": []}] * 3,
+    unknown = dict.fromkeys(
+        ("arn", "arn_without_revision", "enable_fault_injection", "id", "revision"), True
+    ) | {
+        "ephemeral_storage": [],
+        "placement_constraints": [],
+        "proxy_configuration": [],
+        "requires_compatibilities": [False],
+        "runtime_platform": [{}],
+        "tags_all": {},
+        "volume": [
+            {
+                "configure_at_launch": True,
+                "docker_volume_configuration": [],
+                "efs_volume_configuration": [],
+                "fsx_windows_file_server_volume_configuration": [],
+                "s3files_volume_configuration": [],
+            }
+        ]
+        * 3,
     }
     return _change(TASK.format(mode), ["delete", "create"], before, after, unknown)
 
@@ -108,7 +161,9 @@ def _plan(changes: list[Node], config: Node | None = None) -> Node:
 def _release_plan() -> list[Node]:
     return [
         *[_replace(mode) for mode in MODES],
-        _update(MACHINE, "definition"), _noop(RUNTIME_POLICY), _noop("aws_s3_bucket.x"),
+        _update(MACHINE, "definition"),
+        _noop(RUNTIME_POLICY),
+        _noop("aws_s3_bucket.x"),
     ]
 
 
@@ -147,9 +202,14 @@ def test_gate_b_aceita_release_que_so_troca_digest_e_rotas() -> None:
     assert prod_gates.gate_b(_plan(_release_plan()), NEXT) == []
 
 
-@pytest.mark.parametrize("address", [
-    RUNTIME_POLICY, STEP_POLICY, "module.runtime_iam.aws_iam_role_policy.api[0]",
-])
+@pytest.mark.parametrize(
+    "address",
+    [
+        RUNTIME_POLICY,
+        STEP_POLICY,
+        "module.runtime_iam.aws_iam_role_policy.api[0]",
+    ],
+)
 def test_gate_b_recusa_qualquer_mudanca_de_iam_na_release(address: str) -> None:
     plan = _plan([*_release_plan(), _update(address, "policy")])
 
@@ -157,7 +217,7 @@ def test_gate_b_recusa_qualquer_mudanca_de_iam_na_release(address: str) -> None:
 
 
 def test_gate_b_recusa_criacao_de_role() -> None:
-    created = _change('module.runtime_iam.aws_iam_role.x[0]', ["create"], {}, {"name": "x"}, {})
+    created = _change("module.runtime_iam.aws_iam_role.x[0]", ["create"], {}, {"name": "x"}, {})
 
     assert prod_gates.gate_b(_plan([*_release_plan(), created]), NEXT) == [
         "unexpected address=module.runtime_iam.aws_iam_role.x[0] actions=create",
@@ -186,9 +246,15 @@ def test_gate_b_aceita_o_replace_na_forma_real_do_provider() -> None:
     assert prod_gates.gate_b(_plan(changes), NEXT) == []
 
 
-@pytest.mark.parametrize(("key", "value"), [
-    ("ipc_mode", "host"), ("pid_mode", "task"), ("tags", {"Owner": "x"}), ("cpu", None),
-])
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("ipc_mode", "host"),
+        ("pid_mode", "task"),
+        ("tags", {"Owner": "x"}),
+        ("cpu", None),
+    ],
+)
 def test_gate_b_so_iguala_vazio_a_null_nos_atributos_normalizados(key: str, value: object) -> None:
     changes = [*[_provider_replace(mode) for mode in MODES], _update(MACHINE, "definition")]
     changes[0]["change"]["after"][key] = value
@@ -200,7 +266,7 @@ def test_gate_b_so_iguala_vazio_a_null_nos_atributos_normalizados(key: str, valu
 
 
 def test_gate_b_recusa_recurso_fora_do_conjunto() -> None:
-    extra = _update("module.runtime_iam.aws_iam_role.task[\"unit\"]", "assume_role_policy")
+    extra = _update('module.runtime_iam.aws_iam_role.task["unit"]', "assume_role_policy")
 
     assert prod_gates.gate_b(_plan([*_release_plan(), extra]), NEXT) == [
         'unexpected address=module.runtime_iam.aws_iam_role.task["unit"] actions=update',
@@ -340,7 +406,10 @@ esac
 
 
 def _wrapper(
-    tmp_path: Path, plan: Node, *arguments: str, live_config: bool = True,
+    tmp_path: Path,
+    plan: Node,
+    *arguments: str,
+    live_config: bool = True,
 ) -> subprocess.CompletedProcess[str]:
     stub = tmp_path / "bin"
     stub.mkdir()
@@ -352,14 +421,20 @@ def _wrapper(
     fixture = tmp_path / "config.json"
     fixture.write_text(json.dumps(CONFIG))
     environment = {
-        "PATH": f"{stub}:{os.environ['PATH']}", "STUB_DIR": str(tmp_path),
-        "GATES_WORKDIR": str(tmp_path / "work"), "CNESDATA_TOFU_BACKEND_BUCKET": "state-bucket",
+        "PATH": f"{stub}:{os.environ['PATH']}",
+        "STUB_DIR": str(tmp_path),
+        "GATES_WORKDIR": str(tmp_path / "work"),
+        "CNESDATA_TOFU_BACKEND_BUCKET": "state-bucket",
         "HOME": str(tmp_path),
     }
     if live_config:
         environment["CNESDATA_LIVE_CONFIG"] = str(fixture)
     return subprocess.run(  # noqa: S603
-        [str(WRAPPER), *arguments], capture_output=True, check=False, env=environment, text=True,
+        [str(WRAPPER), *arguments],
+        capture_output=True,
+        check=False,
+        env=environment,
+        text=True,
     )
 
 
@@ -397,7 +472,10 @@ def test_wrapper_gate_a_falha_com_config_divergente(tmp_path: Path) -> None:
     ],
 )
 def test_wrapper_recusa_chamada_incompleta_antes_do_tofu(
-    tmp_path: Path, arguments: tuple[str, ...], live_config: bool, reason: str,
+    tmp_path: Path,
+    arguments: tuple[str, ...],
+    live_config: bool,
+    reason: str,
 ) -> None:
     tfvars = str(tmp_path / "prod.tfvars.json")
     filled = [argument.format(tfvars=tfvars) for argument in arguments]

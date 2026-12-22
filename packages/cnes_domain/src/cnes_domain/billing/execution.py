@@ -16,6 +16,7 @@ from cnes_domain.billing.validation import (
     require_utc,
 )
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
+from cnes_domain.types import TenantId
 
 
 def _check_binding(wave_id: str, dispatch_id: str, generation: int) -> None:
@@ -68,7 +69,7 @@ class RunExecutionPermit:
 @dataclass(frozen=True, slots=True)
 class RunBillingState:
     billing_account_id: str
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     authorization: RunAuthorization
     execution_generation: int
@@ -118,16 +119,14 @@ def _check_unbound(state: RunBillingState) -> None:
         raise ValueError("reason=unbound_execution_has_binding")
 
 
-def _check_terminal_outcome(
-    status: DispatchState | None, outcome: DispatchOutcome | None
-) -> None:
+def _check_terminal_outcome(status: DispatchState | None, outcome: DispatchOutcome | None) -> None:
     if (outcome is not None) != (status is DispatchState.TERMINAL):
         raise ValueError("reason=terminal_outcome_mismatch")
 
 
 @dataclass(frozen=True, slots=True)
 class RunExecutionBindingCommand:
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     wave_id: str
     dispatch_id: str

@@ -16,19 +16,19 @@ from cnes_domain.models.api import (
     HeartbeatResponse,
     JobStatusResponse,
 )
+from cnes_domain.types import TenantId
 
 _NOW = datetime(2025, 1, 15, 12, 0, 0, tzinfo=None)  # noqa: DTZ001
 _UUID = uuid.uuid4()
 
 
 class TestJobStatusResponse:
-
     def test_campos_obrigatorios(self):
         m = JobStatusResponse(
             job_id="abc123",
             status="pending",
             source_system="FIREBIRD",
-            tenant_id="355030",
+            tenant_id=TenantId("355030"),
         )
         assert m.job_id == "abc123"
         assert m.created_at is None
@@ -38,14 +38,13 @@ class TestJobStatusResponse:
             job_id="x",
             status="done",
             source_system="HR",
-            tenant_id="t",
+            tenant_id=TenantId("t"),
             error_detail="falha",
         )
         assert m.error_detail == "falha"
 
 
 class TestAcquireJobRequest:
-
     def test_machine_id_valido(self):
         m = AcquireJobRequest(machine_id="worker-01")
         assert m.machine_id == "worker-01"
@@ -60,12 +59,11 @@ class TestAcquireJobRequest:
 
 
 class TestAcquireJobResponse:
-
     def test_campos_obrigatorios(self):
         m = AcquireJobResponse(
             job_id=_UUID,
             source_system="FIREBIRD",
-            tenant_id="t",
+            tenant_id=TenantId("t"),
             upload_url="https://s3.example.com/upload",
             object_key="bucket/obj.parquet",
             lease_expires_at=_NOW,
@@ -75,7 +73,6 @@ class TestAcquireJobResponse:
 
 
 class TestHeartbeatRequest:
-
     def test_machine_id_valido(self):
         m = HeartbeatRequest(machine_id="worker-02")
         assert m.machine_id == "worker-02"
@@ -86,7 +83,6 @@ class TestHeartbeatRequest:
 
 
 class TestHeartbeatResponse:
-
     def test_renewed_true(self):
         m = HeartbeatResponse(renewed=True)
         assert m.renewed is True
@@ -98,10 +94,11 @@ class TestHeartbeatResponse:
 
 
 class TestCompleteUploadRequest:
-
     def test_campos_validos(self):
         m = CompleteUploadRequest(
-            machine_id="m", object_key="k", size_bytes=1024,
+            machine_id="m",
+            object_key="k",
+            size_bytes=1024,
         )
         assert m.object_key == "k"
         assert m.size_bytes == 1024
@@ -109,18 +106,24 @@ class TestCompleteUploadRequest:
     def test_object_key_vazio_levanta_erro(self):
         with pytest.raises(ValidationError):
             CompleteUploadRequest(
-                machine_id="m", object_key="", size_bytes=1,
+                machine_id="m",
+                object_key="",
+                size_bytes=1,
             )
 
     def test_rejeita_size_bytes_negativo(self):
         with pytest.raises(ValidationError):
             CompleteUploadRequest(
-                machine_id="m", object_key="k", size_bytes=-1,
+                machine_id="m",
+                object_key="k",
+                size_bytes=-1,
             )
 
     def test_aceita_size_bytes_zero(self):
         m = CompleteUploadRequest(
-            machine_id="m", object_key="k", size_bytes=0,
+            machine_id="m",
+            object_key="k",
+            size_bytes=0,
         )
         assert m.size_bytes == 0
 
@@ -130,7 +133,6 @@ class TestCompleteUploadRequest:
 
 
 class TestHealthResponse:
-
     def test_campos_validos(self):
         m = HealthResponse(status="ok", db_connected=True, timestamp=_NOW)
         assert m.status == "ok"

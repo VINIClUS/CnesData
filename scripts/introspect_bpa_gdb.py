@@ -9,6 +9,7 @@ Uso:
         --dll E:/BPA/fbclient.dll \\
         --output docs/data-dictionary-bpa.md
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,19 +38,30 @@ class TableInfo:
 
 
 _FB_TYPE_MAP = {
-    7: "SMALLINT", 8: "INTEGER", 10: "FLOAT", 12: "DATE", 13: "TIME",
-    14: "CHAR", 16: "BIGINT", 27: "DOUBLE PRECISION", 35: "TIMESTAMP",
-    37: "VARCHAR", 261: "BLOB",
+    7: "SMALLINT",
+    8: "INTEGER",
+    10: "FLOAT",
+    12: "DATE",
+    13: "TIME",
+    14: "CHAR",
+    16: "BIGINT",
+    27: "DOUBLE PRECISION",
+    35: "TIMESTAMP",
+    37: "VARCHAR",
+    261: "BLOB",
 }
 
 
 def _connect(gdb: Path, dll: Path):
     import fdb
+
     # Firebird 1.5/2.5 default SYSDBA credential; local .GDB nao expoe rede.
     senha = os.environ.get("FIREBIRD_PASSWORD", "masterkey")
     fdb.load_api(str(dll))
     return fdb.connect(
-        dsn=str(gdb), user="SYSDBA", password=senha,
+        dsn=str(gdb),
+        user="SYSDBA",
+        password=senha,
         charset="WIN1252",
     )
 
@@ -67,7 +79,8 @@ def list_tables(conn) -> list[str]:
 
 def describe_table(conn, table_name: str) -> TableInfo:
     cur = conn.cursor()
-    cur.execute("""
+    cur.execute(
+        """
         SELECT
             TRIM(RF.RDB$FIELD_NAME),
             F.RDB$FIELD_TYPE,
@@ -77,15 +90,19 @@ def describe_table(conn, table_name: str) -> TableInfo:
         JOIN RDB$FIELDS F ON F.RDB$FIELD_NAME = RF.RDB$FIELD_SOURCE
         WHERE RF.RDB$RELATION_NAME = ?
         ORDER BY RF.RDB$FIELD_POSITION
-    """, (table_name,))
+    """,
+        (table_name,),
+    )
     columns = []
     for name, ftype, length, null_flag in cur.fetchall():
-        columns.append(ColumnInfo(
-            name=name,
-            type_name=_FB_TYPE_MAP.get(ftype, f"UNKNOWN({ftype})"),
-            nullable=(null_flag != 1),
-            length=length if length and length > 0 else None,
-        ))
+        columns.append(
+            ColumnInfo(
+                name=name,
+                type_name=_FB_TYPE_MAP.get(ftype, f"UNKNOWN({ftype})"),
+                nullable=(null_flag != 1),
+                length=length if length and length > 0 else None,
+            )
+        )
 
     try:
         cur.execute(f'SELECT COUNT(*) FROM "{table_name}"')

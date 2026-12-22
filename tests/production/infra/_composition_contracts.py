@@ -63,7 +63,15 @@ SHARED_RESOURCE_PREFIXES = (
 
 SHARED_RESOURCE_EXACT = {"aws_iam_access_key", "aws_iam_openid_connect_provider", ACCOUNT_BPA}
 
-OPERATIONS_OUTPUTS = frozenset({
-    "scheduler_schedule_arns", "scheduler_role_arns", "scheduler_freeze_target_role_names",
-    "scheduler_task_hour_budget", "scheduler_alarm_names",
-}) | ROOT_OUTPUTS
+OPERATIONS_OUTPUTS = (
+    frozenset(
+        {
+            "scheduler_schedule_arns",
+            "scheduler_role_arns",
+            "scheduler_freeze_target_role_names",
+            "scheduler_task_hour_budget",
+            "scheduler_alarm_names",
+        }
+    )
+    | ROOT_OUTPUTS
+)

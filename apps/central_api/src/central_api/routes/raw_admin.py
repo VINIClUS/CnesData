@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 
 from central_api.deps import require_admin_token
+from central_api.openapi_responses import STRING_OR_VALIDATION_422
 from central_api.routes.raw_jobs import get_control_plane
 from central_api.services.raw_enqueue import RawEnqueueRequest, RawEnqueueService
 from cnes_domain.control_plane.errors import Conflict
@@ -20,7 +21,12 @@ class RawEnqueueResponse(BaseModel):
     job_ids: list[str]
 
 
-@router.post("/enqueue", response_model=RawEnqueueResponse, status_code=201)
+@router.post(
+    "/enqueue",
+    response_model=RawEnqueueResponse,
+    status_code=201,
+    responses=STRING_OR_VALIDATION_422,
+)
 def enqueue_raw_jobs(
     request: RawEnqueueRequest,
     key: Annotated[str, Header(alias="Idempotency-Key")],

@@ -1,4 +1,5 @@
 """Testes da rota de criação de tenant cobrado."""
+
 import hashlib
 from dataclasses import replace
 from datetime import timedelta
@@ -29,6 +30,7 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.control_plane.entities import Tenant
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
 from .billing_fakes import NOW, Env, make_account, make_link
 
@@ -54,7 +56,12 @@ class FakeGate:
         if self.error is not None:
             raise self.error
         return EntitlementDecision(
-            EntitlementAction.TENANT_CREATION, True, AccessLevel.FULL, "ok", 3, 2,
+            EntitlementAction.TENANT_CREATION,
+            True,
+            AccessLevel.FULL,
+            "ok",
+            3,
+            2,
         )
 
 
@@ -77,8 +84,12 @@ class FakeCapacity:
         if existing is not None:
             return existing
         reservation = CapacityReservation(
-            f"res-{len(self.reserved) + 1}", command.billing_account_id, command.resource_id,
-            command.kind, self.forced_status or ReservationStatus.RESERVED, NOW,
+            f"res-{len(self.reserved) + 1}",
+            command.billing_account_id,
+            command.resource_id,
+            command.kind,
+            self.forced_status or ReservationStatus.RESERVED,
+            NOW,
             NOW + timedelta(minutes=5),
         )
         self.reserved[command.idempotency_key] = reservation
@@ -153,8 +164,10 @@ class TenantEnv(Env):
 
 def body(**extra):
     return {
-        "tenant_id": "novo-tenant", "municipality_name": "Presidente Epitácio",
-        "idempotency_key": KEY, **extra,
+        "tenant_id": "novo-tenant",
+        "municipality_name": "Presidente Epitácio",
+        "idempotency_key": KEY,
+        **extra,
     }
 
 
@@ -176,7 +189,7 @@ def sha(*parts):
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
 
-def committed_link(account="ba_01", tenant="novo-tenant"):
+def committed_link(account="ba_01", tenant=TenantId("novo-tenant")):
     return make_link(tenant, account)
 
 
@@ -188,19 +201,24 @@ def test_dono_cria_tenant_com_reserva_consumida_em_uma_transacao(client, env):
     response = create(client)
     assert response.status_code == 201
     assert response.json() == {
-        "tenant_id": "novo-tenant", "municipality_name": "Presidente Epitácio",
-        "created_at": "2026-09-30T12:00:00Z", "billing_account_id": "ba_01",
+        "tenant_id": "novo-tenant",
+        "municipality_name": "Presidente Epitácio",
+        "created_at": "2026-09-30T12:00:00Z",
+        "billing_account_id": "ba_01",
     }
     (command,) = env.control_plane.commands
     key = sha("tenant", "user-1", "ba_01", KEY)
     assert command.idempotency_key == key
     assert command.reservation_id == "res-1"
     assert command.tenant == Tenant(
-        tenant_id="novo-tenant", municipality_name="Presidente Epitácio", created_at=NOW,
+        tenant_id=TenantId("novo-tenant"),
+        municipality_name="Presidente Epitácio",
+        created_at=NOW,
     )
     assert command.link.linked_by_user_id == "user-1"
     assert (command.link.billing_account_id, command.link.reason_code) == (
-        "ba_01", "tenant_created",
+        "ba_01",
+        "tenant_created",
     )
     assert command.link.linked_at == NOW
     assert command.creator_issuer == "https://issuer"
@@ -223,7 +241,7 @@ def test_reserva_usa_decisao_do_gate_e_hash_do_pedido(client, env):
 
 def test_gestor_de_tenant_vinculado_cria_tenant(client, env):
     env.catalog.get_account.return_value = make_account(owner="user-9")
-    env.link_result = make_link("tenant-a", "ba_01")
+    env.link_result = make_link(TenantId("tenant-a"), "ba_01")
     response = create(client, MANAGER_HEADERS)
     assert response.status_code == 201
     env.catalog.get_tenant_link.assert_any_call("ba_01", "tenant-a", ReadConsistency.STRONG)
@@ -254,7 +272,8 @@ def test_conta_inexistente_404(client, env):
 
 def test_conta_inativa_409(client, env):
     env.catalog.get_account.return_value = make_account(
-        owner="user-1", status=BillingAccountStatus.CLOSED,
+        owner="user-1",
+        status=BillingAccountStatus.CLOSED,
     )
     response = create(client)
     assert response.status_code == 409
@@ -299,7 +318,7 @@ def test_rejeita_tenant_id_invalido(client, env, extra):
 
 
 def test_aceita_tenant_id_no_limite_do_padrao(client):
-    assert create(client, tenant_id="a" + "b" * 62).status_code == 201
+    assert create(client, tenant_id=TenantId("a" + "b" * 62)).status_code == 201
 
 
 def test_negacao_do_gate_403_sem_reserva(client, env):
@@ -323,7 +342,13 @@ def test_falha_sem_commit_libera_reserva_apos_leitura_forte(client, env):
     response = create(client)
     assert response.status_code == 503
     assert env.events == [
-        "gate", "reserve", "create", "create", "get_tenant", "get_tenant_link", "release",
+        "gate",
+        "reserve",
+        "create",
+        "create",
+        "get_tenant",
+        "get_tenant_link",
+        "release",
     ]
     env.catalog.get_tenant_link.assert_called_with("ba_01", "novo-tenant", ReadConsistency.STRONG)
     (release,) = env.capacity.releases
@@ -344,7 +369,9 @@ def test_falha_inesperada_libera_reserva_e_relanca(env):
 def test_falha_com_estado_ambiguo_nao_libera(client, env, link):
     fail_creation(env, BillingDependencyError("timeout"))
     env.control_plane.tenants["novo-tenant"] = Tenant(
-        tenant_id="novo-tenant", municipality_name="Outro", created_at=NOW,
+        tenant_id=TenantId("novo-tenant"),
+        municipality_name="Outro",
+        created_at=NOW,
     )
     env.link_result = link
     assert create(client).status_code == 503

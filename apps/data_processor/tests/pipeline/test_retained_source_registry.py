@@ -1,4 +1,5 @@
 """Registry das fontes retidas: bundles, layout por dependencia e chaves do StageProcessor."""
+
 from __future__ import annotations
 
 import hashlib
@@ -35,6 +36,7 @@ from cnes_domain.orchestration.source_definitions.bpa import BPA_DEPENDENCIES, B
 from cnes_domain.orchestration.source_definitions.sia import SIA_DEPENDENCIES, SIA_LAYOUT
 from cnes_domain.orchestration.source_definitions.sihd import SIHD_DEPENDENCIES, SIHD_LAYOUT
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 from data_processor.orchestration.attempt_store import AttemptObjectStore
 from data_processor.pipeline.source_registry import SourcePipeline, SourceRegistry
 from data_processor.pipeline.stage_processor import StageProcessor
@@ -56,7 +58,7 @@ if TYPE_CHECKING:
     from cnes_domain.orchestration.source_catalog import PipelineDefinition
     from cnes_domain.ports.control_plane import ControlPlanePort
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _Layer = Literal["normalized", "reconciliation", "serving"]
 _RUN_ID = "run-1"
 _COMPETENCIA = "2026-01"
@@ -64,7 +66,11 @@ _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
 
 _RETAINED = {
     "sihd": (
-        normalize_sihd, reconcile_sihd, materialize_sihd, SIHD_LAYOUT, SIHD_DEPENDENCIES,
+        normalize_sihd,
+        reconcile_sihd,
+        materialize_sihd,
+        SIHD_LAYOUT,
+        SIHD_DEPENDENCIES,
     ),
     "bpa": (normalize_bpa, reconcile_bpa, materialize_bpa, BPA_LAYOUT, BPA_DEPENDENCIES),
     "sia": (normalize_sia, reconcile_sia, materialize_sia, SIA_LAYOUT, SIA_DEPENDENCIES),
@@ -113,10 +119,10 @@ class _ControlPlane:
     run: Run
     units: tuple[RunUnit, ...] = ()
 
-    def get_run(self, tenant_id: str, run_id: str) -> Run | None:
+    def get_run(self, tenant_id: TenantId, run_id: str) -> Run | None:
         return self.run
 
-    def list_run_units(self, tenant_id: str, run_id: str) -> tuple[RunUnit, ...]:
+    def list_run_units(self, tenant_id: TenantId, run_id: str) -> tuple[RunUnit, ...]:
         return self.units
 
 
@@ -126,18 +132,18 @@ class _Recorder:
 
     def normalize(self, request: Any, store: object) -> NormalizeResult:
         self.requests.append(request)
-        return NormalizeResult(manifests=tuple(
-            _output(key, "normalized", request.source_type, request.unit_id)
-            for key in request.target_keys
-        ))
+        return NormalizeResult(
+            manifests=tuple(
+                _output(key, "normalized", request.source_type, request.unit_id)
+                for key in request.target_keys
+            )
+        )
 
     def reconcile(self, request: Any, store: object) -> ReconcileResult:
         self.requests.append(request)
         keys = (request.reconciliation_key, request.divergence_key)
         first, second = (_output(key, "reconciliation", None, request.unit_id) for key in keys)
-        return ReconcileResult(
-            reconciliation_manifest=first, divergence_manifest=second, kpis={}
-        )
+        return ReconcileResult(reconciliation_manifest=first, divergence_manifest=second, kpis={})
 
     def materialize(self, request: Any, store: object) -> MaterializeResult:
         self.requests.append(request)
@@ -146,8 +152,12 @@ class _Recorder:
         )
         documents = tuple(
             ServingDocument(
-                schema_version="serving-v1", document_name=key.rsplit("/", 1)[-1][:-5],
-                tenant_id=_TENANT, run_id=_RUN_ID, generated_at=_NOW, payload={},
+                schema_version="serving-v1",
+                document_name=key.rsplit("/", 1)[-1][:-5],
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                generated_at=_NOW,
+                payload={},
             )
             for key in request.target_keys
         )
@@ -158,14 +168,28 @@ def _digest(value: str) -> str:
     return f"{zlib.crc32(value.encode()):08x}"
 
 
-def _output(
-    key: str, layer: _Layer, source_type: SourceType | None, unit_id: str, manifest_id: str = "",
+def _output(  # noqa: PLR0913
+    key: str,
+    layer: _Layer,
+    source_type: SourceType | None,
+    unit_id: str,
+    manifest_id: str = "",
 ) -> OutputManifest:
     return OutputManifest(
-        manifest_version=1, manifest_id=manifest_id or f"out-{_digest(key)}",
-        tenant_id=_TENANT, layer=layer, source_type=source_type, competencia=_COMPETENCIA,
-        run_id=_RUN_ID, unit_id=unit_id, attempt=1, schema_version="v1", object_key=key,
-        object_sha256="1" * 64, row_count=1, created_at=_NOW,
+        manifest_version=1,
+        manifest_id=manifest_id or f"out-{_digest(key)}",
+        tenant_id=_TENANT,
+        layer=layer,
+        source_type=source_type,
+        competencia=_COMPETENCIA,
+        run_id=_RUN_ID,
+        unit_id=unit_id,
+        attempt=1,
+        schema_version="v1",
+        object_key=key,
+        object_sha256="1" * 64,
+        row_count=1,
+        created_at=_NOW,
     )
 
 
@@ -173,8 +197,10 @@ def _recording_registry(recorder: _Recorder) -> SourceRegistry:
     catalog = build_source_catalog()
     bundles = tuple(
         SourcePipeline(
-            definition=definition, normalize=recorder.normalize,
-            reconcile=recorder.reconcile, materialize=recorder.materialize,
+            definition=definition,
+            normalize=recorder.normalize,
+            reconcile=recorder.reconcile,
+            materialize=recorder.materialize,
         )
         for definition in catalog.definitions
     )
@@ -182,24 +208,47 @@ def _recording_registry(recorder: _Recorder) -> SourceRegistry:
 
 
 def _run(definition: PipelineDefinition) -> Run:
-    return Run.model_validate({
-        "tenant_id": _TENANT, "run_id": _RUN_ID, "competencia": _COMPETENCIA,
-        "dataset_name": definition.pipeline_id, "state": RunState.PROCESSING,
-        "dependencies": definition.dependencies, "missing_sources": (), "created_at": _NOW,
-    })
+    return Run.model_validate(
+        {
+            "tenant_id": _TENANT,
+            "run_id": _RUN_ID,
+            "competencia": _COMPETENCIA,
+            "dataset_name": definition.pipeline_id,
+            "state": RunState.PROCESSING,
+            "dependencies": definition.dependencies,
+            "missing_sources": (),
+            "created_at": _NOW,
+        }
+    )
 
 
-def _unit(
-    stage: RunStage, unit_id: str, *, depends_on: tuple[str, ...] = (),
-    inputs: tuple[ManifestRef, ...] = (), subject: tuple[str, str] | None = None,
+def _unit(  # noqa: PLR0913
+    stage: RunStage,
+    unit_id: str,
+    *,
+    depends_on: tuple[str, ...] = (),
+    inputs: tuple[ManifestRef, ...] = (),
+    subject: tuple[str, str] | None = None,
 ) -> RunUnit:
     source_type, file_subtype = subject if subject else (None, None)
     return RunUnit(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id=unit_id, stage=stage,
-        source_type=source_type, file_subtype=file_subtype, partition="all",
-        depends_on_unit_ids=depends_on, input_manifests=inputs, state=RunUnitState.LEASED,
-        attempt=1, fencing_token=1, lease_owner="worker-1", lease_until=_NOW,
-        dispatch_id="a" * 16, output_manifests=(), error_code=None,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id=unit_id,
+        stage=stage,
+        source_type=source_type,
+        file_subtype=file_subtype,
+        partition="all",
+        depends_on_unit_ids=depends_on,
+        input_manifests=inputs,
+        state=RunUnitState.LEASED,
+        attempt=1,
+        fencing_token=1,
+        lease_owner="worker-1",
+        lease_until=_NOW,
+        dispatch_id="a" * 16,
+        output_manifests=(),
+        error_code=None,
     )
 
 
@@ -209,22 +258,39 @@ def _succeeded(unit_id: str, stage: RunStage, refs: tuple[ManifestRef, ...]) -> 
         base = _unit(stage, unit_id, inputs=(dummy,), subject=("SIHD", "SIHD_INTERNACAO"))
     else:
         base = _unit(stage, unit_id, depends_on=("upstream",))
-    return base.model_copy(update={
-        "state": RunUnitState.SUCCEEDED, "output_manifests": refs,
-        "lease_owner": None, "lease_until": None, "dispatch_id": None,
-    })
+    return base.model_copy(
+        update={
+            "state": RunUnitState.SUCCEEDED,
+            "output_manifests": refs,
+            "lease_owner": None,
+            "lease_until": None,
+            "dispatch_id": None,
+        }
+    )
 
 
 def _raw_ref(store: _Store, source_type: str, file_subtype: str) -> ManifestRef:
     base = f"raw/{_TENANT}/{source_type}/{_COMPETENCIA}/snap-{file_subtype}"
     manifest = RawManifest(
-        manifest_version=1, manifest_id=f"raw-{file_subtype}", tenant_id=_TENANT,
-        source_type=SourceType(source_type), file_subtype=file_subtype,
-        competencia=_COMPETENCIA, agent_id="agent-1", agent_version="1.0.0",
-        schema_version="raw-v1", snapshot_mode=SnapshotMode.FULL,
-        snapshot_id=f"snap-{file_subtype}", base_snapshot_id=None, sequence=1,
-        previous_manifest_sha256=None, object_sha256="0" * 64, row_count=1, size_bytes=10,
-        object_key=f"{base}/data.parquet", created_at=_NOW,
+        manifest_version=1,
+        manifest_id=f"raw-{file_subtype}",
+        tenant_id=_TENANT,
+        source_type=SourceType(source_type),
+        file_subtype=file_subtype,
+        competencia=_COMPETENCIA,
+        agent_id="agent-1",
+        agent_version="1.0.0",
+        schema_version="raw-v1",
+        snapshot_mode=SnapshotMode.FULL,
+        snapshot_id=f"snap-{file_subtype}",
+        base_snapshot_id=None,
+        sequence=1,
+        previous_manifest_sha256=None,
+        object_sha256="0" * 64,
+        row_count=1,
+        size_bytes=10,
+        object_key=f"{base}/data.parquet",
+        created_at=_NOW,
     )
     key = f"{base}/manifest.json"
     store.objects[key] = manifest.model_dump_json(exclude_none=False, by_alias=False).encode()
@@ -241,7 +307,9 @@ def _output_ref(store: _Store, unit_id: str, layer: _Layer, object_key: str) -> 
 
 
 def _processor(
-    definition: PipelineDefinition, store: _Store, recorder: _Recorder,
+    definition: PipelineDefinition,
+    store: _Store,
+    recorder: _Recorder,
     units: tuple[RunUnit, ...] = (),
 ) -> StageProcessor:
     return StageProcessor(
@@ -322,14 +390,18 @@ def test_stage_processor_deriva_chaves_normalize_sem_condicional_de_fonte(
     for item in layout.normalized:
         ref = _raw_ref(store, item.source_type, item.file_subtype)
         unit = _unit(
-            RunStage.NORMALIZE, f"u-{item.file_subtype}", inputs=(ref,),
+            RunStage.NORMALIZE,
+            f"u-{item.file_subtype}",
+            inputs=(ref,),
             subject=(item.source_type, item.file_subtype),
         )
         result = processor(unit, _attempt(store))
-        expected = tuple(sorted(
-            f"normalized/{_TENANT}/{item.source_type}/{_COMPETENCIA}/{_RUN_ID}/{name}"
-            for name in item.normalized_filenames
-        ))
+        expected = tuple(
+            sorted(
+                f"normalized/{_TENANT}/{item.source_type}/{_COMPETENCIA}/{_RUN_ID}/{name}"
+                for name in item.normalized_filenames
+            )
+        )
         assert recorder.requests[-1].target_keys == expected
         assert tuple(m.object_key for m in result) == expected
 
@@ -343,10 +415,13 @@ def test_stage_processor_deriva_chaves_reconcile_e_divergencia(pipeline_id: str)
     store, recorder = _Store(), _Recorder()
     predecessors = tuple(
         _succeeded(
-            f"u-{item.file_subtype}", RunStage.NORMALIZE,
+            f"u-{item.file_subtype}",
+            RunStage.NORMALIZE,
             tuple(
                 _output_ref(
-                    store, f"u-{item.file_subtype}", "normalized",
+                    store,
+                    f"u-{item.file_subtype}",
+                    "normalized",
                     f"normalized/{_TENANT}/{item.source_type}/{_COMPETENCIA}/{_RUN_ID}/{name}",
                 )
                 for name in item.normalized_filenames
@@ -368,7 +443,8 @@ def test_stage_processor_deriva_chaves_reconcile_e_divergencia(pipeline_id: str)
         len(item.normalized_filenames) for item in layout.normalized
     )
     assert tuple(m.object_key for m in result) == (
-        request.reconciliation_key, request.divergence_key
+        request.reconciliation_key,
+        request.divergence_key,
     )
 
 
@@ -387,9 +463,11 @@ def test_stage_processor_deriva_chaves_serving_por_documento(pipeline_id: str) -
 
     result = _processor(definition, store, recorder, (predecessor,))(unit, _attempt(store))
 
-    expected = tuple(sorted(
-        f"serving/{_TENANT}/{_RUN_ID}/{document}.json" for document in layout.serving_documents
-    ))
+    expected = tuple(
+        sorted(
+            f"serving/{_TENANT}/{_RUN_ID}/{document}.json" for document in layout.serving_documents
+        )
+    )
     request = recorder.requests[0]
     assert request.target_keys == expected
     assert request.reconciliation_manifest.object_key.endswith(layout.reconciliation_filename)

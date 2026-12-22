@@ -1,4 +1,5 @@
 """Tests for the explicit CORS allow-list on the app factory (non-production mode)."""
+
 from unittest.mock import patch
 
 import pytest
@@ -17,6 +18,7 @@ def _make_app():
         patch("central_api.app.init_telemetry"),
     ):
         from central_api.app import create_app
+
         return create_app()
 
 
@@ -38,7 +40,9 @@ def test_cors_origins_ignora_wildcard_e_vazios(monkeypatch: pytest.MonkeyPatch) 
     from central_api.app import cors_origins
 
     monkeypatch.setattr(
-        config, "CORS_ALLOWED_ORIGINS", " https://a.example , *, ,https://b.example",
+        config,
+        "CORS_ALLOWED_ORIGINS",
+        " https://a.example , *, ,https://b.example",
     )
     assert cors_origins() == ["https://a.example", "https://b.example"]
 

@@ -29,14 +29,19 @@ if TYPE_CHECKING:
     from central_api.services.billing_gates import ApiBillingGates
     from cnes_domain.billing.models import EntitlementDecision
     from cnes_domain.control_plane.entities import Agent
+    from cnes_domain.types import TenantId
     from cnes_infra.control_plane.edge_registration import EdgeAgentCreation
 
 
 class EdgeAgentRegistry(Protocol):
-    def get_agent(self, tenant_id: str, agent_id: str) -> Agent | None: ...
+    def get_agent(self, tenant_id: TenantId, agent_id: str) -> Agent | None: ...
 
     def register_edge_agent(
-        self, tenant_id: str, agent_id: str, fingerprint: str, now: datetime,
+        self,
+        tenant_id: TenantId,
+        agent_id: str,
+        fingerprint: str,
+        now: datetime,
     ) -> Agent: ...
 
     def create_edge_agent(self, command: NewEdgeAgent) -> EdgeAgentCreation: ...
@@ -59,8 +64,12 @@ class _Pending:
 
     def command(self) -> NewEdgeAgent:
         return NewEdgeAgent(
-            self.identity.tenant_id, self.identity.agent_id,
-            self.identity.certificate_fingerprint, self.now, self.reservation_id, self.fence,
+            self.identity.tenant_id,
+            self.identity.agent_id,
+            self.identity.certificate_fingerprint,
+            self.now,
+            self.reservation_id,
+            self.fence,
         )
 
 
@@ -97,7 +106,10 @@ class AgentAdmission:
 
     def _upsert(self, identity: EdgeIdentity, now: datetime) -> Agent:
         return self._registry.register_edge_agent(
-            identity.tenant_id, identity.agent_id, identity.certificate_fingerprint, now,
+            identity.tenant_id,
+            identity.agent_id,
+            identity.certificate_fingerprint,
+            now,
         )
 
     def _admit_new(self, gates: ApiBillingGates, identity: EdgeIdentity, now: datetime) -> Agent:
@@ -122,7 +134,10 @@ class AgentAdmission:
         return creation.agent
 
     def _reserve(
-        self, gates: ApiBillingGates, decision: EntitlementDecision, pending: _Pending,
+        self,
+        gates: ApiBillingGates,
+        decision: EntitlementDecision,
+        pending: _Pending,
     ) -> _Pending:
         identity = pending.identity
         digest = sha256(
@@ -130,9 +145,14 @@ class AgentAdmission:
         ).hexdigest()
         reservation = gates.capacity.reserve_capacity(
             CapacityReservationCommand(
-                pending.account, identity.tenant_id, identity.agent_id, CapacityKind.AGENT,
-                f"edge_agent#{self._reservation_keys()}", digest,
-                decision.entitlement_version, decision.quota_limit,
+                pending.account,
+                identity.tenant_id,
+                identity.agent_id,
+                CapacityKind.AGENT,
+                f"edge_agent#{self._reservation_keys()}",
+                digest,
+                decision.entitlement_version,
+                decision.quota_limit,
             ),
         )
         return _Pending(identity, pending.now, pending.fence, reservation.reservation_id)

@@ -51,6 +51,7 @@ from cnes_domain.billing.models import (
     ReadConsistency,
     RunAuthorization,
 )
+from cnes_domain.types import TenantId
 
 ClockPort = Callable[[], datetime]
 
@@ -58,12 +59,17 @@ ClockPort = Callable[[], datetime]
 @runtime_checkable
 class EntitlementProjectionPort(Protocol):
     def get_snapshot(
-        self, billing_account_id: str, consistency: ReadConsistency,
+        self,
+        billing_account_id: str,
+        consistency: ReadConsistency,
     ) -> EntitlementSnapshot | None: ...
     def compare_and_set_snapshot(self, command: SnapshotWrite) -> bool: ...
     def commit_claimed_snapshot(self, claim: InboxClaim, command: SnapshotWrite) -> bool: ...
     def complete_claim_unchanged(
-        self, claim: InboxClaim, billing_account_id: str, expected_version: int,
+        self,
+        claim: InboxClaim,
+        billing_account_id: str,
+        expected_version: int,
     ) -> bool: ...
 
 
@@ -74,10 +80,15 @@ class BillingCatalogPort(Protocol):
     def get_account_by_customer(self, stripe_customer_id: str) -> BillingAccount | None: ...
     def list_stripe_accounts(self, limit: int, cursor: str | None) -> BillingAccountPage: ...
     def get_tenant_link(
-        self, billing_account_id: str, tenant_id: str, consistency: ReadConsistency,
+        self,
+        billing_account_id: str,
+        tenant_id: TenantId,
+        consistency: ReadConsistency,
     ) -> BillingAccountTenantLink | None: ...
     def get_tenant_account(
-        self, tenant_id: str, consistency: ReadConsistency,
+        self,
+        tenant_id: TenantId,
+        consistency: ReadConsistency,
     ) -> BillingAccountTenantLink | None: ...
     def attach_customer(self, command: AttachStripeCustomerCommand) -> BillingAccount: ...
     def transfer_owner(self, command: TransferOwnerCommand) -> BillingAccount: ...
@@ -85,7 +96,8 @@ class BillingCatalogPort(Protocol):
     def get_plan(self, plan_version_id: str) -> PlanVersion | None: ...
     def get_plan_by_price(self, stripe_price_id: str) -> PlanVersion | None: ...
     def reserve_pending_checkout(
-        self, command: ReservePendingCheckoutCommand,
+        self,
+        command: ReservePendingCheckoutCommand,
     ) -> PendingCheckout: ...
     def release_pending_checkout(self, command: ReleasePendingCheckoutCommand) -> bool: ...
 
@@ -115,7 +127,9 @@ class RecoveryCursorPort(Protocol):
     def load(self, consistency: ReadConsistency) -> StripeRecoveryCursor | None: ...
     def start(self, cursor: StripeRecoveryCursor) -> bool: ...
     def advance(
-        self, expected: StripeRecoveryCursor, replacement: StripeRecoveryCursor,
+        self,
+        expected: StripeRecoveryCursor,
+        replacement: StripeRecoveryCursor,
     ) -> bool: ...
     def complete(self, expected: StripeRecoveryCursor, completed_at: datetime) -> bool: ...
 
@@ -127,10 +141,14 @@ class WebhookInboxPort(Protocol):
     def mark_processed(self, claim: InboxClaim, entitlement_version: int) -> None: ...
     def mark_failed(self, claim: InboxClaim, error_code: str, retryable: bool) -> None: ...
     def get_state(
-        self, event_id: str, consistency: ReadConsistency,
+        self,
+        event_id: str,
+        consistency: ReadConsistency,
     ) -> InboxProcessingState | None: ...
     def get_recovery_record(
-        self, event_id: str, consistency: ReadConsistency,
+        self,
+        event_id: str,
+        consistency: ReadConsistency,
     ) -> InboxRecoveryRecord | None: ...
     def list_recoverable(self, now: datetime, limit: int) -> tuple[StripeEvent, ...]: ...
 

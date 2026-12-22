@@ -1,4 +1,5 @@
 """Teste do gen_openapi."""
+
 import json
 from pathlib import Path
 

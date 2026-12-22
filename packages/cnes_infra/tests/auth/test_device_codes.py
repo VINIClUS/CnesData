@@ -1,6 +1,8 @@
 """DeviceCodeStore: TTL semantics + single-use redemption."""
+
 import pytest
 
+from cnes_domain.types import TenantId
 from cnes_infra.auth.device_codes import DeviceCodeStore
 
 
@@ -20,7 +22,7 @@ async def test_redeem_user_code_marca_autorizado():
     store = DeviceCodeStore()
     auth = await store.issue(client_id="agent", scope="x", ttl_seconds=600)
 
-    ok = await store.redeem_user_code(auth.user_code, tenant_id="presidente-epitacio")
+    ok = await store.redeem_user_code(auth.user_code, tenant_id=TenantId("presidente-epitacio"))
     assert ok is True
 
     status = await store.poll_device_code(auth.device_code)
@@ -32,9 +34,9 @@ async def test_redeem_user_code_marca_autorizado():
 async def test_redeem_segunda_vez_rejeita():
     store = DeviceCodeStore()
     auth = await store.issue(client_id="agent", scope="x", ttl_seconds=600)
-    await store.redeem_user_code(auth.user_code, tenant_id="t1")
+    await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t1"))
 
-    ok2 = await store.redeem_user_code(auth.user_code, tenant_id="t2")
+    ok2 = await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t2"))
     assert ok2 is False
 
 
@@ -52,7 +54,7 @@ async def test_codigo_expira_apos_ttl():
 @pytest.mark.asyncio
 async def test_user_code_inexistente_retorna_false():
     store = DeviceCodeStore()
-    ok = await store.redeem_user_code("WRONG-CODE", tenant_id="t")
+    ok = await store.redeem_user_code("WRONG-CODE", tenant_id=TenantId("t"))
     assert ok is False
 
 
@@ -61,7 +63,7 @@ async def test_device_code_apos_redeem_pode_ser_consumido_uma_vez():
     """Polling consumes the authorized code (single delivery)."""
     store = DeviceCodeStore()
     auth = await store.issue(client_id="agent", scope="x", ttl_seconds=600)
-    await store.redeem_user_code(auth.user_code, tenant_id="t1")
+    await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t1"))
 
     status1 = await store.poll_device_code(auth.device_code)
     assert status1.kind == "authorized"
@@ -91,7 +93,7 @@ async def test_redeem_apos_ttl_expirado_retorna_false():
     auth = await store.issue(client_id="agent", scope="x", ttl_seconds=10)
 
     clock[0] = 11.0
-    ok = await store.redeem_user_code(auth.user_code, tenant_id="t")
+    ok = await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t"))
     assert ok is False
 
 

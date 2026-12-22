@@ -29,9 +29,7 @@ class DockerImages:
     run: Callable[..., Any] = field(default=subprocess.run, repr=False)
     root: Path = SHARED_MEMORY
 
-    def push(
-        self, image: str, target: str, login: RegistryLogin, context: RequestContext
-    ) -> str:
+    def push(self, image: str, target: str, login: RegistryLogin, context: RequestContext) -> str:
         """Returns: digest publicado; Raises: ServiceFailure sem expor o token."""
         with self._private_config() as environment:
             argv = ["docker", "login", "--username", login.username]
@@ -77,8 +75,12 @@ class DockerImages:
         if timeout <= 0:
             raise BudgetExhausted("budget=deadline")
         options: dict[str, Any] = {
-            "env": environment, "capture_output": True, "text": True,
-            "timeout": timeout, "check": False, "shell": False,
+            "env": environment,
+            "capture_output": True,
+            "text": True,
+            "timeout": timeout,
+            "check": False,
+            "shell": False,
         }
         if secret is not None:
             options["input"] = secret + "\n"

@@ -37,7 +37,8 @@ def next_outbox_cursor(expected: OutboxCursor | None, position: str | None) -> O
 
 
 def validate_outbox_advance(
-    expected: OutboxCursor | None, proposed: OutboxCursor | None,
+    expected: OutboxCursor | None,
+    proposed: OutboxCursor | None,
 ) -> OutboxCursor:
     """Args: Token esperado e avanço proposto ou volta ao início.
     Returns: Cursor validado da geração seguinte.

@@ -1,8 +1,14 @@
 """Testes de competencia_utils — cálculo do 5º/6º dia útil e janela de coleta."""
+
 from datetime import date
 from unittest.mock import patch
 
+import icontract
+import pytest
+
 from cnes_domain.competencia import (
+    _depois_do_quinto,
+    _dia_de_semana,
     janela_valida,
     periodo_atual,
     quinto_dia_util,
@@ -11,7 +17,6 @@ from cnes_domain.competencia import (
 
 
 class TestQuintoDiaUtil:
-
     def test_janeiro_2026_com_feriado_ano_novo(self):
         assert quinto_dia_util(2026, 1) == date(2026, 1, 8)
 
@@ -31,7 +36,6 @@ class TestQuintoDiaUtil:
 
 
 class TestSextoDiaUtil:
-
     def test_abril_2026_sexto_dia_util(self):
         # Apr 3 = Sexta-feira Santa 2026 (feriado) → 6º BD = Apr 9
         assert sexto_dia_util(2026, 4) == date(2026, 4, 9)
@@ -46,7 +50,6 @@ class TestSextoDiaUtil:
 
 
 class TestJanelaValida:
-
     def test_inicio_e_fim_corretos(self):
         inicio, fim = janela_valida("2026-06")
         assert inicio == sexto_dia_util(2026, 6)
@@ -94,3 +97,16 @@ class TestPeriodoAtual:
             mock_dt.now.return_value.date.return_value = date(2026, 4, 9)
 
             assert periodo_atual() == "2026-04"
+
+
+class TestContratosDoDiaUtil:
+    @pytest.mark.parametrize(("ano", "mes"), [(2026, 13), (2026, 0), (1999, 6), (2101, 1)])
+    def test_recusa_ano_ou_mes_fora_do_dominio(self, ano: int, mes: int) -> None:
+        with pytest.raises(icontract.ViolationError):
+            quinto_dia_util(ano, mes)
+
+    def test_dia_util_nunca_cai_no_sabado(self) -> None:
+        assert not _dia_de_semana(date(2026, 6, 6))
+
+    def test_sexto_dia_util_vem_depois_do_quinto(self) -> None:
+        assert not _depois_do_quinto(2026, 6, quinto_dia_util(2026, 6))

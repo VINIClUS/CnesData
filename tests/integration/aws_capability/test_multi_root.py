@@ -71,7 +71,7 @@ def test_worker_grava_intencao_antes_de_cada_raiz_e_cleanup_remove_todas(tmp_pat
         seen.append(json.loads(lab.spec.journal_dir.joinpath("a1b2c3d4.json").read_bytes()))
         return original(payload, who)
 
-    lab.aws._iam_create_role = recording  # type: ignore[method-assign]
+    lab.aws._iam_create_role = recording
     outcome = lifecycle.run(lab.spec, janitor_ports(lab, supervised=True))
     creates = [r.payload for r in lab.aws.requests if r.operation == "create-role"]
     assert [p["RoleName"] for p in creates] == [NAME, f"{NAME}-r2"]
@@ -88,7 +88,10 @@ def test_worker_grava_intencao_antes_de_cada_raiz_e_cleanup_remove_todas(tmp_pat
     assert seen[1]["created"][0]["name"] == NAME
     assert lab.aws.roles == {}
     assert outcome.evidence["final_counts_all_cap"] == {
-        "cognito": 0, "dynamodb": 0, "s3": 0, "iam": 0,
+        "cognito": 0,
+        "dynamodb": 0,
+        "s3": 0,
+        "iam": 0,
     }
     journal = json.loads(lab.spec.journal_dir.joinpath("a1b2c3d4.json").read_bytes())
     assert journal["created"] == []

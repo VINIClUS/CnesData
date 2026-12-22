@@ -43,81 +43,74 @@ NOW = datetime(2026, 8, 26, 12, tzinfo=UTC)
 HEX_ID = "0123456789abcdef"
 OTHER_HEX_ID = "fedcba9876543210"
 LEGACY_PROTOCOLS = (
-    EstabelecimentoRepository, ProfissionalRepository, EquipeRepository,
-    ProfissionalStoragePort, EstabelecimentoStoragePort, VinculoStoragePort, UnitOfWorkPort,
+    EstabelecimentoRepository,
+    ProfissionalRepository,
+    EquipeRepository,
+    ProfissionalStoragePort,
+    EstabelecimentoStoragePort,
+    VinculoStoragePort,
+    UnitOfWorkPort,
 )
 CONTROL_PLANE_SIGNATURES = {
-    "get_tenant": (("tenant_id", str),), "put_tenant": (("tenant", "Tenant"),),
-    "get_membership": (("tenant_id", str), ("user_id", str)),
+    "get_tenant": (("tenant_id", "TenantId"),),
+    "put_tenant": (("tenant", "Tenant"),),
+    "get_membership": (("tenant_id", "TenantId"), ("user_id", str)),
     "put_membership": (("membership", "Membership"),),
-    "get_agent": (("tenant_id", str), ("agent_id", str)), "put_agent": (("agent", "Agent"),),
+    "get_agent": (("tenant_id", "TenantId"), ("agent_id", str)),
+    "put_agent": (("agent", "Agent"),),
     "create_job": (("job", "Job"), ("event", "OutboxEvent")),
-    "get_job": (("tenant_id", str), ("job_id", str)),
-    "latest_succeeded_job": (
-        ("tenant_id", str),
+    "get_job": (("tenant_id", "TenantId"), ("job_id", str)),
+    "list_claimable_jobs": (
+        ("tenant_id", "TenantId"),
         ("agent_id", str),
-        ("source_type", str),
-        ("file_subtype", str),
-        ("competencia", str),
+        ("limit", int),
     ),
-    "list_raw_manifest_chain": (
-        ("tenant_id", str),
-        ("source_type", str),
-        ("file_subtype", str),
-        ("competencia", str),
-        ("limit", int, 31),
-    ),
-    "list_claimable_jobs": (("tenant_id", str), ("agent_id", str), ("limit", int),),
     "claim_job": (("command", "ClaimJob"),),
     "renew_job_lease": (("command", "RenewJobLease"),),
     "complete_job": (("command", "CompleteJob"), ("event", "OutboxEvent")),
     "fail_job": (("command", "FailJob"), ("event", "OutboxEvent")),
     "cancel_job": (("command", "CancelJob"), ("event", "OutboxEvent")),
     "put_run": (("run", "Run"),),
-    "get_run": (("tenant_id", str), ("run_id", str)),
-    "list_waiting_runs_for_dependency": (
-        ("tenant_id", str),
-        ("source_type", str),
-        ("file_subtype", str),
-        ("competencia", str),
-        ("limit", int, 100),
-    ),
+    "get_run": (("tenant_id", "TenantId"), ("run_id", str)),
     "list_recoverable_runs": (("now", datetime), ("limit", int, 100)),
     "transition_run": (("command", "TransitionRun"), ("event", "OutboxEvent")),
     "put_run_units": (("command", "PutRunUnits"),),
-    "list_run_units": (("tenant_id", str), ("run_id", str)),
+    "list_run_units": (("tenant_id", "TenantId"), ("run_id", str)),
     "claim_run_unit": (("command", "ClaimRunUnit"),),
     "commit_run_unit": (("command", "CommitRunUnit"), ("event", "OutboxEvent")),
     "fail_run_unit": (("command", "FailRunUnit"), ("event", "OutboxEvent")),
     "finalize_run_cancellation": (
-        ("command", "FinalizeRunCancellation"), ("event", "OutboxEvent"),
+        ("command", "FinalizeRunCancellation"),
+        ("event", "OutboxEvent"),
     ),
     "reserve_run_dispatch": (("command", "ReserveRunDispatch"),),
     "claim_run_dispatch_start": (("command", "ClaimRunDispatchStart"),),
     "cancel_reserved_run_dispatch": (("command", "CancelReservedRunDispatch"),),
-    "get_run_dispatch": (("tenant_id", str), ("run_id", str)),
+    "get_run_dispatch": (("tenant_id", "TenantId"), ("run_id", str)),
     "bind_run_dispatch": (("command", "BindRunDispatch"),),
     "finish_run_dispatch": (("command", "FinishRunDispatch"),),
-    "get_active_run_dispatch": (("tenant_id", str), ("run_id", str)),
+    "get_active_run_dispatch": (("tenant_id", "TenantId"), ("run_id", str)),
     "reserve_and_create_run": (("command", "ReserveRunCommand"),),
     "create_unmetered_run": (("command", "AuthorizedRunCommand"),),
     "consume_reservation": (("command", "ConsumeReservationCommand"),),
     "release_reservation": (("command", "ReleaseReservationCommand"),),
-    "get_run_billing_state": (("tenant_id", str), ("run_id", str)),
+    "get_run_billing_state": (("tenant_id", "TenantId"), ("run_id", str)),
     "bind_run_execution": (("command", "RunExecutionBindingCommand"),),
     "list_revocable_runs": (("billing_account_id", str), ("limit", int), ("cursor", "str | None")),
     "request_run_revocation": (("command", "RevokeRunCommand"), ("event", "OutboxEvent")),
     "create_billed_tenant": (("command", "CreateBilledTenantCommand"),),
     "begin_idempotency": (("command", "BeginIdempotency"),),
     "publish_dataset": (("command", "PublishDataset"),),
-    "get_dataset_pointer": (("tenant_id", str), ("dataset_name", str)),
-    "get_dataset_version": (("tenant_id", str), ("dataset_name", str), ("version_id", str),),
-    "put_access_request": (("request", "AccessRequest"), ("event", "OutboxEvent")),
-    "get_access_request": (("tenant_id", str), ("request_id", str)),
-    "decide_access_request": (("request", "AccessRequest"), ("event", "OutboxEvent")),
+    "get_dataset_pointer": (("tenant_id", "TenantId"), ("dataset_name", str)),
+    "get_dataset_version": (
+        ("tenant_id", "TenantId"),
+        ("dataset_name", str),
+        ("version_id", str),
+    ),
     "read_outbox_page": (("cursor", "OutboxCursor | None"), ("limit", int)),
     "advance_outbox_cursor": (
-        ("expected", "OutboxCursor | None"), ("next_cursor", "OutboxCursor | None"),
+        ("expected", "OutboxCursor | None"),
+        ("next_cursor", "OutboxCursor | None"),
     ),
     "get_outbox_event": (("event_id", str),),
     "mark_outbox_delivered": (("event_id", str), ("delivered_at", datetime)),
@@ -139,31 +132,50 @@ OTHER_SIGNATURES = {
     AuditSinkPort: {"append": (("event", "OutboxEvent"),)},
 }
 CONTROL_PLANE_RETURNS = {
-    "get_tenant": "Tenant | None", "put_tenant": "None",
-    "get_membership": "Membership | None", "put_membership": "None",
-    "get_agent": "Agent | None", "put_agent": "None",
-    "create_job": "Job", "get_job": "Job | None",
-    "latest_succeeded_job": "Job | None", "claim_job": "Job | None",
-    "list_raw_manifest_chain": "tuple[ManifestRef, ...]", "renew_job_lease": "Job",
-    "list_claimable_jobs": "tuple[Job, ...]", "complete_job": "Job",
-    "fail_job": "Job", "cancel_job": "Job", "put_run": "None",
-    "get_run": "Run | None", "list_recoverable_runs": "tuple[Run, ...]",
-    "list_waiting_runs_for_dependency": "tuple[Run, ...]", "transition_run": "Run",
-    "put_run_units": "tuple[RunUnit, ...]", "list_run_units": "tuple[RunUnit, ...]",
-    "claim_run_unit": "RunUnit | None", "commit_run_unit": "RunUnit",
-    "fail_run_unit": "RunUnit", "finalize_run_cancellation": "Run",
-    "reserve_run_dispatch": "RunDispatch", "bind_run_dispatch": "RunDispatch",
-    "finish_run_dispatch": "RunDispatch", "get_active_run_dispatch": "RunDispatch | None",
-    "reserve_and_create_run": "RunAuthorization", "create_unmetered_run": "Run",
-    "consume_reservation": "QuotaReservation", "release_reservation": "QuotaReservation",
-    "get_run_billing_state": "RunBillingState | None", "bind_run_execution": "RunBillingState",
-    "list_revocable_runs": "RevocableRunPage", "request_run_revocation": "RunBillingState",
+    "get_tenant": "Tenant | None",
+    "put_tenant": "None",
+    "get_membership": "Membership | None",
+    "put_membership": "None",
+    "get_agent": "Agent | None",
+    "put_agent": "None",
+    "create_job": "Job",
+    "get_job": "Job | None",
+    "claim_job": "Job | None",
+    "renew_job_lease": "Job",
+    "list_claimable_jobs": "tuple[Job, ...]",
+    "complete_job": "Job",
+    "fail_job": "Job",
+    "cancel_job": "Job",
+    "put_run": "None",
+    "get_run": "Run | None",
+    "list_recoverable_runs": "tuple[Run, ...]",
+    "transition_run": "Run",
+    "put_run_units": "tuple[RunUnit, ...]",
+    "list_run_units": "tuple[RunUnit, ...]",
+    "claim_run_unit": "RunUnit | None",
+    "commit_run_unit": "RunUnit",
+    "fail_run_unit": "RunUnit",
+    "finalize_run_cancellation": "Run",
+    "reserve_run_dispatch": "RunDispatch",
+    "bind_run_dispatch": "RunDispatch",
+    "finish_run_dispatch": "RunDispatch",
+    "get_active_run_dispatch": "RunDispatch | None",
+    "reserve_and_create_run": "RunAuthorization",
+    "create_unmetered_run": "Run",
+    "consume_reservation": "QuotaReservation",
+    "release_reservation": "QuotaReservation",
+    "get_run_billing_state": "RunBillingState | None",
+    "bind_run_execution": "RunBillingState",
+    "list_revocable_runs": "RevocableRunPage",
+    "request_run_revocation": "RunBillingState",
     "create_billed_tenant": "Tenant",
-    "begin_idempotency": "IdempotencyOutcome", "publish_dataset": "DatasetPointer",
-    "get_dataset_pointer": "DatasetPointer | None", "put_access_request": "None",
-    "get_dataset_version": "DatasetVersion | None", "decide_access_request": "AccessRequest",
-    "get_access_request": "AccessRequest | None", "read_outbox_page": "OutboxPage",
-    "advance_outbox_cursor": "bool", "get_outbox_event": "OutboxEvent | None",
+    "begin_idempotency": "IdempotencyOutcome",
+    "publish_dataset": "DatasetPointer",
+    "get_dataset_pointer": "DatasetPointer | None",
+    "get_dataset_version": "DatasetVersion | None",
+    "read_outbox_page": "OutboxPage",
+    "advance_outbox_cursor": "bool",
+    "get_outbox_event": "OutboxEvent | None",
     "claim_run_dispatch_start": "RunDispatch | None",
     "cancel_reserved_run_dispatch": "RunDispatch | None",
     "get_run_dispatch": "RunDispatch | None",
@@ -171,21 +183,29 @@ CONTROL_PLANE_RETURNS = {
 }
 OTHER_RETURNS = {
     ObjectStorePort: {
-        "put": "ObjectStat", "open": "ContextManager[BinaryIO]", "stat": "ObjectStat | None",
-        "promote": "ObjectStat", "delete": "None",
+        "put": "ObjectStat",
+        "open": "ContextManager[BinaryIO]",
+        "stat": "ObjectStat | None",
+        "promote": "ObjectStat",
+        "delete": "None",
     },
     ProcessorExecutorPort: {"start": "str", "cancel": "None", "status": "ExecutionStatus"},
     ServingAccessPort: {"authorize": "ServingGrant"},
     AuditSinkPort: {"append": "None"},
 }
 
+
 def _annotation_name(annotation: object) -> object:
     annotations = {
-        "str": str, "int": int, "datetime": datetime,
-        "StartRunExecution": StartRunExecution, "CancelRunExecution": CancelRunExecution,
+        "str": str,
+        "int": int,
+        "datetime": datetime,
+        "StartRunExecution": StartRunExecution,
+        "CancelRunExecution": CancelRunExecution,
         "ServingRequest": ServingRequest,
     }
     return annotations.get(annotation, annotation) if isinstance(annotation, str) else annotation
+
 
 def _public_parameters(method: Callable[..., Any]) -> tuple[tuple[object, ...], ...]:
     parameters = tuple(signature(method).parameters.values())[1:]
@@ -197,6 +217,7 @@ def _public_parameters(method: Callable[..., Any]) -> tuple[tuple[object, ...], 
         result.append(item)
     return tuple(result)
 
+
 def _structural_adapter(protocol: type, missing: str | None = None) -> object:
     methods = {
         name: (lambda self, *args, **kwargs: None)
@@ -204,6 +225,7 @@ def _structural_adapter(protocol: type, missing: str | None = None) -> object:
         if name != missing
     }
     return type("AdapterEstrutural", (), methods)()
+
 
 def _start_values() -> dict[str, object]:
     return {
@@ -214,6 +236,7 @@ def _start_values() -> dict[str, object]:
         "unit_ids": ("unit-01", "unit-02"),
         "max_concurrency": 2,
     }
+
 
 def _message_values() -> dict[str, object]:
     return {
@@ -227,6 +250,7 @@ def _message_values() -> dict[str, object]:
         "lease_seconds": 30,
     }
 
+
 def _permit_values() -> dict[str, object]:
     return {
         "tenant_id": "354130",
@@ -235,6 +259,7 @@ def _permit_values() -> dict[str, object]:
         "policy_version": 0,
         "fencing_token": 0,
     }
+
 
 def _grant_values() -> dict[str, object]:
     return {
@@ -434,7 +459,9 @@ def test_callbacks_e_config_preservam_callables_e_sao_imutaveis():
 
     callbacks = ExecutionCallbacks(policy=cast("Any", policy), started=started)
     config = ExecutionPolicyConfig(
-        deployment_limit=2, dispatch_lease_seconds=30, callbacks=callbacks,
+        deployment_limit=2,
+        dispatch_lease_seconds=30,
+        callbacks=callbacks,
     )
     assert config.callbacks.policy is policy
     assert config.callbacks.started is started
@@ -487,9 +514,12 @@ def test_serving_grant_preserva_ordem_das_keys():
     assert grant.object_keys == _grant_values()["object_keys"]
 
 
-@pytest.mark.parametrize("field", ["tenant_id", "run_id"])
-def test_serving_grant_rejeita_traversal_na_identidade(field):
+@pytest.mark.parametrize(
+    ("field", "message"),
+    [("tenant_id", "invalid_key_component"), ("run_id", "serving_key_forbidden")],
+)
+def test_serving_grant_rejeita_traversal_na_identidade(field, message):
     values = _grant_values() | {field: ".."}
     values["object_keys"] = (f"serving/{values['tenant_id']}/{values['run_id']}/overview.json",)
-    with pytest.raises(ValidationError, match="serving_key_forbidden"):
+    with pytest.raises(ValidationError, match=message):
         ServingGrant.model_validate(values)

@@ -1,4 +1,5 @@
 """Guardas do dispatch no PipelineCoordinator: policy, reentrada, reconcile e perfil sem gate."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
@@ -75,6 +76,7 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.environment_gate import PermitHolder
     from cnes_domain.ports.environment_gate import ExecutionObservation
     from cnes_domain.ports.processing import ConcurrencyPolicy
+    from cnes_domain.types import TenantId
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
 __all__ = ["adapter", "clock", "coordinator", "executor", "gate", "store"]
@@ -109,8 +111,11 @@ def _deny(run: Run, dispatch: RunDispatch, requested_limit: int) -> ExecutionPer
 
 def _foreign(run: Run, dispatch: RunDispatch, requested_limit: int) -> ExecutionPermit:
     return ExecutionPermit(
-        tenant_id=run.tenant_id, run_id="run-foreign", max_concurrency=requested_limit,
-        policy_version=0, fencing_token=0,
+        tenant_id=run.tenant_id,
+        run_id="run-foreign",
+        max_concurrency=requested_limit,
+        policy_version=0,
+        fencing_token=0,
     )
 
 
@@ -124,7 +129,9 @@ def _production(coordinator: PipelineCoordinator) -> PipelineCoordinator:
 
 
 def _ambiguous_start(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, production: PipelineCoordinator,
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    production: PipelineCoordinator,
 ) -> RunDispatch:
     _seed(adapter, manifests=_full_manifests())
     executor.start_error = ReadTimeoutError(endpoint_url=_ENDPOINT)
@@ -139,7 +146,9 @@ def _close_fence(gate: DynamoDBControlPlane, clock: _MutableClock) -> None:
 
 
 def _listing_into(
-    adapter: DynamoDBControlPlane, events: list[str], monkeypatch: pytest.MonkeyPatch,
+    adapter: DynamoDBControlPlane,
+    events: list[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     list_recoverable_runs = adapter.list_recoverable_runs
 
@@ -151,24 +160,32 @@ def _listing_into(
 
 
 def _with_policy(
-    coordinator: PipelineCoordinator, policy: ConcurrencyPolicy,
+    coordinator: PipelineCoordinator,
+    policy: ConcurrencyPolicy,
 ) -> PipelineCoordinator:
     callbacks = ExecutionCallbacks(policy, noop_execution_started)
     return PipelineCoordinator(
-        coordinator._dependencies, replace(coordinator._execution, callbacks=callbacks),
+        coordinator._dependencies,
+        replace(coordinator._execution, callbacks=callbacks),
     )
 
 
 def _finalize_billing_revocation(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, dispatch: RunDispatch,
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    dispatch: RunDispatch,
     clock: _MutableClock,
 ) -> None:
     now = clock.now()
     run = cast("Run", adapter.get_run(_TENANT, _RUN_ID))
     adapter.put_run(run.model_copy(update={"state": RunState.CANCEL_REQUESTED}))
-    executor.cancel(CancelRunExecution(
-        tenant_id=_TENANT, run_id=_RUN_ID, execution_ref=dispatch.execution_ref,
-    ))
+    executor.cancel(
+        CancelRunExecution(
+            tenant_id=_TENANT,
+            run_id=_RUN_ID,
+            execution_ref=dispatch.execution_ref,
+        )
+    )
     adapter.finish_run_dispatch(
         FinishRunDispatch(
             tenant_id=_TENANT,
@@ -179,23 +196,33 @@ def _finalize_billing_revocation(
             claim=dispatch.start_claim,
         )
     )
-    adapter.finalize_run_cancellation(FinalizeRunCancellation(
-        tenant_id=_TENANT, run_id=_RUN_ID, expected_state=RunState.CANCEL_REQUESTED,
-        canceled_at=now,
-    ), OutboxEvent(
-        tenant_id=_TENANT, event_id=f"run.canceled:{_TENANT}:{_RUN_ID}",
-        event_type="run.canceled", aggregate_id=_RUN_ID, payload={"dataset_name": "cnes"},
-        created_at=now, delivered_at=None,
-    ))
+    adapter.finalize_run_cancellation(
+        FinalizeRunCancellation(
+            tenant_id=_TENANT,
+            run_id=_RUN_ID,
+            expected_state=RunState.CANCEL_REQUESTED,
+            canceled_at=now,
+        ),
+        OutboxEvent(
+            tenant_id=_TENANT,
+            event_id=f"run.canceled:{_TENANT}:{_RUN_ID}",
+            event_type="run.canceled",
+            aggregate_id=_RUN_ID,
+            payload={"dataset_name": "cnes"},
+            created_at=now,
+            delivered_at=None,
+        ),
+    )
 
 
 def _reads_failing_after_the_first(
-    adapter: DynamoDBControlPlane, monkeypatch: pytest.MonkeyPatch,
+    adapter: DynamoDBControlPlane,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> list[str]:
     reads: list[str] = []
     list_run_units = adapter.list_run_units
 
-    def _list(tenant_id: str, run_id: str) -> tuple[RunUnit, ...]:
+    def _list(tenant_id: TenantId, run_id: str) -> tuple[RunUnit, ...]:
         reads.append(run_id)
         if len(reads) > 1:
             raise TimeoutError("list_run_units=throttled")
@@ -206,9 +233,12 @@ def _reads_failing_after_the_first(
 
 
 @pytest.fixture
-def last_wave(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, store: _FakeObjectStore,
-    clock: _MutableClock, coordinator: PipelineCoordinator,
+def last_wave(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    store: _FakeObjectStore,
+    clock: _MutableClock,
+    coordinator: PipelineCoordinator,
 ) -> RunDispatch:
     _seed(adapter, manifests=_full_manifests())
     for _ in range(2):
@@ -220,21 +250,32 @@ def last_wave(
 
 @pytest.fixture
 def worker(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, clock: _MutableClock,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    clock: _MutableClock,
     coordinator: PipelineCoordinator,
 ) -> UnitWorker:
     return UnitWorker(
         UnitWorkerDependencies(
-            control_plane=adapter, store=store, processor=_processor, clock=clock.now,
+            control_plane=adapter,
+            store=store,
+            processor=_processor,
+            clock=clock.now,
         ),
-        UnitWorkerPolicy(after_persist=lambda unit: coordinator.resume(
-            unit.tenant_id, unit.run_id, settle=False,
-        )),
+        UnitWorkerPolicy(
+            after_persist=lambda unit: coordinator.resume(
+                unit.tenant_id,
+                unit.run_id,
+                settle=False,
+            )
+        ),
     )
 
 
 def test_billing_negado_nao_adquire_o_permit(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
@@ -247,7 +288,9 @@ def test_billing_negado_nao_adquire_o_permit(
 
 
 def test_identidade_divergente_nao_adquire_o_permit(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
@@ -259,9 +302,12 @@ def test_identidade_divergente_nao_adquire_o_permit(
     assert _permit(gate) is None
 
 
-def test_erro_ambiguo_na_reentrada_tardia_nao_libera(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock,
+def test_erro_ambiguo_na_reentrada_tardia_nao_libera(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
 ) -> None:
     production = _production(coordinator)
     dispatch = _ambiguous_start(adapter, executor, production)
@@ -279,9 +325,12 @@ def test_erro_ambiguo_na_reentrada_tardia_nao_libera(
     assert _rival(gate, executor).admit(_NEXT, clock.now()) == _PERMIT_HELD
 
 
-def test_reentrada_sem_bind_com_fence_fechado_nao_inicia_execucao_nova(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock,
+def test_reentrada_sem_bind_com_fence_fechado_nao_inicia_execucao_nova(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
 ) -> None:
     production = _production(coordinator)
     dispatch = _ambiguous_start(adapter, executor, production)
@@ -304,7 +353,7 @@ def test_reentrada_sem_bind_com_fence_fechado_nao_inicia_execucao_nova(
     assert _held(gate).holder == _holder(dispatch)
 
 
-def test_reentrada_sem_reconciliador_nativo_mantem_claim_sem_reenviar(
+def test_reentrada_sem_reconciliador_nativo_mantem_claim_sem_reenviar(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -326,9 +375,12 @@ def test_reentrada_sem_reconciliador_nativo_mantem_claim_sem_reenviar(
     assert (_held(gate).holder, _held(gate).execution_ref) == (_holder(dispatch), None)
 
 
-def test_reconcile_abre_a_passada_antes_de_listar_os_runs(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, store: _FakeObjectStore,
-    clock: _MutableClock, monkeypatch: pytest.MonkeyPatch,
+def test_reconcile_abre_a_passada_antes_de_listar_os_runs(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    store: _FakeObjectStore,
+    clock: _MutableClock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     events: list[str] = []
     _listing_into(adapter, events, monkeypatch)
@@ -341,9 +393,13 @@ def test_reconcile_abre_a_passada_antes_de_listar_os_runs(
     assert events == ["reconcile", "list", "admit", "confirm", "list"]
 
 
-def test_recover_libera_o_permit_da_execucao_publicada_com_fence_fechado(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock, last_wave: RunDispatch,
+def test_recover_libera_o_permit_da_execucao_publicada_com_fence_fechado(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
+    last_wave: RunDispatch,
     worker: UnitWorker,
 ) -> None:
     worker.execute(_claim(last_wave, clock))
@@ -359,9 +415,12 @@ def test_recover_libera_o_permit_da_execucao_publicada_com_fence_fechado(
     assert executor.calls.count("probe") == probes + 1
 
 
-def test_recover_libera_o_permit_apos_o_finalizador_de_revogacao_do_billing(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock,
+def test_recover_libera_o_permit_apos_o_finalizador_de_revogacao_do_billing(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
     coordinator.resume(_TENANT, _RUN_ID)
@@ -377,9 +436,13 @@ def test_recover_libera_o_permit_apos_o_finalizador_de_revogacao_do_billing(
     assert executor.calls.count("start") == 1
 
 
-def test_throttling_no_probe_nao_derruba_o_after_persist(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    clock: _MutableClock, last_wave: RunDispatch, worker: UnitWorker,
+def test_throttling_no_probe_nao_derruba_o_after_persist(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    clock: _MutableClock,
+    last_wave: RunDispatch,
+    worker: UnitWorker,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(executor, "probe", _throttled)
@@ -391,9 +454,13 @@ def test_throttling_no_probe_nao_derruba_o_after_persist(
     assert _held(gate).holder == _holder(last_wave)
 
 
-def test_erro_do_reconcile_nao_impede_a_recuperacao_e_falha_a_passada(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock, monkeypatch: pytest.MonkeyPatch,
+def test_erro_do_reconcile_nao_impede_a_recuperacao_e_falha_a_passada(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
+    monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     run = _seed(adapter, manifests=_full_manifests())
@@ -408,17 +475,19 @@ def test_erro_do_reconcile_nao_impede_a_recuperacao_e_falha_a_passada(
     assert [result.state for result in failure.value.results] == [RunState.CANCELED]
     assert cast("Run", adapter.get_run(_TENANT, _RUN_ID)).state is RunState.CANCELED
     assert _permit(gate) == orphan
-    [record] = [
-        record for record in caplog.records if record.getMessage() == _RECONCILE_FAILED
-    ]
+    [record] = [record for record in caplog.records if record.getMessage() == _RECONCILE_FAILED]
     assert record.name == "data_processor.orchestration.coordinator"
     assert record.exc_info is not None
     assert record.exc_info[0] is ProcessorExecutionUnavailable
 
 
-def test_run_falho_prevalece_sobre_o_erro_do_reconcile(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock, monkeypatch: pytest.MonkeyPatch,
+def test_run_falho_prevalece_sobre_o_erro_do_reconcile(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
     orphan = _hold(gate, clock)
@@ -432,9 +501,12 @@ def test_run_falho_prevalece_sobre_o_erro_do_reconcile(
     assert _permit(gate) == orphan
 
 
-def test_perfil_sem_gate_publica_com_uma_unica_leitura_das_unidades(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, store: _FakeObjectStore,
-    clock: _MutableClock, monkeypatch: pytest.MonkeyPatch,
+def test_perfil_sem_gate_publica_com_uma_unica_leitura_das_unidades(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    store: _FakeObjectStore,
+    clock: _MutableClock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ungated = PipelineCoordinator(_dependencies(adapter, executor, store, clock), _execution())
     _seed(adapter, manifests=_full_manifests())

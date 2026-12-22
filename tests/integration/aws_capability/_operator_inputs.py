@@ -59,10 +59,6 @@ def read_fargate_image(spec: RunSpec, environment: Mapping[str, str]) -> str:
     Raises: SafetyFailure para valor ausente ou fora do formato fechado.
     """
     value = environment.get(FARGATE_IMAGE_KEY)
-    if (
-        not isinstance(value, str)
-        or len(value) > _IMAGE_LIMIT
-        or _IMAGE.fullmatch(value) is None
-    ):
+    if not isinstance(value, str) or len(value) > _IMAGE_LIMIT or _IMAGE.fullmatch(value) is None:
         raise SafetyFailure("fargate_image_invalid")
     return value

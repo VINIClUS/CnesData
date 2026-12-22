@@ -173,7 +173,7 @@ def _isolated_runtime_plan(tofu: Tofu, prod_root: Path, root: Path) -> Node:
         for field in ("id", "arn"):
             stream.write(
                 f'\noutput "baseline_sfn_{field}" {{\n'
-                f'  value = module.subject.step_functions_role_{field}\n}}\n'
+                f"  value = module.subject.step_functions_role_{field}\n}}\n"
             )
     local = (tofu[0], tofu[1] | {"TF_DATA_DIR": str(root / ".tofu-data")})
     init = _native_result(local, root, ("init", "-backend=false", "-input=false"), label + "-init")

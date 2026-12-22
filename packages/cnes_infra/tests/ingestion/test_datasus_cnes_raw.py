@@ -76,8 +76,8 @@ def _port(store: _Store) -> ObjectStorePort:
     return cast("ObjectStorePort", store)
 
 
-def _request(**updates: str) -> DatasusCnesRequest:
-    values = {
+def _request(**updates: Any) -> DatasusCnesRequest:
+    values: dict[str, Any] = {
         "tenant_id": "354130",
         "competencia": "2026-01",
         "file_subtype": "CNES_VINCULO",
@@ -262,9 +262,7 @@ def test_faz_put_unico_e_retorna_manifesto_full():
         ({"CODUFMUN": "330455"}, "transport_contract_invalid"),
     ],
 )
-def test_revalida_competencia_e_municipio_do_transport_fake(
-    updates: dict[str, object], code: str
-):
+def test_revalida_competencia_e_municipio_do_transport_fake(updates: dict[str, object], code: str):
     assert _error_code([_row(**updates)]) == (code, False)
 
 
@@ -434,9 +432,7 @@ def test_rejeita_dbc_ausente_ou_com_cabecalho_malformado_sem_put(
 
 
 @pytest.mark.parametrize("mutation", ["truncated", "invalid_eof", "invalid_shape"])
-def test_rejeita_dbf_fisicamente_invalido_sem_put(
-    monkeypatch: pytest.MonkeyPatch, mutation: str
-):
+def test_rejeita_dbf_fisicamente_invalido_sem_put(monkeypatch: pytest.MonkeyPatch, mutation: str):
     store = _Store()
     transport = DatasusCnesFtpTransport()
     real_decompress = transport_module.decompress

@@ -1,4 +1,5 @@
 """Ledger de tickets, seal, checagem viva antes do start e facade do control plane."""
+
 from __future__ import annotations
 
 import json
@@ -15,6 +16,7 @@ from moto import mock_aws
 
 from cnes_domain.control_plane.environment_gate import PermitHolder
 from cnes_domain.orchestration.mode_canary import ModeCanaryBinding, SyntheticContextRequired
+from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary import (
     GENESIS_LEDGER_SHA256,
     ModeCanaryContext,
@@ -36,7 +38,7 @@ from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-_TENANT = f"prod-canary-{CANARY_ID}"
+_TENANT = TenantId(f"prod-canary-{CANARY_ID}")
 _RUN = "unit-aaaaaaaaaaaaaaaa"
 _DISPATCH = "0123456789abcdef"
 _HOLDER = PermitHolder(_TENANT, _RUN, _DISPATCH)
@@ -50,7 +52,7 @@ class _Dispatches:
     dispatch_id: str = _DISPATCH
     unit_ids: tuple[str, ...] = _UNITS
 
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> object:
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> object:
         return SimpleNamespace(dispatch_id=self.dispatch_id, unit_ids=self.unit_ids)
 
 
@@ -65,10 +67,15 @@ class _Ledger:
         self._put(f"PROD_CANARY_CONTROL#{_OWNER}", canonical_text(_control() | control))
 
     def _put(self, sort_key: str, text: str) -> None:
-        self.client.put_item(TableName=_TABLE_NAME, Item={
-            "pk": {"S": tenant_partition(_TENANT)}, "sk": {"S": sort_key},
-            "entity": {"S": "MODECANARY"}, "payload": {"S": text},
-        })
+        self.client.put_item(
+            TableName=_TABLE_NAME,
+            Item={
+                "pk": {"S": tenant_partition(_TENANT)},
+                "sk": {"S": sort_key},
+                "entity": {"S": "MODECANARY"},
+                "payload": {"S": text},
+            },
+        )
 
     @property
     def record_sha(self) -> str:
@@ -80,13 +87,16 @@ class _Ledger:
 
     def item(self, pk: str, sk: str) -> dict[str, Any] | None:
         found = self.client.get_item(
-            TableName=_TABLE_NAME, Key={"pk": {"S": pk}, "sk": {"S": sk}}, ConsistentRead=True,
+            TableName=_TABLE_NAME,
+            Key={"pk": {"S": pk}, "sk": {"S": sk}},
+            ConsistentRead=True,
         ).get("Item")
         return None if found is None else json.loads(found["payload"]["S"])
 
     def control(self) -> dict[str, Any]:
-        return cast("dict[str, Any]", self.item(
-            tenant_partition(_TENANT), f"PROD_CANARY_CONTROL#{_OWNER}"))
+        return cast(
+            "dict[str, Any]", self.item(tenant_partition(_TENANT), f"PROD_CANARY_CONTROL#{_OWNER}")
+        )
 
     def ticket(self, effect_id: str) -> dict[str, Any] | None:
         return self.item(tenant_partition(_TENANT), f"PROD_CANARY_EFFECT#{_OWNER}#{effect_id}")
@@ -115,16 +125,25 @@ def test_admissao_grava_ticket_binding_e_contador_na_mesma_transacao(ledger: _Le
     assert ticket["receipt_sha256"] is None
     control = ledger.control()
     assert control["admitted_counts"]["unit_tasks"] == len(_UNITS)
-    expected = sha256(canonical_text({
-        "previous_ledger_sha256": _control()["ledger_sha256"],
-        "ticket_sha256": sha256(canonical_text(ticket).encode()).hexdigest(),
-    }).encode()).hexdigest()
+    expected = sha256(
+        canonical_text(
+            {
+                "previous_ledger_sha256": _control()["ledger_sha256"],
+                "ticket_sha256": sha256(canonical_text(ticket).encode()).hexdigest(),
+            }
+        ).encode()
+    ).hexdigest()
     assert control["ledger_sha256"] == expected
     binding = ledger.item(run_partition(_TENANT, _RUN), f"PROD_CANARY#{_DISPATCH}")
     assert binding == {
-        "context_kind": "promotion", "dispatch_id": _DISPATCH, "owner_sha256": _OWNER,
-        "phase": "unit", "record_sha256": ledger.record_sha, "run_id": _RUN,
-        "schema": "cnesdata.mode-canary-binding/v1", "tenant_id": _TENANT,
+        "context_kind": "promotion",
+        "dispatch_id": _DISPATCH,
+        "owner_sha256": _OWNER,
+        "phase": "unit",
+        "record_sha256": ledger.record_sha,
+        "run_id": _RUN,
+        "schema": "cnesdata.mode-canary-binding/v1",
+        "tenant_id": _TENANT,
     }
 
 
@@ -276,13 +295,16 @@ def test_initialize_control_e_insert_only_com_replay_identico(ledger: _Ledger) -
     with pytest.raises(SyntheticContextRequired, match="reason=control_conflict"):
         initialize_control(ledger.client, _TABLE_NAME, _TENANT, control | {"generation": 4})
     counted = {"unit_tasks": 1, "recovery_resumes": 0, "recovery_hangs": 0}
-    for broken in (control | {"extra": 1}, control | {"admitted_counts": counted},
-                   control | {"ledger_sha256": "c" * 64},
-                   control | {"admission_state": "SEALED", "sealed_at": "2026-11-12T12:05:00Z"}):
+    for broken in (
+        control | {"extra": 1},
+        control | {"admitted_counts": counted},
+        control | {"ledger_sha256": "c" * 64},
+        control | {"admission_state": "SEALED", "sealed_at": "2026-11-12T12:05:00Z"},
+    ):
         with pytest.raises(SyntheticContextRequired, match="reason=control_invalid"):
             initialize_control(ledger.client, _TABLE_NAME, _TENANT, broken)
     with pytest.raises(SyntheticContextRequired, match="reason=tenant_invalid"):
-        initialize_control(ledger.client, _TABLE_NAME, "354130", control)
+        initialize_control(ledger.client, _TABLE_NAME, TenantId("354130"), control)
 
 
 def test_efeitos_do_lancador_consomem_o_contador_do_tipo(ledger: _Ledger) -> None:
@@ -326,8 +348,9 @@ def test_ticket_adulterado_na_mesma_chave_e_recusado(ledger: _Ledger) -> None:
 def test_seal_sem_control_ou_de_outro_owner_falha_fechado(ledger: _Ledger) -> None:
     with pytest.raises(SyntheticContextRequired, match="reason=control_missing"):
         ledger.context().seal(_NOW)
-    ledger._put(f"PROD_CANARY_CONTROL#{_OWNER}", canonical_text(_control() | {
-        "owner_sha256": "c" * 64}))
+    ledger._put(
+        f"PROD_CANARY_CONTROL#{_OWNER}", canonical_text(_control() | {"owner_sha256": "c" * 64})
+    )
     with pytest.raises(SyntheticContextRequired, match="reason=control_mismatch"):
         ledger.context().seal(_NOW)
 
@@ -436,7 +459,14 @@ def test_admissao_nao_sobrescreve_control_alterado_por_outra_task(ledger: _Ledge
     control = ledger.control()
     assert control["admitted_counts"]["recovery_resumes"] == 2
     ticket = canonical_text(cast("dict[str, Any]", ledger.ticket(effect)))
-    assert control["ledger_sha256"] == sha256(canonical_text({
-        "previous_ledger_sha256": "c" * 64,
-        "ticket_sha256": sha256(ticket.encode()).hexdigest(),
-    }).encode()).hexdigest()
+    assert (
+        control["ledger_sha256"]
+        == sha256(
+            canonical_text(
+                {
+                    "previous_ledger_sha256": "c" * 64,
+                    "ticket_sha256": sha256(ticket.encode()).hexdigest(),
+                }
+            ).encode()
+        ).hexdigest()
+    )

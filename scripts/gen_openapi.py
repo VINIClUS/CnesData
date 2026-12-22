@@ -1,4 +1,5 @@
 """Gera docs/contracts/openapi.json a partir do central_api FastAPI app."""
+
 from __future__ import annotations
 
 import argparse
@@ -29,7 +30,9 @@ def generate(output_path: Path) -> int:
         encoding="utf-8",
     )
     logger.info(
-        "openapi_written path=%s paths=%d", output_path, len(schema.get("paths", {})),
+        "openapi_written path=%s paths=%d",
+        output_path,
+        len(schema.get("paths", {})),
     )
     return 0
 

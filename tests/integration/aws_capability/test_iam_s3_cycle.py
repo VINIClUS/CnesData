@@ -39,13 +39,21 @@ PROFILE = PROFILES["iam-s3"]
 SCENARIOS = {
     "tipico": {"policy_lag": 3, "bucket_policy_lag": 3},
     "lento": {
-        "assume_denials": 6, "policy_lag": 7, "bucket_policy_lag": 7, "bucket_policy_malformed": 1,
-        "bucket_absent_polls": 2, "role_absent_polls": 2,
+        "assume_denials": 6,
+        "policy_lag": 7,
+        "bucket_policy_lag": 7,
+        "bucket_policy_malformed": 1,
+        "bucket_absent_polls": 2,
+        "role_absent_polls": 2,
     },
     "pior_caso_limitado": {
-        "assume_denials": 11, "policy_lag": 12, "malformed_creates": 3,
-        "bucket_policy_lag": 11, "bucket_policy_malformed": 3,
-        "bucket_absent_polls": 4, "role_absent_polls": 4,
+        "assume_denials": 11,
+        "policy_lag": 12,
+        "malformed_creates": 3,
+        "bucket_policy_lag": 11,
+        "bucket_policy_malformed": 3,
+        "bucket_absent_polls": 4,
+        "role_absent_polls": 4,
     },
 }
 LIMITS = (550, 380, 630, 425.0)
@@ -70,7 +78,10 @@ def probe_of(outcome: Outcome) -> dict[str, object]:
 def test_perfil_declara_bucket_e_quatro_roles_com_limites_dimensionados() -> None:
     assert PROFILE.services == ("s3", "iam")
     assert PROFILE.planned_roots() == (
-        Root("s3"), Root("iam", "audit"), Root("iam", "unit"), Root("iam", "recovery"),
+        Root("s3"),
+        Root("iam", "audit"),
+        Root("iam", "unit"),
+        Root("iam", "recovery"),
         Root("iam", "api"),
     )
     limits = PROFILE.limits
@@ -93,7 +104,10 @@ def test_run_completo_remove_bucket_e_os_quatro_roles_dentro_do_orcamento_e_da_j
     assert work_seconds(lab) * 1.2 <= PROFILE.window
     assert cleanup_seconds(lab) * 1.2 <= limits.cleanup_seconds
     assert outcome.evidence["final_counts_all_cap"] == {
-        "cognito": 0, "dynamodb": 0, "s3": 0, "iam": 0,
+        "cognito": 0,
+        "dynamodb": 0,
+        "s3": 0,
+        "iam": 0,
     }
 
 
@@ -104,7 +118,8 @@ def test_versoes_retidas_sao_removidas_com_bypass_e_roles_depois_das_policies(
     outcome = lifecycle.run(lab.spec, janitor_ports(lab, supervised=True))
     assert outcome.reason == "complete"
     deletes = [
-        r for r, lane in zip(lab.aws.requests, lab.aws.lanes, strict=True)
+        r
+        for r, lane in zip(lab.aws.requests, lab.aws.lanes, strict=True)
         if r.operation == "delete-object" and lane == "cleanup"
     ]
     assert len(deletes) == 8
@@ -112,7 +127,8 @@ def test_versoes_retidas_sao_removidas_com_bypass_e_roles_depois_das_policies(
     for name in (f"{NAME}-{role}" for role in ("audit", "unit", "recovery", "api")):
         removals = {"delete-role-policy", "delete-role"}
         order = [
-            r.operation for r in lab.aws.requests
+            r.operation
+            for r in lab.aws.requests
             if r.operation in removals and r.payload["RoleName"] == name
         ]
         assert order == ["delete-role-policy", "delete-role"]
@@ -187,9 +203,9 @@ def test_falha_depois_da_policy_anexada_ainda_remove_bucket_policy_e_roles(
         policy = lab.aws.buckets[NAME].policy
         if who != "operator" and policy is not None and resource.endswith("/serving/x"):
             return False
-        return original(who, action, resource, keys)  # type: ignore[arg-type]
+        return original(who, action, resource, keys)
 
-    lab.aws.permits = broken  # type: ignore[method-assign]
+    lab.aws.permits = broken
     outcome = lifecycle.run(lab.spec, janitor_ports(lab, supervised=True))
     assert (outcome.status, outcome.reason) == ("failed", "operation_failed")
     assert (lab.aws.buckets, lab.aws.roles) == ({}, {})

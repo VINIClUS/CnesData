@@ -305,9 +305,9 @@ def test_rejeita_retencao_naive_antes_de_acessar_cliente() -> None:
         S3ObjectStore(
             client,
             "bucket",
-            options=S3PutOptions(S3Retention(
-                "COMPLIANCE", datetime(2036, 1, 1, tzinfo=UTC).replace(tzinfo=None)
-            )),
+            options=S3PutOptions(
+                S3Retention("COMPLIANCE", datetime(2036, 1, 1, tzinfo=UTC).replace(tzinfo=None))
+            ),
         )
     client.assert_not_called()
 
@@ -391,13 +391,21 @@ def test_rejeita_replay_retido_sem_version_id_verificado() -> None:
     digest, client = sha256(body).hexdigest(), _client()
     with Stubber(client) as stubber:
         stubber.add_client_error(
-            "put_object", service_error_code="PreconditionFailed", http_status_code=412,
-            expected_params=_retention_params(body, retain_until))
+            "put_object",
+            service_error_code="PreconditionFailed",
+            http_status_code=412,
+            expected_params=_retention_params(body, retain_until),
+        )
         stubber.add_response(
-            "get_object", _object_response(body, digest),
-            {"Bucket": "bucket", "Key": "locked/objeto"})
-        adapter = S3ObjectStore(client, "bucket", options=S3PutOptions(S3Retention(
-            mode="COMPLIANCE", retain_until=retain_until)))
+            "get_object",
+            _object_response(body, digest),
+            {"Bucket": "bucket", "Key": "locked/objeto"},
+        )
+        adapter = S3ObjectStore(
+            client,
+            "bucket",
+            options=S3PutOptions(S3Retention(mode="COMPLIANCE", retain_until=retain_until)),
+        )
         with pytest.raises(Conflict, match="retention_version=missing"):
             adapter.put("locked/objeto", BytesIO(body), digest)
         stubber.assert_no_pending_responses()

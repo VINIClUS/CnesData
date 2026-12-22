@@ -1,4 +1,5 @@
 """Regressão: CircuitBreaker.call_async (async-safe) e rejeição de tipos errados."""
+
 from typing import Any, cast
 
 import pytest

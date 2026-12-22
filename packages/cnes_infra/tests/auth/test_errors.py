@@ -1,4 +1,5 @@
 """OAuthError: RFC 6749 §5.2 body shape."""
+
 import pytest
 
 from cnes_infra.auth.errors import OAuthError

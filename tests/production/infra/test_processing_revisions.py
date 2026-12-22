@@ -230,10 +230,12 @@ def _producer_values(plan: Node, configuration: Node, root: Path) -> dict[str, o
         "processor_container_name": "processor",
     }
     for kind, output in (
-        ("aws_ecs_cluster", "cluster_arn"), ("aws_sfn_state_machine", "state_machine_arn"),
+        ("aws_ecs_cluster", "cluster_arn"),
+        ("aws_sfn_state_machine", "state_machine_arn"),
     ):
         producers = [
-            r for r in _module_resources(plan, configuration, root, MODULE_SOURCE)
+            r
+            for r in _module_resources(plan, configuration, root, MODULE_SOURCE)
             if r["type"] == kind
         ]
         assert len(producers) == (0 if kind == "aws_sfn_state_machine" else 1)
@@ -241,7 +243,8 @@ def _producer_values(plan: Node, configuration: Node, root: Path) -> dict[str, o
             producers[0]["change"]["after"]["arn"] if producers else None
         )
     sfn = next(
-        r for r in _module_resources(plan, configuration, root, "../../modules/runtime-iam")
+        r
+        for r in _module_resources(plan, configuration, root, "../../modules/runtime-iam")
         if r["address"] == "module.runtime_iam.aws_iam_role.step_functions[0]"
     )
     for field in ("id", "arn"):

@@ -140,9 +140,7 @@ def _billable_after_revocation(current: EntitlementSnapshot, state: StripeBillin
     return revoked and state.subscription_status not in _ENDED_STATUSES
 
 
-def _audit_event(
-    event_type: str, observation: _Observation, corrected: bool
-) -> BillingAuditEvent:
+def _audit_event(event_type: str, observation: _Observation, corrected: bool) -> BillingAuditEvent:
     current, desired, state = observation.current, observation.desired, observation.state
     version = current.entitlement_version
     new_hash = _fingerprint(desired)

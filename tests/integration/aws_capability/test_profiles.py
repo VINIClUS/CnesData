@@ -41,9 +41,19 @@ def profile_ports(lab: Lab, limits: Limits) -> Ports:
 
 def argv(lab: Lab, command: str = "run") -> list[str]:
     return [
-        command, "--account", ACCOUNT, "--region", "us-east-2",
-        "--run-id", lab.spec.run_id, "--deadline", str(lab.spec.deadline),
-        "--journal-dir", str(lab.spec.journal_dir), "--retention", "GOVERNANCE",
+        command,
+        "--account",
+        ACCOUNT,
+        "--region",
+        "us-east-2",
+        "--run-id",
+        lab.spec.run_id,
+        "--deadline",
+        str(lab.spec.deadline),
+        "--journal-dir",
+        str(lab.spec.journal_dir),
+        "--retention",
+        "GOVERNANCE",
         "--allow-governance-bypass",
     ]
 
@@ -52,15 +62,20 @@ def schema2(lab: Lab, resource: Resource) -> dict:
     prepare_directory(lab.spec.journal_dir)
     journal = Journal(lab.spec, phase="cleanup_requested", created=[resource])
     data = json.loads(journal.content())
-    data.update({
-        "schema_version": 2,
-        "probe": "ddb-transactions",
-        "profile_version": 1,
-        "limits": {
-            "calls": 192, "pages": 8, "attempts": 2,
-            "cleanup_seconds": 150, "cleanup_reserve": 96,
-        },
-    })
+    data.update(
+        {
+            "schema_version": 2,
+            "probe": "ddb-transactions",
+            "profile_version": 1,
+            "limits": {
+                "calls": 192,
+                "pages": 8,
+                "attempts": 2,
+                "cleanup_seconds": 150,
+                "cleanup_reserve": 96,
+            },
+        }
+    )
     lab.journal().write_text(json.dumps(data), encoding="utf-8")
     lab.journal().chmod(0o600)
     return data
@@ -71,9 +86,7 @@ def assert_no_mutation(lab: Lab) -> None:
 
 
 @pytest.mark.parametrize("case", PROFILES, ids=[row[0] for row in PROFILES])
-def test_perfil_duravel_nao_amplia_create(
-    lab: Lab, case: ProfileCase
-) -> None:
+def test_perfil_duravel_nao_amplia_create(lab: Lab, case: ProfileCase) -> None:
     profile, calls, seconds, reserve, services = case
     lab.spec = replace(lab.spec, probe=profile)
     limits = Limits(calls, 8, 2, seconds, reserve)
@@ -113,14 +126,25 @@ def test_schema2_persiste_mesmo_antes_da_primeira_criacao(lab: Lab) -> None:
 
 def test_default_all_mantem_roots_limites_e_bytes_schema1(lab: Lab) -> None:
     expected = {
-        "schema_version": 1, "account": ACCOUNT, "region": "us-east-2",
-        "run_id": "a1b2c3d4", "deadline": 1060, "phase": "prepared",
-        "baseline": [], "created": [], "pending_service": None, "operation_state": "confirmed",
+        "schema_version": 1,
+        "account": ACCOUNT,
+        "region": "us-east-2",
+        "run_id": "a1b2c3d4",
+        "deadline": 1060,
+        "phase": "prepared",
+        "baseline": [],
+        "created": [],
+        "pending_service": None,
+        "operation_state": "confirmed",
     }
     assert Journal(lab.spec).content() == json.dumps(expected).encode()
     ports = lab.ports()
     assert asdict(ports.policy.limits) == {
-        "calls": 80, "pages": 8, "attempts": 2, "cleanup_seconds": 30, "cleanup_reserve": 40,
+        "calls": 80,
+        "pages": 8,
+        "attempts": 2,
+        "cleanup_seconds": 30,
+        "cleanup_reserve": 40,
     }
     outcome = lifecycle.run(lab.spec, ports)
     assert outcome.status == "succeeded"
@@ -172,13 +196,15 @@ def test_janitor_recupera_schema2_com_perfil_e_limites_originais(lab: Lab) -> No
     assert data["schema_version"] == 2
     assert data["probe"] == "ddb-transactions"
     assert data["limits"] == {
-        "calls": 192, "pages": 8, "attempts": 2, "cleanup_seconds": 150, "cleanup_reserve": 96,
+        "calls": 192,
+        "pages": 8,
+        "attempts": 2,
+        "cleanup_seconds": 150,
+        "cleanup_reserve": 96,
     }
     assert data["created"] == []
     assert not any(e[0] in {"create", "probe"} for e in lab.events)
-    assert {e[1] for e in lab.events if e[0] == "inventory"} == {
-        "cognito", "dynamodb", "s3", "iam"
-    }
+    assert {e[1] for e in lab.events if e[0] == "inventory"} == {"cognito", "dynamodb", "s3", "iam"}
 
 
 @pytest.mark.parametrize("profile", ["ddb-conditions", "all"])
@@ -213,13 +239,17 @@ def test_schema1_recusa_perfil_real_antes_de_mutacao(lab: Lab) -> None:
     assert control.status == "succeeded"
 
 
-@pytest.mark.parametrize(("field", "value"), [
-    ("calls", 193), ("pages", 9), ("attempts", 3),
-    ("cleanup_seconds", 151), ("cleanup_reserve", 95),
-])
-def test_snapshot_de_limites_adulterado_recusa_sem_apagar(
-    lab: Lab, field: str, value: int
-) -> None:
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("calls", 193),
+        ("pages", 9),
+        ("attempts", 3),
+        ("cleanup_seconds", 151),
+        ("cleanup_reserve", 95),
+    ],
+)
+def test_snapshot_de_limites_adulterado_recusa_sem_apagar(lab: Lab, field: str, value: int) -> None:
     lab.spec = replace(lab.spec, probe="ddb-transactions")
     resource = Resource("dynamodb", "tampered-table", NAME)
     lab.remote.add(resource)
@@ -278,10 +308,16 @@ def test_limites_do_perfil_nao_podem_divergir_de_policy_ou_budget(lab: Lab, sour
     assert not lab.journal().exists()
 
 
-@pytest.mark.parametrize(("field", "value"), [
-    ("calls", 513), ("pages", 9), ("attempts", 3),
-    ("cleanup_seconds", 151), ("cleanup_reserve", 1),
-])
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("calls", 513),
+        ("pages", 9),
+        ("attempts", 3),
+        ("cleanup_seconds", 151),
+        ("cleanup_reserve", 1),
+    ],
+)
 def test_policy_e_budget_concordantes_nao_substituem_registry(
     lab: Lab, field: str, value: int
 ) -> None:

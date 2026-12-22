@@ -29,6 +29,7 @@ from cnes_domain.control_plane.queries import (
     RawManifestByIdQuery,
     RawResyncStateQuery,
 )
+from cnes_domain.types import TenantId, parse_tenant_id
 
 if TYPE_CHECKING:
     from typing import Protocol
@@ -39,6 +40,7 @@ if TYPE_CHECKING:
 
     class _ControlPlane(ControlPlanePort, TypedRawQueryPort, Protocol):
         pass
+
 
 logger = logging.getLogger(__name__)
 type AcceptedManifest = Callable[[RawManifestRecord], None]
@@ -66,7 +68,7 @@ class _DeltaDecision:
 
 @dataclass(frozen=True, slots=True)
 class RegisterRawManifest:
-    tenant_id: str
+    tenant_id: TenantId
     agent_id: str
     job_id: str
     owner: str
@@ -220,17 +222,13 @@ class RawIngestionService:
             RawResyncStateQuery(identity, command.agent_id)
         )
         if marker is not None:
-            reason = self._policy.evaluate(
-                _DeltaContext(command.manifest, (), marker, command.now)
-            )
+            reason = self._policy.evaluate(_DeltaContext(command.manifest, (), marker, command.now))
             return _DeltaDecision(reason, None, True)
         latest = self._control_plane.query_latest_succeeded_job(
             LatestSucceededJobQuery(identity, command.agent_id)
         )
         if latest is None:
-            reason = self._policy.evaluate(
-                _DeltaContext(command.manifest, (), None, command.now)
-            )
+            reason = self._policy.evaluate(_DeltaContext(command.manifest, (), None, command.now))
             return _DeltaDecision(reason, None, False)
         refs = self._control_plane.query_agent_raw_manifest_chain(
             AgentRawManifestChainQuery(identity, command.agent_id, limit=31)
@@ -243,9 +241,7 @@ class RawIngestionService:
         ):
             raise Conflict("raw_history=divergent")
         chain = self._load_chain(command, refs)
-        reason = self._policy.evaluate(
-            _DeltaContext(command.manifest, chain, None, command.now)
-        )
+        reason = self._policy.evaluate(_DeltaContext(command.manifest, chain, None, command.now))
         return _DeltaDecision(reason, latest_ref.manifest_id, False)
 
     def _load_chain(
@@ -297,7 +293,9 @@ class RawIngestionService:
         return RawAcceptance(False, command.manifest.manifest_id, digest, True, reason)
 
     def _accept(
-        self, command: RegisterRawManifest, record: RawManifestRecord,
+        self,
+        command: RegisterRawManifest,
+        record: RawManifestRecord,
         expected_head_manifest_id: str | None,
     ) -> RawAcceptance:
         digest = record.manifest_sha256
@@ -310,9 +308,7 @@ class RawIngestionService:
             manifest=record,
             expected_head_manifest_id=expected_head_manifest_id,
         )
-        event = _event(
-            command, digest, "raw.manifest.accepted", manifest_key=record.manifest_key
-        )
+        event = _event(command, digest, "raw.manifest.accepted", manifest_key=record.manifest_key)
         self._control_plane.complete_job(completion, event)
         try:
             self._accepted_manifest(record)
@@ -345,7 +341,7 @@ def _data_key(manifest: RawManifest) -> str:
 
 def _raw_identity(manifest: RawManifest) -> RawIdentity:
     return RawIdentity(
-        manifest.tenant_id,
+        parse_tenant_id(manifest.tenant_id),
         manifest.source_type.value,
         manifest.file_subtype,
         manifest.competencia,
@@ -354,7 +350,7 @@ def _raw_identity(manifest: RawManifest) -> RawIdentity:
 
 def _record(manifest: RawManifest, key: str, digest: str) -> RawManifestRecord:
     return RawManifestRecord(
-        tenant_id=manifest.tenant_id,
+        tenant_id=parse_tenant_id(manifest.tenant_id),
         manifest_id=manifest.manifest_id,
         manifest_key=key,
         agent_id=manifest.agent_id,
@@ -375,9 +371,7 @@ def _record_matches(manifest: RawManifest, record: RawManifestRecord, digest: st
     return record == _record(manifest, _manifest_key(manifest), digest)
 
 
-def _valid_chain(
-    chain: tuple[RawManifest, ...], agent_id: str, expected: RawManifest
-) -> bool:
+def _valid_chain(chain: tuple[RawManifest, ...], agent_id: str, expected: RawManifest) -> bool:
     if (
         not chain
         or chain[0].snapshot_mode is not SnapshotMode.FULL
@@ -423,8 +417,10 @@ def _event(
         "file_subtype": manifest.file_subtype,
         "competencia": manifest.competencia,
         "snapshot_mode": manifest.snapshot_mode.value,
-        **{key: value.value if isinstance(value, ResyncReason) else value
-           for key, value in extra.items()},
+        **{
+            key: value.value if isinstance(value, ResyncReason) else value
+            for key, value in extra.items()
+        },
     }
     return OutboxEvent(
         tenant_id=command.tenant_id,

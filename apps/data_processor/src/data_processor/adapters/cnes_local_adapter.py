@@ -101,7 +101,8 @@ class CnesLocalAdapter:
             pl.lit(_FONTE_LOCAL).alias("FONTE"),
         )
         logger.debug(
-            "listar_estabelecimentos fonte=LOCAL rows=%d", len(df),
+            "listar_estabelecimentos fonte=LOCAL rows=%d",
+            len(df),
         )
         return df.select(list(SCHEMA_ESTABELECIMENTO))
 
@@ -117,9 +118,14 @@ class CnesLocalAdapter:
         )
         cnes_col = "SEQ_EQUIPE" if "SEQ_EQUIPE" in df.columns else "CNES"
         df = df.with_columns(
-            pl.col(cnes_col).cast(pl.Utf8).str.strip_chars().str.pad_start(
-                7, "0",
-            ).alias("CNES"),
+            pl.col(cnes_col)
+            .cast(pl.Utf8)
+            .str.strip_chars()
+            .str.pad_start(
+                7,
+                "0",
+            )
+            .alias("CNES"),
             pl.lit(_FONTE_LOCAL).alias("FONTE"),
         )
         logger.debug("listar_equipes fonte=LOCAL rows=%d", len(df))

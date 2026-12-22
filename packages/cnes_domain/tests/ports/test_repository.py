@@ -32,7 +32,6 @@ def _make_equipe():
 
 
 class TestEstabelecimentoRepositoryProtocol:
-
     def test_implementacao_satisfaz_protocolo(self):
         assert isinstance(_make_estab(), EstabelecimentoRepository)
 
@@ -46,7 +45,6 @@ class TestEstabelecimentoRepositoryProtocol:
 
 
 class TestProfissionalRepositoryProtocol:
-
     def test_implementacao_satisfaz_protocolo(self):
         assert isinstance(_make_prof(), ProfissionalRepository)
 
@@ -56,7 +54,6 @@ class TestProfissionalRepositoryProtocol:
 
 
 class TestEquipeRepositoryProtocol:
-
     def test_implementacao_satisfaz_protocolo(self):
         assert isinstance(_make_equipe(), EquipeRepository)
 

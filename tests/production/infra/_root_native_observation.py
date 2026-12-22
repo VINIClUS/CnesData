@@ -25,8 +25,13 @@ def _persist_result(result: CompletedProcess[str], seeds: list[Node], context: N
     Path(f"{stem}.stdout").write_bytes(result.stdout.encode("utf-8"))
     Path(f"{stem}.stderr").write_bytes(result.stderr.encode("utf-8"))
     Path(f"{stem}.suite.tftest.hcl").write_bytes(context["suite"])
-    command = {"argv": result.args, "returncode": result.returncode, "seeds": seeds,
-               "label": context["label"], "metadata": context["metadata"]}
+    command = {
+        "argv": result.args,
+        "returncode": result.returncode,
+        "seeds": seeds,
+        "label": context["label"],
+        "metadata": context["metadata"],
+    }
     Path(f"{stem}.result.json").write_text(json.dumps(command, indent=2) + "\n", encoding="utf-8")
     return stem
 
@@ -110,8 +115,10 @@ def _assert_successful_suite(report: NativeRootReport) -> None:
     if report.result.returncode != 0 or summary is None:
         pytest.fail("setup_error reason=native_positive_result_or_summary")
     _assert_success_counts(summary["test_summary"], report.statuses)
-    if any(event["diagnostic"].get("severity") == "error"
-           for event in report.observations["diagnostics"]):
+    if any(
+        event["diagnostic"].get("severity") == "error"
+        for event in report.observations["diagnostics"]
+    ):
         pytest.fail("setup_error reason=native_positive_diagnostic")
 
 
@@ -136,8 +143,10 @@ def observe_root_result(
     """
     stem = _persist_result(result, seeds, evidence_context)
     statuses, observations = _parse_result(result.stdout)
-    plans = [{"test_file": file, "run": run, "plan": plan}
-             for (file, run), plan in observations["plans"].items()]
+    plans = [
+        {"test_file": file, "run": run, "plan": plan}
+        for (file, run), plan in observations["plans"].items()
+    ]
     Path(f"{stem}.plans.json").write_text(json.dumps(plans, indent=2) + "\n", encoding="utf-8")
     report = NativeRootReport(result, statuses, observations)
     _assert_positive_roots(report, seeds, observation_spec)

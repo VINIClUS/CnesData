@@ -1,4 +1,5 @@
 """Branch coverage for cnes_domain.validators."""
+
 from __future__ import annotations
 
 import pytest
@@ -7,6 +8,7 @@ from cnes_domain.validators import (
     InvalidCNSError,
     InvalidCompetenciaError,
     InvalidCPFError,
+    require_competencia,
     validate_cns,
     validate_competencia,
     validate_cpf,
@@ -71,7 +73,7 @@ def test_competencia_rejeita_nao_int():
 
 def test_competencia_rejeita_bool():
     with pytest.raises(InvalidCompetenciaError):
-        validate_competencia(True)  # type: ignore[arg-type]
+        validate_competencia(True)
 
 
 def test_competencia_rejeita_out_of_range():
@@ -86,3 +88,26 @@ def test_competencia_rejeita_mes_invalido():
         validate_competencia(202013)
     with pytest.raises(InvalidCompetenciaError):
         validate_competencia(202000)
+
+
+def _arabe_indico(digitos: str) -> str:
+    return "".join(chr(0x0660 + int(digito)) for digito in digitos)
+
+
+def test_cpf_rejeita_digito_nao_ascii():
+    with pytest.raises(InvalidCPFError):
+        validate_cpf(_arabe_indico("12345678909"))
+
+
+def test_cns_rejeita_digito_nao_ascii():
+    with pytest.raises(InvalidCNSError):
+        validate_cns(_arabe_indico("123456789012345"))
+
+
+def test_require_competencia_rejeita_ano_com_digito_nao_ascii():
+    with pytest.raises(ValueError, match="invalid_competencia"):
+        require_competencia(f"{_arabe_indico('2026')}-01")
+
+
+def test_require_competencia_aceita_forma_canonica():
+    assert require_competencia("2026-01") == "2026-01"

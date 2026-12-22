@@ -73,6 +73,7 @@ Lint everything:
 
 ```bash
 uv run ruff check .
+uv run ruff format --check .
 ```
 
 Type check (CI gate in `scripts/ci_python_gate.sh`; config in

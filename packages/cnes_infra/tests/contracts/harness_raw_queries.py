@@ -10,10 +10,9 @@ from cnes_domain.control_plane.queries import (
     RawResyncStateQuery,
     WaitingRunsForDependencyQuery,
 )
-from cnes_infra.control_plane.raw_query_compat import DeprecatedRawQueryMixin
 
 
-class HarnessRawQueries(DeprecatedRawQueryMixin):
+class HarnessRawQueries:
     mutation: str | None
     jobs: dict[tuple[str, str], Any]
     raw_records: list[Any]
@@ -22,14 +21,15 @@ class HarnessRawQueries(DeprecatedRawQueryMixin):
 
     def query_raw_manifest_by_id(self, query: RawManifestByIdQuery) -> Any | None:
         return next(
-            (record for record in self.raw_records
-             if (record.tenant_id, record.manifest_id) == (query.tenant_id, query.manifest_id)),
+            (
+                record
+                for record in self.raw_records
+                if (record.tenant_id, record.manifest_id) == (query.tenant_id, query.manifest_id)
+            ),
             None,
         )
 
-    def query_agent_raw_manifest_chain(
-        self, query: AgentRawManifestChainQuery
-    ) -> tuple[Any, ...]:
+    def query_agent_raw_manifest_chain(self, query: AgentRawManifestChainQuery) -> tuple[Any, ...]:
         return ()
 
     def query_raw_resync_state(self, query: RawResyncStateQuery) -> Any | None:
@@ -41,14 +41,19 @@ class HarnessRawQueries(DeprecatedRawQueryMixin):
             job
             for job in self.jobs.values()
             if (job.tenant_id, job.agent_id, job.source_type, job.file_subtype, job.competencia)
-            == (identity.tenant_id, query.agent_id, identity.source_type,
-                identity.file_subtype, identity.competencia)
+            == (
+                identity.tenant_id,
+                query.agent_id,
+                identity.source_type,
+                identity.file_subtype,
+                identity.competencia,
+            )
             and job.state.value == "SUCCEEDED"
         ]
         return max(matches, key=lambda job: (job.created_at, job.job_id), default=None)
 
     def query_raw_manifest_chain(self, query: RawManifestChainQuery) -> tuple[Any, ...]:
-        if query.limit <= 0 or self.mutation == "legacy_shims":
+        if query.limit <= 0 or self.mutation == "typed_raw_queries":
             return ()
         raw = query.identity
         identity = (raw.tenant_id, raw.source_type, raw.file_subtype, raw.competencia)
@@ -69,7 +74,9 @@ class HarnessRawQueries(DeprecatedRawQueryMixin):
     def _mutate_raw_chains(records: list[Any]) -> list[Any]:
         return [
             item.model_copy(update={"base_snapshot_id": f"base-{item.agent_id}"})
-            if item.sequence > 1 else item for item in records
+            if item.sequence > 1
+            else item
+            for item in records
         ]
 
     @staticmethod
@@ -97,4 +104,4 @@ class HarnessRawQueries(DeprecatedRawQueryMixin):
         ]
         if self.mutation == "run_discovery":
             values = list(self.runs.values())
-        return tuple(sorted(values, key=lambda item: (item.created_at, item.run_id))[:query.limit])
+        return tuple(sorted(values, key=lambda item: (item.created_at, item.run_id))[: query.limit])

@@ -28,6 +28,7 @@ from cnes_domain.billing.ports import (
     EntitlementProjectionPort,
 )
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
 logger = logging.getLogger(__name__)
 
@@ -38,23 +39,30 @@ SHADOW_FAILURES_METRIC = "ShadowObserverFailures"
 BILLING_ACCOUNT_MISSING = "billing_account_missing"
 _UNEXPECTED = "unexpected"
 _HOUR_BUCKET = "%Y%m%d%H"
-_CAPACITY_KINDS = MappingProxyType({
-    EntitlementAction.REGISTER_AGENT: CapacityKind.AGENT,
-    EntitlementAction.TENANT_CREATION: CapacityKind.TENANT,
-})
+_CAPACITY_KINDS = MappingProxyType(
+    {
+        EntitlementAction.REGISTER_AGENT: CapacityKind.AGENT,
+        EntitlementAction.TENANT_CREATION: CapacityKind.TENANT,
+    }
+)
 
 RetentionAnchor = Callable[[], datetime | None]
 
 
 class TenantAccountReader(Protocol):
     def get_tenant_account(
-        self, tenant_id: str, consistency: ReadConsistency,
+        self,
+        tenant_id: TenantId,
+        consistency: ReadConsistency,
     ) -> BillingAccountTenantLink | None: ...
 
 
 class ShadowCatalogReader(TenantAccountReader, Protocol):
     def get_tenant_link(
-        self, billing_account_id: str, tenant_id: str, consistency: ReadConsistency,
+        self,
+        billing_account_id: str,
+        tenant_id: TenantId,
+        consistency: ReadConsistency,
     ) -> BillingAccountTenantLink | None: ...
 
 
@@ -62,7 +70,7 @@ class CapacityCounterReader(Protocol):
     def get_capacity_count(self, billing_account_id: str, kind: CapacityKind) -> int | None: ...
 
 
-def linked_billing_account(reader: TenantAccountReader, tenant_id: str) -> str | None:
+def linked_billing_account(reader: TenantAccountReader, tenant_id: TenantId) -> str | None:
     """Args: reader: Catálogo de links; tenant_id: Tenant autenticado.
     Returns: Conta do link reverso lido com consistência forte; None se ausente ou divergente.
     """
@@ -73,7 +81,10 @@ def linked_billing_account(reader: TenantAccountReader, tenant_id: str) -> str |
 
 
 def shadow_bucket_id(
-    tenant_id: str, action: EntitlementAction, reason: str, at: datetime,
+    tenant_id: TenantId,
+    action: EntitlementAction,
+    reason: str,
+    at: datetime,
 ) -> str:
     """Returns: Id estável de 32 hex por tenant, ação, motivo e hora UTC."""
     parts = [tenant_id, action.value, reason, at.strftime(_HOUR_BUCKET)]
@@ -84,7 +95,7 @@ def shadow_bucket_id(
 @dataclass(frozen=True, slots=True)
 class ShadowObservation:
     action: EntitlementAction
-    tenant_id: str
+    tenant_id: TenantId
     billing_account_id: str | None = None
     retention_anchor: RetentionAnchor | None = None
 
@@ -133,7 +144,8 @@ def _failure_code(error: Exception) -> str:
 
 
 def _attributes(
-    observation: ShadowObservation, denial: ShadowDenial,
+    observation: ShadowObservation,
+    denial: ShadowDenial,
 ) -> dict[str, str | int | bool | None]:
     attributes: dict[str, str | int | bool | None] = {
         "action": observation.action.value,
@@ -170,7 +182,8 @@ class ShadowEntitlementObserver:
 
     def _evaluate(self, observation: ShadowObservation, now: datetime) -> ShadowDenial | None:
         account = observation.billing_account_id or linked_billing_account(
-            self._deps.accounts, observation.tenant_id,
+            self._deps.accounts,
+            observation.tenant_id,
         )
         if account is None:
             return ShadowDenial(BILLING_ACCOUNT_MISSING)
@@ -202,7 +215,9 @@ class ShadowEntitlementObserver:
         if observation.action is not EntitlementAction.TENANT_CREATION:
             return False
         link = self._deps.accounts.get_tenant_link(
-            allowed.account, observation.tenant_id, ReadConsistency.STRONG,
+            allowed.account,
+            observation.tenant_id,
+            ReadConsistency.STRONG,
         )
         return link is not None
 
@@ -223,15 +238,17 @@ class ShadowEntitlementObserver:
         action = observation.action
         logger.warning("billing_shadow_denied action=%s reason=%s", action.value, denial.reason)
         bucket = shadow_bucket_id(observation.tenant_id, action, denial.reason, now)
-        self._deps.audit.append(BillingAuditEvent(
-            event_id=f"{SHADOW_DENIED_EVENT}:{bucket}",
-            event_type=SHADOW_DENIED_EVENT,
-            aggregate_id=denial.billing_account_id or observation.tenant_id,
-            actor_id=SHADOW_OBSERVER_ACTOR,
-            reason_code=denial.reason,
-            occurred_at=now,
-            attributes=_attributes(observation, denial),
-        ))
+        self._deps.audit.append(
+            BillingAuditEvent(
+                event_id=f"{SHADOW_DENIED_EVENT}:{bucket}",
+                event_type=SHADOW_DENIED_EVENT,
+                aggregate_id=denial.billing_account_id or observation.tenant_id,
+                actor_id=SHADOW_OBSERVER_ACTOR,
+                reason_code=denial.reason,
+                occurred_at=now,
+                attributes=_attributes(observation, denial),
+            )
+        )
         self._emit(action, SHADOW_DENIALS_METRIC, {"Reason": denial.reason})
 
     def _failed(self, action: EntitlementAction, error: Exception) -> None:

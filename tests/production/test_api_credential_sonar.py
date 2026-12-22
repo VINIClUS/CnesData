@@ -127,7 +127,9 @@ def test_job_obrigatorio_roda_os_testes_de_subprocesso_do_leitor() -> None:
     assert gates == {}
     assert [flag for flag, _ in options if flag == "-k"] == []
     assert not [
-        (flag, value, test) for flag, value in options for test in READER_SUBPROCESS_TESTS
+        (flag, value, test)
+        for flag, value in options
+        for test in READER_SUBPROCESS_TESTS
         if flag in EXCLUSION_OPTIONS and _excludes(flag, value, test)
     ]
 
@@ -143,6 +145,8 @@ def test_testes_de_subprocesso_do_leitor_nao_carregam_marker_excluido_pelo_job()
 
     assert excluded
     assert not [
-        (test, marker) for test, text in sources.items() for marker in excluded
+        (test, marker)
+        for test, text in sources.items()
+        for marker in excluded
         if f"mark.{marker}" in text
     ]

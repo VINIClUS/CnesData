@@ -1,4 +1,5 @@
 """Composição de device flow, certificados, refresh e leads sob PROFILE=aws."""
+
 from __future__ import annotations
 
 import logging

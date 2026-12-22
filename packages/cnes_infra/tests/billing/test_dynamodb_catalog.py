@@ -18,6 +18,7 @@ from cnes_domain.billing.errors import (
 from cnes_domain.billing.models import ReadConsistency
 from cnes_domain.billing.ports import BillingCatalogPort
 from cnes_domain.outbox_dispatcher import dispatch_once
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_items import (
     encode_account,
@@ -66,11 +67,11 @@ def test_link_critico_usa_chave_base_e_leitura_forte() -> None:
     client.get_item.return_value = {}
     catalog = DynamoBillingCatalog(client, TABLE_NAME, MutableClock(NOW).now)
 
-    link = catalog.get_tenant_link("ba_01", "tenant-a", ReadConsistency.STRONG)
+    link = catalog.get_tenant_link("ba_01", TenantId("tenant-a"), ReadConsistency.STRONG)
 
     client.get_item.assert_called_once_with(
         TableName=TABLE_NAME,
-        Key=item_key(*account_tenant_key("ba_01", "tenant-a")),
+        Key=item_key(*account_tenant_key("ba_01", TenantId("tenant-a"))),
         ConsistentRead=True,
     )
     assert link is None
@@ -81,7 +82,7 @@ def test_link_eventual_usa_leitura_nao_consistente() -> None:
     client.get_item.return_value = {}
     catalog = DynamoBillingCatalog(client, TABLE_NAME, MutableClock(NOW).now)
 
-    catalog.get_tenant_link("ba_01", "tenant-a", ReadConsistency.EVENTUAL)
+    catalog.get_tenant_link("ba_01", TenantId("tenant-a"), ReadConsistency.EVENTUAL)
 
     assert client.get_item.call_args.kwargs["ConsistentRead"] is False
 
@@ -94,15 +95,15 @@ def test_erro_de_storage_no_link_vira_dependencia() -> None:
     catalog = DynamoBillingCatalog(client, TABLE_NAME, MutableClock(NOW).now)
 
     with pytest.raises(BillingDependencyError):
-        catalog.get_tenant_link("ba_01", "tenant-a", ReadConsistency.STRONG)
+        catalog.get_tenant_link("ba_01", TenantId("tenant-a"), ReadConsistency.STRONG)
 
 
 def test_link_rejeita_ids_divergentes_do_item_lido(env: Any) -> None:
     client, _, catalog = env
-    item = encode_link(make_link("ba_01", "tenant-x"))
+    item = encode_link(make_link("ba_01", TenantId("tenant-x")))
     item["pk"], item["sk"] = (
-        {"S": account_tenant_key("ba_01", "tenant-a")[0]},
-        {"S": account_tenant_key("ba_01", "tenant-a")[1]},
+        {"S": account_tenant_key("ba_01", TenantId("tenant-a"))[0]},
+        {"S": account_tenant_key("ba_01", TenantId("tenant-a"))[1]},
     )
     put(client, item)
 
@@ -161,19 +162,19 @@ def test_replay_identico_retorna_mesma_conta_sem_novas_escritas(env: Any) -> Non
 
 def test_mesma_chave_com_comando_diferente_gera_conflito_de_idempotencia(env: Any) -> None:
     _, _, catalog = env
-    catalog.create_account(make_create_command("ba_01", "tenant-a", "create-01"))
+    catalog.create_account(make_create_command("ba_01", TenantId("tenant-a"), "create-01"))
 
     with pytest.raises(IdempotencyConflict, match="key=create-01"):
-        catalog.create_account(make_create_command("ba_02", "tenant-a", "create-01"))
+        catalog.create_account(make_create_command("ba_02", TenantId("tenant-a"), "create-01"))
 
 
 def test_tenant_ja_associado_gera_conflito_sem_residuo(env: Any) -> None:
     client, _, catalog = env
-    catalog.create_account(make_create_command("ba_01", "tenant-a", "create-01"))
+    catalog.create_account(make_create_command("ba_01", TenantId("tenant-a"), "create-01"))
     before = table_items(client)
 
     with pytest.raises(BillingTenantConflict, match="tenant_id=tenant-a"):
-        catalog.create_account(make_create_command("ba_02", "tenant-a", "create-02"))
+        catalog.create_account(make_create_command("ba_02", TenantId("tenant-a"), "create-02"))
 
     assert table_items(client) == before
 
@@ -183,7 +184,7 @@ def test_tenant_inexistente_falha_sem_residuo(env: Any) -> None:
     before = table_items(client)
 
     with pytest.raises(PermanentBillingError, match="tenant_missing"):
-        catalog.create_account(make_create_command("ba_01", "tenant-zzz"))
+        catalog.create_account(make_create_command("ba_01", TenantId("tenant-zzz")))
 
     assert table_items(client) == before
 
@@ -192,7 +193,7 @@ def test_registro_de_idempotencia_expirado_e_substituido(env: Any) -> None:
     client, _, catalog = env
     command = make_create_command()
     expired = idem(
-        "tenant-a",
+        TenantId("tenant-a"),
         CREATE_SCOPE,
         command,
         "ba_old",
@@ -228,7 +229,7 @@ def test_cancelamento_inesperado_na_criacao_e_retryable(env: Any) -> None:
 def test_replay_com_conta_ausente_e_incompleto(env: Any) -> None:
     client, _, catalog = env
     command = make_create_command()
-    put(client, idem("tenant-a", CREATE_SCOPE, command, "ba_01"))
+    put(client, idem(TenantId("tenant-a"), CREATE_SCOPE, command, "ba_01"))
 
     with pytest.raises(RetryableBillingError, match="billing_idempotency_incomplete"):
         catalog.create_account(command)
@@ -239,7 +240,7 @@ def test_corrida_de_idempotencia_na_criacao_retorna_replay(env: Any) -> None:
     command = make_create_command()
 
     def winner(_: list[dict[str, Any]]) -> None:
-        put(client, idem("tenant-a", CREATE_SCOPE, command, "ba_01"))
+        put(client, idem(TenantId("tenant-a"), CREATE_SCOPE, command, "ba_01"))
         put(client, encode_account(command.account))
 
     spy = ClientSpy(client, before_transaction=winner)
@@ -253,7 +254,10 @@ def test_corrida_de_idempotencia_com_hash_diferente_gera_conflito(env: Any) -> N
     command = make_create_command()
 
     def winner(_: list[dict[str, Any]]) -> None:
-        put(client, idem("tenant-a", CREATE_SCOPE, command, "ba_01", request_hash="d" * 64))
+        put(
+            client,
+            idem(TenantId("tenant-a"), CREATE_SCOPE, command, "ba_01", request_hash="d" * 64),
+        )
 
     spy = ClientSpy(client, before_transaction=winner)
     catalog = DynamoBillingCatalog(spy, TABLE_NAME, clock.now)

@@ -39,7 +39,10 @@ class BestEffortBillingAudit:
     """Auditoria que nunca propaga BillingError; falhas viram métrica."""
 
     def __init__(
-        self, inner: BillingAuditPort, metrics: BillingMetricsPort, clock: ClockPort,
+        self,
+        inner: BillingAuditPort,
+        metrics: BillingMetricsPort,
+        clock: ClockPort,
     ) -> None:
         self._inner = inner
         self._metrics = metrics

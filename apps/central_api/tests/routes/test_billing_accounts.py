@@ -13,6 +13,7 @@ from cnes_domain.billing.errors import (
     PermanentBillingError,
 )
 from cnes_domain.billing.models import ReadConsistency
+from cnes_domain.types import TenantId
 
 from .billing_fakes import (
     HEADERS,
@@ -120,7 +121,9 @@ def test_anexo_concorrente_de_outro_customer_retorna_conta_e_registra_orfao(clie
 
 
 def test_anexo_com_conta_desatualizada_ja_anexada_ao_mesmo_customer_retorna_201(
-    client, env, caplog,
+    client,
+    env,
+    caplog,
 ):
     caplog.set_level(logging.WARNING)
     _attach_conflict(env, "billing_account_stale", make_account(owner="user-1", customer="cus_new"))
@@ -163,9 +166,10 @@ def test_conflito_de_idempotencia_do_catalogo_retorna_409(client, env):
 def prepare_recovery(env, recovered, link=None):
     env.catalog.get_account.side_effect = [None, recovered]
     env.catalog.create_account.side_effect = BillingTenantConflict("tenant_id=tenant-a")
-    env.catalog.get_tenant_account.return_value = link or make_link("tenant-a")
+    env.catalog.get_tenant_account.return_value = link or make_link(TenantId("tenant-a"))
     env.catalog.attach_customer.return_value = make_account(
-        owner=recovered.owner_user_id, customer="cus_new",
+        owner=recovered.owner_user_id,
+        customer="cus_new",
     )
 
 
@@ -180,8 +184,7 @@ def test_chave_nova_de_tenant_vinculado_devolve_conta_existente(client, env, cap
     assert env.catalog.get_account.call_args.args == ("ba_01",)
     env.gateway.create_customer.assert_not_called()
     assert (
-        "billing_account_recovered billing_account_id=ba_01 tenant_id=tenant-a"
-        in caplog.messages
+        "billing_account_recovered billing_account_id=ba_01 tenant_id=tenant-a" in caplog.messages
     )
 
 
@@ -205,7 +208,7 @@ def test_gestor_nao_dono_recupera_conta_pelo_link_forte(client, env):
     env.catalog.get_tenant_link.assert_called_once_with("ba_01", "tenant-a", ReadConsistency.STRONG)
 
 
-@pytest.mark.parametrize("direct_link", [None, make_link("tenant-b")])
+@pytest.mark.parametrize("direct_link", [None, make_link(TenantId("tenant-b"))])
 def test_conta_recuperada_sem_link_forte_nega_403_sem_chamar_stripe(client, env, direct_link):
     prepare_recovery(env, make_account(owner="user-9", customer=None))
     env.catalog.get_tenant_link.return_value = direct_link
@@ -216,7 +219,7 @@ def test_conta_recuperada_sem_link_forte_nega_403_sem_chamar_stripe(client, env,
     env.catalog.attach_customer.assert_not_called()
 
 
-@pytest.mark.parametrize("reverse_link", [None, make_link("tenant-a")])
+@pytest.mark.parametrize("reverse_link", [None, make_link(TenantId("tenant-a"))])
 def test_conflito_sem_conta_recuperavel_mantem_409(client, env, reverse_link):
     prepare_recovery(env, make_account())
     env.catalog.get_account.side_effect = [None, None]
@@ -265,7 +268,7 @@ def test_transferencia_por_gestor_vinculado_le_link_uma_vez(client, env):
     [
         None,
         make_membership(role="viewer"),
-        make_membership(tenant="tenant-z"),
+        make_membership(tenant=TenantId("tenant-z")),
         make_membership(user="user-z"),
     ],
 )
@@ -280,7 +283,7 @@ def test_transferencia_rejeita_alvo_invalido(client, env, membership):
 def test_transferencia_para_o_mesmo_dono_retorna_409(client, env):
     env.control_plane.get_membership.return_value = make_membership()
     env.catalog.get_account.return_value = make_account(owner="user-2")
-    env.catalog.get_tenant_link.return_value = make_link("tenant-a")
+    env.catalog.get_tenant_link.return_value = make_link(TenantId("tenant-a"))
     response = post(client, "transfer")
     assert response.status_code == 409
     env.catalog.transfer_owner.assert_not_called()

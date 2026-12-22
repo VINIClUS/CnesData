@@ -155,9 +155,7 @@ def test_freeze_preserva_audit_e_backup(bootstrap_plan: Node) -> None:
     assert output_value(bootstrap_plan, "freeze_excluded_role_arns") == sorted(excluded)
 
 
-def test_plan_agenda_workgroup_e_alarmes(
-    bootstrap_plan: Node, scheduled_plan: Node
-) -> None:
+def test_plan_agenda_workgroup_e_alarmes(bootstrap_plan: Node, scheduled_plan: Node) -> None:
     for plan in (bootstrap_plan, scheduled_plan):
         changes = plan["resource_changes"]
         scheduled = [item for item in changes if item["address"].startswith("module.athena.")]

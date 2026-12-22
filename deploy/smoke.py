@@ -51,8 +51,12 @@ def check_api(get: Get, base: str, sleep: Sleep) -> None:
     SmokeError: rota que não responde 200 dentro das tentativas.
     """
     for route in API_ROUTES:
-        _wait(lambda url=f"{base.rstrip('/')}{route}": get(url)[0] == 200,
-              (API_ATTEMPTS, 10.0), sleep, f"smoke=api route={route}")
+        _wait(
+            lambda url=f"{base.rstrip('/')}{route}": get(url)[0] == 200,
+            (API_ATTEMPTS, 10.0),
+            sleep,
+            f"smoke=api route={route}",
+        )
         sys.stdout.write(f"smoke=ok route={route}\n")
 
 
@@ -60,6 +64,7 @@ def check_index(get: Get, url: str, expected: str, sleep: Sleep) -> None:
     """Raises:
     SmokeError: index.html servido sem o sha256 do dist dentro das tentativas.
     """
+
     def served() -> bool:
         status, body = get(url)
         return status == 200 and hashlib.sha256(body).hexdigest() == expected

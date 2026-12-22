@@ -93,9 +93,7 @@ class S3PolicyHandlers:
         if bucket is None:
             return denied("NoSuchBucket")
         prefix = payload.get("Prefix", "")
-        keys: Sequence[str] = sorted(
-            {v.key for v in bucket.versions if v.key.startswith(prefix)}
-        )
+        keys: Sequence[str] = sorted({v.key for v in bucket.versions if v.key.startswith(prefix)})
         if not self.permits(who, "s3:ListBucket", bucket_arn(payload), {"s3:prefix": [prefix]}):
             return denied()
         return good({"KeyCount": min(len(keys), payload.get("MaxKeys", 1000))})

@@ -30,7 +30,8 @@ LF_ATTRIBUTES = {
     READER_PATH: "apps/central_api/docker/*.py text eol=lf",
     AWS_CONFIG_PATH: "apps/central_api/docker/aws-config text eol=lf",
 }
-BASE_IMAGE = "python:3.13-slim"
+BASE_IMAGE = re.compile(r"python:3\.13-slim@sha256:[0-9a-f]{64}")
+PINNED_FROM = re.compile(r"FROM \S+@sha256:[0-9a-f]{64}( AS \S+)?")
 RUNTIME_ID = 10001
 MAX_COLUMNS = 100
 HELPER_VERSION = "1.8.7"
@@ -64,7 +65,13 @@ UVICORN_EXEC = (
     "exec /usr/local/bin/uvicorn central_api.app:create_app --factory --host 0.0.0.0 --port 8000"
 )
 UVICORN_ARGV = [
-    "uvicorn", "central_api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000",
+    "uvicorn",
+    "central_api.app:create_app",
+    "--factory",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "8000",
 ]
 STATIC_CREDENTIAL_NAMES = (
     "AWS_ACCESS_KEY_ID",
@@ -185,7 +192,7 @@ def _require_tool(name: str) -> str:
 
 def test_dockerfile_termina_no_estagio_production(stages: list[Stage]) -> None:
     assert [stage.name for stage in stages] == ["builder", "production"]
-    assert stages[-1].base == BASE_IMAGE
+    assert BASE_IMAGE.fullmatch(stages[-1].base)
 
 
 def test_estagio_de_producao_roda_sem_root_e_read_only(production: Stage) -> None:
@@ -213,11 +220,13 @@ def test_estagio_de_producao_fixa_o_perfil_aws_da_imagem(production: Stage) -> N
 def test_diretorio_do_perfil_aws_e_criado_atravessavel_antes_do_copy(production: Stage) -> None:
     instructions = list(production.instructions)
     created = [
-        index for index, item in enumerate(instructions)
+        index
+        for index, item in enumerate(instructions)
         if item.keyword == "RUN" and item.arguments == AWS_CONFIG_DIRECTORY
     ]
     copied = [
-        index for index, item in enumerate(instructions)
+        index
+        for index, item in enumerate(instructions)
         if item.keyword == "COPY" and item.arguments.endswith(f" {AWS_CONFIG_TARGET}")
     ]
 
@@ -259,7 +268,10 @@ def test_arquivos_de_producao_cabem_em_100_colunas(production: Stage) -> None:
         COMPOSE_PATH.read_text(encoding="utf-8"),
     )
 
-    assert [line for text in texts for line in text.splitlines() if len(line) > MAX_COLUMNS] == []
+    lines = [line for text in texts for line in text.splitlines()]
+    long_lines = [line for line in lines if len(line) > MAX_COLUMNS]
+
+    assert [line for line in long_lines if not PINNED_FROM.fullmatch(line)] == []
 
 
 def test_healthcheck_de_producao_usa_porta_rota_e_tempos_do_compose(production: Stage) -> None:
@@ -292,7 +304,8 @@ def test_entrypoint_de_producao_e_posix_e_termina_com_exec_do_uvicorn() -> None:
 
 @pytest.mark.parametrize(("path", "attribute"), list(LF_ATTRIBUTES.items()))
 def test_arquivos_da_imagem_versionados_com_lf_mesmo_em_checkout_windows(
-    path: str, attribute: str,
+    path: str,
+    attribute: str,
 ) -> None:
     attributes = GITATTRIBUTES.read_text(encoding="utf-8").splitlines()
     pattern, *_ = attribute.split()

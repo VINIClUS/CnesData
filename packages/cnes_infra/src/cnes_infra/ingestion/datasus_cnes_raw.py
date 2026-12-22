@@ -71,9 +71,7 @@ class DatasusCnesRawAdapter:
         projected = self._project_rows(request)
         if not projected:
             _raise("source_not_published", True)
-        frame = pl.DataFrame(projected, schema=_SCHEMA).sort(
-            _COLUMNS, nulls_last=True
-        )
+        frame = pl.DataFrame(projected, schema=_SCHEMA).sort(_COLUMNS, nulls_last=True)
         payload = self._serialize(frame)
         digest = sha256(payload).hexdigest()
         key = self._object_key(request)
@@ -85,7 +83,7 @@ class DatasusCnesRawAdapter:
     def _project_rows(self, request: DatasusCnesRequest) -> list[dict[str, object]]:
         iterator = iter(self._transport.fetch(request))
         failed = True
-        try:
+        try:  # noqa: PLR1702
             projected = [self._project(row, request) for row in iterator]
             failed = False
             return projected
@@ -99,9 +97,7 @@ class DatasusCnesRawAdapter:
                     close()
 
     @staticmethod
-    def _project(
-        row: Mapping[str, object], request: DatasusCnesRequest
-    ) -> dict[str, object]:
+    def _project(row: Mapping[str, object], request: DatasusCnesRequest) -> dict[str, object]:
         _validate_boundary(row, request)
         outpatient = _hours(row, "HORA_AMB")
         other = _hours(row, "HORAOUTR")

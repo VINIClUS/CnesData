@@ -11,7 +11,7 @@ from moto import mock_aws
 
 from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
 from cnes_domain.billing.models import CapacityKind
-from cnes_infra.billing.dynamodb_capacity_counters import DynamoCapacityCounters
+from cnes_infra.billing.dynamodb_quota_counters import DynamoCapacityCounters
 from cnes_infra.billing.keys import capacity_usage_key
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from packages.cnes_infra.tests.billing.billing_factories import TABLE_NAME, create_table
@@ -61,7 +61,8 @@ def test_contador_corrompido_vira_erro_permanente(client: Any) -> None:
 def test_leitura_e_forte_e_falha_vira_dependencia() -> None:
     client = Mock()
     client.get_item.side_effect = ClientError(
-        {"Error": {"Code": "InternalServerError", "Message": "boom"}}, "GetItem",
+        {"Error": {"Code": "InternalServerError", "Message": "boom"}},
+        "GetItem",
     )
 
     with pytest.raises(BillingDependencyError):

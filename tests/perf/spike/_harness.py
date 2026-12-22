@@ -1,4 +1,5 @@
 """Spike: baseline → burst 10x → recovery; mede p99 por fase."""
+
 from __future__ import annotations
 
 import statistics
@@ -46,7 +47,8 @@ def _fase(fn: Callable[[], None], rps: int, duracao_s: float) -> PhaseMetrics:
     p50 = statistics.median(latencias) if latencias else 0.0
     p99 = (
         statistics.quantiles(latencias, n=100)[98]
-        if len(latencias) >= 100 else max(latencias or [0.0])
+        if len(latencias) >= 100
+        else max(latencias or [0.0])
     )
     return PhaseMetrics(
         rps_obs=total / decorrido if decorrido > 0 else 0.0,
@@ -56,7 +58,7 @@ def _fase(fn: Callable[[], None], rps: int, duracao_s: float) -> PhaseMetrics:
     )
 
 
-def run_spike(
+def run_spike(  # noqa: PLR0913
     fn: Callable[[], None],
     *,
     baseline_rps: int,

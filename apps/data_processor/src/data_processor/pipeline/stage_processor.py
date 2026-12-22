@@ -12,6 +12,7 @@ from cnes_contracts.manifests.processing import (
 )
 from cnes_contracts.manifests.raw import RawManifest, SourceType
 from cnes_domain.control_plane.enums import RunStage, RunUnitState
+from data_processor.pipeline.serving_pii import ServingAttemptStore
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -120,9 +121,7 @@ class StageProcessor:
                 return layout
         raise ValueError(f"layout_mismatch:{source_type}/{unit.file_subtype}")
 
-    def _raw_manifests(
-        self, unit: RunUnit, source_type: SourceType
-    ) -> tuple[RawManifest, ...]:
+    def _raw_manifests(self, unit: RunUnit, source_type: SourceType) -> tuple[RawManifest, ...]:
         manifests = tuple(
             _read_raw_manifest(self._source_store, ref) for ref in unit.input_manifests
         )
@@ -145,9 +144,14 @@ class StageProcessor:
             for name in layout.normalized_filenames
         )
         request = NormalizeRequest(
-            tenant_id=unit.tenant_id, run_id=unit.run_id, unit_id=unit.unit_id,
-            attempt=unit.attempt, source_type=source_type, raw_manifests=raw_manifests,
-            target_keys=target_keys, normalized_at=self._clock(),
+            tenant_id=unit.tenant_id,
+            run_id=unit.run_id,
+            unit_id=unit.unit_id,
+            attempt=unit.attempt,
+            source_type=source_type,
+            raw_manifests=raw_manifests,
+            target_keys=target_keys,
+            normalized_at=self._clock(),
         )
         result = pipeline.normalize(request, scoped_store)
         actual = frozenset(manifest.object_key for manifest in result.manifests)
@@ -199,10 +203,14 @@ class StageProcessor:
             f"{layout.divergence_filename}"
         )
         request = ReconcileRequest(
-            tenant_id=unit.tenant_id, competencia=run.competencia, run_id=unit.run_id,
-            unit_id=unit.unit_id, attempt=unit.attempt,
+            tenant_id=unit.tenant_id,
+            competencia=run.competencia,
+            run_id=unit.run_id,
+            unit_id=unit.unit_id,
+            attempt=unit.attempt,
             normalized_manifests=tuple(normalized_manifests),
-            reconciliation_key=reconciliation_key, divergence_key=divergence_key,
+            reconciliation_key=reconciliation_key,
+            divergence_key=divergence_key,
             reconciled_at=self._clock(),
         )
         result = pipeline.reconcile(request, scoped_store)
@@ -234,17 +242,24 @@ class StageProcessor:
         reconciliation_manifest, divergence_manifest = self._split_reconciliation_outputs(
             manifests, pipeline.layout
         )
-        scoped_store = attempt_store.with_inputs(inputs)
+        scoped_store = ServingAttemptStore(
+            attempt_store.delegate, attempt_store.prefix, inputs, run.dataset_name
+        )
         target_keys = tuple(
             f"serving/{unit.tenant_id}/{unit.run_id}/{document}.json"
             for document in pipeline.layout.serving_documents
         )
         request = MaterializeRequest(
-            tenant_id=unit.tenant_id, competencia=run.competencia, run_id=unit.run_id,
-            unit_id=unit.unit_id, attempt=unit.attempt,
+            tenant_id=unit.tenant_id,
+            competencia=run.competencia,
+            run_id=unit.run_id,
+            unit_id=unit.unit_id,
+            attempt=unit.attempt,
             reconciliation_manifest=reconciliation_manifest,
-            divergence_manifest=divergence_manifest, missing_sources=run.missing_sources,
-            target_keys=target_keys, generated_at=self._clock(),
+            divergence_manifest=divergence_manifest,
+            missing_sources=run.missing_sources,
+            target_keys=target_keys,
+            generated_at=self._clock(),
         )
         result = pipeline.materialize(request, scoped_store)
         actual = frozenset(manifest.object_key for manifest in result.manifests)

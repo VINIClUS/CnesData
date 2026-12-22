@@ -1,7 +1,7 @@
 {
   "properties": {
     "cod_cbo": {
-      "pattern": "^\\d{6}$",
+      "pattern": "^[0-9]{6}$",
       "title": "Cod Cbo",
       "type": "string"
     },

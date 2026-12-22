@@ -67,12 +67,7 @@ def test_inspect_le_id_regional_atribuido_pela_aws(read_lab: ReadLab) -> None:
         "cognito-idp",
         "list-tags-for-resource",
         "us-east-2",
-        {
-            "ResourceArn": (
-                "arn:aws:cognito-idp:us-east-2:111111111111:userpool/"
-                "us-east-2_7f9x2m4q"
-            )
-        },
+        {"ResourceArn": ("arn:aws:cognito-idp:us-east-2:111111111111:userpool/us-east-2_7f9x2m4q")},
     )
     respond(read_lab, fixture_data("cognito")["describe_aws_assigned"])
     respond(read_lab, fixture_data("cognito")["tags_aws_assigned"])
@@ -98,12 +93,7 @@ def test_inspect_rele_pool_legacy_com_tags_nao_owned(read_lab: ReadLab) -> None:
         "cognito-idp",
         "list-tags-for-resource",
         "us-east-2",
-        {
-            "ResourceArn": (
-                "arn:aws:cognito-idp:us-east-2:111111111111:userpool/"
-                "us-east-2_legacy99"
-            )
-        },
+        {"ResourceArn": ("arn:aws:cognito-idp:us-east-2:111111111111:userpool/us-east-2_legacy99")},
     )
     respond(read_lab, fixture_data("cognito")["describe_legacy"])
     respond(read_lab, fixture_data("cognito")["tags_legacy"])

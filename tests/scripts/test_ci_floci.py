@@ -1,4 +1,5 @@
 """Contrato do serviço Compose e do job de CI da camada de emulação Floci (PROD-013)."""
+
 from __future__ import annotations
 
 import configparser
@@ -11,10 +12,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 _WORKFLOW = _ROOT / ".github/workflows/python-quality.yml"
 _COMPOSE = _ROOT / "docker-compose.yml"
 _PYTEST_INI = _ROOT / "pytest.ini"
-_IMAGE = (
-    "floci/floci:2.2.0"
-    "@sha256:e97cd0c1dc2aa14e7697fb5ef5018404c4d6345169dbd276315f0bed2c7b0520"
-)
+_IMAGE = "floci/floci:2.2.0@sha256:e97cd0c1dc2aa14e7697fb5ef5018404c4d6345169dbd276315f0bed2c7b0520"
 _ENDPOINT = "http://127.0.0.1:4577"
 _CONTRACT = "Floci CI contract"
 _START = "Start Floci"

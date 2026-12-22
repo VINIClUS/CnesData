@@ -1,4 +1,5 @@
 """Chaos injection fixtures for boundary failures."""
+
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -8,7 +9,6 @@ import pytest
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-
 
 
 @pytest.fixture
@@ -29,4 +29,5 @@ def inject_http_failure(monkeypatch):
 
         monkeypatch.setattr(httpx.AsyncClient, "request", fake_request)
         yield
+
     return injector

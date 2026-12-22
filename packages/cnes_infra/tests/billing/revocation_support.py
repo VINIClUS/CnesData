@@ -41,8 +41,7 @@ from cnes_domain.control_plane.enums import (
     RunUnitState,
 )
 from cnes_infra.billing.dynamodb_items import encode_snapshot
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
-from cnes_infra.billing.dynamodb_quota_items import decode_reservation
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import reservation_key, run_lookup_key, usage_key
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
@@ -56,6 +55,7 @@ from cnes_infra.control_plane.dynamodb_keys import (
 )
 from cnes_infra.control_plane.dynamodb_run_codec import run_item
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME, create_table
+from packages.cnes_infra.tests.billing.quota_items_support import reservation_of
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
     TENANT,
@@ -81,7 +81,7 @@ class RevEnv:
     table: str
     store: DynamoRevocationStore
     plane: DynamoDBControlPlane
-    quota: DynamoQuotaReservations
+    quota: QuotaLedger
 
 
 def build_env(client: Any, table: str) -> RevEnv:
@@ -95,7 +95,7 @@ def build_env(client: Any, table: str) -> RevEnv:
         table=table,
         store=DynamoRevocationStore(spy, table, clock.now),
         plane=DynamoDBControlPlane(spy, table, clock.now),
-        quota=DynamoQuotaReservations(spy, table, clock.now),
+        quota=QuotaLedger(spy, table, clock.now),
     )
 
 
@@ -136,8 +136,13 @@ def create_named_table(client: Any, table: str) -> None:
 
 def event_of(event_type: str, run_id: str = RUN_ID, **changes: Any) -> OutboxEvent:
     event = OutboxEvent(
-        tenant_id=TENANT, event_id=f"{event_type}:{run_id}", event_type=event_type,
-        aggregate_id=run_id, payload={}, created_at=NOW, delivered_at=None,
+        tenant_id=TENANT,
+        event_id=f"{event_type}:{run_id}",
+        event_type=event_type,
+        aggregate_id=run_id,
+        payload={},
+        created_at=NOW,
+        delivered_at=None,
     )
     return event.model_copy(update=changes)
 
@@ -152,8 +157,11 @@ def create_run(env: RevEnv, run_id: str = RUN_ID, to_processing: bool = True) ->
 def move_to_processing(env: RevEnv, run_id: str = RUN_ID) -> None:
     env.plane.transition_run(
         TransitionRun(
-            tenant_id=TENANT, run_id=run_id, expected_state=RunState.WAITING_INPUTS,
-            new_state=RunState.PROCESSING, missing_sources=(),
+            tenant_id=TENANT,
+            run_id=run_id,
+            expected_state=RunState.WAITING_INPUTS,
+            new_state=RunState.PROCESSING,
+            missing_sources=(),
         ),
         event_of("run.processing", run_id),
     )
@@ -163,16 +171,35 @@ def make_unit(
     unit_id: str, stage: RunStage = RunStage.NORMALIZE, run_id: str = RUN_ID, **changes: Any
 ) -> RunUnit:
     key = f"raw/{TENANT}/CNES/2026-08/{unit_id}/manifest.json"
-    inputs = {"source_type": "CNES", "file_subtype": "LFCES", "depends_on_unit_ids": (),
-              "input_manifests": (ManifestRef(manifest_id=unit_id, manifest_key=key),)}
+    inputs = {
+        "source_type": "CNES",
+        "file_subtype": "LFCES",
+        "depends_on_unit_ids": (),
+        "input_manifests": (ManifestRef(manifest_id=unit_id, manifest_key=key),),
+    }
     if stage is not RunStage.NORMALIZE:
-        inputs = {"source_type": None, "file_subtype": None, "input_manifests": (),
-                  "depends_on_unit_ids": ("unit-norm",)}
+        inputs = {
+            "source_type": None,
+            "file_subtype": None,
+            "input_manifests": (),
+            "depends_on_unit_ids": ("unit-norm",),
+        }
     fields = {
-        "tenant_id": TENANT, "run_id": run_id, "unit_id": unit_id, "stage": stage,
-        "partition": "all", "state": RunUnitState.PENDING, "attempt": 0, "fencing_token": 0,
-        "lease_owner": None, "lease_until": None, "dispatch_id": None, "output_manifests": (),
-        "error_code": None, **inputs, **changes,
+        "tenant_id": TENANT,
+        "run_id": run_id,
+        "unit_id": unit_id,
+        "stage": stage,
+        "partition": "all",
+        "state": RunUnitState.PENDING,
+        "attempt": 0,
+        "fencing_token": 0,
+        "lease_owner": None,
+        "lease_until": None,
+        "dispatch_id": None,
+        "output_manifests": (),
+        "error_code": None,
+        **inputs,
+        **changes,
     }
     return RunUnit(**fields)
 
@@ -180,7 +207,10 @@ def make_unit(
 def put_units(env: RevEnv, units: tuple[RunUnit, ...], run_id: str = RUN_ID) -> None:
     env.plane.put_run_units(
         PutRunUnits(
-            tenant_id=TENANT, run_id=run_id, expected_run_state=RunState.PROCESSING, units=units,
+            tenant_id=TENANT,
+            run_id=run_id,
+            expected_run_state=RunState.PROCESSING,
+            units=units,
         )
     )
 
@@ -204,8 +234,12 @@ def reserve_wave(
     generation = 1 if previous is None else previous.generation + 1
     return env.plane.reserve_run_dispatch(
         ReserveRunDispatch(
-            tenant_id=TENANT, run_id=RUN_ID, wave_id=str(generation) * 16, unit_ids=unit_ids,
-            now=env.clock.now(), lease_seconds=LEASE_SECONDS,
+            tenant_id=TENANT,
+            run_id=RUN_ID,
+            wave_id=str(generation) * 16,
+            unit_ids=unit_ids,
+            now=env.clock.now(),
+            lease_seconds=LEASE_SECONDS,
         )
     )
 
@@ -215,8 +249,12 @@ def start_wave(env: RevEnv, unit_ids: tuple[str, ...], previous: RunDispatch | N
     reference = f"exec-{dispatch.generation}"
     env.plane.bind_run_dispatch(
         BindRunDispatch(
-            tenant_id=TENANT, run_id=RUN_ID, dispatch_id=dispatch.dispatch_id,
-            execution_ref=reference, now=env.clock.now(), lease_seconds=LEASE_SECONDS,
+            tenant_id=TENANT,
+            run_id=RUN_ID,
+            dispatch_id=dispatch.dispatch_id,
+            execution_ref=reference,
+            now=env.clock.now(),
+            lease_seconds=LEASE_SECONDS,
         )
     )
     env.plane.bind_run_execution(bind_command(env, dispatch, reference, previous))
@@ -229,13 +267,18 @@ def bind_command(
     state = env.plane.get_run_billing_state(TENANT, RUN_ID)
     assert state is not None
     return RunExecutionBindingCommand(
-        tenant_id=TENANT, run_id=RUN_ID, wave_id=dispatch.wave_id,
-        dispatch_id=dispatch.dispatch_id, generation=dispatch.generation,
-        execution_ref=reference, unit_ids=dispatch.unit_ids,
+        tenant_id=TENANT,
+        run_id=RUN_ID,
+        wave_id=dispatch.wave_id,
+        dispatch_id=dispatch.dispatch_id,
+        generation=dispatch.generation,
+        execution_ref=reference,
+        unit_ids=dispatch.unit_ids,
         expected_previous_dispatch_id=None if previous is None else previous.dispatch_id,
         expected_previous_execution_ref=None if previous is None else previous.execution_ref,
         expected_entitlement_version=state.authorization.entitlement_version,
-        expected_fencing_token=state.fencing_token, bound_at=env.clock.now(),
+        expected_fencing_token=state.fencing_token,
+        bound_at=env.clock.now(),
     )
 
 
@@ -244,8 +287,13 @@ def claim_unit(
 ) -> RunUnit | None:
     return (plane or env.plane).claim_run_unit(
         ClaimRunUnit(
-            tenant_id=TENANT, run_id=RUN_ID, unit_id=unit_id, dispatch_id=dispatch.dispatch_id,
-            owner="worker-a", now=env.clock.now(), lease_seconds=60,
+            tenant_id=TENANT,
+            run_id=RUN_ID,
+            unit_id=unit_id,
+            dispatch_id=dispatch.dispatch_id,
+            owner="worker-a",
+            now=env.clock.now(),
+            lease_seconds=60,
         )
     )
 
@@ -260,16 +308,23 @@ def finish_wave(env: RevEnv, dispatch: RunDispatch) -> None:
         )
         env.plane.commit_run_unit(
             CommitRunUnit(
-                tenant_id=TENANT, run_id=RUN_ID, unit_id=unit_id,
-                dispatch_id=dispatch.dispatch_id, owner="worker-a",
-                fencing_token=claimed.fencing_token, output_manifests=(output,),
+                tenant_id=TENANT,
+                run_id=RUN_ID,
+                unit_id=unit_id,
+                dispatch_id=dispatch.dispatch_id,
+                owner="worker-a",
+                fencing_token=claimed.fencing_token,
+                output_manifests=(output,),
             ),
             event_of(f"unit.completed.{unit_id}"),
         )
     env.plane.finish_run_dispatch(
         FinishRunDispatch(
-            tenant_id=TENANT, run_id=RUN_ID, dispatch_id=dispatch.dispatch_id,
-            outcome=DispatchOutcome.SUCCEEDED, finished_at=env.clock.now(),
+            tenant_id=TENANT,
+            run_id=RUN_ID,
+            dispatch_id=dispatch.dispatch_id,
+            outcome=DispatchOutcome.SUCCEEDED,
+            finished_at=env.clock.now(),
         )
     )
 
@@ -280,8 +335,11 @@ def revoke_command(env: RevEnv, run_id: str = RUN_ID, **changes: Any) -> RevokeR
     assert state is not None
     assert run is not None
     command = RevokeRunCommand(
-        tenant_id=TENANT, run_id=run_id, expected_state=run.state,
-        expected_fencing_token=state.fencing_token, reason_code="revoked",
+        tenant_id=TENANT,
+        run_id=run_id,
+        expected_state=run.state,
+        expected_fencing_token=state.fencing_token,
+        reason_code="revoked",
         requested_at=env.clock.now(),
     )
     return replace(command, **changes)
@@ -292,17 +350,18 @@ def revocation_event(run_id: str = RUN_ID, **changes: Any) -> OutboxEvent:
 
 
 def fence(env: RevEnv, run_id: str = RUN_ID) -> RunBillingState:
-    return env.store.request_run_revocation(
-        revoke_command(env, run_id), revocation_event(run_id)
-    )
+    return env.store.request_run_revocation(revoke_command(env, run_id), revocation_event(run_id))
 
 
 def cancel_command(
     env: RevEnv, fenced: RunBillingState, limit: int = 98, cursor: str | None = None
 ) -> CancelRunUnitsCommand:
     return CancelRunUnitsCommand(
-        tenant_id=fenced.tenant_id, run_id=fenced.run_id,
-        expected_run_fencing_token=fenced.fencing_token, limit=limit, cursor=cursor,
+        tenant_id=fenced.tenant_id,
+        run_id=fenced.run_id,
+        expected_run_fencing_token=fenced.fencing_token,
+        limit=limit,
+        cursor=cursor,
         canceled_at=env.clock.now(),
     )
 
@@ -319,9 +378,7 @@ def cancel_until_done(
 
 
 def transaction_entities(request: list[dict[str, Any]]) -> set[str]:
-    return {
-        action["Put"]["Item"]["entity"]["S"] for action in request if "Put" in action
-    }
+    return {action["Put"]["Item"]["entity"]["S"] for action in request if "Put" in action}
 
 
 def before_transaction(env: RevEnv, entity: str, action: Callable[[], None]) -> None:
@@ -338,9 +395,7 @@ def reject_transaction() -> None:
 
 
 def get_raw(env: RevEnv, key: tuple[str, str]) -> dict[str, Any] | None:
-    response = env.client.get_item(
-        TableName=env.table, Key=item_key(*key), ConsistentRead=True
-    )
+    response = env.client.get_item(TableName=env.table, Key=item_key(*key), ConsistentRead=True)
     return response.get("Item")
 
 
@@ -371,7 +426,7 @@ def stored_reservation(env: RevEnv, run_id: str = RUN_ID) -> QuotaReservation:
     key = reservation_key(ACCOUNT, lookup_period(env, run_id), f"res-{run_id}")
     item = get_raw(env, key)
     assert item is not None
-    return decode_reservation(item)[0]
+    return reservation_of(item)
 
 
 def usage_counters(env: RevEnv, run_id: str = RUN_ID) -> dict[str, int]:
@@ -386,12 +441,15 @@ def units_by_id(env: RevEnv) -> dict[str, RunUnit]:
 
 def three_wave_revocation(env: RevEnv) -> None:
     create_run(env)
-    put_units(env, (
-        make_unit("unit-norm", RunStage.NORMALIZE),
-        make_unit("unit-recon", RunStage.RECONCILE, depends_on_unit_ids=("unit-norm",)),
-        make_unit("unit-mat1", RunStage.MATERIALIZE, depends_on_unit_ids=("unit-recon",)),
-        make_unit("unit-mat2", RunStage.MATERIALIZE, depends_on_unit_ids=("unit-recon",)),
-    ))
+    put_units(
+        env,
+        (
+            make_unit("unit-norm", RunStage.NORMALIZE),
+            make_unit("unit-recon", RunStage.RECONCILE, depends_on_unit_ids=("unit-norm",)),
+            make_unit("unit-mat1", RunStage.MATERIALIZE, depends_on_unit_ids=("unit-recon",)),
+            make_unit("unit-mat2", RunStage.MATERIALIZE, depends_on_unit_ids=("unit-recon",)),
+        ),
+    )
     first = start_wave(env, ("unit-norm",), None)
     finish_wave(env, first)
     second = start_wave(env, ("unit-recon",), first)
@@ -405,7 +463,9 @@ def three_wave_revocation(env: RevEnv) -> None:
     active = env.store.get_active_run_dispatch(TENANT, RUN_ID)
     assert active is not None
     assert (active.dispatch_id, active.execution_ref, active.generation) == (
-        third.dispatch_id, "exec-3", 3
+        third.dispatch_id,
+        "exec-3",
+        3,
     )
     results = cancel_until_done(env, fenced)
 
@@ -424,14 +484,16 @@ def three_wave_revocation(env: RevEnv) -> None:
     assert dispatch is not None
     assert dispatch.dispatch_id == third.dispatch_id
     assert (dispatch.state, dispatch.terminal_outcome) == (
-        DispatchState.TERMINAL, DispatchOutcome.CANCELED
+        DispatchState.TERMINAL,
+        DispatchOutcome.CANCELED,
     )
     state = env.store.get_run_billing_state(TENANT, RUN_ID)
     assert state is not None
     assert (state.cancel_requested, state.fencing_token) == (True, 1)
     assert (state.execution_dispatch_id, state.execution_ref) == (third.dispatch_id, "exec-3")
     assert (state.execution_status, state.execution_terminal_outcome) == (
-        DispatchState.TERMINAL, DispatchOutcome.CANCELED
+        DispatchState.TERMINAL,
+        DispatchOutcome.CANCELED,
     )
     assert stored_reservation(env).status is ReservationStatus.RELEASED
     assert usage_counters(env)["consumed_runs"] == 1

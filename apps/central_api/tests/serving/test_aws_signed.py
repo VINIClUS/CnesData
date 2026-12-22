@@ -19,6 +19,7 @@ from central_api.serving.aws_signed import (
 )
 from cnes_domain.ports.object_store import ObjectStat, ObjectStorePort
 from cnes_domain.ports.serving import ServingAccessPort, ServingGrant, ServingRequest
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 8, 23, 12, 0, tzinfo=UTC)
 SERVING_KEY = "serving/tenant-a/run-01/overview.json"
@@ -27,11 +28,14 @@ SIGNED_URL = "https://data-bucket.s3.amazonaws.com/serving?X-Amz-Signature=abc"
 
 def _grant() -> ServingGrant:
     return ServingGrant(
-        tenant_id="tenant-a", run_id="run-01", version_id="run-01", object_keys=(SERVING_KEY,)
+        tenant_id=TenantId("tenant-a"),
+        run_id="run-01",
+        version_id="run-01",
+        object_keys=(SERVING_KEY,),
     )
 
 
-def _buggy_grant(keys: tuple[str, ...], tenant_id: str = "tenant-a") -> ServingGrant:
+def _buggy_grant(keys: tuple[str, ...], tenant_id: TenantId = TenantId("tenant-a")) -> ServingGrant:
     return ServingGrant.model_construct(
         tenant_id=tenant_id, run_id="run-01", version_id="run-01", object_keys=keys
     )
@@ -67,7 +71,7 @@ def _access(
 
 
 def _request(relative_name: str = "overview.json") -> SignedServingRequest:
-    access = ServingRequest(user_id="user-a", tenant_id="tenant-a", dataset_name="cnes")
+    access = ServingRequest(user_id="user-a", tenant_id=TenantId("tenant-a"), dataset_name="cnes")
     return SignedServingRequest(access=access, relative_name=relative_name)
 
 
@@ -83,7 +87,7 @@ def test_assina_somente_objeto_serving_do_pointer_ativo() -> None:
     grant = _access(policy, store, signer).grant(_request(), NOW)
 
     policy.authorize.assert_called_once_with(
-        ServingRequest(user_id="user-a", tenant_id="tenant-a", dataset_name="cnes")
+        ServingRequest(user_id="user-a", tenant_id=TenantId("tenant-a"), dataset_name="cnes")
     )
     store.stat.assert_called_once_with(SERVING_KEY)
     signer.generate_presigned_url.assert_called_once_with(
@@ -117,13 +121,20 @@ def test_grant_nao_vaza_chave_no_repr() -> None:
     [
         ("../../raw/data.parquet", None, None, "serving_key_forbidden"),
         ("overview.json", None, None, "serving_object_missing"),
-        ("overview.json", ObjectStat(SERVING_KEY, 10, "a" * 64), NoCredentialsError(),
-         "serving_signing_failed"),
+        (
+            "overview.json",
+            ObjectStat(SERVING_KEY, 10, "a" * 64),
+            NoCredentialsError(),
+            "serving_signing_failed",
+        ),
     ],
     ids=["chave-proibida", "objeto-ausente", "assinatura"],
 )
 def test_erro_de_assinatura_carrega_so_o_codigo(
-    relative_name: str, stat: ObjectStat | None, failure: Exception | None, code: str,
+    relative_name: str,
+    stat: ObjectStat | None,
+    failure: Exception | None,
+    code: str,
 ) -> None:
     signer = _signer()
     signer.generate_presigned_url.side_effect = failure
@@ -176,7 +187,7 @@ def test_rejeita_nome_relativo_hostil(relative_name: str) -> None:
 
 
 def test_rejeita_grant_de_outro_tenant() -> None:
-    other = _buggy_grant(("serving/tenant-b/run-01/overview.json",), tenant_id="tenant-b")
+    other = _buggy_grant(("serving/tenant-b/run-01/overview.json",), tenant_id=TenantId("tenant-b"))
     store, signer = _store(), _signer()
 
     with pytest.raises(ServingKeyForbidden, match="serving_key_forbidden"):
@@ -209,7 +220,8 @@ def test_erro_da_policy_propaga_sem_stat_nem_assinatura(code: str) -> None:
     ids=["transporte", "cliente", "sistema"],
 )
 def test_falha_de_transporte_na_policy_gera_indisponivel_sem_causa_nem_chave(
-    failure: Exception, caplog: pytest.LogCaptureFixture,
+    failure: Exception,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     policy, store, signer = _policy(), _store(), _signer()
     policy.authorize.side_effect = failure

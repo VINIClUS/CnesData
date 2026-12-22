@@ -48,9 +48,7 @@ def test_cleanup_com_listagem_completa_sem_o_par_retorna_none(lab: ReadLab, kind
 
 
 @pytest.mark.parametrize("kind", ["s3.version", "s3.marker"])
-def test_fora_da_cleanup_a_listagem_completa_continua_inconclusiva(
-    lab: ReadLab, kind: str
-) -> None:
+def test_fora_da_cleanup_a_listagem_completa_continua_inconclusiva(lab: ReadLab, kind: str) -> None:
     owner(lab)
     ok(lab, listing())
     with pytest.raises(ServiceFailure) as error:

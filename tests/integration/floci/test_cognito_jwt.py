@@ -1,4 +1,5 @@
 """Cognito no Floci: tokens SDK e PKCE S256 validados por JWKS e pelo OidcVerifier real."""
+
 from __future__ import annotations
 
 import base64
@@ -181,7 +182,9 @@ def test_token_adulterado_e_rejeitado_pelo_jwks(env: _Env, sdk: dict[str, Any]) 
 
 
 def test_token_nao_valida_no_jwks_de_outro_pool(
-    env: _Env, sdk: dict[str, Any], cleanup: ExitStack,
+    env: _Env,
+    sdk: dict[str, Any],
+    cleanup: ExitStack,
 ) -> None:
     other = provision(env.cognito, unique_name())
     cleanup.callback(delete_scenario, env.cognito, other)
@@ -237,7 +240,8 @@ def test_codigo_de_autorizacao_nao_pode_ser_reutilizado(env: _Env) -> None:
 
 
 @pytest.mark.parametrize(
-    "redirect_uri", [f"{CALLBACK}/extra", "http://localhost/callbac", "http://127.0.0.1/callback"],
+    "redirect_uri",
+    [f"{CALLBACK}/extra", "http://localhost/callbac", "http://127.0.0.1/callback"],
 )
 def test_callback_fora_da_lista_exata_e_rejeitado(env: _Env, redirect_uri: str) -> None:
     response = _authorize(env, redirect_uri=redirect_uri)
@@ -276,7 +280,9 @@ def test_resource_rfc8707_e_ignorado_e_access_token_segue_sem_aud(env: _Env) -> 
 
 
 def test_dominio_de_prefixo_e_armazenado_mas_nao_roteado(
-    env: _Env, resource_name: str, cleanup: ExitStack,
+    env: _Env,
+    resource_name: str,
+    cleanup: ExitStack,
 ) -> None:
     pool_id = env.scenario.pool_id
     env.cognito.create_user_pool_domain(Domain=resource_name, UserPoolId=pool_id)
@@ -321,7 +327,8 @@ def test_oidc_verifier_rejeita_iss_diferente_do_configurado(env: _Env, sdk: dict
 
 
 def test_oidc_verifier_recusa_jwks_http_publicado_pelo_floci(
-    env: _Env, sdk: dict[str, Any],
+    env: _Env,
+    sdk: dict[str, Any],
 ) -> None:
     with http_client() as client, pytest.raises(TokenInvalid, match=r"^jwks_uri_not_https$"):
         OidcVerifier(env.issuer, env.scenario.client_id, client).verify(sdk["IdToken"])

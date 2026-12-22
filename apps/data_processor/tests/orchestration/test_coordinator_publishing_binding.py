@@ -1,7 +1,8 @@
 """Regressão da publicação em andamento antes do bind e controles sintéticos de guarda."""
+
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from threading import Event, Thread
 from typing import TYPE_CHECKING
 
@@ -17,6 +18,12 @@ from apps.data_processor.tests.orchestration.test_coordinator import (
     _seed,
     _stored_dispatch,
 )
+from apps.data_processor.tests.orchestration.test_coordinator_environment_gate import (
+    _ENVIRONMENT,
+    _LEASE_SECONDS,
+    _permit,
+    gate,
+)
 from apps.data_processor.tests.orchestration.test_coordinator_late_binding import (
     _OPTIONAL,
     _Race,
@@ -29,6 +36,8 @@ from apps.data_processor.tests.orchestration.test_coordinator_late_binding impor
 from cnes_domain.control_plane.commands import FinishRunDispatch, ReserveRunDispatch
 from cnes_domain.control_plane.enums import DispatchOutcome, RunState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
+from cnes_domain.ports.processing import ExecutionStatus
 from data_processor.orchestration.coordinator import PipelineCoordinator
 from data_processor.orchestration.unit_worker import (
     UnitWorker,
@@ -40,10 +49,11 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from cnes_domain.ports.processing import StartRunExecution
+    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
     from data_processor.orchestration.coordinator import CoordinatorResult
     from data_processor.orchestration.publisher import PublishRequest, PublishResult
 
-__all__ = ["adapter", "clock", "executor", "race", "store"]
+__all__ = ["adapter", "clock", "executor", "gate", "race", "store"]
 _TIMEOUT = 5
 
 
@@ -61,7 +71,10 @@ class _PublishingBoundary:
     def __post_init__(self) -> None:
         current = self.race
         dependencies = _dependencies(
-            current.adapter, current.executor, current.store, current.clock,
+            current.adapter,
+            current.executor,
+            current.store,
+            current.clock,
         )
         self.delegate = dependencies.publisher.publish
         dependencies.publisher.publish = self.publish
@@ -82,12 +95,21 @@ class _PublishingBoundary:
 
     def execute(self, request: StartRunExecution) -> None:
         current = self.race
-        worker = UnitWorker(UnitWorkerDependencies(
-            control_plane=current.adapter, store=current.store,
-            processor=_processor, clock=current.clock.now,
-        ), UnitWorkerPolicy(after_persist=lambda unit: self.coordinator.resume(
-            unit.tenant_id, unit.run_id, settle=False,
-        )))
+        worker = UnitWorker(
+            UnitWorkerDependencies(
+                control_plane=current.adapter,
+                store=current.store,
+                processor=_processor,
+                clock=current.clock.now,
+            ),
+            UnitWorkerPolicy(
+                after_persist=lambda unit: self.coordinator.resume(
+                    unit.tenant_id,
+                    unit.run_id,
+                    settle=False,
+                )
+            ),
+        )
         try:
             for unit_id in request.unit_ids:
                 worker.execute(current.claim(request, unit_id))
@@ -103,7 +125,8 @@ class _PublishingBoundary:
 
 
 def _resume(
-    boundary: _PublishingBoundary, recover: bool,
+    boundary: _PublishingBoundary,
+    recover: bool,
 ) -> tuple[CoordinatorResult | None, Exception | None]:
     try:
         if recover:
@@ -132,19 +155,20 @@ def _assert_publication_blocked(boundary: _PublishingBoundary) -> None:
     assert current.adapter.get_dataset_pointer(_TENANT, "cnes") is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="coordinator_dispatch_start._bind_dispatch suppresses only PARENT_NOT_PROCESSING; "
-    "DynamoDB bind raises RUN_NOT_PROCESSING",
+@pytest.mark.parametrize(
+    ("missing", "terminal", "recover"),
+    [
+        pytest.param((), RunState.PUBLISHED, False, id="resume-completo"),
+        pytest.param((_OPTIONAL,), RunState.PUBLISHED_DEGRADED, False, id="resume-degradado"),
+        pytest.param((), RunState.PUBLISHED, True, id="recover-completo"),
+        pytest.param((_OPTIONAL,), RunState.PUBLISHED_DEGRADED, True, id="recover-degradado"),
+    ],
 )
-@pytest.mark.parametrize(("missing", "terminal", "recover"), [
-    pytest.param((), RunState.PUBLISHED, False, id="resume-completo"),
-    pytest.param((_OPTIONAL,), RunState.PUBLISHED_DEGRADED, False, id="resume-degradado"),
-    pytest.param((), RunState.PUBLISHED, True, id="recover-completo"),
-    pytest.param((_OPTIONAL,), RunState.PUBLISHED_DEGRADED, True, id="recover-degradado"),
-])
 def test_publicacao_em_andamento_antes_do_bind_preserva_execucao(
-    race: _Race, missing: tuple[str, ...], terminal: RunState, recover: bool,
+    race: _Race,
+    missing: tuple[str, ...],
+    terminal: RunState,
+    recover: bool,
 ) -> None:
     race.prepare_last_wave(missing)
     boundary = _PublishingBoundary(race)
@@ -175,6 +199,37 @@ def test_publicacao_em_andamento_antes_do_bind_preserva_execucao(
     assert race.executor.canceled == []
     assert before_release.terminal_outcome is not DispatchOutcome.CANCELED
     assert _stored_dispatch(race.adapter).terminal_outcome is not DispatchOutcome.CANCELED
+
+
+def test_publicacao_em_andamento_com_gate_de_ambiente_vincula_e_libera_o_permit(
+    race: _Race,
+    gate: DynamoDBControlPlane,
+) -> None:
+    race.prepare_last_wave()
+    boundary = _PublishingBoundary(race)
+    admission = EnvironmentAdmission(
+        AdmissionDependencies(gate, race.executor, race.adapter), _ENVIRONMENT, _LEASE_SECONDS
+    )
+    coordinator = PipelineCoordinator(
+        _dependencies(race.adapter, race.executor, race.store, race.clock),
+        replace(_execution(), admission=admission),
+    )
+    race.inside_start(boundary.start_worker)
+
+    try:
+        result = coordinator.resume(_TENANT, _RUN_ID)
+        _assert_publication_blocked(boundary)
+    finally:
+        boundary.close()
+
+    reference = f"exec-{race.executor.started[-1].dispatch_id}"
+    assert result.execution_ref == reference
+    assert _stored_dispatch(race.adapter).execution_ref == reference
+    assert race.executor.canceled == []
+    race.executor.set_status(reference, ExecutionStatus.SUCCEEDED)
+    admission.reconcile(race.clock.now())
+    assert _permit(gate) is None
+    assert race.run().state is RunState.PUBLISHED
 
 
 def _seed_publishing_guard(current: _Race) -> None:
@@ -215,7 +270,8 @@ def test_publishing_com_onda_parcial_nao_suprime_run_not_processing(race: _Race)
 
 @pytest.mark.parametrize("claim", [False, True], ids=["pendente", "leased"])
 def test_publishing_com_unidade_nao_terminal_nao_suprime_run_not_processing(
-    race: _Race, claim: bool,
+    race: _Race,
+    claim: bool,
 ) -> None:
     """Controle de guarda: PUBLISHING incompatível é semeado pela API pública."""
     race.prepare_last_wave()
@@ -247,14 +303,25 @@ def test_publishing_concluido_por_outro_dispatch_nao_suprime_conflito(race: _Rac
     replacements: list[str] = []
 
     def replaced(request: StartRunExecution) -> None:
-        race.adapter.finish_run_dispatch(FinishRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, dispatch_id=request.dispatch_id,
-            outcome=DispatchOutcome.FAILED, finished_at=race.clock.now(),
-        ))
-        replacement = race.adapter.reserve_run_dispatch(ReserveRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, wave_id=request.wave_id,
-            unit_ids=request.unit_ids, now=race.clock.now(), lease_seconds=300,
-        ))
+        race.adapter.finish_run_dispatch(
+            FinishRunDispatch(
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                dispatch_id=request.dispatch_id,
+                outcome=DispatchOutcome.FAILED,
+                finished_at=race.clock.now(),
+            )
+        )
+        replacement = race.adapter.reserve_run_dispatch(
+            ReserveRunDispatch(
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                wave_id=request.wave_id,
+                unit_ids=request.unit_ids,
+                now=race.clock.now(),
+                lease_seconds=300,
+            )
+        )
         replacements.append(replacement.dispatch_id)
         newer = request.model_copy(update={"dispatch_id": replacement.dispatch_id})
         for unit_id in newer.unit_ids:
@@ -269,7 +336,7 @@ def test_publishing_concluido_por_outro_dispatch_nao_suprime_conflito(race: _Rac
     assert rejected.value.code is ControlPlaneErrorCode.DISPATCH_ID_CONFLICT
     cause = rejected.value.__context__
     assert isinstance(cause, Conflict)
-    assert cause.code is ControlPlaneErrorCode.RUN_NOT_PROCESSING
+    assert cause.code is ControlPlaneErrorCode.DISPATCH_FENCE_REJECTED
     request = race.executor.started[-1]
     assert replacements != [request.dispatch_id]
     units = race.adapter.list_run_units(_TENANT, _RUN_ID)

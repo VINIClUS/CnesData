@@ -99,8 +99,13 @@ def _stale_commit(dispatch: RunDispatch, unit: RunUnit) -> CommitRunUnit:
         manifest_key=f"raw/{TENANT}/CNES/2026-08/out-unit-a/manifest.json",
     )
     return CommitRunUnit(
-        tenant_id=TENANT, run_id=RUN_ID, unit_id=unit.unit_id, dispatch_id=dispatch.dispatch_id,
-        owner="worker-a", fencing_token=unit.fencing_token, output_manifests=(output,),
+        tenant_id=TENANT,
+        run_id=RUN_ID,
+        unit_id=unit.unit_id,
+        dispatch_id=dispatch.dispatch_id,
+        owner="worker-a",
+        fencing_token=unit.fencing_token,
+        output_manifests=(output,),
     )
 
 

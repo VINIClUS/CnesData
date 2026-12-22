@@ -1,4 +1,5 @@
 """TDD da ordem de billing no PipelineCoordinator: reserva, policy, start, bind e started."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -46,7 +47,10 @@ class _Recorder:
         if self.policy_error is not None:
             raise self.policy_error
         permit = ExecutionPermit(
-            tenant_id=run.tenant_id, run_id=run.run_id, policy_version=3, fencing_token=5,
+            tenant_id=run.tenant_id,
+            run_id=run.run_id,
+            policy_version=3,
+            fencing_token=5,
             max_concurrency=self.clamp or requested_limit,
         )
         self.permits.append(permit)
@@ -66,7 +70,9 @@ def recorder() -> _Recorder:
 
 def _instrument(adapter, executor, recorder) -> None:
     reserve, bind, finish = (
-        adapter.reserve_run_dispatch, adapter.bind_run_dispatch, adapter.finish_run_dispatch,
+        adapter.reserve_run_dispatch,
+        adapter.bind_run_dispatch,
+        adapter.finish_run_dispatch,
     )
     start, cancel = executor.start, executor.cancel
 
@@ -74,6 +80,7 @@ def _instrument(adapter, executor, recorder) -> None:
         def _call(arg):
             recorder.events.append(name)
             return original(arg)
+
         return _call
 
     adapter.reserve_run_dispatch = _wrap("reserve", reserve)
@@ -83,14 +90,14 @@ def _instrument(adapter, executor, recorder) -> None:
     executor.cancel = _wrap("cancel", cancel)
 
 
-def _coordinator(adapter, executor, store, clock, recorder, limit: int = 2):
+def _coordinator(adapter, executor, store, clock, recorder, limit: int = 2):  # noqa: PLR0913
     _seed(adapter, manifests=_full_manifests())
     _instrument(adapter, executor, recorder)
     execution = _execution(policy=recorder.policy, started=recorder.started, limit=limit)
     return PipelineCoordinator(_dependencies(adapter, executor, store, clock), execution)
 
 
-def test_dispatch_e_reservado_antes_da_policy_e_started_vem_apos_start_e_bind(
+def test_dispatch_e_reservado_antes_da_policy_e_started_vem_apos_start_e_bind(  # noqa: PLR0913
     adapter, executor, store, clock, recorder
 ):
     coordinator = _coordinator(adapter, executor, store, clock, recorder)
@@ -101,7 +108,7 @@ def test_dispatch_e_reservado_antes_da_policy_e_started_vem_apos_start_e_bind(
 
 
 @pytest.mark.parametrize(("limit", "expected"), [(5, _READY_UNITS), (1, 1)])
-def test_policy_recebe_minimo_entre_unidades_prontas_e_limite_do_deployment(
+def test_policy_recebe_minimo_entre_unidades_prontas_e_limite_do_deployment(  # noqa: PLR0913
     adapter, executor, store, clock, recorder, limit, expected
 ):
     coordinator = _coordinator(adapter, executor, store, clock, recorder, limit=limit)
@@ -112,7 +119,7 @@ def test_policy_recebe_minimo_entre_unidades_prontas_e_limite_do_deployment(
     assert executor.started[0].max_concurrency == expected
 
 
-def test_started_recebe_a_mesma_instancia_de_permit_devolvida_pela_policy(
+def test_started_recebe_a_mesma_instancia_de_permit_devolvida_pela_policy(  # noqa: PLR0913
     adapter, executor, store, clock, recorder
 ):
     coordinator = _coordinator(adapter, executor, store, clock, recorder)
@@ -123,7 +130,13 @@ def test_started_recebe_a_mesma_instancia_de_permit_devolvida_pela_policy(
     assert recorder.seen[0] is recorder.permits[0]
 
 
-def test_policy_que_reduz_concorrencia_limita_o_start(adapter, executor, store, clock, recorder):
+def test_policy_que_reduz_concorrencia_limita_o_start(  # noqa: PLR0913
+    adapter,
+    executor,
+    store,
+    clock,
+    recorder,
+):
     recorder.clamp = 1
     coordinator = _coordinator(adapter, executor, store, clock, recorder, limit=4)
 
@@ -133,8 +146,12 @@ def test_policy_que_reduz_concorrencia_limita_o_start(adapter, executor, store, 
     assert executor.started[0].max_concurrency == 1
 
 
-def test_policy_negada_nao_inicia_execucao_nem_vincula(
-    adapter, executor, store, clock, recorder
+def test_policy_negada_nao_inicia_execucao_nem_vincula(  # noqa: PLR0913
+    adapter,
+    executor,
+    store,
+    clock,
+    recorder,
 ):
     recorder.policy_error = EntitlementDenied("reason=quota_exhausted")
     coordinator = _coordinator(adapter, executor, store, clock, recorder)
@@ -147,7 +164,7 @@ def test_policy_negada_nao_inicia_execucao_nem_vincula(
     assert _stored_dispatch(adapter).state is DispatchState.RESERVED
 
 
-def test_started_falho_cancela_execucao_finaliza_dispatch_e_propaga(
+def test_started_falho_cancela_execucao_finaliza_dispatch_e_propaga(  # noqa: PLR0913
     adapter, executor, store, clock, recorder
 ):
     recorder.started_error = RuntimeError("callback=down")
@@ -162,7 +179,7 @@ def test_started_falho_cancela_execucao_finaliza_dispatch_e_propaga(
     assert [request.execution_ref for request in executor.canceled] == [failed.execution_ref]
 
 
-def test_dispatch_reservado_pendente_e_reaproveitado_na_retomada(
+def test_dispatch_reservado_pendente_e_reaproveitado_na_retomada(  # noqa: PLR0913
     adapter, executor, store, clock, recorder
 ):
     recorder.policy_error = EntitlementDenied("reason=quota_exhausted")
@@ -182,7 +199,7 @@ def test_dispatch_reservado_pendente_e_reaproveitado_na_retomada(
     assert len(recorder.limits) == 2
 
 
-def test_tres_ondas_sequenciais_geram_bindings_distintos_sem_sobreposicao(
+def test_tres_ondas_sequenciais_geram_bindings_distintos_sem_sobreposicao(  # noqa: PLR0913
     adapter, executor, store, clock, recorder
 ):
     coordinator = _coordinator(adapter, executor, store, clock, recorder)
@@ -191,16 +208,20 @@ def test_tres_ondas_sequenciais_geram_bindings_distintos_sem_sobreposicao(
     for _ in range(3):
         coordinator.resume(_TENANT, _RUN_ID)
         active = adapter.get_active_run_dispatch(_TENANT, _RUN_ID)
-        bindings.append((
-            active.wave_id, active.dispatch_id, active.generation, active.execution_ref
-        ))
+        bindings.append(
+            (active.wave_id, active.dispatch_id, active.generation, active.execution_ref)
+        )
         _complete_dispatch(adapter, executor, store, clock)
 
     wave_ids, dispatch_ids, _, execution_refs = zip(*bindings, strict=True)
     assert len(set(bindings)) == 3
     assert len(set(wave_ids)) == len(set(dispatch_ids)) == len(set(execution_refs)) == 3
     assert recorder.events == [
-        *_WAVE_ORDER, "finish", *_WAVE_ORDER, "finish", *_WAVE_ORDER,
+        *_WAVE_ORDER,
+        "finish",
+        *_WAVE_ORDER,
+        "finish",
+        *_WAVE_ORDER,
     ]
     assert len(executor.started) == 3
     assert len(recorder.limits) == 3

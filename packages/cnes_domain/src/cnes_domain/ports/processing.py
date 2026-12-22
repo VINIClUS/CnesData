@@ -12,6 +12,8 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
 from cnes_domain.ports.execution_status import ExecutionStatus
+from cnes_domain.types import TenantId  # noqa: TC001
+from cnes_domain.validators import require_key_component
 
 if TYPE_CHECKING:
     from cnes_domain.control_plane.entities import Run, RunDispatch
@@ -74,10 +76,11 @@ def _require_unit_ids(values: tuple[str, ...]) -> tuple[str, ...]:
 
 class _ExecutionModel(BaseModel):
     model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
+    _tenant = field_validator("tenant_id", check_fields=False)(require_key_component)
 
 
 class StartRunExecution(_ExecutionModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     wave_id: str
     dispatch_id: str
@@ -92,7 +95,7 @@ class StartRunExecution(_ExecutionModel):
 
 
 class RunUnitMessage(_ExecutionModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     wave_id: str
     dispatch_id: str
@@ -101,9 +104,7 @@ class RunUnitMessage(_ExecutionModel):
     now: datetime
     lease_seconds: int
 
-    _identities = field_validator("tenant_id", "run_id", "unit_id", "owner")(
-        _require_non_blank
-    )
+    _identities = field_validator("tenant_id", "run_id", "unit_id", "owner")(_require_non_blank)
     _wave = field_validator("wave_id")(_require_wave_id)
     _dispatch = field_validator("dispatch_id")(_require_dispatch_id)
     _now = field_validator("now")(_require_utc)
@@ -111,7 +112,7 @@ class RunUnitMessage(_ExecutionModel):
 
 
 class CancelRunExecution(_ExecutionModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     execution_ref: str | None
 
@@ -127,7 +128,7 @@ class ProcessorExecutorPort(Protocol):
 
 
 class ExecutionPermit(_ExecutionModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     max_concurrency: int
     policy_version: int

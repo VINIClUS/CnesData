@@ -1,4 +1,5 @@
 """DynamoDB no Floci com o schema canônico: condições, transações, TTL, GSI e proteção."""
+
 from __future__ import annotations
 
 import time
@@ -97,7 +98,9 @@ def test_put_condicional_rejeita_item_existente_e_devolve_item_atual(table: _Tab
     replacement = {**item, "version": {"N": "9"}}
 
     response = _rejected(
-        table.put, replacement, ConditionExpression=_ABSENT,
+        table.put,
+        replacement,
+        ConditionExpression=_ABSENT,
         ReturnValuesOnConditionCheckFailure="ALL_OLD",
     )
 
@@ -121,7 +124,9 @@ def test_cas_por_versao_aplica_uma_vez_e_rejeita_versao_obsoleta(table: _Table) 
     table.client.update_item(**_bump(table, 1))
 
     response = _rejected(
-        table.client.update_item, **_bump(table, 1), ReturnValuesOnConditionCheckFailure="ALL_OLD",
+        table.client.update_item,
+        **_bump(table, 1),
+        ReturnValuesOnConditionCheckFailure="ALL_OLD",
     )
 
     assert response["Error"]["Code"] == "ConditionalCheckFailedException"
@@ -225,8 +230,11 @@ def test_floci_ainda_avalia_condicoes_contra_item_expirado(table: _Table) -> Non
 
     response = _rejected(table.put, _key("TTL", "expirado"), ConditionExpression=_ABSENT)
     table.client.update_item(
-        TableName=table.name, Key=_key("TTL", "expirado"), UpdateExpression="SET marca = :m",
-        ConditionExpression="attribute_exists(pk)", ExpressionAttributeValues={":m": {"S": "x"}},
+        TableName=table.name,
+        Key=_key("TTL", "expirado"),
+        UpdateExpression="SET marca = :m",
+        ConditionExpression="attribute_exists(pk)",
+        ExpressionAttributeValues={":m": {"S": "x"}},
     )
 
     assert response["Error"]["Code"] == "ConditionalCheckFailedException"
@@ -239,7 +247,8 @@ def test_gsi_esparso_indexa_somente_itens_com_a_chave_do_indice(table: _Table) -
     table.put(_key("TENANT#_GLOBAL", "OUTBOX#b"))
     indexed = table.query("OUTBOX#PENDING", index="gsi6")
     table.client.update_item(
-        TableName=table.name, Key=_key("TENANT#_GLOBAL", "OUTBOX#a"),
+        TableName=table.name,
+        Key=_key("TENANT#_GLOBAL", "OUTBOX#a"),
         UpdateExpression="REMOVE gsi6pk, gsi6sk",
     )
 
@@ -255,8 +264,12 @@ def test_floci_reflete_escrita_no_gsi_imediatamente(table: _Table) -> None:
 
 def test_gsi_rejeita_leitura_fortemente_consistente(table: _Table) -> None:
     response = _rejected(
-        table.client.query, TableName=table.name, IndexName="gsi6", ConsistentRead=True,
-        KeyConditionExpression="gsi6pk = :p", ExpressionAttributeValues={":p": {"S": "X"}},
+        table.client.query,
+        TableName=table.name,
+        IndexName="gsi6",
+        ConsistentRead=True,
+        KeyConditionExpression="gsi6pk = :p",
+        ExpressionAttributeValues={":p": {"S": "X"}},
     )
 
     assert response["Error"]["Code"] == "ValidationException"
@@ -280,7 +293,9 @@ def test_pitr_habilita_e_descreve_a_janela_de_recuperacao(table: _Table) -> None
 
 
 def test_deletion_protection_bloqueia_delete_ate_ser_desligada(
-    dynamodb: Any, resource_name: str, cleanup: ExitStack,
+    dynamodb: Any,
+    resource_name: str,
+    cleanup: ExitStack,
 ) -> None:
     create_canonical_table(dynamodb, resource_name, {"DeletionProtectionEnabled": True})
     cleanup.callback(delete_table, dynamodb, resource_name)
@@ -293,7 +308,9 @@ def test_deletion_protection_bloqueia_delete_ate_ser_desligada(
 
 
 def test_floci_aceita_e_descreve_on_demand_throughput_sem_simular_limite(
-    dynamodb: Any, resource_name: str, cleanup: ExitStack,
+    dynamodb: Any,
+    resource_name: str,
+    cleanup: ExitStack,
 ) -> None:
     ceiling = {"MaxReadRequestUnits": 5, "MaxWriteRequestUnits": 5}
     create_canonical_table(dynamodb, resource_name, {"OnDemandThroughput": ceiling})

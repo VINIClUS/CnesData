@@ -18,13 +18,14 @@ from central_api.services.raw_ingestion import RawIngestionService
 from cnes_contracts import SnapshotMode, SourceType
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.queries import RawIdentity, RawManifestChainQuery
+from cnes_domain.types import TenantId
 from cnes_infra.ingestion import DatasusCnesRawAdapter, DatasusCnesRequest
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane, open_s3_store
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-TENANT = "354130"
+TENANT = TenantId("354130")
 COMPETENCIA = "2026-01"
 SNAPSHOT = "snapshot-1"
 PF_COLUMNS = (
@@ -115,13 +116,11 @@ def aws_app() -> Iterator[Any]:
 def national_service(app: Any, transport: FakeTransport) -> NationalIngestionService:
     control_plane = SpyControlPlane(app.control_plane)
     adapter = DatasusCnesRawAdapter(transport, app.object_store, now)
-    return NationalIngestionService(
-        cast("Any", control_plane), adapter, app.raw_ingestion, now
-    )
+    return NationalIngestionService(cast("Any", control_plane), adapter, app.raw_ingestion, now)
 
 
-def refresh_request(**updates: str) -> NationalRefreshRequest:
-    values = {
+def refresh_request(**updates: Any) -> NationalRefreshRequest:
+    values: dict[str, Any] = {
         "tenant_id": TENANT,
         "competencia": COMPETENCIA,
         "snapshot_id": SNAPSHOT,

@@ -1,4 +1,5 @@
 """OIDs e valor DER das extensões X.509 do agente (PEN IANA 67386)."""
+
 from __future__ import annotations
 
 from cryptography import x509

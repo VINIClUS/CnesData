@@ -14,6 +14,7 @@ from cnes_domain.billing.models import BillingEnforcementMode
 from cnes_domain.control_plane.entities import Agent
 from cnes_domain.control_plane.enums import AgentState
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.keys import capacity_usage_key, pending_capacity_key
 from cnes_infra.billing.settings import BillingSettings
@@ -28,8 +29,8 @@ from packages.cnes_infra.tests.billing.billing_factories import (
 from packages.cnes_infra.tests.billing.dynamodb_catalog_support import get_stored
 from packages.cnes_infra.tests.contracts.clock import MutableClock
 
-LINKED = "tenant-a"
-UNLINKED = "tenant-b"
+LINKED = TenantId("tenant-a")
+UNLINKED = TenantId("tenant-b")
 FINGERPRINT = "a" * 64
 OFF = BillingSettings(BillingMode.STRIPE, BillingEnforcementMode.OFF, 60)
 SHADOW = BillingSettings(BillingMode.STRIPE, BillingEnforcementMode.SHADOW, 60)
@@ -72,14 +73,14 @@ class _Env:
     def plane(self, settings: BillingSettings) -> DynamoDBControlPlane:
         return DynamoDBControlPlane(self.hooked, TABLE_NAME, MutableClock(NOW).now, settings)
 
-    def create_account(self, tenant_id: str = LINKED, account: str = "ba_01") -> None:
+    def create_account(self, tenant_id: TenantId = LINKED, account: str = "ba_01") -> None:
         self.catalog.create_account(make_create_command(account, tenant_id))
 
     def agents(self, account: str = "ba_01") -> int | None:
         item = get_stored(self.client, capacity_usage_key(account))
         return None if item is None else int(item["agent_count"]["N"])
 
-    def pending(self, tenant_id: str = UNLINKED) -> int | None:
+    def pending(self, tenant_id: TenantId = UNLINKED) -> int | None:
         item = get_stored(self.client, pending_capacity_key(tenant_id))
         return None if item is None else int(item["agent_count"]["N"])
 
@@ -97,7 +98,7 @@ def env() -> Iterator[_Env]:
         yield opened
 
 
-def _register(plane: DynamoDBControlPlane, tenant_id: str, agent_id: str) -> Agent:
+def _register(plane: DynamoDBControlPlane, tenant_id: TenantId, agent_id: str) -> Agent:
     return plane.register_edge_agent(tenant_id, agent_id, FINGERPRINT, NOW)
 
 
@@ -172,10 +173,17 @@ def test_enforce_e_disabled_nao_contam_no_registro(env: _Env, settings: BillingS
 def test_agente_sintetico_via_put_agent_nao_conta(env: _Env) -> None:
     plane = env.plane(SHADOW)
 
-    plane.put_agent(Agent(
-        tenant_id=LINKED, agent_id="system-datasus", state=AgentState.ACTIVE, version="1",
-        certificate_fingerprint=FINGERPRINT, last_seen_at=None, created_at=NOW,
-    ))
+    plane.put_agent(
+        Agent(
+            tenant_id=LINKED,
+            agent_id="system-datasus",
+            state=AgentState.ACTIVE,
+            version="1",
+            certificate_fingerprint=FINGERPRINT,
+            last_seen_at=None,
+            created_at=NOW,
+        )
+    )
 
     assert env.agents() == 0
 
@@ -227,10 +235,15 @@ def test_capacidade_parcial_sem_agent_count_nao_e_tratada_como_semeada(
     env: _Env, caplog: pytest.LogCaptureFixture
 ) -> None:
     pk, sk = capacity_usage_key("ba_01")
-    env.client.put_item(TableName=TABLE_NAME, Item={
-        "pk": {"S": pk}, "sk": {"S": sk}, "entity": {"S": "BILLINGUSAGE"},
-        "tenant_count": {"N": "1"},
-    })
+    env.client.put_item(
+        TableName=TABLE_NAME,
+        Item={
+            "pk": {"S": pk},
+            "sk": {"S": sk},
+            "entity": {"S": "BILLINGUSAGE"},
+            "tenant_count": {"N": "1"},
+        },
+    )
     plane = env.plane(SHADOW)
 
     with caplog.at_level(logging.WARNING):

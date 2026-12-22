@@ -14,6 +14,7 @@ from cnes_domain.control_plane.entities import Agent
 from cnes_domain.control_plane.enums import AgentState
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key
 from cnes_infra.control_plane.edge_registration import (
@@ -24,7 +25,7 @@ from cnes_infra.control_plane.edge_registration import (
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import _create_table
 
 NOW = datetime(2026, 9, 26, tzinfo=UTC)
-TENANT = "354130"
+TENANT = TenantId("354130")
 AGENT = "agent-1"
 FINGERPRINT = "a" * 64
 TABLE = "cnesdata-control-plane"
@@ -32,8 +33,11 @@ TABLE = "cnesdata-control-plane"
 
 def _command(reservation: str = "res-1") -> NewEdgeAgent:
     return NewEdgeAgent(
-        tenant_id=TENANT, agent_id=AGENT, fingerprint=FINGERPRINT,
-        now=NOW, reservation_id=reservation,
+        tenant_id=TENANT,
+        agent_id=AGENT,
+        fingerprint=FINGERPRINT,
+        now=NOW,
+        reservation_id=reservation,
     )
 
 
@@ -97,8 +101,13 @@ def test_cria_agente_novo_com_reserva_como_chave_de_idempotencia(backend) -> Non
 
     assert result.created is True
     assert result.agent == Agent(
-        tenant_id=TENANT, agent_id=AGENT, state=AgentState.ACTIVE, version="unknown",
-        certificate_fingerprint=FINGERPRINT, last_seen_at=NOW, created_at=NOW,
+        tenant_id=TENANT,
+        agent_id=AGENT,
+        state=AgentState.ACTIVE,
+        version="unknown",
+        certificate_fingerprint=FINGERPRINT,
+        last_seen_at=NOW,
+        created_at=NOW,
     )
     assert backend.adapter.get_agent(TENANT, AGENT) == result.agent
     assert backend.idempotency_resource("res-1") == AGENT
@@ -108,9 +117,9 @@ def test_registro_de_idempotencia_tem_hash_e_expiracao(backend) -> None:
     backend.adapter.create_edge_agent(_command())
 
     pk, sk = idempotency_key(TENANT, EDGE_AGENT_SCOPE, "res-1")
-    data = backend.raw_client.get_item(
-        TableName=TABLE, Key={"pk": {"S": pk}, "sk": {"S": sk}}
-    )["Item"]["payload"]["S"]
+    data = backend.raw_client.get_item(TableName=TABLE, Key={"pk": {"S": pk}, "sk": {"S": sk}})[
+        "Item"
+    ]["payload"]["S"]
     from cnes_domain.control_plane.entities import IdempotencyRecord
 
     record = IdempotencyRecord.model_validate_json(data)
@@ -170,8 +179,10 @@ def test_corrida_de_duas_reservas_cria_um_unico_agente() -> None:
         assert loser.created is False
         items = cast("Any", client.scan(TableName=TABLE)["Items"])
         assert sum(1 for item in items if item["entity"]["S"] == "AGENT") == 1
-        assert not any(item["entity"]["S"] == "IDEMPOTENCYRECORD"
-                       and item["sk"]["S"].endswith("res-1") for item in items)
+        assert not any(
+            item["entity"]["S"] == "IDEMPOTENCYRECORD" and item["sk"]["S"].endswith("res-1")
+            for item in items
+        )
 
 
 def test_corrida_da_mesma_reserva_devolve_created_true() -> None:
@@ -220,8 +231,13 @@ def test_marcador_de_posse_do_agente_nao_expira_por_ttl() -> None:
         DynamoDBControlPlane(client, TABLE, lambda: NOW).create_edge_agent(_command())
 
         pk, sk = idempotency_key(TENANT, EDGE_AGENT_SCOPE, "res-1")
-        item = cast("Any", client.get_item(
-            TableName=TABLE, Key={"pk": {"S": pk}, "sk": {"S": sk}}, ConsistentRead=True,
-        ))["Item"]
+        item = cast(
+            "Any",
+            client.get_item(
+                TableName=TABLE,
+                Key={"pk": {"S": pk}, "sk": {"S": sk}},
+                ConsistentRead=True,
+            ),
+        )["Item"]
 
     assert "expires_at" not in item

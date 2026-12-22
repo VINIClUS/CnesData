@@ -442,9 +442,7 @@ def _run_runtime_mode(
     _record(tofu_context, f"runtime-{mode}", observations)
 
 
-def _validate_parent_native(
-    processing_native: NativePlans, prod_root: Path, mode: str
-) -> None:
+def _validate_parent_native(processing_native: NativePlans, prod_root: Path, mode: str) -> None:
     witnesses = list(_witnesses(processing_native, prod_root, mode))
     assert len(witnesses) == 2, f"processing_runtime_witnesses={len(witnesses)}"
     for plan, _, container in witnesses:

@@ -29,7 +29,6 @@ from cnes_domain.ports.processing import (
     StartRunExecution,
 )
 from cnes_domain.profiles import BillingMode
-from cnes_infra.billing.dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.billing.wiring import (
     BillingGateResources,
@@ -42,6 +41,7 @@ from data_processor.orchestration.coordinator import CoordinatorDependencies, Pi
 from data_processor.orchestration.publisher import DatasetPublisher
 from data_processor.orchestration.unit_worker import UnitWorker, UnitWorkerDependencies
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME, create_table
+from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
     TENANT,
@@ -130,7 +130,10 @@ def _build_plane(case: Case, clock: MutableClock) -> tuple[Any, Any]:
 
 
 def _build_coordinator(
-    case: Case, plane: Any, clock: MutableClock, client: Any,
+    case: Case,
+    plane: Any,
+    clock: MutableClock,
+    client: Any,
 ) -> tuple[Any, ...]:
     recorder, executor, store = PermitRecorder(), HookedExecutor(), _FakeObjectStore()
     resources = BillingGateResources(clock.now, DEPLOYMENT_LIMIT, client, TABLE_NAME)
@@ -154,8 +157,13 @@ def open_stack(case: Case, tmp_path: Path) -> Iterator[Stack]:
 
 def _event(event_type: str) -> OutboxEvent:
     return OutboxEvent(
-        tenant_id=TENANT, event_id=f"{event_type}:{RUN_ID}", event_type=event_type,
-        aggregate_id=RUN_ID, payload={}, created_at=NOW, delivered_at=None,
+        tenant_id=TENANT,
+        event_id=f"{event_type}:{RUN_ID}",
+        event_type=event_type,
+        aggregate_id=RUN_ID,
+        payload={},
+        created_at=NOW,
+        delivered_at=None,
     )
 
 
@@ -170,36 +178,59 @@ def _authorize_run(stack: Stack) -> None:
 
 
 def _plan(run: Run) -> RunPlan:
-    return plan_run(PlanRequest(
-        run=run, manifests=_full_manifests(), deployment_limit=DEPLOYMENT_LIMIT,
-    ))
+    return plan_run(
+        PlanRequest(
+            run=run,
+            manifests=_full_manifests(),
+            deployment_limit=DEPLOYMENT_LIMIT,
+        )
+    )
 
 
 def create_processing_run(stack: Stack) -> Run:
     _authorize_run(stack)
     run = stack.plane.get_run(TENANT, RUN_ID)
     plan = _plan(run)
-    stack.plane.put_run_units(PutRunUnits(
-        tenant_id=TENANT, run_id=RUN_ID, expected_run_state=RunState.WAITING_INPUTS,
-        units=plan.units,
-    ))
-    return stack.plane.transition_run(TransitionRun(
-        tenant_id=TENANT, run_id=RUN_ID, expected_state=RunState.WAITING_INPUTS,
-        new_state=RunState.PROCESSING, missing_sources=plan.missing_optional,
-    ), _event("run.processing"))
+    stack.plane.put_run_units(
+        PutRunUnits(
+            tenant_id=TENANT,
+            run_id=RUN_ID,
+            expected_run_state=RunState.WAITING_INPUTS,
+            units=plan.units,
+        )
+    )
+    return stack.plane.transition_run(
+        TransitionRun(
+            tenant_id=TENANT,
+            run_id=RUN_ID,
+            expected_state=RunState.WAITING_INPUTS,
+            new_state=RunState.PROCESSING,
+            missing_sources=plan.missing_optional,
+        ),
+        _event("run.processing"),
+    )
 
 
 def seed_run_without_companion(stack: Stack) -> Run:
     run = Run(
-        tenant_id=TENANT, run_id=RUN_ID, competencia=COMPETENCIA, dataset_name="cnes_vinculos",
-        state=RunState.PROCESSING, dependencies=DEPENDENCIES, missing_sources=(),
+        tenant_id=TENANT,
+        run_id=RUN_ID,
+        competencia=COMPETENCIA,
+        dataset_name="cnes_vinculos",
+        state=RunState.PROCESSING,
+        dependencies=DEPENDENCIES,
+        missing_sources=(),
         created_at=NOW,
     )
     stack.plane.put_run(run)
-    stack.plane.put_run_units(PutRunUnits(
-        tenant_id=TENANT, run_id=RUN_ID, expected_run_state=RunState.PROCESSING,
-        units=_plan(run).units,
-    ))
+    stack.plane.put_run_units(
+        PutRunUnits(
+            tenant_id=TENANT,
+            run_id=RUN_ID,
+            expected_run_state=RunState.PROCESSING,
+            units=_plan(run).units,
+        )
+    )
     return run
 
 
@@ -217,15 +248,23 @@ def resume(stack: Stack) -> Any:
 
 def claim_command(stack: Stack, dispatch: RunDispatch, unit_id: str) -> ClaimRunUnit:
     return ClaimRunUnit(
-        tenant_id=TENANT, run_id=RUN_ID, unit_id=unit_id, dispatch_id=dispatch.dispatch_id,
-        owner="worker-a", now=stack.clock.now(), lease_seconds=LEASE_SECONDS,
+        tenant_id=TENANT,
+        run_id=RUN_ID,
+        unit_id=unit_id,
+        dispatch_id=dispatch.dispatch_id,
+        owner="worker-a",
+        now=stack.clock.now(),
+        lease_seconds=LEASE_SECONDS,
     )
 
 
 def complete_wave(stack: Stack) -> RunDispatch:
     dispatch = cast("RunDispatch", active_dispatch(stack))
     dependencies = UnitWorkerDependencies(
-        control_plane=stack.plane, store=stack.store, processor=_processor, clock=stack.clock.now,
+        control_plane=stack.plane,
+        store=stack.store,
+        processor=_processor,
+        clock=stack.clock.now,
     )
     for unit_id in dispatch.unit_ids:
         UnitWorker(dependencies).execute(claim_command(stack, dispatch, unit_id))
@@ -234,8 +273,7 @@ def complete_wave(stack: Stack) -> RunDispatch:
 
 
 def overwrite_companion(stack: Stack, **changes: Any) -> None:
-    changed = encode_run_billing_state(replace(billing_state(stack), **changes))
-    stack.client.put_item(TableName=TABLE_NAME, Item=changed)
+    put_companion(stack.client, TABLE_NAME, replace(billing_state(stack), **changes))
 
 
 def has_outbox_event(stack: Stack, event_id: str) -> bool:

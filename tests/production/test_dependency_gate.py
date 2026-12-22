@@ -25,6 +25,7 @@ from cnes_domain.control_plane.outbox import (
 from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
 from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
 from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig
+from cnes_domain.types import TenantId
 from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
 from cnes_infra.aws import AwsClients, AwsRuntimeSettings, build_aws_runtime
 from cnes_infra.aws.runtime import AwsProcessorCore
@@ -228,12 +229,12 @@ class _RecoveryControlPlane:
         self.calls.append((now, limit))
         return self.runs
 
-    def get_run(self, tenant_id: str, run_id: str) -> None:
+    def get_run(self, tenant_id: TenantId, run_id: str) -> None:
         del tenant_id, run_id
 
 
 class _RecoverableRun:
-    tenant_id = "354130"
+    tenant_id = TenantId("354130")
     run_id = "run-failed"
     state = RunState.PROCESSING
 
@@ -298,7 +299,9 @@ class _OutboxControlPlane:
         return self.event if event_id == self.event.event_id else None
 
     def advance_outbox_cursor(
-        self, expected: OutboxCursor | None, next_cursor: OutboxCursor | None,
+        self,
+        expected: OutboxCursor | None,
+        next_cursor: OutboxCursor | None,
     ) -> bool:
         following = validate_outbox_advance(expected, next_cursor)
         if expected != self.cursor:
@@ -323,7 +326,7 @@ class _AuditSink:
 def test_dispatch_anexa_auditoria_antes_de_marcar_entrega() -> None:
     timeline: list[str] = []
     event = OutboxEvent(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         event_id="event-1",
         event_type="run.published",
         aggregate_id="run-1",

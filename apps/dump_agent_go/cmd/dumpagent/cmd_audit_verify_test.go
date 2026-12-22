@@ -43,3 +43,13 @@ func TestCmdAudit_NoArgsRejected(t *testing.T) {
 	code := cmdAudit(nil)
 	require.Equal(t, 2, code)
 }
+
+func TestAuditVerifySemChaveNaoCriaOutra(t *testing.T) {
+	appData := t.TempDir()
+	t.Setenv("AGENT_APPDATA_DIR", appData)
+
+	code := runAuditVerify([]string{filepath.Join(appData, "events.jsonl")})
+
+	require.Equal(t, 2, code)
+	require.NoFileExists(t, filepath.Join(appData, "secrets", "audit_hmac.dpapi"))
+}

@@ -1,4 +1,5 @@
 """Contract JSON Schema export tests."""
+
 from __future__ import annotations
 
 import json

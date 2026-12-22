@@ -1,4 +1,5 @@
 """CircuitBreaker — falha-rápida para chamadas externas instáveis."""
+
 import asyncio
 import inspect
 import logging
@@ -29,7 +30,7 @@ class CircuitBreaker:
         reset_after: Segundos até transição OPEN → HALF-OPEN.
     """
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         failure_threshold: int = 3,
         service_name: str = "external",
@@ -62,9 +63,7 @@ class CircuitBreaker:
             TypeError: Se fn for `async def`.
         """
         if inspect.iscoroutinefunction(fn):
-            raise TypeError(
-                "call espera função síncrona; use call_async para corrotinas"
-            )
+            raise TypeError("call espera função síncrona; use call_async para corrotinas")
         self._gate_pre_call()
         try:
             resultado = fn(*args, **kwargs)
@@ -77,7 +76,10 @@ class CircuitBreaker:
         return resultado
 
     async def call_async(
-        self, fn: Callable[..., Awaitable[T]], *args: Any, **kwargs: Any,
+        self,
+        fn: Callable[..., Awaitable[T]],
+        *args: Any,
+        **kwargs: Any,
     ) -> T:
         """Executa corrotina protegida pelo circuit breaker.
 
@@ -89,9 +91,7 @@ class CircuitBreaker:
             TypeError: Se fn não for `async def`.
         """
         if not inspect.iscoroutinefunction(fn):
-            raise TypeError(
-                "call_async espera coroutine function; use call para fn sync"
-            )
+            raise TypeError("call_async espera coroutine function; use call para fn sync")
         self._gate_pre_call()
         try:
             resultado = await fn(*args, **kwargs)
@@ -130,7 +130,7 @@ class CircuitBreaker:
             self._falhas_consecutivas += 1
             consecutivas = self._falhas_consecutivas
             expoente = min(consecutivas - 1, _MAX_BACKOFF_EXPONENTE)
-            delay = min(self._base_delay * (2 ** expoente), self._max_delay)
+            delay = min(self._base_delay * (2**expoente), self._max_delay)
             abriu_agora = consecutivas >= self._threshold
             if abriu_agora:
                 self._aberto = True

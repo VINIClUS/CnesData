@@ -142,7 +142,7 @@ class S3ObjectStore:
         self, key: str, staged: BinaryIO, size: int, expected_sha256: str
     ) -> ObjectStat:
         attempt = 0
-        while True:
+        while True:  # noqa: PLR1702
             staged.seek(0)
             try:
                 response = self._client.put_object(

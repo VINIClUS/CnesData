@@ -20,7 +20,6 @@ from cnes_domain.control_plane.entities import (
     optional_non_blank,
     optional_sha256,
     require_dispatch_id,
-    require_non_blank,
     require_sha256,
     require_unique_refs,
     require_utc,
@@ -32,6 +31,8 @@ from cnes_domain.control_plane.enums import (
     RunState,
     RunUnitState,
 )
+from cnes_domain.types import TenantId  # noqa: TC001
+from cnes_domain.validators import require_non_blank
 
 
 def _require_positive(value: int) -> int:
@@ -68,40 +69,40 @@ def _validate_dispatch_units(values: tuple[str, ...]) -> tuple[str, ...]:
 
 
 class ClaimJob(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     job_id: str
     owner: str
     now: UtcDatetime
     lease_seconds: int
 
-    _strings = field_validator("tenant_id", "job_id", "owner")(require_non_blank)
+    _strings = field_validator("job_id", "owner")(require_non_blank)
     _now_utc = field_validator("now")(require_utc)
     _lease_positive = field_validator("lease_seconds")(_require_positive)
 
 
 class RenewJobLease(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     job_id: str
     owner: str
     fencing_token: int
     now: UtcDatetime
     lease_seconds: int
 
-    _strings = field_validator("tenant_id", "job_id", "owner")(require_non_blank)
+    _strings = field_validator("job_id", "owner")(require_non_blank)
     _fence = field_validator("fencing_token")(_require_non_negative)
     _now_utc = field_validator("now")(require_utc)
     _lease_positive = field_validator("lease_seconds")(_require_positive)
 
 
 class CompleteJob(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     job_id: str
     owner: str
     fencing_token: int
     manifest: RawManifestRecord
     expected_head_manifest_id: str | None = None
 
-    _strings = field_validator("tenant_id", "job_id", "owner")(require_non_blank)
+    _strings = field_validator("job_id", "owner")(require_non_blank)
     _expected_head = field_validator("expected_head_manifest_id")(optional_non_blank)
     _fence = field_validator("fencing_token")(_require_non_negative)
 
@@ -113,7 +114,7 @@ class CompleteJob(ControlPlaneModel):
 
 
 class FailJob(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     job_id: str
     owner: str
     fencing_token: int
@@ -123,7 +124,7 @@ class FailJob(ControlPlaneModel):
     expected_head_manifest_id: str | None = None
     expected_resync_marker: bool | None = None
 
-    _strings = field_validator("tenant_id", "job_id", "owner")(require_non_blank)
+    _strings = field_validator("job_id", "owner")(require_non_blank)
     _error = field_validator("error_code")(optional_error_code)
     _fence = field_validator("fencing_token")(_require_non_negative)
     _rejected_hash = field_validator("rejected_manifest_sha256")(optional_sha256)
@@ -135,15 +136,11 @@ class FailJob(ControlPlaneModel):
         if is_resync and self.rejected_manifest_sha256 is None:
             raise ValueError("resync_hash_required")
         guarded = (
-            self.expected_head_manifest_id is not None
-            or self.expected_resync_marker is not None
+            self.expected_head_manifest_id is not None or self.expected_resync_marker is not None
         )
         if guarded and not is_resync:
             raise ValueError("resync_guard_forbidden")
-        if (
-            self.expected_head_manifest_id is not None
-            and self.expected_resync_marker is not False
-        ):
+        if self.expected_head_manifest_id is not None and self.expected_resync_marker is not False:
             raise ValueError("head_guard_requires_absent_marker")
         if not is_resync and self.rejected_manifest_sha256 is not None:
             raise ValueError("resync_hash_forbidden")
@@ -151,21 +148,21 @@ class FailJob(ControlPlaneModel):
 
 
 class CancelJob(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     job_id: str
     requested_by: str
 
-    _strings = field_validator("tenant_id", "job_id", "requested_by")(require_non_blank)
+    _strings = field_validator("job_id", "requested_by")(require_non_blank)
 
 
 class TransitionRun(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     expected_state: RunState
     new_state: RunState
     missing_sources: tuple[str, ...] = ()
 
-    _strings = field_validator("tenant_id", "run_id")(require_non_blank)
+    _strings = field_validator("run_id")(require_non_blank)
     _missing_unique = field_validator("missing_sources")(_unique_missing_sources)
 
 
@@ -207,12 +204,12 @@ def _validate_unit_graph(units: tuple[RunUnit, ...]) -> None:
 
 
 class PutRunUnits(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     expected_run_state: RunState
     units: tuple[RunUnit, ...]
 
-    _strings = field_validator("tenant_id", "run_id")(require_non_blank)
+    _strings = field_validator("run_id")(require_non_blank)
 
     @model_validator(mode="after")
     def _validate_units(self) -> PutRunUnits:
@@ -224,7 +221,7 @@ class PutRunUnits(ControlPlaneModel):
 
 
 class ClaimRunUnit(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     unit_id: str
     dispatch_id: str
@@ -232,14 +229,14 @@ class ClaimRunUnit(ControlPlaneModel):
     now: UtcDatetime
     lease_seconds: int
 
-    _strings = field_validator("tenant_id", "run_id", "unit_id", "owner")(require_non_blank)
+    _strings = field_validator("run_id", "unit_id", "owner")(require_non_blank)
     _dispatch = field_validator("dispatch_id")(_require_dispatch_field)
     _now_utc = field_validator("now")(require_utc)
     _lease_positive = field_validator("lease_seconds")(_require_positive)
 
 
 class CommitRunUnit(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     unit_id: str
     dispatch_id: str
@@ -247,7 +244,7 @@ class CommitRunUnit(ControlPlaneModel):
     fencing_token: int
     output_manifests: tuple[ManifestRef, ...]
 
-    _strings = field_validator("tenant_id", "run_id", "unit_id", "owner")(require_non_blank)
+    _strings = field_validator("run_id", "unit_id", "owner")(require_non_blank)
     _dispatch = field_validator("dispatch_id")(_require_dispatch_field)
     _fence = field_validator("fencing_token")(_require_non_negative)
 
@@ -261,7 +258,7 @@ class CommitRunUnit(ControlPlaneModel):
 
 
 class FailRunUnit(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     unit_id: str
     dispatch_id: str
@@ -270,31 +267,31 @@ class FailRunUnit(ControlPlaneModel):
     error_code: str
     retryable: bool
 
-    _strings = field_validator("tenant_id", "run_id", "unit_id", "owner")(require_non_blank)
+    _strings = field_validator("run_id", "unit_id", "owner")(require_non_blank)
     _error = field_validator("error_code")(optional_error_code)
     _dispatch = field_validator("dispatch_id")(_require_dispatch_field)
     _fence = field_validator("fencing_token")(_require_non_negative)
 
 
 class FinalizeRunCancellation(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     expected_state: Literal[RunState.CANCEL_REQUESTED]
     canceled_at: UtcDatetime
 
-    _strings = field_validator("tenant_id", "run_id")(require_non_blank)
+    _strings = field_validator("run_id")(require_non_blank)
     _canceled_utc = field_validator("canceled_at")(require_utc)
 
 
 class ReserveRunDispatch(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     wave_id: str
     unit_ids: tuple[str, ...]
     now: UtcDatetime
     lease_seconds: int
 
-    _strings = field_validator("tenant_id", "run_id")(require_non_blank)
+    _strings = field_validator("run_id")(require_non_blank)
     _wave = field_validator("wave_id")(_require_wave_field)
     _units = field_validator("unit_ids")(_validate_dispatch_units)
     _now_utc = field_validator("now")(require_utc)
@@ -302,7 +299,7 @@ class ReserveRunDispatch(ControlPlaneModel):
 
 
 class BindRunDispatch(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     dispatch_id: str
     execution_ref: str
@@ -310,21 +307,21 @@ class BindRunDispatch(ControlPlaneModel):
     lease_seconds: int
     claim: DispatchStartClaim | None = None
 
-    _strings = field_validator("tenant_id", "run_id", "execution_ref")(require_non_blank)
+    _strings = field_validator("run_id", "execution_ref")(require_non_blank)
     _dispatch = field_validator("dispatch_id")(_require_dispatch_field)
     _now_utc = field_validator("now")(require_utc)
     _lease_positive = field_validator("lease_seconds")(_require_positive)
 
 
 class FinishRunDispatch(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     dispatch_id: str
     outcome: DispatchOutcome
     finished_at: UtcDatetime
     claim: DispatchStartClaim | None = None
 
-    _strings = field_validator("tenant_id", "run_id")(require_non_blank)
+    _strings = field_validator("run_id")(require_non_blank)
     _dispatch = field_validator("dispatch_id")(_require_dispatch_field)
     _finished_utc = field_validator("finished_at")(require_utc)
 
@@ -332,7 +329,7 @@ class FinishRunDispatch(ControlPlaneModel):
 class ClaimRunDispatchStart(ControlPlaneModel):
     """Atomically claim the right to cross the AWS start boundary."""
 
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     dispatch_id: str
     claim: DispatchStartClaim
@@ -340,7 +337,7 @@ class ClaimRunDispatchStart(ControlPlaneModel):
     lease_seconds: int
     environment: str = "prod"
 
-    _strings = field_validator("tenant_id", "run_id")(require_non_blank)
+    _strings = field_validator("run_id")(require_non_blank)
     _dispatch = field_validator("dispatch_id")(_require_dispatch_field)
     _now_utc = field_validator("now")(require_utc)
     _lease_positive = field_validator("lease_seconds")(_require_positive)
@@ -355,14 +352,14 @@ class ClaimRunDispatchStart(ControlPlaneModel):
 class CancelReservedRunDispatch(ControlPlaneModel):
     """Durably cancel a dispatch only while it remains RESERVED."""
 
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     dispatch_id: str
     claim: DispatchStartClaim
     canceled_at: UtcDatetime
     environment: str = "prod"
 
-    _strings = field_validator("tenant_id", "run_id")(require_non_blank)
+    _strings = field_validator("run_id")(require_non_blank)
     _dispatch = field_validator("dispatch_id")(_require_dispatch_field)
     _canceled_utc = field_validator("canceled_at")(require_utc)
 
@@ -374,7 +371,7 @@ class CancelReservedRunDispatch(ControlPlaneModel):
 
 
 class BeginIdempotency(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     scope: str
     key: str
     request_hash: str
@@ -382,7 +379,7 @@ class BeginIdempotency(ControlPlaneModel):
     now: UtcDatetime
     expires_at: UtcDatetime
 
-    _strings = field_validator("tenant_id", "scope", "key", "resource_id")(require_non_blank)
+    _strings = field_validator("scope", "key", "resource_id")(require_non_blank)
     _request_hash = field_validator("request_hash")(require_sha256)
     _datetimes = field_validator("now", "expires_at")(require_utc)
 
@@ -399,13 +396,13 @@ class IdempotencyOutcome(ControlPlaneModel):
 
 
 class PublicationPermit(ControlPlaneModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     policy_version: int
     fencing_token: int
     binding_context: object | None = None
 
-    _strings = field_validator("tenant_id", "run_id")(require_non_blank)
+    _strings = field_validator("run_id")(require_non_blank)
     _counters = field_validator("policy_version", "fencing_token")(_require_non_negative)
 
 

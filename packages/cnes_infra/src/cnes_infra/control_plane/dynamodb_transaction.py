@@ -26,6 +26,12 @@ def _validate_actions(actions: tuple[Action, ...]) -> None:
         raise Conflict(ErrorCode.DUPLICATE_TRANSACTION_KEY)
 
 
+def transaction_conflict(error: ClientError) -> bool:
+    """Informa se outra transação em andamento tocou um dos itens."""
+    reasons = error.response.get("CancellationReasons") or ()
+    return any(reason.get("Code") == "TransactionConflict" for reason in reasons)
+
+
 def execute_transaction(
     client: Any, actions: Iterable[Action], client_request_token: str | None = None
 ) -> None:

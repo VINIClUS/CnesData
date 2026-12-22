@@ -45,7 +45,8 @@ class SessionProtocol(Protocol):
 
 
 def build_secret_provider(
-    mode: BillingMode, session: SessionProtocol,
+    mode: BillingMode,
+    session: SessionProtocol,
 ) -> SecretProviderPort | None:
     """Args: mode: Modo de billing; session: Sessão boto3 ou equivalente.
     Returns: Provider do Secrets Manager, ou None quando o billing está desabilitado.
@@ -121,7 +122,9 @@ class StripeRuntimeSettings:
         return cls(
             _required(values, "STRIPE_SECRET_KEY_SECRET_ARN", "stripe_secret_key_arn_required"),
             _required(
-                values, "STRIPE_WEBHOOK_SECRET_SECRET_ARN", "stripe_webhook_secret_arn_required",
+                values,
+                "STRIPE_WEBHOOK_SECRET_SECRET_ARN",
+                "stripe_webhook_secret_arn_required",
             ),
             _gateway_config(values),
             _recovery_request(values),
@@ -140,7 +143,8 @@ class StripeBillingComponents:
 
 
 def build_webhook_recovery(
-    storage: BillingStorage, dependencies: ProjectorDependencies,
+    storage: BillingStorage,
+    dependencies: ProjectorDependencies,
 ) -> WebhookRecovery:
     """Args: storage: DynamoDB; dependencies: Portas do projetor, com enforcer opcional.
     Returns: Recuperação de webhooks que reprojeta eventos pendentes.
@@ -151,9 +155,15 @@ def build_webhook_recovery(
 
     clock = dependencies.clock
     cursor = DynamoRecoveryCursor(storage.client, storage.table_name, clock)
-    return WebhookRecovery(RecoveryDependencies(
-        dependencies.inbox, StripeEventProjector(dependencies), dependencies.stripe, cursor, clock,
-    ))
+    return WebhookRecovery(
+        RecoveryDependencies(
+            dependencies.inbox,
+            StripeEventProjector(dependencies),
+            dependencies.stripe,
+            cursor,
+            clock,
+        )
+    )
 
 
 def build_stripe_billing(
@@ -194,6 +204,7 @@ def build_stripe_billing(
         inbox=inbox,
         audit=DynamoBillingAudit(storage.client, storage.table_name),
         recovery=build_webhook_recovery(
-            storage, ProjectorDependencies(inbox, catalog, gateway, projection, clock),
+            storage,
+            ProjectorDependencies(inbox, catalog, gateway, projection, clock),
         ),
     )

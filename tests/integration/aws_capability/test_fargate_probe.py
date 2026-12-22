@@ -37,28 +37,68 @@ from tests.integration.aws_capability.contracts import RequestContext, Resource,
 
 DIGEST = "sha256:" + hashlib.sha256(IMAGE.encode()).hexdigest()
 KEYS = {
-    "image_digest", "platform_version", "user", "uid", "root_write", "tempfile", "all_writable",
-    "tmp_uid", "tmp_gid", "tmp_mode", "tmp_write", "logs_uid", "logs_gid", "logs_mode",
-    "logs_write", "data_uid", "data_gid", "data_mode", "data_write", "write_exit_code",
-    "recovery_exit_code", "recovery_disk_denials", "network_ingress_rules",
-    "network_egress_rules", "network_subnets",
+    "image_digest",
+    "platform_version",
+    "user",
+    "uid",
+    "root_write",
+    "tempfile",
+    "all_writable",
+    "tmp_uid",
+    "tmp_gid",
+    "tmp_mode",
+    "tmp_write",
+    "logs_uid",
+    "logs_gid",
+    "logs_mode",
+    "logs_write",
+    "data_uid",
+    "data_gid",
+    "data_mode",
+    "data_write",
+    "write_exit_code",
+    "recovery_exit_code",
+    "recovery_disk_denials",
+    "network_ingress_rules",
+    "network_egress_rules",
+    "network_subnets",
 }
 COMMON = {
-    "image_digest": DIGEST, "platform_version": "1.4.0", "user": "app", "uid": 999,
-    "root_write": "EROFS", "write_exit_code": 0, "recovery_exit_code": 1,
-    "recovery_disk_denials": 0, "network_ingress_rules": 0, "network_egress_rules": 1,
+    "image_digest": DIGEST,
+    "platform_version": "1.4.0",
+    "user": "app",
+    "uid": 999,
+    "root_write": "EROFS",
+    "write_exit_code": 0,
+    "recovery_exit_code": 1,
+    "recovery_disk_denials": 0,
+    "network_ingress_rules": 0,
+    "network_egress_rules": 1,
     "network_subnets": 3,
 }
 RED = {
-    **COMMON, "all_writable": False, "tempfile": "FileNotFoundError",
-    **{f"{p}_{k}": v for p in ("tmp", "logs", "data")
-       for k, v in (("uid", 0), ("gid", 0), ("mode", "0o755"), ("write", "EACCES"))},
+    **COMMON,
+    "all_writable": False,
+    "tempfile": "FileNotFoundError",
+    **{
+        f"{p}_{k}": v
+        for p in ("tmp", "logs", "data")
+        for k, v in (("uid", 0), ("gid", 0), ("mode", "0o755"), ("write", "EACCES"))
+    },
 }
 GREEN = {
-    **COMMON, "all_writable": True, "tempfile": "ok:/tmp",
-    "tmp_uid": 0, "tmp_gid": 0, "tmp_mode": "0o1777", "tmp_write": "ok",
-    **{f"{p}_{k}": v for p in ("logs", "data")
-       for k, v in (("uid", 999), ("gid", 999), ("mode", "0o755"), ("write", "ok"))},
+    **COMMON,
+    "all_writable": True,
+    "tempfile": "ok:/tmp",
+    "tmp_uid": 0,
+    "tmp_gid": 0,
+    "tmp_mode": "0o1777",
+    "tmp_write": "ok",
+    **{
+        f"{p}_{k}": v
+        for p in ("logs", "data")
+        for k, v in (("uid", 999), ("gid", 999), ("mode", "0o755"), ("write", "ok"))
+    },
 }
 
 
@@ -279,11 +319,14 @@ def test_trust_dos_dois_roles_e_ecs_tasks_com_source_account(lab: FargateLab) ->
     assert {u["RoleName"] for u in updates} == {EXEC.name, TASK.name}
     expected = {
         "Version": "2012-10-17",
-        "Statement": [{
-            "Effect": "Allow", "Principal": {"Service": "ecs-tasks.amazonaws.com"},
-            "Action": "sts:AssumeRole",
-            "Condition": {"StringEquals": {"aws:SourceAccount": ACCOUNT}},
-        }],
+        "Statement": [
+            {
+                "Effect": "Allow",
+                "Principal": {"Service": "ecs-tasks.amazonaws.com"},
+                "Action": "sts:AssumeRole",
+                "Condition": {"StringEquals": {"aws:SourceAccount": ACCOUNT}},
+            }
+        ],
     }
     assert all(json.loads(u["PolicyDocument"]) == expected for u in updates)
 
@@ -296,15 +339,27 @@ def test_politica_de_execucao_espelha_pull_do_repo_e_logs_do_grupo_e_a_task_role
     assert [p["RoleName"] for p in puts] == [EXEC.name]
     document = json.loads(puts[0]["PolicyDocument"])
     group = f"arn:aws:logs:us-east-2:{ACCOUNT}:log-group:{NAME}:log-stream:*"
-    assert normalized(document) == normalized({"Statement": [
-        {"Effect": "Allow",
-         "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer",
-                    "ecr:BatchCheckLayerAvailability"],
-         "Resource": repo_arn(NAME)},
-        {"Effect": "Allow", "Action": "ecr:GetAuthorizationToken", "Resource": "*"},
-        {"Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
-         "Resource": group},
-    ]})
+    assert normalized(document) == normalized(
+        {
+            "Statement": [
+                {
+                    "Effect": "Allow",
+                    "Action": [
+                        "ecr:BatchGetImage",
+                        "ecr:GetDownloadUrlForLayer",
+                        "ecr:BatchCheckLayerAvailability",
+                    ],
+                    "Resource": repo_arn(NAME),
+                },
+                {"Effect": "Allow", "Action": "ecr:GetAuthorizationToken", "Resource": "*"},
+                {
+                    "Effect": "Allow",
+                    "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+                    "Resource": group,
+                },
+            ]
+        }
+    )
 
 
 def normalized(document: dict) -> list:
@@ -381,8 +436,17 @@ def test_evidencia_nao_carrega_conta_arn_ids_de_rede_log_cru_motivo_nem_token(
 ) -> None:
     text = json.dumps(run(lab))
     for forbidden in (
-        ACCOUNT, "arn:", "sg-", "subnet-", "vpc-", ".amazonaws.com", NAME, LOG_CANARY,
-        STOPPED_CANARY, TOKEN_CANARY, "CAPPROBE",
+        ACCOUNT,
+        "arn:",
+        "sg-",
+        "subnet-",
+        "vpc-",
+        ".amazonaws.com",
+        NAME,
+        LOG_CANARY,
+        STOPPED_CANARY,
+        TOKEN_CANARY,
+        "CAPPROBE",
     ):
         assert forbidden not in text
     assert not re.search(r"[0-9a-f]{32}", text.replace(DIGEST, ""))
@@ -425,8 +489,7 @@ def _invalid(lab: FargateLab, case: str):
         "faltando": (lab.resources[:-1], lab.spec, lab.context),
         "extra": ([*lab.resources, lab.resources[0]], lab.spec, lab.context),
         "ordem": (list(reversed(lab.resources)), lab.spec, lab.context),
-        "outro_nome": ([*lab.resources[:-1], Resource("ecs", "x", "x")],
-                       lab.spec, lab.context),
+        "outro_nome": ([*lab.resources[:-1], Resource("ecs", "x", "x")], lab.spec, lab.context),
         "spec": (lab.resources, spec, lab.context),
         "lane": (lab.resources, lab.spec, RequestContext(lab.budget, "cleanup")),
     }

@@ -1,4 +1,5 @@
 """Candidatos de membership por usuário via projeção esparsa do gsi1."""
+
 from typing import TYPE_CHECKING
 
 from cnes_infra.control_plane.dynamodb_codec import query_pages

@@ -82,8 +82,10 @@ def main(argv: list[str] | None = None) -> int:
     plan = json.loads(Path(arguments[0]).read_text(encoding="utf-8"))
     result = review(plan, allow_iam=os.environ.get("ALLOW_IAM_CHANGES") == "true")
     lines = [f"plan_change action={action} address={address}" for action, address in result.changes]
-    lines += [f"plan_guard=refused address={address} reason={reason}"
-              for address, reason in result.refused]
+    lines += [
+        f"plan_guard=refused address={address} reason={reason}"
+        for address, reason in result.refused
+    ]
     if not result.refused:
         totals = " ".join(f"{name}={count}" for name, count in sorted(result.counts.items()))
         lines.append(f"plan_guard=accepted {totals}".rstrip())

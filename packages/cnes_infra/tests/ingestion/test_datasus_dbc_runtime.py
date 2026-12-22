@@ -6,6 +6,7 @@ from hashlib import sha256
 from pathlib import Path
 from re import search as regex_search
 from re import split as regex_split
+from re import subn as regex_subn
 from sys import version_info
 from tomllib import loads as load_toml
 from typing import Any
@@ -150,6 +151,13 @@ _RUNTIME_BUILDER_COPIES = (
 )
 
 
+def _dockerfile_without_digests() -> str:
+    dockerfile = (_ROOT / "apps" / "central_api" / "Dockerfile").read_text(encoding="utf-8")
+    text, pinned = regex_subn(r"(?m)^(FROM \S+)@sha256:[0-9a-f]{64}", r"\1", dockerfile)
+    assert pinned == 1 + len(_RUNTIME_FROM_LINES)
+    return text
+
+
 def _assert_runtime_isolated(runtime: str) -> None:
     assert "apt-get install" not in runtime
     assert regex_search(r"\b(?:cargo|rustc|gcc)\b", runtime) is None
@@ -273,7 +281,7 @@ def test_plano_exige_terminacao_mtls_antes_de_expor_rotas_raw():
 
 
 def test_imagem_runtime_importa_dbc_sem_cargo():
-    dockerfile = (_ROOT / "apps" / "central_api" / "Dockerfile").read_text(encoding="utf-8")
+    dockerfile = _dockerfile_without_digests()
 
     _assert_toolchain_isolated(dockerfile)
 
@@ -292,7 +300,7 @@ def test_imagem_runtime_importa_dbc_sem_cargo():
 def test_imagem_runtime_rejeita_copy_amplo_e_toolchain_em_cada_estagio(
     header: str, instruction: str
 ):
-    dockerfile = (_ROOT / "apps" / "central_api" / "Dockerfile").read_text(encoding="utf-8")
+    dockerfile = _dockerfile_without_digests()
 
     assert dockerfile.count(header) == 1
     _assert_toolchain_isolation_fails(dockerfile.replace(header, f"{header}{instruction}\n", 1))
@@ -300,7 +308,7 @@ def test_imagem_runtime_rejeita_copy_amplo_e_toolchain_em_cada_estagio(
 
 @pytest.mark.parametrize("header", _RUNTIME_FROM_LINES, ids=["production"])
 def test_imagem_runtime_rejeita_base_com_toolchain_em_cada_estagio(header: str):
-    dockerfile = (_ROOT / "apps" / "central_api" / "Dockerfile").read_text(encoding="utf-8")
+    dockerfile = _dockerfile_without_digests()
 
     assert dockerfile.count(header) == 1
     _assert_toolchain_isolation_fails(dockerfile.replace(header, header.replace("-slim", ""), 1))

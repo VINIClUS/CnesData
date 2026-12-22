@@ -1,4 +1,5 @@
 """Crash mid-promotion or after pointer CAS must leave dataset publication recoverable."""
+
 from __future__ import annotations
 
 import hashlib
@@ -9,9 +10,10 @@ from typing import cast
 
 import pytest
 
+from cnes_domain.types import TenantId
 from scripts.memory_object_store import InMemoryObjectStore
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _RUN_ID = "run-chaos-pub"
 _COMPETENCIA = "2026-01"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
@@ -62,26 +64,40 @@ def test_crash_durante_promocao_nao_avanca_pointer(adapter, store):
         pytest.skip("control plane / orchestration modules not available")
 
     run = Run(
-        tenant_id=_TENANT, run_id=_RUN_ID, competencia=_COMPETENCIA, dataset_name="gold",
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        competencia=_COMPETENCIA,
+        dataset_name="gold",
         state=RunState.PUBLISHING,
         dependencies=(RunDependency(source_type="CNES", file_subtype="ST", required=True),),
-        missing_sources=(), created_at=_NOW,
+        missing_sources=(),
+        created_at=_NOW,
     )
     adapter.put_run(run)
 
     units = []
     for suffix, unit_id, stage in (
-        ("a", "unit-r", RunStage.RECONCILE), ("b", "unit-m", RunStage.MATERIALIZE)
+        ("a", "unit-r", RunStage.RECONCILE),
+        ("b", "unit-m", RunStage.MATERIALIZE),
     ):
         body = f"payload-{suffix}".encode()
         digest = hashlib.sha256(body).hexdigest()
         object_key = f"reconciliation/{_TENANT}/{_COMPETENCIA}/{_RUN_ID}/part-{suffix}.parquet"
         manifest = OutputManifest(
-            manifest_version=1, manifest_id=f"manifest-{suffix}", tenant_id=_TENANT,
-            layer="reconciliation", source_type=None, competencia=_COMPETENCIA,
-            run_id=_RUN_ID, unit_id=unit_id, attempt=1,
-            schema_version="gold-v1", object_key=object_key, object_sha256=digest,
-            row_count=10, created_at=_NOW,
+            manifest_version=1,
+            manifest_id=f"manifest-{suffix}",
+            tenant_id=_TENANT,
+            layer="reconciliation",
+            source_type=None,
+            competencia=_COMPETENCIA,
+            run_id=_RUN_ID,
+            unit_id=unit_id,
+            attempt=1,
+            schema_version="gold-v1",
+            object_key=object_key,
+            object_sha256=digest,
+            row_count=10,
+            created_at=_NOW,
         )
         prefix = unit_attempt_prefix(
             cast(
@@ -95,13 +111,27 @@ def test_crash_durante_promocao_nao_avanca_pointer(adapter, store):
         payload = manifest.model_dump_json(exclude_none=False, by_alias=False).encode()
         store.put(sidecar_key, BytesIO(payload), hashlib.sha256(payload).hexdigest())
         ref = ManifestRef(manifest_id=manifest.manifest_id, manifest_key=sidecar_key)
-        units.append(RunUnit(
-            tenant_id=_TENANT, run_id=_RUN_ID, unit_id=unit_id, stage=stage,
-            source_type=None, file_subtype=None, partition="all",
-            depends_on_unit_ids=("unit-upstream",), input_manifests=(),
-            state=RunUnitState.SUCCEEDED, attempt=1, fencing_token=1, lease_owner=None,
-            lease_until=None, dispatch_id=None, output_manifests=(ref,), error_code=None,
-        ))
+        units.append(
+            RunUnit(
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                unit_id=unit_id,
+                stage=stage,
+                source_type=None,
+                file_subtype=None,
+                partition="all",
+                depends_on_unit_ids=("unit-upstream",),
+                input_manifests=(),
+                state=RunUnitState.SUCCEEDED,
+                attempt=1,
+                fencing_token=1,
+                lease_owner=None,
+                lease_until=None,
+                dispatch_id=None,
+                output_manifests=(ref,),
+                error_code=None,
+            )
+        )
 
     publisher = DatasetPublisher(store=store, control_plane=adapter)
     request = PublishRequest(run=run, units=tuple(units), expected_version_id=None, now=_NOW)
@@ -141,10 +171,14 @@ def test_crash_apos_cas_permite_replay_sem_republicar(adapter, store):
         pytest.skip("control plane / orchestration modules not available")
 
     run = Run(
-        tenant_id=_TENANT, run_id=_RUN_ID, competencia=_COMPETENCIA, dataset_name="gold",
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        competencia=_COMPETENCIA,
+        dataset_name="gold",
         state=RunState.PUBLISHING,
         dependencies=(RunDependency(source_type="CNES", file_subtype="ST", required=True),),
-        missing_sources=(), created_at=_NOW,
+        missing_sources=(),
+        created_at=_NOW,
     )
     adapter.put_run(run)
 
@@ -152,11 +186,20 @@ def test_crash_apos_cas_permite_replay_sem_republicar(adapter, store):
     digest = hashlib.sha256(body).hexdigest()
     object_key = f"reconciliation/{_TENANT}/{_COMPETENCIA}/{_RUN_ID}/part-a.parquet"
     manifest = OutputManifest(
-        manifest_version=1, manifest_id="manifest-a", tenant_id=_TENANT,
-        layer="reconciliation", source_type=None, competencia=_COMPETENCIA,
-        run_id=_RUN_ID, unit_id="unit-m", attempt=1,
-        schema_version="gold-v1", object_key=object_key, object_sha256=digest,
-        row_count=10, created_at=_NOW,
+        manifest_version=1,
+        manifest_id="manifest-a",
+        tenant_id=_TENANT,
+        layer="reconciliation",
+        source_type=None,
+        competencia=_COMPETENCIA,
+        run_id=_RUN_ID,
+        unit_id="unit-m",
+        attempt=1,
+        schema_version="gold-v1",
+        object_key=object_key,
+        object_sha256=digest,
+        row_count=10,
+        created_at=_NOW,
     )
     prefix = unit_attempt_prefix(
         cast(
@@ -171,11 +214,23 @@ def test_crash_apos_cas_permite_replay_sem_republicar(adapter, store):
     store.put(sidecar_key, BytesIO(payload), hashlib.sha256(payload).hexdigest())
     ref = ManifestRef(manifest_id=manifest.manifest_id, manifest_key=sidecar_key)
     unit = RunUnit(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id="unit-m", stage=RunStage.MATERIALIZE,
-        source_type=None, file_subtype=None, partition="all",
-        depends_on_unit_ids=("unit-upstream",), input_manifests=(),
-        state=RunUnitState.SUCCEEDED, attempt=1, fencing_token=1, lease_owner=None,
-        lease_until=None, dispatch_id=None, output_manifests=(ref,), error_code=None,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id="unit-m",
+        stage=RunStage.MATERIALIZE,
+        source_type=None,
+        file_subtype=None,
+        partition="all",
+        depends_on_unit_ids=("unit-upstream",),
+        input_manifests=(),
+        state=RunUnitState.SUCCEEDED,
+        attempt=1,
+        fencing_token=1,
+        lease_owner=None,
+        lease_until=None,
+        dispatch_id=None,
+        output_manifests=(ref,),
+        error_code=None,
     )
 
     publisher = DatasetPublisher(store=store, control_plane=adapter)

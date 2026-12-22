@@ -1,4 +1,5 @@
 """TDD do SourceRegistry: liga cada PipelineDefinition aos stage callables."""
+
 from __future__ import annotations
 
 from typing import Any, cast
@@ -46,14 +47,18 @@ def _definition(pipeline_id: str, source_types: tuple[str, ...]) -> PipelineDefi
         SubtypeLayout(source, "SUB", (f"{source.lower()}.parquet",)) for source in source_types
     )
     return PipelineDefinition(
-        pipeline_id=pipeline_id, source_types=source_types,
-        dependencies=dependencies, layout=_layout(normalized),
+        pipeline_id=pipeline_id,
+        source_types=source_types,
+        dependencies=dependencies,
+        layout=_layout(normalized),
     )
 
 
 def _bundle(definition: PipelineDefinition) -> SourcePipeline:
     return SourcePipeline(
-        definition=definition, normalize=_normalize, reconcile=_reconcile,
+        definition=definition,
+        normalize=_normalize,
+        reconcile=_reconcile,
         materialize=_materialize,
     )
 

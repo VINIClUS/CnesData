@@ -6,6 +6,7 @@ import pytest
 
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.types import TenantId
 from cnes_infra.billing.settings import LOCAL_BILLING_SETTINGS
 from cnes_infra.control_plane.edge_registration import DynamoEdgeRegistrationMixin
 
@@ -32,7 +33,7 @@ class _FakeDynamoRegistration(DynamoEdgeRegistrationMixin):
 def test_repete_conflito_de_registro_ate_vencer() -> None:
     adapter = _FakeDynamoRegistration(failures=2)
 
-    agent = adapter.register_edge_agent("354130", "agent-1", "a" * 64, NOW)
+    agent = adapter.register_edge_agent(TenantId("354130"), "agent-1", "a" * 64, NOW)
 
     assert adapter.attempts == 3
     assert agent.certificate_fingerprint == "a" * 64
@@ -42,6 +43,6 @@ def test_rejeita_registro_apos_tres_conflitos() -> None:
     adapter = _FakeDynamoRegistration(failures=3)
 
     with pytest.raises(Conflict):
-        adapter.register_edge_agent("354130", "agent-1", "a" * 64, NOW)
+        adapter.register_edge_agent(TenantId("354130"), "agent-1", "a" * 64, NOW)
 
     assert adapter.attempts == 3

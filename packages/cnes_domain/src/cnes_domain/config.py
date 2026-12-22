@@ -3,9 +3,9 @@
 import re
 from typing import Protocol
 
-_RE_COD_MUN_6: re.Pattern[str] = re.compile(r"^\d{6}$")
-_RE_IBGE7: re.Pattern[str] = re.compile(r"^\d{7}$")
-_RE_CNPJ_14: re.Pattern[str] = re.compile(r"^\d{14}$")
+_RE_COD_MUN_6: re.Pattern[str] = re.compile(r"^[0-9]{6}$")
+_RE_IBGE7: re.Pattern[str] = re.compile(r"^[0-9]{7}$")
+_RE_CNPJ_14: re.Pattern[str] = re.compile(r"^[0-9]{14}$")
 
 
 class Settings(Protocol):
@@ -22,7 +22,7 @@ class Settings(Protocol):
 
 
 def validar_formato(nome: str, valor: str, padrao: re.Pattern[str]) -> str:
-    if not padrao.match(valor):
+    if not padrao.fullmatch(valor):
         raise OSError(f"variavel={nome} valor='{valor}' formato_invalido")
     return valor
 

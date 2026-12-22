@@ -40,30 +40,41 @@ SCENARIOS = {
     "lento": {
         "push": 1.2 * MEASURED_PUSH,
         "state": {
-            "task_seconds": 1.1 * AVERAGE_TASK, "provision_seconds": 8.0, "log_lag": 12.0,
-            "stop_seconds": 10.0, "sg_violations": 8,
+            "task_seconds": 1.1 * AVERAGE_TASK,
+            "provision_seconds": 8.0,
+            "log_lag": 12.0,
+            "stop_seconds": 10.0,
+            "sg_violations": 8,
         },
     },
     "pior_caso_limitado": {
         "push": 1.4 * MEASURED_PUSH,
         "state": {
-            "task_seconds": 1.2 * AVERAGE_TASK, "provision_seconds": 10.0, "log_lag": 20.0,
-            "stop_seconds": 12.0, "sg_violations": 12, "log_page_size": 5,
+            "task_seconds": 1.2 * AVERAGE_TASK,
+            "provision_seconds": 10.0,
+            "log_lag": 20.0,
+            "stop_seconds": 12.0,
+            "sg_violations": 12,
+            "log_page_size": 5,
             "recovery_denials": 7,
         },
     },
 }
 CREATES = [
-    "ecr.create-repository", "logs.create-log-group", "iam.create-role", "iam.create-role",
-    "ec2.create-security-group", "ecs.create-cluster",
+    "ecr.create-repository",
+    "logs.create-log-group",
+    "iam.create-role",
+    "iam.create-role",
+    "ec2.create-security-group",
+    "ecs.create-cluster",
 ]
 
 
 def cycle(tmp_path: Path, scenario: str = "tipico", **state: object) -> FargateLab:
     lab = make_fargate_lab(tmp_path / "private", seeded=False)
     spec = SCENARIOS[scenario]
-    lab.images.seconds = spec["push"]  # type: ignore[assignment]
-    for key, value in {**spec["state"], **state}.items():  # type: ignore[arg-type]
+    lab.images.seconds = spec["push"]
+    for key, value in {**spec["state"], **state}.items():
         setattr(lab.state, key, value)
     return lab
 
@@ -129,8 +140,11 @@ def test_journal_registra_a_intencao_antes_de_cada_raiz(tmp_path: Path) -> None:
     lab = cycle(tmp_path)
     seen: list[dict] = []
     names = (
-        "_ecr_create_repository", "_logs_create_log_group", "_iam_create_role",
-        "_ec2_create_security_group", "_ecs_create_cluster",
+        "_ecr_create_repository",
+        "_logs_create_log_group",
+        "_iam_create_role",
+        "_ec2_create_security_group",
+        "_ecs_create_cluster",
     )
     for name in names:
         original = getattr(lab.aws, name)
@@ -143,12 +157,17 @@ def test_journal_registra_a_intencao_antes_de_cada_raiz(tmp_path: Path) -> None:
         setattr(lab.aws, name, recording)
     execute(lab)
     assert [(r["pending_service"], r["operation_state"]) for r in seen] == [
-        ("ecr", "unknown"), ("logs", "unknown"), ("iam", "unknown"), ("iam", "unknown"),
-        ("ec2", "unknown"), ("ecs", "unknown"),
+        ("ecr", "unknown"),
+        ("logs", "unknown"),
+        ("iam", "unknown"),
+        ("iam", "unknown"),
+        ("ec2", "unknown"),
+        ("ecs", "unknown"),
     ]
     assert [len(r["created"]) for r in seen] == [0, 1, 2, 3, 4, 5]
     assert [r.get("pending_name") for r in seen][2:4] == [
-        "cnesdata-cap-a1b2c3d4-exec", "cnesdata-cap-a1b2c3d4-task",
+        "cnesdata-cap-a1b2c3d4-exec",
+        "cnesdata-cap-a1b2c3d4-task",
     ]
 
 
@@ -185,7 +204,8 @@ def test_prova_final_le_revisoes_do_run_ativas_e_inativas_e_tolera_nomes_de_fami
         r for r, lane in zip(lab.aws.requests, lab.aws.lanes, strict=True) if lane == "cleanup"
     ]
     final = [
-        dict(r.payload) for r in cleanup_requests[last_delete + 1 :]
+        dict(r.payload)
+        for r in cleanup_requests[last_delete + 1 :]
         if (r.service, r.operation) == ("ecs", "list-task-definitions")
     ]
     assert {p["status"] for p in final} >= {"ACTIVE", "INACTIVE"}
@@ -195,8 +215,8 @@ def test_prova_final_le_revisoes_do_run_ativas_e_inativas_e_tolera_nomes_de_fami
 
 def test_revisao_inativa_que_nunca_foi_apagada_nao_conta_como_vazio(tmp_path: Path) -> None:
     lab = cycle(tmp_path)
-    lab.aws._ecs_delete_task_definitions = (  # type: ignore[method-assign]
-        lambda payload, who: good({"taskDefinitions": [], "failures": []})
+    lab.aws._ecs_delete_task_definitions = lambda payload, who: good(
+        {"taskDefinitions": [], "failures": []}
     )
     outcome = execute(lab)
     assert outcome.status == "incomplete"

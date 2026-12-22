@@ -3,6 +3,7 @@
 Cria tabelas minimas LFCES018/LFCES004/LFCES021 + popula com faker data
 reproduzivel. SQL compativel com Firebird 2.5 (ISQL syntax).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -110,16 +111,18 @@ def _build_vinculos(fake: Faker, n_prof: int, n_estab: int) -> list[dict]:
         if (pid, uid) in used:
             continue
         used.add((pid, uid))
-        out.append({
-            "PROF_ID": pid,
-            "UNIDADE_ID": uid,
-            "COD_CBO": f"{fake.random_int(222105, 515310):06d}",
-            "IND_VINC": f"{fake.random_int(10, 99):02d}0100",
-            "TP_SUS_NAO_SUS": "1",
-            "CG_HORAAMB": fake.random_int(0, 40),
-            "CGHORAOUTR": fake.random_int(0, 10),
-            "CGHORAHOSP": 0,
-        })
+        out.append(
+            {
+                "PROF_ID": pid,
+                "UNIDADE_ID": uid,
+                "COD_CBO": f"{fake.random_int(222105, 515310):06d}",
+                "IND_VINC": f"{fake.random_int(10, 99):02d}0100",
+                "TP_SUS_NAO_SUS": "1",
+                "CG_HORAAMB": fake.random_int(0, 40),
+                "CGHORAOUTR": fake.random_int(0, 10),
+                "CGHORAHOSP": 0,
+            }
+        )
     return out
 
 
@@ -143,7 +146,10 @@ def generate_cnes_seed(output: Path, *, seed: int, rows_per_table: int) -> None:
     output.write_text("\n\n".join(parts), encoding="utf-8")
     logger.info(
         "seed_generated path=%s estabs=%d profs=%d vincs=%d",
-        output, len(estabs), len(profs), len(vincs),
+        output,
+        len(estabs),
+        len(profs),
+        len(vincs),
     )
 
 

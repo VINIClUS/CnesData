@@ -1,4 +1,5 @@
 """Dublês de fronteira boto3/OIDC da suíte AWS-014: gravam chamadas e injetam falhas."""
+
 from __future__ import annotations
 
 import json
@@ -214,8 +215,7 @@ class StaleQueryClient(_Delegating):
         if captured is None:
             return self._delegate.query(**request)
         page = {
-            name: value for name, value in deepcopy(captured).items()
-            if name != "LastEvaluatedKey"
+            name: value for name, value in deepcopy(captured).items() if name != "LastEvaluatedKey"
         }
         self.served_items.extend(page.get("Items", ()))
         return page

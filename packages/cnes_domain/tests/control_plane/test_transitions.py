@@ -23,6 +23,7 @@ from cnes_domain.control_plane.transitions import (
     transition_run,
     transition_run_unit,
 )
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 
@@ -34,7 +35,7 @@ def job(state: JobState) -> Job:
     }
     carries_result = state in {JobState.LEASED, JobState.SUCCEEDED}
     return Job(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         job_id="job-1",
         agent_id="agent-01",
         source_type="CNES_LOCAL",
@@ -57,7 +58,7 @@ def job(state: JobState) -> Job:
 
 def run(state: RunState, *, required: bool = True, missing: tuple[str, ...] = ()) -> Run:
     return Run(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         run_id="run-1",
         competencia="2026-07",
         dataset_name="cnes",
@@ -318,7 +319,7 @@ def test_dataset_version_rejeita_segmentos_nao_canonicos(component: str) -> None
 
 def test_publicacao_rejeita_evento_de_outro_aggregate() -> None:
     version = DatasetVersion(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         dataset_name="cnes",
         version_id="run-1",
         run_id="run-1",
@@ -326,10 +327,10 @@ def test_publicacao_rejeita_evento_de_outro_aggregate() -> None:
         created_at=NOW,
     )
     permit = PublicationPermit(
-        tenant_id="354130", run_id="run-1", policy_version=1, fencing_token=0
+        tenant_id=TenantId("354130"), run_id="run-1", policy_version=1, fencing_token=0
     )
     event = OutboxEvent(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         event_id="event-1",
         event_type="run.published",
         aggregate_id="run-2",
@@ -360,7 +361,7 @@ def test_publicacao_rejeita_evento_de_outro_aggregate() -> None:
 def test_outbox_rejeita_float_nao_finito(payload: dict[str, Any]) -> None:
     with pytest.raises(ValidationError, match="non_finite_json_float"):
         OutboxEvent(
-            tenant_id="354130",
+            tenant_id=TenantId("354130"),
             event_id="event-1",
             event_type="event",
             aggregate_id="run-1",

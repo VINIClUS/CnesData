@@ -90,9 +90,9 @@ def test_lado_a_nao_verde_falha_sem_gravar_a_policy(tmp_path: Path) -> None:
     def blocked_unreadable(who: str, action: str, resource: str, keys: object = None) -> bool:
         if who != "operator" and resource.endswith(BLOCKED):
             return False
-        return original(who, action, resource, keys)  # type: ignore[arg-type]
+        return original(who, action, resource, keys)
 
-    lab.aws.permits = blocked_unreadable  # type: ignore[method-assign]
+    lab.aws.permits = blocked_unreadable
     calls = record(lab)
     with pytest.raises(ServiceFailure) as error:
         run(lab)
@@ -153,9 +153,9 @@ def test_outro_erro_do_put_nao_e_repetido(tmp_path: Path) -> None:
     original = lab.aws.permits
 
     def no_policy(who: str, action: str, resource: str, keys: object = None) -> bool:
-        return action != "s3:PutBucketPolicy" and original(who, action, resource, keys)  # type: ignore[arg-type]
+        return action != "s3:PutBucketPolicy" and original(who, action, resource, keys)
 
-    lab.aws.permits = no_policy  # type: ignore[method-assign]
+    lab.aws.permits = no_policy
     calls = record(lab)
     with pytest.raises(ServiceFailure):
         run(lab)
@@ -170,9 +170,9 @@ def test_controle_depois_da_virada_negado_falha_o_probe(tmp_path: Path) -> None:
         policy = lab.aws.buckets[NAME].policy
         if policy is not None and resource.endswith("/serving/x"):
             return False
-        return original(who, action, resource, keys)  # type: ignore[arg-type]
+        return original(who, action, resource, keys)
 
-    lab.aws.permits = broken  # type: ignore[method-assign]
+    lab.aws.permits = broken
     with pytest.raises(ServiceFailure) as error:
         run(lab)
     assert error.value.args == ("probe=step_failed step=serving_after_flip",)
@@ -201,9 +201,14 @@ def test_cleanup_remove_bucket_que_ainda_tem_a_policy_do_probe(tmp_path: Path) -
     assert operations.index("delete-bucket-policy") < operations.index("delete-bucket")
     policy = next(r for r in lab.aws.requests if r.operation == "delete-bucket-policy")
     delete = next(r for r in lab.aws.requests if r.operation == "delete-bucket")
-    assert dict(policy.payload) == dict(delete.payload) == {
-        "Bucket": NAME, "ExpectedBucketOwner": ACCOUNT,
-    }
+    assert (
+        dict(policy.payload)
+        == dict(delete.payload)
+        == {
+            "Bucket": NAME,
+            "ExpectedBucketOwner": ACCOUNT,
+        }
+    )
     assert cleanup_calls(lab) <= PROFILES["iam-s3"].limits.cleanup_reserve
 
 
@@ -215,7 +220,9 @@ def test_cleanup_remove_bucket_mesmo_com_deny_amplo_que_travaria_o_operador(
         "Version": "2012-10-17",
         "Statement": [
             {
-                "Effect": "Deny", "Action": "s3:DeleteBucket", "Principal": "*",
+                "Effect": "Deny",
+                "Action": "s3:DeleteBucket",
+                "Principal": "*",
                 "Resource": f"arn:aws:s3:::{NAME}",
             }
         ],
@@ -248,7 +255,7 @@ def script_blocked_reads(lab: ProbeLab, codes: list[str | None]) -> None:
         code = pending.pop(0)
         return reply if code is None else denied(code)
 
-    lab.aws.dispatch = scripted  # type: ignore[method-assign]
+    lab.aws.dispatch = scripted
 
 
 def api_heads(calls: list[Call]) -> list[str]:

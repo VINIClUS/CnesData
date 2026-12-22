@@ -1,0 +1,66 @@
+id: tenant-id-outside-constructor
+language: python
+severity: warning
+message: TenantId usado como valor fora de cnes_domain/types.py; na fronteira use `parse_tenant_id(raw)`
+note: |
+  TenantId só nasce em cnes_domain/types.py (isento por caminho), cujo `parse_tenant_id` valida
+  o tenant como componente de chave. Fora dele, o nome só pode aparecer em anotação, import
+  simples ou alias de tipo por subscript/união (`X = tuple[TenantId, str]`). Casa:
+  - o nome como valor: chamada, `<módulo>.TenantId`, `Alias = TenantId`, argumento de chamada
+    (`cast(TenantId, x)`, `cast(list[TenantId], x)`, `TypeAdapter(TenantId)`, `map(TenantId, xs)`);
+  - import com alias (`import ... TenantId as T`);
+  - string de tipo como 1º argumento de chamada, inclusive de `cast` aliasado
+    (`c("TenantId | None", x)`, `cast("Optional[TenantId]", x)`).
+  Fora do alcance: valor via `Any`, `getattr(mod, "TenantId")`, alias de união usado depois num
+  `cast`, `# type: ignore` e funções TypeIs/TypeGuard como `canary_tenant_id`. Testes ficam de
+  fora; campo pydantic TenantId é validado pelos próprios modelos.
+rule:
+  any:
+    - all:
+        - kind: identifier
+          regex: ^TenantId$
+        - not:
+            inside:
+              stopBy: end
+              any:
+                - kind: type
+                - kind: import_from_statement
+                - kind: import_statement
+        - not:
+            all:
+              - inside:
+                  stopBy: end
+                  any:
+                    - kind: subscript
+                    - kind: binary_operator
+              - not:
+                  inside:
+                    stopBy: end
+                    kind: argument_list
+              - not:
+                  any:
+                    - inside:
+                        kind: call
+                        field: function
+                    - inside:
+                        kind: attribute
+                        field: attribute
+                        inside:
+                          kind: call
+                          field: function
+    - kind: aliased_import
+      has:
+        field: name
+        regex: (^|\.)TenantId$
+    - all:
+        - kind: string
+        - regex: ^[rRuU]?["'][\w.\[\], |]*\bTenantId\b[\w.\[\], |]*["']$
+        - not:
+            regex: \w\s+\w
+        - inside:
+            kind: argument_list
+        - nthChild: 1
+ignores:
+  - "**/tests/**"
+  - "**/conftest.py"
+  - packages/cnes_domain/src/cnes_domain/types.py

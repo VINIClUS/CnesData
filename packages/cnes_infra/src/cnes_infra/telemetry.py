@@ -43,6 +43,7 @@ def init_telemetry(service_name: str) -> None:
 def get_tracer(name: str) -> object:
     try:
         from opentelemetry import trace
+
         return trace.get_tracer(name)  # pragma: no cover - otel required
     except ImportError:
         return _NoopTracer()
@@ -61,6 +62,8 @@ class _NoopSpan:
 
 class _NoopTracer:
     def start_as_current_span(
-        self, name: str, **kwargs: object,
+        self,
+        name: str,
+        **kwargs: object,
     ) -> _NoopSpan:
         return _NoopSpan()

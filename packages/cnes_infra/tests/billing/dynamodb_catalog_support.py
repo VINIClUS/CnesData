@@ -11,6 +11,7 @@ from moto import mock_aws
 
 from cnes_domain.billing.commands import AttachStripeCustomerCommand, TransferOwnerCommand
 from cnes_domain.control_plane.entities import IdempotencyRecord
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog, idempotency_digest
 from cnes_infra.billing.dynamodb_items import idempotency_item
 from cnes_infra.control_plane.dynamodb_keys import item_key
@@ -49,7 +50,7 @@ def catalog_env() -> Iterator[Any]:
     with mock_aws():
         client = boto3.client("dynamodb", region_name="us-east-1")
         create_table(client)
-        for tenant in ("tenant-a", "tenant-b", "tenant-c"):
+        for tenant in (TenantId("tenant-a"), TenantId("tenant-b"), TenantId("tenant-c")):
             put_tenant(client, tenant)
         clock = MutableClock(NOW)
         yield client, clock, DynamoBillingCatalog(client, TABLE_NAME, clock.now)
@@ -64,7 +65,9 @@ def get_stored(client: Any, key: tuple[str, str]) -> dict[str, Any] | None:
     return response.get("Item")
 
 
-def idem(tenant: str, scope: str, command: Any, resource: str, **changes: Any) -> dict[str, Any]:
+def idem(
+    tenant: TenantId, scope: str, command: Any, resource: str, **changes: Any
+) -> dict[str, Any]:
     record = IdempotencyRecord(
         tenant_id=tenant,
         scope=scope,

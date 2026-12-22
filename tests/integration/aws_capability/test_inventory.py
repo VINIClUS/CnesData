@@ -21,9 +21,12 @@ from tests.integration.aws_capability.contracts import Ownership, Page, Resource
 def test_pagina_posterior_com_colisao_impede_toda_criacao(lab: Lab, service: str) -> None:
     unrelated = Resource(service, "preexisting-other", "cnesdata-cap-eeeeffff")
     collision = Resource(service, "preexisting-collision", NAME)
-    lab.remote.add(unrelated, Ownership(
-        "111111111111", {"Project": "other"}, "aws-global" if service == "iam" else "us-east-2"
-    ))
+    lab.remote.add(
+        unrelated,
+        Ownership(
+            "111111111111", {"Project": "other"}, "aws-global" if service == "iam" else "us-east-2"
+        ),
+    )
     lab.remote.add(collision)
     outcome = lifecycle.run(lab.spec, lab.ports())
     assert outcome.reason == "run_collision"

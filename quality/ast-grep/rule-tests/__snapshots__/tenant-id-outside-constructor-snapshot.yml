@@ -1,0 +1,146 @@
+id: tenant-id-outside-constructor
+snapshots:
+  Alias = TenantId:
+    labels:
+    - source: TenantId
+      style: primary
+      start: 8
+      end: 16
+  chave = "raw/" + TenantId(raw):
+    labels:
+    - source: TenantId
+      style: primary
+      start: 17
+      end: 25
+  chave = TenantId(raw) | outro:
+    labels:
+    - source: TenantId
+      style: primary
+      start: 8
+      end: 16
+  "class Fronteira:\n    def tenant(self, raw):\n        return TenantId(raw)\n":
+    labels:
+    - source: TenantId
+      style: primary
+      start: 59
+      end: 67
+  "def parse_tenant_id(raw):\n    return TenantId(raw)\n":
+    labels:
+    - source: TenantId
+      style: primary
+      start: 37
+      end: 45
+  from cnes_domain.types import TenantId as T:
+    labels:
+    - source: TenantId as T
+      style: primary
+      start: 30
+      end: 43
+    - source: TenantId
+      style: secondary
+      start: 30
+      end: 38
+  tenant = TenantId("354130"):
+    labels:
+    - source: TenantId
+      style: primary
+      start: 9
+      end: 17
+  tenant = TypeAdapter(TenantId).validate_python(raw):
+    labels:
+    - source: TenantId
+      style: primary
+      start: 21
+      end: 29
+  "tenant = c(\"TenantId\", raw)":
+    labels:
+    - source: "\"TenantId\""
+      style: primary
+      start: 11
+      end: 21
+    - source: ("TenantId", raw)
+      style: secondary
+      start: 10
+      end: 27
+  "tenant = cast(\"Optional[TenantId]\", raw)":
+    labels:
+    - source: "\"Optional[TenantId]\""
+      style: primary
+      start: 14
+      end: 34
+    - source: ("Optional[TenantId]", raw)
+      style: secondary
+      start: 13
+      end: 40
+  "tenant = cast(\"TenantId | None\", raw)":
+    labels:
+    - source: "\"TenantId | None\""
+      style: primary
+      start: 14
+      end: 31
+    - source: ("TenantId | None", raw)
+      style: secondary
+      start: 13
+      end: 37
+  "tenant = cast(\"TenantId\", raw)":
+    labels:
+    - source: "\"TenantId\""
+      style: primary
+      start: 14
+      end: 24
+    - source: ("TenantId", raw)
+      style: secondary
+      start: 13
+      end: 30
+  "tenant = cast('cnes_domain.types.TenantId', raw)":
+    labels:
+    - source: "'cnes_domain.types.TenantId'"
+      style: primary
+      start: 14
+      end: 42
+    - source: ('cnes_domain.types.TenantId', raw)
+      style: secondary
+      start: 13
+      end: 48
+  "tenant = cast(TenantId | None, raw)":
+    labels:
+    - source: TenantId
+      style: primary
+      start: 14
+      end: 22
+  "tenant = cast(TenantId, raw)":
+    labels:
+    - source: TenantId
+      style: primary
+      start: 14
+      end: 22
+  "tenant = cast(list[TenantId], raw)":
+    labels:
+    - source: TenantId
+      style: primary
+      start: 19
+      end: 27
+  tenant = types.TenantId(raw):
+    labels:
+    - source: TenantId
+      style: primary
+      start: 15
+      end: 23
+  "tenants = list(map(TenantId, raws))":
+    labels:
+    - source: TenantId
+      style: primary
+      start: 19
+      end: 27
+  "valor = cache[TenantId(raw)]":
+    labels:
+    - source: TenantId
+      style: primary
+      start: 14
+      end: 22
+  "valor = cache[types.TenantId(raw)]":
+    labels:
+    - source: TenantId
+      style: primary
+      start: 20
+      end: 28

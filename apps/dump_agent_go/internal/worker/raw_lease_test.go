@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cnesdata/dumpagent/internal/breaker"
 	"github.com/cnesdata/dumpagent/internal/delta"
 	"github.com/cnesdata/dumpagent/internal/rawclient"
 	"github.com/cnesdata/dumpagent/internal/upload"
@@ -285,4 +287,24 @@ func TestSettleLiberaLeaseAposFalhasConsecutivasDeDrain(t *testing.T) {
 
 	require.True(t, stopped)
 	require.Equal(t, worker.RawSettleMaxDrainFailures, drains)
+}
+
+func TestSettleNaoContaCircuitoAbertoComoTentativa(t *testing.T) {
+	exe, job := newRawExecutor(t), rawJob()
+	_, err := exe.RunRaw(context.Background(), &job)
+	require.NoError(t, err)
+	stopped, drains := false, 0
+	exe.SettleRaw(context.Background(), func(context.Context) error {
+		drains++
+		if drains <= 3*worker.RawSettleMaxDrainFailures {
+			return fmt.Errorf("put: %w", breaker.ErrOpen)
+		}
+		items, err := exe.RawOutbox.Peek(10)
+		require.NoError(t, err)
+		return exe.RawOutbox.Delete(items[0].Key)
+	}, []worker.LeasedJob{{Job: &job, Ctx: context.Background(), Stop: func() { stopped = true }}},
+		time.Millisecond)
+
+	require.True(t, stopped)
+	require.Equal(t, 3*worker.RawSettleMaxDrainFailures+1, drains)
 }

@@ -25,10 +25,12 @@ if TYPE_CHECKING:
 
     from central_api.services.raw_ingestion import RawIngestionService
     from cnes_domain.ports.control_plane import ControlPlanePort, TypedRawQueryPort
+    from cnes_domain.types import TenantId
     from cnes_infra.ingestion import DatasusCnesRawAdapter
 
     class _ControlPlane(ControlPlanePort, TypedRawQueryPort, Protocol):
         pass
+
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +48,7 @@ _TERMINAL_STATES = (
 
 @dataclass(frozen=True, slots=True)
 class NationalRefreshRequest:
-    tenant_id: str
+    tenant_id: TenantId
     competencia: str
     snapshot_id: str
     idempotency_key: str
@@ -112,7 +114,7 @@ class NationalIngestionService:
             )
         )
 
-    def _ensure_agent(self, tenant_id: str) -> Agent:
+    def _ensure_agent(self, tenant_id: TenantId) -> Agent:
         agent = self._control_plane.get_agent(tenant_id, AGENT_ID)
         if agent is not None:
             if agent.state is AgentState.REVOKED:
@@ -219,7 +221,7 @@ def _canonical_bytes(manifest: BaseModel) -> bytes:
     return manifest.model_dump_json(exclude_none=False, by_alias=False).encode()
 
 
-def _agent_fingerprint(tenant_id: str) -> str:
+def _agent_fingerprint(tenant_id: TenantId) -> str:
     return sha256(f"{AGENT_ID}\x1f{tenant_id}".encode()).hexdigest()
 
 
@@ -234,5 +236,5 @@ def _job_id(request: NationalRefreshRequest) -> str:
     return sha256("\x1f".join(parts).encode()).hexdigest()
 
 
-def _event_id(tenant_id: str, job_id: str) -> str:
+def _event_id(tenant_id: TenantId, job_id: str) -> str:
     return sha256(f"job.created\x1f{tenant_id}\x1f{job_id}".encode()).hexdigest()

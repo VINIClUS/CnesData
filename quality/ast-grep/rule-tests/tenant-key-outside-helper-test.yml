@@ -1,0 +1,20 @@
+id: tenant-key-outside-helper
+valid:
+  - partition = tenant_partition(tenant_id)
+  - pk, sk = entity_key(tenant_id, "RUN", run_id)
+  - prefixo = "BILLING#TENANT#"
+  - |
+    """Documenta o formato TENANT#<hex>."""
+  - item = entity_key(tenant_id, "TENANT", tenant_id)
+  - encoded = encode_model(tenant, "TENANT", key)
+  - coluna = "TENANT_ID"
+invalid:
+  - partition = f"TENANT#{key_component(tenant_id)}"
+  - _TENANT_PREFIX = "TENANT#"
+  - |
+    gsi = {"gsi1sk": f"TENANT#{key_component(membership.tenant_id)}"}
+  - sk = 'TENANT#_GLOBAL'
+  - pk = "TENANT" + "#" + tenant_id
+  - pk = f"TENANT{SEP}{tenant_id}"
+  - pk = "TENANT%s%s" % (SEP, tenant_id)
+  - pk = "TENANT{}{}".format(SEP, tenant_id)

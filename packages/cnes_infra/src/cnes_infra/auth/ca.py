@@ -1,8 +1,10 @@
 """CertAuthority: load root CA + issue 90-day leaf certs."""
+
 from __future__ import annotations
 
 import datetime as dt
 import logging
+from typing import TYPE_CHECKING
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -14,6 +16,9 @@ from cnes_infra.auth.cert_extensions import (
     TENANT_ID_OID,
     encode_extension_value,
 )
+
+if TYPE_CHECKING:
+    from cnes_domain.types import TenantId
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +38,7 @@ class CertAuthority:
         *,
         csr_pem: bytes,
         agent_id: str,
-        tenant_id: str,
+        tenant_id: TenantId,
         ttl_days: int = 90,
     ) -> bytes:
         try:
@@ -54,14 +59,20 @@ class CertAuthority:
             .not_valid_before(now - dt.timedelta(minutes=1))
             .not_valid_after(now + dt.timedelta(days=ttl_days))
             .add_extension(
-                x509.BasicConstraints(ca=False, path_length=None), critical=True,
+                x509.BasicConstraints(ca=False, path_length=None),
+                critical=True,
             )
             .add_extension(
                 x509.KeyUsage(
-                    digital_signature=True, content_commitment=False,
-                    key_encipherment=True, data_encipherment=False,
-                    key_agreement=False, key_cert_sign=False, crl_sign=False,
-                    encipher_only=False, decipher_only=False,
+                    digital_signature=True,
+                    content_commitment=False,
+                    key_encipherment=True,
+                    data_encipherment=False,
+                    key_agreement=False,
+                    key_cert_sign=False,
+                    crl_sign=False,
+                    encipher_only=False,
+                    decipher_only=False,
                 ),
                 critical=True,
             )
@@ -71,13 +82,15 @@ class CertAuthority:
             )
             .add_extension(
                 x509.UnrecognizedExtension(
-                    TENANT_ID_OID, encode_extension_value(tenant_id),
+                    TENANT_ID_OID,
+                    encode_extension_value(tenant_id),
                 ),
                 critical=False,
             )
             .add_extension(
                 x509.UnrecognizedExtension(
-                    AGENT_ID_OID, encode_extension_value(agent_id),
+                    AGENT_ID_OID,
+                    encode_extension_value(agent_id),
                 ),
                 critical=False,
             )
@@ -85,7 +98,10 @@ class CertAuthority:
         leaf = builder.sign(self._root_key, hashes.SHA256())
         logger.info(
             "ca_issued_cert agent_id=%s tenant_id=%s ttl_days=%d serial=%s",
-            agent_id, tenant_id, ttl_days, leaf.serial_number,
+            agent_id,
+            tenant_id,
+            ttl_days,
+            leaf.serial_number,
         )
         return leaf.public_bytes(serialization.Encoding.PEM)
 

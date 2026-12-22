@@ -108,7 +108,9 @@ def test_body_grande_emite_payload_too_large(env) -> None:
 
 def test_content_length_invalido_emite_falha(env) -> None:
     response = env.client.post(
-        URL, content=b"{}", headers={**SIGNATURE, "Content-Length": "-1"},
+        URL,
+        content=b"{}",
+        headers={**SIGNATURE, "Content-Length": "-1"},
     )
 
     assert response.status_code == 400

@@ -1,0 +1,69 @@
+id: no-direct-clock
+language: python
+severity: warning
+message: relógio lido direto; injete um clock (ClockPort ou função `_utc_now`/`*_clock`)
+note: |
+  Adapter de clock = função chamada `utc_now`/`_utc_now` ou com o segmento `clock` no nome
+  (`get_billing_clock`, `clock_utc`). Cobre datetime.now/utcnow (inclusive por alias
+  `from datetime import datetime as dt`), time.time/time_ns, gmtime/localtime sem argumento
+  e `from time import time`/`time_ns`. Testes ficam fora: congelam ou calculam tempo.
+rule:
+  all:
+    - any:
+        - pattern: datetime.now($$$)
+        - pattern: datetime.utcnow($$$)
+        - pattern: $MODULE.datetime.now($$$)
+        - pattern: $MODULE.datetime.utcnow($$$)
+        - pattern: time.time()
+        - pattern: time.time_ns()
+        - pattern: time.gmtime()
+        - pattern: time.localtime()
+        - all:
+            - any:
+                - pattern: $ALIAS.now($$$)
+                - pattern: $ALIAS.utcnow($$$)
+            - inside:
+                kind: module
+                stopBy: end
+                has:
+                  stopBy: end
+                  kind: import_from_statement
+                  all:
+                    - has: { field: module_name, regex: ^datetime$ }
+                    - has:
+                        kind: aliased_import
+                        all:
+                          - has: { field: name, regex: ^datetime$ }
+                          - has: { field: alias, pattern: $ALIAS }
+        - all:
+            - pattern: time()
+            - inside:
+                kind: module
+                stopBy: end
+                has:
+                  stopBy: end
+                  kind: import_from_statement
+                  all:
+                    - has: { field: module_name, regex: ^time$ }
+                    - has: { field: name, regex: ^time$ }
+        - all:
+            - pattern: time_ns()
+            - inside:
+                kind: module
+                stopBy: end
+                has:
+                  stopBy: end
+                  kind: import_from_statement
+                  all:
+                    - has: { field: module_name, regex: ^time$ }
+                    - has: { field: name, regex: ^time_ns$ }
+    - not:
+        inside:
+          stopBy: end
+          kind: function_definition
+          has:
+            field: name
+            regex: ^_?utc_now$|(^|_)clock(_|$)
+ignores:
+  - "**/tests/**"
+  - "**/conftest.py"

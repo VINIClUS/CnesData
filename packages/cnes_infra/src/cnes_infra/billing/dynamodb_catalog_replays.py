@@ -9,6 +9,7 @@ from cnes_domain.billing.models import (
     BillingAccountTenantLink,
     ReadConsistency,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import (
     decode_tenant_account,
     get_item,
@@ -22,10 +23,10 @@ class DynamoLateReplayMixin:
     _table: str
 
     get_account: Callable[[str], BillingAccount | None]
-    get_tenant_link: Callable[[str, str, ReadConsistency], BillingAccountTenantLink | None]
+    get_tenant_link: Callable[[str, TenantId, ReadConsistency], BillingAccountTenantLink | None]
 
     def _stored_pair(
-        self, billing_account_id: str, tenant_id: str
+        self, billing_account_id: str, tenant_id: TenantId
     ) -> tuple[BillingAccount, BillingAccountTenantLink] | None:
         item = get_item(self._client, self._table, tenant_account_key(tenant_id), True)
         if item is None or decode_tenant_account(item, tenant_id) != billing_account_id:

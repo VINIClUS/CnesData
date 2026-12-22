@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
+from central_api.openapi_responses import detail_errors
 from central_api.routes.raw_jobs import (
     _error_code,  # pyright: ignore[reportPrivateUsage]
     _utc_now,  # pyright: ignore[reportPrivateUsage]
@@ -28,6 +29,7 @@ router = APIRouter(prefix="/api/v1/edge", tags=["edge-raw"])
     "/raw-manifests",
     response_model=RawManifestResponse,
     responses={
+        **detail_errors(400, 404),
         409: {
             "content": {
                 "application/json": {
@@ -44,7 +46,7 @@ router = APIRouter(prefix="/api/v1/edge", tags=["edge-raw"])
                     }
                 }
             }
-        }
+        },
     },
 )
 def register_raw_manifest(

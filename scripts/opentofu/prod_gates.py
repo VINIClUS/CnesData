@@ -20,7 +20,9 @@ UPDATE_ATTRIBUTES = {MACHINE: "definition"}
 QUIET = (["no-op"], ["read"])
 # The state keeps "" and {} where the config is null; the provider shows it only on replace.
 PROVIDER_EMPTY: dict[str, tuple[object, ...]] = {
-    "ipc_mode": ("", None), "pid_mode": ("", None), "tags": ({}, None),
+    "ipc_mode": ("", None),
+    "pid_mode": ("", None),
+    "tags": ({}, None),
 }
 
 
@@ -75,8 +77,11 @@ def summary(plan: Node) -> dict[str, int]:
     Returns: Contagem add/change/destroy no critério do `tofu plan`.
     """
     actions = [action for _, joined in changes(plan) for action in joined.split(",")]
-    return {"add": actions.count("create"), "change": actions.count("update"),
-            "destroy": actions.count("delete")}
+    return {
+        "add": actions.count("create"),
+        "change": actions.count("update"),
+        "destroy": actions.count("delete"),
+    }
 
 
 def gate_a(plan: Node) -> list[str]:
@@ -99,7 +104,8 @@ def _changed(change: Node, count_unknown: bool) -> list[str]:
     unknown = change.get("after_unknown") or {}
     keys = set(before) | set(after) | set(unknown)
     return sorted(
-        key for key in keys
+        key
+        for key in keys
         if (count_unknown and _unknown(unknown.get(key)))
         or (not _unknown(unknown.get(key)) and before.get(key) != after.get(key))
     )
@@ -113,8 +119,9 @@ def _provider_empty(key: str, change: Node) -> bool:
 
 def _task_problems(address: str, change: Node, digest: str) -> list[str]:
     problems = []
-    changed = [key for key in _changed(change, count_unknown=False)
-               if not _provider_empty(key, change)]
+    changed = [
+        key for key in _changed(change, count_unknown=False) if not _provider_empty(key, change)
+    ]
     if not set(changed) <= {"container_definitions"}:
         problems.append(f"attributes address={address} changed={','.join(changed)}")
     definitions = (change["after"] or {}).get("container_definitions")
@@ -141,12 +148,18 @@ def gate_b(plan: Node, digest: str) -> list[str]:
     """Args: Plano num digest diferente do vivo e o digest pedido.
     Returns: Problemas fora de: replace das 3 task definitions e update da SFN; IAM nenhum.
     """
-    active = [item for item in plan.get("resource_changes", [])
-              if item["change"]["actions"] not in QUIET]
-    seen = {item["address"]: ",".join(sorted(item["change"]["actions"], reverse=True))
-            for item in active}
-    missing = [f"missing address={address} actions={actions}"
-               for address, actions in REQUIRED.items() if seen.get(address) != actions]
+    active = [
+        item for item in plan.get("resource_changes", []) if item["change"]["actions"] not in QUIET
+    ]
+    seen = {
+        item["address"]: ",".join(sorted(item["change"]["actions"], reverse=True))
+        for item in active
+    }
+    missing = [
+        f"missing address={address} actions={actions}"
+        for address, actions in REQUIRED.items()
+        if seen.get(address) != actions
+    ]
     return missing + [problem for item in active for problem in _change_problems(item, digest)]
 
 
@@ -170,7 +183,8 @@ def compare_config(document: Node, expected: dict[str, str]) -> list[str]:
     actual = runtime_config(document)
     return [
         f"config key={key} mismatch={_mismatch(key, actual, expected)}"
-        for key in sorted(set(actual) | set(expected)) if actual.get(key) != expected.get(key)
+        for key in sorted(set(actual) | set(expected))
+        if actual.get(key) != expected.get(key)
     ]
 
 

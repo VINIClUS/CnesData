@@ -2,6 +2,8 @@
 
 import pytest
 
+from cnes_domain.types import TenantId
+
 pytest.importorskip("moto")
 
 import json
@@ -38,7 +40,9 @@ from tests.integration.billing._execution_stack import Case
 pytestmark = [pytest.mark.chaos]
 
 DYNAMO_SHADOW = Case(
-    "dynamodb-shadow", stripe=True, enforcement=BillingEnforcementMode.SHADOW,
+    "dynamodb-shadow",
+    stripe=True,
+    enforcement=BillingEnforcementMode.SHADOW,
 )
 REVOKED = replace(default_snapshot(), subscription_status=SubscriptionStatus.ADMIN_REVOKED)
 
@@ -77,18 +81,23 @@ def _break_observer(stack: ApiStack, failing: frozenset[str], error: Exception |
 @pytest.fixture
 def stack(tmp_path: Path) -> Iterator[ApiStack]:
     with open_api_stack(DYNAMO_SHADOW, tmp_path, REVOKED) as opened:
-        opened.plane.put_membership(Membership(
-            tenant_id=TENANT, user_id=VIEWER, role="viewer", created_at=NOW,
-        ))
+        opened.plane.put_membership(
+            Membership(
+                tenant_id=TENANT,
+                user_id=VIEWER,
+                role="viewer",
+                created_at=NOW,
+            )
+        )
         seed_dataset(opened, "cnes", utc_now())
         yield opened
 
 
 def _statuses(stack: ApiStack) -> tuple[int, int, int]:
     client = build_client(stack)
-    agent = client.get(NEXT_JOB_URL, headers=edge_headers("agent-1", tenant="sem-link"))
+    agent = client.get(NEXT_JOB_URL, headers=edge_headers("agent-1", tenant=TenantId("sem-link")))
     serving = client.get(SERVING_URL.format(dataset="cnes"), headers=user_headers(VIEWER))
-    tenant = create_tenant(client, "novo-tenant")
+    tenant = create_tenant(client, TenantId("novo-tenant"))
     return agent.status_code, serving.status_code, tenant.status_code
 
 
@@ -108,7 +117,9 @@ def _metrics(capsys: pytest.CaptureFixture[str]) -> list[str]:
     ids=["get_item", "get_item-query"],
 )
 def test_leitura_quebrada_mantem_status_e_emite_metrica_de_falha(
-    stack: ApiStack, capsys: pytest.CaptureFixture[str], failing: frozenset[str],
+    stack: ApiStack,
+    capsys: pytest.CaptureFixture[str],
+    failing: frozenset[str],
 ) -> None:
     _break_observer(stack, failing, None)
 
@@ -119,7 +130,8 @@ def test_leitura_quebrada_mantem_status_e_emite_metrica_de_falha(
 
 
 def test_outbox_quebrado_mantem_status_e_emite_metrica_de_outbox(
-    stack: ApiStack, capsys: pytest.CaptureFixture[str],
+    stack: ApiStack,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     _break_observer(stack, frozenset({"transact_write_items"}), None)
 
@@ -132,7 +144,8 @@ def test_outbox_quebrado_mantem_status_e_emite_metrica_de_outbox(
 
 
 def test_erro_inesperado_no_outbox_mantem_status_e_emite_metrica_de_falha(
-    stack: ApiStack, capsys: pytest.CaptureFixture[str],
+    stack: ApiStack,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     _break_observer(stack, frozenset({"transact_write_items"}), RuntimeError("boom"))
 

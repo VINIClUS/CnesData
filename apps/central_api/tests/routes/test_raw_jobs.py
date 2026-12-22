@@ -22,6 +22,7 @@ from cnes_domain.control_plane.entities import Agent, Job
 from cnes_domain.control_plane.enums import AgentState, JobState
 from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost, NotFound
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.ports.control_plane import ControlPlanePort
@@ -85,7 +86,7 @@ class ControlPlane:
         self.renew_error: Exception | None = None
         self.renew_result: Job | None = None
 
-    def get_agent(self, tenant_id: str, agent_id: str) -> Agent | None:
+    def get_agent(self, tenant_id: TenantId, agent_id: str) -> Agent | None:
         self.calls.append("get_agent")
         return self.agent
 
@@ -96,12 +97,10 @@ class ControlPlane:
         if self.agent.state is AgentState.REVOKED:
             raise Conflict("agent_revoked")
         if (self.agent.tenant_id, self.agent.agent_id) == (tenant_id, agent_id):
-            self.agent = self.agent.model_copy(update={
-                "certificate_fingerprint": fingerprint,
-            })
+            self.agent = self.agent.model_copy(update={"certificate_fingerprint": fingerprint})
         return self.agent
 
-    def list_claimable_jobs(self, tenant_id: str, agent_id: str, limit: int):
+    def list_claimable_jobs(self, tenant_id: TenantId, agent_id: str, limit: int):
         self.calls.append(f"list:{tenant_id}:{agent_id}:{limit}")
         return self.jobs[:limit]
 
@@ -113,15 +112,17 @@ class ControlPlane:
                 return None
             self.claimed.add(command.job_id)
         candidate = next(item for item in self.jobs if item.job_id == command.job_id)
-        return candidate.model_copy(update={
-            "state": JobState.LEASED,
-            "attempt": candidate.attempt + 1,
-            "fencing_token": candidate.fencing_token + 1,
-            "lease_owner": command.owner,
-            "lease_until": command.now + timedelta(seconds=command.lease_seconds),
-        })
+        return candidate.model_copy(
+            update={
+                "state": JobState.LEASED,
+                "attempt": candidate.attempt + 1,
+                "fencing_token": candidate.fencing_token + 1,
+                "lease_owner": command.owner,
+                "lease_until": command.now + timedelta(seconds=command.lease_seconds),
+            }
+        )
 
-    def get_job(self, tenant_id: str, job_id: str) -> Job | None:
+    def get_job(self, tenant_id: TenantId, job_id: str) -> Job | None:
         self.calls.append(f"job:{tenant_id}:{job_id}")
         return next((item for item in self.jobs if item.job_id == job_id), None)
 
@@ -132,9 +133,11 @@ class ControlPlane:
             return self.renew_result
         current = self.get_job(command.tenant_id, command.job_id)
         assert current is not None
-        return current.model_copy(update={
-            "lease_until": command.now + timedelta(seconds=command.lease_seconds),
-        })
+        return current.model_copy(
+            update={
+                "lease_until": command.now + timedelta(seconds=command.lease_seconds),
+            }
+        )
 
 
 class ObjectStore:
@@ -162,7 +165,7 @@ def client(control: ControlPlane, *, upload: RawUploadService | None = None) -> 
     app = FastAPI()
     app.include_router(router)
     identity = EdgeIdentity(
-        tenant_id="354130", agent_id="agent-1", certificate_fingerprint=FINGERPRINT
+        tenant_id=TenantId("354130"), agent_id="agent-1", certificate_fingerprint=FINGERPRINT
     )
     app.dependency_overrides[get_edge_identity] = lambda: identity
     app.dependency_overrides[get_control_plane] = lambda: control
@@ -202,7 +205,7 @@ def test_provider_nao_configurado_falha_fechado(provider) -> None:
     ("current", "status", "detail"),
     [
         (agent(state=AgentState.REVOKED), 403, "agent_revoked"),
-        (agent(tenant_id="other"), 403, "agent_identity_mismatch"),
+        (agent(tenant_id=TenantId("other")), 403, "agent_identity_mismatch"),
     ],
 )
 def test_identidade_invalida_rejeita_claim(current, status: int, detail: str) -> None:
@@ -323,9 +326,7 @@ def test_heartbeat_rejeita_fence_ou_lease_obsoleto(monkeypatch, error, detail: s
     control = ControlPlane(agent(), (leased,))
     control.renew_error = error
 
-    response = client(control).post(
-        "/api/v1/edge/jobs/job-1/heartbeat", json={"fencing_token": 7}
-    )
+    response = client(control).post("/api/v1/edge/jobs/job-1/heartbeat", json={"fencing_token": 7})
 
     expected_status = 404 if isinstance(error, NotFound) else 409
     assert response.status_code == expected_status
@@ -364,9 +365,7 @@ def test_heartbeat_rejeita_retorno_sem_lease(monkeypatch) -> None:
     control = ControlPlane(agent(), (leased,))
     control.renew_result = job()
 
-    response = client(control).post(
-        "/api/v1/edge/jobs/job-1/heartbeat", json={"fencing_token": 7}
-    )
+    response = client(control).post("/api/v1/edge/jobs/job-1/heartbeat", json={"fencing_token": 7})
 
     assert response.status_code == 409
     assert response.json() == {"detail": "job_not_leased"}
@@ -391,7 +390,8 @@ def test_raw_upload_body_rejeita_fencing_token_invalido(token: str) -> None:
 
     assert captured.value.status_code == 422
     assert cast("list[dict[str, object]]", captured.value.detail)[0]["loc"] == [
-        "header", "X-Fencing-Token",
+        "header",
+        "X-Fencing-Token",
     ]
 
 

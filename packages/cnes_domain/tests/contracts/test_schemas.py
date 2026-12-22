@@ -6,34 +6,38 @@ from cnes_domain.contracts.schemas import EstabelecimentoContract, ProfissionalC
 
 
 def _df_prof_valido() -> pl.DataFrame:
-    return pl.DataFrame({
-        "CNS": ["123456789012345"],
-        "CPF": ["12345678901"],
-        "NOME_PROFISSIONAL": ["Ana Silva"],
-        "SEXO": ["F"],
-        "CBO": ["515105"],
-        "CNES": ["1234567"],
-        "TIPO_VINCULO": ["30"],
-        "SUS": ["S"],
-        "CH_TOTAL": [40],
-        "CH_AMBULATORIAL": [20],
-        "CH_OUTRAS": [10],
-        "CH_HOSPITALAR": [10],
-        "FONTE": ["LOCAL"],
-    })
+    return pl.DataFrame(
+        {
+            "CNS": ["123456789012345"],
+            "CPF": ["12345678901"],
+            "NOME_PROFISSIONAL": ["Ana Silva"],
+            "SEXO": ["F"],
+            "CBO": ["515105"],
+            "CNES": ["1234567"],
+            "TIPO_VINCULO": ["30"],
+            "SUS": ["S"],
+            "CH_TOTAL": [40],
+            "CH_AMBULATORIAL": [20],
+            "CH_OUTRAS": [10],
+            "CH_HOSPITALAR": [10],
+            "FONTE": ["LOCAL"],
+        }
+    )
 
 
 def _df_estab_valido() -> pl.DataFrame:
-    return pl.DataFrame({
-        "CNES": ["1234567"],
-        "NOME_FANTASIA": ["UBS Centro"],
-        "TIPO_UNIDADE": ["01"],
-        "CNPJ_MANTENEDORA": ["55293427000117"],
-        "NATUREZA_JURIDICA": ["1023"],
-        "COD_MUNICIPIO": ["354130"],
-        "VINCULO_SUS": ["S"],
-        "FONTE": ["LOCAL"],
-    })
+    return pl.DataFrame(
+        {
+            "CNES": ["1234567"],
+            "NOME_FANTASIA": ["UBS Centro"],
+            "TIPO_UNIDADE": ["01"],
+            "CNPJ_MANTENEDORA": ["55293427000117"],
+            "NATUREZA_JURIDICA": ["1023"],
+            "COD_MUNICIPIO": ["354130"],
+            "VINCULO_SUS": ["S"],
+            "FONTE": ["LOCAL"],
+        }
+    )
 
 
 def test_profissional_valido_passa():

@@ -78,7 +78,9 @@ def test_virada_do_mes_conta_de_novo_no_mes_novo() -> None:
     assert (late.period, early.period) == ("2026-10", "2026-11")
     assert decide_attempt(1, ledgers[late.period], late).status is AttemptStatus.ALREADY_COUNTED
     assert decide_attempt(0, ledgers[early.period], early) == AttemptOutcome(
-        AttemptStatus.COUNTED, 1, LIMIT,
+        AttemptStatus.COUNTED,
+        1,
+        LIMIT,
     )
 
 
@@ -119,12 +121,15 @@ def test_periodo_exige_instante_utc(instant: object) -> None:
         (lambda: ConsumeExecutionAttempt(ENV, PERIOD, DISPATCH, OFFSET), "datetime_not_utc"),
         (lambda: ConsumeExecutionAttempt(ENV, PERIOD, DISPATCH, NOW, 0), "out_of_range"),
         (lambda: ConsumeExecutionAttempt(ENV, PERIOD, DISPATCH, NOW, True), "out_of_range"),
-        (lambda: ConsumeExecutionAttempt(ENV, PERIOD, DISPATCH, NOW, cast("int", "200")),
-         "out_of_range"),
+        (
+            lambda: ConsumeExecutionAttempt(ENV, PERIOD, DISPATCH, NOW, cast("int", "200")),
+            "out_of_range",
+        ),
     ],
 )
 def test_comando_valida_ambiente_periodo_instante_dispatch_e_limite(
-    build: Callable[[], object], reason: str,
+    build: Callable[[], object],
+    reason: str,
 ) -> None:
     with pytest.raises(ValueError, match=f"reason={reason}"):
         build()
@@ -147,12 +152,28 @@ def test_erro_de_validacao_nomeia_o_campo(build: Callable[[], object], field: st
 @pytest.mark.parametrize(
     "dispatch_id",
     [
-        " " * 16, "0123456789ABCDEF", "0123456789abcde", "0123456789abcdef0", "a" * 1024,
-        "", " 123456789abcdef", "0123456789abcdef\n", "0123456789abcdeg", None,
+        " " * 16,
+        "0123456789ABCDEF",
+        "0123456789abcde",
+        "0123456789abcdef0",
+        "a" * 1024,
+        "",
+        " 123456789abcdef",
+        "0123456789abcdef\n",
+        "0123456789abcdeg",
+        None,
     ],
     ids=[
-        "espacos", "maiusculas", "15-chars", "17-chars", "1024-chars", "vazio", "espaco-inicial",
-        "quebra-de-linha", "nao-hex", "nao-texto",
+        "espacos",
+        "maiusculas",
+        "15-chars",
+        "17-chars",
+        "1024-chars",
+        "vazio",
+        "espaco-inicial",
+        "quebra-de-linha",
+        "nao-hex",
+        "nao-texto",
     ],
 )
 def test_rejeita_dispatch_id_fora_do_formato_hex16(dispatch_id: object) -> None:
@@ -171,5 +192,7 @@ def test_comando_e_resultado_sao_imutaveis() -> None:
 
 def test_status_da_tentativa_tem_valores_estaveis() -> None:
     assert {status.value for status in AttemptStatus} == {
-        "counted", "already_counted", "exhausted",
+        "counted",
+        "already_counted",
+        "exhausted",
     }

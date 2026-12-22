@@ -1,4 +1,5 @@
 """Namespace reservado, binding imutável e admissão do holder sintético."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -7,11 +8,12 @@ from datetime import datetime, timedelta
 import pytest
 
 from cnes_domain.control_plane.environment_gate import PermitHolder
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_domain.orchestration.mode_canary import (
     ModeCanaryBinding,
     ModeCanaryGrant,
     SyntheticContextRequired,
+    canary_tenant_id,
     is_canonical_mode_canary_tenant,
     is_mode_canary_namespace,
     require_context,
@@ -23,6 +25,7 @@ from cnes_domain.ports.environment_gate import (
     ExecutionPresence,
     UnitAdmission,
 )
+from cnes_domain.types import TenantId, parse_tenant_id
 from packages.cnes_domain.tests.orchestration.test_dispatch_admission import (
     ENV,
     GRACE,
@@ -36,7 +39,7 @@ from packages.cnes_domain.tests.orchestration.test_dispatch_admission import (
 )
 
 CANARY_ID = "0123456789abcdef0123456789abcdef"
-TENANT = f"prod-canary-{CANARY_ID}"
+TENANT = TenantId(f"prod-canary-{CANARY_ID}")
 OWNER = "a" * 64
 RECORD = "b" * 64
 
@@ -67,9 +70,20 @@ def test_tenant_normal_nao_pertence_ao_namespace_reservado() -> None:
 def test_somente_forma_canonica_e_elegivel_ao_contexto() -> None:
     assert is_canonical_mode_canary_tenant(TENANT)
     for tenant in (
-        TENANT.upper(), f"{TENANT}\n", f"prod-canary-{CANARY_ID[:-1]}", f"{TENANT}0", "354130",
+        TENANT.upper(),
+        f"{TENANT}\n",
+        f"prod-canary-{CANARY_ID[:-1]}",
+        f"{TENANT}0",
+        "354130",
     ):
         assert not is_canonical_mode_canary_tenant(tenant)
+
+
+def test_tenant_do_canary_e_a_forma_canonica_e_um_componente_de_chave() -> None:
+    assert canary_tenant_id(CANARY_ID) == TENANT == parse_tenant_id(TENANT)
+    for canary_id in (CANARY_ID.upper(), CANARY_ID[:-1], f"{CANARY_ID}0", "a/b", ""):
+        with pytest.raises(ValueError, match="reason=canary_id_invalid field=canary_id"):
+            canary_tenant_id(canary_id)
 
 
 def test_synthetic_context_required_e_value_error() -> None:
@@ -81,7 +95,7 @@ def test_binding_valido_autoriza_apenas_tenant_e_runs_declarados() -> None:
     assert binding.permits(TENANT, "unit-aaaaaaaaaaaaaaaa")
     assert binding.permits(TENANT, "unit-bbbbbbbbbbbbbbbb")
     assert not binding.permits(TENANT, "unit-cccccccccccccccc")
-    assert not binding.permits("prod-canary-" + "f" * 32, "unit-aaaaaaaaaaaaaaaa")
+    assert not binding.permits(TenantId("prod-canary-" + "f" * 32), "unit-aaaaaaaaaaaaaaaa")
 
 
 @pytest.mark.parametrize(
@@ -116,15 +130,15 @@ def test_binding_aceita_contexto_readiness() -> None:
 
 
 def test_require_normal_tenant_recusa_somente_o_namespace_reservado() -> None:
-    require_normal_tenant("354130")
+    require_normal_tenant(TenantId("354130"))
     with pytest.raises(SyntheticContextRequired, match="field=tenant_id"):
-        require_normal_tenant(TENANT.upper())
+        require_normal_tenant(TenantId(TENANT.upper()))
 
 
 def test_require_context_exige_binding_que_permita_o_run_sintetico() -> None:
     binding = _binding()
-    require_context(None, "354130", "run-a")
-    require_context(binding, "354130", "run-a")
+    require_context(None, TenantId("354130"), "run-a")
+    require_context(binding, TenantId("354130"), "run-a")
     require_context(binding, TENANT, "unit-aaaaaaaaaaaaaaaa")
     for installed, run_id in ((None, "unit-aaaaaaaaaaaaaaaa"), (binding, "unit-x")):
         with pytest.raises(SyntheticContextRequired, match="field=tenant_id"):
@@ -132,7 +146,9 @@ def test_require_context_exige_binding_que_permita_o_run_sintetico() -> None:
 
 
 SYNTHETIC = PermitHolder(
-    "prod-canary-0123456789abcdef0123456789abcdef", "unit-aaaaaaaaaaaaaaaa", "0123456789abcdef"
+    TenantId("prod-canary-0123456789abcdef0123456789abcdef"),
+    "unit-aaaaaaaaaaaaaaaa",
+    "0123456789abcdef",
 )
 
 
@@ -160,7 +176,9 @@ def probe() -> _Probe:
 
 
 def _service(gate: _MemoryGate, probe: _Probe, provider: _Provider | None) -> EnvironmentAdmission:
-    return EnvironmentAdmission(gate, probe, ENV, LEASE, mode_canary=provider)
+    return EnvironmentAdmission(
+        AdmissionDependencies(gate, probe, mode_canary=provider), ENV, LEASE
+    )
 
 
 def test_mesma_flag_sem_registro_nao_admite(gate: _MemoryGate, probe: _Probe) -> None:
@@ -185,7 +203,8 @@ def test_fence_closed_admite_so_holder_assinado(gate: _MemoryGate, probe: _Probe
 
 
 def test_reentrada_sem_execucao_exige_binding_ainda_valido(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     gate.fence = _closed_fence()
     provider = _Provider({SYNTHETIC: ModeCanaryGrant("r1")})
@@ -202,7 +221,8 @@ def test_reentrada_sem_execucao_exige_binding_ainda_valido(
 
 
 def test_normal_admission_nao_reconcilia_permit_sintetico(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     held = gate.hold(SYNTHETIC, execution_ref=_ref(SYNTHETIC.dispatch_id))
     probe.presence[SYNTHETIC.dispatch_id] = ExecutionPresence.TERMINAL
@@ -217,7 +237,8 @@ def test_normal_admission_nao_reconcilia_permit_sintetico(
 
 
 def test_reconcile_e_settle_normais_nao_liberam_permit_sintetico(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     held = gate.hold(SYNTHETIC, execution_ref=_ref(SYNTHETIC.dispatch_id))
     probe.presence[SYNTHETIC.dispatch_id] = ExecutionPresence.TERMINAL
@@ -231,7 +252,8 @@ def test_reconcile_e_settle_normais_nao_liberam_permit_sintetico(
 
 
 def test_contexto_autorizado_liquida_permit_sintetico_terminal(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     gate.hold(SYNTHETIC, execution_ref=_ref(SYNTHETIC.dispatch_id))
     probe.presence[SYNTHETIC.dispatch_id] = ExecutionPresence.TERMINAL
@@ -244,7 +266,8 @@ def test_contexto_autorizado_liquida_permit_sintetico_terminal(
 
 
 def test_contexto_canary_reconcilia_permit_de_holder_normal_sem_consultar_binding(
-    gate: _MemoryGate, probe: _Probe,
+    gate: _MemoryGate,
+    probe: _Probe,
 ) -> None:
     gate.hold(HOLDER, execution_ref=_ref(HOLDER.dispatch_id))
     probe.presence[HOLDER.dispatch_id] = ExecutionPresence.TERMINAL

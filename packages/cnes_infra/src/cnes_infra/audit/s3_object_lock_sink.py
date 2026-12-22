@@ -25,9 +25,7 @@ def _safe_component(value: str) -> str:
 
 
 def _canonical_event(event: OutboxEvent) -> bytes:
-    return json.dumps(
-        event.model_dump(mode="json"), sort_keys=True, separators=(",", ":")
-    ).encode()
+    return json.dumps(event.model_dump(mode="json"), sort_keys=True, separators=(",", ":")).encode()
 
 
 class S3ObjectLockAuditSink:
@@ -46,8 +44,7 @@ class S3ObjectLockAuditSink:
         if retention_days <= 0:
             raise ValueError("retention_days=invalid")
         owner_kwargs = (
-            {} if expected_bucket_owner is None
-            else {"ExpectedBucketOwner": expected_bucket_owner}
+            {} if expected_bucket_owner is None else {"ExpectedBucketOwner": expected_bucket_owner}
         )
         s3_client = cast("S3Client", client)
         response = s3_client.get_object_lock_configuration(Bucket=bucket, **owner_kwargs)

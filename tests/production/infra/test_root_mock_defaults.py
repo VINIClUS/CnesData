@@ -36,7 +36,9 @@ def _contexto() -> tuple[list[Node], Node, Node]:
     configuration, schema = _configuracao(), _schema()
     attributes = schema["provider_schemas"][PROVIDER]["resource_schemas"]["aws_s3_bucket"]
     attributes["block"]["attributes"][HOST] = {
-        "type": "string", "computed": True, "optional": True,
+        "type": "string",
+        "computed": True,
+        "optional": True,
     }
     return root_identity_seeds(configuration, schema, CONTRACT), configuration, schema
 
@@ -96,8 +98,10 @@ def test_default_explicito_alterado_e_usado_sem_literal_antigo() -> None:
 def test_preserva_hosts_static_a_b_e_default_custom_do_audit(boundary: str) -> None:
     seeds, configuration, schema = _contexto()
     explicit = deepcopy(next(seed for seed in seeds if seed["address"] == DATA))
-    field = {"value": f"fixture-{boundary}.s3.us-east-2.amazonaws.com",
-             "source": {"boundary": boundary, "origin": "static-explicit"}}
+    field = {
+        "value": f"fixture-{boundary}.s3.us-east-2.amazonaws.com",
+        "source": {"boundary": boundary, "origin": "static-explicit"},
+    }
     explicit["fields"] = {HOST: deepcopy(field)}
     merged = merge_identity_records(seeds, [explicit])
     records = preserve_root_mock_defaults(merged, configuration, schema, CUSTOM)

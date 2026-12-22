@@ -137,8 +137,12 @@ def _manifest(arguments: argparse.Namespace) -> None:
     archive = Path(arguments.zip)
     check_zip(archive)
     source = ManifestInput(
-        version=version, channel=channel, tag=arguments.tag, zip_path=archive,
-        base_url=arguments.base_url, repository_url=arguments.repository_url,
+        version=version,
+        channel=channel,
+        tag=arguments.tag,
+        zip_path=archive,
+        base_url=arguments.base_url,
+        repository_url=arguments.repository_url,
         prefix=object_prefix(version, arguments.dry_run_build),
         min_supported=Path(arguments.min_supported_file).read_text(encoding="utf-8").strip(),
     )

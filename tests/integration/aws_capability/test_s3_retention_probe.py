@@ -115,6 +115,7 @@ def test_upload_sem_lock_do_papel_antecede_o_upload_com_lock_na_mesma_chave(lab:
     assert "ObjectLockMode" not in puts[0]
     assert puts[1]["ObjectLockMode"] == "GOVERNANCE"
 
+
 def test_propagacao_lenta_repete_controle_e_registra_segundos(tmp_path: Path) -> None:
     lab = make_probe_lab(tmp_path, "s3-retention", policy_lag=4)
     observed = run(lab)
@@ -157,9 +158,13 @@ def test_erro_diferente_de_acesso_negado_no_controle_nao_repete(lab: ProbeLab) -
         return original(who, action)
 
     lab.aws.allowed = missing_object_after_policy
-    lab.aws._s3api_head_object = lambda payload, who: __import__(  # type: ignore[method-assign]
-        "tests.integration.aws_capability._aws_fake_types_testing", fromlist=["denied"]
-    ).denied("404") if who == "role" else None
+    lab.aws._s3api_head_object = lambda payload, who: (
+        __import__(  # type: ignore[method-assign]
+            "tests.integration.aws_capability._aws_fake_types_testing", fromlist=["denied"]
+        ).denied("404")
+        if who == "role"
+        else None
+    )
     with pytest.raises(ServiceFailure) as error:
         run(lab)
     assert error.value.args == ("probe=control_failed step=p0",)
@@ -177,7 +182,8 @@ def test_prazo_curto_interrompe_a_espera_do_controle(tmp_path: Path) -> None:
 def test_bypass_do_operador_negado_vira_observacao(lab: ProbeLab) -> None:
     original = lab.aws.allowed
     lab.aws.allowed = lambda who, action: (
-        False if action == "s3:BypassGovernanceRetention" and who == "operator"
+        False
+        if action == "s3:BypassGovernanceRetention" and who == "operator"
         else original(who, action)
     )
     observed = run(lab)
@@ -238,7 +244,7 @@ def test_head_negado_com_403_ate_propagar_completa_o_ciclo(tmp_path: Path) -> No
             heads.append("ok" if reply.error is None else reply.error.code)
         return reply
 
-    lab.aws._s3api_head_object = recording  # type: ignore[method-assign]
+    lab.aws._s3api_head_object = recording
     observed = run(lab)
     assert heads[:-1]
     assert set(heads[:-1]) == {"403"}
@@ -251,8 +257,7 @@ def test_head_negado_com_403_ate_propagar_completa_o_ciclo(tmp_path: Path) -> No
 def deny_version_delete(lab: ProbeLab) -> None:
     original = lab.aws.allowed
     lab.aws.allowed = lambda who, action: (
-        False if action == "s3:DeleteObjectVersion" and who == "role"
-        else original(who, action)
+        False if action == "s3:DeleteObjectVersion" and who == "role" else original(who, action)
     )
 
 

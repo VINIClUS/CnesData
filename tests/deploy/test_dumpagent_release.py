@@ -80,8 +80,14 @@ def _zip(path: Path, names: tuple[str, ...] = ("dumpagent.exe",)) -> Path:
 
 def _input(zip_path: Path, prefix: str = "dumpagent/v0.1.3") -> ManifestInput:
     return ManifestInput(
-        version="v0.1.3", channel="stable", tag="dumpagent-go-v0.1.3", zip_path=zip_path,
-        base_url=BASE, repository_url=REPOSITORY, prefix=prefix, min_supported="v0.1.0",
+        version="v0.1.3",
+        channel="stable",
+        tag="dumpagent-go-v0.1.3",
+        zip_path=zip_path,
+        base_url=BASE,
+        repository_url=REPOSITORY,
+        prefix=prefix,
+        min_supported="v0.1.0",
     )
 
 
@@ -91,9 +97,11 @@ def test_manifesto_aponta_para_o_r2_e_o_release_com_sha_e_tamanho(tmp_path: Path
     artifact = manifest["artifacts"]["windows-amd64"]
     assert artifact["url"] == (
         "https://releases.cnesdata.com.br/dumpagent/v0.1.3/windows-amd64/"
-        "dumpagent-v0.1.3-windows-amd64.zip")
+        "dumpagent-v0.1.3-windows-amd64.zip"
+    )
     assert artifact["fallback_url"] == (
-        f"{REPOSITORY}/releases/download/dumpagent-go-v0.1.3/dumpagent-v0.1.3-windows-amd64.zip")
+        f"{REPOSITORY}/releases/download/dumpagent-go-v0.1.3/dumpagent-v0.1.3-windows-amd64.zip"
+    )
     assert artifact["size"] == archive.stat().st_size
     assert manifest["release_notes_url"] == f"{REPOSITORY}/releases/tag/dumpagent-go-v0.1.3"
     assert manifest["released_at"] == "2026-12-15T10:00:00Z"
@@ -110,7 +118,8 @@ def test_manifesto_fora_do_schema_e_recusado(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "names", [("dumpagent.exe", "extra.txt"), ("dir/dumpagent.exe",), ()],
+    "names",
+    [("dumpagent.exe", "extra.txt"), ("dir/dumpagent.exe",), ()],
     ids=["extra", "caminho", "vazio"],
 )
 def test_zip_precisa_ter_so_o_exe_na_raiz(tmp_path: Path, names: tuple[str, ...]) -> None:
@@ -125,9 +134,23 @@ def test_cli_resolve_e_manifest(tmp_path: Path, capsys: pytest.CaptureFixture[st
     minimum = tmp_path / "MIN_SUPPORTED_VERSION"
     minimum.write_text("v0.1.0\n")
     out = tmp_path / "release.json"
-    arguments = ["manifest", "--tag", "dumpagent-go-v0.1.3", "--zip", str(archive),
-                 "--base-url", BASE, "--repository-url", REPOSITORY, "--dry-run-build", "7",
-                 "--min-supported-file", str(minimum), "--out", str(out)]
+    arguments = [
+        "manifest",
+        "--tag",
+        "dumpagent-go-v0.1.3",
+        "--zip",
+        str(archive),
+        "--base-url",
+        BASE,
+        "--repository-url",
+        REPOSITORY,
+        "--dry-run-build",
+        "7",
+        "--min-supported-file",
+        str(minimum),
+        "--out",
+        str(out),
+    ]
     assert main(arguments) == 0
     manifest = json.loads(out.read_text())
     url = manifest["artifacts"]["windows-amd64"]["url"]

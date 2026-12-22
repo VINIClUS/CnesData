@@ -7,7 +7,7 @@
       "type": "integer"
     },
     "cod_cid": {
-      "pattern": "^[A-Z]\\d{2,3}$",
+      "pattern": "^[A-Z][0-9]{2,3}$",
       "title": "Cod Cid",
       "type": "string"
     },

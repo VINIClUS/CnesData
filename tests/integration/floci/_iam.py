@@ -1,4 +1,5 @@
 """IAM/STS efêmeros dos cenários: usuários com chave, roles com trust exato e sessões assumidas."""
+
 from __future__ import annotations
 
 import json
@@ -41,7 +42,9 @@ def create_user(iam: Any, name: str, statements: Sequence[dict[str, Any]] = ()) 
         key = iam.create_access_key(UserName=name)["AccessKey"]
         if statements:
             iam.put_user_policy(
-                UserName=name, PolicyName=_POLICY_NAME, PolicyDocument=policy(*statements),
+                UserName=name,
+                PolicyName=_POLICY_NAME,
+                PolicyDocument=policy(*statements),
             )
     except BaseException:
         delete_user(iam, name)
@@ -67,7 +70,9 @@ def create_role(iam: Any, name: str, trusted_arn: str, max_session_seconds: int 
         {"Effect": "Allow", "Principal": {"AWS": trusted_arn}, "Action": "sts:AssumeRole"},
     )
     role = iam.create_role(
-        RoleName=name, AssumeRolePolicyDocument=trust, MaxSessionDuration=max_session_seconds,
+        RoleName=name,
+        AssumeRolePolicyDocument=trust,
+        MaxSessionDuration=max_session_seconds,
     )
     return role["Role"]["Arn"]
 

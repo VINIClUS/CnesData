@@ -1,4 +1,5 @@
 """OAuth routes — device flow na raiz (`router`) + ativação versionada (`activation_router`)."""
+
 import logging
 from typing import Protocol
 
@@ -6,8 +7,10 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from central_api.openapi_responses import detail_errors, mixed_errors
 from central_api.ratelimit import limiter
 from cnes_domain.tenant import set_tenant_id
+from cnes_domain.types import TenantId
 from cnes_infra.auth import (
     DeviceAuthorizationRequest,
     DeviceAuthorizationResponse,
@@ -25,7 +28,7 @@ _DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 
 class ActivateConfirmRequest(BaseModel):
     user_code: str = Field(min_length=8, max_length=10, pattern=r"^[A-Z0-9-]{8,10}$")
-    tenant_id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$")
+    tenant_id: TenantId = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$")
 
 
 class ActivateConfirmResponse(BaseModel):
@@ -34,7 +37,7 @@ class ActivateConfirmResponse(BaseModel):
 
 
 class ActivationGate(Protocol):
-    def __call__(self, request: Request, tenant_id: str) -> str: ...
+    def __call__(self, request: Request, tenant_id: TenantId) -> str: ...
 
 
 def get_activation_gate() -> ActivationGate:
@@ -42,7 +45,11 @@ def get_activation_gate() -> ActivationGate:
     raise HTTPException(status_code=401, detail="auth_required")
 
 
-@router.post("/oauth/device_authorization", response_model=DeviceAuthorizationResponse)
+@router.post(
+    "/oauth/device_authorization",
+    response_model=DeviceAuthorizationResponse,
+    responses=detail_errors(400),
+)
 async def device_authorization(
     body: DeviceAuthorizationRequest,
     request: Request,
@@ -50,7 +57,9 @@ async def device_authorization(
     store = request.app.state.device_code_store
     ttl = request.app.state.device_code_ttl
     auth = await store.issue(
-        client_id=body.client_id, scope=body.scope, ttl_seconds=ttl,
+        client_id=body.client_id,
+        scope=body.scope,
+        ttl_seconds=ttl,
     )
     base_uri = request.app.state.verification_uri
     return DeviceAuthorizationResponse(
@@ -63,12 +72,12 @@ async def device_authorization(
     )
 
 
-@router.post("/oauth/token", response_model=TokenResponse)
+@router.post("/oauth/token", response_model=TokenResponse, responses=mixed_errors(400))
 async def token(
     request: Request,
-    grant_type: str = Form(...),
-    device_code: str = Form(...),
-    client_id: str = Form(...),
+    grant_type: str = Form(..., json_schema_extra={"minLength": 1}),
+    device_code: str = Form(..., json_schema_extra={"minLength": 1}),
+    client_id: str = Form(..., json_schema_extra={"minLength": 1}),
 ) -> TokenResponse:
     if grant_type != _DEVICE_CODE_GRANT:
         raise OAuthError("unsupported_grant_type")
@@ -87,7 +96,8 @@ async def token(
     access_store = request.app.state.access_token_store
     access_ttl = request.app.state.access_token_ttl
     access_token = await access_store.issue(
-        tenant_id=status.tenant_id, ttl_seconds=access_ttl,
+        tenant_id=status.tenant_id,
+        ttl_seconds=access_ttl,
     )
     return TokenResponse(
         access_token=access_token,

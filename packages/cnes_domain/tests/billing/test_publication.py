@@ -30,6 +30,7 @@ from cnes_domain.control_plane.commands import PublicationPermit
 from cnes_domain.control_plane.entities import Run, RunDependency
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)
 LATER = datetime(2026, 9, 30, 13, tzinfo=UTC)
@@ -72,7 +73,7 @@ def _bound_state(cancel: bool) -> RunBillingState:
 
 def _run() -> Run:
     return Run(
-        tenant_id="tenant-1",
+        tenant_id=TenantId("tenant-1"),
         run_id="run-1",
         competencia="2026-09",
         dataset_name="cnes",
@@ -120,7 +121,7 @@ class _FakeControlPlane:
         self.state = state
         self.calls: list[tuple[str, str]] = []
 
-    def get_run_billing_state(self, tenant_id: str, run_id: str) -> RunBillingState | None:
+    def get_run_billing_state(self, tenant_id: TenantId, run_id: str) -> RunBillingState | None:
         self.calls.append((tenant_id, run_id))
         return self.state
 
@@ -199,7 +200,7 @@ def test_emite_permit_do_companion_sem_chamar_gate_em_disabled():
 def test_emite_permit_com_guard_em_stripe():
     policy, control_plane, gate = _policy(_state(), STRIPE, _decision(version=4))
     permit = policy(_run())
-    assert gate.requests == [PublishGateRequest("acct-1", "tenant-1", "run-1", 3, 7)]
+    assert gate.requests == [PublishGateRequest("acct-1", TenantId("tenant-1"), "run-1", 3, 7)]
     assert len(control_plane.calls) == 1
     assert (permit.tenant_id, permit.run_id) == ("tenant-1", "run-1")
     assert (permit.policy_version, permit.fencing_token) == (4, 7)
@@ -235,7 +236,7 @@ def test_companion_ausente_respeita_o_modo():
 def test_rejeita_companion_divergente_cancelado_ou_velho():
     cases = [
         (_state(run_id="run-2"), "reason=run_billing_state_mismatch"),
-        (_state(tenant_id="tenant-2"), "reason=run_billing_state_mismatch"),
+        (_state(tenant_id=TenantId("tenant-2")), "reason=run_billing_state_mismatch"),
         (_state(cancel_requested=True), "reason=run_cancel_requested"),
         (_state(fencing_token=8), "reason=stale_fence"),
     ]
@@ -265,18 +266,29 @@ def test_aceita_companion_consistente_sem_guard_em_disabled():
 
 
 _QUOTAS = QuotaLimits(
-    max_tenants=3, max_agents=5, max_runs_per_period=100, max_concurrency=4,
-    retention_days=365, athena_scan_budget_bytes=1_000_000,
+    max_tenants=3,
+    max_agents=5,
+    max_runs_per_period=100,
+    max_concurrency=4,
+    retention_days=365,
+    athena_scan_budget_bytes=1_000_000,
 )
 
 
 def _snapshot(status: SubscriptionStatus, version: int, **overrides: Any) -> EntitlementSnapshot:
     values: dict[str, Any] = {
-        "billing_account_id": "acct-1", "stripe_subscription_id": "sub_1",
-        "subscription_status": status, "cancel_at_period_end": False,
-        "plan_version_id": "plan-1", "features": frozenset(), "quotas": _QUOTAS,
-        "period_start": NOW - timedelta(days=10), "period_end": LATER, "grace_until": None,
-        "valid_until": LATER, "entitlement_version": version,
+        "billing_account_id": "acct-1",
+        "stripe_subscription_id": "sub_1",
+        "subscription_status": status,
+        "cancel_at_period_end": False,
+        "plan_version_id": "plan-1",
+        "features": frozenset(),
+        "quotas": _QUOTAS,
+        "period_start": NOW - timedelta(days=10),
+        "period_end": LATER,
+        "grace_until": None,
+        "valid_until": LATER,
+        "entitlement_version": version,
         "updated_at": NOW - timedelta(days=10),
         "source_event_id": "evt_1",
     }
@@ -309,8 +321,10 @@ def test_snapshot_vigente_eh_aceito():
     [
         ({"valid_until": NOW - timedelta(microseconds=1)}, "snapshot_expired"),
         (
-            {"subscription_status": SubscriptionStatus.PAST_DUE,
-             "grace_until": NOW - timedelta(seconds=1)},
+            {
+                "subscription_status": SubscriptionStatus.PAST_DUE,
+                "grace_until": NOW - timedelta(seconds=1),
+            },
             "grace_expired",
         ),
         (
@@ -321,7 +335,8 @@ def test_snapshot_vigente_eh_aceito():
     ],
 )
 def test_snapshot_sem_acesso_no_instante_da_publicacao_eh_rejeitado(
-    overrides: dict[str, Any], reason: str,
+    overrides: dict[str, Any],
+    reason: str,
 ):
     snapshot = _snapshot(SubscriptionStatus.ACTIVE, 3, **overrides)
     with pytest.raises(PublishDenied, match=f"reason={reason}"):
@@ -340,6 +355,12 @@ def test_snapshot_sem_acesso_no_instante_da_publicacao_eh_rejeitado(
         (DISABLED, True, False, "aaaaaaaaaaaaaaaa", True),
     ],
 )
-def test_unit_companion_allows_cobre_tabela_verdade(mode, bound, cancel, dispatch, expected):
+def test_unit_companion_allows_cobre_tabela_verdade(  # noqa: PLR0913
+    mode,
+    bound,
+    cancel,
+    dispatch,
+    expected,
+):
     state = _bound_state(cancel) if bound else None
     assert unit_companion_allows(state, dispatch, mode) is expected

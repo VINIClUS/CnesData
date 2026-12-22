@@ -1,4 +1,5 @@
 """Reserve, start and bind the dispatch owned by the pipeline coordinator."""
+
 from __future__ import annotations
 
 import logging
@@ -11,6 +12,7 @@ from cnes_domain.control_plane.commands import (
 )
 from cnes_domain.control_plane.dispatch_start import (
     StartAdmission,
+    bind_started_dispatch,
     claim_dispatch_start,
     execute_dispatch_start,
 )
@@ -63,13 +65,19 @@ def _reserve_next_wave(
         return None
     wave_id = logical_wave_id(ready)
     unit_ids = tuple(sorted(unit.unit_id for unit in ready))
-    return control_plane.reserve_run_dispatch(ReserveRunDispatch(
-        tenant_id=plan.run.tenant_id, run_id=plan.run.run_id, wave_id=wave_id,
-        unit_ids=unit_ids, now=now, lease_seconds=execution.dispatch_lease_seconds,
-    ))
+    return control_plane.reserve_run_dispatch(
+        ReserveRunDispatch(
+            tenant_id=plan.run.tenant_id,
+            run_id=plan.run.run_id,
+            wave_id=wave_id,
+            unit_ids=unit_ids,
+            now=now,
+            lease_seconds=execution.dispatch_lease_seconds,
+        )
+    )
 
 
-def _settle_started(
+def _settle_started(  # noqa: PLR0913
     control_plane: ControlPlanePort,
     executor: ProcessorExecutorPort,
     plan: RunPlan,
@@ -104,21 +112,31 @@ def _settle_started(
 
 
 def _compensate_start(
-    control_plane: ControlPlanePort, executor: ProcessorExecutorPort,
-    finish: FinishRunDispatch, execution_ref: str,
+    control_plane: ControlPlanePort,
+    executor: ProcessorExecutorPort,
+    finish: FinishRunDispatch,
+    execution_ref: str,
 ) -> None:
     logger.warning(
         "dispatch_start_compensated tenant_id=%s run_id=%s dispatch_id=%s",
-        finish.tenant_id, finish.run_id, finish.dispatch_id,
+        finish.tenant_id,
+        finish.run_id,
+        finish.dispatch_id,
     )
-    executor.cancel(CancelRunExecution(
-        tenant_id=finish.tenant_id, run_id=finish.run_id, execution_ref=execution_ref,
-    ))
+    executor.cancel(
+        CancelRunExecution(
+            tenant_id=finish.tenant_id,
+            run_id=finish.run_id,
+            execution_ref=execution_ref,
+        )
+    )
     control_plane.finish_run_dispatch(finish)
 
 
 def _completed_before_bind(
-    control_plane: ControlPlanePort, command: BindRunDispatch, unit_ids: tuple[str, ...],
+    control_plane: ControlPlanePort,
+    command: BindRunDispatch,
+    unit_ids: tuple[str, ...],
 ) -> bool:
     run = control_plane.get_run(command.tenant_id, command.run_id)
     if run is None or run.state not in _TERMINAL_RUN_STATES | {RunState.PUBLISHING}:
@@ -127,7 +145,9 @@ def _completed_before_bind(
     if dispatch is None or dispatch.dispatch_id != command.dispatch_id:
         return False
     if dispatch.state not in {
-        DispatchState.RESERVED, DispatchState.STARTING, DispatchState.STARTED,
+        DispatchState.RESERVED,
+        DispatchState.STARTING,
+        DispatchState.STARTED,
     }:
         return False
     if dispatch.unit_ids != unit_ids or dispatch.start_claim != command.claim:
@@ -137,17 +157,23 @@ def _completed_before_bind(
     units = control_plane.list_run_units(command.tenant_id, command.run_id)
     dispatched = {unit.unit_id for unit in units if unit.dispatch_id == command.dispatch_id}
     completed = {
-        unit.unit_id for unit in units
+        unit.unit_id
+        for unit in units
         if unit.dispatch_id == command.dispatch_id
-        and unit.state in {
-            RunUnitState.SUCCEEDED, RunUnitState.SUCCEEDED_DEGRADED, RunUnitState.FAILED_FINAL,
+        and unit.state
+        in {
+            RunUnitState.SUCCEEDED,
+            RunUnitState.SUCCEEDED_DEGRADED,
+            RunUnitState.FAILED_FINAL,
         }
     }
     return bool(unit_ids) and dispatched == set(unit_ids) and completed == dispatched
 
 
 def _prepare_start(
-    execution: ExecutionPolicyConfig, plan: RunPlan, dispatch: RunDispatch,
+    execution: ExecutionPolicyConfig,
+    plan: RunPlan,
+    dispatch: RunDispatch,
 ) -> tuple[StartRunExecution, PermitHolder, ExecutionPermit]:
     requested_limit = min(len(dispatch.unit_ids), execution.deployment_limit)
     permit = execution.callbacks.policy(plan.run, dispatch, requested_limit)
@@ -158,10 +184,12 @@ def _prepare_start(
 
 
 def _bind_dispatch(
-    control_plane: ControlPlanePort, command: BindRunDispatch, unit_ids: tuple[str, ...],
+    control_plane: ControlPlanePort,
+    command: BindRunDispatch,
+    unit_ids: tuple[str, ...],
 ) -> RunDispatch | None:
     try:
-        return control_plane.bind_run_dispatch(command)
+        return bind_started_dispatch(control_plane, command)
     except Conflict as error:
         if error.code != ControlPlaneErrorCode.PARENT_NOT_PROCESSING:
             raise
@@ -188,15 +216,17 @@ def _settle_foreign_bind(
         and bound_elsewhere.start_claim == bind_command.claim
     )
     if not same_execution and bound_elsewhere.execution_ref != bind_command.execution_ref:
-        executor.cancel(CancelRunExecution(
-            tenant_id=bind_command.tenant_id,
-            run_id=bind_command.run_id,
-            execution_ref=bind_command.execution_ref,
-        ))
+        executor.cancel(
+            CancelRunExecution(
+                tenant_id=bind_command.tenant_id,
+                run_id=bind_command.run_id,
+                execution_ref=bind_command.execution_ref,
+            )
+        )
     return True
 
 
-def _start_and_bind(
+def _start_and_bind(  # noqa: PLR0913
     control_plane: ControlPlanePort,
     executor: ProcessorExecutorPort,
     execution: ExecutionPolicyConfig,
@@ -241,7 +271,7 @@ def _start_and_bind(
     return execution_ref if bound is None else cast("str", bound.execution_ref)
 
 
-def _dispatch_protocol(
+def _dispatch_protocol(  # noqa: PLR0913
     control_plane: ControlPlanePort,
     executor: ProcessorExecutorPort,
     execution: ExecutionPolicyConfig,

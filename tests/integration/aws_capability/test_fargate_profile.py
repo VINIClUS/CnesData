@@ -31,10 +31,15 @@ FROZEN = {
     "s3-hold": (("s3",), (256, 8, 2, 120, 128), 180.0, ()),
     "iam-trust": (("iam",), (176, 8, 2, 150, 104), 180.0, ("iam", "iam:r2")),
     "iam-leadingkeys": (
-        ("dynamodb", "iam"), (270, 8, 2, 285, 150), 330.0, ("dynamodb", "iam:audit", "iam:api"),
+        ("dynamodb", "iam"),
+        (270, 8, 2, 285, 150),
+        330.0,
+        ("dynamodb", "iam:audit", "iam:api"),
     ),
     "iam-s3": (
-        ("s3", "iam"), (550, 8, 2, 630, 380), 425.0,
+        ("s3", "iam"),
+        (550, 8, 2, 630, 380),
+        425.0,
         ("s3", "iam:audit", "iam:unit", "iam:recovery", "iam:api"),
     ),
 }
@@ -44,10 +49,7 @@ def _shape(name: str) -> tuple[object, ...]:
     profile = PROFILES[name]
     limits = profile.limits
     numbers = (limits.calls, limits.pages, limits.attempts, limits.cleanup_seconds)
-    roots = tuple(
-        f"{r.service}:{r.suffix}" if r.suffix else r.service
-        for r in profile.roots
-    )
+    roots = tuple(f"{r.service}:{r.suffix}" if r.suffix else r.service for r in profile.roots)
     return (profile.services, (*numbers, limits.cleanup_reserve), profile.window, roots)
 
 
@@ -62,8 +64,12 @@ def test_registro_de_perfis_so_ganha_o_fargate_write() -> None:
 def test_perfil_declara_as_seis_raizes_na_ordem_de_criacao() -> None:
     profile = PROFILES[FARGATE]
     assert profile.planned_roots() == (
-        Root("ecr"), Root("logs"), Root("iam", "exec"), Root("iam", "task"),
-        Root("ec2"), Root("ecs"),
+        Root("ecr"),
+        Root("logs"),
+        Root("iam", "exec"),
+        Root("iam", "task"),
+        Root("ec2"),
+        Root("ecs"),
     )
     assert set(profile.services) == {"iam", "ecr", "ecs", "logs", "ec2"}
     assert profile.children == ()
@@ -91,7 +97,7 @@ def test_services_for_do_fargate_write_devolve_o_conjunto_ampliado() -> None:
 
 def _owner(spec: RunSpec, **changes: object) -> Ownership:
     values = {"account": ACCOUNT, "tags": tags(spec), "region": "us-east-2"}
-    return Ownership(**{**values, **changes})  # type: ignore[arg-type]
+    return Ownership(**{**values, **changes})
 
 
 @pytest.mark.parametrize("service", ["ecr", "ecs", "logs", "ec2"])
@@ -131,8 +137,10 @@ def test_journal_do_fargate_persiste_e_recarrega_recursos_dos_servicos_novos(
     prepare_directory(spec.journal_dir)
     journal = Journal(spec)
     journal.created = [
-        Resource("ecr", NAME, NAME), Resource("ec2", "sg-0cap1", NAME),
-        Resource("ecs", NAME, NAME), Resource("logs", NAME, NAME),
+        Resource("ecr", NAME, NAME),
+        Resource("ec2", "sg-0cap1", NAME),
+        Resource("ecs", NAME, NAME),
+        Resource("logs", NAME, NAME),
     ]
     journal.phase = "cleanup_requested"
     journal.save()

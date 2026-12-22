@@ -7,6 +7,7 @@ Uso:
     python scripts/seed_anonymize.py --salt <secret> --seed 42 \\
         --output docs/fixtures/shadow-seed/
 """
+
 from __future__ import annotations
 
 import argparse
@@ -48,10 +49,7 @@ def build_manifest(files: list[Path], *, salt: str, seed: int) -> dict:
     return {
         "salt_hash": salt_hash,
         "faker_seed": seed,
-        "files": {
-            p.name: {"sha256": _sha256_file(p), "bytes": p.stat().st_size}
-            for p in files
-        },
+        "files": {p.name: {"sha256": _sha256_file(p), "bytes": p.stat().st_size} for p in files},
     }
 
 
@@ -71,7 +69,8 @@ def main() -> int:
     args.output.mkdir(parents=True, exist_ok=True)
     logger.info(
         "seed_anonymize_starting output=%s sources=%d",
-        args.output, len(args.sources),
+        args.output,
+        len(args.sources),
     )
     logger.warning("extract_step_not_implemented — run Task 3 manually")
     return 0

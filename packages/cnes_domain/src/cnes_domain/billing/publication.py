@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from cnes_domain.billing.models import EntitlementDecision, EntitlementSnapshot
     from cnes_domain.billing.ports import ClockPort
     from cnes_domain.control_plane.entities import Run
+    from cnes_domain.types import TenantId
 
 
 def _require_guard(state: RunBillingState, guard: PublicationGuard) -> None:
@@ -30,7 +31,9 @@ def _require_guard(state: RunBillingState, guard: PublicationGuard) -> None:
 
 
 def require_publication_companion(
-    state: RunBillingState | None, permit: PublicationPermit, mode: BillingMode,
+    state: RunBillingState | None,
+    permit: PublicationPermit,
+    mode: BillingMode,
 ) -> None:
     """Args: state: Companion lido na transação; permit: Permit do publisher; mode: Execução.
     Raises: PublishDenied: Guard inválido, companion ausente, divergente, cancelado ou velho.
@@ -53,7 +56,9 @@ def require_publication_companion(
 
 
 def require_publication_snapshot(
-    snapshot: EntitlementSnapshot | None, guard: PublicationGuard, now: datetime,
+    snapshot: EntitlementSnapshot | None,
+    guard: PublicationGuard,
+    now: datetime,
 ) -> None:
     """Args: snapshot: Snapshot lido na transação; guard: Guard do permit; now: Instante.
     Raises: PublishDenied: Snapshot ausente, de outra versão ou sem acesso em now.
@@ -65,14 +70,18 @@ def require_publication_snapshot(
     if snapshot.entitlement_version != guard.expected_entitlement_version:
         raise PublishDenied("reason=stale_entitlement")
     decision = EntitlementPolicy(BillingMode.STRIPE).evaluate(
-        snapshot, EntitlementAction.PUBLISH_RUN, now,
+        snapshot,
+        EntitlementAction.PUBLISH_RUN,
+        now,
     )
     if not decision.allowed:
         raise PublishDenied(f"reason={decision.reason}")
 
 
 def unit_companion_allows(
-    state: RunBillingState | None, dispatch_id: str, mode: BillingMode,
+    state: RunBillingState | None,
+    dispatch_id: str,
+    mode: BillingMode,
 ) -> bool:
     """Args: state: Companion atual; dispatch_id: Dispatch do comando; mode: Execução.
     Returns: True se commit/fail da unidade pode prosseguir.
@@ -86,7 +95,7 @@ def unit_companion_allows(
 
 @runtime_checkable
 class RunBillingStateReader(Protocol):
-    def get_run_billing_state(self, tenant_id: str, run_id: str) -> RunBillingState | None:
+    def get_run_billing_state(self, tenant_id: TenantId, run_id: str) -> RunBillingState | None:
         raise NotImplementedError
 
 
@@ -104,7 +113,7 @@ class PublicationPolicyDependencies:
     mode: BillingMode
 
 
-def _legacy_permit(run: Run) -> PublicationPermit:
+def _unbilled_permit(run: Run) -> PublicationPermit:
     return PublicationPermit(
         tenant_id=run.tenant_id, run_id=run.run_id, policy_version=0, fencing_token=0
     )
@@ -127,7 +136,7 @@ class BillingPublicationPolicy:
         if state is None:
             if dependencies.mode is BillingMode.STRIPE:
                 raise PublishDenied("reason=run_billing_state_missing")
-            return _legacy_permit(run)
+            return _unbilled_permit(run)
         _require_publishable(state, run)
         if dependencies.mode is not BillingMode.STRIPE:
             return PublicationPermit(

@@ -12,7 +12,8 @@ def get(who: str, pk: str, ok: bool, table: str = "t") -> Call:
 def query(who: str, index: str | None, pk: str, ok: bool) -> Call:
     attribute = f"{index}pk" if index else "pk"
     payload: dict = {
-        "TableName": "t", "Select": "COUNT",
+        "TableName": "t",
+        "Select": "COUNT",
         "KeyConditionExpression": f"{attribute} = :pk",
         "ExpressionAttributeValues": {":pk": {"S": pk}},
     }
@@ -57,7 +58,9 @@ def test_payload_diferente_fora_da_chave_nao_e_cobertura() -> None:
 
 def retention(who: str, key: str, until: str, ok: bool) -> Call:
     payload = {
-        "Bucket": "b", "Key": key, "VersionId": "v",
+        "Bucket": "b",
+        "Key": key,
+        "VersionId": "v",
         "Retention": {"Mode": "GOVERNANCE", "RetainUntilDate": until},
     }
     return Call(who, Request("s3api", "put-object-retention", payload), ok, "ok" if ok else "D")

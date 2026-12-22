@@ -31,7 +31,11 @@ from packages.cnes_infra.tests.control_plane.billed_tenant_support import (
 )
 
 EXPECTED = Membership(
-    tenant_id=NEW, user_id=CREATOR, role="gestor", created_at=NOW, oidc_issuer=ISSUER,
+    tenant_id=NEW,
+    user_id=CREATOR,
+    role="gestor",
+    created_at=NOW,
+    oidc_issuer=ISSUER,
 )
 
 
@@ -43,7 +47,8 @@ def enforce_env() -> Iterator[Env]:
 
 def _membership_put(actions: list[dict[str, Any]]) -> dict[str, Any]:
     (put,) = [
-        action["Put"] for action in actions
+        action["Put"]
+        for action in actions
         if action.get("Put", {}).get("Item", {}).get("entity", {}).get("S") == "MEMBERSHIP"
     ]
     return put
@@ -51,7 +56,8 @@ def _membership_put(actions: list[dict[str, Any]]) -> dict[str, Any]:
 
 def _boom(_: list[dict[str, Any]]) -> None:
     raise ClientError(
-        {"Error": {"Code": "InternalServerError", "Message": "boom"}}, "TransactWriteItems",
+        {"Error": {"Code": "InternalServerError", "Message": "boom"}},
+        "TransactWriteItems",
     )
 
 
@@ -135,7 +141,8 @@ def test_falha_na_sonda_de_memberships_vira_erro_de_dependencia(enforce_env: Env
 
     def fail(**_: Any) -> Any:
         raise ClientError(
-            {"Error": {"Code": "InternalServerError", "Message": "boom"}}, "Query",
+            {"Error": {"Code": "InternalServerError", "Message": "boom"}},
+            "Query",
         )
 
     enforce_env.spy.query = fail
@@ -170,7 +177,8 @@ def test_membership_do_criador_gravada_antes_da_transacao_conflita(
         reservation_id = env.reserve()
         orphan = EXPECTED.model_copy(update={"role": "leitor", "oidc_issuer": None})
         env.spy.before_transaction = lambda _: env.client.put_item(
-            TableName=TABLE_NAME, Item=membership_item(orphan),
+            TableName=TABLE_NAME,
+            Item=membership_item(orphan),
         )
 
         with pytest.raises(BillingTenantConflict, match=f"tenant_id={NEW}"):

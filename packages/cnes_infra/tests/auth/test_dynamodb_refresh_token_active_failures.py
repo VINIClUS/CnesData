@@ -15,6 +15,7 @@ from cnes_domain.refresh_tokens import (
     RefreshTokenInvalid,
     RefreshTokenUnavailable,
 )
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.auth.dynamodb_refresh_cas_support import keys, pair
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
     AGENT,
@@ -80,7 +81,9 @@ INVALID_INPUTS = [
     pytest.param("33333333333343338333333333333333", context(), id="agente-nao-canonico"),
     pytest.param(UUID(AGENT), context(), id="agente-objeto-uuid"),
     pytest.param("' OR 1=1 --", context(), id="agente-injecao"),
-    pytest.param(AGENT, RefreshTokenContext("Invalid-Tenant", context().now), id="tenant"),
+    pytest.param(
+        AGENT, RefreshTokenContext(TenantId("Invalid-Tenant"), context().now), id="tenant"
+    ),
     pytest.param(
         AGENT, RefreshTokenContext(TENANT, context().now.replace(tzinfo=None)), id="now-naive"
     ),

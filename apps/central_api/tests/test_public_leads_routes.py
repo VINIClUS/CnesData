@@ -1,4 +1,5 @@
 """Tests for POST /api/v1/public/leads (unauthenticated lead capture)."""
+
 from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 from uuid import uuid4
@@ -161,3 +162,11 @@ def test_log_de_falha_nao_inclui_campos_da_requisicao(caplog: pytest.LogCaptureF
     logged = "\n".join(rec.getMessage() for rec in caplog.records)
     assert "forjado" not in logged
     assert "lead_persist_failed" in logged
+
+
+@pytest.mark.parametrize("value", [0, 1, "false", "on"])
+def test_post_recusa_newsletter_opt_in_que_nao_e_booleano(value: object) -> None:
+    repo = _store()
+    r = _build(repo).post(_URL, json=_payload(newsletter_opt_in=value))
+    assert r.status_code == 422
+    repo.create.assert_not_called()

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from cnes_domain.billing.models import BillingEnforcementMode, ReservationStatus
 from cnes_domain.control_plane.entities import Agent
 from cnes_domain.control_plane.enums import AgentState
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.keys import capacity_usage_key
 from packages.cnes_infra.tests.billing.billing_factories import (
@@ -59,13 +60,15 @@ def _next(client: TestClient, agent_id: str, fingerprint: str = FINGERPRINT) -> 
     return response.status_code
 
 
-def _denial(client: TestClient, agent_id: str, tenant: str = TENANT) -> tuple[int, str]:
+def _denial(client: TestClient, agent_id: str, tenant: TenantId = TENANT) -> tuple[int, str]:
     response = client.get(NEXT_JOB_URL, headers=edge_headers(agent_id, tenant=tenant))
     return response.status_code, response.json()["detail"]
 
 
 UNMETERED = pytest.mark.parametrize(
-    "mode", [BillingEnforcementMode.OFF, BillingEnforcementMode.SHADOW], ids=["off", "shadow"],
+    "mode",
+    [BillingEnforcementMode.OFF, BillingEnforcementMode.SHADOW],
+    ids=["off", "shadow"],
 )
 
 
@@ -100,10 +103,17 @@ def test_rotacao_de_fingerprint_e_request_comum_nao_reservam(stack: ApiStack) ->
 
 
 def test_agente_revogado_continua_403(stack: ApiStack) -> None:
-    stack.plane.put_agent(Agent(
-        tenant_id=TENANT, agent_id="agent-1", state=AgentState.REVOKED, version="1.0",
-        certificate_fingerprint=FINGERPRINT, last_seen_at=None, created_at=NOW,
-    ))
+    stack.plane.put_agent(
+        Agent(
+            tenant_id=TENANT,
+            agent_id="agent-1",
+            state=AgentState.REVOKED,
+            version="1.0",
+            certificate_fingerprint=FINGERPRINT,
+            last_seen_at=None,
+            created_at=NOW,
+        )
+    )
     client = build_client(stack)
 
     response = client.get(NEXT_JOB_URL, headers=edge_headers("agent-1"))
@@ -136,7 +146,9 @@ def test_disputa_pela_ultima_vaga_cria_um_unico_agente(single_slot: ApiStack) ->
 def test_conta_sem_link_em_stripe_nega_agente_novo(single_slot: ApiStack) -> None:
     client = build_client(single_slot)
 
-    response = client.get(NEXT_JOB_URL, headers=edge_headers("agent-9", tenant="sem-link"))
+    response = client.get(
+        NEXT_JOB_URL, headers=edge_headers("agent-9", tenant=TenantId("sem-link"))
+    )
 
     assert (response.status_code, response.json()["detail"]) == (403, "billing_account_missing")
     assert single_slot.plane.get_agent("sem-link", "agent-9") is None
@@ -145,7 +157,8 @@ def test_conta_sem_link_em_stripe_nega_agente_novo(single_slot: ApiStack) -> Non
 
 @UNMETERED
 def test_agentes_admitidos_em_shadow_contam_apos_virada(
-    tmp_path: Path, mode: BillingEnforcementMode,
+    tmp_path: Path,
+    mode: BillingEnforcementMode,
 ) -> None:
     case = replace(DYNAMO_STRIPE, enforcement=mode)
     with open_api_stack(case, tmp_path, default_snapshot(max_agents=2)) as stack:
@@ -163,23 +176,26 @@ def test_agentes_admitidos_em_shadow_contam_apos_virada(
 
 @UNMETERED
 def test_agente_de_tenant_sem_conta_conta_depois_da_criacao_da_conta(
-    tmp_path: Path, mode: BillingEnforcementMode,
+    tmp_path: Path,
+    mode: BillingEnforcementMode,
 ) -> None:
     case = replace(DYNAMO_STRIPE, enforcement=mode)
     with open_api_stack(case, tmp_path) as stack:
-        put_tenant(stack.client, "sem-conta")
+        put_tenant(stack.client, TenantId("sem-conta"))
         unmetered = build_client(stack)
-        response = unmetered.get(NEXT_JOB_URL, headers=edge_headers("a1", tenant="sem-conta"))
+        response = unmetered.get(
+            NEXT_JOB_URL, headers=edge_headers("a1", tenant=TenantId("sem-conta"))
+        )
         assert response.status_code == 204
         catalog = DynamoBillingCatalog(stack.client, TABLE_NAME, stack.clock.now)
-        catalog.create_account(make_create_command("ba_02", "sem-conta", "create-02"))
+        catalog.create_account(make_create_command("ba_02", TenantId("sem-conta"), "create-02"))
         quotas = make_limits(max_agents=1)
         snapshot = make_snapshot("ba_02", quotas=quotas, features=SERVING_FEATURES)
         seed_snapshot(stack.client, snapshot)
 
         enforced = build_client(stack, enforcement=BillingEnforcementMode.ENFORCE)
 
-        assert _denial(enforced, "a2", "sem-conta") == (403, "agent_quota_exceeded")
+        assert _denial(enforced, "a2", TenantId("sem-conta")) == (403, "agent_quota_exceeded")
         assert capacity_counter(stack, "agent_count", "ba_02") == 1
 
 

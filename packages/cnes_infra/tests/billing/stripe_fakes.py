@@ -18,8 +18,14 @@ PERIOD_END = 1_790_600_000
 
 def make_plan(price_ids: tuple[str, ...] = ("price_01",)) -> PlanVersion:
     return PlanVersion(
-        "plan_v1", "basic", "prod_01", price_ids, frozenset({"serving"}),
-        QuotaLimits(1, 1, 1, 1, 1, 1), 7, datetime(2026, 9, 1, tzinfo=UTC),
+        "plan_v1",
+        "basic",
+        "prod_01",
+        price_ids,
+        frozenset({"serving"}),
+        QuotaLimits(1, 1, 1, 1, 1, 1),
+        7,
+        datetime(2026, 9, 1, tzinfo=UTC),
     )
 
 
@@ -45,7 +51,9 @@ def page(data: Sequence[object], has_more: bool = False) -> SimpleNamespace:
 
 def make_item(price: object = "price_01") -> SimpleNamespace:
     return SimpleNamespace(
-        price=price, current_period_start=PERIOD_START, current_period_end=PERIOD_END,
+        price=price,
+        current_period_start=PERIOD_START,
+        current_period_end=PERIOD_END,
     )
 
 
@@ -75,17 +83,24 @@ def make_entitlements(keys: list[str], has_more: bool = False) -> SimpleNamespac
 
 
 def make_event(
-    event_id: str, obj: SimpleNamespace, event_type: str = "customer.updated",
+    event_id: str,
+    obj: SimpleNamespace,
+    event_type: str = "customer.updated",
 ) -> SimpleNamespace:
     raw = {"id": event_id, "type": event_type, "data": {"object": {"id": obj.id}}}
     return SimpleNamespace(
-        id=event_id, type=event_type, created=PERIOD_START,
-        data=SimpleNamespace(object=obj), to_dict=lambda: raw,
+        id=event_id,
+        type=event_type,
+        created=PERIOD_START,
+        data=SimpleNamespace(object=obj),
+        to_dict=lambda: raw,
     )
 
 
 def make_customer(
-    customer_id: str, account: str | None = "ba_01", created: int = PERIOD_START,
+    customer_id: str,
+    account: str | None = "ba_01",
+    created: int = PERIOD_START,
     **extra: object,
 ) -> SimpleNamespace:
     metadata = SimpleNamespace() if account is None else SimpleNamespace(billing_account_id=account)

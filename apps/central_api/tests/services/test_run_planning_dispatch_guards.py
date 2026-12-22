@@ -1,4 +1,5 @@
 """Guardas do dispatch: identidade, reentrada, reconcile, perfis e quota mensal dos dois callers."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
@@ -20,11 +21,11 @@ from apps.central_api.tests.services.test_run_planning_environment_gate import (
     _ENDPOINT,
     _ENVIRONMENT,
     _GRACE,
-    _LEASE_SECONDS,
     _NEXT,
     _ORPHAN,
     _ORPHAN_REF,
     _active,
+    _admission,
     _claim,
     _held,
     _hold,
@@ -45,7 +46,6 @@ from cnes_domain.control_plane.entities import RawManifestRecord
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.control_plane.environment_gate import AcquisitionStatus, ClosePromotionFence
 from cnes_domain.control_plane.execution_quota import execution_period
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
 from cnes_domain.ports.environment_gate import (
     UNGATED_ADMISSION,
     DeferralReason,
@@ -78,6 +78,7 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.entities import Run, RunDispatch, RunUnit
     from cnes_domain.control_plane.environment_gate import PermitHolder
     from cnes_domain.ports.environment_gate import ExecutionObservation
+    from cnes_domain.types import TenantId
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
     from data_processor.orchestration.coordinator import CoordinatorResult
 
@@ -88,6 +89,7 @@ __all__ = ["adapter", "clock", "executor", "gate", "service", "store"]
 _FENCE_DEFERRED = [(RunState.PROCESSING, DeferralReason.FENCE_CLOSED)]
 _WAITING_RUN_IDS = ("run-1", "run-2", "run-3")
 _QUOTA_DEFERRED = DeferralReason.MONTHLY_ATTEMPTS_EXHAUSTED
+
 
 @dataclass
 class _AdmissionRecorder:
@@ -108,17 +110,25 @@ class _AdmissionRecorder:
     def reconcile(self, now: datetime) -> None:
         self.calls.append("reconcile")
 
+
 def _foreign(run: Run, dispatch: RunDispatch, requested_limit: int) -> ExecutionPermit:
     return ExecutionPermit(
-        tenant_id=run.tenant_id, run_id="run-foreign", max_concurrency=requested_limit,
-        policy_version=0, fencing_token=0,
+        tenant_id=run.tenant_id,
+        run_id="run-foreign",
+        max_concurrency=requested_limit,
+        policy_version=0,
+        fencing_token=0,
     )
+
 
 def _throttled(dispatch_id: str) -> ExecutionObservation:
     raise ProcessorExecutionUnavailable("ThrottlingException")
 
+
 def _waiting_with_closed_fence(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    gate: DynamoDBControlPlane,
     clock: _MutableClock,
 ) -> None:
     adapter.put_run(_run(state=RunState.WAITING_INPUTS))
@@ -126,20 +136,27 @@ def _waiting_with_closed_fence(
     _hold(gate, clock, _ORPHAN_REF)
     assert gate.close_promotion_fence(ClosePromotionFence(_ENVIRONMENT, "release-2", clock.now()))
 
+
 def _cancel_requested_with_claimed_unit(
-    adapter: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
+    adapter: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
 ) -> None:
     service.launch(_TENANT, _RUN_ID)
     adapter.claim_run_unit(_claim(_active(adapter), clock))
     canceling = cast("Run", adapter.get_run(_TENANT, _RUN_ID))
     adapter.put_run(canceling.model_copy(update={"state": RunState.CANCEL_REQUESTED}))
 
+
 def _with_execution(service: RunPlanningService, **changes: Any) -> RunPlanningService:
     execution = replace(service._execution, **changes)
     return RunPlanningService(service._dependencies, execution, service._clock)
 
+
 def _ambiguous_launch(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
     production: RunPlanningService,
 ) -> RunDispatch:
     _planned(adapter, store)
@@ -157,10 +174,15 @@ def _close_fence(gate: DynamoDBControlPlane, clock: _MutableClock) -> None:
 def _coordinator(service: RunPlanningService) -> PipelineCoordinator:
     deps = service._dependencies
     publisher = DatasetPublisher(store=deps.object_store, control_plane=deps.control_plane)
-    return PipelineCoordinator(CoordinatorDependencies(
-        control_plane=deps.control_plane, executor=deps.executor, publisher=publisher,
-        clock=service._clock,
-    ), service._execution)
+    return PipelineCoordinator(
+        CoordinatorDependencies(
+            control_plane=deps.control_plane,
+            executor=deps.executor,
+            publisher=publisher,
+            clock=service._clock,
+        ),
+        service._execution,
+    )
 
 
 def _initial(service: RunPlanningService) -> _Pass:
@@ -197,18 +219,29 @@ def _attempts(gate: DynamoDBControlPlane, clock: _MutableClock) -> int:
 
 def _accepted_local_manifest() -> RawManifestRecord:
     return RawManifestRecord(
-        tenant_id=_TENANT, manifest_id="manifest-trigger",
+        tenant_id=_TENANT,
+        manifest_id="manifest-trigger",
         manifest_key=f"raw/{_TENANT}/CNES_LOCAL/{_COMPETENCIA}/local-1/manifest.json",
-        agent_id="agent-1", source_type="CNES_LOCAL", file_subtype="CNES_VINCULO",
-        competencia=_COMPETENCIA, snapshot_mode="FULL", snapshot_id="local-1",
-        base_snapshot_id=None, sequence=1, previous_manifest_sha256=None,
-        manifest_sha256="a" * 64, created_at=_NOW,
+        agent_id="agent-1",
+        source_type="CNES_LOCAL",
+        file_subtype="CNES_VINCULO",
+        competencia=_COMPETENCIA,
+        snapshot_mode="FULL",
+        snapshot_id="local-1",
+        base_snapshot_id=None,
+        sequence=1,
+        previous_manifest_sha256=None,
+        manifest_sha256="a" * 64,
+        created_at=_NOW,
     )
 
 
-def test_identidade_divergente_nao_adquire_o_permit(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService,
+def test_identidade_divergente_nao_adquire_o_permit(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
 ) -> None:
     _planned(adapter, store)
     callbacks = ExecutionCallbacks(_foreign, noop_execution_started)
@@ -221,9 +254,13 @@ def test_identidade_divergente_nao_adquire_o_permit(
     assert _permit(gate) is None
 
 
-def test_erro_ambiguo_na_reentrada_tardia_nao_libera(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
+def test_erro_ambiguo_na_reentrada_tardia_nao_libera(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
 ) -> None:
     production = _with_execution(service, dispatch_lease_seconds=3600)
     _planned(adapter, store)
@@ -241,13 +278,17 @@ def test_erro_ambiguo_na_reentrada_tardia_nao_libera(
     assert executor.calls == ["start", "probe"]
     assert (_held(gate).holder, _held(gate).acquired_at) == (_holder(dispatch), anchor)
     executor.statuses[f"exec-{dispatch.dispatch_id}"] = ExecutionStatus.RUNNING
-    rival = EnvironmentAdmission(gate, executor, _ENVIRONMENT, _LEASE_SECONDS)
+    rival = _admission(gate, executor)
     assert rival.admit(_NEXT, clock.now()) == DispatchDeferred(DeferralReason.PERMIT_HELD)
 
 
-def test_reentrada_sem_bind_com_fence_fechado_nao_inicia_execucao_nova(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
+def test_reentrada_sem_bind_com_fence_fechado_nao_inicia_execucao_nova(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
 ) -> None:
     production = _with_execution(service, dispatch_lease_seconds=3600)
     dispatch = _ambiguous_launch(adapter, store, executor, production)
@@ -270,7 +311,7 @@ def test_reentrada_sem_bind_com_fence_fechado_nao_inicia_execucao_nova(
     assert _held(gate).holder == _holder(dispatch)
 
 
-def test_reentrada_sem_reconciliador_nativo_mantem_claim_sem_reenviar(
+def test_reentrada_sem_reconciliador_nativo_mantem_claim_sem_reenviar(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     executor: _StepFunctions,
@@ -293,9 +334,12 @@ def test_reentrada_sem_reconciliador_nativo_mantem_claim_sem_reenviar(
     assert (_held(gate).holder, _held(gate).execution_ref) == (_holder(dispatch), None)
 
 
-def test_erro_de_probe_num_run_nao_deixa_os_seguintes_em_waiting_inputs(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    service: RunPlanningService, monkeypatch: pytest.MonkeyPatch,
+def test_erro_de_probe_num_run_nao_deixa_os_seguintes_em_waiting_inputs(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    service: RunPlanningService,
+    monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     for run_id in _WAITING_RUN_IDS:
@@ -309,7 +353,8 @@ def test_erro_de_probe_num_run_nao_deixa_os_seguintes_em_waiting_inputs(
     assert [run.state for run in runs] == [RunState.PROCESSING] * 3
     assert executor.calls == ["start"]
     failures = [
-        record for record in caplog.records
+        record
+        for record in caplog.records
         if record.getMessage().startswith("accepted_manifest_launch_failed")
     ]
     assert [record.getMessage() for record in failures] == [
@@ -322,7 +367,9 @@ def test_erro_de_probe_num_run_nao_deixa_os_seguintes_em_waiting_inputs(
 
 
 def test_reconcile_abre_a_passada_da_api_antes_de_listar_os_runs(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, service: RunPlanningService,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    service: RunPlanningService,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     recorder = _AdmissionRecorder()
@@ -341,9 +388,13 @@ def test_reconcile_abre_a_passada_da_api_antes_de_listar_os_runs(
     assert recorder.calls == ["reconcile", "list", "admit", "confirm"]
 
 
-def test_recover_libera_o_permit_da_execucao_encerrada_com_fence_fechado(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
+def test_recover_libera_o_permit_da_execucao_encerrada_com_fence_fechado(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
 ) -> None:
     _waiting_with_closed_fence(adapter, store, gate, clock)
     executor.statuses[_ORPHAN_REF] = ExecutionStatus.SUCCEEDED
@@ -355,10 +406,15 @@ def test_recover_libera_o_permit_da_execucao_encerrada_com_fence_fechado(
     assert _permit(gate) is None
 
 
-def test_erro_do_reconcile_falha_o_recover_da_api_depois_de_lancar_os_runs(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+def test_erro_do_reconcile_falha_o_recover_da_api_depois_de_lancar_os_runs(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     _waiting_with_closed_fence(adapter, store, gate, clock)
     monkeypatch.setattr(executor, "probe", _throttled)
@@ -373,14 +429,18 @@ def test_erro_do_reconcile_falha_o_recover_da_api_depois_de_lancar_os_runs(
 
 
 def test_dispatch_desabilitado_nao_liquida_a_unidade_reivindicada(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, service: RunPlanningService,
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    service: RunPlanningService,
     clock: _MutableClock,
 ) -> None:
     _planned(adapter, store)
     _cancel_requested_with_claimed_unit(adapter, service, clock)
     recorder = _AdmissionRecorder()
     plan_only = RunPlanningService(
-        service._dependencies, replace(service._execution, admission=recorder), service._clock,
+        service._dependencies,
+        replace(service._execution, admission=recorder),
+        service._clock,
         dispatch_enabled=False,
     )
 
@@ -391,7 +451,9 @@ def test_dispatch_desabilitado_nao_liquida_a_unidade_reivindicada(
 def test_dispatch_desabilitado_nao_reconcilia_o_gate(service: RunPlanningService) -> None:
     recorder = _AdmissionRecorder()
     plan_only = RunPlanningService(
-        service._dependencies, replace(service._execution, admission=recorder), service._clock,
+        service._dependencies,
+        replace(service._execution, admission=recorder),
+        service._clock,
         dispatch_enabled=False,
     )
 
@@ -399,9 +461,12 @@ def test_dispatch_desabilitado_nao_reconcilia_o_gate(service: RunPlanningService
     assert recorder.calls == []
 
 
-def test_cancelamento_sem_gate_nao_rele_as_unidades(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, service: RunPlanningService,
-    clock: _MutableClock, monkeypatch: pytest.MonkeyPatch,
+def test_cancelamento_sem_gate_nao_rele_as_unidades(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    service: RunPlanningService,
+    clock: _MutableClock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ungated = _with_execution(service, admission=UNGATED_ADMISSION)
     _planned(adapter, store)
@@ -409,7 +474,7 @@ def test_cancelamento_sem_gate_nao_rele_as_unidades(
     reads: list[str] = []
     list_run_units = adapter.list_run_units
 
-    def _list(tenant_id: str, run_id: str) -> tuple[RunUnit, ...]:
+    def _list(tenant_id: TenantId, run_id: str) -> tuple[RunUnit, ...]:
         reads.append(run_id)
         return list_run_units(tenant_id, run_id)
 
@@ -420,9 +485,13 @@ def test_cancelamento_sem_gate_nao_rele_as_unidades(
 
 
 @pytest.mark.parametrize("caller", _CALLERS, ids=["inicial", "recovery"])
-def test_quota_esgotada_nao_chama_executor(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
+def test_quota_esgotada_nao_chama_executor(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
     caller: _Caller,
 ) -> None:
     _planned(adapter, store)
@@ -437,9 +506,13 @@ def test_quota_esgotada_nao_chama_executor(
 
 
 @pytest.mark.parametrize("caller", _CALLERS, ids=["inicial", "recovery"])
-def test_quota_esgotada_libera_permit_de_unidade(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, gate: DynamoDBControlPlane,
-    service: RunPlanningService, clock: _MutableClock, caller: _Caller,
+def test_quota_esgotada_libera_permit_de_unidade(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
+    caller: _Caller,
 ) -> None:
     _planned(adapter, store)
     _exhaust(gate, clock)
@@ -451,9 +524,13 @@ def test_quota_esgotada_libera_permit_de_unidade(
 
 
 @pytest.mark.parametrize("caller", _CALLERS, ids=["inicial", "recovery"])
-def test_task_hours_fora_do_caminho_de_decisao(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
+def test_task_hours_fora_do_caminho_de_decisao(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
     caller: _Caller,
 ) -> None:
     _planned(adapter, store)
@@ -474,13 +551,19 @@ def test_task_hours_fora_do_caminho_de_decisao(
 
 
 @pytest.mark.parametrize(
-    "recover", [RunPlanningService.recover, lambda service: _coordinator(service).recover()],
+    "recover",
+    [RunPlanningService.recover, lambda service: _coordinator(service).recover()],
     ids=["api", "processor"],
 )
-def test_reconcile_sem_cas_nativo_mantem_permit_preso_por_erro_na_quota(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, executor: _StepFunctions,
-    gate: DynamoDBControlPlane, service: RunPlanningService, clock: _MutableClock,
-    monkeypatch: pytest.MonkeyPatch, recover: Callable[[RunPlanningService], tuple[Any, ...]],
+def test_reconcile_sem_cas_nativo_mantem_permit_preso_por_erro_na_quota(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    service: RunPlanningService,
+    clock: _MutableClock,
+    monkeypatch: pytest.MonkeyPatch,
+    recover: Callable[[RunPlanningService], tuple[Any, ...]],
 ) -> None:
     production = _with_execution(service, dispatch_lease_seconds=3600)
     _planned(adapter, store)

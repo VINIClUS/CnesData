@@ -21,10 +21,11 @@ from cnes_domain.billing.shadow import (
     ShadowObservation,
     ShadowObserverDependencies,
 )
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 9, 15, 12, 30, tzinfo=UTC)
 ACCOUNT = "ba-1"
-TENANT = "354130"
+TENANT = TenantId("354130")
 LOGGER = "cnes_domain.billing.shadow"
 _S = SubscriptionStatus
 QUOTAS = QuotaLimits(
@@ -54,7 +55,7 @@ SNAPSHOT = EntitlementSnapshot(
 UNSET: Any = object()
 
 
-def make_link(tenant_id: str = TENANT, account: str = ACCOUNT) -> BillingAccountTenantLink:
+def make_link(tenant_id: TenantId = TENANT, account: str = ACCOUNT) -> BillingAccountTenantLink:
     return BillingAccountTenantLink(account, tenant_id, "user-1", "tenant_created", NOW)
 
 
@@ -71,7 +72,9 @@ class FakeCatalog:
         self.calls: list[tuple[str, ...]] = []
 
     def get_tenant_account(
-        self, tenant_id: str, consistency: ReadConsistency,
+        self,
+        tenant_id: TenantId,
+        consistency: ReadConsistency,
     ) -> BillingAccountTenantLink | None:
         self.calls.append(("account", tenant_id, consistency.value))
         if self.error is not None:
@@ -79,7 +82,10 @@ class FakeCatalog:
         return self.link
 
     def get_tenant_link(
-        self, billing_account_id: str, tenant_id: str, consistency: ReadConsistency,
+        self,
+        billing_account_id: str,
+        tenant_id: TenantId,
+        consistency: ReadConsistency,
     ) -> BillingAccountTenantLink | None:
         self.calls.append(("link", billing_account_id, tenant_id, consistency.value))
         return self.tenant_link
@@ -87,14 +93,18 @@ class FakeCatalog:
 
 class FakeProjection:
     def __init__(
-        self, snapshot: EntitlementSnapshot | None = SNAPSHOT, error: Exception | None = None,
+        self,
+        snapshot: EntitlementSnapshot | None = SNAPSHOT,
+        error: Exception | None = None,
     ) -> None:
         self.snapshot = snapshot
         self.error = error
         self.calls: list[tuple[str, ReadConsistency]] = []
 
     def get_snapshot(
-        self, billing_account_id: str, consistency: ReadConsistency,
+        self,
+        billing_account_id: str,
+        consistency: ReadConsistency,
     ) -> EntitlementSnapshot | None:
         self.calls.append((billing_account_id, consistency))
         if self.error is not None:
@@ -144,10 +154,16 @@ class Harness:
         if self.metrics is UNSET:
             self.metrics = SpyMetrics()
         self.clock = overrides.get("clock") or (lambda: NOW)
-        self.observer = ShadowEntitlementObserver(ShadowObserverDependencies(
-            self.catalog, cast("Any", self.projection), self.capacity, self.audit, self.clock,
-            self.metrics,
-        ))
+        self.observer = ShadowEntitlementObserver(
+            ShadowObserverDependencies(
+                self.catalog,
+                cast("Any", self.projection),
+                self.capacity,
+                self.audit,
+                self.clock,
+                self.metrics,
+            )
+        )
 
     def reasons(self) -> list[str]:
         return [event.reason_code for event in self.audit.events]

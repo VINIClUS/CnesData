@@ -454,7 +454,6 @@ func TestPoll_UnknownErrorCode_ReturnsGenericError(t *testing.T) {
 	}
 }
 
-
 func TestNewClient_NilHTTPClient_UsesDefault(t *testing.T) {
 	c := NewClient("https://x", nil)
 	if c == nil {

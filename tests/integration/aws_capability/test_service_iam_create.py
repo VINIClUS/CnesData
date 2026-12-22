@@ -280,7 +280,7 @@ MATRIX_PROFILES = ["iam-leadingkeys", "iam-s3"]
 
 
 def matrix_script(lab: ReadLab, name: str, trust: dict) -> None:
-    role = {"RoleName": name, "Path": "/cnesdata-cap/", "Arn": f"{ROLE_ARN[:-len(NAME)]}{name}"}
+    role = {"RoleName": name, "Path": "/cnesdata-cap/", "Arn": f"{ROLE_ARN[: -len(NAME)]}{name}"}
     full = {**FULL_ROLE, **role, "AssumeRolePolicyDocument": trust}
     ok(lab, IDENTITY)
     ok(lab, {"Role": role})

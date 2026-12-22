@@ -2,6 +2,8 @@
 
 import pytest
 
+from cnes_domain.types import TenantId
+
 pytest.importorskip("moto")
 
 import logging
@@ -49,7 +51,7 @@ pytestmark = [pytest.mark.chaos]
 
 IDEMPOTENCY_WINDOW = timedelta(hours=24)
 SEARCH_INDEX_LAG = timedelta(minutes=1)
-TENANT = "tenant-a"
+TENANT = TenantId("tenant-a")
 ACCOUNTS = "/api/v1/billing/accounts"
 HEADERS = {"X-Tenant-Id": TENANT}
 BODY = {"idempotency_key": "client-key-0123456789"}
@@ -116,7 +118,8 @@ class FakeStripeCustomers:
                 self.search_failures -= 1
                 raise RateLimitError(429)
             hits = [
-                customer for customer in reversed(self.customers)
+                customer
+                for customer in reversed(self.customers)
                 if customer.metadata.billing_account_id == account_id
                 and customer.created <= indexed_until
             ]
@@ -203,7 +206,7 @@ class FaultyDynamo:
 
 
 class _GestorAuthorizer:
-    def authorize(self, principal: OidcPrincipal, tenant_id: str) -> AuthorizedTenant:
+    def authorize(self, principal: OidcPrincipal, tenant_id: TenantId) -> AuthorizedTenant:
         return AuthorizedTenant(tenant_id, principal.subject, "gestor")
 
 
@@ -225,14 +228,16 @@ class Orphan:
 def _app(catalog: DynamoBillingCatalog, gateway: StripeGateway, clock: MutableClock) -> FastAPI:
     app = FastAPI()
     app.include_router(router)
-    app.dependency_overrides.update({
-        get_billing_mode: lambda: BillingMode.STRIPE,
-        get_billing_principal: lambda: PRINCIPAL,
-        get_membership_authorizer: _GestorAuthorizer,
-        get_billing_catalog: lambda: catalog,
-        get_stripe_gateway: lambda: gateway,
-        get_billing_clock: lambda: clock.now,
-    })
+    app.dependency_overrides.update(
+        {
+            get_billing_mode: lambda: BillingMode.STRIPE,
+            get_billing_principal: lambda: PRINCIPAL,
+            get_membership_authorizer: _GestorAuthorizer,
+            get_billing_catalog: lambda: catalog,
+            get_stripe_gateway: lambda: gateway,
+            get_billing_clock: lambda: clock.now,
+        }
+    )
     return app
 
 
@@ -285,8 +290,14 @@ def _assert_attached(env: Env, orphan: Orphan) -> None:
         timedelta(hours=25),
         timedelta(days=30),
     ],
-    ids=["antes-da-indexacao", "busca-e-chave-validas", "fim-da-chave", "chave-expirada",
-         "apos-24h", "apos-30-dias"],
+    ids=[
+        "antes-da-indexacao",
+        "busca-e-chave-validas",
+        "fim-da-chave",
+        "chave-expirada",
+        "apos-24h",
+        "apos-30-dias",
+    ],
 )
 def test_replay_apos_queda_no_anexo_converge_para_um_customer(env: Env, delay: timedelta) -> None:
     orphan = _crash_before_attach(env)

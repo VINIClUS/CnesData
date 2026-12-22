@@ -7,6 +7,9 @@ from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
+from cnes_domain.types import TenantId  # noqa: TC001
+from cnes_domain.validators import require_key_component
+
 _DOCUMENT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.json$")
 _SAFE_SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -19,20 +22,19 @@ def _require_non_blank(value: str) -> str:
 
 class _ServingModel(BaseModel):
     model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
+    _tenant = field_validator("tenant_id", check_fields=False)(require_key_component)
 
 
 class ServingRequest(_ServingModel):
     user_id: str
-    tenant_id: str
+    tenant_id: TenantId
     dataset_name: str
 
-    _identities = field_validator("user_id", "tenant_id", "dataset_name")(
-        _require_non_blank
-    )
+    _identities = field_validator("user_id", "tenant_id", "dataset_name")(_require_non_blank)
 
 
 class ServingGrant(_ServingModel):
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     version_id: str
     object_keys: tuple[str, ...]

@@ -8,7 +8,7 @@ from typing import Any, cast
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.commands import ConsumeCapacityCommand
+from cnes_domain.billing.commands import ConsumeCapacityCommand, CreateBilledTenantCommand
 from cnes_domain.billing.errors import (
     BillingDependencyError,
     BillingTenantConflict,
@@ -24,6 +24,7 @@ from cnes_domain.billing.models import (
     SubscriptionStatus,
 )
 from cnes_domain.control_plane.entities import IdempotencyRecord, Tenant
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import (
     decode_idempotency_record,
     decode_tenant_account,
@@ -163,22 +164,36 @@ def test_replay_com_mesmo_comando_devolve_tenant(settings: BillingSettings) -> N
         assert len(env.spy.transactions) == 1
 
 
-def test_replay_sem_tenant_gravado_pede_nova_tentativa(disabled_env: Env) -> None:
-    command = disabled_env.command("res-x")
+def _seed_completed_replay(env: Env, resource_id: str) -> CreateBilledTenantCommand:
+    command = env.command("res-x")
     record = IdempotencyRecord(
         tenant_id=NEW,
         scope=TENANT_SCOPE,
         key="bt-01",
         request_hash=billed_tenant_digest(command),
         status="COMPLETED",
-        resource_id=NEW,
+        resource_id=resource_id,
         created_at=NOW,
         expires_at=NOW + timedelta(days=1),
     )
-    disabled_env.client.put_item(TableName=TABLE_NAME, Item=idempotency_item(record))
+    env.client.put_item(TableName=TABLE_NAME, Item=idempotency_item(record))
+    return command
+
+
+def test_replay_sem_tenant_gravado_pede_nova_tentativa(disabled_env: Env) -> None:
+    command = _seed_completed_replay(disabled_env, NEW)
 
     with pytest.raises(RetryableBillingError, match="billing_idempotency_incomplete"):
         disabled_env.plane.create_billed_tenant(command)
+
+
+def test_replay_com_resource_id_corrompido_e_item_corrompido(disabled_env: Env) -> None:
+    command = _seed_completed_replay(disabled_env, "a/b")
+
+    with pytest.raises(PermanentBillingError) as error:
+        disabled_env.plane.create_billed_tenant(command)
+
+    assert str(error.value) == "code=billing_item_corrupt entity=IDEMPOTENCYRECORD"
 
 
 @ALL_MODES
@@ -287,13 +302,18 @@ def test_snapshot_vencido_nega(enforce_env: Env) -> None:
     assert_nothing_written(enforce_env)
 
 
-@pytest.mark.parametrize(("changes", "reason"), [
-    ({"subscription_status": SubscriptionStatus.ADMIN_REVOKED}, "admin_revoked"),
-    ({"subscription_status": SubscriptionStatus.CANCELED}, "status_canceled"),
-    ({"quotas": make_limits(max_tenants=0)}, "quota_not_granted"),
-])
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        ({"subscription_status": SubscriptionStatus.ADMIN_REVOKED}, "admin_revoked"),
+        ({"subscription_status": SubscriptionStatus.CANCELED}, "status_canceled"),
+        ({"quotas": make_limits(max_tenants=0)}, "quota_not_granted"),
+    ],
+)
 def test_snapshot_que_perde_direito_apos_a_reserva_nega(
-    enforce_env: Env, changes: dict[str, Any], reason: str,
+    enforce_env: Env,
+    changes: dict[str, Any],
+    reason: str,
 ) -> None:
     reservation_id = enforce_env.reserve()
     current = make_quota_snapshot()
@@ -379,8 +399,8 @@ def test_stripe_sem_enforce_grava_links_sem_reserva(stripe_off_env: Env) -> None
 
 def test_tenant_reservado_validado_pela_funcao_compartilhada() -> None:
     with pytest.raises(PermanentBillingError, match="tenant_id_reserved"):
-        require_creatable_tenant_id("_qualquer")
-    require_creatable_tenant_id("354130")
+        require_creatable_tenant_id(TenantId("_qualquer"))
+    require_creatable_tenant_id(TenantId("354130"))
 
 
 def test_evento_de_tenant_criado_e_deterministico() -> None:

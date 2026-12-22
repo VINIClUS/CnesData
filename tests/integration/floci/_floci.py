@@ -1,4 +1,5 @@
 """Isolamento da camada Floci: endpoint só de FLOCI_ENDPOINT_URL e credenciais fictícias."""
+
 from __future__ import annotations
 
 import ipaddress
@@ -92,7 +93,10 @@ def isolated_session() -> botocore.session.Session:
 
 
 def new_client(
-    session: botocore.session.Session, service: str, endpoint: str, credentials: Credentials,
+    session: botocore.session.Session,
+    service: str,
+    endpoint: str,
+    credentials: Credentials,
 ) -> Any:
     """Returns: cliente botocore do serviço com credenciais explícitas e sem retry."""
     return session.create_client(

@@ -1,4 +1,5 @@
 """C3 do start nativo do unit: requests do keeper e reconcile do container no mesmo DynamoDB."""
+
 from __future__ import annotations
 
 import json
@@ -16,7 +17,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from moto import mock_aws
 
 from cnes_domain.control_plane.environment_gate import PermitHolder
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_infra.aws.mode_canary import ModeCanaryContext
 from cnes_infra.aws.mode_canary_dispatch import (
     StartPermit,
@@ -74,9 +75,13 @@ FENCE, SEMAPHORE = ("ENV#prod#FENCE", "FENCE"), ("ENV#prod#SEMAPHORE", "UNIT")
 
 def _local() -> Any:
     client = boto3.client(
-        "dynamodb", endpoint_url=ENDPOINT, region_name="us-east-1", aws_access_key_id="test",
+        "dynamodb",
+        endpoint_url=ENDPOINT,
+        region_name="us-east-1",
+        aws_access_key_id="test",
         aws_secret_access_key="test",  # noqa: S106
-        config=Config(retries={"max_attempts": 1}, connect_timeout=2, read_timeout=10))
+        config=Config(retries={"max_attempts": 1}, connect_timeout=2, read_timeout=10),
+    )
     try:
         client.list_tables(Limit=1)
     except (BotoCoreError, ClientError, OSError):
@@ -86,8 +91,10 @@ def _local() -> Any:
 
 def _renamed(value: Any, table: str) -> Any:
     if isinstance(value, dict):
-        return {key: table if key == "TableName" and item == _TABLE_NAME else _renamed(item, table)
-                for key, item in cast("dict[str, Any]", value).items()}
+        return {
+            key: table if key == "TableName" and item == _TABLE_NAME else _renamed(item, table)
+            for key, item in cast("dict[str, Any]", value).items()
+        }
     if isinstance(value, list):
         return [_renamed(item, table) for item in cast("list[Any]", value)]
     return value
@@ -129,8 +136,11 @@ class _StepFunctions:
         name = request["executionArn"].rpartition(":")[2]
         if name not in self.inputs:
             raise ClientError({"Error": {"Code": "ExecutionDoesNotExist"}}, "DescribeExecution")
-        return {"executionArn": request["executionArn"], "status": self.status,
-                "input": self.inputs[name]}
+        return {
+            "executionArn": request["executionArn"],
+            "status": self.status,
+            "input": self.inputs[name],
+        }
 
 
 @dataclass(frozen=True)
@@ -143,15 +153,15 @@ class _Keeper:
 
 
 def _item(client: Any, key: tuple[str, str]) -> dict[str, Any] | None:
-    return client.get_item(TableName=_TABLE_NAME, Key=item_key(*key),
-                           ConsistentRead=True).get("Item")
+    return client.get_item(TableName=_TABLE_NAME, Key=item_key(*key), ConsistentRead=True).get(
+        "Item"
+    )
 
 
 def _seed_run(client: Any, promotion_id: str) -> list[dict[str, Any]]:
     seed_unit_run(client, _TABLE_NAME, NativeCase(_TENANT, _UNIT_RUN, _NOW, LEASE, promotion_id))
     plane = DynamoDBControlPlane(client, _TABLE_NAME, lambda: _NOW)
-    return [json.loads(unit.model_dump_json())
-            for unit in plane.list_run_units(_TENANT, _UNIT_RUN)]
+    return [json.loads(unit.model_dump_json()) for unit in plane.list_run_units(_TENANT, _UNIT_RUN)]
 
 
 def _admitted(client: Any, mutate: Callable[[dict[str, Any]], dict[str, Any]]) -> _Keeper:
@@ -159,13 +169,16 @@ def _admitted(client: Any, mutate: Callable[[dict[str, Any]], dict[str, Any]]) -
     promotion_id = cast("str", record.promotion_id)
     dispatch = unit_dispatch(binding, _seed_run(client, promotion_id), _NOW)
     start = UnitStart(dispatch, _TABLE_NAME, _NOW, LEASE, promotion_id)
-    keys = [run_entity_key(_TENANT, _UNIT_RUN),
-            *(unit_key(_TENANT, _UNIT_RUN, unit_id) for unit_id in dispatch.unit_ids)]
+    keys = [
+        run_entity_key(_TENANT, _UNIT_RUN),
+        *(unit_key(_TENANT, _UNIT_RUN, unit_id) for unit_id in dispatch.unit_ids),
+    ]
     run_item, *unit_items = [cast("dict[str, Any]", _item(client, key)) for key in keys]
     client.transact_write_items(**reserve_request(start, run_item, unit_items))
     holder = PermitHolder(dispatch.tenant_id, dispatch.run_id, dispatch.dispatch_id)
-    effect = _keeper_admit(client, binding, record,
-                           dispatch_effect(binding, record, holder, dispatch.unit_ids))
+    effect = _keeper_admit(
+        client, binding, record, dispatch_effect(binding, record, holder, dispatch.unit_ids)
+    )
     client.transact_write_items(**mutate(acquire_request(start)))
     client.update_item(**attempt_request(start))
     token = int(cast("dict[str, Any]", _item(client, SEMAPHORE))["token"]["N"])
@@ -191,12 +204,14 @@ def _reconcile(client: Any, keeper: _Keeper, sfn: _StepFunctions) -> list[str]:
     plane = DynamoDBControlPlane(client, _TABLE_NAME, lambda: LATER)
     context = ModeCanaryContext(recorder, _TABLE_NAME, keeper.binding, plane)
     probe = StepFunctionsExecutionProbe(cast("Any", sfn), MACHINE)
-    EnvironmentAdmission(plane, probe, "prod", LEASE, plane, mode_canary=context).reconcile(LATER)
+    dependencies = AdmissionDependencies(plane, probe, plane, context)
+    EnvironmentAdmission(dependencies, "prod", LEASE).reconcile(LATER)
     return recorder.writes
 
 
-def _uncontended(client: Any, keeper: _Keeper, writes: list[str],
-                 caplog: pytest.LogCaptureFixture) -> None:
+def _uncontended(
+    client: Any, keeper: _Keeper, writes: list[str], caplog: pytest.LogCaptureFixture
+) -> None:
     assert writes == []
     assert "synthetic_permit_untouched" not in caplog.text
     assert [ticket["effect_id"] for ticket in _tickets(client)] == [keeper.effect]
@@ -224,7 +239,8 @@ def _second_generation(request: dict[str, Any]) -> dict[str, Any]:
 def _bare_holder(request: dict[str, Any]) -> dict[str, Any]:
     update = request["TransactItems"][1]["Update"]
     update["UpdateExpression"] = update["UpdateExpression"].replace(
-        ", #generation = :generation, #request = :request, #start = :reserved", "")
+        ", #generation = :generation, #request = :request, #start = :reserved", ""
+    )
     for name in ("#generation", "#request", "#start"):
         del update["ExpressionAttributeNames"][name]
     for value in (":generation", ":request", ":reserved"):
@@ -233,7 +249,8 @@ def _bare_holder(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_permit_do_keeper_sem_execucao_o_container_cancela_antes_do_envio(
-        client: Any, caplog: pytest.LogCaptureFixture) -> None:
+    client: Any, caplog: pytest.LogCaptureFixture
+) -> None:
     caplog.set_level(logging.INFO)
     keeper = _admitted(client, _honest)
     writes = _reconcile(client, keeper, _StepFunctions())
@@ -250,8 +267,10 @@ def test_permit_do_keeper_sem_execucao_o_container_cancela_antes_do_envio(
 
 @pytest.mark.parametrize("mutate", [_second_generation, _bare_holder])
 def test_permit_sem_a_geracao_ou_o_digest_do_dispatch_o_container_nao_cancela(
-        client: Any, caplog: pytest.LogCaptureFixture,
-        mutate: Callable[[dict[str, Any]], dict[str, Any]]) -> None:
+    client: Any,
+    caplog: pytest.LogCaptureFixture,
+    mutate: Callable[[dict[str, Any]], dict[str, Any]],
+) -> None:
     caplog.set_level(logging.INFO)
     keeper = _admitted(client, mutate)
     before = _semaphore(client)
@@ -263,7 +282,8 @@ def test_permit_sem_a_geracao_ou_o_digest_do_dispatch_o_container_nao_cancela(
 
 
 def test_start_do_keeper_com_execucao_viva_o_container_renova(
-        client: Any, caplog: pytest.LogCaptureFixture) -> None:
+    client: Any, caplog: pytest.LogCaptureFixture
+) -> None:
     caplog.set_level(logging.INFO)
     keeper = _admitted(client, _honest)
     sfn = _StepFunctions()
@@ -279,7 +299,8 @@ def test_start_do_keeper_com_execucao_viva_o_container_renova(
 
 
 def test_start_do_keeper_com_execucao_terminal_o_container_libera(
-        client: Any, caplog: pytest.LogCaptureFixture) -> None:
+    client: Any, caplog: pytest.LogCaptureFixture
+) -> None:
     caplog.set_level(logging.INFO)
     keeper = _admitted(client, _honest)
     sfn = _StepFunctions()
@@ -297,7 +318,8 @@ def test_start_do_keeper_com_execucao_terminal_o_container_libera(
 
 @pytest.mark.parametrize("status", ["RUNNING", "SUCCEEDED"])
 def test_execucao_com_input_fora_do_digest_do_permit_o_container_nao_toca(
-        client: Any, caplog: pytest.LogCaptureFixture, status: str) -> None:
+    client: Any, caplog: pytest.LogCaptureFixture, status: str
+) -> None:
     caplog.set_level(logging.INFO)
     keeper = _admitted(client, _honest)
     sfn = _StepFunctions()

@@ -6,6 +6,7 @@ import boto3
 import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
+from pydantic import ValidationError
 
 from cnes_domain.control_plane.commands import (
     BeginIdempotency,
@@ -16,8 +17,8 @@ from cnes_domain.control_plane.commands import (
     ReserveRunDispatch,
     TransitionRun,
 )
-from cnes_domain.control_plane.entities import AccessRequest, Tenant
-from cnes_domain.control_plane.enums import AccessRequestState, JobState, RunState
+from cnes_domain.control_plane.entities import Tenant
+from cnes_domain.control_plane.enums import JobState, RunState
 from cnes_domain.control_plane.errors import Conflict, NotFound
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.control_plane.queries import (
@@ -25,6 +26,8 @@ from cnes_domain.control_plane.queries import (
     RawManifestChainQuery,
     WaitingRunsForDependencyQuery,
 )
+from cnes_domain.types import TenantId
+from cnes_infra.control_plane._claim_actions import job_item
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import encode_marker
 from cnes_infra.control_plane.dynamodb_keys import (
@@ -32,6 +35,7 @@ from cnes_infra.control_plane.dynamodb_keys import (
     key_component,
     outbox_key,
     run_entity_key,
+    run_partition,
 )
 from packages.cnes_infra.tests.contracts.clock import (
     _HASH_A,
@@ -81,21 +85,31 @@ def _raise_transaction_conflict(_: list[dict[str, Any]]) -> None:
         "TransactWriteItems",
     )
 
+
 def _lose_transaction_response(_: list[dict[str, Any]]) -> None:
     raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
 
+
 def _submit_raw_record(adapter: DynamoDBControlPlane, record: Any, clock: MutableClock) -> None:
     job = _job(f"job-{record.agent_id}-{record.snapshot_id}", record.agent_id).model_copy(
-        update={"source_type": record.source_type, "file_subtype": record.file_subtype,
-                "competencia": record.competencia}
+        update={
+            "source_type": record.source_type,
+            "file_subtype": record.file_subtype,
+            "competencia": record.competencia,
+        }
     )
     adapter.put_agent(_agent(record.agent_id))
     adapter.create_job(job, _event(f"created-{job.job_id}"))
     claimed = adapter.claim_job(_claim_job(job.job_id, "raw-worker", clock))
     assert claimed is not None
     adapter.complete_job(
-        CompleteJob(tenant_id=_TENANT, job_id=job.job_id, owner="raw-worker",
-                    fencing_token=claimed.fencing_token, manifest=record),
+        CompleteJob(
+            tenant_id=_TENANT,
+            job_id=job.job_id,
+            owner="raw-worker",
+            fencing_token=claimed.fencing_token,
+            manifest=record,
+        ),
         _event(f"completed-{job.job_id}"),
     )
 
@@ -107,6 +121,7 @@ def ctx() -> Any:
         _create_table(client)
         clock = MutableClock(_NOW)
         yield client, clock, DynamoDBControlPlane(client, _TABLE_NAME, clock.now)
+
 
 def test_deduplica_candidatos_e_rele_base_antes_do_claim(ctx: _DynamoContext) -> None:
     client, clock, adapter = ctx
@@ -142,6 +157,7 @@ def test_deduplica_candidatos_e_rele_base_antes_do_claim(ctx: _DynamoContext) ->
         4,
     )
     assert adapter.claim_job(_claim_job("job-a", "worker-a", clock)) is not None
+
 
 def test_cadeia_raw_serializa_corrida(ctx: _DynamoContext) -> None:
     client, clock, adapter = ctx
@@ -218,11 +234,12 @@ def test_reparo_raw_rejeita_ancestry_ausente_e_excesso(ctx: _DynamoContext) -> N
     with pytest.raises(Conflict, match="transaction_limit"):
         adapter._raw_actions(base)
 
+
 def test_candidato_gsi_obsoleto_nao_reivindica_job_ou_run_terminal(ctx: _DynamoContext) -> None:
     client, clock, adapter = ctx
     adapter.put_agent(_agent("agent-a"))
     job = _job("job-a").model_copy(update={"state": JobState.FAILED_FINAL})
-    adapter._put_direct(adapter._job_item(job))
+    adapter._put_direct(job_item(job))
     base_key = entity_key(_TENANT, "JOB", "job-a")
     attrs = {
         "gsi1pk": f"JOB_CLAIM#{key_component(_TENANT)}#{key_component('agent-a')}",
@@ -246,6 +263,7 @@ def test_candidato_gsi_obsoleto_nao_reivindica_job_ou_run_terminal(ctx: _DynamoC
     adapter.put_run(tenant_z)
     adapter.put_run(tenant_a)
     assert adapter.list_recoverable_runs(clock.now(), 1) == (tenant_a,)
+
 
 def test_expiracao_logica_substitui_item_ttl_ainda_presente(ctx: _DynamoContext) -> None:
     client, clock, adapter = ctx
@@ -279,22 +297,22 @@ def test_colisao_global_de_evento_rejeita_segundo_tenant_sem_mutacao(ctx: _Dynam
     _, _, adapter = ctx
     adapter.create_job(_job("job-a"), _event("shared-event"))
     other_job, other_event = (
-        _job("job-b", tenant_id="other"),
-        _event("shared-event", tenant_id="other"),
+        _job("job-b", tenant_id=TenantId("other")),
+        _event("shared-event", tenant_id=TenantId("other")),
     )
     with pytest.raises(Conflict, match="event_id_conflict"):
         adapter.create_job(other_job, other_event)
-    assert adapter.get_job("other", "job-b") is None
+    assert adapter.get_job(TenantId("other"), "job-b") is None
     assert cast("Any", adapter.get_outbox_event("shared-event")).tenant_id == _TENANT
     with pytest.raises(Conflict, match="event_tenant_conflict"):
-        adapter.create_job(_job("job-c"), _event("fresh-other", tenant_id="other"))
+        adapter.create_job(_job("job-c"), _event("fresh-other", tenant_id=TenantId("other")))
     assert adapter.get_job(_TENANT, "job-c") is None
     assert adapter.get_outbox_event("fresh-other") is None
 
 
-def test_chaves_compostas_isolam_componentes_com_delimitador(ctx: _DynamoContext) -> None:
+def test_chaves_compostas_isolam_run_com_delimitador(ctx: _DynamoContext) -> None:
     _, _, adapter = ctx
-    identities = (("a", "b#RUN#c"), ("a#RUN#b", "c"))
+    identities = ((TenantId("a"), "b#RUN#c"), (TenantId("a"), "b"))
     expected = []
     for tenant_id, run_id in identities:
         run = _run(run_id).model_copy(update={"tenant_id": tenant_id})
@@ -329,6 +347,30 @@ def test_chaves_compostas_isolam_componentes_com_delimitador(ctx: _DynamoContext
     assert len(partitions) == 2
 
 
+def test_tenant_com_delimitador_e_recusado_antes_da_chave_composta() -> None:
+    assert run_partition(TenantId("a"), "b#RUN#c") != run_partition(TenantId("a#RUN#b"), "c")
+    with pytest.raises(ValidationError, match="invalid_key_component"):
+        PutRunUnits.model_validate(
+            {
+                "tenant_id": "a#RUN#b",
+                "run_id": "c",
+                "expected_run_state": RunState.PROCESSING,
+                "units": (_unit("shared"),),
+            }
+        )
+    with pytest.raises(ValidationError, match="invalid_key_component"):
+        ReserveRunDispatch.model_validate(
+            {
+                "tenant_id": "a#RUN#b",
+                "run_id": "c",
+                "wave_id": "a" * 16,
+                "unit_ids": ("shared",),
+                "now": _NOW,
+                "lease_seconds": 30,
+            }
+        )
+
+
 def test_claim_cas_perdedor_nao_desfaz_vencedor_persistido(ctx: _DynamoContext) -> None:
     client, clock, adapter = ctx
     adapter.put_agent(_agent("agent-a"))
@@ -346,6 +388,7 @@ def test_claim_cas_perdedor_nao_desfaz_vencedor_persistido(ctx: _DynamoContext) 
     assert loser.claim_job(_claim_job("job-a", "worker-a", clock)) is None
     assert winners[0] is not None
     assert adapter.get_job(_TENANT, "job-a") == winners[0]
+
 
 def test_codec_nao_introduz_decimal_nos_itens(ctx: _DynamoContext) -> None:
     client, clock, adapter = ctx
@@ -383,7 +426,7 @@ def test_create_job_retorna_replay_e_rejeita_divergencia(ctx: _DynamoContext) ->
     candidate = _job("divergent-winner")
 
     def divergent_wins(_: list[dict[str, Any]]) -> None:
-        adapter._put_direct(adapter._job_item(candidate.model_copy(update={"agent_id": "agent-b"})))
+        adapter._put_direct(job_item(candidate.model_copy(update={"agent_id": "agent-b"})))
         raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
 
     adapter._client = ClientSpy(spy, before_transaction=divergent_wins)
@@ -463,20 +506,9 @@ def test_cancel_job_exige_lease_e_e_idempotente(ctx: _DynamoContext) -> None:
         adapter.finalize_run_cancellation(command, _foreign_event(adapter))
 
 
-def _access_request(state: AccessRequestState = AccessRequestState.PENDING) -> AccessRequest:
-    decided = state is not AccessRequestState.PENDING
-    return AccessRequest(
-        tenant_id=_TENANT,
-        request_id="request-a",
-        user_id="user-a",
-        state=state,
-        decided_by="admin-a" if decided else None,
-        decided_at=_NOW if decided else None,
-    )
-
-
 def _foreign_event(adapter: DynamoDBControlPlane) -> Any:
     adapter.create_job(
-        _job("foreign-job", tenant_id="other"), event := _event("foreign-event", tenant_id="other")
+        _job("foreign-job", tenant_id=TenantId("other")),
+        event := _event("foreign-event", tenant_id=TenantId("other")),
     )
     return event

@@ -23,7 +23,8 @@ if TYPE_CHECKING:
 
 ACCOUNT = "123456789012"
 EXPECTED = {
-    "VITE_OIDC_AUTHORITY": COGNITO_ISSUER, "VITE_OIDC_CLIENT_ID": COGNITO_CLIENT_ID,
+    "VITE_OIDC_AUTHORITY": COGNITO_ISSUER,
+    "VITE_OIDC_CLIENT_ID": COGNITO_CLIENT_ID,
     "VITE_OIDC_DOMAIN": COGNITO_DOMAIN,
 }
 ALL_NAMES = "VITE_OIDC_AUTHORITY,VITE_OIDC_CLIENT_ID,VITE_OIDC_DOMAIN"
@@ -37,7 +38,8 @@ def test_extrai_os_valores_inlinados_com_e_sem_minificacao() -> None:
         "index.html": b'{"VITE_OIDC_AUTHORITY": "fora_dos_js"}',
     }
     assert compiled_oidc(contents) == {
-        "VITE_OIDC_CLIENT_ID": {COGNITO_CLIENT_ID}, "VITE_OIDC_DOMAIN": {COGNITO_DOMAIN},
+        "VITE_OIDC_CLIENT_ID": {COGNITO_CLIENT_ID},
+        "VITE_OIDC_DOMAIN": {COGNITO_DOMAIN},
     }
 
 
@@ -49,8 +51,10 @@ def test_dist_com_os_outputs_do_cognito_passa() -> None:
     ("values", "names"),
     [
         ({"VITE_OIDC_CLIENT_ID": "9z8y7x6w5v4u3t2s1r0q9p8o7n"}, "VITE_OIDC_CLIENT_ID"),
-        ({"VITE_OIDC_AUTHORITY": "", "VITE_OIDC_DOMAIN": ""},
-         "VITE_OIDC_AUTHORITY,VITE_OIDC_DOMAIN"),
+        (
+            {"VITE_OIDC_AUTHORITY": "", "VITE_OIDC_DOMAIN": ""},
+            "VITE_OIDC_AUTHORITY,VITE_OIDC_DOMAIN",
+        ),
     ],
     ids=["client-recriado", "vazios"],
 )
@@ -79,8 +83,18 @@ def test_output_vazio_do_tofu_falha_fechado() -> None:
 def _cli(tmp_path: Path, issuer: str) -> int:
     archive = tmp_path / "dist.tar"
     archive.write_bytes(dist_tar(oidc_files()))
-    return main(["--dist-tar", str(archive), "--issuer", issuer,
-                 "--client-id", COGNITO_CLIENT_ID, "--domain", COGNITO_DOMAIN])
+    return main(
+        [
+            "--dist-tar",
+            str(archive),
+            "--issuer",
+            issuer,
+            "--client-id",
+            COGNITO_CLIENT_ID,
+            "--domain",
+            COGNITO_DOMAIN,
+        ]
+    )
 
 
 def test_cli_confere_o_dist_tar_e_imprime_so_os_nomes(

@@ -32,9 +32,23 @@ RESOURCE_LIMITS = ("cpus", "mem_limit", "memswap_limit", "pids_limit")
 TOP_LEVEL_KEYS = frozenset({"name", "services"})
 API_KEYS = frozenset(
     {
-        "image", "build", "restart", "user", "read_only", "tmpfs", "cap_drop", "security_opt",
-        "cpus", "mem_limit", "memswap_limit", "pids_limit", "ports", "volumes", "healthcheck",
-        "logging", "env_file",
+        "image",
+        "build",
+        "restart",
+        "user",
+        "read_only",
+        "tmpfs",
+        "cap_drop",
+        "security_opt",
+        "cpus",
+        "mem_limit",
+        "memswap_limit",
+        "pids_limit",
+        "ports",
+        "volumes",
+        "healthcheck",
+        "logging",
+        "env_file",
     }
 )
 RUNTIME_ENV_FILE = [
@@ -127,16 +141,13 @@ def _breaks_loopback_contract(document: Document) -> bool:
 
 
 def _uses_host_network(document: Document) -> bool:
-    return any(
-        service.get("network_mode") == "host" for service in _services(document).values()
-    )
+    return any(service.get("network_mode") == "host" for service in _services(document).values())
 
 
 def _uses_external_network(document: Document) -> bool:
     networks = document.get("networks") or {}
     return any(
-        isinstance(network, Mapping) and network.get("external")
-        for network in networks.values()
+        isinstance(network, Mapping) and network.get("external") for network in networks.values()
     )
 
 
@@ -189,8 +200,9 @@ VIOLATIONS: dict[str, Callable[[Document], bool]] = {
     "static_aws_key": _has_static_key,
     "writable_root": lambda document: _api(document).get("read_only") is not True,
     "capabilities_kept": _keeps_capabilities,
-    "new_privileges_allowed": lambda document: NO_NEW_PRIVILEGES
-    not in (_api(document).get("security_opt") or []),
+    "new_privileges_allowed": lambda document: (
+        NO_NEW_PRIVILEGES not in (_api(document).get("security_opt") or [])
+    ),
     "runtime_user_mismatch": lambda document: _api(document).get("user") != RUNTIME_USER,
     "privileged": lambda document: _api(document).get("privileged") is True,
     "missing_limits": _missing_limits,
@@ -198,8 +210,9 @@ VIOLATIONS: dict[str, Callable[[Document], bool]] = {
     "unbounded_tmpfs": _unbounded_tmpfs,
     "unexpected_mount": _unexpected_mount,
     "unsafe_mount": _unsafe_mount,
-    "runtime_env_file_mismatch": lambda document: _api(document).get("env_file")
-    != RUNTIME_ENV_FILE,
+    "runtime_env_file_mismatch": lambda document: (
+        _api(document).get("env_file") != RUNTIME_ENV_FILE
+    ),
 }
 
 
@@ -380,11 +393,15 @@ MUTATIONS = [
     pytest.param(_publish_on_all_interfaces, "public_port", id="porta-0.0.0.0"),
     pytest.param(_publish_long_syntax, "public_port", id="porta-sintaxe-longa"),
     pytest.param(
-        _publish_other_loopback_port, "loopback_contract_mismatch", id="outra-porta-loopback",
+        _publish_other_loopback_port,
+        "loopback_contract_mismatch",
+        id="outra-porta-loopback",
     ),
     pytest.param(_publish_other_target, "loopback_contract_mismatch", id="outro-alvo"),
     pytest.param(
-        _publish_second_loopback_port, "loopback_contract_mismatch", id="segunda-porta",
+        _publish_second_loopback_port,
+        "loopback_contract_mismatch",
+        id="segunda-porta",
     ),
     pytest.param(_publish_nothing, "loopback_contract_mismatch", id="sem-porta"),
     pytest.param(_mount_docker_socket, "docker_socket", id="docker-sock"),
@@ -486,7 +503,9 @@ def test_compose_real_nao_tem_violacoes(compose: Document) -> None:
 
 @pytest.mark.parametrize(("mutate", "violation"), MUTATIONS)
 def test_cada_rejeicao_do_compose_morde(
-    compose: Document, mutate: Mutation, violation: str,
+    compose: Document,
+    mutate: Mutation,
+    violation: str,
 ) -> None:
     mutated = copy.deepcopy(compose)
 

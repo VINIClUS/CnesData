@@ -88,9 +88,7 @@ def _env(**extra: str) -> dict[str, str]:
 
 def test_run_sem_imagem_recusa_antes_de_montar_ports_e_de_qualquer_chamada(lab: Lab) -> None:
     console, built = Console(), []
-    code = production.main(
-        arguments(lab, "run", *SPEC_ARGS), _env(), runtime(lab, console, built)
-    )
+    code = production.main(arguments(lab, "run", *SPEC_ARGS), _env(), runtime(lab, console, built))
     document = json.loads(console.lines[0])
     assert code != 0
     assert (document["status"], document["reason"]) == ("refused", "fargate_image_invalid")
@@ -130,16 +128,15 @@ def test_janitor_e_monitor_nao_dependem_da_imagem(lab: Lab, command: str) -> Non
 def test_outros_perfis_ignoram_a_imagem_mesmo_invalida(lab: Lab, probe: str) -> None:
     console, built = Console(), []
     values = _env(**{FARGATE_IMAGE_KEY: "img;rm"})
-    production.main(
-        arguments(lab, "run", "--probe", probe), values, runtime(lab, console, built)
-    )
+    production.main(arguments(lab, "run", "--probe", probe), values, runtime(lab, console, built))
     assert [spec.probe for spec in built] == [probe]
 
 
 def test_build_ports_do_fargate_guarda_a_imagem_e_monta_a_porta_de_imagem(lab: Lab) -> None:
     spec = replace(lab.spec, probe="fargate-write")
-    ports = production.build_ports(spec, _env(**{FARGATE_IMAGE_KEY: VALID[0]}),
-                                   lab.processes, lambda: lab.time)
+    ports = production.build_ports(
+        spec, _env(**{FARGATE_IMAGE_KEY: VALID[0]}), lab.processes, lambda: lab.time
+    )
     service_ports = ports.services.ports  # type: ignore[attr-defined]
     assert service_ports.image == VALID[0]
     assert service_ports.images is not None

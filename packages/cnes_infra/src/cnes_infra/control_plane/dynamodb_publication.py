@@ -48,6 +48,8 @@ from cnes_infra.control_plane.dynamodb_outbox_cursor import DynamoOutboxCursor
 if TYPE_CHECKING:
     from datetime import datetime
 
+    from cnes_domain.types import TenantId
+
 
 class DynamoDBPublication(DynamoDBHost):
     """Implementa idempotência, publicação atômica e entrega de outbox."""
@@ -75,7 +77,7 @@ class DynamoDBPublication(DynamoDBHost):
             }
         return encode_model(event, "OUTBOXEVENT", outbox_key(event.event_id), attributes)
 
-    def _event_action(self, tenant_id: str, event: OutboxEvent) -> Action:
+    def _event_action(self, tenant_id: TenantId, event: OutboxEvent) -> Action:
         if event.delivered_at is not None:
             raise Conflict(ErrorCode.EVENT_DELIVERY_CONFLICT)
         if event.tenant_id != tenant_id:
@@ -218,13 +220,13 @@ class DynamoDBPublication(DynamoDBHost):
             raise Conflict(ErrorCode.PUBLICATION_REPLAY_CONFLICT)
         return pointer
 
-    def get_dataset_pointer(self, tenant_id: str, dataset_name: str) -> DatasetPointer | None:
+    def get_dataset_pointer(self, tenant_id: TenantId, dataset_name: str) -> DatasetPointer | None:
         """Retorna o ponteiro current do dataset."""
         key = pointer_key(tenant_id, dataset_name, "current")
         return self._get_model(key, DatasetPointer)
 
     def get_dataset_version(
-        self, tenant_id: str, dataset_name: str, version_id: str
+        self, tenant_id: TenantId, dataset_name: str, version_id: str
     ) -> DatasetVersion | None:
         """Retorna uma versão publicada do dataset."""
         key = version_key(tenant_id, dataset_name, version_id)
@@ -239,7 +241,7 @@ class DynamoDBPublication(DynamoDBHost):
             return False
         return current.model_copy(update={"delivered_at": None}) == event
 
-    def _require_event_replay(self, tenant_id: str, event: OutboxEvent) -> None:
+    def _require_event_replay(self, tenant_id: TenantId, event: OutboxEvent) -> None:
         current = self._get_outbox_event(event.event_id)
         if event.tenant_id != tenant_id or not self._event_replay_matches(current, event):
             raise Conflict(ErrorCode.EVENT_ID_CONFLICT)
@@ -254,8 +256,15 @@ class DynamoDBPublication(DynamoDBHost):
             return None
         event = decode_model(item, OutboxEvent)
         canonical = self._outbox_item(event)
-        fields = ("pk", "sk") if event.delivered_at is not None else (
-            "pk", "sk", "gsi6pk", "gsi6sk",
+        fields = (
+            ("pk", "sk")
+            if event.delivered_at is not None
+            else (
+                "pk",
+                "sk",
+                "gsi6pk",
+                "gsi6sk",
+            )
         )
         return event if all(item.get(name) == canonical[name] for name in fields) else None
 
@@ -304,7 +313,9 @@ class DynamoDBPublication(DynamoDBHost):
         return OutboxPage(tuple(events.values()), expected, next_outbox_cursor(expected, position))
 
     def advance_outbox_cursor(
-        self, expected: OutboxCursor | None, next_cursor: OutboxCursor | None,
+        self,
+        expected: OutboxCursor | None,
+        next_cursor: OutboxCursor | None,
     ) -> bool:
         """Args: Token esperado e próxima geração ou volta ao início.
         Returns: True para avanço; False para perda do CAS.
@@ -329,12 +340,14 @@ class DynamoDBPublication(DynamoDBHost):
         encoded = self._outbox_item(updated)
         try:
             self._client.update_item(
-                TableName=self._table_name, Key=item_key(*outbox_key(event_id)),
+                TableName=self._table_name,
+                Key=item_key(*outbox_key(event_id)),
                 UpdateExpression="SET payload = :next REMOVE gsi6pk, gsi6sk",
                 ConditionExpression="#entity = :entity AND payload = :expected",
                 ExpressionAttributeNames={"#entity": "entity"},
                 ExpressionAttributeValues={
-                    ":entity": {"S": "OUTBOXEVENT"}, ":expected": item["payload"],
+                    ":entity": {"S": "OUTBOXEVENT"},
+                    ":expected": item["payload"],
                     ":next": encoded["payload"],
                 },
             )

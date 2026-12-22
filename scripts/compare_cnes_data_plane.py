@@ -50,7 +50,11 @@ NORMALIZED_IDS_FILE = "normalized-manifest-ids.json"
 _DEFAULT_VOLATILE_FIELDS = ("run_id", "generated_at")
 _DIVERGENCE_VALUE_FIELDS = ("local_value", "national_value", "selected_value")
 _DIVERGENCE_FIELDS = (
-    "local_value", "national_value", "selected_value", "selected_source", "source_manifest_ids",
+    "local_value",
+    "national_value",
+    "selected_value",
+    "selected_source",
+    "source_manifest_ids",
 )
 _NORMALIZED_ID_PATTERN = re.compile(r"^normalized-.+$")
 _SLICE_TIMESTAMP = datetime(2026, 1, 31, 23, 59, 59, tzinfo=UTC)
@@ -61,10 +65,12 @@ RULE_DIVERGENCE_VALUES_ARE_STRINGS = "divergence_values_are_strings"
 # CND-054 scope amendment (#177): as duas regras abaixo cobrem diferenças que existem
 # porque `pipeline/**` (CND-050..053) é forbidden path desta issue — não podem ser
 # corrigidas aqui. Cada uma é restrita ao(s) campo(s) nomeado(s), com checagem exata.
-APPROVED_RULES: frozenset[str] = frozenset({
-    RULE_MANIFEST_IDS_NORMALIZED_LAYER,
-    RULE_DIVERGENCE_VALUES_ARE_STRINGS,
-})
+APPROVED_RULES: frozenset[str] = frozenset(
+    {
+        RULE_MANIFEST_IDS_NORMALIZED_LAYER,
+        RULE_DIVERGENCE_VALUES_ARE_STRINGS,
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,8 +123,11 @@ def _gold_key(row: dict[str, Any]) -> tuple[object, ...]:
 def _divergence_key(item: dict[str, Any]) -> tuple[object, ...]:
     natural_key = item["natural_key"]
     return (
-        natural_key["identity"], natural_key["CNES"], natural_key["CBO"],
-        natural_key["COMPETENCIA"], item["field"],
+        natural_key["identity"],
+        natural_key["CNES"],
+        natural_key["CBO"],
+        natural_key["COMPETENCIA"],
+        item["field"],
     )
 
 
@@ -288,7 +297,7 @@ class _SliceContext:
     run_id: str
 
     @property
-    def tenant_id(self) -> str:
+    def raw_tenant(self) -> str:
         return self.manifest["tenant_id"]
 
     @property
@@ -312,20 +321,30 @@ def _load_raw_manifest(
     body = (context.root / source.filename).read_bytes()
     digest = sha256(body).hexdigest()
     key = (
-        f"raw/{context.tenant_id}/{source.source_type.value}/{context.competencia}/"
+        f"raw/{context.raw_tenant}/{source.source_type.value}/{context.competencia}/"
         f"{source.manifest_id}/data.parquet"
     )
     store.put(key, BytesIO(body), digest)
     file_meta = context.manifest["files"][source.filename]
     return RawManifest(
-        manifest_version=1, manifest_id=source.manifest_id, tenant_id=context.tenant_id,
-        source_type=source.source_type, file_subtype="CNES_VINCULO",
+        manifest_version=1,
+        manifest_id=source.manifest_id,
+        tenant_id=context.raw_tenant,
+        source_type=source.source_type,
+        file_subtype="CNES_VINCULO",
         competencia=context.competencia,
-        agent_id="compare-cnes-data-plane", agent_version="1.0.0",
-        schema_version=file_meta["schema_version"], snapshot_mode=SnapshotMode.FULL,
-        snapshot_id=source.manifest_id, base_snapshot_id=None, sequence=1,
-        previous_manifest_sha256=None, object_sha256=digest,
-        row_count=file_meta["row_count"], size_bytes=len(body), object_key=key,
+        agent_id="compare-cnes-data-plane",
+        agent_version="1.0.0",
+        schema_version=file_meta["schema_version"],
+        snapshot_mode=SnapshotMode.FULL,
+        snapshot_id=source.manifest_id,
+        base_snapshot_id=None,
+        sequence=1,
+        previous_manifest_sha256=None,
+        object_sha256=digest,
+        row_count=file_meta["row_count"],
+        size_bytes=len(body),
+        object_key=key,
         created_at=_SLICE_TIMESTAMP,
     )
 
@@ -334,36 +353,49 @@ def _normalize_request(
     raw_manifest: RawManifest, context: _SliceContext, unit_id: str
 ) -> NormalizeRequest:
     target = (
-        f"normalized/{context.tenant_id}/{raw_manifest.source_type.value}/"
+        f"normalized/{context.raw_tenant}/{raw_manifest.source_type.value}/"
         f"{context.competencia}/{context.run_id}/data.parquet"
     )
     return NormalizeRequest(
-        tenant_id=context.tenant_id, run_id=context.run_id, unit_id=unit_id, attempt=1,
-        source_type=raw_manifest.source_type, raw_manifests=(raw_manifest,),
-        target_keys=(target,), normalized_at=_SLICE_TIMESTAMP,
+        tenant_id=context.raw_tenant,
+        run_id=context.run_id,
+        unit_id=unit_id,
+        attempt=1,
+        source_type=raw_manifest.source_type,
+        raw_manifests=(raw_manifest,),
+        target_keys=(target,),
+        normalized_at=_SLICE_TIMESTAMP,
     )
 
 
 def _reconcile_request(
     local: NormalizeResult, national: NormalizeResult, context: _SliceContext
 ) -> ReconcileRequest:
-    base = f"reconciliation/{context.tenant_id}/{context.competencia}/{context.run_id}"
+    base = f"reconciliation/{context.raw_tenant}/{context.competencia}/{context.run_id}"
     return ReconcileRequest(
-        tenant_id=context.tenant_id, competencia=context.competencia, run_id=context.run_id,
-        unit_id="unit-reconcile", attempt=1,
+        tenant_id=context.raw_tenant,
+        competencia=context.competencia,
+        run_id=context.run_id,
+        unit_id="unit-reconcile",
+        attempt=1,
         normalized_manifests=(local.manifests[0], national.manifests[0]),
-        reconciliation_key=f"{base}/gold.parquet", divergence_key=f"{base}/divergences.parquet",
+        reconciliation_key=f"{base}/gold.parquet",
+        divergence_key=f"{base}/divergences.parquet",
         reconciled_at=_SLICE_TIMESTAMP,
     )
 
 
 def _materialize_request(reconciled: ReconcileResult, context: _SliceContext) -> MaterializeRequest:
     return MaterializeRequest(
-        tenant_id=context.tenant_id, competencia=context.competencia, run_id=context.run_id,
-        unit_id="unit-materialize", attempt=1,
+        tenant_id=context.raw_tenant,
+        competencia=context.competencia,
+        run_id=context.run_id,
+        unit_id="unit-materialize",
+        attempt=1,
         reconciliation_manifest=reconciled.reconciliation_manifest,
-        divergence_manifest=reconciled.divergence_manifest, missing_sources=(),
-        target_keys=(f"serving/{context.tenant_id}/{context.run_id}/overview.json",),
+        divergence_manifest=reconciled.divergence_manifest,
+        missing_sources=(),
+        target_keys=(f"serving/{context.raw_tenant}/{context.run_id}/overview.json",),
         generated_at=_SLICE_TIMESTAMP,
     )
 

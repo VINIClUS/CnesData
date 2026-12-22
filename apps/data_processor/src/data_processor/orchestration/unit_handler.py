@@ -1,4 +1,5 @@
 """Maps a queue message into an exact claim command for the unit worker."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -17,8 +18,12 @@ class RunUnitCommandHandler:
 
     def handle(self, message: RunUnitMessage) -> RunUnit:
         command = ClaimRunUnit(
-            tenant_id=message.tenant_id, run_id=message.run_id, unit_id=message.unit_id,
-            dispatch_id=message.dispatch_id, owner=message.owner, now=message.now,
+            tenant_id=message.tenant_id,
+            run_id=message.run_id,
+            unit_id=message.unit_id,
+            dispatch_id=message.dispatch_id,
+            owner=message.owner,
+            now=message.now,
             lease_seconds=message.lease_seconds,
         )
         return self._worker.execute(command)

@@ -32,13 +32,24 @@ def _published(tmp_path: Path, old: dict[str, bytes] | None) -> tuple[StaticClie
     base = old or release_files("v0")
     for key, body in sorted((old or {}).items()):
         clients.s3.seed(key, body)
-    files = {**base, "index.html": base["index.html"] + b"-next",
-             "theme-init.js": base["theme-init.js"] + b"-next"}
+    files = {
+        **base,
+        "index.html": base["index.html"] + b"-next",
+        "theme-init.js": base["theme-init.js"] + b"-next",
+    }
     dist = tmp_path / "dist.tar"
     dist.write_bytes(dist_tar(files))
     previous = tmp_path / "previous.json"
-    arguments = ["--dist-tar", str(dist), "--bucket", BUCKET, "--distribution-id", DISTRIBUTION,
-                 "--previous", str(previous)]
+    arguments = [
+        "--dist-tar",
+        str(dist),
+        "--bucket",
+        BUCKET,
+        "--distribution-id",
+        DISTRIBUTION,
+        "--previous",
+        str(previous),
+    ]
     assert publish_main(arguments, lambda bucket, distribution: clients) == 0
     return clients, previous
 

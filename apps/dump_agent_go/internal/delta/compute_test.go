@@ -53,7 +53,7 @@ func TestCompute_OneDelete(t *testing.T) {
 	prior := Row{"CNES": "1", "NOME_FANTA": "A"}
 	committed := map[string][32]byte{
 		"1": Hash(prior, prof.FingerprintColumns),
-		"2": [32]byte{},
+		"2": {},
 	}
 	current := []Row{{"CNES": "1", "NOME_FANTA": "A"}}
 	hashes := map[string][32]byte{"1": Hash(current[0], prof.FingerprintColumns)}
@@ -67,7 +67,7 @@ func TestCompute_OneDelete(t *testing.T) {
 func TestCompute_AllDeletedWhenCurrentEmpty(t *testing.T) {
 	prof := ProfileFor("cnes", "estabelecimentos")
 	committed := map[string][32]byte{
-		"1": [32]byte{}, "2": [32]byte{}, "3": [32]byte{},
+		"1": {}, "2": {}, "3": {},
 	}
 	ds := Compute(committed, map[string][32]byte{}, nil, prof)
 	require.Empty(t, ds.Inserts)
@@ -80,7 +80,7 @@ func TestCompute_MixedIUD(t *testing.T) {
 	committed := map[string][32]byte{
 		"keep_same":   Hash(Row{"CNES": "keep_same", "NOME_FANTA": "S"}, prof.FingerprintColumns),
 		"will_update": Hash(Row{"CNES": "will_update", "NOME_FANTA": "OLD"}, prof.FingerprintColumns),
-		"will_delete": [32]byte{0xff},
+		"will_delete": {0xff},
 	}
 	current := []Row{
 		{"CNES": "keep_same", "NOME_FANTA": "S"},

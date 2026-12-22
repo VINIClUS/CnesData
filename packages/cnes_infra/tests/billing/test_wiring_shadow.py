@@ -23,9 +23,9 @@ from cnes_infra.billing import (
     BillingSettings,
     build_billing_enforcement,
 )
-from cnes_infra.billing.dynamodb_capacity_counters import DynamoCapacityCounters
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_items import deterministic_id
+from cnes_infra.billing.dynamodb_quota_counters import DynamoCapacityCounters
 from cnes_infra.billing.keys import capacity_usage_key
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
@@ -68,7 +68,8 @@ def test_stripe_shadow_compoe_observador_real_sem_chamar_cliente():
     client = Mock()
 
     enforcement = build_billing_enforcement(
-        _settings(BillingMode.STRIPE, SHADOW), _resources(client, TABLE_NAME),
+        _settings(BillingMode.STRIPE, SHADOW),
+        _resources(client, TABLE_NAME),
     )
 
     assert isinstance(enforcement.observer, ShadowEntitlementObserver)
@@ -77,7 +78,8 @@ def test_stripe_shadow_compoe_observador_real_sem_chamar_cliente():
 
 def _shadow_observer(client):
     return build_billing_enforcement(
-        _settings(BillingMode.STRIPE, SHADOW), _resources(client, TABLE_NAME),
+        _settings(BillingMode.STRIPE, SHADOW),
+        _resources(client, TABLE_NAME),
     ).observer
 
 
@@ -142,7 +144,8 @@ def test_metricas_de_shadow_sao_aceitas_pelo_catalogo_emf(capsys):
     settings = replace(_settings(BillingMode.STRIPE, SHADOW), metrics_environment="prod")
     with quota_env() as env:
         observer = build_billing_enforcement(
-            settings, _resources(env.client, TABLE_NAME),
+            settings,
+            _resources(env.client, TABLE_NAME),
         ).observer
 
         observer.observe(AGENT)

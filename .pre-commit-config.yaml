@@ -7,6 +7,11 @@ repos:
         entry: uv run --no-build ruff check --force-exclude
         language: system
         types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --no-build ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
       - id: pyright
         name: pyright
         entry: uv run --no-build pyright

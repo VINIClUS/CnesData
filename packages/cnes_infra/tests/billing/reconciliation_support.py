@@ -207,7 +207,10 @@ class Env:
                 cast("StripeGatewayPort", self.stripe),
                 cast("EntitlementProjectionPort", self.projection),
                 self.cursor,
-                self.enforcer, self.audit, self.metrics, self.clock.now,
+                self.enforcer,
+                self.audit,
+                self.metrics,
+                self.clock.now,
             )
         )
 
@@ -218,8 +221,13 @@ def make_env(*account_ids: str, plan: PlanVersion | None = None) -> Env:
     chosen = make_plan(features=FEATURES) if plan is None else plan
     env = Env(
         FakeCatalog([stripe_account(item) for item in ids], chosen),
-        FakeStripe(events), FakeProjection(events), FakeCursor(),
-        FakeEnforcer(), FakeAudit(), FakeMetrics(), events,
+        FakeStripe(events),
+        FakeProjection(events),
+        FakeCursor(),
+        FakeEnforcer(),
+        FakeAudit(),
+        FakeMetrics(),
+        events,
     )
     for item in ids:
         env.projection.snapshots[item] = make_snapshot(item)

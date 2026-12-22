@@ -1,9 +1,10 @@
 """Provision routes — POST /provision/cert (cert exchange)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Final
+from typing import TYPE_CHECKING, Final
 from uuid import UUID
 
 from cryptography import x509
@@ -29,6 +30,9 @@ from cnes_domain.tenant import set_tenant_id
 from cnes_infra.auth import CertProvisionResponse
 from cnes_infra.auth.errors import OAuthError
 
+if TYPE_CHECKING:
+    from cnes_domain.types import TenantId
+
 router = APIRouter(tags=["provision"])
 
 # Rotation never reissues the refresh token, so it must outlive every rotated certificate.
@@ -53,7 +57,9 @@ def _extract_bearer(request: Request) -> str:
     return header[7:].strip()
 
 
-def _certificate_record(leaf: x509.Certificate, agent_id: str, tenant_id: str) -> CertificateRecord:
+def _certificate_record(
+    leaf: x509.Certificate, agent_id: str, tenant_id: TenantId
+) -> CertificateRecord:
     subject_cn = leaf.subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value
     return CertificateRecord(
         tenant_id=tenant_id,
@@ -67,7 +73,10 @@ def _certificate_record(leaf: x509.Certificate, agent_id: str, tenant_id: str) -
 
 
 def issue_recorded_certificate(
-    request: Request, csr_pem: str, agent_id: str, tenant_id: str,
+    request: Request,
+    csr_pem: str,
+    agent_id: str,
+    tenant_id: TenantId,
 ) -> IssuedCertificate:
     """Returns: certificado assinado e gravado no registro do perfil.
     Raises: OAuthError 400 (CSR inválido) ou 503 (CA ou registro indisponível).
@@ -76,7 +85,10 @@ def issue_recorded_certificate(
     ttl_days: int = request.app.state.cert_ttl_days
     try:
         leaf_pem = authority.issue_cert(
-            csr_pem=csr_pem.encode(), agent_id=agent_id, tenant_id=tenant_id, ttl_days=ttl_days,
+            csr_pem=csr_pem.encode(),
+            agent_id=agent_id,
+            tenant_id=tenant_id,
+            ttl_days=ttl_days,
         )
     except ValueError as exc:
         raise OAuthError("invalid_request", description=str(exc)) from exc
@@ -110,16 +122,24 @@ async def provision_cert(
     set_tenant_id(access.tenant_id)
     agent_id = str(UUID(hex=access.agent_id))
     issued = await run_in_threadpool(
-        issue_recorded_certificate, request, body.csr_pem, agent_id, access.tenant_id,
+        issue_recorded_certificate,
+        request,
+        body.csr_pem,
+        agent_id,
+        access.tenant_id,
     )
     now = datetime.now(UTC)
-    refresh_token = await run_in_threadpool(_create_refresh, request, RefreshTokenInput(
-        agent_id=agent_id,
-        tenant_id=access.tenant_id,
-        machine_fingerprint=body.machine_fingerprint,
-        issued_at=now,
-        expires_at=now + REFRESH_TOKEN_TTL,
-    ))
+    refresh_token = await run_in_threadpool(
+        _create_refresh,
+        request,
+        RefreshTokenInput(
+            agent_id=agent_id,
+            tenant_id=access.tenant_id,
+            machine_fingerprint=body.machine_fingerprint,
+            issued_at=now,
+            expires_at=now + REFRESH_TOKEN_TTL,
+        ),
+    )
     return CertProvisionResponse(
         cert_pem=issued.leaf_pem.decode(),
         ca_chain_pem=authority.root_cert_pem.decode(),

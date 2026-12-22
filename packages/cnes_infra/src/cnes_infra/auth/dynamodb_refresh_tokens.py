@@ -1,4 +1,4 @@
-"""Criação, importação e validação de refresh em pares DynamoDB."""
+"""Criação, importação e revogação de refresh em pares DynamoDB."""
 
 from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC
@@ -18,7 +18,6 @@ from cnes_domain.refresh_tokens import (
     RefreshTokenUnavailable,
     validate_refresh_token,
     validate_refresh_token_agent_context,
-    validate_refresh_token_context,
     validate_refresh_token_mutation,
 )
 from cnes_infra.auth.dynamodb_refresh_codec import (
@@ -84,21 +83,6 @@ class DynamoDBRefreshTokenStore:
         """Raises: Invalid, Conflict, Unavailable para importação recusada."""
         validate_refresh_token(record)
         self._insert(record)
-
-    def validate(self, token: str, context: RefreshTokenContext) -> RefreshTokenRecord | None:
-        """Returns: registro ativo ou None. Raises: Invalid, Unavailable."""
-        validate_refresh_token_context(token, context)
-        try:
-            digest = sha256(token.encode()).hexdigest()
-            record = self._discover(context.tenant_id, digest)
-            if record is None:
-                return None
-            record = self._snapshot(record)
-        except Exception:
-            raise RefreshTokenUnavailable("operation=validate_refresh") from None
-        if record.revoked_at is not None or not record.issued_at <= context.now < record.expires_at:
-            return None
-        return record
 
     def mark_used(self, token: str, mutation: RefreshTokenMutation) -> bool:
         """Returns: uso confirmado por CAS. Raises: Invalid, Unavailable."""

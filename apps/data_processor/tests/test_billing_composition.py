@@ -1,4 +1,5 @@
 """Matriz de billing da composição do processor: perfil x modo."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -52,7 +53,8 @@ def session() -> Mock:
     step_functions.describe_state_machine.return_value = {
         "type": "STANDARD",
         "definition": STATE_MACHINE_FIXTURE.read_text(encoding="utf-8").replace(
-            '"Value": "300"', '"Value": "3600"',
+            '"Value": "300"',
+            '"Value": "3600"',
         ),
     }
     s3 = Mock(name="s3")
@@ -79,13 +81,17 @@ def _callbacks(runtime: Any):
     ],
 )
 def test_aws_propaga_modo_efetivo_ao_control_plane_e_a_politica(
-    session: Mock, mode: str, enforcement: str, expected: BillingMode,
+    session: Mock,
+    mode: str,
+    enforcement: str,
+    expected: BillingMode,
 ) -> None:
     started = Mock(name="execution_started")
     values = _aws_values() | {"BILLING_MODE": mode, "BILLING_ENFORCEMENT_MODE": enforcement}
 
     runtime = build_aws_recovery_runtime(
-        AwsRecoverySettings.from_mapping(values), session,
+        AwsRecoverySettings.from_mapping(values),
+        session,
         lambda: datetime(2026, 10, 12, tzinfo=UTC),
         AwsExecutionPolicy(BillingSettings.from_mapping(values), started),
     )
@@ -104,7 +110,8 @@ def test_aws_compoe_com_tenant_id_do_envelope_ecs_fora_do_padrao_ibge(session: M
     values = _aws_values() | {"TENANT_ID": "tenant-a", "BILLING_MODE": "stripe"}
 
     runtime = build_aws_recovery_runtime(
-        AwsRecoverySettings.from_mapping(values), session,
+        AwsRecoverySettings.from_mapping(values),
+        session,
         lambda: datetime(2026, 10, 12, tzinfo=UTC),
         AwsExecutionPolicy(BillingSettings.from_mapping(values), noop_execution_started),
     )
@@ -117,10 +124,11 @@ def test_aws_rejeita_enforcement_invalido(session: Mock) -> None:
 
     with pytest.raises(BillingConfigurationError):
         build_aws_recovery_runtime(
-        AwsRecoverySettings.from_mapping(values), session,
-        lambda: datetime(2026, 10, 12, tzinfo=UTC),
-        AwsExecutionPolicy(BillingSettings.from_mapping(values), noop_execution_started),
-    )
+            AwsRecoverySettings.from_mapping(values),
+            session,
+            lambda: datetime(2026, 10, 12, tzinfo=UTC),
+            AwsExecutionPolicy(BillingSettings.from_mapping(values), noop_execution_started),
+        )
 
 
 @pytest.mark.parametrize(
@@ -132,12 +140,16 @@ def test_aws_rejeita_enforcement_invalido(session: Mock) -> None:
     ],
 )
 def test_aws_injeta_politica_de_publicacao_com_modo_efetivo(
-    session: Mock, mode: str, enforcement: str, expected: BillingMode,
+    session: Mock,
+    mode: str,
+    enforcement: str,
+    expected: BillingMode,
 ) -> None:
     values = _aws_values() | {"BILLING_MODE": mode, "BILLING_ENFORCEMENT_MODE": enforcement}
 
     runtime = build_aws_recovery_runtime(
-        AwsRecoverySettings.from_mapping(values), session,
+        AwsRecoverySettings.from_mapping(values),
+        session,
         lambda: datetime(2026, 10, 12, tzinfo=UTC),
         AwsExecutionPolicy(BillingSettings.from_mapping(values), noop_execution_started),
     )

@@ -22,8 +22,10 @@ def _dynamodb_client() -> Any:
     import boto3
 
     return boto3.client(
-        "dynamodb", region_name=_REGION,
-        aws_access_key_id="testing", aws_secret_access_key="testing",  # noqa: S106
+        "dynamodb",
+        region_name=_REGION,
+        aws_access_key_id="testing",
+        aws_secret_access_key="testing",  # noqa: S106
     )
 
 
@@ -32,8 +34,10 @@ def _s3_client() -> Any:
     import boto3
 
     return boto3.client(
-        "s3", region_name=_REGION,
-        aws_access_key_id="testing", aws_secret_access_key="testing",  # noqa: S106
+        "s3",
+        region_name=_REGION,
+        aws_access_key_id="testing",
+        aws_secret_access_key="testing",  # noqa: S106
     )
 
 
@@ -66,4 +70,4 @@ def open_s3_store(bucket: str = TEST_BUCKET) -> Iterator[S3ObjectStore]:
 
 
 def seed_raw_manifest(plane: DynamoDBControlPlane, record: RawManifestRecord) -> None:
-    plane._transact(plane._raw_actions(record))  # pyright: ignore[reportPrivateUsage]
+    plane._transact(plane._raw_actions(record))

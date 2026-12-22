@@ -38,7 +38,9 @@ _NOW = datetime(2026, 10, 11, 12, tzinfo=UTC)
 
 def _client() -> Any:
     return boto3.client(
-        "stepfunctions", region_name="us-east-2", config=Config(signature_version=UNSIGNED),
+        "stepfunctions",
+        region_name="us-east-2",
+        config=Config(signature_version=UNSIGNED),
     )
 
 
@@ -92,7 +94,9 @@ def test_execucao_inexistente_prova_ausencia() -> None:
 
 
 @pytest.mark.parametrize(
-    "status", ["RUNNING", "PENDING_REDRIVE"], ids=["executando", "redrive_pendente"],
+    "status",
+    ["RUNNING", "PENDING_REDRIVE"],
+    ids=["executando", "redrive_pendente"],
 )
 def test_execucao_viva_ou_em_redrive_e_running_com_execution_ref(status: str) -> None:
     assert _observe(status) == ExecutionObservation(

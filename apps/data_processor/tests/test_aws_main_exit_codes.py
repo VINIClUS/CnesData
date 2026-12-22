@@ -1,4 +1,5 @@
 """Classificação AWS do main com parser e entrypoint reais."""
+
 from __future__ import annotations
 
 import io
@@ -40,7 +41,8 @@ _UNIT_ENV = {
 @pytest.fixture(autouse=True)
 def _guard_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "data_processor.main.processor_deadline", nullcontext,
+        "data_processor.main.processor_deadline",
+        nullcontext,
     )
 
 
@@ -54,8 +56,13 @@ def _recovery_runtime() -> Any:
 
 def _clear_envelope(monkeypatch: pytest.MonkeyPatch) -> None:
     names = (
-        "TENANT_ID", "RUN_ID", "WAVE_ID", "DISPATCH_ID", "UNIT_ID",
-        "EXECUTION_OWNER", "LEASE_SECONDS",
+        "TENANT_ID",
+        "RUN_ID",
+        "WAVE_ID",
+        "DISPATCH_ID",
+        "UNIT_ID",
+        "EXECUTION_OWNER",
+        "LEASE_SECONDS",
     )
     for name in names:
         monkeypatch.delenv(name, raising=False)
@@ -69,12 +76,16 @@ def _set_unit_envelope(monkeypatch: pytest.MonkeyPatch) -> None:
 def _set_worker_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PROFILE", "aws")
     values = {
-        "AWS_REGION": "us-east-1", "AWS_CONTROL_PLANE_TABLE": "offline-control-plane",
+        "AWS_REGION": "us-east-1",
+        "AWS_CONTROL_PLANE_TABLE": "offline-control-plane",
         "AWS_DATA_BUCKET": "offline-data",
         "AWS_STATE_MACHINE_ARN": "arn:aws:states:us-east-1:000000000000:stateMachine:test",
-        "AWS_PROCESSOR_CONTAINER_NAME": "processor", "AWS_PROCESSOR_MAX_CONCURRENCY": "8",
-        "AWS_PROCESSOR_LEASE_SECONDS": "3600", "AWS_PROCESSOR_RECOVERY_BATCH_SIZE": "100",
-        "BILLING_MODE": "disabled", "BILLING_ENFORCEMENT_MODE": "off",
+        "AWS_PROCESSOR_CONTAINER_NAME": "processor",
+        "AWS_PROCESSOR_MAX_CONCURRENCY": "8",
+        "AWS_PROCESSOR_LEASE_SECONDS": "3600",
+        "AWS_PROCESSOR_RECOVERY_BATCH_SIZE": "100",
+        "BILLING_MODE": "disabled",
+        "BILLING_ENFORCEMENT_MODE": "off",
     }
     for name, value in values.items():
         monkeypatch.setenv(name, value)
@@ -104,21 +115,27 @@ def _run_main(
     try:
         with (
             patch.object(
-                app, "configure_json_stdout",
+                app,
+                "configure_json_stdout",
                 side_effect=lambda service: configure_json_stdout(service, output),
             ),
             patch.object(app, "init_telemetry"),
             patch.object(app, "Session"),
             patch.object(
-                app, "build_aws_unit_runtime", build,
+                app,
+                "build_aws_unit_runtime",
+                build,
             ),
             patch.object(
-                app, "build_aws_recovery_runtime", build,
+                app,
+                "build_aws_recovery_runtime",
+                build,
             ),
         ):
             rc = app.main()
         if argv == ("desconhecido",) or (
-            argv == ("recover-once",) and runtime is not None
+            argv == ("recover-once",)
+            and runtime is not None
             and isinstance(runtime, AwsUnitRuntime)
         ):
             build.assert_not_called()
@@ -132,7 +149,10 @@ def _run_main(
 
 
 def _assert_failure(
-    events: list[dict[str, Any]], rc: int, expected_rc: int, expected_type: str,
+    events: list[dict[str, Any]],
+    rc: int,
+    expected_rc: int,
+    expected_type: str,
 ) -> None:
     failures = [event for event in events if event["event"] == "processor_entrypoint_failed"]
     assert rc == expected_rc
@@ -204,7 +224,9 @@ def test_configuracao_terminal_classificada_em_build_e_execucao(
     runtime = _runtime()
     if phase == "build":
         rc, events = _run_main(
-            monkeypatch, ("recover-once",), build_error=error_factory(),
+            monkeypatch,
+            ("recover-once",),
+            build_error=error_factory(),
         )
     else:
         _set_unit_envelope(monkeypatch)
@@ -219,8 +241,13 @@ def test_configuracao_terminal_classificada_em_build_e_execucao(
     ("error_factory", "exception_type"),
     _operational_cases(),
     ids=[
-        "runtime", "state-machine-unavailable", "recovery", "object-lock",
-        "state-machine-arn", "no-such-bucket", "access-denied",
+        "runtime",
+        "state-machine-unavailable",
+        "recovery",
+        "object-lock",
+        "state-machine-arn",
+        "no-such-bucket",
+        "access-denied",
     ],
 )
 def test_falha_operacional_classificada_em_build_e_execucao(
@@ -233,7 +260,9 @@ def test_falha_operacional_classificada_em_build_e_execucao(
     runtime = _runtime()
     if phase == "build":
         rc, events = _run_main(
-            monkeypatch, ("recover-once",), build_error=error_factory(),
+            monkeypatch,
+            ("recover-once",),
+            build_error=error_factory(),
         )
     elif exception_type == "RecoveryFailed":
         runtime = _recovery_runtime()

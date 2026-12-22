@@ -13,6 +13,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from cnes_domain.auth.certificates import CertificateKey, CertificateRecord
 from cnes_domain.control_plane.entities import Membership, Tenant
 from cnes_domain.refresh_tokens import RefreshTokenContext, RefreshTokenInput
+from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_certificates import DynamoDBCertificateRegister
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
@@ -24,7 +25,7 @@ from packages.cnes_infra.tests.billing.revocation_support import create_named_ta
 pytestmark = pytest.mark.dynamodb_local
 
 ENDPOINT = os.getenv("DYNAMODB_ENDPOINT_URL", "http://127.0.0.1:18000")
-TENANT = "354130"
+TENANT = TenantId("354130")
 AGENT = "22222222-2222-4222-8222-222222222222"
 USER = "user-1"
 NOW = datetime(2026, 12, 6, 12, tzinfo=UTC)
@@ -33,8 +34,11 @@ FINGERPRINT = "ab" * 32
 
 def _client() -> Any:
     client = boto3.client(
-        "dynamodb", endpoint_url=ENDPOINT, region_name="us-east-1",
-        aws_access_key_id="test", aws_secret_access_key="test",  # noqa: S106
+        "dynamodb",
+        endpoint_url=ENDPOINT,
+        region_name="us-east-1",
+        aws_access_key_id="test",
+        aws_secret_access_key="test",  # noqa: S106
         config=Config(retries={"max_attempts": 1}, connect_timeout=2, read_timeout=10),
     )
     try:
@@ -55,8 +59,13 @@ def table() -> Any:
 
 def _certificate() -> CertificateRecord:
     return CertificateRecord(
-        tenant_id=TENANT, agent_id=AGENT, serial="1a2b", certificate_fingerprint_sha256=FINGERPRINT,
-        subject_cn="agent-host", issued_at=NOW, expires_at=NOW + timedelta(days=90),
+        tenant_id=TENANT,
+        agent_id=AGENT,
+        serial="1a2b",
+        certificate_fingerprint_sha256=FINGERPRINT,
+        subject_cn="agent-host",
+        issued_at=NOW,
+        expires_at=NOW + timedelta(days=90),
     )
 
 
@@ -78,8 +87,10 @@ def test_particao_do_tenant_guarda_todas_as_entidades(table: tuple[Any, str]) ->
     client, name = table
     _seed(client, name)
     items = client.query(
-        TableName=name, KeyConditionExpression="pk = :pk",
-        ExpressionAttributeValues={":pk": {"S": tenant_partition(TENANT)}}, ConsistentRead=True,
+        TableName=name,
+        KeyConditionExpression="pk = :pk",
+        ExpressionAttributeValues={":pk": {"S": tenant_partition(TENANT)}},
+        ConsistentRead=True,
     )["Items"]
     prefixes = sorted(item["sk"]["S"].split("#")[0] for item in items)
     assert prefixes == ["CERT", "MEMBERSHIP", "REFRESH_TOKEN", "TENANT"]
@@ -91,7 +102,9 @@ def test_leituras_do_control_plane_decodificam_so_a_propria_entidade(
     client, name = table
     control_plane, _ = _seed(client, name)
     assert control_plane.get_tenant(TENANT) == Tenant(
-        tenant_id=TENANT, municipality_name="Epitácio", created_at=NOW,
+        tenant_id=TENANT,
+        municipality_name="Epitácio",
+        created_at=NOW,
     )
     assert control_plane.get_membership(TENANT, USER) is not None
     memberships = query_partition(client, name, tenant_partition(TENANT), f"{MEMBERSHIP}#")
@@ -101,14 +114,11 @@ def test_leituras_do_control_plane_decodificam_so_a_propria_entidade(
 
 def test_certificado_e_refresh_seguem_validos_ao_lado_do_tenant(table: tuple[Any, str]) -> None:
     client, name = table
-    _, token = _seed(client, name)
+    _seed(client, name)
     certificates = DynamoDBCertificateRegister(client, name)
     key = CertificateKey(tenant_id=TENANT, agent_id=AGENT, serial="1a2b")
     assert certificates.get(key) == _certificate()
     assert certificates.is_active(key, FINGERPRINT, NOW + timedelta(days=1))
     refresh = DynamoDBRefreshTokenStore(client, name, lambda: "nao-usado")
     context = RefreshTokenContext(TENANT, NOW + timedelta(days=1))
-    record = refresh.validate(token, context)
-    assert record is not None
-    assert (record.tenant_id, record.agent_id) == (TENANT, AGENT)
     assert refresh.has_active_for_agent(AGENT, context)

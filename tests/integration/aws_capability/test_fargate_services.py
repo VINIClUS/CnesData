@@ -174,8 +174,9 @@ def test_lookup_devolve_none_quando_o_recurso_nao_existe(
 ) -> None:
     assert seeded.services.lookup(resource, cleanup(seeded)) is not None
     state = seeded.state
-    {"ecr": state.repos, "logs": state.log_groups, "ecs": state.clusters,
-     "ec2": state.groups}[resource.service].clear()
+    {"ecr": state.repos, "logs": state.log_groups, "ecs": state.clusters, "ec2": state.groups}[
+        resource.service
+    ].clear()
     assert seeded.services.lookup(resource, cleanup(seeded)) is None
 
 
@@ -282,8 +283,14 @@ def _add_revision(lab: FargateLab, family: str, status: str = "ACTIVE") -> FakeR
 
 def _add_running_task(lab: FargateLab, cluster: str = NAME) -> FakeTask:
     task = FakeTask(
-        f"arn:aws:ecs:us-east-2:111111111111:task/{cluster}/t1", cluster, "sg-0cap000000000001",
-        0.0, FAR_FUTURE, True, 0, None,
+        f"arn:aws:ecs:us-east-2:111111111111:task/{cluster}/t1",
+        cluster,
+        "sg-0cap000000000001",
+        0.0,
+        FAR_FUTURE,
+        True,
+        0,
+        None,
     )
     lab.state.tasks[task.arn] = task
     return task
@@ -348,9 +355,7 @@ def test_delete_do_security_group_tem_limite_e_deixa_o_recurso(seeded: FargateLa
 
 
 def test_delete_do_security_group_so_repete_dependency_violation(seeded: FargateLab) -> None:
-    seeded.aws._ec2_delete_security_group = (  # type: ignore[method-assign]
-        lambda payload, who: denied("UnauthorizedOperation")
-    )
+    seeded.aws._ec2_delete_security_group = lambda payload, who: denied("UnauthorizedOperation")
     with pytest.raises(ServiceFailure):
         seeded.services.delete(GROUP, True, cleanup(seeded))
     assert operations(seeded).count("ec2.delete-security-group") == 1

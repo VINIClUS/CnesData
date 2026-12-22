@@ -103,18 +103,25 @@ class _AwsAssembly:
 
 
 def _mode_canary_parts(
-    settings: AwsUnitSettings, clients: AwsClients, policy: AwsExecutionPolicy,
+    settings: AwsUnitSettings,
+    clients: AwsClients,
+    policy: AwsExecutionPolicy,
     control_plane: ControlPlanePort,
 ) -> tuple[ModeCanaryBinding | None, ModeCanaryContext | None]:
     binding = policy.mode_canary
     if binding is None and policy.unit_dispatch is not None:
         binding = load_unit_binding(
-            clients.dynamodb, settings.control_plane_table, policy.unit_dispatch,
+            clients.dynamodb,
+            settings.control_plane_table,
+            policy.unit_dispatch,
         )
     if binding is None:
         return None, None
     context = ModeCanaryContext(
-        clients.dynamodb, settings.control_plane_table, binding, control_plane,
+        clients.dynamodb,
+        settings.control_plane_table,
+        binding,
+        control_plane,
     )
     return binding, context
 
@@ -127,23 +134,32 @@ def _build_assembly(
 ) -> _AwsAssembly:
     core = build_aws_processor_core(settings, clients, clock, policy.billing)
     resources = BillingGateResources(
-        clock, settings.processor_max_concurrency, clients.dynamodb, settings.control_plane_table,
+        clock,
+        settings.processor_max_concurrency,
+        clients.dynamodb,
+        settings.control_plane_table,
     )
     callbacks = build_execution_callbacks(
-        policy.billing, core.control_plane, resources, policy.execution_started,
+        policy.billing,
+        core.control_plane,
+        resources,
+        policy.execution_started,
     )
     publication = build_publication_policy(policy.billing, core.control_plane, resources, clock)
     _validate_runtime(settings, clients)
     binding, context = _mode_canary_parts(settings, clients, policy, core.control_plane)
     plane = core.control_plane
     executor: ProcessorExecutorPort = StepFunctionsExecutor(
-        clients.step_functions, settings.state_machine_arn,
+        clients.step_functions,
+        settings.state_machine_arn,
     )
     if binding is not None and context is not None:
         plane = cast("ControlPlanePort", CanaryControlPlane(core.control_plane, binding))
         executor = cast("ProcessorExecutorPort", ModeCanaryExecutor(executor, context, clock))
     publisher = DatasetPublisher(
-        store=core.object_store, control_plane=plane, publication_policy=publication,
+        store=core.object_store,
+        control_plane=plane,
+        publication_policy=publication,
     )
     coordinator = PipelineCoordinator(
         CoordinatorDependencies(plane, executor, publisher, clock),

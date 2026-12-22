@@ -42,7 +42,10 @@ def test_run_completo_remove_tudo_dentro_do_orcamento_do_perfil(tmp_path: Path, 
     assert cleanup_seconds(lab) < limits.cleanup_seconds * 0.7
     assert work_seconds(lab) <= PROFILES[probe].window
     assert outcome.evidence["final_counts_all_cap"] == {
-        "cognito": 0, "dynamodb": 0, "s3": 0, "iam": 0,
+        "cognito": 0,
+        "dynamodb": 0,
+        "s3": 0,
+        "iam": 0,
     }
 
 
@@ -110,8 +113,7 @@ def test_delete_de_versao_negado_ao_papel_falha_e_a_cleanup_remove_tudo(tmp_path
     lab = make_probe_lab(tmp_path / "private", "s3-retention", seeded=False, latency=LATENCY)
     original = lab.aws.allowed
     lab.aws.allowed = lambda who, action: (
-        False if action == "s3:DeleteObjectVersion" and who == "role"
-        else original(who, action)
+        False if action == "s3:DeleteObjectVersion" and who == "role" else original(who, action)
     )
     outcome = lifecycle.run(lab.spec, janitor_ports(lab, supervised=True))
     assert (outcome.status, outcome.reason) == ("failed", "operation_failed")

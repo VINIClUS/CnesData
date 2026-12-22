@@ -1,4 +1,5 @@
 """Testes do helper central_api.validation_errors.validation_error."""
+
 from __future__ import annotations
 
 from typing import cast

@@ -2,6 +2,8 @@
 
 import pytest
 
+from cnes_domain.types import TenantId
+
 pytest.importorskip("moto")
 
 import logging
@@ -45,8 +47,8 @@ from tests.chaos.test_stripe_customer_orphan_recovery import FakeStripeCustomers
 
 pytestmark = [pytest.mark.chaos]
 
-TENANT = "tenant-a"
-OTHER_TENANT = "tenant-b"
+TENANT = TenantId("tenant-a")
+OTHER_TENANT = TenantId("tenant-b")
 ACCOUNTS = "/api/v1/billing/accounts"
 ORIGINAL_KEY = "client-key-0123456789"
 NEW_KEY = "client-key-new-0123456789"
@@ -60,7 +62,7 @@ class Caller:
     def principal(self) -> OidcPrincipal:
         return OidcPrincipal("https://issuer", self.subject, None, None)
 
-    def authorize(self, principal: OidcPrincipal, tenant_id: str) -> AuthorizedTenant:
+    def authorize(self, principal: OidcPrincipal, tenant_id: TenantId) -> AuthorizedTenant:
         role = self.memberships.get((tenant_id, principal.subject))
         if role is None:
             raise TenantAccessDenied("membership_missing")
@@ -80,14 +82,16 @@ class Env:
 def _app(env: SimpleNamespace) -> FastAPI:
     app = FastAPI()
     app.include_router(router)
-    app.dependency_overrides.update({
-        get_billing_mode: lambda: BillingMode.STRIPE,
-        get_billing_principal: env.caller.principal,
-        get_membership_authorizer: lambda: env.caller,
-        get_billing_catalog: lambda: env.catalog,
-        get_stripe_gateway: lambda: env.gateway,
-        get_billing_clock: lambda: env.clock.now,
-    })
+    app.dependency_overrides.update(
+        {
+            get_billing_mode: lambda: BillingMode.STRIPE,
+            get_billing_principal: env.caller.principal,
+            get_membership_authorizer: lambda: env.caller,
+            get_billing_catalog: lambda: env.catalog,
+            get_stripe_gateway: lambda: env.gateway,
+            get_billing_clock: lambda: env.clock.now,
+        }
+    )
     return app
 
 
@@ -110,7 +114,7 @@ def env() -> Iterator[Env]:
             yield Env(dynamo, stripe, clock, catalog, caller, http)
 
 
-def _create(env: Env, key: str, tenant: str = TENANT) -> Response:
+def _create(env: Env, key: str, tenant: TenantId = TENANT) -> Response:
     return env.http.post(ACCOUNTS, json={"idempotency_key": key}, headers={"X-Tenant-Id": tenant})
 
 
@@ -132,10 +136,14 @@ def _assert_single_customer(env: Env, account_id: str, customer_id: str) -> None
 
 
 @pytest.mark.parametrize(
-    "delay", [timedelta(seconds=30), timedelta(hours=25)], ids=["chave-stripe-valida", "apos-24h"],
+    "delay",
+    [timedelta(seconds=30), timedelta(hours=25)],
+    ids=["chave-stripe-valida", "apos-24h"],
 )
 def test_chave_nova_apos_queda_no_anexo_recupera_conta_e_mesmo_customer(
-    env: Env, delay: timedelta, caplog: pytest.LogCaptureFixture,
+    env: Env,
+    delay: timedelta,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO)
     account_id, customer_id = _crash_before_attach(env)
@@ -181,7 +189,8 @@ def test_gestor_que_nao_e_dono_recupera_conta_do_tenant_vinculado(env: Env) -> N
 
 
 def test_criacoes_concorrentes_com_chaves_distintas_convergem_para_uma_conta(
-    env: Env, caplog: pytest.LogCaptureFixture,
+    env: Env,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO)
     keys = [f"client-key-race-{index:04d}-abcdef" for index in range(4)]

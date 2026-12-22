@@ -38,14 +38,23 @@ STEP_POLICY = "module.processing.aws_iam_role_policy.step_functions_ecs[0]"
 PINNED_REVISION = re.compile(r"task-definition/[\w-]+:\d+")
 LIVE_DIGESTS = PROD_ROOT.parents[3] / "tests/production/infra/_live_plan_digests.json"
 LIVE_NULL = {
-    "demo_seed", "scheduler_recovery_task_definition_arn", "scheduler_audit_task_definition_arn",
+    "demo_seed",
+    "scheduler_recovery_task_definition_arn",
+    "scheduler_audit_task_definition_arn",
 }
 LEGACY_DELIVERY_DESTROYS = {
     "module.processing.aws_iam_role_policy.canary_verifier_run_task[0]",
-    *(f"module.runtime_iam.{kind}.{name}[0]"
-      for kind in ("aws_iam_role", "aws_iam_role_policy")
-      for name in ("canary_task", "canary_execution", "canary_seeder", "canary_verifier",
-                   "promotion_fence_operator")),
+    *(
+        f"module.runtime_iam.{kind}.{name}[0]"
+        for kind in ("aws_iam_role", "aws_iam_role_policy")
+        for name in (
+            "canary_task",
+            "canary_execution",
+            "canary_seeder",
+            "canary_verifier",
+            "promotion_fence_operator",
+        )
+    ),
 }
 # Policy content changes awaiting the owner IAM apply; name and role (ForceNew) stay, so in place.
 PENDING_POLICY_UPDATES = {
@@ -84,7 +93,8 @@ def _addresses(plan: Node, prefix: str) -> set[str]:
 
 def test_tfvars_de_exemplo_nao_e_carregado_automaticamente() -> None:
     automatic = [
-        path.name for path in PROD_ROOT.iterdir()
+        path.name
+        for path in PROD_ROOT.iterdir()
         if path.name in {"terraform.tfvars", "terraform.tfvars.json"}
         or path.name.endswith((".auto.tfvars", ".auto.tfvars.json"))
     ]
@@ -99,7 +109,8 @@ def test_tfvars_reais_ficam_fora_do_git_e_so_o_exemplo_e_versionado(
     root = "infra/opentofu/env"
     examples = [f"{root}/{name}/{name}.tfvars.example.json" for name in ("prod", "deployer")]
     private = [
-        f"{root}/{name}/{file}" for name in ("prod", "deployer")
+        f"{root}/{name}/{file}"
+        for name in ("prod", "deployer")
         for file in (f"{name}.tfvars.json", "terraform.tfvars.json", "prod.auto.tfvars.json")
     ]
 
@@ -162,9 +173,11 @@ def test_plano_de_producao_mantem_o_conjunto_vivo_de_recursos(
     assert _addresses(plan, "module.processing.aws_s3_bucket.canary") != set()
     assert _addresses(plan, "module.schedulers.aws_scheduler_schedule") == set()
     assert {
-        item["address"] for item in _resources(plan)
-        if re.match(r"module\.runtime_iam\.\w+\.(static|mode|ecr|demo|canary|promotion)_",
-                    item["address"])
+        item["address"]
+        for item in _resources(plan)
+        if re.match(
+            r"module\.runtime_iam\.\w+\.(static|mode|ecr|demo|canary|promotion)_", item["address"]
+        )
         or (item["type"].startswith("aws_iam_") and "canary" in item["address"])
     } == set()
 
@@ -198,7 +211,8 @@ def test_policies_iam_nao_fixam_revisao_de_task_definition_em_nenhum_modo(
     plan = production_plan.plans[run]
     pinned = {
         item["address"]: PINNED_REVISION.findall(item["values"]["policy"])
-        for item in _resources(plan) if item["type"] == "aws_iam_role_policy"
+        for item in _resources(plan)
+        if item["type"] == "aws_iam_role_policy"
     }
 
     assert len(pinned) >= 10
@@ -245,7 +259,8 @@ def test_variante_fixa_mantem_a_sfn_na_unit_viva_e_autoriza_a_familia_da_unit(
     plan = production_plan.plans[PINNED_RUN]
     definition = _values(plan, MACHINE)["definition"]
     run_task = [
-        item["Resource"] for item in json.loads(_values(plan, STEP_POLICY)["policy"])["Statement"]
+        item["Resource"]
+        for item in json.loads(_values(plan, STEP_POLICY)["policy"])["Statement"]
         if item["Action"] == "ecs:RunTask"
     ]
 
@@ -255,15 +270,25 @@ def test_variante_fixa_mantem_a_sfn_na_unit_viva_e_autoriza_a_familia_da_unit(
     assert run_task == [[f"{UNIT_FAMILY}:*"]]
 
 
-@pytest.mark.parametrize(("label", "variables", "code"), [
-    ("roteamento_desconhecido", {"processor_unit_routing": "latest"},
-     "processor_unit_routing=expected_pinned_or_release"),
-    ("release_com_unit_fixa", {
-        "processor_active_unit_task_definition_arn": f"{UNIT_FAMILY}:3",
-        "processor_retained_unit_task_definition_arns": [f"{UNIT_FAMILY}:3"],
-    }, "release_routing=expected_no_pinned_revisions"),
-])
-def test_roteamento_invalido_e_recusado(
+@pytest.mark.parametrize(
+    ("label", "variables", "code"),
+    [
+        (
+            "roteamento_desconhecido",
+            {"processor_unit_routing": "latest"},
+            "processor_unit_routing=expected_pinned_or_release",
+        ),
+        (
+            "release_com_unit_fixa",
+            {
+                "processor_active_unit_task_definition_arn": f"{UNIT_FAMILY}:3",
+                "processor_retained_unit_task_definition_arns": [f"{UNIT_FAMILY}:3"],
+            },
+            "release_routing=expected_no_pinned_revisions",
+        ),
+    ],
+)
+def test_roteamento_invalido_e_recusado(  # noqa: PLR0913
     tofu_context: TofuContext, identities: str, label: str, variables: Node, code: str
 ) -> None:
     suite = production_suite({label: variables}, identities)
@@ -307,8 +332,11 @@ def test_saidas_do_contrato_de_promocao_derivam_dos_modulos(
     configured = configuration["root_module"]["outputs"]
     references = {
         name: configured[name]["expression"].get("references", [])
-        for name in ("dashboard_bucket_name", "cloudfront_distribution_id",
-                     "processor_repository_uri")
+        for name in (
+            "dashboard_bucket_name",
+            "cloudfront_distribution_id",
+            "processor_repository_uri",
+        )
     }
 
     assert "module.static_web.bucket_name" in references["dashboard_bucket_name"]

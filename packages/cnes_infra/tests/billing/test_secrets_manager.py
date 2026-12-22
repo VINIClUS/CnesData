@@ -45,14 +45,26 @@ def _failure_cases() -> list[tuple[str, _FakeClient, str]]:
     return [
         ("empty", _FakeClient({"SecretString": ""}), "secret_not_text"),
         ("binary", _FakeClient({"SecretBinary": b"x"}), "secret_binary_unsupported"),
-        ("denied", _FakeClient(error=_client_error("AccessDeniedException")),
-         "AccessDeniedException"),
-        ("throttle", _FakeClient(error=_client_error("ThrottlingException")),
-         "ThrottlingException"),
+        (
+            "denied",
+            _FakeClient(error=_client_error("AccessDeniedException")),
+            "AccessDeniedException",
+        ),
+        (
+            "throttle",
+            _FakeClient(error=_client_error("ThrottlingException")),
+            "ThrottlingException",
+        ),
         ("unsafe", _FakeClient(error=_client_error(f"bad code; {_ARN}")), "client_error"),
-        ("transport", _FakeClient(error=EndpointConnectionError(
-            endpoint_url=f"https://secretsmanager.us-east-1.amazonaws.com/{_ARN}")),
-         "transport_error"),
+        (
+            "transport",
+            _FakeClient(
+                error=EndpointConnectionError(
+                    endpoint_url=f"https://secretsmanager.us-east-1.amazonaws.com/{_ARN}"
+                )
+            ),
+            "transport_error",
+        ),
     ]
 
 
@@ -93,8 +105,14 @@ def test_arn_invalido_falha_fechado_sem_chamar_client(arn: object) -> None:
 
 @pytest.mark.parametrize(
     "response",
-    [{}, {"SecretString": ""}, {"SecretString": "  \n"}, {"SecretString": 123},
-     {"SecretString": None}, {"SecretString": b"bytes"}],
+    [
+        {},
+        {"SecretString": ""},
+        {"SecretString": "  \n"},
+        {"SecretString": 123},
+        {"SecretString": None},
+        {"SecretString": b"bytes"},
+    ],
 )
 def test_secret_string_ausente_vazio_ou_nao_texto_falha_fechado(
     response: Mapping[str, object],

@@ -7,6 +7,7 @@ import pytest
 from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
 from cnes_domain.billing.models import BillingAccountTenantLink, ReadConsistency
 from cnes_domain.billing.ports import BillingCatalogPort
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog_tenants import DynamoTenantAccountMixin
 from cnes_infra.billing.dynamodb_items import encode_tenant_account
 from cnes_infra.billing.keys import account_tenant_key
@@ -33,7 +34,7 @@ class _FixedLinkReader(DynamoTenantAccountMixin):
     def __init__(self, client: Any, link: BillingAccountTenantLink | None) -> None:
         self._client = client
         self._table = TABLE_NAME
-        self.get_tenant_link = lambda *_: link  # type: ignore[method-assign, assignment]
+        self.get_tenant_link = lambda *_: link
 
 
 @pytest.fixture
@@ -65,8 +66,8 @@ def test_leitura_usa_consistencia_conforme_o_modo(env: Any) -> None:
     spy = _GetItemSpy(client)
     reader = _FixedLinkReader(spy, make_link())
 
-    reader.get_tenant_account("tenant-a", ReadConsistency.STRONG)
-    reader.get_tenant_account("tenant-a", ReadConsistency.EVENTUAL)
+    reader.get_tenant_account(TenantId("tenant-a"), ReadConsistency.STRONG)
+    reader.get_tenant_account(TenantId("tenant-a"), ReadConsistency.EVENTUAL)
 
     assert [read["ConsistentRead"] for read in spy.reads] == [True, False]
 
@@ -81,7 +82,7 @@ def test_reverso_sem_link_direto_devolve_none(env: Any) -> None:
     client, _, catalog = env
     catalog.create_account(make_create_command())
     client.delete_item(
-        TableName=TABLE_NAME, Key=item_key(*account_tenant_key("ba_01", "tenant-a"))
+        TableName=TABLE_NAME, Key=item_key(*account_tenant_key("ba_01", TenantId("tenant-a")))
     )
 
     assert catalog.get_tenant_account("tenant-a", ReadConsistency.STRONG) is None
@@ -89,18 +90,18 @@ def test_reverso_sem_link_direto_devolve_none(env: Any) -> None:
 
 def test_link_direto_divergente_devolve_none(env: Any) -> None:
     client, _, _ = env
-    reader = _FixedLinkReader(client, make_link("ba_other", "tenant-a"))
-    put(client, encode_tenant_account(make_link("ba_01", "tenant-a")))
+    reader = _FixedLinkReader(client, make_link("ba_other", TenantId("tenant-a")))
+    put(client, encode_tenant_account(make_link("ba_01", TenantId("tenant-a"))))
 
-    assert reader.get_tenant_account("tenant-a", ReadConsistency.STRONG) is None
+    assert reader.get_tenant_account(TenantId("tenant-a"), ReadConsistency.STRONG) is None
 
 
 def test_link_direto_de_outro_tenant_devolve_none(env: Any) -> None:
     client, _, _ = env
-    reader = _FixedLinkReader(client, make_link("ba_01", "tenant-b"))
-    put(client, encode_tenant_account(make_link("ba_01", "tenant-a")))
+    reader = _FixedLinkReader(client, make_link("ba_01", TenantId("tenant-b")))
+    put(client, encode_tenant_account(make_link("ba_01", TenantId("tenant-a"))))
 
-    assert reader.get_tenant_account("tenant-a", ReadConsistency.STRONG) is None
+    assert reader.get_tenant_account(TenantId("tenant-a"), ReadConsistency.STRONG) is None
 
 
 def test_item_reverso_corrompido_propaga_erro_permanente(env: Any) -> None:
@@ -123,4 +124,4 @@ def test_falha_de_storage_propaga_erro_de_dependencia() -> None:
     reader = _FixedLinkReader(_Broken(), None)
 
     with pytest.raises(BillingDependencyError):
-        reader.get_tenant_account("tenant-a", ReadConsistency.STRONG)
+        reader.get_tenant_account(TenantId("tenant-a"), ReadConsistency.STRONG)

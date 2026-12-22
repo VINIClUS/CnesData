@@ -47,7 +47,12 @@ def test_negativo_de_reuso_envia_o_codigo_a_e_nenhum_outro(tmp_path: Path) -> No
     world = make_login_world(tmp_path)
     observe(world)
     assert world.idp.token_codes == [
-        "code-1", "code-2", "code-3", "code-3", "code-4", "code-1",
+        "code-1",
+        "code-2",
+        "code-3",
+        "code-3",
+        "code-4",
+        "code-1",
     ]
 
 

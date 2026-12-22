@@ -2,6 +2,8 @@
 
 import pytest
 
+from cnes_domain.types import TenantId
+
 pytest.importorskip("moto")
 
 from collections.abc import Iterator
@@ -177,7 +179,7 @@ def seed_accounts(env: RevEnv, plan: Any) -> DynamoBillingCatalog:
     catalog = DynamoBillingCatalog(env.client, env.table, env.clock.now)
     catalog.publish_plan(plan)
     for index, account_id in enumerate(ACCOUNT_IDS):
-        tenant = f"tenant-{index}"
+        tenant = TenantId(f"tenant-{index}")
         put_tenant(env.client, tenant)
         catalog.create_account(make_create_command(account_id, tenant, f"create-{index}"))
         catalog.attach_customer(attach(account_id, f"cus_{index + 1}"))
@@ -191,7 +193,9 @@ def seed_snapshots(env: RevEnv) -> None:
 
 
 def build_harness(
-    env: RevEnv, catalog: DynamoBillingCatalog, crash_at: str | None = None,
+    env: RevEnv,
+    catalog: DynamoBillingCatalog,
+    crash_at: str | None = None,
     enforcer: Any = None,
 ) -> Harness:
     stripe = FakeStripe()
@@ -277,7 +281,8 @@ def test_queda_entre_cas_e_fence_retoma_enforcement() -> None:
         harness = build_harness(env, catalog, enforcer=enforcer)
         before = snapshot_of(env)
         harness.stripe.states["cus_1"] = stripe_state(
-            "cus_1", subscription_status=SubscriptionStatus.CANCELED,
+            "cus_1",
+            subscription_status=SubscriptionStatus.CANCELED,
             active_features=before.features,
         )
 
@@ -303,7 +308,8 @@ def test_queda_entre_cas_e_fence_retoma_enforcement() -> None:
         progress = env.store.get_revocation_progress("ba_01")
         assert progress is not None
         assert (progress.entitlement_version, progress.phase) == (
-            resumed.entitlement_version, RevocationPhase.COMPLETE
+            resumed.entitlement_version,
+            RevocationPhase.COMPLETE,
         )
         assert executor.refs() == {("run-01", dispatch.execution_ref)}
         assert stored_cursor(env).position is None
@@ -333,7 +339,8 @@ def test_queda_no_meio_do_fencing_e_acesso_restaurado_liquida_runs_fenceadas() -
         harness = build_harness(env, catalog, enforcer=build_service(env, executor, options))
         before = snapshot_of(env)
         harness.stripe.states["cus_1"] = stripe_state(
-            "cus_1", subscription_status=SubscriptionStatus.CANCELED,
+            "cus_1",
+            subscription_status=SubscriptionStatus.CANCELED,
             active_features=before.features,
         )
 

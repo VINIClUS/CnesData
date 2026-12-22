@@ -86,8 +86,11 @@ def test_log_do_crane_copy_chega_ao_console_antes_do_fim_da_copia(tmp_path: Path
     bash = shutil.which("bash")
     assert bash is not None
     with subprocess.Popen(  # noqa: S603 -- Executes the checked-in job script.
-        [bash, str(ROOT / "deploy/ci/promote.sh"), "ecr"], cwd=ROOT, env=env,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        [bash, str(ROOT / "deploy/ci/promote.sh"), "ecr"],
+        cwd=ROOT,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
     ) as process:
         assert process.stderr is not None
         try:
@@ -156,5 +159,6 @@ def test_guarda_de_oidc_roda_antes_do_publish_com_saida_redigida_e_o_status(
     assert f"dashboard_oidc=checked {redacted}" in result.stdout
     assert f"dashboard_oidc=detail {redacted}" in result.stderr
     calls = (tmp_path / "calls").read_text().splitlines()
-    assert [call.split()[2] for call in calls if call.startswith("py -m deploy.dashboard.")] \
-        == modules
+    assert [
+        call.split()[2] for call in calls if call.startswith("py -m deploy.dashboard.")
+    ] == modules

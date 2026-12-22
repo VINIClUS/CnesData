@@ -18,5 +18,5 @@ class ExtractionParams(BaseModel):
     model_config = {"extra": "forbid"}
 
     intent: ExtractionIntent
-    competencia: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
-    cod_municipio: str = Field(pattern=r"^\d{6}$")
+    competencia: str = Field(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")
+    cod_municipio: str = Field(pattern=r"^[0-9]{6}$")

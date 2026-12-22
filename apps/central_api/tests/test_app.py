@@ -1,4 +1,5 @@
 """Testes de integração leve para central_api via TestClient (PROFILE=aws)."""
+
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -6,6 +7,7 @@ from fastapi.testclient import TestClient
 from slowapi.errors import RateLimitExceeded
 
 from central_api.ratelimit import rate_limit_handler
+from cnes_domain.types import TenantId
 
 
 def _make_app():
@@ -22,7 +24,9 @@ def app():
 
 class TestHealthEndpoint:
     def test_health_responde_ok_sem_banco_e_mantem_contrato_do_smoke(
-        self, app, assert_query_limit,
+        self,
+        app,
+        assert_query_limit,
     ):
         resp = TestClient(app).get("/api/v1/system/health")
         assert resp.status_code == 200
@@ -36,7 +40,9 @@ class TestHealthEndpoint:
 class TestBootPorPerfil:
     @pytest.mark.parametrize("profile", [None, "", "dev", "legacy", "local"])
     def test_boot_sem_perfil_aws_falha_com_profile_required(
-        self, monkeypatch, profile,
+        self,
+        monkeypatch,
+        profile,
     ):
         if profile is None:
             monkeypatch.delenv("PROFILE", raising=False)
@@ -60,13 +66,17 @@ class TestAdminTokenGuard:
         application.dependency_overrides[get_control_plane] = MagicMock
         return application
 
-    @pytest.mark.parametrize("headers", [
-        {},
-        {"X-Admin-Token": "test-admin"},
-        {"X-Admin-Token": ""},
-    ])
+    @pytest.mark.parametrize(
+        "headers",
+        [
+            {},
+            {"X-Admin-Token": "test-admin"},
+            {"X-Admin-Token": ""},
+        ],
+    )
     def test_admin_rejeita_token_ausente_ou_invalido(self, app, monkeypatch, headers):
         from cnes_infra import config
+
         monkeypatch.setattr(config, "ADMIN_TOKEN", _ADMIN_KEY)
         resp = TestClient(app).post(_ENQUEUE_PATH, json=_ENQUEUE_BODY, headers=headers)
         assert resp.status_code == 401
@@ -74,9 +84,12 @@ class TestAdminTokenGuard:
 
     def test_admin_desativado_sem_token_configurado(self, app, monkeypatch):
         from cnes_infra import config
+
         monkeypatch.setattr(config, "ADMIN_TOKEN", "")
         resp = TestClient(app).post(
-            _ENQUEUE_PATH, json=_ENQUEUE_BODY, headers={"X-Admin-Token": ""},
+            _ENQUEUE_PATH,
+            json=_ENQUEUE_BODY,
+            headers={"X-Admin-Token": ""},
         )
         assert resp.status_code == 503
         assert resp.json()["detail"] == "admin_disabled"
@@ -90,10 +103,11 @@ class TestTenantHeader:
         def probe() -> dict:
             return {"tenant": tenant_id_ctx.get(None)}
 
-        token = tenant_id_ctx.set("000000")
+        token = tenant_id_ctx.set(TenantId("000000"))
         try:
             resp = TestClient(app).get(
-                "/__tenant_probe", headers={"X-Tenant-Id": "354130"},
+                "/__tenant_probe",
+                headers={"X-Tenant-Id": "354130"},
             )
         finally:
             tenant_id_ctx.reset(token)
@@ -115,14 +129,16 @@ class TestRotasDeAtivacao:
         paths = app.openapi()["paths"]
 
         assert {path for path in paths if "oauth" in path} == {
-            "/oauth/device_authorization", "/oauth/token",
+            "/oauth/device_authorization",
+            "/oauth/token",
         }
         assert set(paths["/oauth/device_authorization"]) == {"post"}
         assert set(paths["/oauth/token"]) == {"post"}
 
     def test_rota_de_ativacao_na_origem_nao_existe(self, app):
         response = TestClient(app).post(
-            "/activate/confirm", json={"user_code": "WDJB-MJHT", "tenant_id": "354130"},
+            "/activate/confirm",
+            json={"user_code": "WDJB-MJHT", "tenant_id": "354130"},
         )
 
         assert response.status_code == 404

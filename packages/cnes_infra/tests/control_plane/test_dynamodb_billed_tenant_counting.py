@@ -8,10 +8,12 @@ import pytest
 
 from cnes_domain.billing.errors import RetryableBillingError
 from cnes_domain.billing.inbox import ReservationRecoveryRequest
-from cnes_domain.billing.models import BillingEnforcementMode
+from cnes_domain.billing.models import BillingEnforcementMode, CapacityKind
 from cnes_domain.profiles import BillingMode
-from cnes_infra.billing.capacity_counters import PENDING_CAPACITY_ENTITY
-from cnes_infra.billing.dynamodb_quota_items import usage_counter
+from cnes_infra.billing.dynamodb_quota_counters import (
+    PENDING_CAPACITY_ENTITY,
+    DynamoCapacityCounters,
+)
 from cnes_infra.billing.keys import capacity_usage_key, pending_capacity_key
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane.billed_tenant import TENANT_CAPACITY_SCOPE
@@ -89,14 +91,20 @@ def test_disabled_nao_toca_o_contador() -> None:
 
 def _pending(env: Env, agents: int) -> None:
     pk, sk = pending_capacity_key(NEW)
-    env.client.put_item(TableName=TABLE_NAME, Item={
-        "pk": {"S": pk}, "sk": {"S": sk}, "entity": {"S": PENDING_CAPACITY_ENTITY},
-        "agent_count": {"N": str(agents)},
-    })
+    env.client.put_item(
+        TableName=TABLE_NAME,
+        Item={
+            "pk": {"S": pk},
+            "sk": {"S": sk},
+            "entity": {"S": PENDING_CAPACITY_ENTITY},
+            "agent_count": {"N": str(agents)},
+        },
+    )
 
 
 def _agents(env: Env) -> int:
-    return usage_counter(env.stored(capacity_usage_key(ACCOUNT)), "agent_count")
+    counters = DynamoCapacityCounters(env.client, TABLE_NAME)
+    return counters.get_capacity_count(ACCOUNT, CapacityKind.AGENT) or 0
 
 
 def test_tenant_novo_transfere_agentes_pendentes_para_a_conta(env: Env) -> None:
@@ -174,10 +182,15 @@ def test_capacidade_parcial_sem_tenant_count_nao_e_tratada_como_semeada(
     env: Env, caplog: pytest.LogCaptureFixture
 ) -> None:
     pk, sk = capacity_usage_key(ACCOUNT)
-    env.client.put_item(TableName=TABLE_NAME, Item={
-        "pk": {"S": pk}, "sk": {"S": sk}, "entity": {"S": "BILLINGUSAGE"},
-        "agent_count": {"N": "0"},
-    })
+    env.client.put_item(
+        TableName=TABLE_NAME,
+        Item={
+            "pk": {"S": pk},
+            "sk": {"S": sk},
+            "entity": {"S": "BILLINGUSAGE"},
+            "agent_count": {"N": "0"},
+        },
+    )
 
     with caplog.at_level(logging.WARNING):
         env.plane.create_billed_tenant(env.command("unmetered"))

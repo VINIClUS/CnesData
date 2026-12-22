@@ -1,9 +1,11 @@
 """CertAuthority tests: load CA + issue 90-day leaf cert."""
+
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.x509.oid import NameOID
 
+from cnes_domain.types import TenantId
 from cnes_infra.auth.ca import CertAuthority
 
 
@@ -14,7 +16,7 @@ def test_emite_certificado_com_validade_90_dias(test_root_ca, test_csr_pem):
     leaf_pem = ca.issue_cert(
         csr_pem=test_csr_pem,
         agent_id="agent-001",
-        tenant_id="presidente-epitacio",
+        tenant_id=TenantId("presidente-epitacio"),
         ttl_days=90,
     )
 
@@ -30,7 +32,7 @@ def test_emite_certificado_com_subject_cn_do_csr(test_root_ca, test_csr_pem):
     leaf_pem = ca.issue_cert(
         csr_pem=test_csr_pem,
         agent_id="agent-001",
-        tenant_id="presidente-epitacio",
+        tenant_id=TenantId("presidente-epitacio"),
     )
 
     leaf = x509.load_pem_x509_certificate(leaf_pem)
@@ -42,7 +44,9 @@ def test_emite_certificado_com_oids_do_pen_67386_em_utf8string_der(test_root_ca,
     cert_pem, key_pem = test_root_ca
     ca = CertAuthority(root_cert_pem=cert_pem, root_key_pem=key_pem)
 
-    leaf_pem = ca.issue_cert(csr_pem=test_csr_pem, agent_id="agent-001", tenant_id="354130")
+    leaf_pem = ca.issue_cert(
+        csr_pem=test_csr_pem, agent_id="agent-001", tenant_id=TenantId("354130")
+    )
 
     leaf = x509.load_pem_x509_certificate(leaf_pem)
     tenant = leaf.extensions.get_extension_for_oid(
@@ -62,7 +66,9 @@ def test_emite_certificado_sem_oids_do_placeholder_99999(test_root_ca, test_csr_
     cert_pem, key_pem = test_root_ca
     ca = CertAuthority(root_cert_pem=cert_pem, root_key_pem=key_pem)
 
-    leaf_pem = ca.issue_cert(csr_pem=test_csr_pem, agent_id="agent-001", tenant_id="354130")
+    leaf_pem = ca.issue_cert(
+        csr_pem=test_csr_pem, agent_id="agent-001", tenant_id=TenantId("354130")
+    )
 
     leaf = x509.load_pem_x509_certificate(leaf_pem)
     oids = {ext.oid.dotted_string for ext in leaf.extensions}
@@ -77,7 +83,7 @@ def test_rejeita_csr_invalido(test_root_ca):
         ca.issue_cert(
             csr_pem=b"not a real CSR",
             agent_id="x",
-            tenant_id="y",
+            tenant_id=TenantId("y"),
         )
 
 
@@ -88,7 +94,7 @@ def test_certificado_assinado_pelo_root_ca(test_root_ca, test_csr_pem):
     leaf_pem = ca.issue_cert(
         csr_pem=test_csr_pem,
         agent_id="agent-001",
-        tenant_id="presidente-epitacio",
+        tenant_id=TenantId("presidente-epitacio"),
     )
 
     leaf = x509.load_pem_x509_certificate(leaf_pem)
