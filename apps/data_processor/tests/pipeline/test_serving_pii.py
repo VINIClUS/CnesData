@@ -10,13 +10,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from cnes_domain.control_plane.enums import RunStage
-from cnes_domain.orchestration.source_catalog import SourceCatalog, build_source_catalog
-from data_processor.orchestration.attempt_store import AttemptObjectStore
-from data_processor.pipeline.source_registry import SourcePipeline, SourceRegistry
-from data_processor.pipeline.stage_processor import StageProcessor
-
-from .test_stage_processor import (
+from apps.data_processor.tests.pipeline.test_stage_processor import (
     _COMPETENCIA,
     _NOW,
     _RUN_ID,
@@ -28,6 +22,11 @@ from .test_stage_processor import (
     _predecessor_unit,
     _run,
 )
+from cnes_domain.control_plane.enums import RunStage
+from cnes_domain.orchestration.source_catalog import SourceCatalog, build_source_catalog
+from data_processor.orchestration.attempt_store import AttemptObjectStore
+from data_processor.pipeline.source_registry import SourcePipeline, SourceRegistry
+from data_processor.pipeline.stage_processor import StageProcessor
 
 _PIPELINES = ("cnes", "sihd", "bpa", "sia")
 _PII_VALUE = "12345678901"
