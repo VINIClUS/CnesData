@@ -13,7 +13,11 @@ from cnes_domain.control_plane.commands import (
     CancelReservedRunDispatch,
     FinishRunDispatch,
 )
-from cnes_domain.control_plane.dispatch_start import DispatchStartClaim, request_sha256
+from cnes_domain.control_plane.dispatch_start import (
+    DispatchStartClaim,
+    bind_started_dispatch,
+    request_sha256,
+)
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
 from cnes_domain.control_plane.environment_gate import (
     AcquireUnitPermit,
@@ -127,6 +131,10 @@ class AdmissionDependencies:
     probe: ExecutionProbePort
     control_plane: ControlPlanePort | None = None
     mode_canary: ModeCanaryAdmissionProvider | None = None
+
+
+def _dispatch_of(control_plane: ControlPlanePort, permit: UnitPermit) -> RunDispatch | None:
+    return control_plane.get_run_dispatch(permit.holder.tenant_id, permit.holder.run_id)
 
 
 class EnvironmentAdmission:
@@ -365,9 +373,7 @@ class EnvironmentAdmission:
     ) -> bool:
         if self._control_plane is None:
             return True
-        dispatch = self._control_plane.get_run_dispatch(
-            permit.holder.tenant_id, permit.holder.run_id
-        )
+        dispatch = _dispatch_of(self._control_plane, permit)
         if dispatch is None or dispatch.dispatch_id != permit.holder.dispatch_id:
             return False
         claim = dispatch.start_claim
@@ -422,9 +428,7 @@ class EnvironmentAdmission:
             "observation": json.loads(observation.evidence) if observation.evidence else None,
         }
         if resolution == "CANCEL_BEFORE_SEND" and self._control_plane is not None:
-            canceled = self._control_plane.get_run_dispatch(
-                permit.holder.tenant_id, permit.holder.run_id
-            )
+            canceled = _dispatch_of(self._control_plane, permit)
             evidence["cancellation"] = canceled.model_dump(mode="json") if canceled else None
         proof = (json.dumps(evidence, sort_keys=True, separators=(",", ":")) + "\n").encode()
         anchor = permit.acquired_at if observation.presence is ExecutionPresence.ABSENT else None
@@ -449,18 +453,15 @@ class EnvironmentAdmission:
         if observation.request_sha256 not in {None, permit.request_sha256}:
             return
         if self._control_plane is not None:
-            dispatch = self._control_plane.get_run_dispatch(
-                permit.holder.tenant_id, permit.holder.run_id
-            )
+            dispatch = _dispatch_of(self._control_plane, permit)
             if dispatch is None or dispatch.dispatch_id != permit.holder.dispatch_id:
                 return
             if dispatch.state is DispatchState.STARTING:
-                if (
-                    dispatch.start_claim is None
-                    or dispatch.start_claim.permit_token != permit.token
-                ):
+                claim = dispatch.start_claim
+                if claim is None or claim.permit_token != permit.token:
                     return
-                self._control_plane.bind_run_dispatch(
+                bind_started_dispatch(
+                    self._control_plane,
                     BindRunDispatch(
                         tenant_id=dispatch.tenant_id,
                         run_id=dispatch.run_id,
@@ -468,8 +469,8 @@ class EnvironmentAdmission:
                         execution_ref=cast("str", observation.execution_ref),
                         now=now,
                         lease_seconds=self._lease_seconds,
-                        claim=dispatch.start_claim,
-                    )
+                        claim=claim,
+                    ),
                 )
         if permit.execution_ref is None:
             execution_ref = cast("str", observation.execution_ref)
@@ -482,9 +483,7 @@ class EnvironmentAdmission:
     def _cancel_reserved(self, permit: UnitPermit, now: datetime) -> bool:
         if self._control_plane is None or permit.start_state != "RESERVED":
             return False
-        dispatch = self._control_plane.get_run_dispatch(
-            permit.holder.tenant_id, permit.holder.run_id
-        )
+        dispatch = _dispatch_of(self._control_plane, permit)
         if (
             dispatch is None
             or dispatch.dispatch_id != permit.holder.dispatch_id
