@@ -33,3 +33,23 @@ func TestLoadOrCreate_DistinctAcrossDirs(t *testing.T) {
 	k2, _ := LoadOrCreate(store2)
 	require.NotEqual(t, k1, k2, "fresh stores -> distinct keys")
 }
+
+func TestLoadSemChaveFalhaSemCriarOutra(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "secrets")
+
+	_, err := Load(secrets.NewStore(dir))
+
+	require.ErrorIs(t, err, secrets.ErrNotSet)
+	require.NoDirExists(t, dir)
+}
+
+func TestLoadDevolveAChaveJaCriada(t *testing.T) {
+	store := secrets.NewStore(filepath.Join(t.TempDir(), "secrets"))
+	created, err := LoadOrCreate(store)
+	require.NoError(t, err)
+
+	loaded, err := Load(store)
+
+	require.NoError(t, err)
+	require.Equal(t, created, loaded)
+}

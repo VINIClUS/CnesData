@@ -104,12 +104,14 @@ func (e *JobExecutor) RunRaw(ctx context.Context, job *Job) (sizeBytes int64, er
 	if err := e.enqueueRaw(cycle, raw); err != nil {
 		return 0, removeUnpersistedRawSpool(e.RawSpoolDirectory, spool.Name, err)
 	}
+	e.auditRaw(cycle.ref, audit.LifecycleExtracted)
 	size, err := upload.PutRawSpool(ctx, e.RawUploader, upload.RawSpoolUpload{
 		Directory: e.RawSpoolDirectory, Name: spool.Name, URL: job.UploadURL,
 		FencingToken: job.FencingToken, Manifest: raw})
 	if err != nil {
 		return 0, err
 	}
+	e.auditRaw(cycle.ref, audit.LifecycleUploaded)
 	job.Sha256, job.ObjectKey, job.RowCount = spool.SHA256, raw.ObjectKey, int(raw.RowCount)
 	return size, nil
 }
@@ -370,9 +372,15 @@ func (e *JobExecutor) appendAudit(ev audit.Event) {
 	if e.AuditLogger == nil {
 		return
 	}
-	if err := e.AuditLogger.Append(ev); err != nil {
+	appendAuditEvent(e.AuditLogger, ev)
+}
+
+func appendAuditEvent(logger *audit.Logger, ev audit.Event) bool {
+	if err := logger.Append(ev); err != nil {
 		slog.Warn("audit_append_failed", "err", err.Error())
+		return false
 	}
+	return true
 }
 
 // deltaKeyFromParams mapeia ExtractionParams.Intent (ex: "profissionais",

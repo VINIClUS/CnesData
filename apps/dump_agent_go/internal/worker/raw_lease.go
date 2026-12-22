@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/cnesdata/dumpagent/internal/breaker"
 	"github.com/cnesdata/dumpagent/internal/obs"
 )
 
@@ -88,7 +89,8 @@ func (l RawLease) renew(ctx context.Context, job *Job, cancel context.CancelCaus
 const rawSettleMaxDrainFailures = 12
 
 // SettleRaw drena até cada envelope ficar terminal ou sumir, liberando a lease de cada job
-// assim que ele assenta, é cancelado ou após rawSettleMaxDrainFailures drains seguidos falharem.
+// assim que ele assenta, é cancelado ou após rawSettleMaxDrainFailures drains seguidos
+// falharem (circuito aberto não conta).
 func (e *JobExecutor) SettleRaw(ctx context.Context, drain func(context.Context) error,
 	jobs []LeasedJob, pause time.Duration,
 ) {
@@ -96,7 +98,9 @@ func (e *JobExecutor) SettleRaw(ctx context.Context, drain func(context.Context)
 	failures := 0
 	for len(pending) > 0 && ctx.Err() == nil {
 		if err := drain(ctx); err != nil {
-			failures++
+			if !errors.Is(err, breaker.ErrOpen) {
+				failures++
+			}
 			slog.Warn("raw_drain_pending", "err", err.Error(), "failures", failures)
 			if failures >= rawSettleMaxDrainFailures {
 				break

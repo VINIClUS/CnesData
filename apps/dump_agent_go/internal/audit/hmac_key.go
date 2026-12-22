@@ -11,6 +11,15 @@ import (
 
 const auditKeySource = "audit_hmac"
 
+// Load returns the stored HMAC key without creating one.
+func Load(store *secrets.Store) ([]byte, error) {
+	hexKey, err := store.Load(auditKeySource)
+	if err != nil {
+		return nil, fmt.Errorf("audit_hmac_load: %w", err)
+	}
+	return decodeKey(hexKey)
+}
+
 // LoadOrCreate returns the HMAC key bytes from the secrets store.
 // On first call (key absent), generates 32 random bytes via crypto/rand,
 // persists hex-encoded via secrets.Save (DPAPI-wrapped on Windows,

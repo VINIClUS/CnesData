@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -78,7 +79,7 @@ func serializeWithHMAC(canonical []byte, hmacHex string) ([]byte, error) {
 	return append(out, '\n'), nil
 }
 
-func (l *Logger) writeLine(now time.Time, line []byte) error {
+func (l *Logger) writeLine(now time.Time, line []byte) (err error) {
 	if err := os.MkdirAll(l.dir, 0o755); err != nil {
 		return fmt.Errorf("audit_mkdir: %w", err)
 	}
@@ -89,9 +90,12 @@ func (l *Logger) writeLine(now time.Time, line []byte) error {
 	if err != nil {
 		return fmt.Errorf("audit_open: %w", err)
 	}
-	defer f.Close()
+	defer func() { err = errors.Join(err, f.Close()) }()
 	if _, err := f.Write(line); err != nil {
 		return fmt.Errorf("audit_write: %w", err)
+	}
+	if err := f.Sync(); err != nil {
+		return fmt.Errorf("audit_sync: %w", err)
 	}
 	return nil
 }

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cnesdata/dumpagent/internal/audit"
 	"github.com/cnesdata/dumpagent/internal/delta"
 	"github.com/cnesdata/dumpagent/internal/manifest"
 	"github.com/cnesdata/dumpagent/internal/obs"
@@ -37,6 +38,7 @@ type RawDrainer struct {
 	store          *delta.Store
 	SpoolDirectory string
 	Uploader       upload.RawUploader
+	AuditLogger    *audit.Logger
 }
 
 var errObsoleteRawAttempt = errors.New("raw_attempt=obsolete")
@@ -90,14 +92,15 @@ func (d *RawDrainer) deliverRaw(ctx context.Context, out EnvelopeOutbox, item qu
 		return err
 	}
 	if !terminal {
-		if err := d.uploadAndConfirm(ctx, item.Envelope, raw); err != nil {
-			if !errors.Is(err, errObsoleteRawAttempt) {
-				return err
-			}
-			if err := d.dropObsoletePending(out, item); err != nil {
-				return err
-			}
+		recordRawStage(d.AuditLogger, out, item, audit.LifecycleExtracted)
+		stage, err := d.uploadAndConfirm(ctx, out, item, raw)
+		if errors.Is(err, errObsoleteRawAttempt) {
+			stage, err = audit.LifecycleAborted, d.dropObsoletePending(out, item)
 		}
+		if err != nil {
+			return err
+		}
+		recordRawStage(d.AuditLogger, out, item, stage)
 		if err := out.MarkRawTerminal(item.Key); err != nil {
 			return err
 		}
@@ -131,45 +134,48 @@ func (d *RawDrainer) dropObsoletePending(out EnvelopeOutbox, item queue.Item) er
 }
 
 func (d *RawDrainer) uploadAndConfirm(ctx context.Context,
-	env queue.Envelope, raw manifest.Raw,
-) error {
+	out EnvelopeOutbox, item queue.Item, raw manifest.Raw,
+) (audit.Lifecycle, error) {
+	env := item.Envelope
 	_, err := upload.PutRawSpool(ctx, d.Uploader, upload.RawSpoolUpload{
 		Directory: d.SpoolDirectory, Name: env.SpoolName, URL: env.UploadURL,
 		FencingToken: env.FencingToken, Manifest: raw})
 	if err != nil {
 		if obsoleteRawUpload(err) {
-			return errObsoleteRawAttempt
+			return audit.LifecycleUnknown, errObsoleteRawAttempt
 		}
-		return err
+		return audit.LifecycleUnknown, err
 	}
+	recordRawStage(d.AuditLogger, out, item, audit.LifecycleUploaded)
 	return d.confirm(ctx, env)
 }
 
-func (d *RawDrainer) confirm(ctx context.Context, env queue.Envelope) error {
+func (d *RawDrainer) confirm(ctx context.Context, env queue.Envelope) (audit.Lifecycle, error) {
 	raw, err := decodeRawEnvelope(env)
 	if err != nil {
-		return err
+		return audit.LifecycleUnknown, err
 	}
 	if d.client == nil || d.store == nil {
-		return errors.New("raw_drainer=unconfigured")
+		return audit.LifecycleUnknown, errors.New("raw_drainer=unconfigured")
 	}
 	callCtx, cancel := context.WithTimeout(ctx, dispatchTimeout)
 	defer cancel()
 	response, err := d.client.SendRawManifest(callCtx, env)
 	if err != nil {
-		return err
+		return audit.LifecycleUnknown, err
 	}
 	ref := pendingRef(env)
 	if successfulRawResponse(response) {
-		return d.store.ConfirmPending(ref, raw, response.ManifestSHA256)
+		return audit.LifecycleCommitted, d.store.ConfirmPending(ref, raw, response.ManifestSHA256)
 	}
 	if resyncRawResponse(response, env) {
-		return d.store.RequireFull(ref, response.Reason)
+		return audit.LifecycleAborted, d.store.RequireFull(ref, response.Reason)
 	}
 	if response.StatusCode == http.StatusConflict && obsoleteRawDetail(response.Reason) {
-		return errObsoleteRawAttempt
+		return audit.LifecycleUnknown, errObsoleteRawAttempt
 	}
-	return fmt.Errorf("raw_ack=invalid_or_retryable status=%d", response.StatusCode)
+	return audit.LifecycleUnknown,
+		fmt.Errorf("raw_ack=invalid_or_retryable status=%d", response.StatusCode)
 }
 
 func obsoleteRawUpload(err error) bool {
