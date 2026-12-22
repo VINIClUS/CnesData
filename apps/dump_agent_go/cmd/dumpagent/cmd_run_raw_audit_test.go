@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/cnesdata/dumpagent/internal/breaker"
@@ -25,6 +26,7 @@ const auditClaimBody = `{"job_id":"job-audit","agent_id":"agent","source_type":"
 type auditAPI struct {
 	mu       sync.Mutex
 	claimed  bool
+	expiring bool
 	down     bool
 	putDown  bool
 	refusals int
@@ -46,7 +48,11 @@ func (a *auditAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	case kind == "next" && !a.claimed:
 		a.claimed = true
-		_, _ = w.Write([]byte(auditClaimBody))
+		body := auditClaimBody
+		if a.expiring {
+			body = strings.Replace(body, "2099-01-01", "2000-01-01", 1)
+		}
+		_, _ = w.Write([]byte(body))
 	case kind == "next":
 		w.WriteHeader(http.StatusNoContent)
 	case kind == "raw-manifests" && a.refusals > 0:
@@ -62,6 +68,12 @@ func (a *auditAPI) total() int {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.hits["raw-object"] + a.hits["raw-manifests"]
+}
+
+func (a *auditAPI) heartbeats() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.hits["heartbeat"]
 }
 
 func newAuditRun(t *testing.T, api *auditAPI) (runBootConfig, rawDatabases) {
@@ -203,4 +215,24 @@ func TestFalhaDeArmazenamentoNoUploadNaoAbreOCircuito(t *testing.T) {
 		require.Error(t, err)
 		require.NotErrorIs(t, err, breaker.ErrOpen)
 	}
+}
+
+func TestRenovacaoDaLeaseSegueComOCircuitoAberto(t *testing.T) {
+	api := &auditAPI{refusals: 100, expiring: true}
+	boot, db := newAuditRun(t, api)
+	run, closeRun, err := prepareRawRun(boot, db)
+	require.NoError(t, err)
+	defer closeRun()
+	jobs := run.claimBatch(context.Background())
+	require.Len(t, jobs, 1)
+	defer jobs[0].Stop()
+	run.processBatch(jobs)
+	for range 5 {
+		require.Error(t, run.drain(context.Background()))
+	}
+	require.ErrorIs(t, run.drain(context.Background()), breaker.ErrOpen)
+	before := api.heartbeats()
+
+	require.Eventually(t, func() bool { return api.heartbeats() > before },
+		rawLeaseFloor+3*time.Second, 50*time.Millisecond)
 }

@@ -89,7 +89,8 @@ func (l RawLease) renew(ctx context.Context, job *Job, cancel context.CancelCaus
 const rawSettleMaxDrainFailures = 12
 
 // SettleRaw drena até cada envelope ficar terminal ou sumir, liberando a lease de cada job
-// assim que ele assenta, é cancelado ou após rawSettleMaxDrainFailures drains seguidos falharem (circuito aberto não conta).
+// assim que ele assenta, é cancelado ou após rawSettleMaxDrainFailures drains seguidos
+// falharem (circuito aberto não conta).
 func (e *JobExecutor) SettleRaw(ctx context.Context, drain func(context.Context) error,
 	jobs []LeasedJob, pause time.Duration,
 ) {

@@ -174,7 +174,8 @@ func (d *RawDrainer) confirm(ctx context.Context, env queue.Envelope) (audit.Lif
 	if response.StatusCode == http.StatusConflict && obsoleteRawDetail(response.Reason) {
 		return audit.LifecycleUnknown, errObsoleteRawAttempt
 	}
-	return audit.LifecycleUnknown, fmt.Errorf("raw_ack=invalid_or_retryable status=%d", response.StatusCode)
+	return audit.LifecycleUnknown,
+		fmt.Errorf("raw_ack=invalid_or_retryable status=%d", response.StatusCode)
 }
 
 func obsoleteRawUpload(err error) bool {
