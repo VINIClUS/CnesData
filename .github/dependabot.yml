@@ -26,15 +26,6 @@ updates:
     groups:
       docker:
         patterns: ["*"]
-
-  - package-ecosystem: docker-compose
-    directory: /
-    schedule:
-      interval: weekly
-    target-branch: develop
-    open-pull-requests-limit: 2
-    commit-message:
-      prefix: chore(deps)
-    groups:
-      docker-compose:
-        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
