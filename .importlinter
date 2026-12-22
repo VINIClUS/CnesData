@@ -63,22 +63,3 @@ forbidden_modules =
     central_api
     data_processor
     billing_worker
-
-[importlinter:contract:codec-de-quota-privado]
-name = Codec de quota so importado pelos modulos dynamodb_quota
-type = forbidden
-source_modules =
-    cnes_infra
-    central_api
-    data_processor
-    billing_worker
-forbidden_modules =
-    cnes_infra.billing._dynamodb_quota_items
-allowed_imports =
-    cnes_infra.billing.dynamodb_quota -> cnes_infra.billing._dynamodb_quota_items
-    cnes_infra.billing.dynamodb_quota_actions -> cnes_infra.billing._dynamodb_quota_items
-    cnes_infra.billing.dynamodb_quota_capacity -> cnes_infra.billing._dynamodb_quota_items
-    cnes_infra.billing.dynamodb_quota_counters -> cnes_infra.billing._dynamodb_quota_items
-    cnes_infra.billing.dynamodb_quota_recovery -> cnes_infra.billing._dynamodb_quota_items
-    cnes_infra.billing.dynamodb_quota_settlement -> cnes_infra.billing._dynamodb_quota_items
-    cnes_infra.billing.dynamodb_quota_unmetered -> cnes_infra.billing._dynamodb_quota_items

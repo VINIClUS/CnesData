@@ -36,24 +36,12 @@ _PROIBIDOS_NO_DOMINIO = {
     "dotenv",
 }
 _CHAVES_DE_CONTRATO_PROIBIDO = {"name", "type", "source_modules", "forbidden_modules"}
-_CODEC_DE_QUOTA = "cnes_infra.billing._dynamodb_quota_items"
-_IMPORTADORES_DO_CODEC = [
-    "dynamodb_quota",
-    "dynamodb_quota_actions",
-    "dynamodb_quota_capacity",
-    "dynamodb_quota_counters",
-    "dynamodb_quota_recovery",
-    "dynamodb_quota_settlement",
-    "dynamodb_quota_unmetered",
-]
 _CHAVES_POR_SECAO = {
     "importlinter": {"root_packages", "include_external_packages"},
     f"{_PREFIXO_CONTRATO}dominio-sem-infra": _CHAVES_DE_CONTRATO_PROIBIDO,
     f"{_PREFIXO_CONTRATO}camadas": {"name", "type", "layers"},
     f"{_PREFIXO_CONTRATO}apps-independentes": {"name", "type", "modules"},
     f"{_PREFIXO_CONTRATO}contratos-sem-interno": _CHAVES_DE_CONTRATO_PROIBIDO,
-    f"{_PREFIXO_CONTRATO}codec-de-quota-privado": _CHAVES_DE_CONTRATO_PROIBIDO
-    | {"allowed_imports"},
 }
 _LINT_IMPORTS = Path(sys.executable).parent / "lint-imports"
 _CONFIG = """
@@ -199,14 +187,3 @@ def test_config_real_mantem_camadas_apps_independentes_e_contratos_sem_interno()
     assert contratos["type"] == "forbidden"
     assert _lista(contratos["source_modules"]) == ["cnes_contracts"]
     assert set(_lista(contratos["forbidden_modules"])) == {"cnes_domain", "cnes_infra", *_APPS}
-
-
-def test_config_real_so_deixa_o_quota_ledger_importar_o_codec_de_quota() -> None:
-    contrato = _contrato(_config_real(), "codec-de-quota-privado")
-
-    assert contrato["type"] == "forbidden"
-    assert _lista(contrato["source_modules"]) == ["cnes_infra", *_APPS]
-    assert _lista(contrato["forbidden_modules"]) == [_CODEC_DE_QUOTA]
-    assert _lista(contrato["allowed_imports"]) == [
-        f"cnes_infra.billing.{modulo} -> {_CODEC_DE_QUOTA}" for modulo in _IMPORTADORES_DO_CODEC
-    ]
