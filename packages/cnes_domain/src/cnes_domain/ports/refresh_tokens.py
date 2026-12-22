@@ -15,12 +15,6 @@ class RefreshTokenStore(Protocol):
 
     def import_hashed(self, record: RefreshTokenRecord) -> None: ...  # pragma: no cover - Protocol
 
-    def validate(
-        self,
-        token: str,
-        context: RefreshTokenContext,
-    ) -> RefreshTokenRecord | None: ...  # pragma: no cover - Protocol
-
     def mark_used(
         self,
         token: str,

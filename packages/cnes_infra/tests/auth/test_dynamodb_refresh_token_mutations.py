@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.refresh_tokens import RefreshTokenContext, RefreshTokenInvalid
+from cnes_domain.refresh_tokens import RefreshTokenInvalid
 from packages.cnes_infra.tests.auth.dynamodb_refresh_cas_support import (
     FIXTURE,
     MAX,
@@ -84,10 +84,6 @@ def test_uso_reutiliza_e_revogacao_nao_ressuscita(cas_case: CasCase) -> None:
     assert_pair(boundary, pair())
     assert cas_case.store().mark_used(TOKEN, mutation()) is True
     assert_pair(boundary, pair("used8"))
-    record = cas_case.store().validate(TOKEN, RefreshTokenContext(TENANT, USE))
-    assert record is not None
-    assert record.version == 8
-    assert record.last_used_at == USE
     assert (
         cas_case.store().mark_used(
             TOKEN,
@@ -96,9 +92,6 @@ def test_uso_reutiliza_e_revogacao_nao_ressuscita(cas_case: CasCase) -> None:
         is True
     )
     assert_pair(boundary, pair("reused9"))
-    record = cas_case.store().validate(TOKEN, RefreshTokenContext(TENANT, USE))
-    assert record is not None
-    assert record.version == 9
     assert (
         cas_case.store().revoke(
             TOKEN,
@@ -107,7 +100,6 @@ def test_uso_reutiliza_e_revogacao_nao_ressuscita(cas_case: CasCase) -> None:
         is True
     )
     assert_pair(boundary, pair("revoked10"))
-    assert cas_case.store().validate(TOKEN, RefreshTokenContext(TENANT, USE)) is None
     for operation, version in [("mark_used", 7), ("revoke", 7), ("mark_used", 10), ("revoke", 10)]:
         assert (
             getattr(cas_case.store(), operation)(TOKEN, mutation(expected_version=version)) is False

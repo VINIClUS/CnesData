@@ -17,8 +17,8 @@ from cnes_domain.control_plane.commands import (
     ReserveRunDispatch,
     TransitionRun,
 )
-from cnes_domain.control_plane.entities import AccessRequest, Tenant
-from cnes_domain.control_plane.enums import AccessRequestState, JobState, RunState
+from cnes_domain.control_plane.entities import Tenant
+from cnes_domain.control_plane.enums import JobState, RunState
 from cnes_domain.control_plane.errors import Conflict, NotFound
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.control_plane.queries import (
@@ -504,18 +504,6 @@ def test_cancel_job_exige_lease_e_e_idempotente(ctx: _DynamoContext) -> None:
     assert adapter.finalize_run_cancellation(command, event) == canceled
     with pytest.raises(Conflict, match="event_id_conflict"):
         adapter.finalize_run_cancellation(command, _foreign_event(adapter))
-
-
-def _access_request(state: AccessRequestState = AccessRequestState.PENDING) -> AccessRequest:
-    decided = state is not AccessRequestState.PENDING
-    return AccessRequest(
-        tenant_id=_TENANT,
-        request_id="request-a",
-        user_id="user-a",
-        state=state,
-        decided_by="admin-a" if decided else None,
-        decided_at=_NOW if decided else None,
-    )
 
 
 def _foreign_event(adapter: DynamoDBControlPlane) -> Any:

@@ -16,6 +16,7 @@ from cnes_domain.refresh_tokens import (
 )
 from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
+    AGENT,
     CANARY,
     DIGEST,
     FINGERPRINT,
@@ -92,12 +93,8 @@ def test_cria_par_completo_e_reabre_por_novo_store(dynamodb_case: tuple[Any, Any
     )
     assert read_item(boundary, item_key(OTHER_TENANT, DIGEST, "DIGEST")) is None
     fresh_client = boundary.independent()
-    assert (
-        fresh_store(fresh_client).validate(
-            TOKEN, RefreshTokenContext(TENANT, datetime(2026, 1, 2, 6, tzinfo=UTC))
-        )
-        is not None
-    )
+    context = RefreshTokenContext(TENANT, datetime(2026, 1, 2, 6, tzinfo=UTC))
+    assert fresh_store(fresh_client).has_active_for_agent(AGENT, context)
     assert calls == 1
     writes = requests_for(boundary, "transact_write_items")
     assert len(writes) == 1

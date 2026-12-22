@@ -16,9 +16,8 @@ from cnes_domain.control_plane.commands import (
     ReserveRunDispatch,
     TransitionRun,
 )
-from cnes_domain.control_plane.entities import AccessRequest, Membership, RunDependency
+from cnes_domain.control_plane.entities import Membership, RunDependency
 from cnes_domain.control_plane.enums import (
-    AccessRequestState,
     AgentState,
     DispatchOutcome,
     DispatchState,
@@ -676,22 +675,6 @@ def test_falha_opcional_rele_parent_apos_cas_concorrente(ctx: _DynamoContext) ->
         RunUnitState.SUCCEEDED_DEGRADED,
         ("CNES/ST", "SIHD/AIH"),
     )
-
-
-def test_access_request_propaga_conflito_sem_winner(ctx: _DynamoContext) -> None:
-    adapter, _ = ctx
-    request = AccessRequest(
-        tenant_id=_TENANT,
-        request_id="missing-winner",
-        user_id="user-a",
-        state=AccessRequestState.PENDING,
-        decided_by=None,
-        decided_at=None,
-    )
-    adapter._client = ClientSpy(adapter._client, before_transaction=_raise_transaction_canceled)
-    with pytest.raises(Conflict, match="transaction_conflict"):
-        adapter.put_access_request(request, _event("missing-winner"))
-    assert adapter.get_access_request(_TENANT, "missing-winner") is None
 
 
 def test_unit_ausente_nao_e_reivindicada_nem_finalizada(ctx: _DynamoContext) -> None:

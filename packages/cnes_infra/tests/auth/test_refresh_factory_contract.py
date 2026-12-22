@@ -11,9 +11,8 @@ from moto import mock_aws
 
 from cnes_domain.ports.refresh_tokens import RefreshTokenStore
 from cnes_domain.refresh_tokens import (
-    RefreshTokenContext,
     RefreshTokenInput,
-    RefreshTokenRecord,
+    RefreshTokenMutation,
     RefreshTokenUnavailable,
 )
 from cnes_domain.types import TenantId
@@ -99,19 +98,7 @@ def _boundary() -> Iterator[_DynamoBoundary]:
 def _positive_control(boundary: _DynamoBoundary) -> None:
     store = boundary.store(lambda: "abc")
     assert store.create(_INPUT) == "abc"
-    assert store.validate("abc", RefreshTokenContext(_TENANT, _INPUT.issued_at)) == (
-        RefreshTokenRecord(
-            _DIGEST,
-            _AGENT,
-            _TENANT,
-            _INPUT.machine_fingerprint,
-            _INPUT.issued_at,
-            _INPUT.expires_at,
-            None,
-            None,
-            0,
-        )
-    )
+    assert store.mark_used("abc", RefreshTokenMutation(_TENANT, _INPUT.issued_at, 0))
     assert boundary.snapshot()
     assert boundary.attempts > 0
 

@@ -499,7 +499,6 @@ class _HarnessState(MemoryOutbox):
         self.idempotency: dict[tuple[str, str, str], Any] = {}
         self.versions: dict[tuple[str, str, str], Any] = {}
         self.pointers: dict[tuple[str, str, str], Any] = {}
-        self.access_requests: dict[tuple[str, str], Any] = {}
 
     def put_tenant(self, tenant: Any) -> None:
         self.tenants[tenant.tenant_id] = tenant
@@ -568,17 +567,6 @@ class _HarnessState(MemoryOutbox):
 
     def get_dataset_pointer(self, tenant_id: TenantId, dataset_name: str) -> Any | None:
         return self.pointers.get((tenant_id, dataset_name, "current"))
-
-    def put_access_request(self, request: Any, event: Any) -> None:
-        self.access_requests[(request.tenant_id, request.request_id)] = request
-        self.outbox[event.event_id] = event
-
-    def get_access_request(self, tenant_id: TenantId, request_id: str) -> Any | None:
-        return self.access_requests.get((tenant_id, request_id))
-
-    def decide_access_request(self, request: Any, event: Any) -> Any:
-        self.put_access_request(request, event)
-        return request
 
     def get_active_run_dispatch(self, tenant_id: TenantId, run_id: str) -> Any | None:
         dispatch = self.dispatches.get((tenant_id, run_id))

@@ -11,8 +11,7 @@ from cnes_domain.control_plane.commands import (
     CompleteJob,
     RenewJobLease,
 )
-from cnes_domain.control_plane.entities import AccessRequest
-from cnes_domain.control_plane.enums import AccessRequestState, AgentState, RunState
+from cnes_domain.control_plane.enums import AgentState, RunState
 from cnes_domain.control_plane.errors import Conflict, LeaseLost, NotFound
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.types import TenantId
@@ -81,60 +80,12 @@ def ctx() -> Any:
         yield client, clock, DynamoDBControlPlane(client, _TABLE_NAME, clock.now)
 
 
-def _access_request(state: AccessRequestState = AccessRequestState.PENDING) -> AccessRequest:
-    decided = state is not AccessRequestState.PENDING
-    return AccessRequest(
-        tenant_id=_TENANT,
-        request_id="request-a",
-        user_id="user-a",
-        state=state,
-        decided_by="admin-a" if decided else None,
-        decided_at=_NOW if decided else None,
-    )
-
-
 def _foreign_event(adapter: DynamoDBControlPlane) -> Any:
     adapter.create_job(
         _job("foreign-job", tenant_id=TenantId("other")),
         event := _event("foreign-event", tenant_id=TenantId("other")),
     )
     return event
-
-
-def test_access_request_tem_criacao_decisao_e_replays_atomicos(ctx: _DynamoContext) -> None:
-    _, _, adapter = ctx
-    pending = _access_request()
-    with pytest.raises(NotFound, match="access_request_missing"):
-        adapter.decide_access_request(
-            _access_request(AccessRequestState.APPROVED), _event("missing-access")
-        )
-    event = _event("access-created")
-    client = adapter._client
-    adapter._client = ClientSpy(client, after_transaction=_lose_transaction_response)
-    adapter.put_access_request(pending, event)
-    adapter._client = client
-    adapter.put_access_request(pending, event)
-    foreign = _foreign_event(adapter)
-    with pytest.raises(Conflict, match="event_id_conflict"):
-        adapter.put_access_request(pending, foreign)
-    with pytest.raises(Conflict, match="access_request_conflict"):
-        adapter.put_access_request(
-            pending.model_copy(update={"user_id": "user-b"}), _event("divergent-access")
-        )
-    approved = _access_request(AccessRequestState.APPROVED)
-    changed_user = approved.model_copy(update={"user_id": "user-b"})
-    with pytest.raises(Conflict, match="access_request_conflict"):
-        adapter.decide_access_request(changed_user, _event("changed-user"))
-    assert adapter.get_access_request(_TENANT, "request-a") == pending
-    assert adapter.get_outbox_event("changed-user") is None
-    assert adapter.decide_access_request(approved, _event("access-approved")) == approved
-    assert adapter.decide_access_request(approved, _event("access-approved")) == approved
-    with pytest.raises(Conflict, match="event_id_conflict"):
-        adapter.decide_access_request(approved, foreign)
-    with pytest.raises(Conflict, match="access_request_conflict"):
-        adapter.decide_access_request(
-            _access_request(AccessRequestState.REJECTED), _event("access-rejected")
-        )
 
 
 def test_outbox_entrega_remove_pendencia_e_rejeita_redecisao(ctx: _DynamoContext) -> None:

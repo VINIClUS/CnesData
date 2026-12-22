@@ -460,7 +460,6 @@ def test_substituibilidade_completa_e_cliente_emprestado(active_case: ActiveCase
     assert facade.create(token_input()) == TOKEN
     assert produced == [TOKEN]
     active_case.accept_writer()
-    assert facade.validate(TOKEN, context()) is not None
     reader: RefreshTokenStore = active_case.store()
     assert reader.has_active_for_agent(AGENT, context()) is True
     assert facade.mark_used(TOKEN, mutation(expected_version=0))
