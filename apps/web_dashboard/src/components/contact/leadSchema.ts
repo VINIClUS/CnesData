@@ -21,7 +21,7 @@ export const leadSchema = z.object({
 });
 
 export type LeadValues = z.input<typeof leadSchema>;
-export type Lead = z.output<typeof leadSchema>;
+type Lead = z.output<typeof leadSchema>;
 export type LeadField = keyof Lead;
 export type LeadFieldErrors = Partial<Record<LeadField, string>>;
 
