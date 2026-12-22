@@ -85,7 +85,7 @@ def write_marker(cache_dir: Path, sha: str) -> None:
     (cache_dir / ".sha256").write_text(sha + "\n")
 
 
-def _setup_variant(
+def _setup_variant(  # noqa: PLR0913
     *,
     zip_path: Path,
     cache_dir: Path,

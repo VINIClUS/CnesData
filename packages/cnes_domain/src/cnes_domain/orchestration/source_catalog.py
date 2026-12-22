@@ -107,7 +107,7 @@ def _validate_layout_names(definition: PipelineDefinition) -> None:
 
 def _validate_global_normalized_filenames(definitions: tuple[PipelineDefinition, ...]) -> None:
     seen: set[str] = set()
-    for definition in definitions:
+    for definition in definitions:  # noqa: PLR1702
         for subtype_layout in definition.layout.normalized:
             for filename in subtype_layout.normalized_filenames:
                 if filename in seen:

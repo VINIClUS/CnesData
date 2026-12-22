@@ -175,7 +175,7 @@ def test_envelope_e_privado_sem_cache(signer: RecordingSigner) -> None:
     ],
     ids=["membership", "entitlement", "billing-indisponivel", "pointer", "objeto-ausente"],
 )
-def test_autoriza_e_consulta_o_objeto_antes_de_assinar(
+def test_autoriza_e_consulta_o_objeto_antes_de_assinar(  # noqa: PLR0913
     signer: RecordingSigner,
     code: str | None,
     present: bool,

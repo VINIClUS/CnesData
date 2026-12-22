@@ -85,7 +85,7 @@ class RawEnqueueService:
             for subtype in RAW_PAIRS[source]
         ]
 
-    def _ensure_job(
+    def _ensure_job(  # noqa: PLR0913
         self,
         request: RawEnqueueRequest,
         batch: str,

@@ -1,9 +1,0 @@
-{
-  "tool": "gremlins",
-  "kind": "scores",
-  "entries": {
-    "apps/dump_agent_go/internal/apiclient::gremlins::github.com/cnesdata/dumpagent/internal/apiclient": 86.67,
-    "apps/dump_agent_go/internal/extractor::gremlins::github.com/cnesdata/dumpagent/internal/extractor": 98.68,
-    "apps/dump_agent_go/internal/writer::gremlins::github.com/cnesdata/dumpagent/internal/writer": 89.66
-  }
-}

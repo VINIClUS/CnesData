@@ -119,7 +119,7 @@ def _registry(
     return SourceRegistry(catalog, (bundle,))
 
 
-def _raw_manifest_ref(
+def _raw_manifest_ref(  # noqa: PLR0913
     store: _FakeObjectStore,
     *,
     source_type: SourceType,
@@ -156,7 +156,7 @@ def _raw_manifest_ref(
     return ManifestRef(manifest_id=manifest_id, manifest_key=manifest_key)
 
 
-def _normalize_unit(
+def _normalize_unit(  # noqa: PLR0913
     input_manifests: tuple[ManifestRef, ...],
     *,
     source_type: str = "CNES_LOCAL",
@@ -254,7 +254,7 @@ def _predecessor_unit(
     )
 
 
-def _output_ref(
+def _output_ref(  # noqa: PLR0913
     store: _FakeObjectStore,
     *,
     unit_id: str,

@@ -168,7 +168,7 @@ def _digest(value: str) -> str:
     return f"{zlib.crc32(value.encode()):08x}"
 
 
-def _output(
+def _output(  # noqa: PLR0913
     key: str,
     layer: _Layer,
     source_type: SourceType | None,
@@ -222,7 +222,7 @@ def _run(definition: PipelineDefinition) -> Run:
     )
 
 
-def _unit(
+def _unit(  # noqa: PLR0913
     stage: RunStage,
     unit_id: str,
     *,

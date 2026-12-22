@@ -256,11 +256,11 @@ class DatasusCnesFtpTransport:
                 _raise("size_mismatch", True)
         except DatasusCnesError:
             raise
-        except error_perm as error:
+        except error_perm as error:  # noqa: S321
             if str(error).startswith("550"):
                 return False
             _raise("source_unavailable", True)
-        except (FtpError, OSError, EOFError):
+        except (FtpError, OSError, EOFError):  # noqa: S321
             _raise("source_unavailable", True)
         finally:
             self._close_ftp(ftp)

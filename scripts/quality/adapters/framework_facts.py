@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
-    from scripts.quality.check_limits import ScopeNode
+    from scripts.quality.symbols import ScopeNode
 
 _SRC = "src"
 _PACKAGE_INIT = "__init__"

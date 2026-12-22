@@ -101,7 +101,7 @@ def bounded_candidates[T: BaseModel](
     seen: set[tuple[str, ...]] = set()
     base_items: dict[tuple[str, str], Any] = {}
     models: list[T] = []
-    while True:
+    while True:  # noqa: PLR1702
         page_request["Limit"] = query.limit - len(models)
         response = client.query(**page_request)
         for candidate in response.get("Items", ()):

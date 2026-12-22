@@ -124,6 +124,7 @@ Before code: wrap analysis in `<thinking>`. Tests first, implementation second.
 ```bash
 # Lint + type check (global; pyright strict em packages/*/src e apps/*/src)
 uv run ruff check .
+uv run ruff format --check .
 uv run pyright
 
 # Tests — rápidos (sem docker); tests/production/infra: suíte nativa, ver docs/development.md

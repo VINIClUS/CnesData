@@ -56,7 +56,7 @@ GROUP_CASES = (
 def _load_yaml(path: Path) -> dict[str, Any]:
     document = yaml.load(
         path.read_text(encoding="utf-8"),
-        Loader=yaml.BaseLoader,  # noqa: S506
+        Loader=yaml.BaseLoader,
     )
     if not isinstance(document, dict):
         raise AssertionError(f"{path}: workflow must be a mapping")

@@ -392,7 +392,7 @@ class RunDispatch(ControlPlaneModel):
         return require_dispatch_id(value, cast("str", info.field_name))
 
     @model_validator(mode="after")
-    def _validate_dispatch(self) -> RunDispatch:
+    def _validate_dispatch(self) -> RunDispatch:  # noqa: C901
         if self.generation < 1:
             raise ValueError("generation_positive")
         if not self.unit_ids:

@@ -220,7 +220,7 @@ def _text_hits(
     rules: tuple[tuple[str, re.Pattern[str]], ...] = _RULES,
 ) -> list[tuple[int, int, str]]:
     hits: list[tuple[int, int, str]] = []
-    for number, line in enumerate(text.splitlines(), start=1):
+    for number, line in enumerate(text.splitlines(), start=1):  # noqa: PLR1702
         taken: set[int] = set()
         for token, pattern in rules:
             for match in pattern.finditer(line):

@@ -46,7 +46,13 @@ def _state(digests: dict[str, str]) -> Node:
     }
 
 
-def _change(address: str, actions: list[str], before: Node, after: Node, unknown: Node) -> Node:
+def _change(  # noqa: PLR0913
+    address: str,
+    actions: list[str],
+    before: Node,
+    after: Node,
+    unknown: Node,
+) -> Node:
     return {
         "address": address,
         "change": {

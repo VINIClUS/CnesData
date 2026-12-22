@@ -285,7 +285,7 @@ def test_ftp_550_retorna_source_not_published_sem_abrir_circuito(
     def factory() -> _Ftp:
         ftp = _Ftp()
         if len(opened) < 3:
-            ftp.retrieval_error = _ftp_error(error_perm, "550 file unavailable")
+            ftp.retrieval_error = _ftp_error(error_perm, "550 file unavailable")  # noqa: S321
         opened.append(ftp)
         return ftp
 
@@ -300,14 +300,14 @@ def test_ftp_550_retorna_source_not_published_sem_abrir_circuito(
 
 def test_falha_temporaria_e_retryable_e_limpa_ftp(monkeypatch: pytest.MonkeyPatch):
     ftp = _Ftp()
-    ftp.retrieval_error = _ftp_error(error_temp, "421 unavailable")
+    ftp.retrieval_error = _ftp_error(error_temp, "421 unavailable")  # noqa: S321
     ftp.close_error = OSError("close unavailable")
     _install_table(monkeypatch, _Table([]))
     error = _error_code(lambda: list(DatasusCnesFtpTransport(_ftp(lambda: ftp)).fetch(_request())))
     assert error == ("source_unavailable", True)
 
 
-@pytest.mark.parametrize("error_type", [EOFError, error_perm, error_reply, error_proto])
+@pytest.mark.parametrize("error_type", [EOFError, error_perm, error_reply, error_proto])  # noqa: S321
 def test_falha_de_resposta_ftp_e_retryable(
     monkeypatch: pytest.MonkeyPatch, error_type: type[Exception]
 ):
@@ -470,7 +470,7 @@ def test_preserva_erro_do_transporte_quando_limpeza_temporaria_falha(
             raise OSError("cleanup-sensitive")
 
     ftp = _Ftp()
-    ftp.retrieval_error = _ftp_error(error_temp, "421 unavailable")
+    ftp.retrieval_error = _ftp_error(error_temp, "421 unavailable")  # noqa: S321
     monkeypatch.setattr(transport_module, "TemporaryDirectory", lambda prefix: BrokenTemporary())
     error = _error_code(lambda: list(DatasusCnesFtpTransport(_ftp(lambda: ftp)).fetch(_request())))
     assert error == ("source_unavailable", True)

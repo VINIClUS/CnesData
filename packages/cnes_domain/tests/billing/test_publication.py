@@ -355,6 +355,12 @@ def test_snapshot_sem_acesso_no_instante_da_publicacao_eh_rejeitado(
         (DISABLED, True, False, "aaaaaaaaaaaaaaaa", True),
     ],
 )
-def test_unit_companion_allows_cobre_tabela_verdade(mode, bound, cancel, dispatch, expected):
+def test_unit_companion_allows_cobre_tabela_verdade(  # noqa: PLR0913
+    mode,
+    bound,
+    cancel,
+    dispatch,
+    expected,
+):
     state = _bound_state(cancel) if bound else None
     assert unit_companion_allows(state, dispatch, mode) is expected

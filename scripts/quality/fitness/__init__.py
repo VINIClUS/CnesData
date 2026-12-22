@@ -1,1 +1,1 @@
-"""Fitness functions de arquitetura: métricas de componente para Python e Go."""
+"""Fitness function de arquitetura: ciclos de import entre componentes Python."""

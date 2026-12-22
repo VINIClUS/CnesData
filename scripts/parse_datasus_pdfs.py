@@ -43,7 +43,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
-    with pdfplumber.open(str(args.pdf)) as pdf:
+    with pdfplumber.open(str(args.pdf)) as pdf:  # noqa: PLR1702
         parts = [
             f"# Extract from `{args.pdf.name}`",
             "",

@@ -88,7 +88,7 @@ class _BlindStatStore(_FakeObjectStore):
         return None
 
 
-def _row(
+def _row(  # noqa: PLR0913
     cpf: str,
     cns: str | None,
     cnes: str = "0000001",
@@ -130,7 +130,7 @@ def _put_raw(store: _FakeObjectStore, key: str, rows: list[dict[str, object]]) -
     return digest
 
 
-def _raw_manifest(
+def _raw_manifest(  # noqa: PLR0913
     snapshot_id: str,
     object_key: str,
     digest: str,

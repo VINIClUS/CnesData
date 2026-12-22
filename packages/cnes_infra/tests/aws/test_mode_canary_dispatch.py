@@ -43,7 +43,7 @@ _NOW = datetime(2026, 11, 13, 12, 5, tzinfo=UTC)
 _MACHINE = "arn:aws:states:us-east-2:111122223333:stateMachine:cnesdata-prod"
 
 
-def _unit(
+def _unit(  # noqa: PLR0913
     unit_id: str,
     state: str = "PENDING",
     depends: tuple[str, ...] = (),

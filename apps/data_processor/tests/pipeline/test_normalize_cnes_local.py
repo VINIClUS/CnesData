@@ -72,7 +72,7 @@ class _BlindStatStore(_FakeObjectStore):
         return None
 
 
-def _row(
+def _row(  # noqa: PLR0913
     cpf: str,
     cns: str | None,
     cnes: str = "0000001",
@@ -122,7 +122,7 @@ def _put_raw(store: _FakeObjectStore, key: str, rows: list[dict[str, object]]) -
     return digest
 
 
-def _raw_manifest(
+def _raw_manifest(  # noqa: PLR0913
     snapshot_id: str,
     sequence: int,
     object_key: str,
@@ -160,7 +160,7 @@ def _full_manifest(store: _FakeObjectStore, rows: list[dict[str, object]]) -> Ra
     return _raw_manifest("full-1", 1, key, digest, len(rows))
 
 
-def _delta_manifest(
+def _delta_manifest(  # noqa: PLR0913
     store: _FakeObjectStore,
     snapshot_id: str,
     sequence: int,

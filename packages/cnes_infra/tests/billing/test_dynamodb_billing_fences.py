@@ -139,7 +139,7 @@ def stored_state(plane: DynamoDBControlPlane) -> RunUnitState:
 
 @pytest.mark.parametrize("action", sorted(FINISH))
 @pytest.mark.parametrize(("mode", "mutation", "allowed"), CASES)
-def test_unidade_respeita_o_companion_ao_finalizar(
+def test_unidade_respeita_o_companion_ao_finalizar(  # noqa: PLR0913
     env: Env,
     action: str,
     mode: BillingMode,

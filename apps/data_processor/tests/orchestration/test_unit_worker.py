@@ -152,7 +152,7 @@ def _reserve(adapter, clock: _MutableClock, wave: str, unit_ids: tuple[str, ...]
     )
 
 
-def _prepare(
+def _prepare(  # noqa: PLR0913
     adapter,
     clock: _MutableClock,
     *,

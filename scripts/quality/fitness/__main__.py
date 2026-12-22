@@ -1,48 +1,26 @@
-"""CLI de fitness: chaves de ciclo, scores de sequência principal e relatório completo."""
+"""CLI do gate de ciclos: uma chave de ratchet por aresta de componente dentro de um ciclo."""
 
 from __future__ import annotations
 
-import argparse
 import sys
-from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING
 
-from scripts.quality.fitness.golang import file_complexity, measure_packages
-from scripts.quality.fitness.hotspots import churn, hotspots
-from scripts.quality.fitness.metrics import Component, Graph, cycle_edges, gated, score
+from scripts.quality.fitness.metrics import cycle_edges
 from scripts.quality.fitness.python import (
-    ModuleFacts,
-    components,
     declared_namespaces,
     load_graph,
-    measure_modules,
     missing_packages,
-    mixins,
     module_name,
-    with_packages,
 )
-from scripts.quality.fitness.report import Snapshot, render
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from scripts.quality.fitness.golang import Run
-
-DEFAULT_TOLERANCE = 5.0
 _EXIT_CONFIG = 2
-_HOTSPOTS = 20
 _SRC = "src"
 _INIT = "__init__"
 NAMESPACES = Path("quality/fitness-namespaces.txt")
-
-
-@dataclass(frozen=True)
-class _Python:
-    sources: dict[str, str]
-    modules: dict[str, ModuleFacts]
-    graph: Graph
-    components: list[Component]
 
 
 def _paths(raw: str) -> list[str]:
@@ -86,91 +64,33 @@ def _namespaces(paths: Sequence[str]) -> dict[str, str]:
     return {module_name(f"{directory}/{_INIT}.py")[0]: directory for directory in declared}
 
 
-def _python(paths: Sequence[str]) -> _Python:
+def cycle_keys(paths: Sequence[str]) -> list[str]:
+    """Returns: uma chave `componente::component-cycle::importado` por aresta em ciclo."""
     namespaces = _namespaces(paths)
-    sources = {path: Path(path).read_text(encoding="utf-8") for path in paths}
-    modules = measure_modules(sources)
-    roots, packages = with_packages(modules, namespaces)
+    named = {path: module_name(path) for path in paths}
+    path_of = {
+        name: PurePath(path).parent.as_posix() for path, (name, init) in named.items() if init
+    }
+    roots = {name for name in path_of if "." not in name} | namespaces.keys()
+    path_of |= namespaces
     _import_roots(paths)
-    graph = load_graph(roots, packages)
-    return _Python(sources, modules, graph, components(modules, graph, namespaces))
-
-
-def cycle_keys(found: _Python) -> list[str]:
-    """Returns: uma chave `componente::component-cycle::importado` por aresta de componente
-    dentro de um ciclo; a contagem por par de módulos fica no relatório.
-    """
-    path_of = {component.name: component.path for component in found.components}
+    graph = load_graph(sorted(roots), frozenset(path_of))
     return [
-        f"{path_of[source]}::component-cycle::{target}"
-        for source, target in cycle_edges(found.graph)
+        f"{path_of[source]}::component-cycle::{target}" for source, target in cycle_edges(graph)
     ]
 
 
-def score_lines(found: _Python, tolerance: float) -> list[str]:
-    """Returns: `componente::main-sequence::nome <100*(1-D)>` dos componentes com massa."""
-    return [
-        f"{c.path}::main-sequence::{c.name} {score(c)}"
-        for c in found.components
-        if gated(c, tolerance)
-    ]
-
-
-def _report(found: _Python, args: argparse.Namespace) -> str:
-    runs: list[Run] = [
-        (Path(listing).read_text("utf-8"), Path(facts).read_text("utf-8"))
-        for listing, facts in args.go
-    ]
-    root = Path.cwd().resolve()
-    changes = churn(Path(args.churn).read_text(encoding="utf-8"))
-    complexity = {path: m.complexity for path, m in found.modules.items()}
-    complexity.update(file_complexity(runs, root))
-    only_type = cycle_edges(found.graph, include_type_only=True)
-    snapshot = Snapshot(
-        python=found.components,
-        go=measure_packages(runs, root),
-        cycles=cycle_edges(found.graph),
-        type_cycles={e: n for e, n in only_type.items() if e not in cycle_edges(found.graph)},
-        modules=list(found.modules.values()),
-        mixins=mixins(found.sources),
-        hotspots=hotspots(changes, complexity, _HOTSPOTS),
-        churn=changes,
-        tolerance=args.tolerance,
-    )
-    return render(snapshot)
-
-
-def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Fitness functions de arquitetura.")
-    commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("cycles", help="chaves de ratchet de ciclos entre componentes")
-    sequence = commands.add_parser("main-sequence", help="scores 100*(1-D) por componente")
-    sequence.add_argument("--tolerance", type=float, default=DEFAULT_TOLERANCE)
-    report = commands.add_parser("report", help="relatório completo em Markdown")
-    report.add_argument("--tolerance", type=float, default=DEFAULT_TOLERANCE)
-    report.add_argument("--churn", required=True, help="saída de git log --name-only")
-    report.add_argument("--go", nargs=2, action="append", default=[], metavar=("LIST", "FACTS"))
-    return parser
-
-
-def main(argv: Sequence[str] | None = None) -> int:
-    """Args: subcomando e opções; caminhos `.py` separados por NUL no stdin.
-    Returns: 0 com o resultado no stdout; 2 com diretório de `src` sem `__init__.py` fora de
+def main() -> int:
+    """Args: caminhos `.py` separados por NUL no stdin.
+    Returns: 0 com as chaves no stdout; 2 com diretório de `src` sem `__init__.py` fora de
     `quality/fitness-namespaces.txt`, ou com entrada dessa lista sem motivo ou obsoleta.
     """
-    args = _parser().parse_args(sys.argv[1:] if argv is None else argv)
     try:
-        found = _python(_paths(sys.stdin.read()))
+        keys = cycle_keys(_paths(sys.stdin.read()))
     except NamespacePackageError as error:
         sys.stderr.write("".join(f"{problem}\n" for problem in error.args[0]))
         return _EXIT_CONFIG
-    if args.command == "cycles":
-        lines = cycle_keys(found)
-    elif args.command == "main-sequence":
-        lines = score_lines(found, args.tolerance)
-    else:
-        lines = [_report(found, args).rstrip("\n")]
-    sys.stdout.write("".join(f"{line}\n" for line in lines))
+    sys.stdout.write("".join(f"{key}\n" for key in keys))
     return 0
 
 

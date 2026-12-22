@@ -96,7 +96,7 @@ def _legacy_leaf(root: tuple[bytes, bytes]) -> x509.Certificate:
     )
 
 
-def _request(
+def _request(  # noqa: PLR0913
     ca: CertAuthority | None,
     cert: x509.Certificate | None,
     *,

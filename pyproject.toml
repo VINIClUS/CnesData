@@ -127,6 +127,8 @@ extend-exclude = [
 ]
 
 [tool.ruff.lint]
+preview = true
+explicit-preview-rules = true
 select = [
     "E",      # pycodestyle errors
     "W",      # pycodestyle warnings
@@ -154,11 +156,13 @@ select = [
     "RUF",    # ruff-specific
     "PERF",   # perflint
     "S",      # flake8-bandit (security)
+    "C90",    # mccabe complexity
+    "T20",    # flake8-print
+    "PLR1702", # too many nested blocks (preview)
 ]
 ignore = [
     "S101",    # assert in tests
-    "PLR0913", # too many arguments (domain models)
-    "PLR0917", # too many positional arguments (same rationale as PLR0913)
+    "PLR0917", # too many positional arguments (domain models)
     "ARG001",  # unused function argument (FastAPI Depends)
     "ARG002",  # unused method argument (Protocol impls)
     "RET504",  # unnecessary assignment before return
@@ -186,6 +190,10 @@ ignore = [
 "**/conftest.py" = ["ARG001"]
 "**/migrations/**" = ["E501", "ERA001"]
 "typings/**" = ["N802", "A002"]
+"scripts/baseline_matrix.py" = ["T201"]
+"scripts/bench_gate.py" = ["T201"]
+"scripts/explore_cnes.py" = ["T201"]
+"scripts/parse_gremlins.py" = ["T201"]
 "scripts/**" = ["S106", "S603", "S608", "PLW2901", "E501", "W291", "B905", "DTZ011"]
 
 [tool.ruff.lint.isort]
@@ -199,8 +207,12 @@ known-first-party = [
     "data_processor",
 ]
 
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
 [tool.ruff.lint.pylint]
 max-args = 4
+max-nested-blocks = 3
 
 [tool.ruff.format]
 quote-style = "double"

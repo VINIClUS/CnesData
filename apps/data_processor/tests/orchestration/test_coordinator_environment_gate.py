@@ -147,7 +147,7 @@ def gate(adapter: DynamoDBControlPlane) -> DynamoDBControlPlane:
 
 
 @pytest.fixture
-def coordinator(
+def coordinator(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     store: _FakeObjectStore,
@@ -239,7 +239,7 @@ def test_fence_fechado_nao_chama_step_functions(
     assert _permit(gate) is None
 
 
-def test_erro_ambiguo_mantem_permit_apos_grace_sem_prova_de_cancelamento(
+def test_erro_ambiguo_mantem_permit_apos_grace_sem_prova_de_cancelamento(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -295,7 +295,7 @@ def test_erro_ambiguo_sem_recovery_nativo_mantem_claim_sem_reenviar(
     [({}, _GRACE), ({_ORPHAN_REF: ExecutionStatus.SUCCEEDED}, timedelta(0))],
     ids=["ausencia-provada", "execucao-terminal"],
 )
-def test_permit_orfao_e_reconciliado_no_acquire(
+def test_permit_orfao_e_reconciliado_no_acquire(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -317,7 +317,7 @@ def test_permit_orfao_e_reconciliado_no_acquire(
     assert (_held(gate).holder, _held(gate).token) == (_holder(dispatch), 2)
 
 
-def test_permit_sem_bind_de_execucao_viva_e_vinculado_e_adia(
+def test_permit_sem_bind_de_execucao_viva_e_vinculado_e_adia(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -336,7 +336,7 @@ def test_permit_sem_bind_de_execucao_viva_e_vinculado_e_adia(
     assert (_held(gate).holder, _held(gate).execution_ref) == (_ORPHAN, _ORPHAN_REF)
 
 
-def test_permit_vivo_com_bind_rejeita_segundo_acquire(
+def test_permit_vivo_com_bind_rejeita_segundo_acquire(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -358,7 +358,7 @@ def test_permit_vivo_com_bind_rejeita_segundo_acquire(
     assert _active(adapter).state is DispatchState.RESERVED
 
 
-def test_recover_devolve_adiamento_e_nao_excecao(
+def test_recover_devolve_adiamento_e_nao_excecao(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -376,7 +376,7 @@ def test_recover_devolve_adiamento_e_nao_excecao(
     ]
 
 
-def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(
+def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -400,7 +400,7 @@ def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(
     assert (_held(gate).holder, _held(gate).token) == (_holder(current), 2)
 
 
-def test_compensacao_do_start_libera_o_permit(
+def test_compensacao_do_start_libera_o_permit(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -418,7 +418,7 @@ def test_compensacao_do_start_libera_o_permit(
     assert _next_acquire(gate, clock) is AcquisitionStatus.ACQUIRED
 
 
-def test_permit_perdido_no_confirm_cancela_a_execucao_sem_tocar_o_rival(
+def test_permit_perdido_no_confirm_cancela_a_execucao_sem_tocar_o_rival(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -444,7 +444,7 @@ def test_permit_perdido_no_confirm_cancela_a_execucao_sem_tocar_o_rival(
     assert _held(gate).holder == _ORPHAN
 
 
-def test_falha_final_do_run_libera_o_permit(
+def test_falha_final_do_run_libera_o_permit(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -464,7 +464,7 @@ def test_falha_final_do_run_libera_o_permit(
 
 
 @pytest.mark.parametrize("publishing", [False, True], ids=["fan-in", "retomada-publishing"])
-def test_publicacao_libera_o_permit_da_ultima_onda(
+def test_publicacao_libera_o_permit_da_ultima_onda(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -487,7 +487,7 @@ def test_publicacao_libera_o_permit_da_ultima_onda(
     assert _next_acquire(gate, clock) is AcquisitionStatus.ACQUIRED
 
 
-def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(
+def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,
@@ -509,7 +509,7 @@ def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(
     assert _next_acquire(gate, clock) is AcquisitionStatus.ACQUIRED
 
 
-def test_after_persist_dentro_da_execucao_publica_sem_probe_e_mantem_o_permit(
+def test_after_persist_dentro_da_execucao_publica_sem_probe_e_mantem_o_permit(  # noqa: PLR0913
     adapter: DynamoDBControlPlane,
     executor: _StepFunctions,
     gate: DynamoDBControlPlane,

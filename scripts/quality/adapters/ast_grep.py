@@ -15,7 +15,7 @@ from collections import Counter
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, cast
 
-from scripts.quality.check_limits import stdin_paths, symbol_at
+from scripts.quality.symbols import stdin_paths, symbol_at
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
