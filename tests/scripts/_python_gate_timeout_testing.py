@@ -52,13 +52,17 @@ elif "ruff" in args or "pyright" in args:
     phase = "ruff" if "ruff" in args else "pyright"
     emit("complete", argv=args)
 elif "pytest" in args:
-    phase = "packages" if "packages/cnes_domain" in args else "apps"
+    phase = ("packages" if "packages/cnes_domain" in args
+             else "apps" if "apps/" in args else "root")
     emit("start", argv=args)
     case = os.environ["GATE_CASE"]
     if case == phase + "_hang":
         while True:
             time.sleep(60)
     if phase == "packages" and case == "packages_fail":
+        emit("failure")
+        raise SystemExit(7)
+    if phase == "root" and case == "root_fail":
         emit("failure")
         raise SystemExit(7)
     if phase == "packages" and case == "finite":
@@ -230,7 +234,7 @@ def _records(path: Path) -> list[dict[str, Any]]:
 def _phase_durations(rows: list[dict[str, Any]]) -> tuple[tuple[str, float], ...]:
     phases: dict[str, list[float]] = {}
     for row in rows:
-        if row["phase"] in {"packages", "apps"}:
+        if row["phase"] in {"packages", "apps", "root"}:
             phases.setdefault(row["phase"], []).append(row["observed_monotonic"])
     return tuple((phase, times[-1] - times[0]) for phase, times in phases.items())
 

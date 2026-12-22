@@ -40,3 +40,27 @@ run_phase apps timeout --signal=INT 300 uv run --no-build pytest apps/ \
 and not windows_only" \
   --cov --cov-config=.coveragerc --cov-report=term-missing \
   --cov-report=xml:coverage-apps.xml -rs
+# Root tests no other PR job runs, plus the CND-002 golden (its other job is not required).
+run_phase root timeout --signal=INT 300 uv run --no-build pytest tests \
+  -m "not integration and not e2e and not stress and not soak and not spike \
+and not windows_only and not s3_integration and not dynamodb_local and not floci \
+and not race and not chaos and not negative" \
+  --ignore=tests/perf \
+  --ignore=tests/e2e \
+  --ignore=tests/api_fuzz \
+  --ignore=tests/deploy \
+  --ignore=tests/differential \
+  --ignore=tests/model \
+  --ignore=tests/production \
+  --ignore=tests/quality \
+  --ignore=tests/integration/aws_capability \
+  --ignore=tests/integration/billing \
+  --ignore=tests/acceptance/test_no_legacy_runtime.py \
+  --ignore=tests/scripts/test_ci_aws_runtime.py \
+  --ignore=tests/scripts/test_ci_billing.py \
+  --ignore=tests/scripts/test_ci_deploy_admission.py \
+  --ignore=tests/scripts/test_ci_floci.py \
+  --ignore=tests/scripts/test_ci_migrated_gates.py \
+  --ignore=tests/scripts/test_ci_opentofu_runner.py \
+  --ignore=tests/scripts/test_ci_python_gate_timeout.py \
+  -rs
