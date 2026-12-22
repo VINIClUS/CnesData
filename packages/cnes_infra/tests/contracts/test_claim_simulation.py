@@ -6,12 +6,15 @@ import os
 import re
 from typing import TYPE_CHECKING
 
-import boto3
-
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.control_plane.errors import LeaseLost
 from cnes_infra.control_plane import dynamodb_claims
-from packages.cnes_infra.tests.contracts.claim_simulation import explore, run, scenario
+from packages.cnes_infra.tests.contracts.claim_simulation import (
+    dynamodb_client,
+    explore,
+    run,
+    scenario,
+)
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -49,7 +52,7 @@ def test_invariantes_sobrevivem_as_falhas_combinadas() -> None:
 
 
 def test_mesma_semente_produz_o_mesmo_trace() -> None:
-    client = boto3.client("dynamodb", region_name="us-east-1")
+    client = dynamodb_client()
 
     first = run(client, scenario(SEED, 1, LENGTH))
     second = run(client, scenario(SEED, 1, LENGTH))
@@ -82,6 +85,6 @@ def test_lease_aceito_sem_fence_e_achado_e_reproduzido_pela_semente(
 
     found = re.match(r"claim_simulation_seed=(\d+) index=(\d+) .* token_velho_aceito:", report)
     assert found, report
-    client = boto3.client("dynamodb", region_name="us-east-1")
+    client = dynamodb_client()
     replayed = run(client, scenario(int(found[1]), int(found[2]), LENGTH))
     assert str(replayed.violation).startswith("token_velho_aceito:")

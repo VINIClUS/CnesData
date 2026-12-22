@@ -345,6 +345,16 @@ class _World:
         _require(set(self.delivered) == {e.event_id for e in stored}, "entrega_perdida", stored)
 
 
+def dynamodb_client() -> Any:
+    """Returns: Cliente com credenciais falsas, reutilizável entre tabelas do moto."""
+    return boto3.client(
+        "dynamodb",
+        region_name="us-east-1",
+        aws_access_key_id="testing",
+        aws_secret_access_key="testing",  # noqa: S106
+    )
+
+
 def run(client: Any, case: Scenario) -> Outcome:
     """Returns: Trace, contadores e primeira violação do cenário numa tabela vazia."""
     with mock_aws():
@@ -384,7 +394,7 @@ def shrink(client: Any, case: Scenario, invariant: str) -> Scenario:
 
 def explore(seed: int, count: int, length: int) -> tuple[Counter[str], str | None]:
     """Returns: Contadores somados e relatório reduzido da primeira violação, ou None."""
-    client = boto3.client("dynamodb", region_name="us-east-1")
+    client = dynamodb_client()
     seen: Counter[str] = Counter()
     for index in range(count):
         case = scenario(seed, index, length)
