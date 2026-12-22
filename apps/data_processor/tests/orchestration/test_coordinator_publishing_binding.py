@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from threading import Event, Thread
 from typing import TYPE_CHECKING
 
@@ -18,6 +18,12 @@ from apps.data_processor.tests.orchestration.test_coordinator import (
     _seed,
     _stored_dispatch,
 )
+from apps.data_processor.tests.orchestration.test_coordinator_environment_gate import (
+    _ENVIRONMENT,
+    _LEASE_SECONDS,
+    _permit,
+    gate,
+)
 from apps.data_processor.tests.orchestration.test_coordinator_late_binding import (
     _OPTIONAL,
     _Race,
@@ -30,6 +36,8 @@ from apps.data_processor.tests.orchestration.test_coordinator_late_binding impor
 from cnes_domain.control_plane.commands import FinishRunDispatch, ReserveRunDispatch
 from cnes_domain.control_plane.enums import DispatchOutcome, RunState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
+from cnes_domain.ports.processing import ExecutionStatus
 from data_processor.orchestration.coordinator import PipelineCoordinator
 from data_processor.orchestration.unit_worker import (
     UnitWorker,
@@ -41,10 +49,11 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from cnes_domain.ports.processing import StartRunExecution
+    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
     from data_processor.orchestration.coordinator import CoordinatorResult
     from data_processor.orchestration.publisher import PublishRequest, PublishResult
 
-__all__ = ["adapter", "clock", "executor", "race", "store"]
+__all__ = ["adapter", "clock", "executor", "gate", "race", "store"]
 _TIMEOUT = 5
 
 
@@ -192,6 +201,37 @@ def test_publicacao_em_andamento_antes_do_bind_preserva_execucao(
     assert _stored_dispatch(race.adapter).terminal_outcome is not DispatchOutcome.CANCELED
 
 
+def test_publicacao_em_andamento_com_gate_de_ambiente_vincula_e_libera_o_permit(
+    race: _Race,
+    gate: DynamoDBControlPlane,
+) -> None:
+    race.prepare_last_wave()
+    boundary = _PublishingBoundary(race)
+    admission = EnvironmentAdmission(
+        AdmissionDependencies(gate, race.executor, race.adapter), _ENVIRONMENT, _LEASE_SECONDS
+    )
+    coordinator = PipelineCoordinator(
+        _dependencies(race.adapter, race.executor, race.store, race.clock),
+        replace(_execution(), admission=admission),
+    )
+    race.inside_start(boundary.start_worker)
+
+    try:
+        result = coordinator.resume(_TENANT, _RUN_ID)
+        _assert_publication_blocked(boundary)
+    finally:
+        boundary.close()
+
+    reference = f"exec-{race.executor.started[-1].dispatch_id}"
+    assert result.execution_ref == reference
+    assert _stored_dispatch(race.adapter).execution_ref == reference
+    assert race.executor.canceled == []
+    race.executor.set_status(reference, ExecutionStatus.SUCCEEDED)
+    admission.reconcile(race.clock.now())
+    assert _permit(gate) is None
+    assert race.run().state is RunState.PUBLISHED
+
+
 def _seed_publishing_guard(current: _Race) -> None:
     current.adapter.put_run(current.run().model_copy(update={"state": RunState.PUBLISHING}))
 
@@ -296,7 +336,7 @@ def test_publishing_concluido_por_outro_dispatch_nao_suprime_conflito(race: _Rac
     assert rejected.value.code is ControlPlaneErrorCode.DISPATCH_ID_CONFLICT
     cause = rejected.value.__context__
     assert isinstance(cause, Conflict)
-    assert cause.code is ControlPlaneErrorCode.RUN_NOT_PROCESSING
+    assert cause.code is ControlPlaneErrorCode.DISPATCH_FENCE_REJECTED
     request = race.executor.started[-1]
     assert replacements != [request.dispatch_id]
     units = race.adapter.list_run_units(_TENANT, _RUN_ID)

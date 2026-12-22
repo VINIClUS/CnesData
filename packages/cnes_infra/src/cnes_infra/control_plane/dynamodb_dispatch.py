@@ -40,6 +40,16 @@ if TYPE_CHECKING:
     )
     from cnes_domain.types import TenantId
 
+_LATE_BIND_STATES = frozenset(
+    {
+        RunState.PUBLISHING,
+        RunState.PUBLISHED,
+        RunState.PUBLISHED_DEGRADED,
+        RunState.FAILED,
+        RunState.CANCELED,
+    }
+)
+
 
 class DynamoDBDispatch(DynamoDBHost):
     """Reserva, vincula e finaliza gerações de dispatch."""
@@ -57,18 +67,12 @@ class DynamoDBDispatch(DynamoDBHost):
     def _late_bind_units(
         self, run: Run, dispatch: RunDispatch, command: BindRunDispatch
     ) -> tuple[Item, ...] | None:
-        late_states = {
-            RunState.PUBLISHED,
-            RunState.PUBLISHED_DEGRADED,
-            RunState.FAILED,
-            RunState.CANCELED,
-        }
         completed_states = {
             RunUnitState.SUCCEEDED,
             RunUnitState.SUCCEEDED_DEGRADED,
             RunUnitState.FAILED_FINAL,
         }
-        if run.state not in late_states or dispatch.start_claim != command.claim:
+        if run.state not in _LATE_BIND_STATES or dispatch.start_claim != command.claim:
             return None
         items: list[Item] = []
         for unit_id in dispatch.unit_ids:
@@ -166,12 +170,7 @@ class DynamoDBDispatch(DynamoDBHost):
         if run_item is None:
             raise Conflict(ErrorCode.RUN_NOT_PROCESSING)
         run = decode_model(run_item, Run)
-        if run.state is not RunState.PROCESSING and run.state not in {
-            RunState.PUBLISHED,
-            RunState.PUBLISHED_DEGRADED,
-            RunState.FAILED,
-            RunState.CANCELED,
-        }:
+        if run.state is not RunState.PROCESSING and run.state not in _LATE_BIND_STATES:
             raise Conflict(ErrorCode.RUN_NOT_PROCESSING)
         item, dispatch = self._required_dispatch(command.tenant_id, command.run_id)
         validate_dispatch_lease(dispatch, command.dispatch_id, command.now)

@@ -36,7 +36,7 @@
     "apps/data_processor/tests/test_mode_canary.py::file-length::file": 27,
     "apps/data_processor/tests/test_recovery_mode.py::file-length::file": 48,
     "packages/cnes_domain/src/cnes_domain/control_plane/entities.py::file-length::file": 21,
-    "packages/cnes_domain/src/cnes_domain/orchestration/dispatch_admission.py::file-length::file": 28,
+    "packages/cnes_domain/src/cnes_domain/orchestration/dispatch_admission.py::file-length::file": 27,
     "packages/cnes_domain/src/cnes_domain/orchestration/mode_canary.py::file-length::file": 25,
     "packages/cnes_domain/src/cnes_domain/processing/row_mapper.py::function-body::mapear_vinculos": 3,
     "packages/cnes_domain/src/cnes_domain/processing/transformer.py::function-body::transformar": 14,

@@ -54,9 +54,6 @@ _STATUS_OUTCOME = {
     ExecutionStatus.FAILED: DispatchOutcome.FAILED,
     ExecutionStatus.CANCELED: DispatchOutcome.CANCELED,
 }
-_PARENT_MOVED_ON = frozenset(
-    {ControlPlaneErrorCode.PARENT_NOT_PROCESSING, ControlPlaneErrorCode.RUN_NOT_PROCESSING}
-)
 logger = logging.getLogger(__name__)
 
 
@@ -194,7 +191,7 @@ def _bind_dispatch(
     try:
         return bind_started_dispatch(control_plane, command)
     except Conflict as error:
-        if error.code not in _PARENT_MOVED_ON:
+        if error.code != ControlPlaneErrorCode.PARENT_NOT_PROCESSING:
             raise
         if not _completed_before_bind(control_plane, command, unit_ids):
             raise
