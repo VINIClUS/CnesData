@@ -61,7 +61,7 @@
   "$defs": {
     "semver": {
       "type": "string",
-      "pattern": "^v\\d+\\.\\d+\\.\\d+(-(rc|beta|alpha)\\.\\d+)?$"
+      "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+(-(rc|beta|alpha)\\.[0-9]+)?$"
     },
     "artifact": {
       "type": "object",

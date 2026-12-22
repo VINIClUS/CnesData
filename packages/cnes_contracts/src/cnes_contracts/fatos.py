@@ -17,7 +17,7 @@ class VinculoCNES(BaseModel):
     sk_cbo: int = Field(gt=0)
     sk_competencia: int = Field(gt=0)
     carga_horaria_sem: int | None = Field(default=None, ge=0, le=168)
-    ind_vinc: str | None = Field(default=None, pattern=r"^\w{1,6}$")
+    ind_vinc: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_]{1,6}$")
     sk_equipe: int | None = Field(default=None, gt=0)
     job_id: UUID
     fonte_sistema: Literal["CNES_LOCAL", "CNES_NACIONAL"]
