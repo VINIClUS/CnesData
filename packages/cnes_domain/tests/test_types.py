@@ -25,7 +25,7 @@ def test_parse_tenant_id_rejeita_vazio(raw: str) -> None:
 
 @pytest.mark.parametrize("raw", [".", "..", "a/b", "a#b", "a\\b"])
 def test_parse_tenant_id_rejeita_componente_de_chave_invalido(raw: str) -> None:
-    with pytest.raises(ValueError, match="invalid_key_component"):
+    with pytest.raises(ValueError, match=r"^invalid_key_component$"):
         parse_tenant_id(raw)
 
 
@@ -39,7 +39,7 @@ def test_parse_tenant_id_rejeita_nao_string() -> None:
 def test_parse_tenant_id_rejeita_qualquer_separador_de_chave(
     prefix: str, separator: str, suffix: str
 ) -> None:
-    with pytest.raises(ValueError, match="invalid_key_component"):
+    with pytest.raises(ValueError, match=r"^invalid_key_component$"):
         parse_tenant_id(prefix + separator + suffix)
 
 
@@ -52,7 +52,7 @@ def test_parse_tenant_id_preserva_valor_valido(raw: str) -> None:
     "raw", ["\u0663\u0665\u0664\u0661\u0663\u0660", "35413\u00b2", "354130\n", "354\x00130"]
 )
 def test_rejeita_tenant_nao_ascii_ou_com_caractere_de_controle(raw: str) -> None:
-    with pytest.raises(ValueError, match="invalid_key_component"):
+    with pytest.raises(ValueError, match=r"^invalid_key_component$"):
         parse_tenant_id(raw)
 
 

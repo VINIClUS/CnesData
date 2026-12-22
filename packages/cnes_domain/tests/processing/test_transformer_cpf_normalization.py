@@ -1,5 +1,7 @@
 """Regressão: transformer remove pontuação antes de validar/pad CPF."""
 
+import logging
+
 import polars as pl
 import pytest
 from hypothesis import given, settings
@@ -110,3 +112,25 @@ class TestCpfPropertyInvariant:
 )
 def test_rejeita_cpf_com_digito_nao_ascii(cpf: str) -> None:
     assert transformar(_df_minimo(cpf)).height == 0
+
+
+def test_loga_quantos_registros_foram_descartados_e_sinalizados(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    zerado = _df_minimo("12345678909").with_columns(
+        pl.lit(0, dtype=pl.Int64).alias(coluna) for coluna in ("CH_TOTAL", "CH_AMBULATORIAL")
+    )
+    entrada = pl.concat([zerado, _df_minimo("11716723817"), _df_minimo(""), _df_minimo("1" * 15)])
+
+    with caplog.at_level(logging.INFO):
+        transformar(entrada)
+
+    contagens = [(registro.levelname, registro.args) for registro in caplog.records]
+    assert contagens == [("WARNING", (2,)), ("INFO", (2,)), ("WARNING", (1,)), ("INFO", (4, 2))]
+
+
+def test_sem_descarte_nem_alerta_so_loga_o_resumo(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO):
+        transformar(_df_minimo("12345678909"))
+
+    assert [registro.args for registro in caplog.records] == [(1, 1)]
