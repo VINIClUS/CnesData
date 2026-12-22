@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -120,4 +121,47 @@ func TestTransportAbertoFechaOCorpoSemEnviar(t *testing.T) {
 	require.ErrorIs(t, err, breaker.ErrOpen)
 	require.True(t, closed)
 	require.Equal(t, 2, calls)
+}
+
+func TestUploadTransportSoContaErroDeRede(t *testing.T) {
+	shared := breaker.New(2, time.Minute, "teste")
+	next := apiOutcome{status: 503}
+	upload := breaker.UploadTransport(shared, roundTripFunc(
+		func(*http.Request) (*http.Response, error) {
+			if next.err != nil {
+				return nil, next.err
+			}
+			return &http.Response{StatusCode: next.status, Body: http.NoBody}, nil
+		}))
+	for range 5 {
+		_, err := sendThrough(t, context.Background(), upload, nil)
+		require.NoError(t, err)
+	}
+	next = apiOutcome{err: errors.New("connection reset")}
+	for range 2 {
+		_, err := sendThrough(t, context.Background(), upload, nil)
+		require.Equal(t, next.err, err)
+	}
+
+	_, err := sendThrough(t, context.Background(), upload, nil)
+
+	require.ErrorIs(t, err, breaker.ErrOpen)
+}
+
+func TestTransportSemBaseUsaOPadraoESucessoZeraAContagem(t *testing.T) {
+	status := http.StatusServiceUnavailable
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(status)
+	}))
+	defer server.Close()
+	client := &http.Client{Transport: breaker.Transport(breaker.New(2, time.Minute, "teste"), nil)}
+	for _, code := range []int{503, 200, 503, 200} {
+		status = code
+
+		response, err := client.Get(server.URL)
+
+		require.NoError(t, err)
+		require.Equal(t, code, response.StatusCode)
+		require.NoError(t, response.Body.Close())
+	}
 }

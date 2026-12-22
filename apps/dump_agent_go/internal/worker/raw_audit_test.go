@@ -111,3 +111,51 @@ func TestFalhaDeEscritaDaTrilhaNaoBloqueiaAEntrega(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, items)
 }
+
+type stageFails struct{ *queue.Outbox }
+
+func (stageFails) UpdateRawStage([]byte, func(uint8) uint8) error {
+	return errors.New("disk=full")
+}
+
+func TestFalhaDoMarcadorDeEstagioNaoBloqueiaAEntrega(t *testing.T) {
+	f := newRawDrainFixture(t)
+	accepted := RawManifestResponse{StatusCode: 201, ManifestSHA256: strings.Repeat("b", 64)}
+	drainer := f.audited(t.TempDir(), accepted)
+
+	require.NoError(t, drainer.Drain(context.Background(), stageFails{f.out}))
+
+	items, err := f.out.Peek(10)
+	require.NoError(t, err)
+	require.Empty(t, items)
+}
+
+func TestTrilhaNaoRegistraEnvelopeAusenteOuCorrompido(t *testing.T) {
+	f, dir := newRawDrainFixture(t), t.TempDir()
+	corrupt := f.env
+	corrupt.JobID, corrupt.ManifestJSON = "corrupt", []byte("{")
+	require.NoError(t, f.out.Append(corrupt))
+	exe := &JobExecutor{RawOutbox: f.out,
+		AuditLogger: audit.New(dir, "machine", "tenant", auditTestKey)}
+
+	for _, job := range []string{"missing", "corrupt"} {
+		ref := f.ref
+		ref.JobID = job
+		exe.auditRaw(ref, audit.LifecycleExtracted)
+	}
+
+	require.Empty(t, auditedStages(t, dir))
+}
+
+func TestDrainSemClienteConservaEnvelopeSemDesfechoNaTrilha(t *testing.T) {
+	f, dir := newRawDrainFixture(t), t.TempDir()
+	drainer := f.drainer(nil)
+	drainer.AuditLogger = audit.New(dir, "machine", "tenant", auditTestKey)
+
+	require.EqualError(t, drainer.Drain(context.Background(), f.out), "raw_drainer=unconfigured")
+
+	items, err := f.out.Peek(10)
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	require.Equal(t, []string{"extracted", "uploaded"}, auditedStages(t, dir))
+}
