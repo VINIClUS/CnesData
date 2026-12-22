@@ -30,9 +30,3 @@ baseline em `quality/baselines/`.
 4. Prove os três casos: regressão semeada falha, baseline passa, baseline encolhível falha.
 
 Para trocar o exemplo por um check próprio, ajuste também o `00-selftest.sh`, que o usa.
-
-## Rodada 2
-
-- `infra-ansible` e `infra-ansible-inventory`: já têm pytest e linters no CI, sem dívida para
-  ratchet. Nada a instalar agora.
-- `personal-infra-live`: Actions desligado por decisão do dono; só valeria a execução local.
