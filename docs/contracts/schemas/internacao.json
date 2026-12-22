@@ -35,7 +35,7 @@
       "type": "string"
     },
     "num_aih": {
-      "pattern": "^\\d{13}$",
+      "pattern": "^[0-9]{13}$",
       "title": "Num Aih",
       "type": "string"
     },

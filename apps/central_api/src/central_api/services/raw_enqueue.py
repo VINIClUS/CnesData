@@ -36,7 +36,7 @@ class RawEnqueueRequest(BaseModel):
 
     tenant_id: TenantId = Field(min_length=1)
     agent_id: str = Field(min_length=1)
-    competencia: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    competencia: str = Field(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")
     sources: tuple[RawSource, ...] | None = None
     cnes_snapshot_mode: Literal["FULL", "DELTA"] = "FULL"
 
