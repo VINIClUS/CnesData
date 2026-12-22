@@ -6,6 +6,8 @@ from datetime import timedelta
 from hashlib import sha256
 from typing import TYPE_CHECKING, Any
 
+from botocore.exceptions import ClientError
+
 from cnes_domain.control_plane.entities import Run, RunDispatch, RunUnit
 from cnes_domain.control_plane.enums import DispatchState, RunState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict, NotFound
@@ -15,6 +17,7 @@ from cnes_infra.control_plane._claim_actions import (
     validate_dispatch_lease,
 )
 from cnes_infra.control_plane.dynamodb_codec import (
+    Action,
     Item,
     check_action,
     decode_model,
@@ -29,6 +32,7 @@ from cnes_infra.control_plane.dynamodb_keys import (
     run_entity_key,
     unit_key,
 )
+from cnes_infra.control_plane.dynamodb_transaction import transaction_conflict
 
 if TYPE_CHECKING:
     from cnes_domain.control_plane.commands import (
@@ -199,8 +203,16 @@ class DynamoDBDispatch(DynamoDBHost):
         checked = (run_item, *(() if late_units is None else late_units))
         actions = [check_action(self._table_name, checked_item) for checked_item in checked]
         actions.append(put_action(self._table_name, self._dispatch_item(updated), payload(item)))
-        self._transact(tuple(actions))
+        self._transact_bind(tuple(actions))
         return updated
+
+    def _transact_bind(self, actions: tuple[Action, ...]) -> None:
+        try:
+            self._transact(actions)
+        except ClientError as error:
+            if transaction_conflict(error):
+                raise Conflict(ErrorCode.TRANSACTION_CONFLICT) from error
+            raise
 
     def claim_run_dispatch_start(self, command: ClaimRunDispatchStart) -> RunDispatch | None:
         from cnes_infra.control_plane.dynamodb_dispatch_start import claim_start

@@ -21,6 +21,7 @@ from cnes_infra.control_plane.dynamodb_codec import (
     put_action,
 )
 from cnes_infra.control_plane.dynamodb_keys import entity_key, idempotency_key
+from cnes_infra.control_plane.dynamodb_transaction import transaction_conflict
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -33,11 +34,6 @@ if TYPE_CHECKING:
 EDGE_AGENT_SCOPE = "edge_agent.register"
 RESERVATION_EXPIRED = "capacity_reservation_expired"
 _IDEMPOTENCY_TTL = timedelta(days=1)
-
-
-def _transaction_conflict(error: ClientError) -> bool:
-    reasons = error.response.get("CancellationReasons") or ()
-    return any(reason.get("Code") == "TransactionConflict" for reason in reasons)
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,7 +132,7 @@ class DynamoEdgeRegistrationMixin:
         except Conflict:
             return False
         except ClientError as error:
-            if not _transaction_conflict(error):
+            if not transaction_conflict(error):
                 raise
             return False
         return True

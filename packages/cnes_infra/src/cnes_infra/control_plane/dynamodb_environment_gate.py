@@ -27,6 +27,7 @@ from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_infra.control_plane.dynamodb_host import DynamoDBHost
 from cnes_infra.control_plane.dynamodb_keys import item_key, timestamp
 from cnes_infra.control_plane.dynamodb_promotion_snapshot import close_transaction, decode_fence
+from cnes_infra.control_plane.dynamodb_transaction import transaction_conflict
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -326,11 +327,6 @@ def _acquisition(
     return PermitAcquisition(status, permit)
 
 
-def _transaction_conflict(error: ClientError) -> bool:
-    reasons = error.response.get("CancellationReasons") or ()
-    return any(reason.get("Code") == "TransactionConflict" for reason in reasons)
-
-
 class DynamoDBEnvironmentGate(DynamoDBHost):
     """Fence e semáforo do ambiente em itens próprios: sem Scan, sem TTL, nunca apagados."""
 
@@ -408,7 +404,7 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
                     )
                 )
             except (Conflict, ClientError) as error:
-                if isinstance(error, ClientError) and not _transaction_conflict(error):
+                if isinstance(error, ClientError) and not transaction_conflict(error):
                     raise
                 continue
             return True
@@ -455,7 +451,7 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
         except Conflict:
             return False
         except ClientError as error:
-            if not _transaction_conflict(error):
+            if not transaction_conflict(error):
                 raise
             return False
         return True
