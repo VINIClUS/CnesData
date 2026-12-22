@@ -67,8 +67,9 @@ recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam 
   `match` e o PLR0913 não conta parâmetro com prefixo `_`.
 - **Scores:** linhas `<chave> <0..100>` (ex.: score de mutação por módulo), com `--tolerance`.
 - **Regressão** (contagem sobe ou score cai) falha.
-- **Stale** (baseline poderia encolher ou subir e não foi atualizada) também falha. A mensagem
+- **Stale** (baseline de violações poderia encolher, ou chave de score nova ou removida) também falha. A mensagem
   traz o comando exato de update.
+- **Score que sobe** só avisa (`ratchet_score_up`); o update grava o valor novo.
 - Modos, sempre pelo script do check:
   - `RATCHET_MODE=init bash scripts/quality/checks.d/<check>.sh` cria a baseline.
   - `RATCHET_MODE=update bash ...` grava o estado atual; recusa crescimento.

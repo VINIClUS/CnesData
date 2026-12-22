@@ -106,7 +106,7 @@ def _mutmut_results(tmp_path: Path, killed: int, survived: int) -> None:
     _write(tmp_path / "results.txt", "".join(rows))
 
 
-def test_mutmut_passa_na_baseline_e_falha_com_regressao_ou_baseline_encolhivel(
+def test_mutmut_passa_na_baseline_e_falha_so_com_regressao(
     tmp_path: Path,
 ) -> None:
     repo, env = _repo(tmp_path)
@@ -124,8 +124,8 @@ def test_mutmut_passa_na_baseline_e_falha_com_regressao_ou_baseline_encolhivel(
 
     _mutmut_results(tmp_path, killed=3, survived=1)
     rc, output = _run(repo, env, "30-mutmut")
-    assert rc == 1, output
-    assert f"ratchet_stale tool=mutmut key={_MUTMUT_KEY} baseline=50 current=75" in output
+    assert rc == 0, output
+    assert f"ratchet_score_up key={_MUTMUT_KEY} baseline=50 current=75" in output
     assert f"key={_OTHER_SHARD_KEY} " not in output
 
 
@@ -141,20 +141,15 @@ def test_mutmut_tolera_variacao_de_ate_um_ponto(tmp_path: Path, baseline: float)
     assert "ratchet_ok tool=mutmut entries=2" in output
 
 
-@pytest.mark.parametrize(("baseline", "status"), [(51.01, "regression"), (48.99, "stale")])
-def test_mutmut_acusa_variacao_acima_de_um_ponto(
-    tmp_path: Path, baseline: float, status: str
-) -> None:
+def test_mutmut_acusa_queda_acima_de_um_ponto(tmp_path: Path) -> None:
     repo, env = _repo(tmp_path)
-    _baseline(repo, "mutmut", {_MUTMUT_KEY: baseline, _OTHER_SHARD_KEY: 80})
+    _baseline(repo, "mutmut", {_MUTMUT_KEY: 51.01, _OTHER_SHARD_KEY: 80})
     _mutmut_results(tmp_path, killed=2, survived=2)
 
     rc, output = _run(repo, env, "30-mutmut")
 
     assert rc == 1, output
-    assert (
-        f"ratchet_{status} tool=mutmut key={_MUTMUT_KEY} baseline={baseline:g} current=50" in output
-    )
+    assert f"ratchet_regression tool=mutmut key={_MUTMUT_KEY} baseline=51.01 current=50" in output
 
 
 def test_mutmut_nao_gera_score_se_o_mutante_semeado_sobrevive(tmp_path: Path) -> None:
