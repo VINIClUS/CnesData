@@ -28,7 +28,7 @@ recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam 
 | Estática | `ruff check`, `pyright` (strict em `src`) | required `lint-test-coverage` | ativo |
 | Estática | `ruff format` | `ruff format --check` em `ci_python_gate.sh`, required `lint-test-coverage` | ativo |
 | Estática | fronteiras Python: import-linter (`.importlinter`) | `checks.d`, required `lint-test-coverage` | ativo |
-| Estática | fronteiras Go: depguard + gofmt, inclusive `_windows.go` | "Gate Go" do Jenkins, só no release | ativo; hoje a fronteira Go só é checada no release, não em PR |
+| Estática | fronteiras Go: depguard + gofmt, inclusive `_windows.go`; também lint, vet, drift e `go test` | `ci_go_gate.sh`, required `lint-test-coverage`, quando mudam o agente, os goldens Go/Python, os docs que os testes Go leem, o `openapi.json`, o `ci.yml` ou o script; "Gate Go" do Jenkins no release | ativo |
 | Estática | fronteiras web: eslint `import-x/no-restricted-paths` | job `ci` do `web-dashboard CI` | ativo, informativo (não é required) |
 | Estática | limites do CLAUDE.md (parâmetros, aninhamento), C901 e T20 | `ruff check`, required `lint-test-coverage` | ativo |
 | Estática | tamanho de arquivo e de função, regras ast-grep do repo | ratchets `limits` e `ast-grep` (`checks.d/30`, `32`), required `lint-test-coverage` | ativo |

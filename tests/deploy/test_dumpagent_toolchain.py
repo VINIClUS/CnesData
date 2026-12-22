@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 SCRIPT = ROOT / "deploy/ci/dumpagent.sh"
 WORKFLOW = ROOT / ".github/workflows/dump-agent-go.yml"
+CI = ROOT / ".github/workflows/ci.yml"
 GO_MOD = ROOT / "apps/dump_agent_go/go.mod"
 GOLANGCI = ROOT / "apps/dump_agent_go/.golangci.yml"
 
@@ -105,6 +106,21 @@ def test_go_do_release_atende_go_e_toolchain_do_go_mod() -> None:
 def test_golangci_lint_do_release_e_o_do_ci_de_pr() -> None:
     runs = "\n".join(str(step.get("run", "")) for step in _lint_test_steps())
     installed = re.findall(r"golangci-lint/v2/cmd/golangci-lint@v(\S+)", runs)
+    assert installed == [_pin("GOLANGCI_LINT_VERSION")]
+
+
+def test_job_required_usa_o_mesmo_go_e_golangci_lint_do_release() -> None:
+    workflow = cast("dict[str, Any]", yaml.safe_load(CI.read_text(encoding="utf-8")))
+    steps = workflow["jobs"]["lint-test-coverage"]["steps"]
+    series = [
+        step["with"]["go-version"]
+        for step in steps
+        if str(step.get("uses", "")).startswith("actions/setup-go@")
+    ]
+    runs = "\n".join(str(step.get("run", "")) for step in steps)
+    installed = re.findall(r"golangci-lint/v2/cmd/golangci-lint@v(\S+)", runs)
+    assert len(series) == 1
+    assert _pin("GO_VERSION").startswith(f"{series[0]}.")
     assert installed == [_pin("GOLANGCI_LINT_VERSION")]
 
 
@@ -200,6 +216,18 @@ def test_gate_lint_inclui_depguard_do_windows_e_gofmt_na_arvore_com_as_regras(
         "GOOS=windows run --timeout=10m --enable-only depguard",
         "GOOS=unset fmt --diff",
     ]
+
+
+def test_gate_lint_nao_depende_do_nome_das_regras_de_depguard(tmp_path: Path) -> None:
+    env = _toolchain_env(tmp_path)
+    renamed = GOLANGCI.read_text().replace("dominio-sem-http", "regra-renomeada")
+    (tmp_path / "out/src/apps/dump_agent_go/.golangci.yml").write_text(renamed)
+    result = run_script("dumpagent.sh", env, "gate")
+    assert result.returncode == 0, result.stderr
+    assert "gate_go_lint_skipped" not in result.stdout
+    assert "GOOS=windows run --timeout=10m --enable-only depguard" in tool_calls(
+        tmp_path, "golangci-lint"
+    )
 
 
 @pytest.mark.parametrize(
