@@ -26,7 +26,7 @@ Parquet e confirma o manifesto pelo outbox; panic recovery sandboxed.
   fingerprint/compute/store/writer)
 - `internal/auth/` — mTLS cert lifecycle: CA pin, rotation (`rotate.go`)
 - `internal/queue/` — bbolt outbox de manifests raw
-- `internal/breaker/` — circuit breaker CLOSED/OPEN/HALF_OPEN
+- `internal/breaker/` — circuit breaker CLOSED/OPEN/HALF_OPEN (não ligado no caminho raw)
 - `internal/writer/` — Parquet+gzip streaming via io.Pipe
 - `internal/upload/` — HTTP PUT streaming
 - `internal/rawclient/` — claim, heartbeat e manifests `/api/v1/edge/*`

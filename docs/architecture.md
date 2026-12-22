@@ -68,14 +68,16 @@ Current `dump_agent_go` production path includes:
 - mTLS registration via `dumpagent register` and cert rotation via
   `/provision/cert/rotate`.
 - Persistent bbolt outbox for `CompleteJob`/`FailJob` envelopes.
-- Circuit breaker and jittered backoff around `central_api` drain.
+- Jittered backoff on certificate rotation and jitter between jobs. The circuit
+  breaker (`internal/breaker/`) exists but is not wired into the raw path.
 - `dumpagent diagnose` for cert, auth dir, outbox, log dir and optional live
   probes.
 - Source discovery into `%PROGRAMDATA%\dumpagent\config.yaml` with DPAPI-wrapped
   per-source Firebird secrets.
 - Delta store at `%PROGRAMDATA%\dumpagent\state\delta.db`; SIA remains
   full-extract.
-- HMAC-signed audit JSONL and SHA-256 integrity metadata per upload.
+- SHA-256 integrity metadata per upload. The raw path does not emit the HMAC audit
+  JSONL; `dumpagent audit verify` still reads existing files.
 
 ## Contratos entre apps
 
