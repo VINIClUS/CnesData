@@ -2,6 +2,7 @@
 
 import time
 from collections.abc import Callable
+from functools import partial
 
 import httpx
 import pytest
@@ -210,18 +211,20 @@ def verifier():
 
 
 @pytest.mark.parametrize(
-    ("token", "expected"),
+    ("make_token", "expected"),
     [
-        (signed(), "ok"),
-        (signed(aud="outro"), "audience"),
-        (signed(iss="https://evil"), "issuer"),
-        (signed(exp=1), "expired"),
-        ("lixo", "malformed_header"),
-        (None, "no_token"),
+        (partial(signed), "ok"),
+        (partial(signed, aud="outro"), "audience"),
+        (partial(signed, iss="https://evil"), "issuer"),
+        (partial(signed, exp=1), "expired"),
+        (lambda: "lixo", "malformed_header"),
+        (lambda: None, "no_token"),
     ],
 )
-def test_veredito_do_verifier_vira_codigo_curto(token: str | None, expected: str) -> None:
-    assert verdict(verifier(), token) == expected
+def test_veredito_do_verifier_vira_codigo_curto(
+    make_token: Callable[[], str | None], expected: str
+) -> None:
+    assert verdict(verifier(), make_token()) == expected
 
 
 def test_token_sem_aud_e_audience() -> None:
