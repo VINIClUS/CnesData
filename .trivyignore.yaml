@@ -1,8 +1,9 @@
 misconfigurations:
   - id: DS-0002
     statement: >-
-      apps/web_dashboard/Dockerfile nginx runs as root; non-root nginx needs port
-      >1024 rearchitecture, tracked as follow-up, review 2026-12-17
+      apps/web_dashboard/Dockerfile nginx runs as root; CI-only image, production
+      serves the dist from CloudFront (deploy/ci/build.sh uses target=dist);
+      reviewed 2026-12-22, next review 2027-06-22
   - id: DS-0031
     paths:
       - apps/central_api/Dockerfile
