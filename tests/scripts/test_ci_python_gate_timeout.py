@@ -22,8 +22,7 @@ _APPS_MARKERS = (
 )
 _ROOT_MARKERS = (
     "not integration and not e2e and not stress and not soak and not spike "
-    "and not windows_only and not s3_integration and not dynamodb_local and not floci "
-    "and not race and not chaos and not negative"
+    "and not windows_only and not s3_integration and not dynamodb_local and not floci"
 )
 _ROOT_IGNORED = (
     "tests/perf",
@@ -35,14 +34,10 @@ _ROOT_IGNORED = (
     "tests/production",
     "tests/quality",
     "tests/integration/aws_capability",
-    "tests/integration/billing",
     "tests/acceptance/test_no_legacy_runtime.py",
     "tests/scripts/test_ci_aws_runtime.py",
-    "tests/scripts/test_ci_billing.py",
     "tests/scripts/test_ci_deploy_admission.py",
-    "tests/scripts/test_ci_floci.py",
     "tests/scripts/test_ci_migrated_gates.py",
-    "tests/scripts/test_ci_opentofu_runner.py",
     "tests/scripts/test_ci_python_gate_timeout.py",
 )
 _COMPLETE = (("packages", 0), ("apps", 0), ("root", 0))
