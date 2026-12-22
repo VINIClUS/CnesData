@@ -10,7 +10,11 @@ from tests.integration.aws_capability import _matrix_policies as policies
 
 TERRAFORM = (
     Path(__file__).resolve().parents[3]
-    / "infra" / "opentofu" / "modules" / "runtime-iam" / "task-roles.tf"
+    / "infra"
+    / "opentofu"
+    / "modules"
+    / "runtime-iam"
+    / "task-roles.tf"
 )
 TABLE = "arn:aws:dynamodb:us-east-2:111111111111:table/cnesdata-cap-a1b2c3d4"
 BUCKET = "arn:aws:s3:::cnesdata-cap-a1b2c3d4"
@@ -82,7 +86,10 @@ def test_audit_s3_tem_lock_config_no_bucket_e_quatro_acoes_so_em_audit() -> None
     assert objects == {
         "Effect": "Allow",
         "Action": [
-            "s3:PutObject", "s3:PutObjectRetention", "s3:GetObject", "s3:GetObjectRetention",
+            "s3:PutObject",
+            "s3:PutObjectRetention",
+            "s3:GetObject",
+            "s3:GetObjectRetention",
         ],
         "Resource": f"{BUCKET}/audit/*",
     }

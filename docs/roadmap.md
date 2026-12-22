@@ -19,8 +19,8 @@
 | CI com gates triplos (Python packages 100% branch, apps 90% line; Go agent 65% filtered) | Pronto | `.github/workflows/ci.yml` + `.github/workflows/dump-agent-go.yml` |
 | Web dashboard | Ativo | `apps/web_dashboard/` (Bun+React+OIDC), `/activate` (device flow), páginas de serving pointer-only, acesso por memberships (`docs/runbooks/dashboard-membership-grant.md`) |
 | Edge agent zero-trust | Ativo | `dumpagent register`, mTLS default, `/provision/cert/rotate`, DPAPI secrets |
-| Edge agent resiliência | Ativo | bbolt outbox, circuit breaker, jittered backoff, `dumpagent diagnose` |
-| Delta + integridade | Ativo | `_op` delta Parquet, `delta.db`, SHA-256 no manifest raw, HMAC audit JSONL |
+| Edge agent resiliência | Ativo | bbolt outbox, jittered backoff, `dumpagent diagnose`; circuit breaker nas chamadas raw ao `central_api` |
+| Delta + integridade | Ativo | `_op` delta Parquet, `delta.db`, SHA-256 no manifest raw; HMAC audit JSONL do ciclo raw |
 | Distribuição do edge agent (GitHub Releases + R2) | Ativo | `Jenkinsfile.dumpagent`, `deploy/ci/dumpagent.sh`, `docs/contracts/dumpagent-update-manifest.schema.json`, `docs/runbooks/dumpagent-release.md` |
 
 ## Next (backlog ativo, atualizado em 2026-12-06)

@@ -1,4 +1,5 @@
 """AuthMiddleware: principal OIDC e gate de tenant das rotas do dashboard."""
+
 import logging
 from typing import TYPE_CHECKING
 
@@ -19,14 +20,19 @@ logger = logging.getLogger(__name__)
 _HEALTH_PATH = "/api/v1/system/health"
 _READY_PATH = "/health/ready"
 _TENANT_SCOPED_PREFIX = "/api/v1/dashboard/"
-_DISCOVERY_PATHS = frozenset({
-    "/api/v1/dashboard/auth/me", "/api/v1/dashboard/memberships",
-})
+_DISCOVERY_PATHS = frozenset(
+    {
+        "/api/v1/dashboard/auth/me",
+        "/api/v1/dashboard/memberships",
+    }
+)
+
 
 class AuthMiddleware(BaseHTTPMiddleware):
-
     async def dispatch(
-        self, request: Request, call_next: RequestResponseEndpoint,
+        self,
+        request: Request,
+        call_next: RequestResponseEndpoint,
     ) -> Response:
         path = request.url.path
         if path.startswith(("/oauth/", "/provision/", "/api/v1/public/")) or path == _READY_PATH:
@@ -40,7 +46,10 @@ class AuthMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
     async def _dispatch_oidc(
-        self, request: Request, call_next: RequestResponseEndpoint, verifier: "OidcVerifier",
+        self,
+        request: Request,
+        call_next: RequestResponseEndpoint,
+        verifier: "OidcVerifier",
     ) -> Response:
         path = request.url.path
         if path == _HEALTH_PATH:
@@ -63,7 +72,10 @@ class AuthMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
     async def _authorize_tenant(
-        self, request: Request, call_next: RequestResponseEndpoint, principal: "OidcPrincipal",
+        self,
+        request: Request,
+        call_next: RequestResponseEndpoint,
+        principal: "OidcPrincipal",
     ) -> Response:
         requested = request.headers.get("X-Tenant-Id", "").strip()
         if not requested:
@@ -81,7 +93,3 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
 def _deny(status_code: int, detail: str) -> JSONResponse:
     return JSONResponse(status_code=status_code, content={"detail": detail})
-
-
-def increment_query_count() -> None:
-    """No-op: hook de cnes_infra.storage.query_counter até a remoção do storage legado."""

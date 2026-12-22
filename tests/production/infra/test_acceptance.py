@@ -43,11 +43,21 @@ TFTEST = REPO_ROOT / "infra" / "opentofu" / "tests" / "production.tftest.hcl"
 TEST_DIRECTORY = "../../tests"
 SKIPPERS = frozenset({"skip", "skipif", "xfail", "importorskip"})
 ISSUE_FIXTURES = (
-    "protegido_cognito_removido.json", "protegido_substituicao.json", "nat_gateway.json",
-    "alb.json", "load_balancer.json", "bucket_publico.json", "ingress.json",
-    "cloudfront_pago.json", "custo_produto_acima_de_8.json", "custo_agregado_acima_de_15.json",
-    "regiao_fora_de_us_east_2.json", "regiao_em_modulo.json", "imagem_mutavel.json",
-    "ignore_changes_em_roteamento.tf", "segredo_por_nome.json",
+    "protegido_cognito_removido.json",
+    "protegido_substituicao.json",
+    "nat_gateway.json",
+    "alb.json",
+    "load_balancer.json",
+    "bucket_publico.json",
+    "ingress.json",
+    "cloudfront_pago.json",
+    "custo_produto_acima_de_8.json",
+    "custo_agregado_acima_de_15.json",
+    "regiao_fora_de_us_east_2.json",
+    "regiao_em_modulo.json",
+    "imagem_mutavel.json",
+    "ignore_changes_em_roteamento.tf",
+    "segredo_por_nome.json",
 )
 PROTECTED_EXTRA = ("aws_cognito_user_pool_client", "aws_cognito_user_pool_domain")
 GUARD = re.compile(r'^\s*(prevent_destroy|deletion_protection\w*)\s*=\s*(true|"ACTIVE")')
@@ -60,11 +70,24 @@ PRIVATE_KEY = re.compile("-----BEGIN " + "[A-Z ]*PRIVATE KEY-----")
 ACCESS_KEY = re.compile(r"\b(?:AK" + "IA|AS" + r"IA)[0-9A-Z]{16}\b")
 ACCOUNT_ID = re.compile(r"arn:aws[a-z-]*:[a-z0-9-]+:[a-z0-9-]*:(\d{12}):|(\d{12})\.dkr\.ecr")
 EXAMPLE_ACCOUNTS = frozenset({"123456789012", "111122223333", "000000000000", "999999999999"})
-SURFACE = ("infra", "policies", "schemas", "tests/fixtures/plans", "tests/production",
-           "docs/runbooks", ".github/workflows")
-REQUIRED_RUNS = frozenset({
-    "saidas_cognito_da_raiz", "contrato_de_ativacao", "orcamento_de_task_horas",
-    "particao_do_freeze", "shared_outputs_com_conta_invalida"})
+SURFACE = (
+    "infra",
+    "policies",
+    "schemas",
+    "tests/fixtures/plans",
+    "tests/production",
+    "docs/runbooks",
+    ".github/workflows",
+)
+REQUIRED_RUNS = frozenset(
+    {
+        "saidas_cognito_da_raiz",
+        "contrato_de_ativacao",
+        "orcamento_de_task_horas",
+        "particao_do_freeze",
+        "shared_outputs_com_conta_invalida",
+    }
+)
 
 
 def _dotted(node: ast.AST) -> str:
@@ -82,8 +105,10 @@ def _skips(node: ast.AST) -> bool:
 
 def _empty_parametrize(decorators: list[ast.expr]) -> bool:
     return any(
-        isinstance(item, ast.Call) and _dotted(item).endswith(".parametrize")
-        and len(item.args) > 1 and isinstance(item.args[1], ast.List | ast.Tuple)
+        isinstance(item, ast.Call)
+        and _dotted(item).endswith(".parametrize")
+        and len(item.args) > 1
+        and isinstance(item.args[1], ast.List | ast.Tuple)
         and not item.args[1].elts
         for item in decorators
     )
@@ -101,8 +126,10 @@ def _module_defects(path: Path, names: tuple[str, ...]) -> list[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"))
     defined = [item for item in tree.body if isinstance(item, ast.FunctionDef)]
     defects = [
-        f"module_skipped file={path.name}" for item in tree.body
-        if isinstance(item, ast.Assign) and _dotted(item.targets[0]) == "pytestmark"
+        f"module_skipped file={path.name}"
+        for item in tree.body
+        if isinstance(item, ast.Assign)
+        and _dotted(item.targets[0]) == "pytestmark"
         and _skips(item.value)
     ]
     for name in names:
@@ -119,9 +146,20 @@ def _module_defects(path: Path, names: tuple[str, ...]) -> list[str]:
 
 def _git_files(*patterns: str) -> list[str]:
     done = subprocess.run(  # noqa: S603
-        [require_tool("git"), "ls-files", "--cached", "--others", "--exclude-standard", "-z",
-         "--", *patterns],
-        check=True, capture_output=True, cwd=REPO_ROOT, text=True,
+        [
+            require_tool("git"),
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "-z",
+            "--",
+            *patterns,
+        ],
+        check=True,
+        capture_output=True,
+        cwd=REPO_ROOT,
+        text=True,
     )
     return [item for item in done.stdout.split("\0") if item]
 
@@ -192,11 +230,18 @@ def test_gate_fixa_trust_do_scheduler_e_regras_sem_target(scheduled_plan: Node) 
 
 def _plan(*entries: tuple[str, str, list[str], Node]) -> Node:
     return {
-        "format_version": "1.2", "terraform_version": "1.13.2", "variables": {},
+        "format_version": "1.2",
+        "terraform_version": "1.13.2",
+        "variables": {},
         "resource_changes": [
-            {"address": f"{kind}.{name}", "mode": "managed", "type": kind, "name": name,
-             "provider_name": "registry.opentofu.org/hashicorp/aws",
-             "change": {"actions": actions, "before": None, "after": after, "after_unknown": {}}}
+            {
+                "address": f"{kind}.{name}",
+                "mode": "managed",
+                "type": kind,
+                "name": name,
+                "provider_name": "registry.opentofu.org/hashicorp/aws",
+                "change": {"actions": actions, "before": None, "after": after, "after_unknown": {}},
+            }
             for kind, name, actions, after in entries
         ],
     }
@@ -240,7 +285,8 @@ def test_todo_tipo_protegido_nos_modulos_falha_delete_e_replacement(
     code, failures = _run_plan(conftest, tmp_path, _plan(*entries))
     expected = sorted(
         f"protected_change type={kind} address={kind}.{label} actions={','.join(actions)}"
-        for kind in protected for label, actions in variants.items()
+        for kind in protected
+        for label, actions in variants.items()
     )
     assert (code, failures) == (1, expected)
 
@@ -257,22 +303,29 @@ def test_valores_com_padrao_de_segredo_falham_sem_literal_no_repositorio(
         ("aws_lambda_function", "limpo", ["create"], {"description": "AKIA curto"}),
     )
     code, failures = _run_plan(conftest, tmp_path, plan)
-    assert (code, failures) == (1, [
-        "secret_value reason=aws_access_key type=aws_lambda_function "
-        "address=aws_lambda_function.chave",
-        "secret_value reason=private_key type=aws_lambda_function address=aws_lambda_function.pem",
-    ])
+    assert (code, failures) == (
+        1,
+        [
+            "secret_value reason=aws_access_key type=aws_lambda_function "
+            "address=aws_lambda_function.chave",
+            "secret_value reason=private_key type=aws_lambda_function "
+            "address=aws_lambda_function.pem",
+        ],
+    )
 
 
-def test_fixtures_de_rejeicao_falham_a_politica(conftest: Conftest, scheduled_plan: Node,
-                                                tmp_path: Path) -> None:
+def test_fixtures_de_rejeicao_falham_a_politica(
+    conftest: Conftest, scheduled_plan: Node, tmp_path: Path
+) -> None:
     rejected = sorted((FIXTURES / "rejected").glob("*.json"))
     assert {path.name for path in rejected} == set(REJECTIONS)
     assert all((FIXTURES / "rejected" / name).is_file() for name in ISSUE_FIXTURES)
     code, report = conftest(*rejected)
     assert code == 1
-    grouped = {Path(entry["filename"]).name: sorted(
-        item["msg"] for item in entry.get("failures") or []) for entry in report}
+    grouped = {
+        Path(entry["filename"]).name: sorted(item["msg"] for item in entry.get("failures") or [])
+        for entry in report
+    }
     assert grouped == {name: sorted(REJECTIONS[name]) for name in REJECTIONS}
     accepted = sorted((FIXTURES / "accepted").glob("*.json"))
     assert len(accepted) >= 3
@@ -377,7 +430,7 @@ def test_tftest_usa_mocks_e_valores_iguais_as_constantes_do_harness() -> None:
     assert not re.search(
         r"^\s*(access_key|secret_key|profile|assume_role|token)\s*=", text, re.MULTILINE
     )
-    head = text[text.index("override_resource"):text.index('\nrun "')]
+    head = text[text.index("override_resource") : text.index('\nrun "')]
     blocks = _hcl_blocks(head)
     overrides = {
         body["target"]: body["values"] for name, body in blocks if name == "override_resource"
@@ -405,11 +458,19 @@ def fixture_tftest(
     def tofu(*arguments: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(  # noqa: S603
             [tofu_context.executable, f"-chdir={PROD_ROOT}", *arguments],
-            check=False, capture_output=True, env=environment, text=True,
+            check=False,
+            capture_output=True,
+            env=environment,
+            text=True,
         )
 
-    init = tofu("init", "-backend=false", "-input=false", "-lockfile=readonly",
-                f"-test-directory={TEST_DIRECTORY}")
+    init = tofu(
+        "init",
+        "-backend=false",
+        "-input=false",
+        "-lockfile=readonly",
+        f"-test-directory={TEST_DIRECTORY}",
+    )
     assert init.returncode == 0, f"tofu_init_failed stderr={init.stderr!r}"
     return tofu("test", "-no-color", "-json", f"-test-directory={TEST_DIRECTORY}")
 
@@ -429,7 +490,10 @@ def test_tofu_test_do_gate_passa_todas_as_runs_sem_skip(
     assert set(statuses.values()) == {"pass"}
     summary = next(event["test_summary"] for event in events if event["type"] == "test_summary")
     assert (summary["passed"], summary["failed"], summary["errored"], summary["skipped"]) == (
-        len(declared), 0, 0, 0,
+        len(declared),
+        0,
+        0,
+        0,
     )
 
 
@@ -437,6 +501,9 @@ def test_formato_do_opentofu_esta_limpo(tofu_context: TofuContext) -> None:
     command = [tofu_context.executable, f"-chdir={REPO_ROOT / 'infra/opentofu'}", "fmt"]
     done = subprocess.run(  # noqa: S603
         [*command, "-check", "-recursive"],
-        check=False, capture_output=True, env=tofu_context.environment, text=True,
+        check=False,
+        capture_output=True,
+        env=tofu_context.environment,
+        text=True,
     )
     assert done.returncode == 0, f"tofu_fmt_dirty files={done.stdout!r}"

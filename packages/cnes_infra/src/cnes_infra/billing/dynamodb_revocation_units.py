@@ -23,11 +23,9 @@ from cnes_domain.control_plane.enums import (
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.control_plane.transitions import transition_run_unit
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import get_item, transact
-from cnes_infra.billing.dynamodb_quota_items import (
-    decode_run_billing_state,
-    encode_run_billing_state,
-)
+from cnes_infra.billing.dynamodb_quota_actions import StoredCompanion, stored_companion
 from cnes_infra.billing.keys import Key, run_billing_key
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import (
@@ -50,10 +48,13 @@ _CONTENDED = "run_cancellation_contended"
 
 @dataclass(frozen=True, slots=True)
 class RunContext:
-    companion_item: Item
-    state: RunBillingState
+    companion: StoredCompanion
     run_item: Item
     run: Run
+
+    @property
+    def state(self) -> RunBillingState:
+        return self.companion.state
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,15 +74,13 @@ def required_item(client: Any, table: str, key: Key, code: str) -> Item:
     return item
 
 
-def load_context(client: Any, table: str, tenant_id: str, run_id: str) -> RunContext:
+def load_context(client: Any, table: str, tenant_id: TenantId, run_id: str) -> RunContext:
     """Lê fortemente o companion e o Run (itens brutos e decodificados)."""
     companion = required_item(
         client, table, run_billing_key(tenant_id, run_id), "run_billing_state_missing"
     )
     stored = required_item(client, table, run_entity_key(tenant_id, run_id), "run_missing")
-    return RunContext(
-        companion, decode_run_billing_state(companion), stored, decode_model(stored, Run)
-    )
+    return RunContext(stored_companion(companion), stored, decode_model(stored, Run))
 
 
 def _canceled_event(command: CancelRunUnitsCommand, state: RunBillingState) -> OutboxEvent:
@@ -151,8 +150,10 @@ class RunCancellation:
     ) -> CancelRunUnitsResult:
         self._settle(context.state, command)
         finalize = FinalizeRunCancellation(
-            tenant_id=command.tenant_id, run_id=command.run_id,
-            expected_state=RunState.CANCEL_REQUESTED, canceled_at=command.canceled_at,
+            tenant_id=command.tenant_id,
+            run_id=command.run_id,
+            expected_state=RunState.CANCEL_REQUESTED,
+            canceled_at=command.canceled_at,
         )
         try:
             self._plane.finalize_run_cancellation(finalize, _canceled_event(command, context.state))
@@ -164,12 +165,13 @@ class RunCancellation:
         self, command: CancelRunUnitsCommand, context: RunContext, pending: list[_StoredUnit]
     ) -> CancelRunUnitsResult:
         after = [
-            stored for stored in pending
+            stored
+            for stored in pending
             if command.cursor is None or stored.unit.unit_id > command.cursor
         ]
         batch = (after or pending)[: min(command.limit, MAX_BATCH_UNITS)]
         actions = (
-            check_action(self._table, context.companion_item),
+            context.companion.guard(self._table),
             check_action(self._table, context.run_item),
             *(_cancel_action(self._table, stored, context.run) for stored in batch),
         )
@@ -188,7 +190,9 @@ class RunCancellation:
         if reservation_id is not None:
             self._plane.release_reservation(
                 ReleaseReservationCommand(
-                    state.billing_account_id, reservation_id, command.canceled_at,
+                    state.billing_account_id,
+                    reservation_id,
+                    command.canceled_at,
                     REVOKED_REASON_CODE,
                 )
             )
@@ -202,8 +206,11 @@ class RunCancellation:
         if dispatch.state is DispatchState.TERMINAL:
             return dispatch
         finish = FinishRunDispatch(
-            tenant_id=command.tenant_id, run_id=command.run_id, dispatch_id=dispatch.dispatch_id,
-            outcome=DispatchOutcome.CANCELED, finished_at=command.canceled_at,
+            tenant_id=command.tenant_id,
+            run_id=command.run_id,
+            dispatch_id=dispatch.dispatch_id,
+            outcome=DispatchOutcome.CANCELED,
+            finished_at=command.canceled_at,
             claim=dispatch.start_claim,
         )
         try:
@@ -219,8 +226,10 @@ class RunCancellation:
         if dispatch is None or dispatch.state is not DispatchState.TERMINAL:
             return
         key = run_billing_key(command.tenant_id, command.run_id)
-        item = required_item(self._client, self._table, key, "run_billing_state_missing")
-        state = decode_run_billing_state(item)
+        companion = stored_companion(
+            required_item(self._client, self._table, key, "run_billing_state_missing")
+        )
+        state = companion.state
         pending_mirror = (
             state.execution_dispatch_id == dispatch.dispatch_id
             and state.execution_status is not DispatchState.TERMINAL
@@ -233,6 +242,6 @@ class RunCancellation:
             execution_terminal_outcome=dispatch.terminal_outcome,
             updated_at=self._clock(),
         )
-        action = put_action(self._table, encode_run_billing_state(mirrored), payload(item))
+        action = companion.replace(self._table, mirrored)
         if not transact(self._client, (action,)):
             raise RetryableBillingError(_CONTENDED)

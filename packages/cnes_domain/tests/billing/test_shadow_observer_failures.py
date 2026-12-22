@@ -35,13 +35,16 @@ _S = SubscriptionStatus
 @pytest.mark.parametrize(
     ("overrides", "code"),
     [
-        ({"catalog": FakeCatalog(error=BillingDependencyError("dynamodb_unavailable"))},
-         "dynamodb_unavailable"),
+        (
+            {"catalog": FakeCatalog(error=BillingDependencyError("dynamodb_unavailable"))},
+            "dynamodb_unavailable",
+        ),
         ({"projection": FakeProjection(error=TimeoutError("lento"))}, "unexpected"),
-        ({"projection": FakeProjection(error=PermanentBillingError("snapshot_corrupt"))},
-         "snapshot_corrupt"),
-        ({"catalog": FakeCatalog(None), "audit": SpyAudit(RuntimeError("cpf=1"))},
-         "unexpected"),
+        (
+            {"projection": FakeProjection(error=PermanentBillingError("snapshot_corrupt"))},
+            "snapshot_corrupt",
+        ),
+        ({"catalog": FakeCatalog(None), "audit": SpyAudit(RuntimeError("cpf=1"))}, "unexpected"),
     ],
 )
 def test_falha_de_dependencia_nunca_levanta_e_emite_metrica(caplog, overrides, code):

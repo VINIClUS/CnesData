@@ -27,7 +27,9 @@ diff -u docs/contracts/openapi.json "$gate_openapi"
 uv run --no-build python scripts/gen_contracts.py --output "$gate_contracts/"
 diff -ru docs/contracts/schemas/ "$gate_contracts/"
 uv run --no-build ruff check .
+uv run --no-build ruff format --check .
 uv run --no-build pyright
+run_phase quality bash scripts/quality/run_checks.sh scripts/quality/checks.d
 run_phase packages timeout --signal=INT 900 uv run --no-build pytest \
   packages/cnes_domain packages/cnes_infra \
   -m "not bigquery and not e2e and not stress and not soak and not spike" \
@@ -38,3 +40,22 @@ run_phase apps timeout --signal=INT 300 uv run --no-build pytest apps/ \
 and not windows_only" \
   --cov --cov-config=.coveragerc --cov-report=term-missing \
   --cov-report=xml:coverage-apps.xml -rs
+# Root tests that no required job runs on every PR; tests/deploy keeps its own job.
+run_phase root timeout --signal=INT 300 uv run --no-build pytest tests \
+  -m "not integration and not e2e and not stress and not soak and not spike \
+and not windows_only and not s3_integration and not dynamodb_local and not floci" \
+  --ignore=tests/perf \
+  --ignore=tests/e2e \
+  --ignore=tests/api_fuzz \
+  --ignore=tests/deploy \
+  --ignore=tests/differential \
+  --ignore=tests/model \
+  --ignore=tests/production \
+  --ignore=tests/quality \
+  --ignore=tests/integration/aws_capability \
+  --ignore=tests/acceptance/test_no_legacy_runtime.py \
+  --ignore=tests/scripts/test_ci_aws_runtime.py \
+  --ignore=tests/scripts/test_ci_deploy_admission.py \
+  --ignore=tests/scripts/test_ci_migrated_gates.py \
+  --ignore=tests/scripts/test_ci_python_gate_timeout.py \
+  -rs

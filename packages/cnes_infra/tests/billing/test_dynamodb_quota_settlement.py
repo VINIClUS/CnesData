@@ -13,10 +13,13 @@ from cnes_domain.billing.errors import (
     RetryableBillingError,
 )
 from cnes_domain.billing.models import QuotaReservation, ReservationKind, ReservationStatus
+from cnes_infra.billing._dynamodb_quota_items import decode_reservation, encode_reservation
 from cnes_infra.billing.dynamodb_items import transact
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
-from cnes_infra.billing.dynamodb_quota_items import decode_reservation, encode_reservation
-from cnes_infra.billing.dynamodb_quota_settlement import ReservationTransition
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
+from cnes_infra.billing.dynamodb_quota_settlement import (
+    ReservationSettlement,
+    ReservationTransition,
+)
 from cnes_infra.billing.keys import reservation_key, usage_key
 from cnes_infra.control_plane.dynamodb_codec import absent_check_action
 from packages.cnes_infra.tests.billing.billing_factories import TABLE_NAME
@@ -130,9 +133,9 @@ class _ClientStub:
         return self._client.transact_write_items(**kwargs)
 
 
-def _stub_repo(env: QuotaEnv, **options: Any) -> DynamoQuotaReservations:
+def _stub_repo(env: QuotaEnv, **options: Any) -> QuotaLedger:
     stub = _ClientStub(env.client, **options)
-    return DynamoQuotaReservations(stub, TABLE_NAME, env.clock.now)
+    return QuotaLedger(stub, TABLE_NAME, env.clock.now)
 
 
 def test_consome_reserva_ajustando_contadores_sem_incrementar_runs() -> None:
@@ -283,7 +286,7 @@ def test_localizador_sem_item_base_e_nao_encontrado() -> None:
     with quota_env() as env:
         stub = _ClientStub(env.client)
         stub.ghost_key = ("BILLING#ghost", "RESERVATION#ghost")
-        repo = DynamoQuotaReservations(stub, TABLE_NAME, env.clock.now)
+        repo = QuotaLedger(stub, TABLE_NAME, env.clock.now)
         with pytest.raises(RetryableBillingError) as error:
             repo.release(_release())
         assert error.value.code == "quota_reservation_not_found"
@@ -336,7 +339,7 @@ def test_transicao_com_devolucao_do_run_e_guarda_satisfeita() -> None:
         change = ReservationTransition(
             ReservationStatus.RELEASED, NOW, release_run=True, guards=(guard,)
         )
-        assert env.repo._transition_reservation(item, change) is True
+        assert ReservationSettlement(env.client, TABLE_NAME).transition(item, change) is True
         stored, _ = decode_reservation(_stored(env))
         assert stored.consumed_runs == 0
         assert stored.status is ReservationStatus.RELEASED
@@ -354,7 +357,7 @@ def test_transicao_com_guarda_violada_nao_altera_nada() -> None:
             ReservationStatus.RELEASED, NOW, release_run=True, guards=(guard,)
         )
         before = _usage(env)
-        assert env.repo._transition_reservation(item, change) is False
+        assert ReservationSettlement(env.client, TABLE_NAME).transition(item, change) is False
         assert _usage(env) == before
         assert _stored(env) == item
 
@@ -368,7 +371,8 @@ def test_acoes_de_consumo_liquidam_o_reservado_na_transacao_do_chamador() -> Non
 
         stored = decode_reservation(_stored(env))[0]
         assert (stored.status, stored.consumed_scan_bytes) == (
-            ReservationStatus.CONSUMED, RESERVED_BYTES
+            ReservationStatus.CONSUMED,
+            RESERVED_BYTES,
         )
         usage = _usage(env)
         assert usage["consumed_runs"] == 1

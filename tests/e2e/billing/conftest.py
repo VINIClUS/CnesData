@@ -27,7 +27,7 @@ from cnes_infra.billing.audit_outbox import DynamoBillingAudit
 from cnes_infra.billing.composition import BillingStorage, build_webhook_recovery
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import usage_key
 from cnes_infra.billing.projector import ProjectorDependencies
@@ -179,10 +179,12 @@ class ClockRuntime:
 
     def fail_future_payments(self) -> None:
         method = self.stripe.v1.payment_methods.attach(
-            "pm_card_chargeCustomerFail", params={"customer": self.customer_id},
+            "pm_card_chargeCustomerFail",
+            params={"customer": self.customer_id},
         )
         self.stripe.v1.customers.update(
-            self.customer_id, params={"invoice_settings": {"default_payment_method": method.id}},
+            self.customer_id,
+            params={"invoice_settings": {"default_payment_method": method.id}},
         )
 
     def cancel_at_period_end(self) -> None:
@@ -196,7 +198,9 @@ class ClockRuntime:
         return self.projection.get_snapshot(ACCOUNT, models.ReadConsistency.STRONG)
 
     def await_snapshot(
-        self, predicate: Callable[[models.EntitlementSnapshot], bool], reason: str,
+        self,
+        predicate: Callable[[models.EntitlementSnapshot], bool],
+        reason: str,
     ) -> models.EntitlementSnapshot:
         """Returns: Primeiro snapshot que satisfaz predicate. Raises: AssertionError no prazo."""
         seen: list[models.EntitlementSnapshot | None] = [None]
@@ -278,7 +282,7 @@ class ClockRuntime:
             table=table,
             store=DynamoRevocationStore(client, table, now),
             plane=DynamoDBControlPlane(client, table, now),
-            quota=DynamoQuotaReservations(client, table, now),
+            quota=QuotaLedger(client, table, now),
         )
         self.plan = make_plan(
             PLAN_VERSION_ID,
@@ -289,12 +293,14 @@ class ClockRuntime:
         )
 
     def _seed(self) -> None:
-        customer = self.stripe.v1.customers.create(params={
-            "test_clock": self.test_clock_id,
-            "payment_method": "pm_card_visa",
-            "invoice_settings": {"default_payment_method": "pm_card_visa"},
-            "metadata": {"billing_account_id": ACCOUNT},
-        })
+        customer = self.stripe.v1.customers.create(
+            params={
+                "test_clock": self.test_clock_id,
+                "payment_method": "pm_card_visa",
+                "invoice_settings": {"default_payment_method": "pm_card_visa"},
+                "metadata": {"billing_account_id": ACCOUNT},
+            }
+        )
         self.customer_id = customer.id
         account = make_account(ACCOUNT, stripe_customer_id=customer.id)
         for item in (
@@ -451,7 +457,8 @@ def _stripe_listener(executable: str, secret_key: str, port: int) -> Iterator[No
 
 @pytest.fixture(scope="session")
 def webhook_forwarder(
-    stripe_e2e_config: StripeE2EConfig, webhook_target: InboxTarget,
+    stripe_e2e_config: StripeE2EConfig,
+    webhook_target: InboxTarget,
 ) -> Iterator[None]:
     if stripe_e2e_config.delivery != "cli":
         yield

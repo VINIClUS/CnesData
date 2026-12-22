@@ -6,6 +6,7 @@ import json
 from typing import TYPE_CHECKING, cast
 
 import pytest
+from inline_snapshot import snapshot
 
 from data_processor.sources.sia.contract import SiaContractError
 from data_processor.sources.sia.serving import materialize_sia
@@ -16,9 +17,23 @@ if TYPE_CHECKING:
     from .conftest import SiaHarness
 
 _DENY_LIST = (
-    "PA_CNSPCN", "PRD_CPFPCT", "PRD_CNSPCN", "BPI_CNSMED", "BPI_CPFPCT", "BPI_CNSPAC",
-    "APA_CPFRES", "APA_CPFDIR", "APA_CPFPCT", "APA_CNSPCT", "APA_CNSRES", "APA_CNSDIR",
-    "APA_CNSEXE", "cns_profissional", "cns_paciente", "cpf", "cns",
+    "PA_CNSPCN",
+    "PRD_CPFPCT",
+    "PRD_CNSPCN",
+    "BPI_CNSMED",
+    "BPI_CPFPCT",
+    "BPI_CNSPAC",
+    "APA_CPFRES",
+    "APA_CPFDIR",
+    "APA_CPFPCT",
+    "APA_CNSPCT",
+    "APA_CNSRES",
+    "APA_CNSDIR",
+    "APA_CNSEXE",
+    "cns_profissional",
+    "cns_paciente",
+    "cpf",
+    "cns",
 )
 
 
@@ -44,16 +59,15 @@ def test_materializa_overview_e_by_establishment_iguais_ao_expected(sia: SiaHarn
 
     expected = sia.load_fixture("expected_serving.json")
     assert [document.document_name for document in result.documents] == [
-        "by-establishment", "overview",
+        "by-establishment",
+        "overview",
     ]
     for manifest, document in zip(result.manifests, result.documents, strict=True):
-        assert manifest.object_key == (
-            f"serving/354130/run-sia-1/{document.document_name}.json"
-        )
+        assert manifest.object_key == (f"serving/354130/run-sia-1/{document.document_name}.json")
         assert manifest.schema_version == f"sia-{document.document_name}-v1"
-        assert json.loads(sia.store.objects[manifest.object_key]) == expected[
-            document.document_name
-        ]
+        assert (
+            json.loads(sia.store.objects[manifest.object_key]) == expected[document.document_name]
+        )
 
 
 def test_grava_somente_os_dois_documentos_de_serving(sia: SiaHarness) -> None:
@@ -121,3 +135,134 @@ def test_rejeita_targets_fora_do_layout(sia: SiaHarness) -> None:
 
     with pytest.raises(SiaContractError, match="sia_serving_targets_invalid"):
         materialize_sia(request, sia.store)
+
+
+_SERVING_SNAPSHOT = snapshot(
+    {
+        "serving/354130/run-sia-1/by-establishment.json": {
+            "schema_version": "sia-by-establishment-v1",
+            "tenant_id": "354130",
+            "run_id": "run-sia-1",
+            "generated_at": "2026-02-01T04:00:00Z",
+            "dataset": "sia",
+            "competencia": "2026-01",
+            "estabelecimentos": [
+                {
+                    "cnes": "0077485",
+                    "totais_por_fonte": {
+                        "SIA_APA": {
+                            "linhas": 1,
+                            "quantidade": 3,
+                            "valor_aprovado_cents": 45000,
+                        },
+                        "SIA_BPI": {"linhas": 0, "quantidade": 0, "valor_aprovado_cents": None},
+                        "SIA_BPIHST": {
+                            "linhas": 0,
+                            "quantidade": 0,
+                            "valor_aprovado_cents": None,
+                        },
+                    },
+                    "divergencias": {
+                        "candidato_duplicado_bpi_bpihst": 0,
+                        "referencia_sigtap_vazia": 0,
+                        "procedimento_desconhecido": 0,
+                    },
+                },
+                {
+                    "cnes": "2077485",
+                    "totais_por_fonte": {
+                        "SIA_APA": {
+                            "linhas": 2,
+                            "quantidade": 2,
+                            "valor_aprovado_cents": 30000,
+                        },
+                        "SIA_BPI": {"linhas": 1, "quantidade": 3, "valor_aprovado_cents": None},
+                        "SIA_BPIHST": {
+                            "linhas": 2,
+                            "quantidade": 5,
+                            "valor_aprovado_cents": None,
+                        },
+                    },
+                    "divergencias": {
+                        "candidato_duplicado_bpi_bpihst": 1,
+                        "referencia_sigtap_vazia": 0,
+                        "procedimento_desconhecido": 0,
+                    },
+                },
+                {
+                    "cnes": "2077493",
+                    "totais_por_fonte": {
+                        "SIA_APA": {
+                            "linhas": 1,
+                            "quantidade": 2147483647,
+                            "valor_aprovado_cents": 9000000000,
+                        },
+                        "SIA_BPI": {"linhas": 1, "quantidade": 1, "valor_aprovado_cents": None},
+                        "SIA_BPIHST": {
+                            "linhas": 0,
+                            "quantidade": 0,
+                            "valor_aprovado_cents": None,
+                        },
+                    },
+                    "divergencias": {
+                        "candidato_duplicado_bpi_bpihst": 0,
+                        "referencia_sigtap_vazia": 0,
+                        "procedimento_desconhecido": 1,
+                    },
+                },
+            ],
+        },
+        "serving/354130/run-sia-1/overview.json": {
+            "schema_version": "sia-overview-v1",
+            "tenant_id": "354130",
+            "run_id": "run-sia-1",
+            "generated_at": "2026-02-01T04:00:00Z",
+            "dataset": "sia",
+            "competencia": "2026-01",
+            "totais_por_fonte": {
+                "SIA_APA": {
+                    "linhas": 4,
+                    "quantidade": 2147483652,
+                    "valor_aprovado_cents": 9000075000,
+                },
+                "SIA_BPI": {"linhas": 2, "quantidade": 4, "valor_aprovado_cents": None},
+                "SIA_BPIHST": {"linhas": 2, "quantidade": 5, "valor_aprovado_cents": None},
+            },
+            "divergencias": {
+                "candidato_duplicado_bpi_bpihst": 1,
+                "referencia_sigtap_vazia": 0,
+                "procedimento_desconhecido": 1,
+            },
+            "kpis": {
+                "candidato_duplicado_bpi_bpihst": 1,
+                "datas_invalidas_normalizadas": 1,
+                "linhas_dim_municipio": 3,
+                "linhas_dim_sigtap": 2,
+                "linhas_sia_apa": 4,
+                "linhas_sia_bpi": 2,
+                "linhas_sia_bpihst": 2,
+                "procedimento_desconhecido": 1,
+                "qualidade_dim_municipio": 3,
+                "qualidade_dim_sigtap": 3,
+                "qualidade_sia_apa": 3,
+                "qualidade_sia_bpi": 2,
+                "qualidade_sia_bpihst": 1,
+                "quantidade_total": 2147483661,
+                "referencia_sigtap_vazia": 0,
+                "valor_aprovado_cents_total": 9000075000,
+            },
+            "missing_sources": [],
+        },
+    }
+)
+
+
+def test_documentos_serving_conferem_com_o_snapshot_inline(sia: SiaHarness) -> None:
+    result = _materialize(sia)
+
+    documentos = {
+        manifest.object_key: json.loads(sia.store.objects[manifest.object_key])
+        for manifest in result.manifests
+    }
+
+    assert documentos == _SERVING_SNAPSHOT

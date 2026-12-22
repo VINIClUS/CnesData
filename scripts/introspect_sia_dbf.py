@@ -8,6 +8,7 @@ Uso:
         --dir E:/siasus/ \\
         --output docs/data-dictionary-sia.md
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,11 +30,9 @@ class DBFInfo:
 
 def read_dbf(dbf_path: Path) -> DBFInfo:
     from dbfread import DBF
+
     d = DBF(str(dbf_path), encoding="cp1252", ignore_missing_memofile=True)
-    fields = [
-        (f.name, f.type, f.length, f.decimal_count or 0)
-        for f in d.fields
-    ]
+    fields = [(f.name, f.type, f.length, f.decimal_count or 0) for f in d.fields]
     return DBFInfo(
         path=dbf_path,
         encoding="cp1252",

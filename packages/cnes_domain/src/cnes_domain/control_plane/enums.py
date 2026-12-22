@@ -57,9 +57,3 @@ class DispatchOutcome(StrEnum):
 class AgentState(StrEnum):
     ACTIVE = "ACTIVE"
     REVOKED = "REVOKED"
-
-
-class AccessRequestState(StrEnum):
-    PENDING = "PENDING"
-    APPROVED = "APPROVED"
-    REJECTED = "REJECTED"

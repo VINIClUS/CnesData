@@ -1,4 +1,5 @@
 """JSON Schema exporter for all contract models."""
+
 from __future__ import annotations
 
 import json

@@ -13,7 +13,11 @@ from cnes_domain.control_plane.dispatch_start import DispatchStartClaim
 from cnes_domain.control_plane.entities import RunDispatch
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
 from cnes_domain.control_plane.execution_quota import execution_period
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission, dispatch_holder
+from cnes_domain.orchestration.dispatch_admission import (
+    AdmissionDependencies,
+    EnvironmentAdmission,
+    dispatch_holder,
+)
 from cnes_domain.ports.environment_gate import (
     DeferralReason,
     DispatchDeferred,
@@ -41,6 +45,7 @@ if TYPE_CHECKING:
     )
     from cnes_domain.control_plane.environment_gate import AcquireUnitPermit, ReleaseUnitPermit
     from cnes_domain.ports.control_plane import ControlPlanePort
+    from cnes_domain.types import TenantId
 
 HASH = "a" * 64
 
@@ -74,7 +79,7 @@ class _ControlBoundary:
         self.writes: list[object] = []
         self.cancel_allowed = True
 
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         assert (tenant_id, run_id) == (HOLDER.tenant_id, HOLDER.run_id)
         return self.dispatch
 
@@ -160,7 +165,9 @@ def native():
         start_state="RESERVED",
         fence_version=0,
     )
-    service = EnvironmentAdmission(gate, probe, ENV, LEASE, cast("ControlPlanePort", control))
+    service = EnvironmentAdmission(
+        AdmissionDependencies(gate, probe, cast("ControlPlanePort", control)), ENV, LEASE
+    )
     return gate, probe, control, service
 
 

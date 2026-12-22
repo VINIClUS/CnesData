@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 from starlette.requests import Request
 
+from cnes_domain.types import TenantId
 from cnes_infra.auth.ca import CertAuthority
 from cnes_infra.auth.cert_extensions import (
     AGENT_ID_OID,
@@ -47,13 +48,14 @@ def _cert_with_extensions(
     )
     for oid, value in extensions:
         builder = builder.add_extension(
-            x509.UnrecognizedExtension(oid, value), critical=False,
+            x509.UnrecognizedExtension(oid, value),
+            critical=False,
         )
     return builder.sign(key, hashes.SHA256())
 
 
 def _make_leaf_cert(
-    *, agent_id: str | None = "agent-001", tenant_id: str | None = "354130"
+    *, agent_id: str | None = "agent-001", tenant_id: TenantId | None = TenantId("354130")
 ) -> x509.Certificate:
     extensions: list[tuple[x509.ObjectIdentifier, bytes]] = []
     if agent_id is not None:
@@ -69,7 +71,7 @@ def _der_b64(cert: x509.Certificate) -> str:
 
 def _issue(root_ca: tuple[bytes, bytes], csr_pem: bytes) -> x509.Certificate:
     ca = CertAuthority(root_cert_pem=root_ca[0], root_key_pem=root_ca[1])
-    leaf_pem = ca.issue_cert(csr_pem=csr_pem, agent_id="agent-1", tenant_id="354130")
+    leaf_pem = ca.issue_cert(csr_pem=csr_pem, agent_id="agent-1", tenant_id=TenantId("354130"))
     return x509.load_pem_x509_certificate(leaf_pem)
 
 
@@ -198,7 +200,14 @@ def test_read_agent_id_extrai_oid():
 
 
 def test_read_tenant_id_extrai_oid():
-    assert read_tenant_id(_make_leaf_cert(tenant_id="354130")) == "354130"
+    assert read_tenant_id(_make_leaf_cert(tenant_id=TenantId("354130"))) == "354130"
+
+
+@pytest.mark.parametrize("tenant_id", ["354130/outro", "TENANT#x", ".."])
+def test_read_tenant_id_rejeita_tenant_que_nao_e_componente_de_chave_com_401(tenant_id):
+    with pytest.raises(OAuthError) as exc:
+        read_tenant_id(_make_leaf_cert(tenant_id=tenant_id))
+    assert (exc.value.code, exc.value.status_code) == ("invalid_token", 401)
 
 
 def test_read_oid_levanta_401_quando_oid_ausente():

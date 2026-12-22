@@ -1,4 +1,5 @@
 """Cenário Cognito reutilizável: pool, resource server, client PKCE público, usuário e JWKS."""
+
 from __future__ import annotations
 
 import secrets
@@ -39,7 +40,9 @@ class ExpectedClaims:
 
 
 def provision(
-    cognito: Any, name: str, pool_options: Mapping[str, Any] | None = None,
+    cognito: Any,
+    name: str,
+    pool_options: Mapping[str, Any] | None = None,
 ) -> CognitoScenario:
     """Cria pool, resource server, client público (code + PKCE) e usuário com senha definitiva.
 
@@ -55,25 +58,37 @@ def provision(
 
 def _populate(cognito: Any, pool_id: str, name: str) -> CognitoScenario:
     cognito.create_resource_server(
-        UserPoolId=pool_id, Identifier=RESOURCE_SERVER, Name="cnesdata-api",
+        UserPoolId=pool_id,
+        Identifier=RESOURCE_SERVER,
+        Name="cnesdata-api",
         Scopes=[{"ScopeName": "api.access", "ScopeDescription": "Acesso a API CnesData"}],
     )
     client_id = cognito.create_user_pool_client(
-        UserPoolId=pool_id, ClientName=f"{name}-spa", GenerateSecret=False,
-        ExplicitAuthFlows=_AUTH_FLOWS, AllowedOAuthFlows=["code"],
-        AllowedOAuthFlowsUserPoolClient=True, AllowedOAuthScopes=["openid", API_SCOPE],
-        CallbackURLs=[CALLBACK], SupportedIdentityProviders=["COGNITO"],
+        UserPoolId=pool_id,
+        ClientName=f"{name}-spa",
+        GenerateSecret=False,
+        ExplicitAuthFlows=_AUTH_FLOWS,
+        AllowedOAuthFlows=["code"],
+        AllowedOAuthFlowsUserPoolClient=True,
+        AllowedOAuthScopes=["openid", API_SCOPE],
+        CallbackURLs=[CALLBACK],
+        SupportedIdentityProviders=["COGNITO"],
     )["UserPoolClient"]["ClientId"]
     password = f"Cap-{secrets.token_urlsafe(18)}9!"
     cognito.admin_create_user(
-        UserPoolId=pool_id, Username=USERNAME, MessageAction="SUPPRESS",
+        UserPoolId=pool_id,
+        Username=USERNAME,
+        MessageAction="SUPPRESS",
         UserAttributes=[
             {"Name": "email", "Value": EMAIL},
             {"Name": "email_verified", "Value": "true"},
         ],
     )
     cognito.admin_set_user_password(
-        UserPoolId=pool_id, Username=USERNAME, Password=password, Permanent=True,
+        UserPoolId=pool_id,
+        Username=USERNAME,
+        Password=password,
+        Permanent=True,
     )
     return CognitoScenario(pool_id, client_id, USERNAME, password)
 
@@ -122,6 +137,11 @@ def verify_rs256(token: str, keys: Mapping[str, Any], expected: ExpectedClaims) 
         "verify_at_hash": expected.access_token is not None,
     }
     return jose_jwt.decode(
-        token, key, algorithms=["RS256"], options=options, audience=expected.audience,
-        issuer=expected.issuer, access_token=expected.access_token,
+        token,
+        key,
+        algorithms=["RS256"],
+        options=options,
+        audience=expected.audience,
+        issuer=expected.issuer,
+        access_token=expected.access_token,
     )

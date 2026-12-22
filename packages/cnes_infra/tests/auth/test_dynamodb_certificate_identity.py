@@ -14,6 +14,7 @@ from cnes_domain.auth.certificates import (
     CertificateRecord,
     CertificateRegisterPort,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_certificates import DynamoDBCertificateRegister
 
 _TABLE = "certificate-identity"
@@ -113,7 +114,7 @@ def test_rejeita_identidade_divergente_sem_alterar_registros(
     record_property: Callable[[str, object], None],
 ) -> None:
     register: CertificateRegisterPort = DynamoDBCertificateRegister(client, _TABLE)
-    key = CertificateKey(tenant_id="tenant-a", agent_id="agent-a", serial="serial-a")
+    key = CertificateKey(tenant_id=TenantId("tenant-a"), agent_id="agent-a", serial="serial-a")
     _matched_control(register, key)
     _seed_mismatch(client, field)
     before = _snapshot(client)

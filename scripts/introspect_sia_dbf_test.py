@@ -1,4 +1,5 @@
 """Teste do introspect_sia_dbf."""
+
 from pathlib import Path
 
 from scripts.introspect_sia_dbf import DBFInfo, format_dbf_markdown

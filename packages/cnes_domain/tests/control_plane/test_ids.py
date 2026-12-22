@@ -40,6 +40,7 @@ from cnes_domain.control_plane.ids import (
     run_dependency_key,
     unit_id,
 )
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 HASH = "a" * 64
@@ -49,7 +50,7 @@ OUTPUT_KEY = "normalized/354130/2026-07/run-1/unit-1/manifest.json"
 
 def test_job_id_preserva_vetor_canonico() -> None:
     identity = JobIdentity(
-        "354130",
+        TenantId("354130"),
         "agent-01",
         "CNES_LOCAL",
         "CNES_VINCULO",
@@ -67,8 +68,8 @@ def test_unit_id_preserva_vetor_canonico() -> None:
 
 
 def test_ids_sao_deterministicos_e_separam_componentes() -> None:
-    first = JobIdentity("a", "b", "c", "d", "2026-07", "e")
-    shifted = JobIdentity("ab", "c", "d", "e", "2026-07", "x")
+    first = JobIdentity(TenantId("a"), "b", "c", "d", "2026-07", "e")
+    shifted = JobIdentity(TenantId("ab"), "c", "d", "e", "2026-07", "x")
     unit = RunUnitIdentity("run-1", RunStage.RECONCILE)
 
     job_id_first_call = job_id(first)
@@ -83,7 +84,7 @@ def test_ids_sao_deterministicos_e_separam_componentes() -> None:
 
 def test_run_dependency_key_e_codec_canonico() -> None:
     assert (
-        run_dependency_key("354130", "CNES_LOCAL", "CNES_VINCULO", "2026-07")
+        run_dependency_key(TenantId("354130"), "CNES_LOCAL", "CNES_VINCULO", "2026-07")
         == "RUN_DEP#354130#CNES_LOCAL#CNES_VINCULO#2026-07"
     )
 
@@ -98,7 +99,9 @@ def test_run_dependency_key_e_codec_canonico() -> None:
         ("354130", "CNES_LOCAL", "CNES_VINCULO", "2026-13"),
     ],
 )
-def test_run_dependency_key_rejeita_componentes_invalidos(values: tuple[str, ...]) -> None:
+def test_run_dependency_key_rejeita_componentes_invalidos(
+    values: tuple[TenantId, str, str, str],
+) -> None:
     with pytest.raises(ValueError):
         run_dependency_key(*values)
 
@@ -132,7 +135,7 @@ def test_identidade_de_unit_exige_enum_e_campos_de_normalize() -> None:
 
 def _raw_record() -> RawManifestRecord:
     return RawManifestRecord(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         manifest_id="manifest-1",
         manifest_key=RAW_KEY,
         agent_id="agent-01",
@@ -151,7 +154,7 @@ def _raw_record() -> RawManifestRecord:
 
 def _idempotency_record() -> IdempotencyRecord:
     return IdempotencyRecord(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         scope="job",
         key="request-1",
         request_hash=HASH,
@@ -164,7 +167,7 @@ def _idempotency_record() -> IdempotencyRecord:
 
 def _publication_values() -> dict[str, Any]:
     version = DatasetVersion(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         dataset_name="cnes",
         version_id="run-1",
         run_id="run-1",
@@ -172,10 +175,10 @@ def _publication_values() -> dict[str, Any]:
         created_at=NOW,
     )
     permit = PublicationPermit(
-        tenant_id="354130", run_id="run-1", policy_version=1, fencing_token=0
+        tenant_id=TenantId("354130"), run_id="run-1", policy_version=1, fencing_token=0
     )
     event = OutboxEvent(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         event_id="event-1",
         event_type="run.published",
         aggregate_id="run-1",
@@ -220,9 +223,11 @@ def _normalize_unit(**updates: object) -> RunUnit:
 def test_comandos_de_job_aceitam_valores_estritos() -> None:
     record = _raw_record()
     commands = (
-        ClaimJob(tenant_id="354130", job_id="job-1", owner="worker", now=NOW, lease_seconds=30),
+        ClaimJob(
+            tenant_id=TenantId("354130"), job_id="job-1", owner="worker", now=NOW, lease_seconds=30
+        ),
         RenewJobLease(
-            tenant_id="354130",
+            tenant_id=TenantId("354130"),
             job_id="job-1",
             owner="worker",
             fencing_token=1,
@@ -230,21 +235,21 @@ def test_comandos_de_job_aceitam_valores_estritos() -> None:
             lease_seconds=30,
         ),
         CompleteJob(
-            tenant_id="354130",
+            tenant_id=TenantId("354130"),
             job_id="job-1",
             owner="worker",
             fencing_token=1,
             manifest=record,
         ),
         FailJob(
-            tenant_id="354130",
+            tenant_id=TenantId("354130"),
             job_id="job-1",
             owner="worker",
             fencing_token=1,
             error_code="failed",
             retryable=False,
         ),
-        CancelJob(tenant_id="354130", job_id="job-1", requested_by="user-1"),
+        CancelJob(tenant_id=TenantId("354130"), job_id="job-1", requested_by="user-1"),
     )
     assert len(commands) == 5
     with pytest.raises(ValidationError):
@@ -290,7 +295,7 @@ def test_comandos_de_unit_aceitam_valores_estritos() -> None:
 
 
 def test_comandos_de_run_aceitam_valores_estritos() -> None:
-    common = {"tenant_id": "354130", "run_id": "run-1"}
+    common: dict[str, Any] = {"tenant_id": "354130", "run_id": "run-1"}
     commands = (
         FinalizeRunCancellation(
             **common,
@@ -320,7 +325,7 @@ def test_comandos_de_run_aceitam_valores_estritos() -> None:
             finished_at=NOW,
         ),
         BeginIdempotency(
-            tenant_id="354130",
+            tenant_id=TenantId("354130"),
             scope="job",
             key="request-1",
             request_hash=HASH,
@@ -336,13 +341,13 @@ def test_comandos_de_run_aceitam_valores_estritos() -> None:
 
 
 def test_comandos_rejeitam_limites_invalidos() -> None:
-    common = {"tenant_id": "354130", "run_id": "run-1"}
+    common: dict[str, Any] = {"tenant_id": "354130", "run_id": "run-1"}
     invalid_calls = (
         lambda: ClaimJob(
-            tenant_id="354130", job_id="job-1", owner="worker", now=NOW, lease_seconds=0
+            tenant_id=TenantId("354130"), job_id="job-1", owner="worker", now=NOW, lease_seconds=0
         ),
         lambda: RenewJobLease(
-            tenant_id="354130",
+            tenant_id=TenantId("354130"),
             job_id="job-1",
             owner="worker",
             fencing_token=-1,
@@ -372,7 +377,7 @@ def test_comandos_rejeitam_limites_invalidos() -> None:
             output_manifests=(),
         ),
         lambda: BeginIdempotency(
-            tenant_id="354130",
+            tenant_id=TenantId("354130"),
             scope="job",
             key="request-1",
             request_hash=HASH,
@@ -389,7 +394,7 @@ def test_comandos_rejeitam_limites_invalidos() -> None:
 def test_complete_job_rejeita_manifesto_de_outro_tenant() -> None:
     with pytest.raises(ValidationError, match="manifest_identity_mismatch"):
         CompleteJob(
-            tenant_id="other",
+            tenant_id=TenantId("other"),
             job_id="job-1",
             owner="worker",
             fencing_token=1,
@@ -470,7 +475,7 @@ def test_commit_rejeita_referencias_duplicadas() -> None:
     for manifests in duplicates:
         with pytest.raises(ValidationError, match="duplicate_manifest_ref"):
             CommitRunUnit(
-                tenant_id="354130",
+                tenant_id=TenantId("354130"),
                 run_id="run-1",
                 unit_id="unit-1",
                 dispatch_id="fedcba9876543210",
@@ -482,7 +487,7 @@ def test_commit_rejeita_referencias_duplicadas() -> None:
 
 def test_identidade_rejeita_separador_de_hash() -> None:
     with pytest.raises(ValueError, match="invalid_identity_component"):
-        JobIdentity("tenant\x1fother", "agent", "source", "subtype", "2026-07", "key")
+        JobIdentity(TenantId("tenant\x1fother"), "agent", "source", "subtype", "2026-07", "key")
 
 
 @pytest.mark.parametrize(
@@ -491,4 +496,4 @@ def test_identidade_rejeita_separador_de_hash() -> None:
 )
 def test_job_identity_aplica_regras_dos_componentes(source_type: str) -> None:
     with pytest.raises(ValueError, match="invalid_key_component"):
-        JobIdentity("tenant", "agent", source_type, "subtype", "2026-07", "key")
+        JobIdentity(TenantId("tenant"), "agent", source_type, "subtype", "2026-07", "key")

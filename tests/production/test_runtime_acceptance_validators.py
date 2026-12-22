@@ -65,7 +65,7 @@ _GLOBS = (
     "infra/opentofu/env/prod/**/*.tf",
     "infra/opentofu/modules/**/*.tf",
     _INFRA + "control_plane/dynamodb*.py",
-    _INFRA + "billing/dynamodb*.py",
+    _INFRA + "billing/*dynamodb*.py",
     _INFRA + "auth/dynamodb*.py",
     _INFRA + "public_leads/dynamodb*.py",
     _INFRA + "aws/**/*.py",
@@ -135,8 +135,8 @@ _MUTANTS = {
     "ativacao_prefixo_removido": (
         1,
         APP,
-        'app.include_router(oauth.activation_router, prefix="/api/v1")',
-        "app.include_router(oauth.activation_router)",
+        'app.include_router(oauth.activation_router, prefix="/api/v1"',
+        "app.include_router(oauth.activation_router",
     ),
     "ativacao_router_raiz": (
         1,
@@ -185,8 +185,9 @@ _MUTANTS = {
     "chave_argumento_cliente": (
         6,
         CLIENTS,
-        '            "dynamodb", region_name=settings.region,',
-        '            "dynamodb", region_name=settings.region, aws_secret_access_key="test",',
+        '                "dynamodb",\n                region_name=settings.region,',
+        '                "dynamodb",\n                region_name=settings.region,\n'
+        '                aws_secret_access_key="test",',
     ),
     "chave_leitura_mapping": (
         6,
@@ -256,7 +257,7 @@ _INVENTORY = [
     pytest.param((5, "infra/opentofu/env/prod/**/*.tf"), id="vazio_prod_tf"),
     pytest.param((5, "infra/opentofu/modules/**/*.tf"), id="vazio_modules_tf"),
     pytest.param((7, _INFRA + "control_plane/dynamodb*.py"), id="vazio_adapters_control"),
-    pytest.param((7, _INFRA + "billing/dynamodb*.py"), id="vazio_adapters_billing"),
+    pytest.param((7, _INFRA + "billing/*dynamodb*.py"), id="vazio_adapters_billing"),
     pytest.param((7, _INFRA + "auth/dynamodb*.py"), id="vazio_adapters_auth"),
     pytest.param((7, _INFRA + "public_leads/dynamodb*.py"), id="vazio_adapters_leads"),
     pytest.param((7, _INFRA + "aws/**/*.py"), id="vazio_aws"),

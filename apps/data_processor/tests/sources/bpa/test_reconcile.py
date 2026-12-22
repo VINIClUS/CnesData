@@ -18,6 +18,7 @@ from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import ReconcileRequest, ReconcileResult
 from cnes_contracts.manifests.raw import SourceType
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 from data_processor.adapters.bpa_adapter import NORMALIZED_SCHEMA, QUALITY_SCHEMA
 from data_processor.sources.bpa.contract import PROVENANCE_SCHEMA
 from data_processor.sources.bpa.reconcile import reconcile_bpa
@@ -27,7 +28,7 @@ if TYPE_CHECKING:
     from typing import BinaryIO
 
 _FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "bpa"
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _COMPETENCIA = "2026-08"
 _RUN_ID = "fixture-bpa-run-v1"
 _NOW = datetime(2026, 9, 2, 13, 0, tzinfo=UTC)
@@ -58,8 +59,9 @@ class _FakeObjectStore:
         payload = self.objects.get(key)
         if payload is None:
             return None
-        return ObjectStat(key=key, size_bytes=len(payload),
-                          sha256=hashlib.sha256(payload).hexdigest())
+        return ObjectStat(
+            key=key, size_bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest()
+        )
 
     def delete(self, key: str) -> None:
         self.objects.pop(key, None)
@@ -78,11 +80,20 @@ def _frame(rows: list[dict[str, object]], kind: str) -> pl.DataFrame:
 
 def _manifest(leaf: str, payload: bytes, row_count: int) -> OutputManifest:
     return OutputManifest(
-        manifest_version=1, manifest_id=f"normalized-{leaf}", tenant_id=_TENANT,
-        layer="normalized", source_type=SourceType.BPA_MAG, competencia=_COMPETENCIA,
-        run_id=_RUN_ID, unit_id="unit-normalize", attempt=1, schema_version="bpa-normalized-v1",
-        object_key=f"{_NORMALIZED}/{leaf}", object_sha256=hashlib.sha256(payload).hexdigest(),
-        row_count=row_count, created_at=_NOW,
+        manifest_version=1,
+        manifest_id=f"normalized-{leaf}",
+        tenant_id=_TENANT,
+        layer="normalized",
+        source_type=SourceType.BPA_MAG,
+        competencia=_COMPETENCIA,
+        run_id=_RUN_ID,
+        unit_id="unit-normalize",
+        attempt=1,
+        schema_version="bpa-normalized-v1",
+        object_key=f"{_NORMALIZED}/{leaf}",
+        object_sha256=hashlib.sha256(payload).hexdigest(),
+        row_count=row_count,
+        created_at=_NOW,
     )
 
 
@@ -101,9 +112,15 @@ def _normalized_inputs(store: _FakeObjectStore) -> tuple[OutputManifest, ...]:
 
 def _request(manifests: tuple[OutputManifest, ...]) -> ReconcileRequest:
     return ReconcileRequest(
-        tenant_id=_TENANT, competencia=_COMPETENCIA, run_id=_RUN_ID, unit_id="unit-reconcile",
-        attempt=1, normalized_manifests=manifests, reconciliation_key=_RECONCILIATION_KEY,
-        divergence_key=_DIVERGENCE_KEY, reconciled_at=_NOW,
+        tenant_id=_TENANT,
+        competencia=_COMPETENCIA,
+        run_id=_RUN_ID,
+        unit_id="unit-reconcile",
+        attempt=1,
+        normalized_manifests=manifests,
+        reconciliation_key=_RECONCILIATION_KEY,
+        divergence_key=_DIVERGENCE_KEY,
+        reconciled_at=_NOW,
     )
 
 
@@ -119,8 +136,14 @@ def test_agrupa_por_chave_natural_com_quantidade_apresentada_e_aceita() -> None:
     frame = pl.read_parquet(BytesIO(store.objects[_RECONCILIATION_KEY]))
 
     summary = frame.select(
-        "cnes", "sigtap", "cbo", "file_subtype",
-        "linhas", "linhas_aceitas", "qtd_apresentada", "qtd_aceita",
+        "cnes",
+        "sigtap",
+        "cbo",
+        "file_subtype",
+        "linhas",
+        "linhas_aceitas",
+        "qtd_apresentada",
+        "qtd_aceita",
     ).rows()
     assert summary == [
         ("2269481", "0101010010", "223505", "BPA_C", 1, 1, 3, 3),
@@ -147,7 +170,8 @@ def test_preserva_proveniencia_de_cada_linha_fonte() -> None:
 
     assert sorted(frame["source_record_ids"].explode().to_list()) == source_ids
     assert set(frame["source_manifest_ids"].explode()) == {
-        "fixture-bpa-c-v1", "fixture-bpa-i-v1",
+        "fixture-bpa-c-v1",
+        "fixture-bpa-i-v1",
     }
 
 
@@ -158,10 +182,17 @@ def test_divergencias_vem_das_quality_issues_com_cnes() -> None:
 
     assert frame.height == 11
     assert frame.group_by("code").len().sort("code").rows() == [
-        ("cbo_invalido", 1), ("cid_invalido", 1), ("cnes_invalido", 1),
-        ("cns_profissional_ausente", 1), ("competencia_divergente", 1),
-        ("data_atendimento_ausente", 1), ("data_atendimento_invalida", 1), ("origem_divergente", 1),
-        ("quantidade_invalida", 1), ("registro_duplicado", 1), ("sigtap_invalido", 1),
+        ("cbo_invalido", 1),
+        ("cid_invalido", 1),
+        ("cnes_invalido", 1),
+        ("cns_profissional_ausente", 1),
+        ("competencia_divergente", 1),
+        ("data_atendimento_ausente", 1),
+        ("data_atendimento_invalida", 1),
+        ("origem_divergente", 1),
+        ("quantidade_invalida", 1),
+        ("registro_duplicado", 1),
+        ("sigtap_invalido", 1),
     ]
     assert frame.filter(pl.col("code") == "sigtap_invalido")["cnes"].to_list() == ["7654321"]
 
@@ -170,9 +201,14 @@ def test_kpis_de_reconciliacao_sao_exatos() -> None:
     _, result = _reconcile()
 
     assert result.kpis == {
-        "linhas_bpa_c": 7, "linhas_bpa_i": 5, "linhas_aceitas": 5,
-        "linhas_com_divergencia": 7, "divergencias": 11, "qtd_apresentada": 37,
-        "qtd_aceita": 20, "grupos_reconciliados": 8,
+        "linhas_bpa_c": 7,
+        "linhas_bpa_i": 5,
+        "linhas_aceitas": 5,
+        "linhas_com_divergencia": 7,
+        "divergencias": 11,
+        "qtd_apresentada": 37,
+        "qtd_aceita": 20,
+        "grupos_reconciliados": 8,
     }
     assert result.reconciliation_manifest.row_count == 8
     assert result.divergence_manifest.row_count == 11

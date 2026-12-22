@@ -22,7 +22,8 @@ COGNITO_ISSUER = "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_aBcD3fGh
 COGNITO_CLIENT_ID = "1a2b3c4d5e6f7g8h9i0j1k2l3m"
 COGNITO_DOMAIN = "https://cnesdata-prod54qgag.auth.us-east-2.amazoncognito.com"
 COMPILED_OIDC = {
-    "VITE_OIDC_AUTHORITY": COGNITO_ISSUER, "VITE_OIDC_CLIENT_ID": COGNITO_CLIENT_ID,
+    "VITE_OIDC_AUTHORITY": COGNITO_ISSUER,
+    "VITE_OIDC_CLIENT_ID": COGNITO_CLIENT_ID,
     "VITE_OIDC_DOMAIN": COGNITO_DOMAIN,
     "VITE_OIDC_REDIRECT_URI": "https://cnesdata.com.br/auth/callback",
 }
@@ -38,8 +39,10 @@ def sha(body: bytes) -> str:
 
 def index_html(*refs: str, theme: str = "/theme-init.js") -> bytes:
     tags = "".join(f'<script type="module" crossorigin src="/{ref}"></script>' for ref in refs)
-    return (f'<!doctype html><html><head><script src="{theme}"></script>{tags}'
-            '</head><body><div id="root"></div></body></html>').encode()
+    return (
+        f'<!doctype html><html><head><script src="{theme}"></script>{tags}'
+        '</head><body><div id="root"></div></body></html>'
+    ).encode()
 
 
 def release_files(tag: str = "v1") -> dict[str, bytes]:
@@ -55,8 +58,10 @@ def release_files(tag: str = "v1") -> dict[str, bytes]:
 def env_literal(values: dict[str, str]) -> bytes:
     """import.meta.env como o vite build --minify false inlina no bundle."""
     entries = "".join(f', "{name}": "{value}"' for name, value in values.items())
-    return (f'const __vite_import_meta_env__ = {{"BASE_URL": "/"{entries}}};\n'
-            "const env = parseEnv(__vite_import_meta_env__);\n").encode()
+    return (
+        f'const __vite_import_meta_env__ = {{"BASE_URL": "/"{entries}}};\n'
+        "const env = parseEnv(__vite_import_meta_env__);\n"
+    ).encode()
 
 
 def oidc_files(**values: str) -> dict[str, bytes]:
@@ -105,8 +110,14 @@ class FakeS3:
 
     def seed(self, key: str, body: bytes, *, known: bool = True, age: int = 30) -> str:
         self.counter += 1
-        version = Version(f"v{self.counter}", body, "", "", checksum(body) if known else None,
-                          NOW - timedelta(days=age))
+        version = Version(
+            f"v{self.counter}",
+            body,
+            "",
+            "",
+            checksum(body) if known else None,
+            NOW - timedelta(days=age),
+        )
         self.objects.setdefault(key, []).append(version)
         return version.version_id
 
@@ -118,18 +129,25 @@ class FakeS3:
 
     def list_object_versions(self, **parameters: Any) -> dict[str, Any]:
         entries = [
-            {"Key": key, "VersionId": item.version_id, "IsLatest": index == len(items) - 1,
-             "LastModified": item.modified, "Size": len(item.body)}
+            {
+                "Key": key,
+                "VersionId": item.version_id,
+                "IsLatest": index == len(items) - 1,
+                "LastModified": item.modified,
+                "Size": len(item.body),
+            }
             for key, items in sorted(self.objects.items())
             for index, item in enumerate(items)
         ]
         start = int(parameters.get("VersionIdMarker", "0"))
-        page = entries[start:start + self.page_size]
+        page = entries[start : start + self.page_size]
         truncated = start + self.page_size < len(entries)
         result: dict[str, Any] = {"Versions": page, "DeleteMarkers": [], "IsTruncated": truncated}
         if truncated:
-            result |= {"NextKeyMarker": page[-1]["Key"],
-                       "NextVersionIdMarker": str(start + self.page_size)}
+            result |= {
+                "NextKeyMarker": page[-1]["Key"],
+                "NextVersionIdMarker": str(start + self.page_size),
+            }
         return result
 
     def head_object(self, **parameters: Any) -> dict[str, Any]:
@@ -156,8 +174,14 @@ class FakeS3:
         if parameters["ChecksumSHA256"] != checksum(body):
             raise _error("BadDigest", "PutObject")
         self.counter += 1
-        version = Version(f"v{self.counter}", body, parameters["ContentType"],
-                          parameters["CacheControl"], parameters["ChecksumSHA256"], NOW)
+        version = Version(
+            f"v{self.counter}",
+            body,
+            parameters["ContentType"],
+            parameters["CacheControl"],
+            parameters["ChecksumSHA256"],
+            NOW,
+        )
         self.objects.setdefault(key, []).append(version)
         return {"VersionId": version.version_id, "ChecksumSHA256": version.checksum}
 
@@ -165,19 +189,31 @@ class FakeS3:
         key = parameters["Key"]
         item = self.latest(key)
         body = item.body + b"!" if key in self.corrupt_get else item.body
-        return {"Body": io.BytesIO(body), "VersionId": item.version_id,
-                "ContentType": item.content_type, "CacheControl": item.cache_control}
+        return {
+            "Body": io.BytesIO(body),
+            "VersionId": item.version_id,
+            "ContentType": item.content_type,
+            "CacheControl": item.cache_control,
+        }
 
     def copy_object(self, **parameters: Any) -> dict[str, Any]:
         key, source = parameters["Key"], parameters["CopySource"]
         self.calls.append(("copy", key))
         item = self._version(source["Key"], source["VersionId"])
         self.counter += 1
-        version = Version(f"v{self.counter}", item.body, item.content_type, item.cache_control,
-                          checksum(item.body), NOW)
+        version = Version(
+            f"v{self.counter}",
+            item.body,
+            item.content_type,
+            item.cache_control,
+            checksum(item.body),
+            NOW,
+        )
         self.objects.setdefault(key, []).append(version)
-        return {"VersionId": version.version_id,
-                "CopyObjectResult": {"ChecksumSHA256": version.checksum}}
+        return {
+            "VersionId": version.version_id,
+            "CopyObjectResult": {"ChecksumSHA256": version.checksum},
+        }
 
     def _version(self, key: str, version_id: str) -> Version:
         return next(item for item in self.objects[key] if item.version_id == version_id)

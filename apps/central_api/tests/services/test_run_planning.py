@@ -1,4 +1,5 @@
 """TDD do RunPlanningService: matriz de launch, cadeia raw, dispatch e cancelamento."""
+
 from __future__ import annotations
 
 import hashlib
@@ -10,10 +11,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from central_api.services.run_planning import (
-    RunPlanningDependencies,
-    RunPlanningService,
-)
+from central_api.services.run_planning import RunPlanningDependencies, RunPlanningService
 from cnes_contracts.manifests.raw import RawManifest, SnapshotMode, SourceType
 from cnes_domain.control_plane.commands import FinishRunDispatch, ReserveRunDispatch
 from cnes_domain.control_plane.entities import (
@@ -33,6 +31,7 @@ from cnes_domain.ports.processing import (
     ExecutionStatus,
     StartRunExecution,
 )
+from cnes_domain.types import TenantId
 from data_processor.orchestration.coordinator import allow_execution, noop_execution_started
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane, seed_raw_manifest
 
@@ -44,7 +43,7 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.commands import BindRunDispatch
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _RUN_ID = "run-a"
 _COMPETENCIA = "2026-01"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
@@ -138,34 +137,64 @@ def _cnes_dependencies() -> tuple[RunDependency, ...]:
 
 def _run(*, state: RunState = RunState.PLANNED, run_id: str = _RUN_ID) -> Run:
     return Run(
-        tenant_id=_TENANT, run_id=run_id, competencia=_COMPETENCIA, dataset_name="cnes",
-        state=state, dependencies=_cnes_dependencies(), missing_sources=(), created_at=_NOW,
+        tenant_id=_TENANT,
+        run_id=run_id,
+        competencia=_COMPETENCIA,
+        dataset_name="cnes",
+        state=state,
+        dependencies=_cnes_dependencies(),
+        missing_sources=(),
+        created_at=_NOW,
     )
 
 
-def _seed_raw_manifest(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, *,
-    source_type: str, snapshot_id: str, sequence: int = 1,
+def _seed_raw_manifest(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    store: _FakeObjectStore,
+    *,
+    source_type: str,
+    snapshot_id: str,
+    sequence: int = 1,
 ) -> None:
     key = f"raw/{_TENANT}/{source_type}/{_COMPETENCIA}/{snapshot_id}/manifest.json"
     manifest = RawManifest(
-        manifest_version=1, manifest_id=f"manifest-{source_type}-{snapshot_id}",
-        tenant_id=_TENANT, source_type=SourceType(source_type), file_subtype="CNES_VINCULO",
-        competencia=_COMPETENCIA, agent_id="agent-1", agent_version="1.0", schema_version="v1",
-        snapshot_mode=SnapshotMode.FULL, snapshot_id=snapshot_id, base_snapshot_id=None,
-        sequence=sequence, previous_manifest_sha256=None,
-        object_sha256="a" * 64, row_count=1, size_bytes=10,
+        manifest_version=1,
+        manifest_id=f"manifest-{source_type}-{snapshot_id}",
+        tenant_id=_TENANT,
+        source_type=SourceType(source_type),
+        file_subtype="CNES_VINCULO",
+        competencia=_COMPETENCIA,
+        agent_id="agent-1",
+        agent_version="1.0",
+        schema_version="v1",
+        snapshot_mode=SnapshotMode.FULL,
+        snapshot_id=snapshot_id,
+        base_snapshot_id=None,
+        sequence=sequence,
+        previous_manifest_sha256=None,
+        object_sha256="a" * 64,
+        row_count=1,
+        size_bytes=10,
         object_key=f"raw/{_TENANT}/{source_type}/{_COMPETENCIA}/{snapshot_id}/data.parquet",
         created_at=_NOW,
     )
     payload = manifest.model_dump_json(exclude_none=False, by_alias=False).encode()
     store.objects[key] = payload
     record = RawManifestRecord(
-        tenant_id=_TENANT, manifest_id=manifest.manifest_id, manifest_key=key,
-        agent_id="agent-1", source_type=source_type, file_subtype="CNES_VINCULO",
-        competencia=_COMPETENCIA, snapshot_mode="FULL", snapshot_id=snapshot_id,
-        base_snapshot_id=None, sequence=sequence, previous_manifest_sha256=None,
-        manifest_sha256=hashlib.sha256(payload).hexdigest(), created_at=_NOW,
+        tenant_id=_TENANT,
+        manifest_id=manifest.manifest_id,
+        manifest_key=key,
+        agent_id="agent-1",
+        source_type=source_type,
+        file_subtype="CNES_VINCULO",
+        competencia=_COMPETENCIA,
+        snapshot_mode="FULL",
+        snapshot_id=snapshot_id,
+        base_snapshot_id=None,
+        sequence=sequence,
+        previous_manifest_sha256=None,
+        manifest_sha256=hashlib.sha256(payload).hexdigest(),
+        created_at=_NOW,
     )
     seed_raw_manifest(adapter, record)
 
@@ -176,16 +205,23 @@ def _seed_full_chain(adapter: DynamoDBControlPlane, store: _FakeObjectStore) -> 
 
 
 def _dependencies(
-    adapter: DynamoDBControlPlane, executor: _FakeExecutor, store: _FakeObjectStore,
+    adapter: DynamoDBControlPlane,
+    executor: _FakeExecutor,
+    store: _FakeObjectStore,
 ) -> RunPlanningDependencies:
     return RunPlanningDependencies(
-        control_plane=adapter, object_store=store, executor=executor,
+        control_plane=adapter,
+        object_store=store,
+        executor=executor,
         source_catalog=build_source_catalog(),
     )
 
 
 def _execution(
-    *, policy=allow_execution, started=noop_execution_started, limit: int = 2,
+    *,
+    policy=allow_execution,
+    started=noop_execution_started,
+    limit: int = 2,
 ) -> ExecutionPolicyConfig:
     return ExecutionPolicyConfig(limit, 300, ExecutionCallbacks(policy, started))
 
@@ -193,14 +229,14 @@ def _execution(
 def _service(adapter, executor, store, clock, **execution_kwargs) -> RunPlanningService:
     dispatch_enabled = execution_kwargs.pop("dispatch_enabled", True)
     return RunPlanningService(
-        _dependencies(adapter, executor, store), _execution(**execution_kwargs), clock.now,
+        _dependencies(adapter, executor, store),
+        _execution(**execution_kwargs),
+        clock.now,
         dispatch_enabled=dispatch_enabled,
     )
 
 
-def test_plan_only_nao_cria_dispatch_para_o_processor_retomar(
-    adapter, executor, store, clock
-):
+def test_plan_only_nao_cria_dispatch_para_o_processor_retomar(adapter, executor, store, clock):
     adapter.put_run(_run())
     _seed_full_chain(adapter, store)
     service = _service(adapter, executor, store, clock, dispatch_enabled=False)
@@ -307,9 +343,13 @@ def test_bind_falho_cancela_execucao_e_relancamento_cria_geracao_nova(
     failed = _stored_dispatch(adapter)
     assert failed.state is DispatchState.TERMINAL
     assert failed.terminal_outcome is DispatchOutcome.CANCELED
-    assert executor.canceled == [CancelRunExecution(
-        tenant_id=_TENANT, run_id=_RUN_ID, execution_ref=f"exec-{failed.dispatch_id}",
-    )]
+    assert executor.canceled == [
+        CancelRunExecution(
+            tenant_id=_TENANT,
+            run_id=_RUN_ID,
+            execution_ref=f"exec-{failed.dispatch_id}",
+        )
+    ]
 
     service.launch(_TENANT, _RUN_ID)
 
@@ -348,14 +388,27 @@ def test_bind_contra_geracao_mais_nova_cancela_so_a_propria_execucao(
 
     def _bind_after_concurrent_redispatch(command: BindRunDispatch) -> RunDispatch:
         stale = _stored_dispatch(adapter)
-        adapter.finish_run_dispatch(FinishRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, dispatch_id=stale.dispatch_id,
-            outcome=DispatchOutcome.FAILED, finished_at=clock.now(),
-        ))
-        newer.append(adapter.reserve_run_dispatch(ReserveRunDispatch(
-            tenant_id=_TENANT, run_id=_RUN_ID, wave_id=stale.wave_id, unit_ids=stale.unit_ids,
-            now=clock.now(), lease_seconds=300,
-        )))
+        adapter.finish_run_dispatch(
+            FinishRunDispatch(
+                tenant_id=_TENANT,
+                run_id=_RUN_ID,
+                dispatch_id=stale.dispatch_id,
+                outcome=DispatchOutcome.FAILED,
+                finished_at=clock.now(),
+            )
+        )
+        newer.append(
+            adapter.reserve_run_dispatch(
+                ReserveRunDispatch(
+                    tenant_id=_TENANT,
+                    run_id=_RUN_ID,
+                    wave_id=stale.wave_id,
+                    unit_ids=stale.unit_ids,
+                    now=clock.now(),
+                    lease_seconds=300,
+                )
+            )
+        )
         return original(command)
 
     adapter.bind_run_dispatch = _bind_after_concurrent_redispatch
@@ -396,9 +449,14 @@ def test_replay_de_put_run_units_e_idempotente(adapter, executor, store, clock):
 
     refs = _raw_chain(_dependencies(adapter, executor, store), run)
     plan = plan_run(PlanRequest(run=run, manifests=refs, deployment_limit=2))
-    adapter.put_run_units(PutRunUnits(
-        tenant_id=_TENANT, run_id=_RUN_ID, expected_run_state=RunState.PLANNED, units=plan.units,
-    ))
+    adapter.put_run_units(
+        PutRunUnits(
+            tenant_id=_TENANT,
+            run_id=_RUN_ID,
+            expected_run_state=RunState.PLANNED,
+            units=plan.units,
+        )
+    )
 
     result = service.launch(_TENANT, _RUN_ID)
 
@@ -414,10 +472,13 @@ def test_launch_run_inexistente_falha(adapter, executor, store, clock):
 
 
 def test_launch_dependencies_divergentes_do_catalogo_falha(adapter, executor, store, clock):
-    mismatched = _run().model_copy(update={
-        "dependencies": (RunDependency(source_type="CNES_LOCAL", file_subtype="OTHER",
-                                        required=True),)
-    })
+    mismatched = _run().model_copy(
+        update={
+            "dependencies": (
+                RunDependency(source_type="CNES_LOCAL", file_subtype="OTHER", required=True),
+            )
+        }
+    )
     adapter.put_run(mismatched)
     service = _service(adapter, executor, store, clock)
 
@@ -425,10 +486,16 @@ def test_launch_dependencies_divergentes_do_catalogo_falha(adapter, executor, st
         service.launch(_TENANT, _RUN_ID)
 
 
-@pytest.mark.parametrize("state", [
-    RunState.PUBLISHED, RunState.PUBLISHED_DEGRADED, RunState.FAILED, RunState.CANCELED,
-])
-def test_launch_terminal_e_noop_read_only(adapter, executor, store, clock, state):
+@pytest.mark.parametrize(
+    "state",
+    [
+        RunState.PUBLISHED,
+        RunState.PUBLISHED_DEGRADED,
+        RunState.FAILED,
+        RunState.CANCELED,
+    ],
+)
+def test_launch_terminal_e_noop_read_only(adapter, executor, store, clock, state):  # noqa: PLR0913
     terminal = _run(state=state)
     adapter.put_run(terminal)
     service = _service(adapter, executor, store, clock)
@@ -490,9 +557,7 @@ def test_recover_relanca_estados_limitados_incluindo_publishing_replay(
     _seed_full_chain(adapter, store)
     service = _service(adapter, executor, store, clock)
     service.launch(_TENANT, _RUN_ID)
-    publishing = adapter.get_run(_TENANT, _RUN_ID).model_copy(
-        update={"state": RunState.PUBLISHING}
-    )
+    publishing = adapter.get_run(_TENANT, _RUN_ID).model_copy(update={"state": RunState.PUBLISHING})
     adapter.put_run(publishing)
     waiting = _run(state=RunState.WAITING_INPUTS, run_id="run-waiting")
     adapter.put_run(waiting)
@@ -513,22 +578,29 @@ def test_on_raw_manifest_accepted_lanca_apenas_runs_compativeis_e_retorna_none(
 ):
     waiting_match = _run(state=RunState.WAITING_INPUTS, run_id="run-match")
     waiting_other = _run(state=RunState.WAITING_INPUTS, run_id="run-other").model_copy(
-        update={"dependencies": (
-            RunDependency(source_type="SIHD", file_subtype="SIH", required=True),
-        )}
+        update={
+            "dependencies": (RunDependency(source_type="SIHD", file_subtype="SIH", required=True),)
+        }
     )
     adapter.put_run(waiting_match)
     adapter.put_run(waiting_other)
     _seed_full_chain(adapter, store)
     service = _service(adapter, executor, store, clock)
     record = RawManifestRecord(
-        tenant_id=_TENANT, manifest_id="manifest-trigger", manifest_key=(
-            f"raw/{_TENANT}/CNES_LOCAL/{_COMPETENCIA}/local-1/manifest.json"
-        ),
-        agent_id="agent-1", source_type="CNES_LOCAL", file_subtype="CNES_VINCULO",
-        competencia=_COMPETENCIA, snapshot_mode="FULL", snapshot_id="local-1",
-        base_snapshot_id=None, sequence=1, previous_manifest_sha256=None,
-        manifest_sha256="a" * 64, created_at=_NOW,
+        tenant_id=_TENANT,
+        manifest_id="manifest-trigger",
+        manifest_key=(f"raw/{_TENANT}/CNES_LOCAL/{_COMPETENCIA}/local-1/manifest.json"),
+        agent_id="agent-1",
+        source_type="CNES_LOCAL",
+        file_subtype="CNES_VINCULO",
+        competencia=_COMPETENCIA,
+        snapshot_mode="FULL",
+        snapshot_id="local-1",
+        base_snapshot_id=None,
+        sequence=1,
+        previous_manifest_sha256=None,
+        manifest_sha256="a" * 64,
+        created_at=_NOW,
     )
 
     outcome = service.on_raw_manifest_accepted(record)

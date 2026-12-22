@@ -30,6 +30,7 @@ from central_api.serving.aws_signed import (
 )
 from cnes_domain.ports.object_store import ObjectStat
 from cnes_domain.ports.serving import ServingGrant, ServingRequest
+from cnes_domain.types import TenantId
 from cnes_infra.aws.runtime import create_aws_clients
 from cnes_infra.aws.settings import AwsRuntimeSettings
 from packages.cnes_infra.tests.aws.production_values import PRODUCTION_VALUES
@@ -43,7 +44,7 @@ if TYPE_CHECKING:
     from cnes_domain.ports.serving import ServingAccessPort
 
 NOW = datetime(2026, 10, 12, 12, tzinfo=UTC)
-TENANT = "354130"
+TENANT = TenantId("354130")
 USER = "user-1"
 RUN_ID = "run-01"
 KEY = f"serving/{TENANT}/{RUN_ID}/overview.json"
@@ -58,7 +59,10 @@ LOGGERS = ("central_api", "cnes_domain", "cnes_infra", "uvicorn", "uvicorn.error
 class Policy:
     def __init__(self, grant: ServingGrant | None = None, error: Exception | None = None) -> None:
         self.grant = grant or ServingGrant(
-            tenant_id=TENANT, run_id=RUN_ID, version_id=RUN_ID, object_keys=(KEY,),
+            tenant_id=TENANT,
+            run_id=RUN_ID,
+            version_id=RUN_ID,
+            object_keys=(KEY,),
         )
         self.error = error
         self.requests: list[ServingRequest] = []
@@ -95,13 +99,16 @@ def signer(monkeypatch: pytest.MonkeyPatch) -> RecordingSigner:
     for name in ("AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_S3"):
         monkeypatch.delenv(name, raising=False)
     session = boto3.Session(
-        aws_access_key_id="AKIAPRODSERVINGTEST", aws_secret_access_key="test",  # noqa: S106
+        aws_access_key_id="AKIAPRODSERVINGTEST",
+        aws_secret_access_key="test",  # noqa: S106
     )
     return RecordingSigner(cast("S3Client", create_aws_clients(SETTINGS, session).s3))
 
 
 def _access(
-    signer: RecordingSigner, policy: Policy | None = None, store: Store | None = None,
+    signer: RecordingSigner,
+    policy: Policy | None = None,
+    store: Store | None = None,
     ttl: int = SETTINGS.serving_url_ttl_seconds,
 ) -> S3SignedServingAccess:
     return S3SignedServingAccess(
@@ -117,7 +124,8 @@ def _get(access: S3SignedServingAccess) -> Response:
     app.include_router(router)
     app.dependency_overrides[get_serving_principal] = lambda: ServingPrincipal(TENANT, USER)
     app.dependency_overrides[get_serving_delivery] = lambda: signed_serving_delivery(
-        access, lambda: NOW,
+        access,
+        lambda: NOW,
     )
     return TestClient(app).get(ROUTE, follow_redirects=False)
 
@@ -167,8 +175,12 @@ def test_envelope_e_privado_sem_cache(signer: RecordingSigner) -> None:
     ],
     ids=["membership", "entitlement", "billing-indisponivel", "pointer", "objeto-ausente"],
 )
-def test_autoriza_e_consulta_o_objeto_antes_de_assinar(
-    signer: RecordingSigner, code: str | None, present: bool, status: int, detail: str,
+def test_autoriza_e_consulta_o_objeto_antes_de_assinar(  # noqa: PLR0913
+    signer: RecordingSigner,
+    code: str | None,
+    present: bool,
+    status: int,
+    detail: str,
 ) -> None:
     policy = Policy(error=None if code is None else ServingUnavailable(code))
     store = Store(present=present)
@@ -185,7 +197,9 @@ def test_autoriza_e_consulta_o_objeto_antes_de_assinar(
 @pytest.mark.parametrize("prefix", ["raw", "normalized", "reconciliation", "tmp", "audit"])
 def test_nega_prefixos_nao_serving(signer: RecordingSigner, prefix: str) -> None:
     hostile = ServingGrant.model_construct(
-        tenant_id=TENANT, run_id=RUN_ID, version_id=RUN_ID,
+        tenant_id=TENANT,
+        run_id=RUN_ID,
+        version_id=RUN_ID,
         object_keys=(f"{prefix}/{TENANT}/{RUN_ID}/overview.json",),
     )
     store = Store()
@@ -197,14 +211,16 @@ def test_nega_prefixos_nao_serving(signer: RecordingSigner, prefix: str) -> None
             access.grant(SignedServingRequest(ACCESS_REQUEST, relative_name), NOW)
 
     assert (response.status_code, response.json()) == (
-        404, {"detail": "serving_document_not_found"},
+        404,
+        {"detail": "serving_document_not_found"},
     )
     assert (store.stats, signer.calls) == ([], [])
 
 
 @pytest.mark.parametrize("ttl", [30, 900])
 def test_envelope_declara_o_ttl_configurado_fora_da_producao(
-    signer: RecordingSigner, ttl: int,
+    signer: RecordingSigner,
+    ttl: int,
 ) -> None:
     body = _get(_access(signer, ttl=ttl)).json()
 
@@ -213,7 +229,8 @@ def test_envelope_declara_o_ttl_configurado_fora_da_producao(
 
 
 def test_falha_de_transporte_s3_na_autorizacao_vira_503_sem_chave_no_log(
-    signer: RecordingSigner, caplog: pytest.LogCaptureFixture,
+    signer: RecordingSigner,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     _capture_logs(caplog)
     endpoint = f"https://{REGIONAL_HOST}/{KEY}"
@@ -223,7 +240,8 @@ def test_falha_de_transporte_s3_na_autorizacao_vira_503_sem_chave_no_log(
     response = _get(_access(signer, policy, store))
 
     assert (response.status_code, response.json()) == (
-        503, {"detail": "active_serving_unavailable"},
+        503,
+        {"detail": "active_serving_unavailable"},
     )
     assert ROUTE in caplog.text
     for secret in (endpoint, KEY, SETTINGS.data_bucket):
@@ -232,16 +250,21 @@ def test_falha_de_transporte_s3_na_autorizacao_vira_503_sem_chave_no_log(
         (record.name, record.levelname, record.getMessage(), record.exc_info)
         for record in caplog.records
         if record.levelno >= logging.WARNING
-    ] == [(
-        "central_api.serving.aws_signed", "WARNING",
-        "serving_authorization_lookup_failed error=EndpointConnectionError", None,
-    )]
+    ] == [
+        (
+            "central_api.serving.aws_signed",
+            "WARNING",
+            "serving_authorization_lookup_failed error=EndpointConnectionError",
+            None,
+        )
+    ]
     assert policy.requests == [ACCESS_REQUEST]
     assert (store.stats, signer.calls) == ([], [])
 
 
 def test_url_assinada_nunca_aparece_em_log(
-    signer: RecordingSigner, caplog: pytest.LogCaptureFixture,
+    signer: RecordingSigner,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     _capture_logs(caplog)
 
@@ -258,7 +281,9 @@ def test_url_assinada_nunca_aparece_em_log(
 def test_envelope_e_grant_nao_vazam_url_nem_chave_no_repr(signer: RecordingSigner) -> None:
     grant = _access(signer).grant(SignedServingRequest(ACCESS_REQUEST, "overview.json"), NOW)
     envelope = ServingEnvelope(
-        url=grant.url, version_id=grant.version_id, expires_in=grant.expires_in,
+        url=grant.url,
+        version_id=grant.version_id,
+        expires_in=grant.expires_in,
     )
 
     rendered = " ".join((repr(grant), str(grant), repr(envelope), str(envelope)))

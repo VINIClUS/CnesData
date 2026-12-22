@@ -1,4 +1,5 @@
 """Fixtures da camada Floci: emulador fixado e pronto, nomes efêmeros e teardown garantido."""
+
 from __future__ import annotations
 
 import os

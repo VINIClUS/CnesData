@@ -1,11 +1,16 @@
-"""Snapshots atômicos e transições pareadas de validação DynamoDB."""
+"""Snapshots atômicos e transições pareadas de uso DynamoDB."""
 
 from typing import Any
 
 import pytest
 
-from cnes_domain.refresh_tokens import RefreshTokenContext, RefreshTokenUnavailable
+from cnes_domain.refresh_tokens import (
+    RefreshTokenContext,
+    RefreshTokenMutation,
+    RefreshTokenUnavailable,
+)
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
+    AGENT,
     DIGEST,
     NOW,
     TENANT,
@@ -46,6 +51,10 @@ def _response(*slots: object) -> dict[str, Any]:
 
 def _context() -> RefreshTokenContext:
     return RefreshTokenContext(TENANT, NOW)
+
+
+def _mutation() -> RefreshTokenMutation:
+    return RefreshTokenMutation(TENANT, NOW, 0)
 
 
 def _revoke_pair(boundary: DynamoBoundary) -> None:
@@ -93,7 +102,7 @@ def test_discovery_presente_mas_slot_nulo_ou_vazio_falha_fechado(
     override = _response(*slots)
     boundary.response_overrides["transact_get_items"] = override
     with pytest.raises(RefreshTokenUnavailable):
-        fresh_store(boundary).validate(TOKEN, _context())
+        fresh_store(boundary).mark_used(TOKEN, _mutation())
     request = requests_for(boundary, "transact_get_items")[0]
     assert "TableName" not in request
     assert [entry["Get"]["Key"] for entry in request["TransactItems"]] == [
@@ -107,7 +116,7 @@ def test_digest_ausente_na_descoberta_retorna_none_sem_snapshot(
     dynamodb_case: tuple[Any, Any],
 ) -> None:
     boundary, _ = dynamodb_case
-    assert fresh_store(boundary).validate(TOKEN, _context()) is None
+    assert fresh_store(boundary).mark_used(TOKEN, _mutation()) is False
     assert requests_for(boundary, "transact_get_items") == []
 
 
@@ -132,7 +141,7 @@ def test_envelope_snapshot_incompleto_nao_vira_ausencia_ou_sucesso(
     seed_item(boundary, _discovery_item())
     boundary.response_overrides["transact_get_items"] = response
     with pytest.raises(RefreshTokenUnavailable):
-        fresh_store(boundary).validate(TOKEN, _context())
+        fresh_store(boundary).mark_used(TOKEN, _mutation())
 
 
 def test_transicao_atomica_ativa_para_revogada_decide_pelo_snapshot(
@@ -147,8 +156,8 @@ def test_transicao_atomica_ativa_para_revogada_decide_pelo_snapshot(
         _revoke_pair(boundary)
         return original(**kwargs)
 
-    boundary.transact_get_items = interleave  # type: ignore[method-assign]
-    assert fresh_store(boundary).validate(TOKEN, _context()) is None
+    boundary.transact_get_items = interleave
+    assert fresh_store(boundary).has_active_for_agent(AGENT, _context()) is False
     digest = read_item(boundary, item_key(TENANT, DIGEST, "DIGEST"))
     agent = read_item(boundary, item_key(TENANT, DIGEST, "AGENT"))
     assert digest is not None
@@ -180,6 +189,6 @@ def test_snapshot_chave_de_agente_contraditoria_falha_sem_autorizar(
         )
         return original(**kwargs)
 
-    boundary.transact_get_items = interleave  # type: ignore[method-assign]
+    boundary.transact_get_items = interleave
     with pytest.raises(RefreshTokenUnavailable):
-        fresh_store(boundary).validate(TOKEN, _context())
+        fresh_store(boundary).mark_used(TOKEN, _mutation())

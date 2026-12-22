@@ -1,4 +1,5 @@
 """S3 Object Lock no Floci: COMPLIANCE, GOVERNANCE, legal hold e o sink de auditoria real."""
+
 from __future__ import annotations
 
 import time
@@ -12,6 +13,7 @@ from botocore.exceptions import ClientError
 
 from cnes_domain.control_plane.entities import OutboxEvent
 from cnes_domain.control_plane.errors import Conflict
+from cnes_domain.types import TenantId
 from cnes_infra.audit import S3ObjectLockAuditSink
 from tests.integration.floci._floci import outcome, unique_name
 from tests.integration.floci._iam import create_user, delete_user, statement
@@ -46,13 +48,23 @@ class _Lock:
 
     def delete(self, key: str, version_id: str, **options: Any) -> str:
         return outcome(
-            self.s3.delete_object, Bucket=self.bucket, Key=key, VersionId=version_id, **options,
+            self.s3.delete_object,
+            Bucket=self.bucket,
+            Key=key,
+            VersionId=version_id,
+            **options,
         )
 
     def exists(self, key: str, version_id: str) -> bool:
-        return outcome(
-            self.s3.head_object, Bucket=self.bucket, Key=key, VersionId=version_id,
-        ) == "OK"
+        return (
+            outcome(
+                self.s3.head_object,
+                Bucket=self.bucket,
+                Key=key,
+                VersionId=version_id,
+            )
+            == "OK"
+        )
 
     def retention(self, key: str, version_id: str) -> dict[str, Any]:
         response = self.s3.get_object_retention(Bucket=self.bucket, Key=key, VersionId=version_id)
@@ -82,7 +94,10 @@ def _retention(mode: str, until: datetime) -> dict[str, Any]:
 
 def _set_retention(lock: _Lock, key: str, version_id: str, retention: dict[str, Any]) -> str:
     return outcome(
-        lock.s3.put_object_retention, Bucket=lock.bucket, Key=key, VersionId=version_id,
+        lock.s3.put_object_retention,
+        Bucket=lock.bucket,
+        Key=key,
+        VersionId=version_id,
         Retention=retention,
     )
 
@@ -102,8 +117,13 @@ def _allow(lock: _Lock, *actions: str) -> dict[str, Any]:
 def _event(event_id: str, payload: dict[str, Any]) -> OutboxEvent:
     created_at = _now() - timedelta(days=1) + _SHORT
     return OutboxEvent(
-        tenant_id="354130", event_id=event_id, event_type="run.published",
-        aggregate_id="run-cap", payload=payload, created_at=created_at, delivered_at=None,
+        tenant_id=TenantId("354130"),
+        event_id=event_id,
+        event_type="run.published",
+        aggregate_id="run-cap",
+        payload=payload,
+        created_at=created_at,
+        delivered_at=None,
     )
 
 
@@ -182,7 +202,9 @@ def test_bypass_governance_com_permissao_remove_versao(lock: _Lock, cleanup: Exi
 
 @pytest.mark.parametrize("explicit_deny", [False, True], ids=["sem_permissao", "deny_explicito"])
 def test_floci_aceita_bypass_governance_sem_a_permissao_iam(
-    lock: _Lock, cleanup: ExitStack, explicit_deny: bool,
+    lock: _Lock,
+    cleanup: ExitStack,
+    explicit_deny: bool,
 ) -> None:
     statements = [_allow(lock, *_OBJECT_ACTIONS, *_DELETE_ACTIONS)]
     if explicit_deny:
@@ -192,7 +214,10 @@ def test_floci_aceita_bypass_governance_sem_a_permissao_iam(
     version = lock.retained(key, "GOVERNANCE", _now() + _HOUR)
 
     deleted = outcome(
-        s3.delete_object, Bucket=lock.bucket, Key=key, VersionId=version,
+        s3.delete_object,
+        Bucket=lock.bucket,
+        Key=key,
+        VersionId=version,
         BypassGovernanceRetention=True,
     )
 
@@ -205,7 +230,10 @@ def test_floci_aceita_bypass_governance_sem_a_permissao_iam(
     [("s3:DeleteObject", "OK"), ("s3:DeleteObjectVersion", "AccessDenied")],
 )
 def test_floci_autoriza_delete_de_versao_pela_acao_delete_object(
-    lock: _Lock, cleanup: ExitStack, action: str, expected: str,
+    lock: _Lock,
+    cleanup: ExitStack,
+    action: str,
+    expected: str,
 ) -> None:
     s3 = _user_s3(lock, cleanup, [_allow(lock, action)])
     key = _key("versao")
@@ -215,14 +243,18 @@ def test_floci_autoriza_delete_de_versao_pela_acao_delete_object(
 
 
 def test_floci_aceita_cabecalhos_de_lock_sem_put_object_retention(
-    lock: _Lock, cleanup: ExitStack,
+    lock: _Lock,
+    cleanup: ExitStack,
 ) -> None:
     s3 = _user_s3(lock, cleanup, [_allow(lock, "s3:PutObject")])
     key = _key("governance")
     until = _now() + _HOUR
 
     version = s3.put_object(
-        Bucket=lock.bucket, Key=key, Body=b"{}", ObjectLockMode="GOVERNANCE",
+        Bucket=lock.bucket,
+        Key=key,
+        Body=b"{}",
+        ObjectLockMode="GOVERNANCE",
         ObjectLockRetainUntilDate=until,
     )["VersionId"]
 
@@ -234,7 +266,10 @@ def test_legal_hold_bloqueia_delete_ate_ser_removido(lock: _Lock) -> None:
     version = lock.put(key, ObjectLockLegalHoldStatus="ON")
     blocked = (lock.delete(key, version), lock.delete(key, version, BypassGovernanceRetention=True))
     lock.s3.put_object_legal_hold(
-        Bucket=lock.bucket, Key=key, VersionId=version, LegalHold={"Status": "OFF"},
+        Bucket=lock.bucket,
+        Key=key,
+        VersionId=version,
+        LegalHold={"Status": "OFF"},
     )
 
     assert blocked == ("AccessDenied", "AccessDenied")
@@ -255,18 +290,24 @@ def test_sobrescrita_cria_nova_versao_e_preserva_a_retida(lock: _Lock) -> None:
 
 
 def test_retencao_padrao_do_bucket_aplica_governance_a_objetos_novos(
-    lock: _Lock, cleanup: ExitStack,
+    lock: _Lock,
+    cleanup: ExitStack,
 ) -> None:
     bucket = unique_name()
     create_bucket(lock.s3, bucket)
     cleanup.callback(delete_bucket, lock.s3, bucket)
-    lock.s3.put_object_lock_configuration(Bucket=bucket, ObjectLockConfiguration={
-        "ObjectLockEnabled": "Enabled",
-        "Rule": {"DefaultRetention": {"Mode": "GOVERNANCE", "Days": 1}},
-    })
+    lock.s3.put_object_lock_configuration(
+        Bucket=bucket,
+        ObjectLockConfiguration={
+            "ObjectLockEnabled": "Enabled",
+            "Rule": {"DefaultRetention": {"Mode": "GOVERNANCE", "Days": 1}},
+        },
+    )
     response = lock.s3.put_object(Bucket=bucket, Key="padrao.json", Body=b"{}")
     retention = lock.s3.get_object_retention(
-        Bucket=bucket, Key="padrao.json", VersionId=response["VersionId"],
+        Bucket=bucket,
+        Key="padrao.json",
+        VersionId=response["VersionId"],
     )["Retention"]
 
     assert retention["Mode"] == "GOVERNANCE"
@@ -274,14 +315,16 @@ def test_retencao_padrao_do_bucket_aplica_governance_a_objetos_novos(
 
 
 def test_floci_permite_suspender_versionamento_com_object_lock(
-    lock: _Lock, cleanup: ExitStack,
+    lock: _Lock,
+    cleanup: ExitStack,
 ) -> None:
     bucket = unique_name()
     create_bucket(lock.s3, bucket)
     cleanup.callback(delete_bucket, lock.s3, bucket)
 
     suspended = outcome(
-        lock.s3.put_bucket_versioning, Bucket=bucket,
+        lock.s3.put_bucket_versioning,
+        Bucket=bucket,
         VersioningConfiguration={"Status": "Suspended"},
     )
 
@@ -296,7 +339,10 @@ def test_floci_aplica_retencao_em_bucket_sem_object_lock(lock: _Lock, cleanup: E
     until = _now() + _HOUR
 
     lock.s3.put_object(
-        Bucket=bucket, Key="sem-lock.json", Body=b"{}", ObjectLockMode="GOVERNANCE",
+        Bucket=bucket,
+        Key="sem-lock.json",
+        Body=b"{}",
+        ObjectLockMode="GOVERNANCE",
         ObjectLockRetainUntilDate=until,
     )
     retention = lock.s3.get_object_retention(Bucket=bucket, Key="sem-lock.json")["Retention"]

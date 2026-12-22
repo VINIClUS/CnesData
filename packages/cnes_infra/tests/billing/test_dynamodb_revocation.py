@@ -20,7 +20,6 @@ from cnes_domain.billing.revocation import (
 )
 from cnes_domain.control_plane.enums import RunState
 from cnes_infra.billing.dynamodb_items import canonical_json
-from cnes_infra.billing.dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import (
     revocation_progress_key,
@@ -29,6 +28,7 @@ from cnes_infra.billing.keys import (
 )
 from cnes_infra.control_plane.dynamodb_keys import item_key, run_entity_key
 from cnes_infra.control_plane.dynamodb_run_codec import run_item
+from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, NOW, TENANT
 from packages.cnes_infra.tests.billing.revocation_support import (
     RUN_ID,
@@ -234,9 +234,7 @@ def test_fence_marca_run_e_companion_e_grava_evento_em_uma_transacao(env: RevEnv
 
     assert (fenced.cancel_requested, fenced.fencing_token) == (True, before.fencing_token + 1)
     assert fenced == env.store.get_run_billing_state(TENANT, RUN_ID)
-    assert (fenced.execution_dispatch_id, fenced.execution_ref) == (
-        dispatch.dispatch_id, "exec-1"
-    )
+    assert (fenced.execution_dispatch_id, fenced.execution_ref) == (dispatch.dispatch_id, "exec-1")
     assert fenced.execution_status == before.execution_status
     assert cast("Any", env.store.get_run(TENANT, RUN_ID)).state is RunState.CANCEL_REQUESTED
     assert len(env.spy.transactions) == 1
@@ -280,7 +278,7 @@ def test_mudanca_concorrente_antes_da_transacao_e_retentavel(env: RevEnv) -> Non
         state = env.store.get_run_billing_state(TENANT, RUN_ID)
         assert state is not None
         changed = replace(state, updated_at=state.updated_at + timedelta(seconds=1))
-        env.client.put_item(TableName=env.table, Item=encode_run_billing_state(changed))
+        put_companion(env.client, env.table, changed)
 
     before_transaction(env, "OUTBOXEVENT", mutate)
 
@@ -354,8 +352,11 @@ def test_fence_sem_run_e_permanente(env: RevEnv) -> None:
 
 def progress(**changes: Any) -> RevocationProgress:
     base = RevocationProgress(
-        billing_account_id=ACCOUNT, entitlement_version=1, phase=RevocationPhase.FENCING,
-        run_cursor=None, updated_at=NOW,
+        billing_account_id=ACCOUNT,
+        entitlement_version=1,
+        phase=RevocationPhase.FENCING,
+        run_cursor=None,
+        updated_at=NOW,
     )
     return replace(base, **changes)
 
@@ -375,7 +376,8 @@ def test_substitui_o_progresso_por_compare_and_set(env: RevEnv) -> None:
     started = progress()
     env.store.save_revocation_progress(None, started)
     advanced = progress(
-        phase=RevocationPhase.FINALIZING, run_cursor="RUN#a",
+        phase=RevocationPhase.FINALIZING,
+        run_cursor="RUN#a",
         updated_at=NOW + timedelta(seconds=5),
     )
 
@@ -403,9 +405,7 @@ def test_retorna_a_versao_mais_recente_do_progresso(env: RevEnv) -> None:
 
 
 @pytest.mark.parametrize("changes", [{"entitlement_version": 2}, {"billing_account_id": "ba_99"}])
-def test_rejeita_substituicao_de_progresso_de_outra_identidade(
-    env: RevEnv, changes: Any
-) -> None:
+def test_rejeita_substituicao_de_progresso_de_outra_identidade(env: RevEnv, changes: Any) -> None:
     with pytest.raises(ValueError, match="reason=revocation_progress_mismatch"):
         env.store.save_revocation_progress(progress(), progress(**changes))
 

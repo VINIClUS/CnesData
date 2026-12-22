@@ -90,7 +90,9 @@ _INVALID: list[tuple[Any, dict[str, Any], str]] = [
     ids=[f"{f.__name__}-{next(iter(o))}-{r}" for f, o, r in _INVALID],
 )
 def test_rejeita_campo_invalido_do_checkout_pendente(
-    factory: Any, overrides: dict[str, Any], reason: str,
+    factory: Any,
+    overrides: dict[str, Any],
+    reason: str,
 ) -> None:
     with pytest.raises(ValueError, match=f"reason={reason}"):
         factory(**overrides)

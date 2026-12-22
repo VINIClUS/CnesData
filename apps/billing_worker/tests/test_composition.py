@@ -48,7 +48,9 @@ def test_stripe_compoe_provider_e_storage_da_mesma_sessao() -> None:
 def test_repassa_endpoint_dynamodb_local() -> None:
     _worker, session, _stripe = _build(env(DYNAMODB_ENDPOINT_URL=" http://localhost:8000 "))
     session.client.assert_any_call(
-        "dynamodb", region_name=REGION, endpoint_url="http://localhost:8000",
+        "dynamodb",
+        region_name=REGION,
+        endpoint_url="http://localhost:8000",
     )
 
 

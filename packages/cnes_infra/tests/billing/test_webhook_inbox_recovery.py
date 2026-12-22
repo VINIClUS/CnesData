@@ -154,9 +154,7 @@ def test_leituras_de_item_ausente_retornam_none(context: Context) -> None:
     assert context.inbox.get_recovery_record("evt_01", EVENTUAL) is None
 
 
-@pytest.mark.parametrize(
-    ("consistency", "expected"), [(STRONG, True), (EVENTUAL, False)]
-)
+@pytest.mark.parametrize(("consistency", "expected"), [(STRONG, True), (EVENTUAL, False)])
 def test_leituras_enviam_consistent_read_conforme_consistencia(
     context: Context, consistency: Any, expected: bool
 ) -> None:
@@ -279,9 +277,7 @@ def test_candidato_atual_e_vencido_e_mantido(context: Context) -> None:
 
 
 @pytest.mark.parametrize("sort_key", ["sem_separador", "2026#zz", "2026#ff"])
-def test_candidato_com_chave_de_indice_invalida_e_corrupto(
-    context: Context, sort_key: str
-) -> None:
+def test_candidato_com_chave_de_indice_invalida_e_corrupto(context: Context, sort_key: str) -> None:
     with pytest.raises(PermanentBillingError, match="billing_item_corrupt"):
         _stale(context, sort_key)
 
@@ -320,7 +316,9 @@ class _UnreachableClient:
     ],
 )
 def test_falha_de_conexao_com_dynamodb_vira_dependencia_indisponivel(
-    context: Context, operation: str, call: Callable[[Context], Any],
+    context: Context,
+    operation: str,
+    call: Callable[[Context], Any],
 ) -> None:
     _pending(context)
     unreachable = _UnreachableClient(context.client, operation)

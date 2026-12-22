@@ -142,11 +142,20 @@ def test_cli_grava_entrypoints_anteriores_antes_de_publicar(
     dist = tmp_path / "dist.tar"
     dist.write_bytes(dist_tar({**old, "index.html": old["index.html"] + b"-next"}))
     previous = tmp_path / "previous.json"
-    arguments = ["--dist-tar", str(dist), "--bucket", BUCKET, "--distribution-id", DISTRIBUTION,
-                 "--previous", str(previous)]
+    arguments = [
+        "--dist-tar",
+        str(dist),
+        "--bucket",
+        BUCKET,
+        "--distribution-id",
+        DISTRIBUTION,
+        "--previous",
+        str(previous),
+    ]
     assert main(arguments, lambda bucket, distribution: clients) == 0
     record = json.loads(previous.read_text())
     assert record["bucket"] == BUCKET
     assert {item["key"]: item["sha256"] for item in record["entrypoints"]} == {
-        key: sha(old[key]) for key in ROOTS}
+        key: sha(old[key]) for key in ROOTS
+    }
     assert "dashboard_publish=done" in capsys.readouterr().out

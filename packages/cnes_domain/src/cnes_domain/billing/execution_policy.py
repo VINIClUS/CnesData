@@ -24,13 +24,14 @@ if TYPE_CHECKING:
     from cnes_domain.billing.ports import BillingAuditPort, ClockPort
     from cnes_domain.control_plane.entities import Run, RunDispatch
     from cnes_domain.ports.processing import StartRunExecution
+    from cnes_domain.types import TenantId
 
 logger = logging.getLogger(__name__)
 
 LOCAL_ENTITLEMENT_VERSION = 1
 
 
-def local_billing_account_id(tenant_id: str) -> str:
+def local_billing_account_id(tenant_id: TenantId) -> str:
     """Args: tenant_id: Tenant local.
     Returns: Identificador da conta de faturamento local.
     Raises: ValueError: Tenant em branco.
@@ -41,13 +42,13 @@ def local_billing_account_id(tenant_id: str) -> str:
 
 @runtime_checkable
 class ExecutionBindingPort(Protocol):
-    def get_active_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_active_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         raise NotImplementedError
 
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         raise NotImplementedError
 
-    def get_run_billing_state(self, tenant_id: str, run_id: str) -> RunBillingState | None:
+    def get_run_billing_state(self, tenant_id: TenantId, run_id: str) -> RunBillingState | None:
         raise NotImplementedError
 
     def bind_run_execution(self, command: RunExecutionBindingCommand) -> RunBillingState:
@@ -132,9 +133,7 @@ class BillingConcurrencyPolicy:
         if (dispatch.tenant_id, dispatch.run_id) != (run.tenant_id, run.run_id):
             raise PermanentBillingError("dispatch_identity_mismatch")
         now = self._dependencies.clock()
-        state = self._dependencies.control_plane.get_run_billing_state(
-            run.tenant_id, run.run_id
-        )
+        state = self._dependencies.control_plane.get_run_billing_state(run.tenant_id, run.run_id)
         if state is None:
             return self._without_companion(run, dispatch, requested_limit, now)
         if state.cancel_requested:

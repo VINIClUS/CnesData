@@ -1,4 +1,5 @@
 """Emit quality violation label + STEP_SUMMARY; exit 1 to fail CI job."""
+
 from __future__ import annotations
 
 import argparse
@@ -16,6 +17,7 @@ LABEL_MAP: dict[str, str] = {
     "memleak-soft": "needs-quality-review",
     "chaos": "needs-chaos-review",
     "negative": "needs-security-review",
+    "quality-heavy": "needs-quality-review",
 }
 
 

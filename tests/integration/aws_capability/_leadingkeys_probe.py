@@ -27,7 +27,11 @@ SEED_ITEMS = (
     {"pk": "OTHER#1", "gsi1pk": "ADMIN#1", "gsi1sk": "admin"},
 )
 GLOBAL, CURSOR, TENANT, ATTEMPTS, OTHER = (
-    "TENANT#_GLOBAL", "OUTBOX#CURSOR", "TENANT#x", "ENV#prod#ATTEMPTS", "OTHER#1",
+    "TENANT#_GLOBAL",
+    "OUTBOX#CURSOR",
+    "TENANT#x",
+    "ENV#prod#ATTEMPTS",
+    "OTHER#1",
 )
 PENDING, OUTBOX_OTHER, USER, ADMIN = "OUTBOX#PENDING", "OUTBOX#OTHER", "USER#1", "ADMIN#1"
 
@@ -114,9 +118,7 @@ class _Matrix:
         return session, seconds
 
     def audit(self) -> dict[str, object]:
-        session, seconds = self.open(
-            "audit", policies.AUDIT_DDB, policies.audit_dynamodb(self.arn)
-        )
+        session, seconds = self.open("audit", policies.AUDIT_DDB, policies.audit_dynamodb(self.arn))
         observed: dict[str, object] = {"assume_audit_seconds": seconds}
         observed["audit_get_ready_seconds"] = self.control(session, self.get(GLOBAL), "audit_get")
         observed["audit_get_other"] = self.code(session, self.get(OTHER))
@@ -142,9 +144,7 @@ class _Matrix:
 
     def ungranted(self, session: CommandPort) -> dict[str, object]:
         must(self.call(session, self.get(GLOBAL)), "audit_live_control")
-        put = Request(
-            "dynamodb", "put-item", {"TableName": self.table, "Item": _key(GLOBAL)}
-        )
+        put = Request("dynamodb", "put-item", {"TableName": self.table, "Item": _key(GLOBAL)})
         delete = Request("dynamodb", "delete-item", {"TableName": self.table, "Key": _key(GLOBAL)})
         scan = Request(
             "dynamodb", "scan", {"TableName": self.table, "Select": "COUNT", "ConsistentRead": True}

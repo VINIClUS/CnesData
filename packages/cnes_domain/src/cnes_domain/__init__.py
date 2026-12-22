@@ -21,7 +21,6 @@ from cnes_domain.control_plane.commands import (
     TransitionRun,
 )
 from cnes_domain.control_plane.entities import (
-    AccessRequest,
     Agent,
     DatasetPointer,
     DatasetVersion,
@@ -39,7 +38,6 @@ from cnes_domain.control_plane.entities import (
     Tenant,
 )
 from cnes_domain.control_plane.enums import (
-    AccessRequestState,
     AgentState,
     DispatchOutcome,
     DispatchState,
@@ -82,8 +80,6 @@ from cnes_domain.profiles import (
 )
 
 __all__ = [
-    "AccessRequest",
-    "AccessRequestState",
     "Agent",
     "AgentState",
     "BeginIdempotency",

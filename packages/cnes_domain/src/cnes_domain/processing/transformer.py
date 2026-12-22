@@ -14,8 +14,16 @@ ALERTA_ATIVO_SEM_CH: Final[str] = "ATIVO_SEM_CH"
 ALERTA_CH_OK: Final[str] = "OK"
 
 _COLUNAS_TEXTO: Final[tuple[str, ...]] = (
-    "CPF", "CNS", "NOME_PROFISSIONAL", "CBO", "CNES", "ESTABELECIMENTO",
-    "NOME_SOCIAL", "SEXO", "TIPO_VINCULO", "SUS",
+    "CPF",
+    "CNS",
+    "NOME_PROFISSIONAL",
+    "CBO",
+    "CNES",
+    "ESTABELECIMENTO",
+    "NOME_SOCIAL",
+    "SEXO",
+    "TIPO_VINCULO",
+    "SUS",
 )
 
 _MAPEAMENTO_NULOS_EQUIPE: Final[dict[str, str]] = {
@@ -25,6 +33,7 @@ _MAPEAMENTO_NULOS_EQUIPE: Final[dict[str, str]] = {
 }
 
 _SENTINELAS_NULO: set[str] = {"", "None", "nan", "NaN", "NaT"}
+_DIGITOS_CPF: Final[pl.Expr] = pl.col("CPF").str.replace_all(r"\D", "")
 
 
 def _aplicar_rq002_validar_cpf(df: pl.DataFrame) -> pl.DataFrame:
@@ -38,14 +47,12 @@ def _aplicar_rq002_validar_cpf(df: pl.DataFrame) -> pl.DataFrame:
     """
     if "CPF" not in df.columns:
         return df
-    mascara_invalido = (
-        pl.col("CPF").is_in(_SENTINELAS_NULO)
-        | (pl.col("CPF").str.len_chars() != 11)
-    )
+    mascara_invalido = pl.col("CPF").is_in(_SENTINELAS_NULO) | (pl.col("CPF").str.len_chars() != 11)
     invalidos = df.filter(mascara_invalido)
     if len(invalidos) > 0:
         logger.warning(
-            "RQ-002: cpf_invalido_count=%d", len(invalidos),
+            "RQ-002: cpf_invalido_count=%d",
+            len(invalidos),
         )
     return df.filter(~mascara_invalido)
 
@@ -65,9 +72,7 @@ def _aplicar_rq003_flag_carga_horaria(df: pl.DataFrame) -> pl.DataFrame:
         .otherwise(pl.lit(ALERTA_CH_OK))
         .alias("ALERTA_STATUS_CH")
     )
-    total_zumbis = df.filter(
-        pl.col("ALERTA_STATUS_CH") == ALERTA_ATIVO_SEM_CH
-    ).height
+    total_zumbis = df.filter(pl.col("ALERTA_STATUS_CH") == ALERTA_ATIVO_SEM_CH).height
     if total_zumbis > 0:
         logger.warning(
             "RQ-003: %d vínculo(s) com carga horária zero (ATIVO_SEM_CH).",
@@ -94,7 +99,8 @@ def transformar(
 
     strip_exprs = [
         pl.col(c).cast(pl.Utf8).str.strip_chars().alias(c)
-        for c in _COLUNAS_TEXTO if c in resultado.columns
+        for c in _COLUNAS_TEXTO
+        if c in resultado.columns
     ]
     if strip_exprs:
         resultado = resultado.with_columns(strip_exprs)
@@ -104,13 +110,9 @@ def transformar(
             pl.when(pl.col("CPF").is_in(_SENTINELAS_NULO))
             .then(pl.col("CPF"))
             .otherwise(
-                pl.when(pl.col("CPF").str.replace_all(r"\D", "") == "")
+                pl.when((_DIGITOS_CPF == "") | _DIGITOS_CPF.str.contains("[^0-9]"))
                 .then(pl.lit(""))
-                .otherwise(
-                    pl.col("CPF")
-                    .str.replace_all(r"\D", "")
-                    .str.pad_start(11, "0")
-                )
+                .otherwise(_DIGITOS_CPF.str.pad_start(11, "0"))
             )
             .alias("CPF")
         )
@@ -143,6 +145,7 @@ def transformar(
 
     logger.info(
         "Transformação concluída. Entrada: %d → Saída: %d registro(s).",
-        len(df), len(resultado),
+        len(df),
+        len(resultado),
     )
     return resultado

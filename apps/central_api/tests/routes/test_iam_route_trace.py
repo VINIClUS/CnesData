@@ -1,4 +1,5 @@
 """Toda chamada AWS das rotas de produção está no fixture que trava a policy da API."""
+
 from __future__ import annotations
 
 import os

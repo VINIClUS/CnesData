@@ -76,10 +76,14 @@ def _publish(path: Path, document: object, mode: int = 0o440) -> Path:
 
 
 def _assert_refused(
-    result: subprocess.CompletedProcess[str], code: str, path: str,
+    result: subprocess.CompletedProcess[str],
+    code: str,
+    path: str,
 ) -> None:
     assert (result.returncode, result.stdout, result.stderr) == (
-        REFUSAL_EXIT, "", f"credentials_json={code} path={path}\n",
+        REFUSAL_EXIT,
+        "",
+        f"credentials_json={code} path={path}\n",
     )
     assert SECRET not in result.stderr
     assert TOKEN not in result.stderr
@@ -103,9 +107,7 @@ def test_leitor_usa_so_biblioteca_padrao() -> None:
     allowed = {"json", "os", "re", "stat", "sys", "time", "datetime", "errno", "__future__"}
     lines = READER_SOURCE.read_text(encoding="utf-8").splitlines()
     imported = {
-        line.split()[1].split(".")[0]
-        for line in lines
-        if line.startswith(("import ", "from "))
+        line.split()[1].split(".")[0] for line in lines if line.startswith(("import ", "from "))
     }
 
     assert imported <= allowed
@@ -134,7 +136,8 @@ REFUSED_DOCUMENTS: dict[str, tuple[str, Callable[[], object]]] = {
     "menos_de_960s": ("expiration_window", lambda: _document(900)),
     "mais_de_3600s": ("expiration_window", lambda: _document(3700)),
     "chave_de_longo_prazo": (
-        "access_key", lambda: _document(AccessKeyId=LONG_TERM_KEY),
+        "access_key",
+        lambda: _document(AccessKeyId=LONG_TERM_KEY),
     ),
     "chave_curta": ("access_key", lambda: _document(AccessKeyId="ASIAGENA")),
     "chave_minuscula": ("access_key", lambda: _document(AccessKeyId="asiagena000000000001")),
@@ -150,23 +153,30 @@ REFUSED_DOCUMENTS: dict[str, tuple[str, Callable[[], object]]] = {
     "versao_2": ("version", lambda: _document(Version=2)),
     "versao_texto": ("version", lambda: _document(Version="1")),
     "expiration_fracionaria": (
-        "expiration_format", lambda: _document(Expiration="2026-11-14T12:00:00.5Z"),
+        "expiration_format",
+        lambda: _document(Expiration="2026-11-14T12:00:00.5Z"),
     ),
     "expiration_com_offset": (
-        "expiration_format", lambda: _document(Expiration="2026-11-14T12:00:00+00:00"),
+        "expiration_format",
+        lambda: _document(Expiration="2026-11-14T12:00:00+00:00"),
     ),
     "expiration_impossivel": (
-        "expiration_format", lambda: _document(Expiration="2026-13-40T12:00:00Z"),
+        "expiration_format",
+        lambda: _document(Expiration="2026-13-40T12:00:00Z"),
     ),
     "expiration_nao_string": ("expiration_format", lambda: _document(Expiration=1)),
 }
 
 
 @pytest.mark.parametrize(
-    ("code", "build"), list(REFUSED_DOCUMENTS.values()), ids=list(REFUSED_DOCUMENTS),
+    ("code", "build"),
+    list(REFUSED_DOCUMENTS.values()),
+    ids=list(REFUSED_DOCUMENTS),
 )
 def test_leitor_recusa_documento_fora_do_contrato(
-    tmp_path: Path, code: str, build: Callable[[], object],
+    tmp_path: Path,
+    code: str,
+    build: Callable[[], object],
 ) -> None:
     path = _publish(tmp_path / "aws-credentials.json", build())
 
@@ -177,7 +187,8 @@ REFUSED_BYTES: dict[str, tuple[str, bytes]] = {
     "json_invalido": ("invalid_json", b"{"),
     "nao_utf8": ("invalid_json", b"\xff\xfe"),
     "chave_duplicada": (
-        "duplicate_key", b'{"Version": 1, "Version": 1}',
+        "duplicate_key",
+        b'{"Version": 1, "Version": 1}',
     ),
     "vazio": ("size", b""),
     "acima_de_8_kib": ("size", b" " * (SIZE_LIMIT + 1)),
@@ -185,7 +196,9 @@ REFUSED_BYTES: dict[str, tuple[str, bytes]] = {
 
 
 @pytest.mark.parametrize(
-    ("code", "body"), list(REFUSED_BYTES.values()), ids=list(REFUSED_BYTES),
+    ("code", "body"),
+    list(REFUSED_BYTES.values()),
+    ids=list(REFUSED_BYTES),
 )
 def test_leitor_recusa_bytes_fora_do_contrato(tmp_path: Path, code: str, body: bytes) -> None:
     path = _write(tmp_path / "aws-credentials.json", body)
@@ -227,7 +240,8 @@ def test_leitor_recusa_diretorio(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "relative", ["aws-credentials.json", "ausente/aws-credentials.json"],
+    "relative",
+    ["aws-credentials.json", "ausente/aws-credentials.json"],
     ids=["arquivo-ausente", "diretorio-ausente"],
 )
 def test_leitor_recusa_arquivo_ausente(tmp_path: Path, relative: str) -> None:
@@ -247,14 +261,17 @@ def test_leitor_recusa_arquivo_ilegivel(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "arguments", [(), ("aws-credentials.json",), ("/a.json", "/b.json")],
+    "arguments",
+    [(), ("aws-credentials.json",), ("/a.json", "/b.json")],
     ids=["sem-argumento", "path-relativo", "dois-argumentos"],
 )
 def test_leitor_recusa_uso_fora_do_contrato(arguments: tuple[str, ...]) -> None:
     result = _run(*arguments)
 
     assert (result.returncode, result.stdout, result.stderr) == (
-        REFUSAL_EXIT, "", "credentials_json=usage\n",
+        REFUSAL_EXIT,
+        "",
+        "credentials_json=usage\n",
     )
 
 
@@ -269,7 +286,9 @@ def test_leitor_recusa_uso_fora_do_contrato(arguments: tuple[str, ...]) -> None:
     ids=["960-recusa", "961-aceita", "3600-aceita", "3601-recusa"],
 )
 def test_janela_de_validade_exige_mais_de_960s_e_no_maximo_3600s(
-    reader: Any, lifetime: int, accepted: bool,
+    reader: Any,
+    lifetime: int,
+    accepted: bool,
 ) -> None:
     now = 1_800_000_000
     document = _document(Expiration=_instant(now + lifetime))
@@ -288,4 +307,3 @@ def test_saida_do_leitor_e_estavel_e_sem_espaco(tmp_path: Path) -> None:
     result = _run(str(path))
 
     assert result.stdout == json.dumps(dict(sorted(document.items())), separators=(",", ":"))
-

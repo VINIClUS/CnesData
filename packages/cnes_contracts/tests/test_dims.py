@@ -1,4 +1,5 @@
 """Testes de contratos de dims."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime

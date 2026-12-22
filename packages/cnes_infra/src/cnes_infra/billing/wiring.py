@@ -72,7 +72,9 @@ class ChainedExecutionStarted:
 
 class ShadowEntitlementGate(EntitlementGate):
     def __init__(
-        self, dependencies: EntitlementGateDependencies, observer: ShadowObserver,
+        self,
+        dependencies: EntitlementGateDependencies,
+        observer: ShadowObserver,
     ) -> None:
         super().__init__(dependencies)
         self._observer = observer
@@ -82,15 +84,21 @@ class ShadowEntitlementGate(EntitlementGate):
         Returns: Autorização sem medição; o snapshot real é apenas observado.
         """
         authorization = super().authorize_create_run(request)
-        self._observer.observe(ShadowObservation(
-            EntitlementAction.CREATE_RUN, request.tenant_id, request.billing_account_id,
-        ))
+        self._observer.observe(
+            ShadowObservation(
+                EntitlementAction.CREATE_RUN,
+                request.tenant_id,
+                request.billing_account_id,
+            )
+        )
         return authorization
 
 
 def _run_settings(resources: BillingGateResources) -> RunReservationSettings:
     return RunReservationSettings(
-        resources.deployment_max_concurrency, lambda: str(uuid4()), RESERVATION_TTL,
+        resources.deployment_max_concurrency,
+        lambda: str(uuid4()),
+        RESERVATION_TTL,
     )
 
 
@@ -113,19 +121,22 @@ def _dynamodb_resources(resources: BillingGateResources) -> tuple[Any, str]:
 
 
 def _enforced(
-    settings: BillingSettings, resources: BillingGateResources, client: Any, table: str,
+    settings: BillingSettings,
+    resources: BillingGateResources,
+    client: Any,
+    table: str,
 ) -> BillingEnforcement:
     from cnes_infra.billing.audit_outbox import BestEffortBillingAudit, DynamoBillingAudit
     from cnes_infra.billing.cache import LocalEntitlementCache
     from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-    from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+    from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 
     clock = resources.clock
     metrics = build_billing_metrics(settings.metrics_environment)
     audit = BestEffortBillingAudit(DynamoBillingAudit(client, table), metrics, clock)
     ttl = settings.cache_ttl_seconds
     cache = LocalEntitlementCache(ttl, clock) if ttl > 0 else None
-    quotas = DynamoQuotaReservations(client, table, clock)
+    quotas = QuotaLedger(client, table, clock)
     gate = EntitlementGate(
         EntitlementGateDependencies(
             DynamoEntitlementProjection(client, table, clock),
@@ -146,31 +157,37 @@ def _unmetered(resources: BillingGateResources) -> BillingEnforcement:
 
 
 def _shadow(
-    settings: BillingSettings, resources: BillingGateResources, client: Any, table: str,
+    settings: BillingSettings,
+    resources: BillingGateResources,
+    client: Any,
+    table: str,
 ) -> BillingEnforcement:
     from cnes_infra.billing.audit_outbox import BestEffortBillingAudit, DynamoBillingAudit
-    from cnes_infra.billing.dynamodb_capacity_counters import DynamoCapacityCounters
     from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
     from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
+    from cnes_infra.billing.dynamodb_quota_counters import DynamoCapacityCounters
 
     clock = resources.clock
     metrics = build_billing_metrics(settings.metrics_environment)
     audit = BestEffortBillingAudit(DynamoBillingAudit(client, table), metrics, clock)
-    observer = ShadowEntitlementObserver(ShadowObserverDependencies(
-        DynamoBillingCatalog(client, table, clock),
-        DynamoEntitlementProjection(client, table, clock),
-        DynamoCapacityCounters(client, table),
-        audit,
-        clock,
-        metrics,
-    ))
+    observer = ShadowEntitlementObserver(
+        ShadowObserverDependencies(
+            DynamoBillingCatalog(client, table, clock),
+            DynamoEntitlementProjection(client, table, clock),
+            DynamoCapacityCounters(client, table),
+            audit,
+            clock,
+            metrics,
+        )
+    )
     dependencies = _unmetered_dependencies(resources)
     gate = ShadowEntitlementGate(dependencies, observer)
     return BillingEnforcement(gate, dependencies.quotas, audit, observer)
 
 
 def build_billing_enforcement(
-    settings: BillingSettings, resources: BillingGateResources,
+    settings: BillingSettings,
+    resources: BillingGateResources,
 ) -> BillingEnforcement:
     """Args: settings: Modo de billing; resources: Relógio, limite e DynamoDB.
     Returns: Gate e port de capacidade da mesma composição por modo.
@@ -186,7 +203,8 @@ def build_billing_enforcement(
 
 
 def build_entitlement_gate(
-    settings: BillingSettings, resources: BillingGateResources,
+    settings: BillingSettings,
+    resources: BillingGateResources,
 ) -> EntitlementGate:
     """Args: settings: Modo de billing; resources: Relógio, limite e DynamoDB.
     Returns: Gate sem medição, em sombra ou com enforcement sobre DynamoDB.
@@ -196,7 +214,8 @@ def build_entitlement_gate(
 
 
 def _execution_audit(
-    settings: BillingSettings, resources: BillingGateResources,
+    settings: BillingSettings,
+    resources: BillingGateResources,
 ) -> BillingAuditPort | None:
     if settings.mode is not BillingMode.STRIPE:
         return None
@@ -222,7 +241,10 @@ def build_execution_callbacks(
     """
     audit = _execution_audit(settings, resources)
     deps = BillingExecutionDependencies(
-        control_plane, resources.clock, settings.execution_mode, audit,
+        control_plane,
+        resources.clock,
+        settings.execution_mode,
+        audit,
     )
     started = ChainedExecutionStarted(BillingExecutionStarted(deps), execution_started)
     return ExecutionCallbacks(BillingConcurrencyPolicy(deps), started)

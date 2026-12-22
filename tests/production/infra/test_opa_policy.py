@@ -15,12 +15,8 @@ from tests.production.infra.conftest import require_tool
 type Report = list[Node]
 type Conftest = Callable[..., tuple[int, Report]]
 
-PRODUCT_COST = (
-    "cost_over_limit scope=product scenario={} total_usd=8.01 limit_usd=8.00"
-)
-AGGREGATE_COST = (
-    "cost_over_limit scope=aggregate scenario={} total_usd=15.01 limit_usd=15.00"
-)
+PRODUCT_COST = "cost_over_limit scope=product scenario={} total_usd=8.01 limit_usd=8.00"
+AGGREGATE_COST = "cost_over_limit scope=aggregate scenario={} total_usd=15.01 limit_usd=15.00"
 WAF_UNGATED = "waf_unbound_exposure line=waf_dedicated reason=activation_gate_incomplete"
 REJECTIONS = {
     "nat_gateway.json": [
@@ -64,7 +60,9 @@ FORBIDDEN = {
     "elb_classico.json": ("load_balancer", "aws_elb", "aws_elb.main"),
     "aurora.json": ("database", "aws_rds_cluster", "aws_rds_cluster.main"),
     "shield_advanced.json": (
-        "paid_plan", "aws_shield_subscription", "aws_shield_subscription.main",
+        "paid_plan",
+        "aws_shield_subscription",
+        "aws_shield_subscription.main",
     ),
     "athena_capacity_reservation.json": (
         "paid_plan",
@@ -89,9 +87,7 @@ REJECTIONS["manifesto_sem_waf.json"] = ["waf_line_missing line=waf_dedicated"]
 REJECTIONS["waf_sem_evidencia_pendente.json"] = [WAF_UNGATED]
 REJECTIONS["waf_com_bloqueio_consultivo.json"] = [WAF_UNGATED]
 REJECTIONS["waf_verificada_sem_link.json"] = ["evidence_without_link line=waf_dedicated"]
-REJECTIONS["waf_verificada_com_link_invalido.json"] = [
-    "evidence_without_link line=waf_dedicated"
-]
+REJECTIONS["waf_verificada_com_link_invalido.json"] = ["evidence_without_link line=waf_dedicated"]
 REJECTIONS["regiao_em_modulo.json"] = [
     "forbidden_region region=us-west-2 type=aws_s3_bucket address=module.child.aws_s3_bucket.west"
 ]
@@ -162,20 +158,36 @@ FREE_PLAN_INELIGIBLE = {
     "aws_cloudfront_field_level_encryption_config": ("fle",),
     "aws_wafv2_rule_group": ("own",),
     "aws_cloudfront_distribution": (
-        "politica_propria", "headers_proprios", "origem_propria", "legado", "realtime",
-        "criptografia", "logs", "comportamentos", "ordenado_proprio",
+        "politica_propria",
+        "headers_proprios",
+        "origem_propria",
+        "legado",
+        "realtime",
+        "criptografia",
+        "logs",
+        "comportamentos",
+        "ordenado_proprio",
     ),
     "aws_wafv2_web_acl": (
-        "grupo_proprio", "parceiro", "bot_control", "atp", "acfp", "seis_regras", "rule_json",
+        "grupo_proprio",
+        "parceiro",
+        "bot_control",
+        "atp",
+        "acfp",
+        "seis_regras",
+        "rule_json",
     ),
 }
 EXPOSED["cloudfront_fora_do_free.json"] = tuple(
     ("free_plan_ineligible", kind, label)
-    for kind, labels in FREE_PLAN_INELIGIBLE.items() for label in labels
+    for kind, labels in FREE_PLAN_INELIGIBLE.items()
+    for label in labels
 )
 REJECTIONS |= {
-    name: [f"forbidden_resource reason={reason} type={kind} address={kind}.{label}"
-           for reason, kind, label in entries]
+    name: [
+        f"forbidden_resource reason={reason} type={kind} address={kind}.{label}"
+        for reason, kind, label in entries
+    ]
     for name, entries in EXPOSED.items()
 }
 REJECTIONS["segredo_por_nome.json"] = [
@@ -193,8 +205,15 @@ def fixture_conftest() -> Conftest:
     def run(*targets: str | Path, extra: tuple[str, ...] = ()) -> tuple[int, Report]:
         assert (POLICIES / "cnesdata.rego").is_file(), "policy_missing"
         command = [
-            executable, "test", *map(str, targets), "--policy", str(POLICIES), "--output", "json",
-            "--no-color", *extra,
+            executable,
+            "test",
+            *map(str, targets),
+            "--policy",
+            str(POLICIES),
+            "--output",
+            "json",
+            "--no-color",
+            *extra,
         ]
         done = subprocess.run(  # noqa: S603
             command, check=False, capture_output=True, cwd=REPO_ROOT, text=True

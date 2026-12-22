@@ -1,4 +1,5 @@
 """Tests for scripts/compare_cnes_data_plane_cli.py."""
+
 from __future__ import annotations
 
 import hashlib

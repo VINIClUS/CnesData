@@ -1,4 +1,5 @@
 """O runtime do audit nunca monta ModeCanaryContext nem lê o record ou o control do owner."""
+
 from __future__ import annotations
 
 import ast
@@ -28,8 +29,15 @@ if TYPE_CHECKING:
     from boto3.session import Session
 
 _SOURCE = Path(aws_composition.__file__)
-_FORBIDDEN = frozenset({"ModeCanaryContext", "_mode_canary_parts", "_build_assembly",
-                        "load_unit_binding", "initialize_control"})
+_FORBIDDEN = frozenset(
+    {
+        "ModeCanaryContext",
+        "_mode_canary_parts",
+        "_build_assembly",
+        "load_unit_binding",
+        "initialize_control",
+    }
+)
 
 
 @pytest.fixture
@@ -49,24 +57,34 @@ def _forbidden(*args: object, **kwargs: object) -> None:
 
 
 def test_build_do_audit_runtime_nao_referencia_o_contexto_de_modo() -> None:
-    names = {node.id for node in ast.walk(_function("build_aws_audit_runtime"))
-             if isinstance(node, ast.Name)}
+    names = {
+        node.id
+        for node in ast.walk(_function("build_aws_audit_runtime"))
+        if isinstance(node, ast.Name)
+    }
     assert names & _FORBIDDEN == set()
 
 
 def test_audit_runtime_tem_so_control_plane_sink_clock_e_retencao() -> None:
     assert [field.name for field in fields(AwsAuditRuntime)] == [
-        "control_plane", "sink", "clock", "retention_days"]
+        "control_plane",
+        "sink",
+        "clock",
+        "retention_days",
+    ]
 
 
 def test_build_do_audit_runtime_nao_constroi_contexto_de_modo(
-        outbox: OutboxHarness, monkeypatch: pytest.MonkeyPatch) -> None:
+    outbox: OutboxHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
     for name in ("ModeCanaryContext", "_mode_canary_parts", "load_unit_binding"):
         monkeypatch.setattr(aws_composition, name, _forbidden)
     boto3.client("s3", region_name="us-east-1").create_bucket(
-        Bucket="audit-sem-record", ObjectLockEnabledForBucket=True)
-    settings = AwsAuditDispatchSettings("us-east-1", _TABLE_NAME, "audit-sem-record", 3650,
-                                        None, None, production_policy=False)
+        Bucket="audit-sem-record", ObjectLockEnabledForBucket=True
+    )
+    settings = AwsAuditDispatchSettings(
+        "us-east-1", _TABLE_NAME, "audit-sem-record", 3650, None, None, production_policy=False
+    )
     runtime = build_aws_audit_runtime(settings, cast("Session", boto3.Session()), lambda: _NOW)
     assert type(runtime) is AwsAuditRuntime
 

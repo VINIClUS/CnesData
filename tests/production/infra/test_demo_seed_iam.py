@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from cnes_domain.types import TenantId
 from cnes_infra.control_plane.dynamodb_keys import tenant_partition
 from tests.production.infra._processing_native import _native_result
 from tests.production.infra._step_functions_iam_contracts import (
@@ -22,15 +23,14 @@ ACCOUNT = "123456789012"
 PREFIX = "cnesdata-prod"
 TABLE = f"arn:aws:dynamodb:us-east-2:{ACCOUNT}:table/{PREFIX}-control-plane"
 RUNTIME_BASE: Node = {
-    "name_prefix": PREFIX, "account_id": ACCOUNT,
+    "name_prefix": PREFIX,
+    "account_id": ACCOUNT,
     "repository_arn": f"arn:aws:ecr:us-east-2:{ACCOUNT}:repository/{PREFIX}",
     "log_group_arn": f"arn:aws:logs:us-east-2:{ACCOUNT}:log-group:/ecs/{PREFIX}-processor:*",
     "state_machine_arn": f"arn:aws:states:us-east-2:{ACCOUNT}:stateMachine:{PREFIX}",
     "runtime_grants": {
         "table_arn": TABLE,
-        "index_arns": {
-            name: f"{TABLE}/index/{name}" for name in ("gsi1", "gsi3", "gsi4", "gsi6")
-        },
+        "index_arns": {name: f"{TABLE}/index/{name}" for name in ("gsi1", "gsi3", "gsi4", "gsi6")},
         "data_bucket_arn": f"arn:aws:s3:::{PREFIX}-data",
         "audit_bucket_arn": f"arn:aws:s3:::{PREFIX}-audit",
         "api_role_arn": f"arn:aws:iam::{ACCOUNT}:role/{PREFIX}-api",
@@ -164,7 +164,7 @@ def _documents(events: list[Node]) -> tuple[Node, Node]:
 
 
 def _condition_matches(condition: Node, context: Node) -> bool:
-    for operator, entries in condition.items():
+    for operator, entries in condition.items():  # noqa: PLR1702
         for key, expected in entries.items():
             actual = context.get(key)
             values = expected if isinstance(expected, list) else [expected]
@@ -245,7 +245,7 @@ def test_contrato_tem_nove_campos_e_hash_da_policy_real(demo_events: list[Node])
         "max_session_duration_seconds": 3600,
         "allowed_actions": ["dynamodb:GetItem", "dynamodb:PutItem"],
     }
-    assert tenant_partition("demo") == PK
+    assert tenant_partition(TenantId("demo")) == PK
 
 
 def test_documentos_renderizados_respeitam_matriz_e_grants_exatos(demo_events: list[Node]) -> None:

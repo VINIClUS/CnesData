@@ -27,14 +27,20 @@ from scripts.compare_cnes_data_plane import (
 VERSIONED_ROOT = Path(__file__).parents[1] / "docs" / "fixtures" / "data-plane"
 
 _KPIS = {
-    "match_count": 3, "local_only_count": 2, "national_only_count": 2,
-    "conflict_count": 1, "reconciled_row_count": 7, "active_professional_count": 6,
+    "match_count": 3,
+    "local_only_count": 2,
+    "national_only_count": 2,
+    "conflict_count": 1,
+    "reconciled_row_count": 7,
+    "active_professional_count": 6,
 }
 _DIVERGENCES = [
     {
         "natural_key": {
-            "identity": "999000000000002", "CNES": "1234567",
-            "CBO": "225125", "COMPETENCIA": "2026-01",
+            "identity": "999000000000002",
+            "CNES": "1234567",
+            "CBO": "225125",
+            "COMPETENCIA": "2026-01",
         },
         "field": "CH_TOTAL",
         "local_value": 40,
@@ -61,21 +67,38 @@ def _gold_frame() -> pl.DataFrame:
     return pl.DataFrame(
         [
             {
-                "CPF": "90000000001", "CNS": "999000000000001",
-                "NOME_PROFISSIONAL": "PROFISSIONAL TESTE 001", "NOME_SOCIAL": None,
-                "SEXO": "F", "CBO": "225125", "CNES": "1234567",
-                "TIPO_VINCULO": "01", "SUS": "S", "CH_TOTAL": 40,
-                "CH_AMBULATORIAL": 20, "CH_OUTRAS": 0, "CH_HOSPITALAR": 20,
+                "CPF": "90000000001",
+                "CNS": "999000000000001",
+                "NOME_PROFISSIONAL": "PROFISSIONAL TESTE 001",
+                "NOME_SOCIAL": None,
+                "SEXO": "F",
+                "CBO": "225125",
+                "CNES": "1234567",
+                "TIPO_VINCULO": "01",
+                "SUS": "S",
+                "CH_TOTAL": 40,
+                "CH_AMBULATORIAL": 20,
+                "CH_OUTRAS": 0,
+                "CH_HOSPITALAR": 20,
                 "COMPETENCIA": "2026-01",
                 "_source_manifest_ids": ["fixture-cnes-local-v1", "fixture-cnes-nacional-v1"],
             },
         ],
         schema={
-            "CPF": pl.String, "CNS": pl.String, "NOME_PROFISSIONAL": pl.String,
-            "NOME_SOCIAL": pl.String, "SEXO": pl.String, "CBO": pl.String,
-            "CNES": pl.String, "TIPO_VINCULO": pl.String, "SUS": pl.String,
-            "CH_TOTAL": pl.Int64, "CH_AMBULATORIAL": pl.Int64, "CH_OUTRAS": pl.Int64,
-            "CH_HOSPITALAR": pl.Int64, "COMPETENCIA": pl.String,
+            "CPF": pl.String,
+            "CNS": pl.String,
+            "NOME_PROFISSIONAL": pl.String,
+            "NOME_SOCIAL": pl.String,
+            "SEXO": pl.String,
+            "CBO": pl.String,
+            "CNES": pl.String,
+            "TIPO_VINCULO": pl.String,
+            "SUS": pl.String,
+            "CH_TOTAL": pl.Int64,
+            "CH_AMBULATORIAL": pl.Int64,
+            "CH_OUTRAS": pl.Int64,
+            "CH_HOSPITALAR": pl.Int64,
+            "COMPETENCIA": pl.String,
             "_source_manifest_ids": pl.List(pl.String),
         },
     )
@@ -85,7 +108,7 @@ def _write_json(path: Path, payload: object) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def _write_directory(
+def _write_directory(  # noqa: PLR0913
     root: Path,
     *,
     gold: pl.DataFrame | None = None,
@@ -228,7 +251,8 @@ def test_regra_de_manifest_ids_com_contexto_exige_id_exato_no_slot_certo(tmp_pat
         )
     )
     run_ids = {
-        "local": "normalized-run-1-unit-local-1", "national": "normalized-run-1-unit-nacional-1"
+        "local": "normalized-run-1-unit-local-1",
+        "national": "normalized-run-1-unit-nacional-1",
     }
     actual = _write_directory(tmp_path / "actual", gold=right_slot_gold, run_ids=run_ids)
 
@@ -249,7 +273,8 @@ def test_regra_de_manifest_ids_com_contexto_rejeita_slots_trocados(tmp_path):
         )
     )
     run_ids = {
-        "local": "normalized-run-1-unit-local-1", "national": "normalized-run-1-unit-nacional-1"
+        "local": "normalized-run-1-unit-local-1",
+        "national": "normalized-run-1-unit-nacional-1",
     }
     actual = _write_directory(tmp_path / "actual", gold=swapped_gold, run_ids=run_ids)
 

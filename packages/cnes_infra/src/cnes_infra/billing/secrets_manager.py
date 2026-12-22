@@ -17,7 +17,9 @@ _SAFE_CODE = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}")
 
 class SecretsManagerClient(Protocol):
     def get_secret_value(
-        self, *, SecretId: str,  # noqa: N803
+        self,
+        *,
+        SecretId: str,  # noqa: N803
     ) -> Mapping[str, object]: ...  # pragma: no cover
 
 

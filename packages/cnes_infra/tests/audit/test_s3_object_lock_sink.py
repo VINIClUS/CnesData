@@ -30,9 +30,7 @@ if TYPE_CHECKING:
 
 
 def _client() -> Any:
-    return boto3.client(
-        "s3", region_name="us-east-1", config=Config(signature_version=UNSIGNED)
-    )
+    return boto3.client("s3", region_name="us-east-1", config=Config(signature_version=UNSIGNED))
 
 
 class _MemoryS3:
@@ -155,9 +153,7 @@ def test_envia_requisicao_exata_sem_newline() -> None:
     with Stubber(client) as stubber:
         _enabled(stubber)
         _identity(stubber, event)
-        stubber.add_response(
-            "put_object", {"ChecksumSHA256": params["ChecksumSHA256"]}, params
-        )
+        stubber.add_response("put_object", {"ChecksumSHA256": params["ChecksumSHA256"]}, params)
         S3ObjectLockAuditSink(cast("BaseClient", client), "audit-bucket", 30).append(event)
         stubber.assert_no_pending_responses()
 
@@ -192,9 +188,7 @@ def test_propaga_erro_ao_consultar_object_lock() -> None:
     ("response", "message"),
     [({}, "missing"), ({"ChecksumSHA256": "AAAA"}, "mismatch")],
 )
-def test_rejeita_checksum_ausente_ou_divergente(
-    response: dict[str, str], message: str
-) -> None:
+def test_rejeita_checksum_ausente_ou_divergente(response: dict[str, str], message: str) -> None:
     event, client = audit_event(), _client()
     with Stubber(client) as stubber:
         _enabled(stubber)
@@ -237,11 +231,16 @@ def test_aceita_replay_412_com_conteudo_e_retencao_integrais() -> None:
         _enabled(stubber)
         _identity(stubber, event)
         stubber.add_client_error(
-            "put_object", service_error_code="PreconditionFailed", http_status_code=412,
-            expected_params=params)
+            "put_object",
+            service_error_code="PreconditionFailed",
+            http_status_code=412,
+            expected_params=params,
+        )
         stubber.add_response(
-            "get_object", _object_response(body, digest),
-            {"Bucket": "audit-bucket", "Key": params["Key"]})
+            "get_object",
+            _object_response(body, digest),
+            {"Bucket": "audit-bucket", "Key": params["Key"]},
+        )
         stubber.add_response(
             "get_object_retention",
             {
@@ -263,11 +262,16 @@ def test_rejeita_replay_412_com_conteudo_divergente() -> None:
         _enabled(stubber)
         _identity(stubber, event)
         stubber.add_client_error(
-            "put_object", service_error_code="PreconditionFailed", http_status_code=412,
-            expected_params=params)
+            "put_object",
+            service_error_code="PreconditionFailed",
+            http_status_code=412,
+            expected_params=params,
+        )
         stubber.add_response(
-            "get_object", _object_response(different, sha256(different).hexdigest()),
-            {"Bucket": "audit-bucket", "Key": params["Key"]})
+            "get_object",
+            _object_response(different, sha256(different).hexdigest()),
+            {"Bucket": "audit-bucket", "Key": params["Key"]},
+        )
         sink = S3ObjectLockAuditSink(cast("BaseClient", client), "audit-bucket", 30)
         with pytest.raises(Conflict, match="object=immutable"):
             sink.append(event)
@@ -282,14 +286,19 @@ def test_limita_retry_409_e_releitura(attempts: int) -> None:
         _identity(stubber, event)
         for _ in range(attempts):
             stubber.add_client_error(
-                "put_object", service_error_code="ConditionalRequestConflict",
-                http_status_code=409, expected_params=params)
+                "put_object",
+                service_error_code="ConditionalRequestConflict",
+                http_status_code=409,
+                expected_params=params,
+            )
             stubber.add_client_error(
-                "get_object", service_error_code="NoSuchKey", http_status_code=404,
-                expected_params={"Bucket": "audit-bucket", "Key": params["Key"]})
+                "get_object",
+                service_error_code="NoSuchKey",
+                http_status_code=404,
+                expected_params={"Bucket": "audit-bucket", "Key": params["Key"]},
+            )
         if attempts == 1:
-            stubber.add_response(
-                "put_object", {"ChecksumSHA256": params["ChecksumSHA256"]}, params)
+            stubber.add_response("put_object", {"ChecksumSHA256": params["ChecksumSHA256"]}, params)
         sink = S3ObjectLockAuditSink(cast("BaseClient", client), "audit-bucket", 30)
         if attempts == 1:
             sink.append(event)

@@ -21,8 +21,9 @@ from cnes_domain.billing.shadow import (
     ShadowObserverDependencies,
 )
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
-TENANT = "354130"
+TENANT = TenantId("354130")
 
 
 class SpyObserver:
@@ -83,7 +84,7 @@ def test_gate_real_negado_nao_chama_observador() -> None:
 
 
 class _BrokenCatalog:
-    def get_tenant_account(self, tenant_id: str, consistency: Any) -> None:
+    def get_tenant_account(self, tenant_id: TenantId, consistency: Any) -> None:
         raise BillingDependencyError("dynamodb_unavailable")
 
     def get_tenant_link(self, *args: Any) -> None:
@@ -98,9 +99,15 @@ class _NoAudit:
 def test_falha_do_observador_real_nao_muda_a_admissao() -> None:
     rig = Rig()
     audit = _NoAudit()
-    observer = ShadowEntitlementObserver(ShadowObserverDependencies(
-        cast("Any", _BrokenCatalog()), cast("Any", None), cast("Any", None), audit, lambda: NOW,
-    ))
+    observer = ShadowEntitlementObserver(
+        ShadowObserverDependencies(
+            cast("Any", _BrokenCatalog()),
+            cast("Any", None),
+            cast("Any", None),
+            audit,
+            lambda: NOW,
+        )
+    )
 
     admitted = _admission(rig, observer).admit(identity(), NOW)
 

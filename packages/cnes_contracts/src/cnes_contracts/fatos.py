@@ -1,4 +1,5 @@
 """Gold v2 fato contracts."""
+
 from __future__ import annotations
 
 from datetime import date, datetime  # noqa: TC003
@@ -16,7 +17,7 @@ class VinculoCNES(BaseModel):
     sk_cbo: int = Field(gt=0)
     sk_competencia: int = Field(gt=0)
     carga_horaria_sem: int | None = Field(default=None, ge=0, le=168)
-    ind_vinc: str | None = Field(default=None, pattern=r"^\w{1,6}$")
+    ind_vinc: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_]{1,6}$")
     sk_equipe: int | None = Field(default=None, gt=0)
     job_id: UUID
     fonte_sistema: Literal["CNES_LOCAL", "CNES_NACIONAL"]
@@ -36,7 +37,11 @@ class ProducaoAmbulatorial(BaseModel):
     dt_atendimento: date | None = None
     job_id: UUID
     fonte_sistema: Literal[
-        "SIA_APA", "SIA_BPI", "SIA_BPIHST", "BPA_C", "BPA_I",
+        "SIA_APA",
+        "SIA_BPI",
+        "SIA_BPIHST",
+        "BPA_C",
+        "BPA_I",
     ]
     extracao_ts: datetime
     fontes_reportadas: dict[str, dict[Any, Any]] | None = None
@@ -45,7 +50,7 @@ class ProducaoAmbulatorial(BaseModel):
 class Internacao(BaseModel):
     model_config = ConfigDict(frozen=True, strict=True)
 
-    num_aih: str = Field(pattern=r"^\d{13}$")
+    num_aih: str = Field(pattern=r"^[0-9]{13}$")
     sk_profissional_solicit: int | None = Field(default=None, gt=0)
     sk_estabelecimento: int = Field(gt=0)
     sk_competencia: int = Field(gt=0)

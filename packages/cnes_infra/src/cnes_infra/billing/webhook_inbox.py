@@ -202,9 +202,7 @@ class WebhookInbox:
         else:
             self._fail_final(claim, error_code)
 
-    def get_state(
-        self, event_id: str, consistency: ReadConsistency
-    ) -> InboxProcessingState | None:
+    def get_state(self, event_id: str, consistency: ReadConsistency) -> InboxProcessingState | None:
         """Lê o estado do evento pela base key.
 
         Args: Identificador do evento e consistência.

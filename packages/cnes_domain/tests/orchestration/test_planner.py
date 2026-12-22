@@ -24,9 +24,10 @@ from cnes_domain.orchestration.planner import (
     plan_run,
     ready_units,
 )
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
-TENANT = "354130"
+TENANT = TenantId("354130")
 RUN_ID = "run-1"
 DEPENDENCIES = (
     RunDependency(source_type="SRC_A", file_subtype="SUB_1", required=True),
@@ -81,9 +82,7 @@ def _standard_plan(**run_updates: object) -> RunPlan:
     return plan_run(request)
 
 
-def _reserved_dispatch(
-    plan: RunPlan, ready: tuple[RunUnit, ...], **updates: object
-) -> RunDispatch:
+def _reserved_dispatch(plan: RunPlan, ready: tuple[RunUnit, ...], **updates: object) -> RunDispatch:
     values: dict[str, object] = {
         "tenant_id": plan.run.tenant_id,
         "run_id": plan.run.run_id,
@@ -118,9 +117,7 @@ def test_plan_run_e_invariante_a_ordem_dos_manifestos(order: list[int]) -> None:
     manifests = _standard_manifests()
     permuted = tuple(manifests[i] for i in order)
     permuted_request = PlanRequest(run=_standard_run(), manifests=permuted, deployment_limit=4)
-    baseline_request = PlanRequest(
-        run=_standard_run(), manifests=manifests, deployment_limit=4
-    )
+    baseline_request = PlanRequest(run=_standard_run(), manifests=manifests, deployment_limit=4)
 
     assert plan_run(permuted_request).units == plan_run(baseline_request).units
 
@@ -149,9 +146,7 @@ def test_planner_rejeita_manifest_id_duplicado() -> None:
         file_subtype="SUB_1",
         partition="all",
     )
-    request = PlanRequest(
-        run=_standard_run(), manifests=(ref, duplicate_id), deployment_limit=4
-    )
+    request = PlanRequest(run=_standard_run(), manifests=(ref, duplicate_id), deployment_limit=4)
 
     with pytest.raises(ValueError, match="duplicate_manifest_ref"):
         plan_run(request)
@@ -166,9 +161,7 @@ def test_planner_rejeita_manifest_key_duplicada() -> None:
         file_subtype="SUB_1",
         partition="all",
     )
-    request = PlanRequest(
-        run=_standard_run(), manifests=(ref, duplicate_key), deployment_limit=4
-    )
+    request = PlanRequest(run=_standard_run(), manifests=(ref, duplicate_key), deployment_limit=4)
 
     with pytest.raises(ValueError, match="duplicate_manifest_ref"):
         plan_run(request)
@@ -226,8 +219,7 @@ def test_planner_rejeita_run_sem_normalizacoes_possiveis() -> None:
 
 def test_planner_rejeita_mais_de_20_units() -> None:
     dependencies = tuple(
-        RunDependency(source_type=f"SRC_{i}", file_subtype="SUB", required=True)
-        for i in range(19)
+        RunDependency(source_type=f"SRC_{i}", file_subtype="SUB", required=True) for i in range(19)
     )
     manifests = tuple(_raw_ref(f"manifest-{i}", f"SRC_{i}", "SUB") for i in range(19))
     request = PlanRequest(run=_run(dependencies), manifests=manifests, deployment_limit=4)
@@ -397,7 +389,7 @@ def test_execution_request_rejeita_dispatch_terminal() -> None:
 def test_execution_request_rejeita_tenant_divergente() -> None:
     plan = _standard_plan()
     ready = ready_units(plan, NOW)
-    dispatch = _reserved_dispatch(plan, ready, tenant_id="other-tenant")
+    dispatch = _reserved_dispatch(plan, ready, tenant_id=TenantId("other-tenant"))
 
     with pytest.raises(ValueError, match="dispatch_identity_mismatch"):
         execution_request(plan, dispatch, max_concurrency=4)
@@ -452,9 +444,7 @@ def test_execution_request_clampa_max_concurrency() -> None:
     assert by_max_concurrency.max_concurrency == 1
 
 
-@pytest.mark.parametrize(
-    ("deployment_limit", "max_concurrency"), [(0, 4), (4, 0), (0, 0)]
-)
+@pytest.mark.parametrize(("deployment_limit", "max_concurrency"), [(0, 4), (4, 0), (0, 0)])
 def test_execution_request_rejeita_limites_nao_positivos(
     deployment_limit: int, max_concurrency: int
 ) -> None:

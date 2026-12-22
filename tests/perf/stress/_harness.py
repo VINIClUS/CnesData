@@ -1,4 +1,5 @@
 """Harness simples: rampa RPS síncrona; mede p99 latência e error_rate."""
+
 from __future__ import annotations
 
 import statistics
@@ -27,7 +28,7 @@ def rampa_sync(
     duracao_s: float = 30.0,
 ) -> list[StressResult]:
     out: list[StressResult] = []
-    for rps in rps_values:
+    for rps in rps_values:  # noqa: PLR1702
         intervalo = 1.0 / rps
         latencias_ms: list[float] = []
         erros = 0
@@ -48,17 +49,20 @@ def rampa_sync(
         p50 = statistics.median(latencias_ms) if latencias_ms else 0.0
         p99 = (
             statistics.quantiles(latencias_ms, n=100)[98]
-            if len(latencias_ms) >= 100 else max(latencias_ms or [0.0])
+            if len(latencias_ms) >= 100
+            else max(latencias_ms or [0.0])
         )
-        out.append(StressResult(
-            rps_alvo=rps,
-            rps_observado=total / decorrido if decorrido > 0 else 0.0,
-            p50_ms=p50,
-            p99_ms=p99,
-            error_rate=erros / total if total > 0 else 0.0,
-            total=total,
-            erros=erros,
-        ))
+        out.append(
+            StressResult(
+                rps_alvo=rps,
+                rps_observado=total / decorrido if decorrido > 0 else 0.0,
+                p50_ms=p50,
+                p99_ms=p99,
+                error_rate=erros / total if total > 0 else 0.0,
+                total=total,
+                erros=erros,
+            )
+        )
     return out
 
 

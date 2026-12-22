@@ -1,0 +1,29 @@
+id: tenant-key-outside-helper
+language: python
+severity: warning
+message: chave tenant-scoped do control plane montada à mão; use `tenant_partition`/`entity_key`
+note: |
+  Helper único: cnes_infra/control_plane/dynamodb_keys.py. Pega o literal `TENANT#` e
+  `TENANT` seguido de interpolação (`{`, `%`) ou concatenação (`+`). O literal `"TENANT"`
+  sozinho é nome de entidade (`entity_key(..., "TENANT", ...)`) e não casa. Chaves de object
+  store (raw/, serving/, audit/) ainda não têm helper único e ficam fora desta regra.
+rule:
+  any:
+    - kind: string
+      regex: ^[rRfF]*["']TENANT#
+    - kind: string
+      regex: ^[rRbBfF]*["']TENANT[{%]
+    - all:
+        - kind: string
+          regex: ^[rRbB]*["']TENANT["']$
+        - inside:
+            any:
+              - kind: binary_operator
+                has:
+                  field: operator
+                  regex: ^\+$
+              - kind: concatenated_string
+ignores:
+  - "**/tests/**"
+  - "**/conftest.py"
+  - packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_keys.py

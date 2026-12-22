@@ -8,6 +8,7 @@ import pytest
 
 from cnes_domain.billing.errors import BillingTenantConflict, PermanentBillingError
 from cnes_domain.billing.models import BillingAccountStatus
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_items import encode_account, encode_customer_map
 from cnes_infra.billing.keys import account_tenant_key
@@ -100,7 +101,9 @@ def test_registro_de_idempotencia_corrompido_e_erro_estavel(env: Any) -> None:
     client, _, catalog = env
     command = make_create_command()
     catalog.create_account(command)
-    item = get_stored(client, idempotency_key("tenant-a", CREATE_SCOPE, command.idempotency_key))
+    item = get_stored(
+        client, idempotency_key(TenantId("tenant-a"), CREATE_SCOPE, command.idempotency_key)
+    )
     assert item is not None
     put(client, item | {"payload": {"S": "{}"}})
 
@@ -112,7 +115,7 @@ def test_registro_de_idempotencia_de_outro_escopo_e_erro_estavel(env: Any) -> No
     client, _, catalog = env
     command = make_create_command()
     catalog.create_account(command)
-    key = idempotency_key("tenant-a", CREATE_SCOPE, command.idempotency_key)
+    key = idempotency_key(TenantId("tenant-a"), CREATE_SCOPE, command.idempotency_key)
     item = get_stored(client, key)
     assert item is not None
     record = item["payload"]["S"].replace(CREATE_SCOPE, "billing_account.other")
@@ -168,7 +171,9 @@ def test_replay_tardio_sem_link_direto_nao_e_tratado_como_replay(env: Any) -> No
     client, clock, catalog = env
     command = make_create_command()
     catalog.create_account(command)
-    client.delete_item(TableName=TABLE_NAME, Key=item_key(*account_tenant_key("ba_01", "tenant-a")))
+    client.delete_item(
+        TableName=TABLE_NAME, Key=item_key(*account_tenant_key("ba_01", TenantId("tenant-a")))
+    )
     clock.advance(timedelta(days=2))
 
     with pytest.raises(BillingTenantConflict, match="tenant_id=tenant-a"):
@@ -179,7 +184,9 @@ def test_replay_tardio_de_criacao_sem_link_direto_gera_conflito(env: Any) -> Non
     client, clock, catalog = env
     command = make_create_command()
     catalog.create_account(command)
-    client.delete_item(TableName=TABLE_NAME, Key=item_key(*account_tenant_key("ba_01", "tenant-a")))
+    client.delete_item(
+        TableName=TABLE_NAME, Key=item_key(*account_tenant_key("ba_01", TenantId("tenant-a")))
+    )
     clock.advance(timedelta(days=2))
 
     with pytest.raises(BillingTenantConflict, match="tenant_id=tenant-a"):

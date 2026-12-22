@@ -105,7 +105,8 @@ def take_inventory(clients: StaticClients, candidate: Candidate, now: datetime) 
     snapshot = StaticBucketSnapshot(versions, uploads, frozenset(), frozenset(), True)
     decision = plan_static_release(snapshot, candidate.objects, now)
     previous = tuple(
-        version for version in versions
+        version
+        for version in versions
         if version.superseded_at is None and version.ref.key in ENTRYPOINTS
     )
     return Inventory(decision, previous)
@@ -272,8 +273,10 @@ def boto3_clients(bucket: str, distribution_id: str) -> StaticClients:
 
     config = Config(connect_timeout=10, read_timeout=30, retries={"max_attempts": 3})
     return StaticClients(
-        boto3.client("s3", config=config), boto3.client("cloudfront", config=config),
-        bucket, distribution_id,
+        boto3.client("s3", config=config),
+        boto3.client("cloudfront", config=config),
+        bucket,
+        distribution_id,
     )
 
 

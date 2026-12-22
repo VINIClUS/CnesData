@@ -63,9 +63,7 @@ class DynamoDBQueries(DynamoDBHost):
         )
         return self._get_model((partition, f"LATEST_JOB#{key_component(query.agent_id)}"), Job)
 
-    def query_raw_manifest_by_id(
-        self, query: RawManifestByIdQuery
-    ) -> RawManifestRecord | None:
+    def query_raw_manifest_by_id(self, query: RawManifestByIdQuery) -> RawManifestRecord | None:
         """Returns: Manifesto carregado fortemente pela identidade imutável."""
         return self._get_model(
             raw_manifest_lookup_key(query.tenant_id, query.manifest_id), RawManifestRecord
@@ -122,7 +120,10 @@ class DynamoDBQueries(DynamoDBHost):
             return ()
         identity = query.identity
         values = (
-            identity.tenant_id, identity.source_type, identity.file_subtype, identity.competencia
+            identity.tenant_id,
+            identity.source_type,
+            identity.file_subtype,
+            identity.competencia,
         )
         partition = "RUN_DEP#" + "#".join(key_component(value) for value in values)
 
@@ -139,4 +140,4 @@ class DynamoDBQueries(DynamoDBHost):
             )
 
         runs = self._query("gsi3", partition, CandidateQuery(Run, valid, query.limit))
-        return tuple(sorted(runs, key=lambda run: (run.created_at, run.run_id))[:query.limit])
+        return tuple(sorted(runs, key=lambda run: (run.created_at, run.run_id))[: query.limit])

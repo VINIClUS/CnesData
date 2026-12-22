@@ -1,4 +1,5 @@
 """SIA referências: SIGTAP tb_procedimento e CADMUN -> frames canônicos (sem SQL)."""
+
 from __future__ import annotations
 
 import polars as pl
@@ -8,7 +9,11 @@ from data_processor.adapters.sia_adapter import clean_text, require_schema, text
 # SIGTAP Tabela Unificada tb_procedimento layout (DATASUS), lower-cased; S_CDN is a
 # generic 2-char/8-char code domain and carries no 10-digit SIGTAP procedure.
 _SIGTAP_SCHEMA = text_schema(
-    "co_procedimento", "no_procedimento", "tp_complexidade", "co_financiamento", "dt_competencia",
+    "co_procedimento",
+    "no_procedimento",
+    "tp_complexidade",
+    "co_financiamento",
+    "dt_competencia",
 )
 _CADMUN_SCHEMA = text_schema("coduf", "codmunic", "nome")
 
@@ -34,11 +39,11 @@ def build_reference_sigtap(frame: pl.DataFrame) -> pl.DataFrame:
     code = clean_text("co_procedimento")
     competencia = clean_text("dt_competencia")
     return frame.select(
-        pl.when(code.str.contains(r"^\d{10}$")).then(code).alias("cod_procedimento"),
+        pl.when(code.str.contains(r"^[0-9]{10}$")).then(code).alias("cod_procedimento"),
         clean_text("no_procedimento").alias("descricao"),
         clean_text("tp_complexidade").alias("complexidade"),
         clean_text("co_financiamento").alias("financiamento"),
-        pl.when(competencia.str.contains(r"^\d{6}$"))
+        pl.when(competencia.str.contains(r"^[0-9]{6}$"))
         .then(competencia.str.slice(0, 4) + "-" + competencia.str.slice(4, 2))
         .alias("competencia_sigtap"),
         code.alias("codigo_origem"),
@@ -54,12 +59,15 @@ def build_reference_municipio(frame: pl.DataFrame) -> pl.DataFrame:
     require_schema(frame, "DIM_MUNICIPIO", _CADMUN_SCHEMA)
     code = clean_text("codmunic")
     uf = clean_text("coduf")
-    numeric = code.str.contains(r"^\d+$")
+    numeric = code.str.contains(r"^[0-9]+$")
     length = code.str.len_chars()
     candidate = (
-        pl.when(numeric & (length == 4) & uf.str.contains(r"^\d{2}$")).then(uf + code)
-        .when(numeric & (length == 6)).then(code)
-        .when(numeric & (length == 7)).then(code.str.slice(0, 6))
+        pl.when(numeric & (length == 4) & uf.str.contains(r"^[0-9]{2}$"))
+        .then(uf + code)
+        .when(numeric & (length == 6))
+        .then(code)
+        .when(numeric & (length == 7))
+        .then(code.str.slice(0, 6))
     )
     ibge7 = candidate + _ibge7_check_digit(candidate)
     valid = candidate.is_not_null() & ((length != 7) | (ibge7 == code))

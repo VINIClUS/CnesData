@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from cnes_domain.billing.models import BillingEnforcementMode, SubscriptionStatus
 from cnes_domain.control_plane.entities import Membership, OutboxEvent
+from cnes_domain.types import TenantId
 from cnes_infra.billing.keys import capacity_usage_key, tenant_account_key
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, TENANT
@@ -37,7 +38,9 @@ from tests.integration.billing._enforcement_stack import DYNAMO_STRIPE
 from tests.integration.billing._execution_stack import Case
 
 DYNAMO_SHADOW = Case(
-    "dynamodb-shadow", stripe=True, enforcement=BillingEnforcementMode.SHADOW,
+    "dynamodb-shadow",
+    stripe=True,
+    enforcement=BillingEnforcementMode.SHADOW,
 )
 REVOKED = replace(default_snapshot(), subscription_status=SubscriptionStatus.ADMIN_REVOKED)
 
@@ -48,14 +51,19 @@ def shadow(tmp_path: Path) -> Iterator[ApiStack]:
         yield opened
 
 
-def _agent(client: TestClient, agent_id: str, tenant: str = TENANT) -> int:
+def _agent(client: TestClient, agent_id: str, tenant: TenantId = TENANT) -> int:
     return client.get(NEXT_JOB_URL, headers=edge_headers(agent_id, tenant=tenant)).status_code
 
 
 def _read_serving(stack: ApiStack) -> int:
-    stack.plane.put_membership(Membership(
-        tenant_id=TENANT, user_id=VIEWER, role="viewer", created_at=NOW,
-    ))
+    stack.plane.put_membership(
+        Membership(
+            tenant_id=TENANT,
+            user_id=VIEWER,
+            role="viewer",
+            created_at=NOW,
+        )
+    )
     seed_dataset(stack, "cnes", utc_now())
     url = SERVING_URL.format(dataset="cnes")
     return build_client(stack).get(url, headers=user_headers(VIEWER)).status_code
@@ -69,7 +77,7 @@ def test_shadow_compoe_gate_sem_medicao(shadow: ApiStack) -> None:
 def test_agente_de_tenant_sem_link_e_admitido_e_auditado(shadow: ApiStack) -> None:
     client = build_client(shadow)
 
-    assert _agent(client, "agent-9", tenant="sem-link") == 204
+    assert _agent(client, "agent-9", tenant=TenantId("sem-link")) == 204
 
     assert shadow.plane.get_agent("sem-link", "agent-9") is not None
     [event] = shadow_events(shadow.client)
@@ -109,7 +117,7 @@ def test_tenant_acima_do_limite_e_criado_e_auditado(tmp_path: Path) -> None:
     with open_api_stack(DYNAMO_SHADOW, tmp_path, default_snapshot(max_tenants=1)) as stack:
         seed_capacity(stack.client, ACCOUNT, agent_count=0, tenant_count=1)
 
-        response = create_tenant(build_client(stack), "novo-tenant")
+        response = create_tenant(build_client(stack), TenantId("novo-tenant"))
         reasons = shadow_reasons(stack.client)
         tenant = stack.plane.get_tenant("novo-tenant")
 
@@ -158,7 +166,8 @@ def test_serving_admin_revoked_e_servido_e_auditado_uma_vez_por_hora(tmp_path: P
 def _enforce_reason_agent(tmp_path: Path) -> str:
     with open_api_stack(DYNAMO_STRIPE, tmp_path / "enforce") as stack:
         response = build_client(stack).get(
-            NEXT_JOB_URL, headers=edge_headers("agent-9", tenant="sem-link"),
+            NEXT_JOB_URL,
+            headers=edge_headers("agent-9", tenant=TenantId("sem-link")),
         )
     assert response.status_code == 403
     return str(response.json()["detail"])
@@ -166,7 +175,7 @@ def _enforce_reason_agent(tmp_path: Path) -> str:
 
 def _shadow_reason_agent(tmp_path: Path) -> str:
     with open_api_stack(DYNAMO_SHADOW, tmp_path / "shadow") as stack:
-        assert _agent(build_client(stack), "agent-9", tenant="sem-link") == 204
+        assert _agent(build_client(stack), "agent-9", tenant=TenantId("sem-link")) == 204
         [reason] = shadow_reasons(stack.client)
     return reason
 
@@ -176,7 +185,8 @@ def _enforce_reason_serving(tmp_path: Path) -> str:
         assert _read_serving(stack) == 403
         items = stack.client.scan(TableName=TABLE_NAME, ConsistentRead=True)["Items"]
         events = [
-            OutboxEvent.model_validate_json(item["payload"]["S"]) for item in items
+            OutboxEvent.model_validate_json(item["payload"]["S"])
+            for item in items
             if item.get("entity", {}).get("S") == "OUTBOXEVENT"
         ]
     [denied] = [event for event in events if event.event_type == "serving.denied"]
@@ -189,7 +199,8 @@ def _enforce_reason_canary(tmp_path: Path) -> str:
         assert _read_serving(stack) == 403
         items = stack.client.scan(TableName=TABLE_NAME, ConsistentRead=True)["Items"]
         events = [
-            OutboxEvent.model_validate_json(item["payload"]["S"]) for item in items
+            OutboxEvent.model_validate_json(item["payload"]["S"])
+            for item in items
             if item.get("entity", {}).get("S") == "OUTBOXEVENT"
         ]
     [denied] = [event for event in events if event.event_type == "serving.denied"]

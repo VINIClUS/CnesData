@@ -292,7 +292,9 @@ def test_perfil_generico_nao_exige_rede_de_producao(overrides: dict[str, str]) -
 
 
 @pytest.mark.parametrize(
-    "policy", [{}, {"AWS_PRODUCTION_POLICY": "false"}], ids=["politica_ausente", "politica_falsa"],
+    "policy",
+    [{}, {"AWS_PRODUCTION_POLICY": "false"}],
+    ids=["politica_ausente", "politica_falsa"],
 )
 @pytest.mark.parametrize(
     ("key", "value"),
@@ -304,12 +306,15 @@ def test_perfil_generico_nao_exige_rede_de_producao(overrides: dict[str, str]) -
     ids=["subnets", "security_group", "valor_em_branco"],
 )
 def test_perfil_generico_rejeita_rede_de_producao_sem_a_politica(
-    policy: dict[str, str], key: str, value: str,
+    policy: dict[str, str],
+    key: str,
+    value: str,
 ) -> None:
     values = _valid_values() | policy | {key: value}
 
     with pytest.raises(
-        AwsRuntimeConfigurationError, match=f"^production_setting_forbidden={key}$",
+        AwsRuntimeConfigurationError,
+        match=f"^production_setting_forbidden={key}$",
     ):
         AwsRuntimeSettings.from_mapping(values)
 
@@ -331,7 +336,9 @@ def test_fixture_de_emulador_continua_valido(overrides: dict[str, str]) -> None:
 
 
 @pytest.mark.parametrize(
-    "policy", [{}, {"AWS_PRODUCTION_POLICY": "false"}], ids=["politica_ausente", "politica_falsa"],
+    "policy",
+    [{}, {"AWS_PRODUCTION_POLICY": "false"}],
+    ids=["politica_ausente", "politica_falsa"],
 )
 @pytest.mark.parametrize(
     "domain",
@@ -343,12 +350,14 @@ def test_fixture_de_emulador_continua_valido(overrides: dict[str, str]) -> None:
     ids=["dominio_cognito", "dominio_qualquer", "valor_em_branco"],
 )
 def test_perfil_generico_rejeita_oidc_domain_sem_a_politica(
-    policy: dict[str, str], domain: str,
+    policy: dict[str, str],
+    domain: str,
 ) -> None:
     values = _valid_values() | policy | {"OIDC_DOMAIN": domain}
 
     with pytest.raises(
-        AwsRuntimeConfigurationError, match=r"^production_setting_forbidden=OIDC_DOMAIN$",
+        AwsRuntimeConfigurationError,
+        match=r"^production_setting_forbidden=OIDC_DOMAIN$",
     ):
         AwsRuntimeSettings.from_mapping(values)
 
@@ -365,8 +374,15 @@ def test_aceita_environment_explicito_no_perfil_generico(environment: str) -> No
     "environment",
     ["", "Prod", "1prod", "-prod", "prod_1", "prod.1", " prod", "prod\n", "a" * 33],
     ids=[
-        "vazio", "maiuscula", "inicia_com_digito", "inicia_com_hifen", "underscore", "ponto",
-        "espaco", "quebra_de_linha", "longo_demais",
+        "vazio",
+        "maiuscula",
+        "inicia_com_digito",
+        "inicia_com_hifen",
+        "underscore",
+        "ponto",
+        "espaco",
+        "quebra_de_linha",
+        "longo_demais",
     ],
 )
 def test_rejeita_environment_invalido(environment: str) -> None:
@@ -386,7 +402,8 @@ def test_rejeita_environment_invalido(environment: str) -> None:
     ids=["ausente", "falsa", "verdadeira"],
 )
 def test_politica_de_producao_aceita_so_true_ou_false(
-    values: dict[str, str], expected: bool,
+    values: dict[str, str],
+    expected: bool,
 ) -> None:
     assert production_policy_enabled(values) is expected
 
@@ -395,7 +412,14 @@ def test_politica_de_producao_aceita_so_true_ou_false(
     "raw",
     ["", "TRUE", "True", "1", "yes", "on", " true", "true\n"],
     ids=[
-        "vazio", "maiusculo", "capitalizado", "um", "yes", "on", "espaco", "quebra_de_linha",
+        "vazio",
+        "maiusculo",
+        "capitalizado",
+        "um",
+        "yes",
+        "on",
+        "espaco",
+        "quebra_de_linha",
     ],
 )
 def test_politica_de_producao_rejeita_valor_ambiguo(raw: str) -> None:

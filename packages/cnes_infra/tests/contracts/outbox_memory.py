@@ -25,20 +25,31 @@ class MemoryOutbox:
         after = None if position is None else tuple(json.loads(position))
         values = sorted(self.outbox.values(), key=lambda item: (item.created_at, item.event_id))
         pending = [
-            event for event in values if event.delivered_at is None
+            event
+            for event in values
+            if event.delivered_at is None
             and (after is None or (event.created_at.isoformat(), event.event_id) > after)
         ]
         events = tuple(pending[:limit])
-        position = None if len(pending) <= limit else json.dumps([
-            events[-1].created_at.isoformat(), events[-1].event_id,
-        ])
+        position = (
+            None
+            if len(pending) <= limit
+            else json.dumps(
+                [
+                    events[-1].created_at.isoformat(),
+                    events[-1].event_id,
+                ]
+            )
+        )
         return OutboxPage(events, expected, next_outbox_cursor(expected, position))
 
     def get_outbox_event(self, event_id: str) -> Any | None:
         return self.outbox.get(event_id)
 
     def advance_outbox_cursor(
-        self, expected: OutboxCursor | None, next_cursor: OutboxCursor | None,
+        self,
+        expected: OutboxCursor | None,
+        next_cursor: OutboxCursor | None,
     ) -> bool:
         following = validate_outbox_advance(expected, next_cursor)
         if expected != self.outbox_cursor:

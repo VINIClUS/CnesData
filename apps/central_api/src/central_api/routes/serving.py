@@ -5,9 +5,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from central_api.serving.aws_signed import S3SignedServingAccess
+    from cnes_domain.types import TenantId
 
 router = APIRouter(prefix="/api/v1/dashboard/serving", tags=["dashboard-serving"])
 
@@ -32,6 +33,23 @@ _SAFE_SEGMENT = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 _ENTITLEMENT_DENIED_CODES = frozenset(
     {"billing_account_missing", "entitlement_denied", "retention_expired"}
 )
+# The only 422 this route raises is its own string detail; FastAPI's default HTTPValidationError
+# would document a list that the str path parameters can never produce.
+_DOCUMENT_NAME_INVALID: dict[int | str, dict[str, Any]] = {
+    422: {
+        "description": "document_name fora do padrão seguro",
+        "content": {
+            "application/json": {
+                "schema": {
+                    "type": "object",
+                    "properties": {"detail": {"type": "string"}},
+                    "required": ["detail"],
+                    "additionalProperties": False,
+                }
+            }
+        },
+    }
+}
 _KNOWN_DATASETS = frozenset(
     definition.pipeline_id for definition in build_source_catalog().definitions
 )
@@ -40,7 +58,7 @@ _NO_STORE = "private, no-store"
 
 @dataclass(frozen=True, slots=True)
 class ServingPrincipal:
-    tenant_id: str
+    tenant_id: TenantId
     user_id: str
 
 
@@ -82,7 +100,10 @@ def signed_serving_delivery(
     return partial(_envelope_signed, signed, clock)
 
 
-def _validated_document(dataset_name: str, document_name: str) -> _DocumentPath:
+def _validated_document(
+    dataset_name: str,
+    document_name: Annotated[str, Path(json_schema_extra={"pattern": _SAFE_SEGMENT.pattern})],
+) -> _DocumentPath:
     if dataset_name not in _KNOWN_DATASETS:
         raise HTTPException(status_code=404, detail="dataset_unknown")
     if not _SAFE_SEGMENT.fullmatch(document_name):
@@ -127,13 +148,15 @@ def _envelope_signed(
     except ServingSigningUnavailable as error:
         raise HTTPException(status_code=503, detail="active_serving_unavailable") from error
     envelope = ServingEnvelope(
-        url=grant.url, version_id=grant.version_id, expires_in=grant.expires_in,
+        url=grant.url,
+        version_id=grant.version_id,
+        expires_in=grant.expires_in,
     )
     headers = {"X-Dataset-Version": grant.version_id, "Cache-Control": _NO_STORE}
     return JSONResponse(envelope.model_dump(), headers=headers)
 
 
-@router.get("/{dataset_name}/{document_name}")
+@router.get("/{dataset_name}/{document_name}", responses=_DOCUMENT_NAME_INVALID)
 def read_serving_document(
     path: Annotated[_DocumentPath, Depends(_validated_document)],
     principal: Annotated[ServingPrincipal, Depends(get_serving_principal)],

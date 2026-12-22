@@ -1,4 +1,5 @@
 """Fronteira ECS: envelope de sete variáveis e modo recover-once."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -8,6 +9,7 @@ from unittest.mock import Mock
 import pytest
 
 from cnes_domain.ports.processing import RunUnitMessage
+from cnes_domain.types import TenantId
 from data_processor.aws_composition import AwsRecoveryRuntime, AwsUnitRuntime
 from data_processor.aws_entrypoint import (
     AwsInvocation,
@@ -31,9 +33,14 @@ ENVELOPE = {
     "LEASE_SECONDS": "300",
 }
 EXPECTED_MESSAGE = RunUnitMessage(
-    tenant_id="354130", run_id="run-01", wave_id="1111111111111111",
-    dispatch_id="2222222222222222", unit_id="unit-01", owner=EXECUTION_ARN,
-    now=NOW, lease_seconds=300,
+    tenant_id=TenantId("354130"),
+    run_id="run-01",
+    wave_id="1111111111111111",
+    dispatch_id="2222222222222222",
+    unit_id="unit-01",
+    owner=EXECUTION_ARN,
+    now=NOW,
+    lease_seconds=300,
 )
 
 
@@ -65,9 +72,13 @@ def test_envelope_gera_mensagem_exata_no_instante_informado() -> None:
 
 
 def test_entrypoint_sem_unit_executa_recovery_once(recovery_runtime: Any) -> None:
-    assert run_aws_entrypoint(
-        select_aws_invocation({}, ("recover-once",)), recovery_runtime,
-    ) == 0
+    assert (
+        run_aws_entrypoint(
+            select_aws_invocation({}, ("recover-once",)),
+            recovery_runtime,
+        )
+        == 0
+    )
 
     recovery_runtime.recovery.run_once.assert_called_once_with(limit=100)
 
@@ -91,15 +102,27 @@ def test_entrypoint_propaga_falha_do_handler(runtime: Any) -> None:
         ({"LEASE_SECONDS": "3601"}, "invalid=LEASE_SECONDS"),
         ({"LEASE_SECONDS": "trezentos"}, "invalid=LEASE_SECONDS"),
         ({"TENANT_ID": " "}, "missing=TENANT_ID"),
+        ({"TENANT_ID": "354130/outro"}, "invalid=TENANT_ID"),
         ({"RUN_ID": ""}, "missing=RUN_ID"),
     ],
     ids=[
-        "wave-maiusculo", "wave-curto", "dispatch-longo", "owner-ausente", "owner-fora-sfn",
-        "lease-baixo", "lease-alto", "lease-nao-inteiro", "tenant-em-branco", "run-ausente",
+        "wave-maiusculo",
+        "wave-curto",
+        "dispatch-longo",
+        "owner-ausente",
+        "owner-fora-sfn",
+        "lease-baixo",
+        "lease-alto",
+        "lease-nao-inteiro",
+        "tenant-em-branco",
+        "tenant-fora-de-componente",
+        "run-ausente",
     ],
 )
 def test_envelope_invalido_falha_sem_chamar_handler(
-    runtime: Any, overrides: dict[str, str], message: str,
+    runtime: Any,
+    overrides: dict[str, str],
+    message: str,
 ) -> None:
     with pytest.raises(EntrypointConfigurationError, match=message):
         select_aws_invocation(ENVELOPE | overrides, ())
@@ -108,10 +131,12 @@ def test_envelope_invalido_falha_sem_chamar_handler(
 
 
 @pytest.mark.parametrize(
-    "name", ["TENANT_ID", "RUN_ID", "WAVE_ID", "DISPATCH_ID", "EXECUTION_OWNER", "LEASE_SECONDS"],
+    "name",
+    ["TENANT_ID", "RUN_ID", "WAVE_ID", "DISPATCH_ID", "EXECUTION_OWNER", "LEASE_SECONDS"],
 )
 def test_envelope_parcial_sem_unit_falha(
-    recovery_runtime: Any, name: str,
+    recovery_runtime: Any,
+    name: str,
 ) -> None:
     with pytest.raises(EntrypointConfigurationError, match="unit_envelope=partial"):
         select_aws_invocation({name: ENVELOPE[name]}, ("recover-once",))
@@ -127,10 +152,13 @@ def test_modo_unit_rejeita_argumentos(runtime: Any) -> None:
 
 
 @pytest.mark.parametrize(
-    "argv", [(), ("recover",), ("recover-once", "--verbose")], ids=["vazio", "outro", "extra"],
+    "argv",
+    [(), ("recover",), ("recover-once", "--verbose")],
+    ids=["vazio", "outro", "extra"],
 )
 def test_modo_recovery_exige_somente_recover_once(
-    recovery_runtime: Any, argv: tuple[str, ...],
+    recovery_runtime: Any,
+    argv: tuple[str, ...],
 ) -> None:
     with pytest.raises(EntrypointConfigurationError, match="command=recover_once_required"):
         select_aws_invocation({}, argv)
@@ -140,10 +168,14 @@ def test_modo_recovery_exige_somente_recover_once(
 
 @pytest.mark.parametrize("mode", [AwsMode.RUN_UNIT, AwsMode.RECOVER_ONCE])
 def test_modo_rejeita_runtime_incompativel_sem_executar(
-    mode: AwsMode, runtime: Any, recovery_runtime: Any,
+    mode: AwsMode,
+    runtime: Any,
+    recovery_runtime: Any,
 ) -> None:
-    invocation = select_aws_invocation(ENVELOPE, ()) if mode is AwsMode.RUN_UNIT else (
-        select_aws_invocation({}, ("recover-once",))
+    invocation = (
+        select_aws_invocation(ENVELOPE, ())
+        if mode is AwsMode.RUN_UNIT
+        else (select_aws_invocation({}, ("recover-once",)))
     )
     incompatible = recovery_runtime if mode is AwsMode.RUN_UNIT else runtime
 
@@ -185,18 +217,26 @@ def test_recover_once_aceita_locator_do_binding_sem_autorizar_por_si() -> None:
     ("values", "argv", "message"),
     [
         ({"PROD_CANARY_BINDING": "{"}, ["recover-once"], "invalid=PROD_CANARY_BINDING"),
-        ({"PROD_CANARY_BINDING": _LOCATOR.replace('"recovery"', '"unit"')}, ["recover-once"],
-         "invalid=PROD_CANARY_BINDING"),
+        (
+            {"PROD_CANARY_BINDING": _LOCATOR.replace('"recovery"', '"unit"')},
+            ["recover-once"],
+            "invalid=PROD_CANARY_BINDING",
+        ),
         ({"PROD_CANARY_BINDING": _LOCATOR, **ENVELOPE}, [], "mode_canary=forbidden"),
         ({"PROD_CANARY_BINDING": _LOCATOR}, ["dispatch-outbox-once"], "mode_canary=forbidden"),
         ({"PROD_CANARY_AUDIT_OBSERVE": _OBSERVE}, ["recover-once"], "audit_observe=forbidden"),
         ({"PROD_CANARY_AUDIT_OBSERVE": _OBSERVE, **ENVELOPE}, [], "audit_observe=forbidden"),
-        ({"PROD_CANARY_AUDIT_OBSERVE": "[]"}, ["dispatch-outbox-once"],
-         "invalid=PROD_CANARY_AUDIT_OBSERVE"),
+        (
+            {"PROD_CANARY_AUDIT_OBSERVE": "[]"},
+            ["dispatch-outbox-once"],
+            "invalid=PROD_CANARY_AUDIT_OBSERVE",
+        ),
     ],
 )
 def test_overrides_canary_fora_do_modo_ou_invalidos_falham_fechado(
-    values: dict[str, str], argv: list[str], message: str,
+    values: dict[str, str],
+    argv: list[str],
+    message: str,
 ) -> None:
     with pytest.raises(EntrypointConfigurationError, match=message):
         select_aws_invocation(values, argv)
@@ -204,7 +244,8 @@ def test_overrides_canary_fora_do_modo_ou_invalidos_falham_fechado(
 
 def test_audit_aceita_observacao_sem_mudar_o_modo() -> None:
     invocation = select_aws_invocation(
-        {"PROD_CANARY_AUDIT_OBSERVE": _OBSERVE}, ["dispatch-outbox-once"],
+        {"PROD_CANARY_AUDIT_OBSERVE": _OBSERVE},
+        ["dispatch-outbox-once"],
     )
 
     assert invocation.mode is AwsMode.DISPATCH_OUTBOX_ONCE

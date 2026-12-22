@@ -1,4 +1,5 @@
 """Tests for the proxy-aware rate-limit key."""
+
 from unittest.mock import MagicMock
 
 import pytest

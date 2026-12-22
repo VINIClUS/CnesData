@@ -1,4 +1,5 @@
 """Fixtures das rotas: CA de teste e CSR."""
+
 from __future__ import annotations
 
 import pytest
@@ -15,9 +16,11 @@ def session_root_ca(tmp_path_factory):
     from cryptography.x509.oid import NameOID
 
     key = ec.generate_private_key(ec.SECP256R1())
-    subject = x509.Name([
-        x509.NameAttribute(NameOID.COMMON_NAME, "test-root-ca"),
-    ])
+    subject = x509.Name(
+        [
+            x509.NameAttribute(NameOID.COMMON_NAME, "test-root-ca"),
+        ]
+    )
     now = dt.datetime.now(dt.UTC)
     cert = (
         x509.CertificateBuilder()
@@ -56,10 +59,15 @@ def make_csr_pem():
         key = ec.generate_private_key(ec.SECP256R1())
         csr = (
             x509.CertificateSigningRequestBuilder()
-            .subject_name(x509.Name([
-                x509.NameAttribute(NameOID.COMMON_NAME, cn),
-            ]))
+            .subject_name(
+                x509.Name(
+                    [
+                        x509.NameAttribute(NameOID.COMMON_NAME, cn),
+                    ]
+                )
+            )
             .sign(key, hashes.SHA256())
         )
         return csr.public_bytes(serialization.Encoding.PEM)
+
     return _make

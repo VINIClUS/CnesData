@@ -4,7 +4,9 @@ import argparse
 import hashlib
 import json
 import logging
+import os
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import NoReturn, cast
@@ -18,6 +20,7 @@ type NaturalKey = tuple[str, str, str, str]
 
 LOGGER = logging.getLogger(__name__)
 MANIFEST_FILE = "fixture-manifest.json"
+UPDATE_GOLDEN_ENV = "UPDATE_GOLDEN"
 RAW_MANIFEST_FILE = "raw-manifest-v1.json"
 LOCAL_FILE = "cnes-local-v1.parquet"
 NATIONAL_FILE = "cnes-nacional-v1.parquet"
@@ -356,7 +359,14 @@ def _verify_reconciliation(
     return kpis
 
 
-def _verify_serving(root: Path, files: JsonMapping, kpis: JsonValue) -> None:
+def _divergence_counts(divergences: Sequence[JsonValue]) -> dict[str, JsonValue]:
+    fields = Counter(str(_mapping(item, "divergences")["field"]) for item in divergences)
+    return dict(fields)
+
+
+def _verify_serving(
+    root: Path, files: JsonMapping, kpis: JsonValue, divergences: Sequence[JsonValue]
+) -> None:
     payload = _mapping(json.loads((root / SERVING_FILE).read_text(encoding="utf-8")), "serving")
     if tuple(payload) != SERVING_FIELDS:
         _fail("serving_fields")
@@ -370,7 +380,7 @@ def _verify_serving(root: Path, files: JsonMapping, kpis: JsonValue) -> None:
         "tenant_id": "354130",
         "competencia": "2026-01",
         "kpis": kpis,
-        "divergence_counts": {"NOME_PROFISSIONAL": 1, "CH_TOTAL": 1},
+        "divergence_counts": _divergence_counts(divergences),
         "missing_sources": [],
     }
     for field, value in expected.items():
@@ -390,7 +400,62 @@ def verify_fixture_set(root: Path, manifest: Mapping[str, JsonValue]) -> None:
     frames = _read_artifacts(root, files)
     _verify_privacy(tuple(frames.values()))
     kpis = _verify_reconciliation(frames, manifest)
-    _verify_serving(root, files, kpis)
+    divergences = cast("list[JsonValue]", manifest["divergences"])
+    _verify_serving(root, files, kpis, divergences)
+
+
+def _artifact_metadata(root: Path, filename: str) -> dict[str, JsonValue]:
+    path = root / filename
+    if filename == SERVING_FILE:
+        payload = _mapping(json.loads(path.read_text(encoding="utf-8")), "serving")
+        return {"sha256": _sha256(path), "row_count": 1, "schema": _json_schema_entries(payload)}
+    return {
+        "sha256": _sha256(path),
+        "row_count": pl.read_parquet(path).height,
+        "schema": _schema_entries(pl.read_parquet_schema(path)),
+    }
+
+
+def _write_json_if_changed(path: Path, payload: JsonValue) -> None:
+    if json.loads(path.read_text(encoding="utf-8")) != payload:
+        text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+        path.write_text(text, encoding="utf-8")
+
+
+def _write_gold_if_changed(root: Path, rows: Sequence[Row]) -> None:
+    current = pl.read_parquet(root / GOLD_FILE)
+    if tuple(current.columns) == GOLD_COLUMNS and current.to_dicts() == list(rows):
+        return
+    frame = pl.DataFrame(rows, schema=current.schema)
+    frame.write_parquet(
+        root / GOLD_FILE, compression="zstd", compression_level=3, statistics=True, row_group_size=5
+    )
+
+
+def update_fixture_set(root: Path, manifest: JsonMapping) -> None:
+    """Regrava gold, serving e metadados derivados das fontes LOCAL e NACIONAL.
+
+    Args: root: Diretório das fixtures; manifest: contrato carregado, regravado em root.
+    Raises: FixtureError: Quando as fontes violarem o contrato de chave natural.
+    """
+    competencia = str(_value(manifest, "competencia", "competencia"))
+    local = _rows_by_key(pl.read_parquet(root / LOCAL_FILE), competencia)
+    national = _rows_by_key(pl.read_parquet(root / NATIONAL_FILE), competencia)
+    rows = _reconciled_rows(local, national, competencia)
+    _write_gold_if_changed(root, rows)
+    divergences = _derived_divergences(local, national)
+    kpis = _derived_kpis(local, national, rows, divergences)
+    serving_path = root / SERVING_FILE
+    serving = _mapping(json.loads(serving_path.read_text(encoding="utf-8")), "serving")
+    counts = _divergence_counts(divergences)
+    _write_json_if_changed(serving_path, {**serving, "kpis": kpis, "divergence_counts": counts})
+    files = _mapping(_value(manifest, "files", "files"), "files")
+    updated: dict[str, JsonValue] = {
+        name: {**_mapping(metadata, f"files.{name}"), **_artifact_metadata(root, name)}
+        for name, metadata in files.items()
+    }
+    refreshed = {**manifest, "files": updated, "divergences": divergences, "kpis": kpis}
+    _write_json_if_changed(root / MANIFEST_FILE, refreshed)
 
 
 def _parse_args() -> argparse.Namespace:
@@ -399,14 +464,23 @@ def _parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _load_manifest(root: Path) -> JsonMapping:
+    return _mapping(json.loads((root / MANIFEST_FILE).read_text(encoding="utf-8")), "manifest")
+
+
 def main() -> int:
     """Executa o verificador e retorna o status do processo."""
     args = _parse_args()
     try:
-        manifest = json.loads((args.root / MANIFEST_FILE).read_text(encoding="utf-8"))
-        verify_fixture_set(args.root, _mapping(manifest, "manifest"))
+        if os.environ.get(UPDATE_GOLDEN_ENV) == "1":
+            update_fixture_set(args.root, _load_manifest(args.root))
+            LOGGER.info("fixture_update status=written root=%s", args.root)
+        verify_fixture_set(args.root, _load_manifest(args.root))
     except Exception as error:
-        LOGGER.error("fixture_verify status=invalid root=%s error=%s", args.root, error)
+        update = f"{UPDATE_GOLDEN_ENV}=1 python scripts/verify_data_plane_fixtures.py {args.root}"
+        LOGGER.error(
+            "fixture_verify status=invalid root=%s error=%s update=%s", args.root, error, update
+        )
         return 1
     LOGGER.info("fixture_verify status=valid root=%s", args.root)
     return 0

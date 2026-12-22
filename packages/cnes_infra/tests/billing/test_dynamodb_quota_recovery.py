@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.errors import BillingDependencyError
+from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
 from cnes_domain.billing.inbox import ReservationRecoveryRequest, ReservationRecoveryResult
 from cnes_domain.billing.models import (
     CapacityKind,
@@ -18,14 +18,15 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.control_plane.entities import Run
 from cnes_domain.control_plane.enums import RunState
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
-from cnes_infra.billing.dynamodb_quota_items import (
+from cnes_domain.types import TenantId
+from cnes_infra.billing._dynamodb_quota_items import (
     decode_capacity_reservation,
     decode_reservation,
     encode_capacity_reservation,
     encode_reservation,
     reservation_item_key,
 )
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import (
     capacity_reservation_key,
     capacity_usage_key,
@@ -138,7 +139,7 @@ def _run(state: RunState, run_id: str = "run-01") -> Run:
 
 
 def _reconcile(
-    repo: DynamoQuotaReservations, env: QuotaEnv, limit: int = 10, cursor: str | None = None
+    repo: QuotaLedger, env: QuotaEnv, limit: int = 10, cursor: str | None = None
 ) -> ReservationRecoveryResult:
     request = ReservationRecoveryRequest(now=env.clock.now(), limit=limit, cursor=cursor)
     return repo.reconcile_expired_reservations(request)
@@ -183,7 +184,7 @@ def _seed_capacity(env: QuotaEnv, reservation: CapacityReservation) -> None:
 def _proof_key(reservation: CapacityReservation) -> tuple[str, str]:
     if reservation.kind is CapacityKind.TENANT:
         scope = TENANT_CAPACITY_SCOPE
-        return idempotency_key(reservation.resource_id, scope, reservation.reservation_id)
+        return idempotency_key(TenantId(reservation.resource_id), scope, reservation.reservation_id)
     return idempotency_key(TENANT, EDGE_AGENT_SCOPE, reservation.reservation_id)
 
 
@@ -273,10 +274,10 @@ def test_ignora_reserva_ainda_nao_vencida() -> None:
         assert _stored(env, reservation)[0] == reservation
 
 
-def _stale_repo(env: QuotaEnv, rows: list[dict[str, Any]]) -> DynamoQuotaReservations:
+def _stale_repo(env: QuotaEnv, rows: list[dict[str, Any]]) -> QuotaLedger:
     client = _Client(env.client)
     client.query_items = rows
-    return DynamoQuotaReservations(client, TABLE_NAME, env.clock.now)
+    return QuotaLedger(client, TABLE_NAME, env.clock.now)
 
 
 def _row(key: tuple[str, str]) -> dict[str, Any]:
@@ -375,6 +376,17 @@ def test_libera_capacidade_quando_recurso_esta_ausente() -> None:
             assert _capacity_counter(env, counter) == 0
 
 
+def test_capacidade_de_tenant_com_resource_id_corrompido_e_item_corrompido() -> None:
+    with quota_env() as env:
+        _seed_capacity(env, _capacity(CapacityKind.TENANT, "a/b"))
+        _expire(env)
+
+        with pytest.raises(PermanentBillingError) as error:
+            _reconcile(env.repo, env)
+
+        assert str(error.value) == "code=billing_item_corrupt entity=CAPACITYRESERVATION"
+
+
 def test_nao_libera_quando_run_aparece_entre_leitura_e_transacao() -> None:
     with quota_env() as env:
         reservation = _reservation()
@@ -382,7 +394,7 @@ def test_nao_libera_quando_run_aparece_entre_leitura_e_transacao() -> None:
         _expire(env)
         client = _Client(env.client)
         client.before_transact = lambda: env.control_plane.put_run(_run(RunState.PROCESSING))
-        repo = DynamoQuotaReservations(client, TABLE_NAME, env.clock.now)
+        repo = QuotaLedger(client, TABLE_NAME, env.clock.now)
 
         result = _reconcile(repo, env)
 
@@ -412,7 +424,7 @@ def test_nao_liquida_run_terminal_removido_entre_leitura_e_transacao() -> None:
         run_key = item_key(*run_entity_key(TENANT, "run-01"))
         client = _Client(env.client)
         client.before_transact = lambda: env.client.delete_item(TableName=TABLE_NAME, Key=run_key)
-        repo = DynamoQuotaReservations(client, TABLE_NAME, env.clock.now)
+        repo = QuotaLedger(client, TABLE_NAME, env.clock.now)
 
         assert _reconcile(repo, env).released == 0
         assert _stored(env, reservation)[0].status is ReservationStatus.RESERVED
@@ -428,10 +440,8 @@ def test_nao_consome_capacidade_quando_recurso_some_entre_leitura_e_transacao() 
         _expire(env)
         proof_key = item_key(*_proof_key(capacity))
         client = _Client(env.client)
-        client.before_transact = lambda: env.client.delete_item(
-            TableName=TABLE_NAME, Key=proof_key
-        )
-        repo = DynamoQuotaReservations(client, TABLE_NAME, env.clock.now)
+        client.before_transact = lambda: env.client.delete_item(TableName=TABLE_NAME, Key=proof_key)
+        repo = QuotaLedger(client, TABLE_NAME, env.clock.now)
 
         assert _reconcile(repo, env).released == 0
         assert _stored_capacity(env, capacity).status is ReservationStatus.RESERVED
@@ -446,7 +456,7 @@ def test_nao_libera_capacidade_quando_recurso_aparece_entre_leitura_e_transacao(
         _expire(env)
         client = _Client(env.client)
         client.before_transact = lambda: _seed_proof(env, capacity)
-        repo = DynamoQuotaReservations(client, TABLE_NAME, env.clock.now)
+        repo = QuotaLedger(client, TABLE_NAME, env.clock.now)
 
         assert _reconcile(repo, env).released == 0
         assert _capacity_counter(env, "agent_count") == 1
@@ -473,7 +483,7 @@ def test_propaga_falha_do_storage_na_descoberta() -> None:
     with quota_env() as env:
         client = _Client(env.client)
         client.query_error = ClientError({"Error": {"Code": "InternalServerError"}}, "Query")
-        repo = DynamoQuotaReservations(client, TABLE_NAME, env.clock.now)
+        repo = QuotaLedger(client, TABLE_NAME, env.clock.now)
 
         with pytest.raises(BillingDependencyError):
             _reconcile(repo, env)

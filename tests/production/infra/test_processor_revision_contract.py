@@ -56,6 +56,8 @@ PLAN_ARGUMENTS = (
     f"-test-directory={TEST_DIRECTORY}",
 )
 OMIT = object()
+
+
 def _records(tofu: Tofu, kind: str) -> list[Node]:
     evidence = Path(tofu[1]["TF_DATA_DIR"]) / "root-identity-records.json"
     return json.loads(evidence.read_text())[kind]
@@ -288,9 +290,7 @@ def test_run_task_com_digest_e_retained_vazio_so_autoriza_a_familia_unit(
 
 
 @pytest.mark.usefixtures("processing_native")
-def test_run_task_com_digest_ignora_o_retained(
-    tofu_context: Tofu, prod_root: Path
-) -> None:
+def test_run_task_com_digest_ignora_o_retained(tofu_context: Tofu, prod_root: Path) -> None:
     evidence = Path(tofu_context[1]["TF_DATA_DIR"])
     identities = json.loads((evidence / "processing-identity-overrides.json").read_text())
     tasks = json.loads((evidence / "processing-task-identities.json").read_text())[A_RUN]

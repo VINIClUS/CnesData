@@ -26,9 +26,12 @@ def probe_line(writable: bool) -> str:
     mount = "ok" if writable else "EACCES"
     entry = {"mode": "0o755", "uid": owner, "gid": owner, "write": mount}
     body = {
-        "uid": 999, "user": "app", "root_write": "EROFS",
+        "uid": 999,
+        "user": "app",
+        "root_write": "EROFS",
         "/tmp": {**entry, "mode": "0o1777" if writable else "0o755", "uid": 0, "gid": 0},
-        "/logs": dict(entry), "/data": dict(entry),
+        "/logs": dict(entry),
+        "/data": dict(entry),
         "tempfile": "ok:/tmp" if writable else "FileNotFoundError",
     }
     return "CAPPROBE " + json.dumps(body, sort_keys=True)
@@ -121,17 +124,21 @@ class EcsHandlers:
         wanted = {"ACTIVE": {"ACTIVE"}, "INACTIVE": {"INACTIVE", "DELETE_IN_PROGRESS"}}
         allowed = wanted.get(status, {"ACTIVE", "INACTIVE", "DELETE_IN_PROGRESS"})
         prefix = payload.get("familyPrefix", "")
-        names = sorted({
-            r.family for r in self.fargate.revisions
-            if r.status in allowed and r.family.startswith(prefix)
-        })
+        names = sorted(
+            {
+                r.family
+                for r in self.fargate.revisions
+                if r.status in allowed and r.family.startswith(prefix)
+            }
+        )
         return good({"families": names})
 
     def _ecs_list_task_definitions(self, payload: dict, who: str) -> Reply:
         status = payload.get("status", "ACTIVE")
         prefix = payload.get("familyPrefix", "")
         arns = [
-            r.arn for r in self.fargate.revisions
+            r.arn
+            for r in self.fargate.revisions
             if r.status == status and r.family.startswith(prefix)
         ]
         return good({"taskDefinitionArns": arns})
@@ -205,7 +212,9 @@ class EcsHandlers:
         status = self._status(task)
         container: dict = {"name": "processor"}
         row: dict = {
-            "taskArn": task.arn, "lastStatus": status, "platformVersion": "1.4.0",
+            "taskArn": task.arn,
+            "lastStatus": status,
+            "platformVersion": "1.4.0",
             "containers": [container],
         }
         if status == "STOPPED":

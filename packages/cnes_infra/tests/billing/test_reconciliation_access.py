@@ -46,7 +46,8 @@ def test_assinatura_encerrada_e_substituida_usa_a_assinatura_viva():
     assert [r.stripe_subscription_id for r in env.stripe.requests] == ["sub_01", None]
     written = env.projection.snapshots["ba_01"]
     assert (written.stripe_subscription_id, written.subscription_status) == (
-        "sub_02", SubscriptionStatus.ACTIVE,
+        "sub_02",
+        SubscriptionStatus.ACTIVE,
     )
     assert (result.drift_found, result.corrected) == (1, 1)
     assert env.enforcer.calls == []
@@ -61,7 +62,8 @@ def test_assinatura_encerrada_sem_substituta_mantem_estado_encerrado():
     result = _run(env)
     written = env.projection.snapshots["ba_01"]
     assert (written.stripe_subscription_id, written.subscription_status) == (
-        "sub_01", SubscriptionStatus.CANCELED,
+        "sub_01",
+        SubscriptionStatus.CANCELED,
     )
     assert (result.corrected, result.failed) == (1, 0)
     assert len(env.enforcer.calls) == 1
@@ -79,7 +81,8 @@ def test_falha_da_busca_da_substituta_falha_a_conta():
 
 
 @pytest.mark.parametrize(
-    "error", [ValueError("reason=x"), TypeError("x"), AttributeError("items")],
+    "error",
+    [ValueError("reason=x"), TypeError("x"), AttributeError("items")],
     ids=["value", "type", "attribute"],
 )
 def test_objeto_stripe_malformado_falha_a_conta_sem_derrubar_o_lote(error, caplog):
@@ -144,6 +147,7 @@ def test_falha_na_retomada_pendente_conta_em_failed_e_avanca():
     assert result.failed == 1
     assert env.cursor.saves == ["ba_01", None]
 
+
 def test_retomada_que_fenceia_emite_metrica_de_cancelamento():
     env = make_env()
     env.enforcer.fenced = ("run-1",)
@@ -181,13 +185,18 @@ def test_sem_enforcer_modo_off_reconcilia_sem_enforcement():
     canceled = SubscriptionStatus.CANCELED
     env.projection.snapshots["ba_01"] = make_snapshot(subscription_status=canceled)
     env.stripe.states = [make_state(subscription_status=SubscriptionStatus.CANCELED)]
-    reconciler = BillingReconciler(ReconciliationDependencies(
-        cast("BillingCatalogPort", env.catalog),
-        cast("StripeGatewayPort", env.stripe),
-        cast("EntitlementProjectionPort", env.projection),
-        env.cursor,
-        None, env.audit, env.metrics, env.clock.now,
-    ))
+    reconciler = BillingReconciler(
+        ReconciliationDependencies(
+            cast("BillingCatalogPort", env.catalog),
+            cast("StripeGatewayPort", env.stripe),
+            cast("EntitlementProjectionPort", env.projection),
+            env.cursor,
+            None,
+            env.audit,
+            env.metrics,
+            env.clock.now,
+        )
+    )
     result = reconciler.run(REQUEST)
     assert result.examined == 1
     assert env.enforcer.calls == []

@@ -95,7 +95,13 @@ def _recovery(runtime: _Runtime, parts: _Parts) -> Any:
 
     c = parts.components
     dependencies = ProjectorDependencies(
-        c.inbox, c.catalog, c.gateway, c.projection, _utc_now, parts.enforcer, parts.metrics,
+        c.inbox,
+        c.catalog,
+        c.gateway,
+        c.projection,
+        _utc_now,
+        parts.enforcer,
+        parts.metrics,
     )
     return build_webhook_recovery(runtime.storage, dependencies)
 
@@ -108,8 +114,14 @@ def _reconciler(runtime: _Runtime, parts: _Parts) -> Any:
     cursor = DynamoReconciliationCursor(storage.client, storage.table_name, _utc_now)
     return BillingReconciler(
         ReconciliationDependencies(
-            c.catalog, c.gateway, c.projection, cursor, parts.enforcer, c.audit,
-            parts.metrics, _utc_now,
+            c.catalog,
+            c.gateway,
+            c.projection,
+            cursor,
+            parts.enforcer,
+            c.audit,
+            parts.metrics,
+            _utc_now,
         )
     )
 
@@ -123,17 +135,24 @@ def _revocations(runtime: _Runtime, parts: _Parts) -> Any:
         return None
     storage = runtime.storage
     cursor = DynamoReconciliationCursor(
-        storage.client, storage.table_name, _utc_now, revocation_sweep_cursor_key(),
+        storage.client,
+        storage.table_name,
+        _utc_now,
+        revocation_sweep_cursor_key(),
     )
     return RevocationSweep(
         RevocationSweepDependencies(
-            parts.components.catalog, cursor, parts.enforcer, parts.metrics, _utc_now,
+            parts.components.catalog,
+            cursor,
+            parts.enforcer,
+            parts.metrics,
+            _utc_now,
         )
     )
 
 
 def _jobs(runtime: _Runtime, parts: _Parts) -> WorkerJobs:
-    from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+    from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 
     storage = runtime.storage
     return WorkerJobs(
@@ -141,7 +160,7 @@ def _jobs(runtime: _Runtime, parts: _Parts) -> WorkerJobs:
         request=parts.settings.recovery,
         reconciler=_reconciler(runtime, parts),
         revocations=_revocations(runtime, parts),
-        reservations=DynamoQuotaReservations(storage.client, storage.table_name, _utc_now),
+        reservations=QuotaLedger(storage.client, storage.table_name, _utc_now),
         metrics=parts.metrics,
         clock=_utc_now,
     )
@@ -163,7 +182,8 @@ def _runtime(
 
 
 def build_worker(
-    values: Mapping[str, str], session_factory: SessionFactory,
+    values: Mapping[str, str],
+    session_factory: SessionFactory,
 ) -> BillingWorker | None:
     """Args: values: Variáveis de ambiente; session_factory: região para sessão boto3.
     Returns: Worker pronto, ou None quando o billing está desabilitado.

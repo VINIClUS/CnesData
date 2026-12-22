@@ -52,7 +52,8 @@ class RevocationOut(BaseModel):
 
 
 def _revoke(
-    service: RevocationService, command: ImmediateRevocationCommand,
+    service: RevocationService,
+    command: ImmediateRevocationCommand,
 ) -> RevocationResult:
     try:
         return service.revoke(command)
@@ -63,15 +64,19 @@ def _revoke(
 
 
 def _emit_revoked_runs(
-    metrics: BillingMetricsPort, result: RevocationResult, now: datetime,
+    metrics: BillingMetricsPort,
+    result: RevocationResult,
+    now: datetime,
 ) -> None:
     if result.fenced_run_ids:
-        metrics.emit(billing_metric(
-            BillingMetricName.RUNS_CANCELED_BY_REVOCATION,
-            len(result.fenced_run_ids),
-            now,
-            {"Reason": "admin_revoked"},
-        ))
+        metrics.emit(
+            billing_metric(
+                BillingMetricName.RUNS_CANCELED_BY_REVOCATION,
+                len(result.fenced_run_ids),
+                now,
+                {"Reason": "admin_revoked"},
+            )
+        )
 
 
 @router.post(
@@ -80,7 +85,7 @@ def _emit_revoked_runs(
     response_model=RevocationOut,
     dependencies=[Depends(require_billing_enabled)],
 )
-def revoke_billing_account(
+def revoke_billing_account(  # noqa: PLR0913
     billing_account_id: Annotated[str, Path(min_length=1, max_length=128)],
     body: RevocationCreate,
     ctx: Annotated[BillingContext, Depends(get_billing_context)],
@@ -94,13 +99,18 @@ def revoke_billing_account(
             raise HTTPException(status_code=404, detail="billing_account_not_found")
         require_billing_owner(account, ctx.principal, ctx.authorized_tenant, ctx.catalog)
         command = ImmediateRevocationCommand(
-            account.billing_account_id, ctx.principal.subject, body.reason_code, ctx.clock(),
+            account.billing_account_id,
+            ctx.principal.subject,
+            body.reason_code,
+            ctx.clock(),
         )
         result = _revoke(service, command)
     _emit_revoked_runs(metrics, result, ctx.clock())
     logger.info(
         "billing_admin_revoked entitlement_version=%d fenced=%d failures=%d",
-        result.entitlement_version, len(result.fenced_run_ids), len(result.cancel_failures),
+        result.entitlement_version,
+        len(result.fenced_run_ids),
+        len(result.cancel_failures),
     )
     return RevocationOut(
         billing_account_id=account.billing_account_id,

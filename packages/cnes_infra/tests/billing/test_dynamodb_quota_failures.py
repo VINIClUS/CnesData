@@ -20,9 +20,9 @@ from cnes_domain.billing.errors import (
 )
 from cnes_domain.billing.inbox import ReservationRecoveryRequest
 from cnes_domain.billing.models import ReservationStatus, SubscriptionStatus
-from cnes_infra.billing import dynamodb_quota_items as codec
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
-from cnes_infra.billing.dynamodb_quota_items import IDEMPOTENCY_TTL
+from cnes_infra.billing import _dynamodb_quota_items as codec
+from cnes_infra.billing._dynamodb_quota_items import IDEMPOTENCY_TTL
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import capacity_reservation_key
 from cnes_infra.control_plane.dynamodb_codec import item_key
 from cnes_infra.control_plane.dynamodb_keys import run_entity_key
@@ -61,8 +61,8 @@ class _AfterCancellation:
             raise
 
 
-def _after_cancellation(env: QuotaEnv, hook: Callable[[], object]) -> DynamoQuotaReservations:
-    return DynamoQuotaReservations(_AfterCancellation(env.client, hook), TABLE_NAME, env.clock.now)
+def _after_cancellation(env: QuotaEnv, hook: Callable[[], object]) -> QuotaLedger:
+    return QuotaLedger(_AfterCancellation(env.client, hook), TABLE_NAME, env.clock.now)
 
 
 def _later(command: Any, env: QuotaEnv) -> Any:
@@ -87,14 +87,17 @@ def test_unidade_de_run_liberada_entre_cancelamento_e_releitura_e_retentavel() -
     with quota_env(snapshot, seeded=False) as env:
         env.repo.reserve_and_create_run(make_reserve_command(snapshot))
         usage_key_item = next(
-            item for item in env.client.scan(TableName=TABLE_NAME)["Items"]
+            item
+            for item in env.client.scan(TableName=TABLE_NAME)["Items"]
             if item["entity"]["S"] == "BILLINGUSAGE"
         )
         key = {"pk": usage_key_item["pk"], "sk": usage_key_item["sk"]}
 
         def free_unit() -> None:
             env.client.update_item(
-                TableName=TABLE_NAME, Key=key, UpdateExpression="SET consumed_runs = :zero",
+                TableName=TABLE_NAME,
+                Key=key,
+                UpdateExpression="SET consumed_runs = :zero",
                 ExpressionAttributeValues={":zero": {"N": "0"}},
             )
 
@@ -208,7 +211,7 @@ def test_run_removido_durante_renovacao_mantem_reserva_vencida_para_liberacao() 
         client = _BeforeTransact(
             env.client, lambda: env.client.delete_item(TableName=TABLE_NAME, Key=run_key)
         )
-        repo = DynamoQuotaReservations(client, TABLE_NAME, env.clock.now)
+        repo = QuotaLedger(client, TABLE_NAME, env.clock.now)
         request = ReservationRecoveryRequest(now=env.clock.now(), limit=10, cursor=None)
         assert repo.reconcile_expired_reservations(request).released == 0
         assert env.repo.reconcile_expired_reservations(request).released == 1

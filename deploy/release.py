@@ -127,7 +127,9 @@ def dumps(document: dict[str, Any]) -> bytes:
 def _git_rev_parse(expression: str) -> str:
     return subprocess.run(  # noqa: S603 -- fixed git binary, validated expression.
         ["git", "rev-parse", "--verify", expression],  # noqa: S607
-        capture_output=True, text=True, check=True,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
 
 

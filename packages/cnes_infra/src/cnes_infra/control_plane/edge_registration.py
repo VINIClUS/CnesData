@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import timedelta
 from hashlib import sha256
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from botocore.exceptions import ClientError
 
@@ -21,26 +21,19 @@ from cnes_infra.control_plane.dynamodb_codec import (
     put_action,
 )
 from cnes_infra.control_plane.dynamodb_keys import entity_key, idempotency_key
-from cnes_infra.control_plane.edge_capacity import (
-    RESERVATION_EXPIRED,
-    consume_reservation_actions,
-    usable_agent_reservation,
-)
+from cnes_infra.control_plane.dynamodb_transaction import transaction_conflict
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
+    from cnes_domain.types import TenantId
     from cnes_infra.billing.settings import BillingSettings
     from cnes_infra.control_plane.dynamodb_codec import Action
 
 EDGE_AGENT_SCOPE = "edge_agent.register"
+RESERVATION_EXPIRED = "capacity_reservation_expired"
 _IDEMPOTENCY_TTL = timedelta(days=1)
-
-
-def _transaction_conflict(error: ClientError) -> bool:
-    reasons = error.response.get("CancellationReasons") or ()
-    return any(reason.get("Code") == "TransactionConflict" for reason in reasons)
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +44,7 @@ class EntitlementFence:
 
 @dataclass(frozen=True, slots=True)
 class NewEdgeAgent:
-    tenant_id: str
+    tenant_id: TenantId
     agent_id: str
     fingerprint: str
     now: datetime
@@ -68,30 +61,41 @@ class EdgeAgentCreation:
 def _creation_record(command: NewEdgeAgent) -> IdempotencyRecord:
     digest = sha256(f"{command.tenant_id}\x1f{command.agent_id}".encode()).hexdigest()
     return IdempotencyRecord(
-        tenant_id=command.tenant_id, scope=EDGE_AGENT_SCOPE, key=command.reservation_id,
-        request_hash=digest, status="COMPLETED", resource_id=command.agent_id,
-        created_at=command.now, expires_at=command.now + _IDEMPOTENCY_TTL,
+        tenant_id=command.tenant_id,
+        scope=EDGE_AGENT_SCOPE,
+        key=command.reservation_id,
+        request_hash=digest,
+        status="COMPLETED",
+        resource_id=command.agent_id,
+        created_at=command.now,
+        expires_at=command.now + _IDEMPOTENCY_TTL,
     )
 
 
 def _new_agent(command: NewEdgeAgent) -> Agent:
-    return edge_agent(
-        None, command.tenant_id, command.agent_id, command.fingerprint, command.now
-    )
+    return edge_agent(None, command.tenant_id, command.agent_id, command.fingerprint, command.now)
 
 
-def edge_agent(current: Agent | None, tenant_id: str, agent_id: str,
-               fingerprint: str, now: datetime) -> Agent:
+def edge_agent(  # noqa: PLR0913
+    current: Agent | None, tenant_id: TenantId, agent_id: str, fingerprint: str, now: datetime
+) -> Agent:
     if current is not None and current.state is AgentState.REVOKED:
         raise Conflict(ErrorCode.AGENT_REVOKED)
     if current is not None:
-        return current.model_copy(update={
-            "certificate_fingerprint": fingerprint, "last_seen_at": now,
-        })
+        return current.model_copy(
+            update={
+                "certificate_fingerprint": fingerprint,
+                "last_seen_at": now,
+            }
+        )
     return Agent(
-        tenant_id=tenant_id, agent_id=agent_id, state=AgentState.ACTIVE,
-        version="unknown", certificate_fingerprint=fingerprint,
-        last_seen_at=now, created_at=now,
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+        state=AgentState.ACTIVE,
+        version="unknown",
+        certificate_fingerprint=fingerprint,
+        last_seen_at=now,
+        created_at=now,
     )
 
 
@@ -105,7 +109,7 @@ class DynamoEdgeRegistrationMixin:
         def _transact(self, actions: tuple[Action, ...], /) -> None: ...
 
     def register_edge_agent(
-        self, tenant_id: str, agent_id: str, fingerprint: str, now: datetime
+        self, tenant_id: TenantId, agent_id: str, fingerprint: str, now: datetime
     ) -> Agent:
         key = entity_key(tenant_id, "AGENT", agent_id)
         for _ in range(3):
@@ -114,7 +118,8 @@ class DynamoEdgeRegistrationMixin:
             agent = edge_agent(current, tenant_id, agent_id, fingerprint, now)
             counted = () if current_item else self._unmetered_agent_actions(tenant_id)
             put = put_action(
-                self._table_name, encode_model(agent, "AGENT", key),
+                self._table_name,
+                encode_model(agent, "AGENT", key),
                 payload(current_item) if current_item else None,
             )
             if self._write_agent((put, *counted)):
@@ -127,21 +132,21 @@ class DynamoEdgeRegistrationMixin:
         except Conflict:
             return False
         except ClientError as error:
-            if not _transaction_conflict(error):
+            if not transaction_conflict(error):
                 raise
             return False
         return True
 
-    def _unmetered_agent_actions(self, tenant_id: str) -> tuple[Action, ...]:
+    def _unmetered_agent_actions(self, tenant_id: TenantId) -> tuple[Action, ...]:
         from cnes_domain.billing.models import CapacityKind
         from cnes_domain.profiles import BillingMode
-        from cnes_infra.billing.capacity_counters import (
+        from cnes_infra.billing.dynamodb_items import decode_tenant_account
+        from cnes_infra.billing.dynamodb_quota_counters import (
             capacity_seeded,
             linked_agent_actions,
             log_not_seeded,
             unlinked_agent_actions,
         )
-        from cnes_infra.billing.dynamodb_items import decode_tenant_account
         from cnes_infra.billing.keys import capacity_usage_key, tenant_account_key
 
         if self._billing.mode is not BillingMode.STRIPE or self._billing.enforced:
@@ -174,30 +179,35 @@ class DynamoEdgeRegistrationMixin:
             return self._existing_creation(command, key)
         return EdgeAgentCreation(agent=agent, created=True)
 
-    def _fence_actions(self, command: NewEdgeAgent) -> list[Item]:
-        from cnes_infra.billing.dynamodb_quota_items import SnapshotExpectation, snapshot_check
+    def _fence_actions(self, command: NewEdgeAgent) -> list[Action]:
+        from cnes_infra.billing.dynamodb_quota_actions import entitlement_guard
 
         fence = command.fence
         if fence is None:
             return []
         now = self._clock()
-        item = self._usable_reservation(command, now)
-        expected = SnapshotExpectation(fence.billing_account_id, fence.entitlement_version, None)
-        return [
-            snapshot_check(self._table_name, expected, now),
-            *consume_reservation_actions(self._table_name, item, now),
-        ]
+        consumed = self._claimed_reservation(command, fence, now)
+        account, version = fence.billing_account_id, fence.entitlement_version
+        return [entitlement_guard(self._table_name, account, version, now), *consumed]
 
-    def _usable_reservation(self, command: NewEdgeAgent, now: datetime) -> Item:
+    def _claimed_reservation(
+        self, command: NewEdgeAgent, fence: EntitlementFence, now: datetime
+    ) -> tuple[Action, ...]:
         from cnes_domain.billing.errors import RetryableBillingError
+        from cnes_domain.billing.models import CapacityKind
+        from cnes_infra.billing.dynamodb_quota_actions import (
+            CapacityClaim,
+            claim_capacity_actions,
+        )
         from cnes_infra.billing.keys import capacity_reservation_key
 
-        fence = cast("EntitlementFence", command.fence)
-        item = self._get_item(capacity_reservation_key(fence.billing_account_id,
-                                                       command.reservation_id))
-        if not usable_agent_reservation(item, command, now):
+        account = fence.billing_account_id
+        item = self._get_item(capacity_reservation_key(account, command.reservation_id))
+        claim = CapacityClaim(CapacityKind.AGENT, account, command.agent_id, command.tenant_id)
+        consumed = claim_capacity_actions(self._table_name, item, claim, now)
+        if consumed is None:
             raise RetryableBillingError(RESERVATION_EXPIRED)
-        return cast("Item", item)
+        return consumed
 
     def _creation_item(self, command: NewEdgeAgent) -> Item:
         record = _creation_record(command)
@@ -205,9 +215,7 @@ class DynamoEdgeRegistrationMixin:
         # No TTL attribute: capacity recovery reads this marker as durable ownership proof.
         return encode_model(record, "IDEMPOTENCYRECORD", key)
 
-    def _existing_creation(
-        self, command: NewEdgeAgent, key: tuple[str, str]
-    ) -> EdgeAgentCreation:
+    def _existing_creation(self, command: NewEdgeAgent, key: tuple[str, str]) -> EdgeAgentCreation:
         stored = self._get_item(key)
         if stored is None:
             self._raise_fence_failure(command)
@@ -237,4 +245,4 @@ class DynamoEdgeRegistrationMixin:
             or snapshot.valid_until <= self._clock()
         ):
             raise EntitlementDenied("reason=snapshot_changed")
-        self._usable_reservation(command, self._clock())
+        self._claimed_reservation(command, fence, self._clock())

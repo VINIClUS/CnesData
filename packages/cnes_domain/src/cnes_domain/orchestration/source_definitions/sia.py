@@ -24,11 +24,13 @@ SIA_LAYOUT = PipelineLayout(
             "SIA_LOCAL", "SIA_BPIHST", ("bpihst.parquet", "quality_issues_sia_bpihst.parquet")
         ),
         SubtypeLayout(
-            "SIA_LOCAL", "DIM_SIGTAP",
+            "SIA_LOCAL",
+            "DIM_SIGTAP",
             ("reference_sigtap.parquet", "quality_issues_dim_sigtap.parquet"),
         ),
         SubtypeLayout(
-            "SIA_LOCAL", "DIM_MUNICIPIO",
+            "SIA_LOCAL",
+            "DIM_MUNICIPIO",
             ("reference_municipio.parquet", "quality_issues_dim_municipio.parquet"),
         ),
     ),

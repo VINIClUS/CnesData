@@ -45,14 +45,15 @@ from cnes_domain.ports.environment_gate import (
     ExecutionProbePort,
     UnitAdmission,
 )
+from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 10, 11, 12, tzinfo=UTC)
 LATER = NOW + timedelta(minutes=20)
 ENV = "prod"
 PROMOTION = "release-2026-10-11"
 OTHER_PROMOTION = "release-2026-10-12"
-HOLDER = PermitHolder("354130", "run-01", "0123456789abcdef")
-OTHER = PermitHolder("354130", "run-02", "fedcba9876543210")
+HOLDER = PermitHolder(TenantId("354130"), "run-01", "0123456789abcdef")
+OTHER = PermitHolder(TenantId("354130"), "run-02", "fedcba9876543210")
 NAIVE = datetime(2026, 10, 11, 12)  # noqa: DTZ001
 OFFSET = NOW.astimezone(timezone(timedelta(hours=-3)))
 PORT_SIGNATURES = {
@@ -66,7 +67,8 @@ PORT_SIGNATURES = {
         "close_promotion_fence": ((("command", "ClosePromotionFence"),), "bool"),
         "reopen_promotion_fence": ((("command", "ReopenPromotionFence"),), "bool"),
         "consume_execution_attempt": (
-            (("command", "ConsumeExecutionAttempt"),), "AttemptOutcome",
+            (("command", "ConsumeExecutionAttempt"),),
+            "AttemptOutcome",
         ),
     },
     ExecutionProbePort: {
@@ -88,13 +90,17 @@ PORT_SIGNATURES = {
 
 
 def _acquire(
-    holder: PermitHolder = HOLDER, *, now: datetime = NOW, canary: str | None = None,
+    holder: PermitHolder = HOLDER,
+    *,
+    now: datetime = NOW,
+    canary: str | None = None,
 ) -> AcquireUnitPermit:
     return AcquireUnitPermit(ENV, holder, now, 300, canary)
 
 
 def _state(
-    fence: PromotionFence | None = None, permit: UnitPermit | None = None,
+    fence: PromotionFence | None = None,
+    permit: UnitPermit | None = None,
 ) -> EnvironmentGateState:
     return EnvironmentGateState(ENV, fence or open_fence(ENV), permit)
 
@@ -135,7 +141,7 @@ def test_acquire_bind_renew_release() -> None:
     permit = issue_permit(command, 1)
     assert permit == UnitPermit(ENV, 1, HOLDER, None, NOW, NOW + timedelta(seconds=300), None)
     bound = _bound(permit)
-    assert bound == replace(permit, execution_ref="exec-1")
+    assert bound == replace(permit, execution_ref="exec-1", start_state="STARTED")
     assert bind_permit(bound, BindUnitPermit(ENV, 1, "exec-1", LATER)) == bound
     renewed = renew_permit(bound, RenewUnitPermit(ENV, 1, renewal, 600))
     assert renewed == replace(bound, lease_until=renewal + timedelta(seconds=600))
@@ -213,7 +219,8 @@ def test_reancoragem_nunca_recua_o_anchor() -> None:
     assert reanchor_permit(permit, ReanchorUnitPermit(ENV, 2, NOW)) is None
     assert reanchor_permit(permit, ReanchorUnitPermit(ENV, 2, LATER)) == permit
     assert reanchor_permit(permit, ReanchorUnitPermit(ENV, 2, later)) == replace(
-        permit, acquired_at=later,
+        permit,
+        acquired_at=later,
     )
 
 
@@ -254,7 +261,8 @@ def test_close_atrasado_apos_reabertura_da_mesma_promocao_e_rejeitado() -> None:
 
 
 @pytest.mark.parametrize(
-    "value", ["", "Prod", "1prod", "prod_1", "prod#fence", "prod ", "a" * 33, None, 7],
+    "value",
+    ["", "Prod", "1prod", "prod_1", "prod#fence", "prod ", "a" * 33, None, 7],
 )
 def test_ambiente_fora_do_padrao_e_rejeitado(value: object) -> None:
     with pytest.raises(ValueError, match="reason=invalid_environment"):
@@ -284,7 +292,8 @@ def test_ambiente_no_padrao_e_aceito(value: str) -> None:
     ],
 )
 def test_instantes_sem_utc_sao_rejeitados(
-    build: Callable[[datetime], object], instant: datetime,
+    build: Callable[[datetime], object],
+    instant: datetime,
 ) -> None:
     with pytest.raises(ValueError, match="reason=datetime_not_utc"):
         build(instant)
@@ -293,22 +302,36 @@ def test_instantes_sem_utc_sao_rejeitados(
 @pytest.mark.parametrize(
     ("build", "reason"),
     [
-        (lambda: PermitHolder(" ", "run-01", HOLDER.dispatch_id), "blank_value field=tenant_id"),
-        (lambda: PermitHolder("354130", "", HOLDER.dispatch_id), "blank_value field=run_id"),
-        (lambda: PermitHolder("354130", "run-01", "ABCDEF0123456789"), "invalid_hex16"),
+        (
+            lambda: PermitHolder(TenantId(" "), "run-01", HOLDER.dispatch_id),
+            "blank_value field=tenant_id",
+        ),
+        (
+            lambda: PermitHolder(TenantId("354130"), "", HOLDER.dispatch_id),
+            "blank_value field=run_id",
+        ),
+        (lambda: PermitHolder(TenantId("354130"), "run-01", "ABCDEF0123456789"), "invalid_hex16"),
         (lambda: UnitPermit(ENV, 0, HOLDER, None, NOW, NOW, None), "out_of_range field=token"),
         (lambda: UnitPermit(ENV, True, HOLDER, None, NOW, NOW, None), "out_of_range field=token"),
-        (lambda: UnitPermit(ENV, 1, HOLDER, " ", NOW, NOW, None),
-         "blank_value field=execution_ref"),
-        (lambda: UnitPermit(ENV, 1, HOLDER, None, NOW, NOW, ""),
-         "blank_value field=canary_promotion_id"),
-        (lambda: PromotionFence(ENV, FenceState.OPEN, None, -1, None),
-         "out_of_range field=version"),
+        (
+            lambda: UnitPermit(ENV, 1, HOLDER, " ", NOW, NOW, None),
+            "blank_value field=execution_ref",
+        ),
+        (
+            lambda: UnitPermit(ENV, 1, HOLDER, None, NOW, NOW, ""),
+            "blank_value field=canary_promotion_id",
+        ),
+        (
+            lambda: PromotionFence(ENV, FenceState.OPEN, None, -1, None),
+            "out_of_range field=version",
+        ),
         (lambda: PromotionFence(ENV, FenceState.CLOSED, None, 1, NOW), "closed_fence"),
         (lambda: PromotionFence("Prod", FenceState.OPEN, None, 0, None), "invalid_environment"),
         (lambda: AcquireUnitPermit(ENV, HOLDER, NOW, 0), "out_of_range field=lease_seconds"),
-        (lambda: AcquireUnitPermit(ENV, HOLDER, NOW, 300, " "),
-         "blank_value field=canary_promotion_id"),
+        (
+            lambda: AcquireUnitPermit(ENV, HOLDER, NOW, 300, " "),
+            "blank_value field=canary_promotion_id",
+        ),
         (lambda: BindUnitPermit(ENV, 1, "", NOW), "blank_value field=execution_ref"),
         (lambda: RenewUnitPermit(ENV, 0, NOW, 300), "out_of_range field=token"),
         (lambda: RenewUnitPermit(ENV, 1, NOW, 0), "out_of_range field=lease_seconds"),
@@ -317,13 +340,16 @@ def test_instantes_sem_utc_sao_rejeitados(
         (lambda: ClosePromotionFence(ENV, " ", NOW), "blank_value field=promotion_id"),
         (lambda: ReopenPromotionFence(ENV, "", NOW), "blank_value field=promotion_id"),
         (lambda: EnvironmentGateState(ENV, open_fence("dev"), None), "environment_mismatch"),
-        (lambda: _state(permit=replace(issue_permit(_acquire(), 1), environment="dev")),
-         "environment_mismatch"),
+        (
+            lambda: _state(permit=replace(issue_permit(_acquire(), 1), environment="dev")),
+            "environment_mismatch",
+        ),
         (lambda: PermitAcquisition(AcquisitionStatus.HELD, None), "acquisition_requires_permit"),
     ],
 )
 def test_entidades_e_comandos_validam_invariantes(
-    build: Callable[[], object], reason: str,
+    build: Callable[[], object],
+    reason: str,
 ) -> None:
     with pytest.raises(ValueError, match=f"reason={reason}"):
         build()
@@ -377,7 +403,8 @@ def _structural(protocol: type, missing: str | None = None) -> object:
 
 @pytest.mark.parametrize(("protocol", "expected"), PORT_SIGNATURES.items())
 def test_portas_do_gate_expoem_assinaturas_congeladas(
-    protocol: type, expected: dict[str, tuple[tuple[tuple[str, str], ...], str]],
+    protocol: type,
+    expected: dict[str, tuple[tuple[tuple[str, str], ...], str]],
 ) -> None:
     assert set(cast("Any", protocol).__protocol_attrs__) == set(expected)
     for name, (parameters, returns) in expected.items():
@@ -408,7 +435,9 @@ def test_adiamento_e_resultado_imutavel_e_nao_excecao() -> None:
     deferred = DispatchDeferred(DeferralReason.PERMIT_HELD)
 
     assert {reason.value for reason in DeferralReason} == {
-        "fence_closed", "permit_held", "monthly_attempts_exhausted",
+        "fence_closed",
+        "permit_held",
+        "monthly_attempts_exhausted",
     }
     assert not isinstance(deferred, BaseException)
     assert deferred == DispatchDeferred(DeferralReason.PERMIT_HELD)
@@ -417,10 +446,12 @@ def test_adiamento_e_resultado_imutavel_e_nao_excecao() -> None:
 
 
 @pytest.mark.parametrize(
-    ("environment", "token"), [("prod", None), (None, 3), ("prod", 0), ("Prod", 3), ("prod", True)],
+    ("environment", "token"),
+    [("prod", None), (None, 3), ("prod", 0), ("Prod", 3), ("prod", True)],
 )
 def test_admissao_exige_ambiente_e_token_juntos_e_validos(
-    environment: str | None, token: int | None,
+    environment: str | None,
+    token: int | None,
 ) -> None:
     with pytest.raises(ValueError, match="reason="):
         UnitAdmission(environment, token)
@@ -434,11 +465,15 @@ def test_admissao_com_gate_guarda_ambiente_e_token() -> None:
 
 @pytest.mark.parametrize(
     ("presence", "execution_ref"),
-    [(ExecutionPresence.RUNNING, "arn:exec"), (ExecutionPresence.TERMINAL, "arn:exec"),
-     (ExecutionPresence.ABSENT, None)],
+    [
+        (ExecutionPresence.RUNNING, "arn:exec"),
+        (ExecutionPresence.TERMINAL, "arn:exec"),
+        (ExecutionPresence.ABSENT, None),
+    ],
 )
 def test_observacao_de_execucao_coerente_e_aceita(
-    presence: ExecutionPresence, execution_ref: str | None,
+    presence: ExecutionPresence,
+    execution_ref: str | None,
 ) -> None:
     observation = ExecutionObservation(presence, execution_ref)
 
@@ -447,11 +482,15 @@ def test_observacao_de_execucao_coerente_e_aceita(
 
 @pytest.mark.parametrize(
     ("presence", "execution_ref"),
-    [(ExecutionPresence.RUNNING, None), (ExecutionPresence.TERMINAL, None),
-     (ExecutionPresence.ABSENT, "arn:exec")],
+    [
+        (ExecutionPresence.RUNNING, None),
+        (ExecutionPresence.TERMINAL, None),
+        (ExecutionPresence.ABSENT, "arn:exec"),
+    ],
 )
 def test_observacao_de_execucao_incoerente_e_rejeitada(
-    presence: ExecutionPresence, execution_ref: str | None,
+    presence: ExecutionPresence,
+    execution_ref: str | None,
 ) -> None:
     with pytest.raises(ValueError, match="reason=execution_ref_presence_mismatch"):
         ExecutionObservation(presence, execution_ref)

@@ -1,4 +1,5 @@
 """Watchdog de orçamento para uma execução do processor."""
+
 from __future__ import annotations
 
 import logging
@@ -16,8 +17,8 @@ if TYPE_CHECKING:
 @dataclass(frozen=True, slots=True)
 class DeadlinePolicy:
     """Args:
-        mode: Modo de execução.
-        seconds: Orçamento em segundos.
+    mode: Modo de execução.
+    seconds: Orçamento em segundos.
     """
 
     mode: str
@@ -27,8 +28,8 @@ class DeadlinePolicy:
 @dataclass(slots=True)
 class DeadlineWatchdog:
     """Args:
-        policy: Política de prazo.
-        exit_process: Callback para encerrar o processo.
+    policy: Política de prazo.
+    exit_process: Callback para encerrar o processo.
     """
 
     policy: DeadlinePolicy
@@ -40,7 +41,7 @@ class DeadlineWatchdog:
 
     def arm(self) -> None:
         """Returns:
-            None.
+        None.
         """
         with self._lock:
             self._expired = False
@@ -69,7 +70,7 @@ class DeadlineWatchdog:
 
     def disarm(self) -> None:
         """Returns:
-            None.
+        None.
         """
         with self._lock:
             if self._expired or self._timer is None:

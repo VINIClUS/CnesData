@@ -1,4 +1,5 @@
 """Reserve -> start -> bind dispatch protocol; fan-in driven Run state machine."""
+
 from __future__ import annotations
 
 import logging
@@ -17,9 +18,6 @@ from cnes_domain.ports.processing import CancelRunExecution, ExecutionPermit
 from data_processor.orchestration.coordinator_dispatch_start import (
     _dispatch_protocol,
 )
-from data_processor.orchestration.coordinator_dispatch_start import (
-    _start_and_bind as _start_and_bind_compat,
-)
 from data_processor.orchestration.publisher import PublishRequest
 
 if TYPE_CHECKING:
@@ -34,6 +32,7 @@ if TYPE_CHECKING:
         ProcessorExecutorPort,
         StartRunExecution,
     )
+    from cnes_domain.types import TenantId
     from data_processor.orchestration.publisher import DatasetPublisher
 
 _TERMINAL_RUN_STATES = frozenset(
@@ -52,7 +51,6 @@ _RECOVERABLE_RUN_STATES = frozenset(
     }
 )
 logger = logging.getLogger(__name__)
-_start_and_bind = _start_and_bind_compat
 
 
 def _processor_recoverable_runs(
@@ -67,9 +65,9 @@ def _processor_recoverable_runs(
     while True:
         candidates = control_plane.list_recoverable_runs(now, query_limit)
         selected = tuple(
-            run for run in candidates
-            if run.state in _RECOVERABLE_RUN_STATES
-            and (run.tenant_id, run.run_id) not in skipped
+            run
+            for run in candidates
+            if run.state in _RECOVERABLE_RUN_STATES and (run.tenant_id, run.run_id) not in skipped
         )
         if len(selected) >= limit or len(candidates) < query_limit:
             return selected[:limit]
@@ -79,8 +77,12 @@ def _processor_recoverable_runs(
 def allow_execution(run: Run, dispatch: RunDispatch, requested_limit: int) -> ExecutionPermit:
     del dispatch
     return ExecutionPermit(
-        tenant_id=run.tenant_id, run_id=run.run_id, max_concurrency=requested_limit,
-        policy_version=0, fencing_token=0, binding_context=None,
+        tenant_id=run.tenant_id,
+        run_id=run.run_id,
+        max_concurrency=requested_limit,
+        policy_version=0,
+        fencing_token=0,
+        binding_context=None,
     )
 
 
@@ -124,9 +126,13 @@ class RecoveryFailed(RuntimeError):
 
 def _build_event(run: Run, event_type: str, now: datetime) -> OutboxEvent:
     return OutboxEvent(
-        tenant_id=run.tenant_id, event_id=f"{event_type}:{run.tenant_id}:{run.run_id}",
-        event_type=event_type, aggregate_id=run.run_id,
-        payload={"dataset_name": run.dataset_name}, created_at=now, delivered_at=None,
+        tenant_id=run.tenant_id,
+        event_id=f"{event_type}:{run.tenant_id}:{run.run_id}",
+        event_type=event_type,
+        aggregate_id=run.run_id,
+        payload={"dataset_name": run.dataset_name},
+        created_at=now,
+        delivered_at=None,
     )
 
 
@@ -134,20 +140,32 @@ def _fail_run(
     control_plane: ControlPlanePort, run: Run, missing: tuple[str, ...], now: datetime
 ) -> Run:
     event = _build_event(run, "run.failed", now)
-    return control_plane.transition_run(TransitionRun(
-        tenant_id=run.tenant_id, run_id=run.run_id, expected_state=RunState.PROCESSING,
-        new_state=RunState.FAILED, missing_sources=missing,
-    ), event)
+    return control_plane.transition_run(
+        TransitionRun(
+            tenant_id=run.tenant_id,
+            run_id=run.run_id,
+            expected_state=RunState.PROCESSING,
+            new_state=RunState.FAILED,
+            missing_sources=missing,
+        ),
+        event,
+    )
 
 
 def _transition_to_publishing(
     control_plane: ControlPlanePort, run: Run, missing: tuple[str, ...], now: datetime
 ) -> Run:
     event = _build_event(run, "run.publishing", now)
-    return control_plane.transition_run(TransitionRun(
-        tenant_id=run.tenant_id, run_id=run.run_id, expected_state=RunState.PROCESSING,
-        new_state=RunState.PUBLISHING, missing_sources=missing,
-    ), event)
+    return control_plane.transition_run(
+        TransitionRun(
+            tenant_id=run.tenant_id,
+            run_id=run.run_id,
+            expected_state=RunState.PROCESSING,
+            new_state=RunState.PUBLISHING,
+            missing_sources=missing,
+        ),
+        event,
+    )
 
 
 def _publish_now(
@@ -156,29 +174,45 @@ def _publish_now(
     control_plane = dependencies.control_plane
     pointer = control_plane.get_dataset_pointer(run.tenant_id, run.dataset_name)
     expected_version_id = None if pointer is None else pointer.version_id
-    dependencies.publisher.publish(PublishRequest(
-        run=run, units=units, expected_version_id=expected_version_id, now=now,
-    ))
+    dependencies.publisher.publish(
+        PublishRequest(
+            run=run,
+            units=units,
+            expected_version_id=expected_version_id,
+            now=now,
+        )
+    )
     published_run = cast("Run", control_plane.get_run(run.tenant_id, run.run_id))
     return CoordinatorResult(state=published_run.state, execution_ref=None, published=True)
 
 
 def _cancel(dependencies: CoordinatorDependencies, run: Run, now: datetime) -> CoordinatorResult:
-    dependencies.executor.cancel(CancelRunExecution(
-        tenant_id=run.tenant_id, run_id=run.run_id, execution_ref=None,
-    ))
+    dependencies.executor.cancel(
+        CancelRunExecution(
+            tenant_id=run.tenant_id,
+            run_id=run.run_id,
+            execution_ref=None,
+        )
+    )
     event = _build_event(run, "run.canceled", now)
-    canceled = dependencies.control_plane.finalize_run_cancellation(FinalizeRunCancellation(
-        tenant_id=run.tenant_id, run_id=run.run_id,
-        expected_state=RunState.CANCEL_REQUESTED, canceled_at=now,
-    ), event)
+    canceled = dependencies.control_plane.finalize_run_cancellation(
+        FinalizeRunCancellation(
+            tenant_id=run.tenant_id,
+            run_id=run.run_id,
+            expected_state=RunState.CANCEL_REQUESTED,
+            canceled_at=now,
+        ),
+        event,
+    )
     return CoordinatorResult(state=canceled.state, execution_ref=None, published=False)
 
 
 def _processing_result(outcome: str | DispatchDeferred | None) -> CoordinatorResult:
     if isinstance(outcome, DispatchDeferred):
         return CoordinatorResult(
-            state=RunState.PROCESSING, execution_ref=None, published=False,
+            state=RunState.PROCESSING,
+            execution_ref=None,
+            published=False,
             deferred=outcome.reason,
         )
     return CoordinatorResult(state=RunState.PROCESSING, execution_ref=outcome, published=False)
@@ -194,7 +228,8 @@ class PipelineCoordinator:
         self._dependencies = dependencies
         self._execution = execution
         self._mode_canary = mode_canary
-    def resume(self, tenant_id: str, run_id: str, *, settle: bool = True) -> CoordinatorResult:
+
+    def resume(self, tenant_id: TenantId, run_id: str, *, settle: bool = True) -> CoordinatorResult:
         """Args: settle: False no after_persist, que roda dentro da própria execução.
 
         Returns: Estado do Run; com settle, o Run que termina liquida o permit dos dispatches.
@@ -212,6 +247,7 @@ class PipelineCoordinator:
         if settle and result.state in _TERMINAL_RUN_STATES:
             self._settle_run(run, now)
         return result
+
     def _advance(self, run: Run, now: datetime) -> CoordinatorResult:
         if run.state is RunState.CANCEL_REQUESTED:
             return _cancel(self._dependencies, run, now)
@@ -221,17 +257,22 @@ class PipelineCoordinator:
         if run.state is RunState.PROCESSING:
             return self._resume_processing(run, now)
         raise ValueError(f"unsupported_run_state:{run.state}")
+
     def _settle_run(self, run: Run, now: datetime) -> None:
         admission = self._execution.admission
         if admission is UNGATED_ADMISSION:
             return
         units = self._dependencies.control_plane.list_run_units(run.tenant_id, run.run_id)
         settle_run_dispatches(admission, units, now)
+
     def _resume_processing(self, run: Run, now: datetime) -> CoordinatorResult:
         control_plane = self._dependencies.control_plane
         units = control_plane.list_run_units(run.tenant_id, run.run_id)
         plan = RunPlan(
-            run=run, units=units, missing_required=(), missing_optional=run.missing_sources,
+            run=run,
+            units=units,
+            missing_required=(),
+            missing_optional=run.missing_sources,
             deployment_limit=self._execution.deployment_limit,
         )
         decision = decide_fan_in(plan)
@@ -262,7 +303,9 @@ class PipelineCoordinator:
         return results
 
     def _recover_runs(
-        self, now: datetime, limit: int,
+        self,
+        now: datetime,
+        limit: int,
     ) -> tuple[tuple[CoordinatorResult, ...], int]:
         control_plane = self._dependencies.control_plane
         skipped: set[tuple[str, str]] = set()

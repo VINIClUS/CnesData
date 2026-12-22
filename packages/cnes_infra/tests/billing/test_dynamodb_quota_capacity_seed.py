@@ -28,8 +28,9 @@ def test_reserva_sem_capacidade_semeada_falha_fechado(
     with quota_env(seeded=False) as env:
         before = table_items(env.client)
 
-        with caplog.at_level(logging.WARNING), pytest.raises(
-            EntitlementDenied, match="reason=capacity_not_seeded"
+        with (
+            caplog.at_level(logging.WARNING),
+            pytest.raises(EntitlementDenied, match="reason=capacity_not_seeded"),
         ):
             env.repo.reserve_capacity(make_capacity_command(kind, limit))
 
@@ -40,10 +41,15 @@ def test_reserva_sem_capacidade_semeada_falha_fechado(
 def test_reserva_com_contador_do_tipo_ausente_falha_fechado() -> None:
     with quota_env(seeded=False) as env:
         pk, sk = capacity_usage_key(ACCOUNT)
-        env.client.put_item(TableName=TABLE_NAME, Item={
-            "pk": {"S": pk}, "sk": {"S": sk}, "entity": {"S": "BILLINGUSAGE"},
-            "tenant_count": {"N": "1"},
-        })
+        env.client.put_item(
+            TableName=TABLE_NAME,
+            Item={
+                "pk": {"S": pk},
+                "sk": {"S": sk},
+                "entity": {"S": "BILLINGUSAGE"},
+                "tenant_count": {"N": "1"},
+            },
+        )
 
         with pytest.raises(EntitlementDenied, match="reason=capacity_not_seeded"):
             env.repo.reserve_capacity(make_capacity_command(CapacityKind.AGENT))

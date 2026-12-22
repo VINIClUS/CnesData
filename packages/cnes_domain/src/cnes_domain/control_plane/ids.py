@@ -4,12 +4,11 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import cast
 
-from cnes_domain.control_plane.entities import (
-    require_competencia,
-    require_key_component,
-    require_non_blank,
-)
+import icontract
+
 from cnes_domain.control_plane.enums import RunStage
+from cnes_domain.types import TenantId
+from cnes_domain.validators import require_competencia, require_key_component, require_non_blank
 
 _SEPARATOR = "\x1f"
 
@@ -23,7 +22,7 @@ def _identity_component(value: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class JobIdentity:
-    tenant_id: str
+    tenant_id: TenantId
     agent_id: str
     source_type: str
     file_subtype: str
@@ -90,8 +89,8 @@ def unit_id(identity: RunUnitIdentity) -> str:
     return sha256(_SEPARATOR.join(values).encode()).hexdigest()[:32]
 
 
-def run_dependency_key(
-    tenant_id: str,
+def _run_dependency_key(
+    tenant_id: TenantId,
     source_type: str,
     file_subtype: str,
     competencia: str,
@@ -101,3 +100,19 @@ def run_dependency_key(
         require_key_component(component)
     require_competencia(competencia)
     return "RUN_DEP#" + "#".join((*components, competencia))
+
+
+def _key_starts_with_tenant_and_source(tenant_id: str, source_type: str, result: str) -> bool:
+    return result.split("#")[:3] == ["RUN_DEP", tenant_id, source_type]
+
+
+def _key_ends_with_subtype_and_competencia(
+    file_subtype: str, competencia: str, result: str
+) -> bool:
+    return result.split("#")[3:] == [file_subtype, competencia]
+
+
+# Contracts applied by call, not as decorators: mutmut skips decorated functions.
+run_dependency_key = icontract.ensure(_key_ends_with_subtype_and_competencia)(
+    icontract.ensure(_key_starts_with_tenant_and_source)(_run_dependency_key)
+)

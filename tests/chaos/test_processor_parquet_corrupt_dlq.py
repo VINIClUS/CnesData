@@ -1,4 +1,5 @@
 """Corrupt Parquet → DLQ, never panic."""
+
 from __future__ import annotations
 
 import pytest

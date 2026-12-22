@@ -41,9 +41,15 @@ def _row(
     qtd, valor = totals
     dt_internacao, dt_saida = dates if dates is not None else (None, None)
     return {
-        "CNES": cnes, "PROCEDIMENTO": procedimento, "COMPETENCIA": "2026-01",
-        "AIH_IDS": [aih], "aih_count": 1, "procedimento_qtd": qtd, "valor_centavos": valor,
-        "dt_internacao_min": dt_internacao, "dt_saida_max": dt_saida,
+        "CNES": cnes,
+        "PROCEDIMENTO": procedimento,
+        "COMPETENCIA": "2026-01",
+        "AIH_IDS": [aih],
+        "aih_count": 1,
+        "procedimento_qtd": qtd,
+        "valor_centavos": valor,
+        "dt_internacao_min": dt_internacao,
+        "dt_saida_max": dt_saida,
         "_source_manifest_ids": _IDS,
     }
 
@@ -61,22 +67,62 @@ _EXPECTED_ROWS = [
 ]
 _OE = "3541300000"
 _EXPECTED_DIVERGENCES = [
-    ("cnes_divergente", f"3526100000033|0303140151|2026-01|{_OE}.3.1", "CNES",
-     "1234567|0765432", _PROCEDIMENTOS),
-    ("cnes_divergente", f"3526100000033|0303140151|2026-01|{_OE}.3.2", "CNES",
-     "1234567|0765432", _PROCEDIMENTOS),
-    ("internacao_sem_proc", f"3526100000044|0303010037|2026-01|{_OE}.4", "AIH_ID",
-     f"{_OE}.4", _INTERNACOES),
-    ("proc_sem_internacao", f"3526100000099|0303010037|2026-01|{_OE}.9.1", "AIH_ID",
-     f"{_OE}.9", _PROCEDIMENTOS),
-    ("quality:campo_obrigatorio_ausente", f"3526100000033|0303140151|2026-01|{_OE}.3.2",
-     "VALOR", None, _QUALITY_PROC),
-    ("quality:codigo_desconhecido", f"3526100000022|0411010034|2026-01|{_OE}.2",
-     "SITUACAO", "7", _QUALITY_INTERNACAO),
-    ("quality:codigo_desconhecido", f"3526100000022|04110100|2026-01|{_OE}.2.2",
-     "PROCEDIMENTO", "04110100", _QUALITY_PROC),
-    ("quality:data_invalida", f"3526100000044|0303010037|2026-01|{_OE}.4",
-     "DT_SAIDA", "20260231", _QUALITY_INTERNACAO),
+    (
+        "cnes_divergente",
+        f"3526100000033|0303140151|2026-01|{_OE}.3.1",
+        "CNES",
+        "1234567|0765432",
+        _PROCEDIMENTOS,
+    ),
+    (
+        "cnes_divergente",
+        f"3526100000033|0303140151|2026-01|{_OE}.3.2",
+        "CNES",
+        "1234567|0765432",
+        _PROCEDIMENTOS,
+    ),
+    (
+        "internacao_sem_proc",
+        f"3526100000044|0303010037|2026-01|{_OE}.4",
+        "AIH_ID",
+        f"{_OE}.4",
+        _INTERNACOES,
+    ),
+    (
+        "proc_sem_internacao",
+        f"3526100000099|0303010037|2026-01|{_OE}.9.1",
+        "AIH_ID",
+        f"{_OE}.9",
+        _PROCEDIMENTOS,
+    ),
+    (
+        "quality:campo_obrigatorio_ausente",
+        f"3526100000033|0303140151|2026-01|{_OE}.3.2",
+        "VALOR",
+        None,
+        _QUALITY_PROC,
+    ),
+    (
+        "quality:codigo_desconhecido",
+        f"3526100000022|0411010034|2026-01|{_OE}.2",
+        "SITUACAO",
+        "7",
+        _QUALITY_INTERNACAO,
+    ),
+    (
+        "quality:codigo_desconhecido",
+        f"3526100000022|04110100|2026-01|{_OE}.2.2",
+        "PROCEDIMENTO",
+        "04110100",
+        _QUALITY_PROC,
+    ),
+    (
+        "quality:data_invalida",
+        f"3526100000044|0303010037|2026-01|{_OE}.4",
+        "DT_SAIDA",
+        "20260231",
+        _QUALITY_INTERNACAO,
+    ),
 ]
 
 

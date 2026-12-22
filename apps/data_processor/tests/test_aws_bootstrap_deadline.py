@@ -1,4 +1,5 @@
 """Preflight puro e orçamento único do bootstrap AWS."""
+
 from __future__ import annotations
 
 import importlib
@@ -17,6 +18,7 @@ from unittest.mock import Mock, patch
 import pytest
 
 from cnes_domain.ports.processing import RunUnitMessage
+from cnes_domain.types import TenantId
 from cnes_infra.aws.settings import AwsRuntimeConfigurationError
 from data_processor.aws_composition import AwsRecoveryRuntime, AwsUnitRuntime
 
@@ -26,16 +28,25 @@ if TYPE_CHECKING:
 _ROOT = Path(__file__).resolve().parents[3]
 _NOW = datetime(2026, 9, 27, 12, tzinfo=UTC)
 _VALUES = {
-    "PROFILE": "aws", "AWS_REGION": "us-east-1", "AWS_CONTROL_PLANE_TABLE": "offline-table",
-    "AWS_DATA_BUCKET": "offline-data", "AWS_PROCESSOR_CONTAINER_NAME": "processor",
+    "PROFILE": "aws",
+    "AWS_REGION": "us-east-1",
+    "AWS_CONTROL_PLANE_TABLE": "offline-table",
+    "AWS_DATA_BUCKET": "offline-data",
+    "AWS_PROCESSOR_CONTAINER_NAME": "processor",
     "AWS_STATE_MACHINE_ARN": "arn:aws:states:us-east-1:000000000000:stateMachine:test",
-    "AWS_PROCESSOR_MAX_CONCURRENCY": "8", "AWS_PROCESSOR_LEASE_SECONDS": "3600",
-    "AWS_PROCESSOR_RECOVERY_BATCH_SIZE": "100", "AWS_PRODUCTION_POLICY": "false",
-    "BILLING_MODE": "disabled", "BILLING_ENFORCEMENT_MODE": "off",
+    "AWS_PROCESSOR_MAX_CONCURRENCY": "8",
+    "AWS_PROCESSOR_LEASE_SECONDS": "3600",
+    "AWS_PROCESSOR_RECOVERY_BATCH_SIZE": "100",
+    "AWS_PRODUCTION_POLICY": "false",
+    "BILLING_MODE": "disabled",
+    "BILLING_ENFORCEMENT_MODE": "off",
 }
 _UNIT = {
-    "TENANT_ID": "354130", "RUN_ID": "run-01", "UNIT_ID": "unit-01",
-    "WAVE_ID": "1111111111111111", "DISPATCH_ID": "2222222222222222",
+    "TENANT_ID": "354130",
+    "RUN_ID": "run-01",
+    "UNIT_ID": "unit-01",
+    "WAVE_ID": "1111111111111111",
+    "DISPATCH_ID": "2222222222222222",
     "EXECUTION_OWNER": "arn:aws:states:us-east-1:000000000000:execution:test:run",
     "LEASE_SECONDS": "300",
 }
@@ -45,15 +56,20 @@ def _forbidden(label: str, trace: list[Any]) -> Any:
     def invoke(*_args: Any, **_kwargs: Any) -> Any:
         trace.append(label)
         raise AssertionError(f"forbidden={label}")
+
     return invoke
 
 
 @pytest.fixture
 def probe(monkeypatch: pytest.MonkeyPatch) -> Any:
-    with patch.dict(os.environ, {
-        "DB_URL": "postgresql+psycopg://offline:offline@127.0.0.1:1/offline",
-        "PYTHON_DOTENV_DISABLED": "1",
-    }, clear=True):
+    with patch.dict(
+        os.environ,
+        {
+            "DB_URL": "postgresql+psycopg://offline:offline@127.0.0.1:1/offline",
+            "PYTHON_DOTENV_DISABLED": "1",
+        },
+        clear=True,
+    ):
         app = importlib.import_module("data_processor.main")
     trace: list[Any] = []
     monkeypatch.setattr("data_processor.deadline.threading.Timer", _forbidden("Timer", trace))
@@ -75,23 +91,42 @@ def _invalid(case: str) -> tuple[dict[str, str], list[str]]:
     return {key: value for key, value in {**_VALUES, **changes}.items() if value is not None}, args
 
 
-@pytest.mark.parametrize("case", [
-    "unknown", "partial", "envelope", "unit-settings", "recovery-settings", "billing",
-])
+@pytest.mark.parametrize(
+    "case",
+    [
+        "unknown",
+        "partial",
+        "envelope",
+        "unit-settings",
+        "recovery-settings",
+        "billing",
+    ],
+)
 def test_preflight_invalido_sai_2_sem_observabilidade_ou_dependencias(
-    probe: Any, case: str, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture,
+    probe: Any,
+    case: str,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     app, trace, monkeypatch = probe
-    names = ("configure_json_stdout", "init_telemetry", "Session", "build_aws_unit_runtime",
-             "build_aws_recovery_runtime", "processor_deadline")
+    names = (
+        "configure_json_stdout",
+        "init_telemetry",
+        "Session",
+        "build_aws_unit_runtime",
+        "build_aws_recovery_runtime",
+        "processor_deadline",
+    )
     spies = [Mock(side_effect=_forbidden(name, trace)) for name in names]
     for name, spy in zip(names, spies, strict=True):
         monkeypatch.setattr(app, name, spy)
     lookup = Mock(side_effect=_forbidden("failure-logger", trace))
     values, args = _invalid(case)
-    with (patch.dict(os.environ, values, clear=True),
-          patch.object(sys, "argv", ["data_processor", *args]),
-          patch.object(logging, "getLogger", lookup)):
+    with (
+        patch.dict(os.environ, values, clear=True),
+        patch.object(sys, "argv", ["data_processor", *args]),
+        patch.object(logging, "getLogger", lookup),
+    ):
         rc = app.main()
     assert (rc, trace) == (2, [])
     assert capsys.readouterr() == ("", "")
@@ -108,26 +143,39 @@ def _record_deadline(trace: list[Any]) -> Any:
             yield
         finally:
             trace.append(("disarm", policy.mode, policy.seconds))
+
     return context
 
 
 def _prepare(probe: Any, mode: str, outcome: str) -> Any:
     app, trace, monkeypatch = probe
+
     def boundary(label: Any, result: Any = None) -> Any:
         def invoke(*_args: Any, **_kwargs: Any) -> Any:
             trace.append(label)
-            if (label, outcome) in {("Session", "session-error"), ("handle", "work-error"),
-                                    (("recover", 100), "work-error")}:
+            if (label, outcome) in {
+                ("Session", "session-error"),
+                ("handle", "work-error"),
+                (("recover", 100), "work-error"),
+            }:
                 raise RuntimeError("aws=down")
             if label == "factory" and outcome == "build-config-error":
                 raise AwsRuntimeConfigurationError("settings=invalid")
             return result
+
         return invoke
+
     work = Mock(side_effect=boundary("handle" if mode == "run-unit" else ("recover", 100)))
-    runtime = AwsUnitRuntime(Mock(handle=work)) if mode == "run-unit" else (
-        AwsRecoveryRuntime(Mock(run_once=work)))
-    for name, label in (("configure_json_stdout", "configure"), ("init_telemetry", "telemetry"),
-                        ("Session", "Session")):
+    runtime = (
+        AwsUnitRuntime(Mock(handle=work))
+        if mode == "run-unit"
+        else (AwsRecoveryRuntime(Mock(run_once=work)))
+    )
+    for name, label in (
+        ("configure_json_stdout", "configure"),
+        ("init_telemetry", "telemetry"),
+        ("Session", "Session"),
+    ):
         monkeypatch.setattr(app, name, Mock(side_effect=boundary(label)))
     selected = "build_aws_unit_runtime" if mode == "run-unit" else "build_aws_recovery_runtime"
     monkeypatch.setattr(app, selected, Mock(side_effect=boundary("factory", runtime)))
@@ -138,22 +186,29 @@ def _prepare(probe: Any, mode: str, outcome: str) -> Any:
 
 
 @pytest.mark.parametrize("mode", ["run-unit", "recover-once"])
-@pytest.mark.parametrize("outcome", [
-    "success", "session-error", "build-config-error", "work-error"])
+@pytest.mark.parametrize(
+    "outcome", ["success", "session-error", "build-config-error", "work-error"]
+)
 def test_main_arma_uma_vez_antes_do_bootstrap_e_desarma_apos_resultado(
-    probe: Any, mode: str, outcome: str,
+    probe: Any,
+    mode: str,
+    outcome: str,
 ) -> None:
     app, trace, _ = probe
     work = _prepare(probe, mode, outcome)
+
     def failure(event: str, *, extra: dict[str, Any]) -> None:
         assert event == "processor_entrypoint_failed"
         assert set(extra) == {"exit_code"}
         trace.append(("failure", extra["exit_code"], type(sys.exception()).__name__))
+
     logger = Mock(exception=failure)
     values = _VALUES | (_UNIT if mode == "run-unit" else {})
-    with (patch.dict(os.environ, values, clear=True),
-          patch.object(sys, "argv", ["data_processor", *([] if mode == "run-unit" else [mode])]),
-          patch.object(logging, "getLogger", return_value=logger)):
+    with (
+        patch.dict(os.environ, values, clear=True),
+        patch.object(sys, "argv", ["data_processor", *([] if mode == "run-unit" else [mode])]),
+        patch.object(logging, "getLogger", return_value=logger),
+    ):
         rc = app.main()
     seconds = 300 if mode == "run-unit" else 3600
     expected: list[Any] = [("arm", mode, seconds), "configure", "telemetry", "Session"]
@@ -168,18 +223,25 @@ def test_main_arma_uma_vez_antes_do_bootstrap_e_desarma_apos_resultado(
     expected.append(("disarm", mode, seconds))
     assert (rc, trace) == (code, expected)
     if outcome in {"success", "work-error"} and mode == "run-unit":
-        work.assert_called_once_with(RunUnitMessage(
-            tenant_id="354130", run_id="run-01", unit_id="unit-01", wave_id="1111111111111111",
-            dispatch_id="2222222222222222", owner=_UNIT["EXECUTION_OWNER"], now=_NOW,
-            lease_seconds=300,
-        ))
+        work.assert_called_once_with(
+            RunUnitMessage(
+                tenant_id=TenantId("354130"),
+                run_id="run-01",
+                unit_id="unit-01",
+                wave_id="1111111111111111",
+                dispatch_id="2222222222222222",
+                owner=_UNIT["EXECUTION_OWNER"],
+                now=_NOW,
+                lease_seconds=300,
+            )
+        )
     elif outcome in {"success", "work-error"}:
         work.assert_called_once_with(limit=100)
     else:
         work.assert_not_called()
 
 
-_CHILD_GUARD = '''import importlib, json, logging, os, socket, sys, threading, time
+_CHILD_GUARD = """import importlib, json, logging, os, socket, sys, threading, time
 from pathlib import Path
 from unittest.mock import Mock, patch
 BASE = Path.cwd()
@@ -213,8 +275,8 @@ def block(phase, **values):
 def load_app():
     note("import-entry")
     return importlib.import_module("data_processor.main")
-'''
-_IMPORT_CHILD = '''import dotenv
+"""
+_IMPORT_CHILD = """import dotenv
 loader = dotenv.load_dotenv
 def decoy(*args, **kwargs):
     note("dotenv-call")
@@ -239,8 +301,8 @@ with (patch.object(app, "Session", session), patch.object(app, "init_telemetry")
       patch("data_processor.deadline.threading.Timer", no_timer)):
     sys.argv[:] = ["data_processor", "recover-once"]
     note("returned", rc=app.main())
-'''
-_NATIVE_RUNTIME = '''def instrument(deadline):
+"""
+_NATIVE_RUNTIME = """def instrument(deadline):
     arm, disarm = deadline.DeadlineWatchdog.arm, deadline.DeadlineWatchdog.disarm
     def armed(self):
         arm(self)
@@ -296,8 +358,8 @@ def fill_pipe():
     except BlockingIOError as error:
         note("full-pipe", errno=error.errno)
     fcntl.fcntl(1, fcntl.F_SETFL, flags)
-'''
-_NATIVE_RUN = '''SEAM_ENTERED = False
+"""
+_NATIVE_RUN = """SEAM_ENTERED = False
 def native():
     global SEAM_ENTERED
     app = load_app()
@@ -342,21 +404,32 @@ except Exception as error:
         "execution-error")
     note(kind, error=type(error).__name__)
     raise SystemExit(20)
-'''
+"""
+
 
 def _child_environment(tmp_path: Path, mode: str) -> dict[str, str]:
-    sources = ("apps/data_processor", "packages/cnes_contracts", "packages/cnes_domain",
-               "packages/cnes_infra")
+    sources = (
+        "apps/data_processor",
+        "packages/cnes_contracts",
+        "packages/cnes_domain",
+        "packages/cnes_infra",
+    )
     for filename in ("credentials", "config"):
         (tmp_path / filename).write_text("", encoding="utf-8")
-    return _VALUES | (_UNIT if mode == "run-unit" else {}) | {
-        "PYTHONPATH": os.pathsep.join(str(_ROOT / path / "src") for path in sources),
-        "PYTHONDONTWRITEBYTECODE": "1", "PYTHONHASHSEED": "0",
-        "AWS_EC2_METADATA_DISABLED": "true", "AWS_ACCESS_KEY_ID": "offline",
-        "AWS_SECRET_ACCESS_KEY": "offline",
-        "AWS_SHARED_CREDENTIALS_FILE": str(tmp_path / "credentials"),
-        "AWS_CONFIG_FILE": str(tmp_path / "config"),
-    }
+    return (
+        _VALUES
+        | (_UNIT if mode == "run-unit" else {})
+        | {
+            "PYTHONPATH": os.pathsep.join(str(_ROOT / path / "src") for path in sources),
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONHASHSEED": "0",
+            "AWS_EC2_METADATA_DISABLED": "true",
+            "AWS_ACCESS_KEY_ID": "offline",
+            "AWS_SECRET_ACCESS_KEY": "offline",
+            "AWS_SHARED_CREDENTIALS_FILE": str(tmp_path / "credentials"),
+            "AWS_CONFIG_FILE": str(tmp_path / "config"),
+        }
+    )
 
 
 def _read_evidence(tmp_path: Path) -> list[dict[str, Any]]:
@@ -384,7 +457,11 @@ def _run_child(tmp_path: Path, case: str, mode: str = "recover-once") -> dict[st
         env["PYTHON_DOTENV_DISABLED"] = "1"
     argv = [sys.executable, "-B", "-c", source, case, mode]
     process = subprocess.Popen(  # noqa: S603
-        argv, cwd=tmp_path, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        argv,
+        cwd=tmp_path,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
     )
     proof: dict[str, Any] = {"case": case, "mode": mode, "env": env, "argv": argv}
     try:
@@ -404,8 +481,12 @@ def _run_child(tmp_path: Path, case: str, mode: str = "recover-once") -> dict[st
         for stream in (process.stdout, process.stderr):
             if stream is not None:
                 stream.close()
-        proof.update(rc=process.returncode, events=_read_evidence(tmp_path), reaped=True,
-                     closed=all(s is None or s.closed for s in (process.stdout, process.stderr)))
+        proof.update(
+            rc=process.returncode,
+            events=_read_evidence(tmp_path),
+            reaped=True,
+            closed=all(s is None or s.closed for s in (process.stdout, process.stderr)),
+        )
         proof.update(stdout=stdout.decode(), stderr=stderr.decode())
         (tmp_path / "native-result.json").write_text(json.dumps(proof), encoding="utf-8")
 
@@ -440,17 +521,24 @@ def test_import_aws_novo_independe_de_db_url_e_dotenv_privado(tmp_path: Path) ->
     events = proof["events"]
     result = next(event for event in events if event["kind"] == "import-result")
     assert {key: result[key] for key in ("error", "marker", "db", "config")} == {
-        "error": None, "marker": False, "db": False, "config": False,
+        "error": None,
+        "marker": False,
+        "db": False,
+        "config": False,
     }
-    assert not any(e["kind"] in {"dotenv-call", "dotenv-forbidden", "network-forbidden"}
-                   for e in events)
+    assert not any(
+        e["kind"] in {"dotenv-call", "dotenv-forbidden", "network-forbidden"} for e in events
+    )
     assert (proof["rc"], proof["reaped"], proof["closed"]) == (0, True, True)
     assert [e["rc"] for e in events if e["kind"] == "returned"] == [1]
     assert sum(e["kind"] == "Session" for e in events) == 1
     failures = [json.loads(line) for line in proof["stdout"].splitlines()]
     assert len(failures) == 1
     assert (failures[0]["event"], failures[0]["exit_code"], failures[0]["exception_type"]) == (
-        "processor_entrypoint_failed", 1, "RuntimeError")
+        "processor_entrypoint_failed",
+        1,
+        "RuntimeError",
+    )
     assert proof["stderr"] == ""
 
 
@@ -462,7 +550,10 @@ def test_bootstrap_bloqueado_encerra_no_deadline_unico(tmp_path: Path, case: str
     assert ready["phase"] == case
     if case == "telemetry-write":
         assert (ready["event"], ready["logger"], ready["stream"]) == (
-            "otel_disabled OTEL_EXPORTER_OTLP_ENDPOINT not set", "cnes_infra.telemetry", True)
+            "otel_disabled OTEL_EXPORTER_OTLP_ENDPOINT not set",
+            "cnes_infra.telemetry",
+            True,
+        )
 
 
 def test_relato_de_falha_bloqueado_permanece_no_deadline(tmp_path: Path) -> None:
@@ -470,19 +561,32 @@ def test_relato_de_falha_bloqueado_permanece_no_deadline(tmp_path: Path) -> None
     assert next(e["errno"] for e in events if e["kind"] == "full-pipe") in {11, 35}
     ready = next(e for e in events if e["kind"] == "ready")
     assert (ready["phase"], ready["code"], ready["error"], ready["stream"]) == (
-        "diagnostic", 1, "RuntimeError", True)
+        "diagnostic",
+        1,
+        "RuntimeError",
+        True,
+    )
 
 
 @pytest.mark.parametrize("mode", ["run-unit", "recover-once"])
 @pytest.mark.parametrize("case", ["success", "error"])
 def test_retorno_normal_nao_deixa_deadline_fatal_pendente(
-    tmp_path: Path, mode: str, case: str,
+    tmp_path: Path,
+    mode: str,
+    case: str,
 ) -> None:
     proof = _run_child(tmp_path, case, mode)
     events = _native_proof(proof)
     assert (proof["rc"], proof["killed"]) == (0, False)
     assert [e["kind"] for e in events] == [
-        "import-entry", "seam-entry", "arm", "Session", "work", "disarm", "returned", "alive",
+        "import-entry",
+        "seam-entry",
+        "arm",
+        "Session",
+        "work",
+        "disarm",
+        "returned",
+        "alive",
     ]
     arm, work, returned, alive = (events[index] for index in (2, 4, 6, 7))
     assert (arm["mode"], arm["seconds"]) == (mode, 1.0)
@@ -493,5 +597,8 @@ def test_retorno_normal_nao_deixa_deadline_fatal_pendente(
     assert len(failures) == (1 if case == "error" else 0)
     if failures:
         assert (failures[0]["event"], failures[0]["exit_code"], failures[0]["exception_type"]) == (
-            "processor_entrypoint_failed", 1, "RuntimeError")
+            "processor_entrypoint_failed",
+            1,
+            "RuntimeError",
+        )
     assert proof["stderr"] == ""

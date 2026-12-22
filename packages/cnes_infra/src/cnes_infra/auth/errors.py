@@ -1,4 +1,5 @@
 """OAuthError: RFC 6749 §5.2 / RFC 8628 §3.5 error body shape."""
+
 from __future__ import annotations
 
 

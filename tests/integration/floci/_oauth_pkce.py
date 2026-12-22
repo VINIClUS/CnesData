@@ -1,4 +1,5 @@
 """Authorization code + PKCE S256 por HTTP puro, contra o Floci ou um domínio Cognito real."""
+
 from __future__ import annotations
 
 import base64
@@ -116,7 +117,10 @@ def authorize_params(request: AuthorizationRequest, pkce: PkcePair, state: str) 
 
 
 def request_authorization(
-    http: httpx.Client, ui: HostedUi, request: AuthorizationRequest, login: UserLogin,
+    http: httpx.Client,
+    ui: HostedUi,
+    request: AuthorizationRequest,
+    login: UserLogin,
 ) -> AuthorizationGrant:
     """Percorre authorize, formulário de login e callback.
 
@@ -132,7 +136,10 @@ def request_authorization(
 
 
 def redeem(
-    http: httpx.Client, ui: HostedUi, request: AuthorizationRequest, grant: AuthorizationGrant,
+    http: httpx.Client,
+    ui: HostedUi,
+    request: AuthorizationRequest,
+    grant: AuthorizationGrant,
 ) -> httpx.Response:
     """Returns: resposta crua do `/oauth2/token` para o código e o verifier dados."""
     form = {
@@ -148,7 +155,10 @@ def redeem(
 
 
 def pkce_tokens(
-    http: httpx.Client, ui: HostedUi, request: AuthorizationRequest, login: UserLogin,
+    http: httpx.Client,
+    ui: HostedUi,
+    request: AuthorizationRequest,
+    login: UserLogin,
 ) -> dict[str, Any]:
     """Returns: corpo JSON do token endpoint ao fim do fluxo.
 

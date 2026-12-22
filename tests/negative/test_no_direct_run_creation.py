@@ -8,9 +8,11 @@ import pytest
 _ROOT = Path(__file__).resolve().parents[2]
 _APPS = _ROOT / "apps"
 _RUN_WRITERS = frozenset({"put_run", "create_unmetered_run", "reserve_and_create_run"})
-_ALLOWED = frozenset({
-    Path("apps/central_api/src/central_api/services/run_authorization.py"),
-})
+_ALLOWED = frozenset(
+    {
+        Path("apps/central_api/src/central_api/services/run_authorization.py"),
+    }
+)
 
 
 def _sources() -> tuple[Path, ...]:

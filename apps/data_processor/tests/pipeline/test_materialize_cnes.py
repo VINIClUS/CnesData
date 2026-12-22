@@ -13,9 +13,11 @@ from typing import TYPE_CHECKING, Any, cast
 
 import polars as pl
 import pytest
+from inline_snapshot import snapshot
 
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import MaterializeRequest
+from cnes_domain.types import TenantId
 from data_processor.pipeline.materialize_cnes import materialize_cnes
 from data_processor.pipeline.reconcile_cnes import _DIVERGENCE_SCHEMA
 from scripts.verify_data_plane_fixtures import (
@@ -68,7 +70,7 @@ class _BlindStatStore(_FakeObjectStore):
         return None
 
 
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _COMPETENCIA = "2026-01"
 _RUN_ID = "fixture-cnes-run-v1"
 _UNIT_ID = "unit-materialize"
@@ -336,17 +338,37 @@ def test_rejeita_ids_de_origem_ambiguos() -> None:
     gold = pl.DataFrame(
         [
             {
-                "CPF": "90000000001", "CNS": "999000000000001", "NOME_PROFISSIONAL": "A",
-                "NOME_SOCIAL": None, "SEXO": "F", "CBO": "225125", "CNES": "1234567",
-                "TIPO_VINCULO": "01", "SUS": "S", "CH_TOTAL": 40, "CH_AMBULATORIAL": 20,
-                "CH_OUTRAS": 0, "CH_HOSPITALAR": 20, "COMPETENCIA": _COMPETENCIA,
+                "CPF": "90000000001",
+                "CNS": "999000000000001",
+                "NOME_PROFISSIONAL": "A",
+                "NOME_SOCIAL": None,
+                "SEXO": "F",
+                "CBO": "225125",
+                "CNES": "1234567",
+                "TIPO_VINCULO": "01",
+                "SUS": "S",
+                "CH_TOTAL": 40,
+                "CH_AMBULATORIAL": 20,
+                "CH_OUTRAS": 0,
+                "CH_HOSPITALAR": 20,
+                "COMPETENCIA": _COMPETENCIA,
                 "_source_manifest_ids": ["manifest-a"],
             },
             {
-                "CPF": "90000000002", "CNS": "999000000000002", "NOME_PROFISSIONAL": "B",
-                "NOME_SOCIAL": None, "SEXO": "F", "CBO": "225125", "CNES": "1234567",
-                "TIPO_VINCULO": "01", "SUS": "S", "CH_TOTAL": 40, "CH_AMBULATORIAL": 20,
-                "CH_OUTRAS": 0, "CH_HOSPITALAR": 20, "COMPETENCIA": _COMPETENCIA,
+                "CPF": "90000000002",
+                "CNS": "999000000000002",
+                "NOME_PROFISSIONAL": "B",
+                "NOME_SOCIAL": None,
+                "SEXO": "F",
+                "CBO": "225125",
+                "CNES": "1234567",
+                "TIPO_VINCULO": "01",
+                "SUS": "S",
+                "CH_TOTAL": 40,
+                "CH_AMBULATORIAL": 20,
+                "CH_OUTRAS": 0,
+                "CH_HOSPITALAR": 20,
+                "COMPETENCIA": _COMPETENCIA,
                 "_source_manifest_ids": ["manifest-b"],
             },
         ],
@@ -371,3 +393,32 @@ def test_rejeita_ids_de_origem_ambiguos() -> None:
 
     with pytest.raises(ValueError, match="source_manifest_ids_ambiguous"):
         materialize_cnes(request, store)
+
+
+_SERVING_SNAPSHOT = snapshot(
+    {
+        "schema_version": "cnes-serving-v1",
+        "tenant_id": "354130",
+        "run_id": "fixture-cnes-run-v1",
+        "generated_at": "2026-01-31T23:59:59Z",
+        "competencia": "2026-01",
+        "kpis": {
+            "match_count": 3,
+            "local_only_count": 2,
+            "national_only_count": 2,
+            "conflict_count": 1,
+            "reconciled_row_count": 7,
+            "active_professional_count": 6,
+        },
+        "divergence_counts": {"NOME_PROFISSIONAL": 1, "CH_TOTAL": 1},
+        "missing_sources": [],
+    }
+)
+
+
+def test_documento_serving_confere_com_o_snapshot_inline() -> None:
+    store = _FakeObjectStore()
+
+    materialize_cnes(_fixture_request(store), store)
+
+    assert json.loads(store.objects[_TARGET_KEY]) == _SERVING_SNAPSHOT

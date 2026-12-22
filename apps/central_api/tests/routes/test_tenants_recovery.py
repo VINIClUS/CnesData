@@ -10,6 +10,7 @@ from cnes_domain.billing.errors import (
 )
 from cnes_domain.billing.models import ReservationStatus
 from cnes_domain.control_plane.entities import Tenant
+from cnes_domain.types import TenantId
 
 from .billing_fakes import NOW
 from .test_tenants import KEY, TenantEnv, committed_link, create, fail_creation, sha
@@ -27,7 +28,9 @@ def client(env):
 
 def present(env, account="ba_01"):
     env.control_plane.tenants["novo-tenant"] = Tenant(
-        tenant_id="novo-tenant", municipality_name="Lido", created_at=NOW,
+        tenant_id=TenantId("novo-tenant"),
+        municipality_name="Lido",
+        created_at=NOW,
     )
     env.link_result = committed_link(account=account)
 
@@ -68,7 +71,8 @@ def test_falha_incerta_com_sonda_bem_sucedida_devolve_201_sem_liberar(client, en
 
 def test_falha_incerta_com_sonda_deterministica_libera_e_relanca_original(client, env):
     env.control_plane.error_queue = [
-        BillingDependencyError("timeout"), IdempotencyConflict("reason=mismatch"),
+        BillingDependencyError("timeout"),
+        IdempotencyConflict("reason=mismatch"),
     ]
     response = create(client)
     assert response.status_code == 503

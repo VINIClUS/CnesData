@@ -204,8 +204,10 @@ class ImmediateRevocationService:
         account = snapshot.billing_account_id
         store = self._deps.store
         stored = store.get_revocation_progress(account)
-        superseded = fresh and stored is not None and (
-            stored.entitlement_version < snapshot.entitlement_version
+        superseded = (
+            fresh
+            and stored is not None
+            and (stored.entitlement_version < snapshot.entitlement_version)
         )
         if stored is not None and not superseded:
             return stored

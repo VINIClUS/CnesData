@@ -15,16 +15,13 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.control_plane.entities import Membership, Tenant
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
-from cnes_infra.billing.dynamodb_quota_items import (
-    decode_capacity_reservation,
-    usage_counter,
-)
+from cnes_infra.billing.dynamodb_quota_counters import DynamoCapacityCounters
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import (
     account_tenant_key,
     capacity_reservation_key,
-    capacity_usage_key,
     tenant_account_key,
     tenant_entity_key,
 )
@@ -46,6 +43,7 @@ from packages.cnes_infra.tests.billing.billing_factories import (
 from packages.cnes_infra.tests.billing.dynamodb_catalog_support import (
     get_stored,
 )
+from packages.cnes_infra.tests.billing.quota_items_support import capacity_of
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
     make_capacity_command,
@@ -55,10 +53,10 @@ from packages.cnes_infra.tests.billing.quota_support import (
 from packages.cnes_infra.tests.contracts.clock import MutableClock
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import ClientSpy
 
-NEW = "tenant-new"
+NEW = TenantId("tenant-new")
 CREATOR = "user-owner"
 ISSUER = "https://issuer"
-OTHER = "tenant-other"
+OTHER = TenantId("tenant-other")
 ENFORCE = BillingSettings(BillingMode.STRIPE, BillingEnforcementMode.ENFORCE, 60)
 DISABLED = BillingSettings(BillingMode.DISABLED, BillingEnforcementMode.OFF, 60)
 STRIPE_OFF = BillingSettings(BillingMode.STRIPE, BillingEnforcementMode.OFF, 60)
@@ -73,7 +71,7 @@ class Env:
     clock: MutableClock
     spy: ClientSpy
     plane: DynamoDBControlPlane
-    repo: DynamoQuotaReservations
+    repo: QuotaLedger
 
     def reserve(
         self, resource_id: str = NEW, kind: CapacityKind = CapacityKind.TENANT, key: str = "cap"
@@ -88,7 +86,7 @@ class Env:
         return self.repo.reserve_capacity(command).reservation_id
 
     def command(
-        self, reservation_id: str, tenant_id: str = NEW, key: str = "bt-01", **changes: Any
+        self, reservation_id: str, tenant_id: TenantId = NEW, key: str = "bt-01", **changes: Any
     ) -> CreateBilledTenantCommand:
         tenant = Tenant(tenant_id=tenant_id, municipality_name="Epitacio", created_at=NOW)
         issuer = changes.pop("creator_issuer", ISSUER)
@@ -100,7 +98,7 @@ class Env:
             creator_issuer=issuer,
         )
 
-    def membership(self, tenant_id: str = NEW) -> Membership | None:
+    def membership(self, tenant_id: TenantId = NEW) -> Membership | None:
         return self.plane.get_membership(tenant_id, CREATOR)
 
     def memberships(self) -> list[Any]:
@@ -112,10 +110,11 @@ class Env:
 
     def reservation(self, reservation_id: str) -> Any:
         item = self.stored(capacity_reservation_key(ACCOUNT, reservation_id))
-        return decode_capacity_reservation(item)[0]
+        return capacity_of(item)
 
     def counter(self) -> int:
-        return usage_counter(self.stored(capacity_usage_key(ACCOUNT)), "tenant_count")
+        counters = DynamoCapacityCounters(self.client, TABLE_NAME)
+        return counters.get_capacity_count(ACCOUNT, CapacityKind.TENANT) or 0
 
     def outbox_types(self) -> set[str]:
         return {event.event_type for event in self.plane.read_outbox_page(None, 100).events}
@@ -126,22 +125,22 @@ def open_env(settings: BillingSettings) -> Iterator[Env]:
     with mock_aws():
         client = boto3.client("dynamodb", region_name="us-east-1")
         create_table(client)
-        put_tenant(client, "tenant-a")
+        put_tenant(client, TenantId("tenant-a"))
         clock = MutableClock(NOW)
         DynamoBillingCatalog(client, TABLE_NAME, clock.now).create_account(
-            make_create_command(ACCOUNT, "tenant-a")
+            make_create_command(ACCOUNT, TenantId("tenant-a"))
         )
         seed_snapshot(client, make_quota_snapshot())
         spy = ClientSpy(client)
         plane = DynamoDBControlPlane(spy, TABLE_NAME, clock.now, settings)
-        yield Env(client, clock, spy, plane, DynamoQuotaReservations(client, TABLE_NAME, clock.now))
+        yield Env(client, clock, spy, plane, QuotaLedger(client, TABLE_NAME, clock.now))
 
 
 def before_transaction(env: Env, action: Callable[[], object]) -> None:
     env.spy.before_transaction = lambda _: action()
 
 
-def assert_nothing_written(env: Env, tenant_id: str = NEW) -> None:
+def assert_nothing_written(env: Env, tenant_id: TenantId = NEW) -> None:
     assert env.stored(tenant_entity_key(tenant_id)) is None
     assert env.stored(account_tenant_key(ACCOUNT, tenant_id)) is None
     assert env.stored(tenant_account_key(tenant_id)) is None

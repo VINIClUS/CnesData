@@ -115,8 +115,11 @@ def resolve_reconcile_inputs(request: ReconcileRequest) -> dict[str, OutputManif
     expected_targets = (SIA_LAYOUT.reconciliation_filename, SIA_LAYOUT.divergence_filename)
     if (_leaf(request.reconciliation_key), _leaf(request.divergence_key)) != expected_targets:
         raise SiaContractError("sia_reconcile_targets_invalid")
-    foreign = [m.object_key for m in request.normalized_manifests
-               if m.source_type is not SourceType.SIA_LOCAL]
+    foreign = [
+        m.object_key
+        for m in request.normalized_manifests
+        if m.source_type is not SourceType.SIA_LOCAL
+    ]
     if foreign:
         raise SiaContractError(f"sia_normalized_source_invalid key={foreign[0]}")
     by_leaf = {_leaf(manifest.object_key): manifest for manifest in request.normalized_manifests}
@@ -192,8 +195,12 @@ def serialize_parquet(frame: pl.DataFrame, metadata: Mapping[str, str]) -> bytes
     """Serializa o frame com as opções fixas do data plane e metadata key-value."""
     output = BytesIO()
     frame.write_parquet(
-        output, compression="zstd", compression_level=3, statistics=True,
-        row_group_size=64_000, metadata=dict(metadata),
+        output,
+        compression="zstd",
+        compression_level=3,
+        statistics=True,
+        row_group_size=64_000,
+        metadata=dict(metadata),
     )
     return output.getvalue()
 

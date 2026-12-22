@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from cnes_domain.billing.commands import CreateBilledTenantCommand
+    from cnes_domain.types import TenantId
 
 TENANT_SCOPE = "tenant.create_billed"
 TENANT_CAPACITY_SCOPE = "tenant.capacity"
@@ -20,7 +21,7 @@ RESERVED_TENANT_PREFIX = "_"
 IDEMPOTENCY_TTL = timedelta(days=1)
 
 
-def require_creatable_tenant_id(tenant_id: str) -> None:
+def require_creatable_tenant_id(tenant_id: TenantId) -> None:
     """Rejeita identificadores reservados ao sistema.
 
     Args: tenant_id: Identificador do tenant a criar.

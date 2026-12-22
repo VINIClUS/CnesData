@@ -106,7 +106,8 @@ class _Module:
         for node in ast.walk(module.tree):
             if isinstance(node, ast.Import):
                 module.roots.update(
-                    (alias.asname or alias.name).split(".")[0] for alias in node.names
+                    (alias.asname or alias.name).split(".")[0]
+                    for alias in node.names
                     if alias.name.split(".")[0] == "boto3"
                 )
             elif isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "boto3":
@@ -120,8 +121,10 @@ class _Module:
             return None
         func = node.func
         direct = isinstance(func, ast.Name) and func.id in self.factories
-        chained = isinstance(func, ast.Attribute) and func.attr in FACTORIES and (
-            _root(func.value) in self.roots
+        chained = (
+            isinstance(func, ast.Attribute)
+            and func.attr in FACTORIES
+            and (_root(func.value) in self.roots)
         )
         return _string(node.args[0]) if direct or chained else None
 
@@ -142,7 +145,8 @@ class _Module:
 
     def calls(self, root: Path, attributes: Mapping[str, str]) -> list[Boto3Call]:
         parents = {
-            child: parent for parent in ast.walk(self.tree)
+            child: parent
+            for parent in ast.walk(self.tree)
             for child in ast.iter_child_nodes(parent)
         }
         found: list[Boto3Call] = []
@@ -165,7 +169,9 @@ def boto3_calls(root: Path, paths: list[Path]) -> list[Boto3Call]:
     """
     modules = [_Module.parse(path) for path in paths]
     services = {
-        service for module in modules for node in ast.walk(module.tree)
+        service
+        for module in modules
+        for node in ast.walk(module.tree)
         if isinstance(node, ast.expr) and (service := module.factory_service(node)) is not None
     }
     attributes = {service: service for service in services}

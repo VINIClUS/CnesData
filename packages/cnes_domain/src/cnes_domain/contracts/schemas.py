@@ -1,4 +1,5 @@
 """Pandera DataFrameModel contracts para os schemas canônicos de ingestão."""
+
 import pandera as pa
 from pandera.typing import Series
 

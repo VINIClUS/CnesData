@@ -27,6 +27,7 @@ from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_infra.control_plane.dynamodb_host import DynamoDBHost
 from cnes_infra.control_plane.dynamodb_keys import item_key, timestamp
 from cnes_infra.control_plane.dynamodb_promotion_snapshot import close_transaction, decode_fence
+from cnes_infra.control_plane.dynamodb_transaction import transaction_conflict
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -43,7 +44,7 @@ if TYPE_CHECKING:
     from cnes_infra.control_plane.dynamodb_codec import Action, Item
 
 OUTBOX_CURSOR_KEY: Final = ("OUTBOX#CURSOR", "CURSOR")
-_PERIOD = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+_PERIOD = re.compile(r"^[0-9]{4}-(0[1-9]|1[0-2])$")
 _ATTEMPTS = 3
 _FENCE_ENTITY = "PROMOTIONFENCE"
 _SEMAPHORE_ENTITY = "UNITSEMAPHORE"
@@ -134,7 +135,6 @@ def _optional_text(item: Item, name: str) -> str | None:
     return item[name]["S"] if name in item else None
 
 
-
 def _decode_permit(item: Item | None, environment: str) -> UnitPermit | None:
     if item is None or _HOLDER_DISPATCH not in item:
         return None
@@ -174,13 +174,15 @@ def _fence_check(table_name: str, command: AcquireUnitPermit) -> Action:
     if command.canary_promotion_id is not None:
         condition += " OR #promotion = :canary"
         values[":canary"] = _text(command.canary_promotion_id)
-    return {"ConditionCheck": {
-        "TableName": table_name,
-        "Key": item_key(*fence_key(command.environment)),
-        "ConditionExpression": condition,
-        "ExpressionAttributeNames": _names(condition),
-        "ExpressionAttributeValues": values,
-    }}
+    return {
+        "ConditionCheck": {
+            "TableName": table_name,
+            "Key": item_key(*fence_key(command.environment)),
+            "ConditionExpression": condition,
+            "ExpressionAttributeNames": _names(condition),
+            "ExpressionAttributeValues": values,
+        }
+    }
 
 
 def _claim(table_name: str, command: AcquireUnitPermit) -> Action:
@@ -240,9 +242,11 @@ def _bind(command: BindUnitPermit) -> _Update:
 
 def _renew(command: RenewUnitPermit) -> _Update:
     return _Update(
-        "SET #lease = :lease, #updated = :now", _HELD_CONDITION,
+        "SET #lease = :lease, #updated = :now",
+        _HELD_CONDITION,
         {
-            ":token": _number(command.token), ":lease": _text(timestamp(command.lease_until)),
+            ":token": _number(command.token),
+            ":lease": _text(timestamp(command.lease_until)),
             ":now": _text(timestamp(command.now)),
         },
     )
@@ -310,7 +314,9 @@ def _fence_write(current: PromotionFence, updated: PromotionFence) -> _Update:
 
 
 def _acquisition(
-    state: EnvironmentGateState, command: AcquireUnitPermit, committed: bool,
+    state: EnvironmentGateState,
+    command: AcquireUnitPermit,
+    committed: bool,
 ) -> PermitAcquisition | None:
     permit = state.permit
     if committed and permit is not None and permit.holder == command.holder:
@@ -319,11 +325,6 @@ def _acquisition(
     if status is AcquisitionStatus.ACQUIRED:
         return None
     return PermitAcquisition(status, permit)
-
-
-def _transaction_conflict(error: ClientError) -> bool:
-    reasons = error.response.get("CancellationReasons") or ()
-    return any(reason.get("Code") == "TransactionConflict" for reason in reasons)
 
 
 class DynamoDBEnvironmentGate(DynamoDBHost):
@@ -403,7 +404,7 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
                     )
                 )
             except (Conflict, ClientError) as error:
-                if isinstance(error, ClientError) and not _transaction_conflict(error):
+                if isinstance(error, ClientError) and not transaction_conflict(error):
                     raise
                 continue
             return True
@@ -450,7 +451,7 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
         except Conflict:
             return False
         except ClientError as error:
-            if not _transaction_conflict(error):
+            if not transaction_conflict(error):
                 raise
             return False
         return True
@@ -464,7 +465,9 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
         raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
 
     def _gate_fence(
-        self, environment: str, change: Callable[[PromotionFence], PromotionFence | None],
+        self,
+        environment: str,
+        change: Callable[[PromotionFence], PromotionFence | None],
     ) -> bool:
         key = fence_key(environment)
         for _ in range(_ATTEMPTS):
@@ -479,7 +482,9 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
     def _gate_write(self, key: tuple[str, str], update: _Update) -> bool | None:
         try:
             self._client.update_item(
-                TableName=self._table_name, Key=item_key(*key), **update.request(),
+                TableName=self._table_name,
+                Key=item_key(*key),
+                **update.request(),
             )
         except ClientError as error:
             code = error.response.get("Error", {}).get("Code")

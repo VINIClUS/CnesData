@@ -16,6 +16,7 @@ from cnes_domain.control_plane.entities import Job, OutboxEvent
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.control_plane.outbox import OutboxCursor, OutboxPage
@@ -41,7 +42,7 @@ def _client(service: str, endpoint: str) -> Any:
 
 def _job() -> Job:
     return Job(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         job_id="job-aws",
         agent_id="agent-aws",
         source_type="CNES",
@@ -62,7 +63,7 @@ def _job() -> Job:
 
 def _event() -> OutboxEvent:
     return OutboxEvent(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         event_id="event-aws",
         event_type="job.created",
         aggregate_id="job-aws",
@@ -83,7 +84,9 @@ class _InterruptedControlPlane:
         return self._control_plane.get_outbox_event(event_id)
 
     def advance_outbox_cursor(
-        self, expected: OutboxCursor | None, next_cursor: OutboxCursor | None,
+        self,
+        expected: OutboxCursor | None,
+        next_cursor: OutboxCursor | None,
     ) -> bool:
         return self._control_plane.advance_outbox_cursor(expected, next_cursor)
 
@@ -111,9 +114,7 @@ def _publish_object(store: Any) -> Any:
     body = b"phase-2-aws"
     digest = sha256(body).hexdigest()
     store.put("staging/job-aws.parquet", BytesIO(body), digest)
-    published = store.promote(
-        "staging/job-aws.parquet", "raw/354130/job-aws.parquet", digest
-    )
+    published = store.promote("staging/job-aws.parquet", "raw/354130/job-aws.parquet", digest)
     assert store.put("raw/354130/job-aws.parquet", BytesIO(body), digest) == published
     with pytest.raises(Conflict, match="object=immutable"):
         store.put(
@@ -131,9 +132,7 @@ def test_replay_integrado_preserva_objetos_e_evidencia_de_retencao() -> None:
     from cnes_infra.control_plane import DynamoDBControlPlane
     from cnes_infra.object_store import S3ObjectStore
 
-    dynamodb = _client(
-        "dynamodb", os.getenv("DYNAMODB_ENDPOINT", "http://127.0.0.1:18000")
-    )
+    dynamodb = _client("dynamodb", os.getenv("DYNAMODB_ENDPOINT", "http://127.0.0.1:18000"))
     s3 = _client("s3", os.getenv("S3_ENDPOINT", "http://127.0.0.1:4566"))
     _assert_provisioned_resources(dynamodb, s3)
     control_plane = DynamoDBControlPlane(dynamodb, TABLE_NAME, lambda: NOW)

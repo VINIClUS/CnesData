@@ -1,4 +1,5 @@
 """Gate de ambiente no PipelineCoordinator: admissão, adiamento e liquidação terminal."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -37,6 +38,7 @@ from cnes_domain.control_plane.environment_gate import (
 from cnes_domain.control_plane.errors import FenceRejected
 from cnes_domain.orchestration.dispatch_admission import (
     ABSENCE_PROOF_GRACE_SECONDS,
+    AdmissionDependencies,
     EnvironmentAdmission,
     UnitPermitLost,
 )
@@ -78,6 +80,7 @@ _ORPHAN = PermitHolder(_TENANT, "run-orphan", "fedcba9876543210")
 _ORPHAN_REF = f"exec-{_ORPHAN.dispatch_id}"
 _NEXT = PermitHolder(_TENANT, "run-next", "00000000000000ff")
 
+
 @dataclass
 class _StepFunctions(_FakeExecutor):
     """Executor e probe na fronteira do Step Functions: a execução tem o nome do dispatch_id."""
@@ -116,9 +119,11 @@ class _StepFunctions(_FakeExecutor):
         presence = ExecutionPresence.RUNNING if running else ExecutionPresence.TERMINAL
         return ExecutionObservation(presence, execution_ref)
 
+
 @pytest.fixture
 def clock() -> _MutableClock:
     return _MutableClock(_NOW)
+
 
 @pytest.fixture
 def adapter(clock: _MutableClock) -> Iterator[DynamoDBControlPlane]:
@@ -142,16 +147,23 @@ def gate(adapter: DynamoDBControlPlane) -> DynamoDBControlPlane:
 
 
 @pytest.fixture
-def coordinator(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, store: _FakeObjectStore,
-    clock: _MutableClock, gate: DynamoDBControlPlane,
+def coordinator(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    store: _FakeObjectStore,
+    clock: _MutableClock,
+    gate: DynamoDBControlPlane,
 ) -> PipelineCoordinator:
     dependencies = CoordinatorDependencies(
-        control_plane=adapter, executor=executor,
-        publisher=DatasetPublisher(store=store, control_plane=adapter), clock=clock.now,
+        control_plane=adapter,
+        executor=executor,
+        publisher=DatasetPublisher(store=store, control_plane=adapter),
+        clock=clock.now,
     )
     callbacks = ExecutionCallbacks(allow_execution, noop_execution_started)
-    admission = EnvironmentAdmission(gate, executor, _ENVIRONMENT, _LEASE_SECONDS)
+    admission = EnvironmentAdmission(
+        AdmissionDependencies(gate, executor), _ENVIRONMENT, _LEASE_SECONDS
+    )
     return PipelineCoordinator(dependencies, ExecutionPolicyConfig(2, 300, callbacks, admission))
 
 
@@ -172,7 +184,9 @@ def _holder(dispatch: RunDispatch) -> PermitHolder:
 
 
 def _hold(
-    gate: DynamoDBControlPlane, clock: _MutableClock, execution_ref: str | None = None,
+    gate: DynamoDBControlPlane,
+    clock: _MutableClock,
+    execution_ref: str | None = None,
 ) -> UnitPermit:
     command = AcquireUnitPermit(_ENVIRONMENT, _ORPHAN, clock.now(), _LEASE_SECONDS)
     permit = cast("UnitPermit", gate.acquire_unit_permit(command).permit)
@@ -188,18 +202,25 @@ def _next_acquire(gate: DynamoDBControlPlane, clock: _MutableClock) -> Acquisiti
 
 
 def _rival(gate: DynamoDBControlPlane, executor: _StepFunctions) -> EnvironmentAdmission:
-    return EnvironmentAdmission(gate, executor, _ENVIRONMENT, _LEASE_SECONDS)
+    return EnvironmentAdmission(AdmissionDependencies(gate, executor), _ENVIRONMENT, _LEASE_SECONDS)
 
 
 def _claim(dispatch: RunDispatch, clock: _MutableClock) -> ClaimRunUnit:
     return ClaimRunUnit(
-        tenant_id=_TENANT, run_id=_RUN_ID, unit_id=dispatch.unit_ids[0],
-        dispatch_id=dispatch.dispatch_id, owner="worker-a", now=clock.now(), lease_seconds=300,
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        unit_id=dispatch.unit_ids[0],
+        dispatch_id=dispatch.dispatch_id,
+        owner="worker-a",
+        now=clock.now(),
+        lease_seconds=300,
     )
 
 
 def test_fence_fechado_nao_chama_step_functions(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
     coordinator: PipelineCoordinator,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
@@ -208,7 +229,9 @@ def test_fence_fechado_nao_chama_step_functions(
     result = coordinator.resume(_TENANT, _RUN_ID)
 
     assert result == CoordinatorResult(
-        state=RunState.PROCESSING, execution_ref=None, published=False,
+        state=RunState.PROCESSING,
+        execution_ref=None,
+        published=False,
         deferred=DeferralReason.FENCE_CLOSED,
     )
     assert executor.calls == []
@@ -216,9 +239,12 @@ def test_fence_fechado_nao_chama_step_functions(
     assert _permit(gate) is None
 
 
-def test_erro_ambiguo_mantem_permit_apos_grace_sem_prova_de_cancelamento(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock,
+def test_erro_ambiguo_mantem_permit_apos_grace_sem_prova_de_cancelamento(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
     executor.start_error = ReadTimeoutError(endpoint_url=_ENDPOINT)
@@ -269,10 +295,14 @@ def test_erro_ambiguo_sem_recovery_nativo_mantem_claim_sem_reenviar(
     [({}, _GRACE), ({_ORPHAN_REF: ExecutionStatus.SUCCEEDED}, timedelta(0))],
     ids=["ausencia-provada", "execucao-terminal"],
 )
-def test_permit_orfao_e_reconciliado_no_acquire(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock,
-    statuses: dict[str, ExecutionStatus], elapsed: timedelta,
+def test_permit_orfao_e_reconciliado_no_acquire(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
+    statuses: dict[str, ExecutionStatus],
+    elapsed: timedelta,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
     _hold(gate, clock)
@@ -287,9 +317,12 @@ def test_permit_orfao_e_reconciliado_no_acquire(
     assert (_held(gate).holder, _held(gate).token) == (_holder(dispatch), 2)
 
 
-def test_permit_sem_bind_de_execucao_viva_e_vinculado_e_adia(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock,
+def test_permit_sem_bind_de_execucao_viva_e_vinculado_e_adia(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
     _hold(gate, clock)
@@ -303,9 +336,12 @@ def test_permit_sem_bind_de_execucao_viva_e_vinculado_e_adia(
     assert (_held(gate).holder, _held(gate).execution_ref) == (_ORPHAN, _ORPHAN_REF)
 
 
-def test_permit_vivo_com_bind_rejeita_segundo_acquire(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock,
+def test_permit_vivo_com_bind_rejeita_segundo_acquire(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
     token = _hold(gate, clock, _ORPHAN_REF).token
@@ -322,9 +358,12 @@ def test_permit_vivo_com_bind_rejeita_segundo_acquire(
     assert _active(adapter).state is DispatchState.RESERVED
 
 
-def test_recover_devolve_adiamento_e_nao_excecao(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock,
+def test_recover_devolve_adiamento_e_nao_excecao(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
     _hold(gate, clock, _ORPHAN_REF)
@@ -337,9 +376,12 @@ def test_recover_devolve_adiamento_e_nao_excecao(
     ]
 
 
-def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock,
+def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
     first = coordinator.resume(_TENANT, _RUN_ID)
@@ -358,9 +400,12 @@ def test_execucao_terminal_liquida_o_permit_e_admite_a_nova_geracao(
     assert (_held(gate).holder, _held(gate).token) == (_holder(current), 2)
 
 
-def test_compensacao_do_start_libera_o_permit(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock,
+def test_compensacao_do_start_libera_o_permit(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
     _fail_first_bind(adapter)
@@ -373,9 +418,12 @@ def test_compensacao_do_start_libera_o_permit(
     assert _next_acquire(gate, clock) is AcquisitionStatus.ACQUIRED
 
 
-def test_permit_perdido_no_confirm_cancela_a_execucao_sem_tocar_o_rival(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock,
+def test_permit_perdido_no_confirm_cancela_a_execucao_sem_tocar_o_rival(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
 
@@ -396,9 +444,13 @@ def test_permit_perdido_no_confirm_cancela_a_execucao_sem_tocar_o_rival(
     assert _held(gate).holder == _ORPHAN
 
 
-def test_falha_final_do_run_libera_o_permit(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, store: _FakeObjectStore, clock: _MutableClock,
+def test_falha_final_do_run_libera_o_permit(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    store: _FakeObjectStore,
+    clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
     coordinator.resume(_TENANT, _RUN_ID)
@@ -412,9 +464,13 @@ def test_falha_final_do_run_libera_o_permit(
 
 
 @pytest.mark.parametrize("publishing", [False, True], ids=["fan-in", "retomada-publishing"])
-def test_publicacao_libera_o_permit_da_ultima_onda(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, store: _FakeObjectStore, clock: _MutableClock,
+def test_publicacao_libera_o_permit_da_ultima_onda(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    store: _FakeObjectStore,
+    clock: _MutableClock,
     publishing: bool,
 ) -> None:
     run = _seed(adapter, manifests=_full_manifests())
@@ -431,9 +487,12 @@ def test_publicacao_libera_o_permit_da_ultima_onda(
     assert _next_acquire(gate, clock) is AcquisitionStatus.ACQUIRED
 
 
-def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, clock: _MutableClock,
+def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
     started = coordinator.resume(_TENANT, _RUN_ID)
@@ -450,9 +509,13 @@ def test_cancelamento_sem_execution_ref_libera_o_permit_da_execucao_encerrada(
     assert _next_acquire(gate, clock) is AcquisitionStatus.ACQUIRED
 
 
-def test_after_persist_dentro_da_execucao_publica_sem_probe_e_mantem_o_permit(
-    adapter: DynamoDBControlPlane, executor: _StepFunctions, gate: DynamoDBControlPlane,
-    coordinator: PipelineCoordinator, store: _FakeObjectStore, clock: _MutableClock,
+def test_after_persist_dentro_da_execucao_publica_sem_probe_e_mantem_o_permit(  # noqa: PLR0913
+    adapter: DynamoDBControlPlane,
+    executor: _StepFunctions,
+    gate: DynamoDBControlPlane,
+    coordinator: PipelineCoordinator,
+    store: _FakeObjectStore,
+    clock: _MutableClock,
 ) -> None:
     _seed(adapter, manifests=_full_manifests())
     for _ in range(2):
@@ -462,11 +525,18 @@ def test_after_persist_dentro_da_execucao_publica_sem_probe_e_mantem_o_permit(
     last, probes = _active(adapter), executor.calls.count("probe")
     worker = UnitWorker(
         UnitWorkerDependencies(
-            control_plane=adapter, store=store, processor=_processor, clock=clock.now,
+            control_plane=adapter,
+            store=store,
+            processor=_processor,
+            clock=clock.now,
         ),
-        UnitWorkerPolicy(after_persist=lambda unit: coordinator.resume(
-            unit.tenant_id, unit.run_id, settle=False,
-        )),
+        UnitWorkerPolicy(
+            after_persist=lambda unit: coordinator.resume(
+                unit.tenant_id,
+                unit.run_id,
+                settle=False,
+            )
+        ),
     )
 
     worker.execute(_claim(last, clock))

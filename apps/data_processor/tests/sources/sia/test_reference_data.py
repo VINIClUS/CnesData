@@ -63,7 +63,11 @@ def test_sigtap_segue_layout_oficial_tb_procedimento(sia: SiaHarness) -> None:
     data, _ = normalize_reference("DIM_SIGTAP", raw, "2026-01")
 
     assert data.columns == [
-        "_source_row", "cod_procedimento", "descricao", "complexidade", "financiamento",
+        "_source_row",
+        "cod_procedimento",
+        "descricao",
+        "complexidade",
+        "financiamento",
         "competencia_sigtap",
     ]
     assert data.drop("_source_row").rows() == [
@@ -124,10 +128,14 @@ def test_referencia_vazia_gera_frames_vazios_tipados(sia: SiaHarness) -> None:
     data, quality = normalize_reference("DIM_SIGTAP", sia.raw_frame("DIM_SIGTAP", []), "2026-01")
 
     assert data.height == quality.height == 0
-    assert quality.schema == pl.Schema({
-        "_source_row": pl.Int64, "issue_code": pl.String,
-        "disposicao": pl.String, "detalhe": pl.String,
-    })
+    assert quality.schema == pl.Schema(
+        {
+            "_source_row": pl.Int64,
+            "issue_code": pl.String,
+            "disposicao": pl.String,
+            "detalhe": pl.String,
+        }
+    )
 
 
 def test_rejeita_referencia_com_schema_fora_do_contrato() -> None:

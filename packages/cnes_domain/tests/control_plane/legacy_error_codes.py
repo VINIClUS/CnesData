@@ -1,14 +1,6 @@
 """Códigos constantes observados antes da migração do plano de controle."""
 
 LEGACY_CODES = (
-    "access_request_conflict",
-    "access_request_creation_conflict",
-    "access_request_creation_state",
-    "access_request_decision_conflict",
-    "access_request_decision_state",
-    "access_request_identity_conflict",
-    "access_request_missing",
-    "access_request_state_conflict",
     "active_dispatch_conflict",
     "agent_revoked",
     "degraded_error_required",

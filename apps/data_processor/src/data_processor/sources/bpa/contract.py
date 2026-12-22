@@ -24,8 +24,10 @@ DATA_FILENAMES = tuple(item.normalized_filenames[0] for item in BPA_LAYOUT.norma
 QUALITY_FILENAMES = tuple(item.normalized_filenames[1] for item in BPA_LAYOUT.normalized)
 _GZIP_MAGIC = b"\x1f\x8b"
 PROVENANCE_SCHEMA: dict[str, type[pl.DataType]] = {
-    "_source_manifest_id": pl.String, "_source_snapshot_id": pl.String,
-    "_source_type": pl.String, "_normalized_at": pl.String,
+    "_source_manifest_id": pl.String,
+    "_source_snapshot_id": pl.String,
+    "_source_type": pl.String,
+    "_normalized_at": pl.String,
 }
 
 
@@ -58,7 +60,11 @@ def read_parquet(store: ObjectStorePort, manifest: RawManifest | OutputManifest)
 def serialize_parquet(frame: pl.DataFrame) -> bytes:
     output = BytesIO()
     frame.write_parquet(
-        output, compression="zstd", compression_level=3, statistics=True, row_group_size=64_000,
+        output,
+        compression="zstd",
+        compression_level=3,
+        statistics=True,
+        row_group_size=64_000,
     )
     return output.getvalue()
 

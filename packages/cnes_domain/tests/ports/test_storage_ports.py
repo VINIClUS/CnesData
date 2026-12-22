@@ -9,7 +9,6 @@ from cnes_domain.ports.storage import (
 
 
 class TestNullProfissionalStorage:
-
     def test_gravar_retorna_zero(self):
         assert NullProfissionalStorage().gravar([{"cpf": "1"}]) == 0
 
@@ -18,7 +17,6 @@ class TestNullProfissionalStorage:
 
 
 class TestNullEstabelecimentoStorage:
-
     def test_gravar_retorna_zero(self):
         assert NullEstabelecimentoStorage().gravar([{"cnes": "0985333"}]) == 0
 
@@ -27,7 +25,6 @@ class TestNullEstabelecimentoStorage:
 
 
 class TestNullVinculoStorage:
-
     def test_snapshot_replace_retorna_zero(self):
         storage = NullVinculoStorage()
         assert storage.snapshot_replace("2025-01", "LOCAL", [{}]) == 0
@@ -38,7 +35,6 @@ class TestNullVinculoStorage:
 
 
 class TestNullUnitOfWork:
-
     def test_atributos_instanciados(self):
         uow = NullUnitOfWork()
         assert isinstance(uow.profissionais, NullProfissionalStorage)

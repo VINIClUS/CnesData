@@ -9,7 +9,6 @@ from cnes_infra import config
 
 
 class TestVariaveisEager:
-
     def test_cod_mun_ibge_valor_correto(self):
         assert config.COD_MUN_IBGE == "354130"
 
@@ -24,45 +23,34 @@ class TestVariaveisEager:
 
 
 class TestCaminhosDoProjeto:
-
     def test_raiz_projeto_e_diretorio(self):
         assert config.RAIZ_PROJETO.is_dir()
 
 
 class TestVariaveisLazy:
-
-    @pytest.mark.skipif(
-        not os.getenv("DB_PATH"), reason="DB_PATH não configurado"
-    )
+    @pytest.mark.skipif(not os.getenv("DB_PATH"), reason="DB_PATH não configurado")
     def test_db_path_nao_vazio(self):
         assert config.DB_PATH
         assert isinstance(config.DB_PATH, str)
 
-    @pytest.mark.skipif(
-        not os.getenv("DB_PASSWORD"), reason="DB_PASSWORD não configurado"
-    )
+    @pytest.mark.skipif(not os.getenv("DB_PASSWORD"), reason="DB_PASSWORD não configurado")
     def test_db_password_nao_vazio(self):
         assert config.DB_PASSWORD
 
-    @pytest.mark.skipif(
-        not os.getenv("DB_PATH"), reason="DB_PATH não configurado"
-    )
+    @pytest.mark.skipif(not os.getenv("DB_PATH"), reason="DB_PATH não configurado")
     def test_db_dsn_formato_correto(self):
         assert ":" in cast("str", config.DB_DSN)
         host, caminho = cast("str", config.DB_DSN).split(":", 1)
         assert len(host) > 0
         assert len(caminho) > 0
 
-    @pytest.mark.skipif(
-        not os.getenv("FIREBIRD_DLL"), reason="FIREBIRD_DLL não configurado"
-    )
+    @pytest.mark.skipif(not os.getenv("FIREBIRD_DLL"), reason="FIREBIRD_DLL não configurado")
     def test_firebird_dll_configurado(self):
         assert config.FIREBIRD_DLL
         assert isinstance(config.FIREBIRD_DLL, str)
 
 
 class TestLazyFalhaSemVar:
-
     def test_db_path_levanta_erro_quando_ausente(self, monkeypatch):
         monkeypatch.delenv("DB_PATH", raising=False)
         config._firebird_db_path.cache_clear()
@@ -77,14 +65,12 @@ class TestLazyFalhaSemVar:
 
 
 class TestExigir:
-
     def test_exigir_levanta_environment_error(self):
         with pytest.raises(EnvironmentError, match="não encontrada"):
             config._exigir("VARIAVEL_INEXISTENTE_PARA_TESTE")
 
 
 class TestApiConfig:
-
     def test_api_host_padrao(self):
         assert os.getenv("API_HOST", "0.0.0.0") == config.API_HOST
 

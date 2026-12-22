@@ -3,7 +3,9 @@
 from datetime import timedelta
 
 import pytest
+from botocore.exceptions import ClientError
 
+from cnes_domain.control_plane.dispatch_start import bind_started_dispatch
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.control_plane.errors import Conflict
 from packages.cnes_infra.tests.contracts.clock import (
@@ -31,9 +33,7 @@ def _publish(adapter, dispatch):
 
 def _complete_unit(adapter, dispatch, claim):
     clock = MutableClock(dispatch.lease_until - timedelta(seconds=1))
-    unit = adapter.claim_run_unit(
-        _claim_unit_command(dispatch.dispatch_id, "worker-a", clock)
-    )
+    unit = adapter.claim_run_unit(_claim_unit_command(dispatch.dispatch_id, "worker-a", clock))
     assert unit is not None
     adapter.commit_run_unit(
         _commit_command(dispatch.dispatch_id, "worker-a", unit.fencing_token),
@@ -95,3 +95,45 @@ def test_ack_tardio_recusa_parent_em_estado_nao_terminal(started_store_fixture):
 
     with pytest.raises(Conflict, match=r"(?:parent|run)_not_processing"):
         adapter.bind_run_dispatch(_bind(dispatch, claim))
+
+
+def _reject_once(adapter, monkeypatch, code):
+    transact = adapter._transact
+
+    def reject(*args):
+        monkeypatch.setattr(adapter, "_transact", transact)
+        raise ClientError(
+            {
+                "Error": {"Code": "TransactionCanceledException"},
+                "CancellationReasons": [{"Code": "None"}, {"Code": code}],
+            },
+            "TransactWriteItems",
+        )
+
+    monkeypatch.setattr(adapter, "_transact", reject)
+
+
+def test_bind_repete_quando_colide_com_transacao_em_andamento(
+    started_store_fixture,  # noqa: F811
+    monkeypatch,
+):
+    adapter, (dispatch, _, _, claim, command) = started_store_fixture
+    adapter.claim_run_dispatch_start(command)
+    _reject_once(adapter, monkeypatch, "TransactionConflict")
+
+    started = bind_started_dispatch(adapter, _bind(dispatch, claim))
+
+    assert started.state is DispatchState.STARTED
+    assert adapter.get_run_dispatch(dispatch.tenant_id, dispatch.run_id) == started
+
+
+def test_bind_nao_repete_outra_falha_da_transacao(
+    started_store_fixture,  # noqa: F811
+    monkeypatch,
+):
+    adapter, (dispatch, _, _, claim, command) = started_store_fixture
+    adapter.claim_run_dispatch_start(command)
+    _reject_once(adapter, monkeypatch, "ThrottlingError")
+
+    with pytest.raises(ClientError):
+        bind_started_dispatch(adapter, _bind(dispatch, claim))

@@ -31,13 +31,22 @@ _AIH_ID = "AIH_ID"
 _AIH_JOIN = ("COMPETENCIA", _AIH_ID)
 _SEQUENCE_COLUMNS = {"internacoes": "SEQ", "procedimentos": "SEQ_PRINC"}
 _RECONCILIATION_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
-    "CNES": pl.String, "PROCEDIMENTO": pl.String, "COMPETENCIA": pl.String,
-    "AIH_IDS": pl.List(pl.String), "aih_count": pl.Int64, "procedimento_qtd": pl.Int64,
-    "valor_centavos": pl.Int64, "dt_internacao_min": pl.Date, "dt_saida_max": pl.Date,
+    "CNES": pl.String,
+    "PROCEDIMENTO": pl.String,
+    "COMPETENCIA": pl.String,
+    "AIH_IDS": pl.List(pl.String),
+    "aih_count": pl.Int64,
+    "procedimento_qtd": pl.Int64,
+    "valor_centavos": pl.Int64,
+    "dt_internacao_min": pl.Date,
+    "dt_saida_max": pl.Date,
     "_source_manifest_ids": pl.List(pl.String),
 }
 _DIVERGENCE_SCHEMA: dict[str, type[pl.DataType]] = {
-    "kind": pl.String, "SIHD_KEY": pl.String, "field": pl.String, "value": pl.String,
+    "kind": pl.String,
+    "SIHD_KEY": pl.String,
+    "field": pl.String,
+    "value": pl.String,
     "source_manifest_id": pl.String,
 }
 _ROLES = {
@@ -144,14 +153,15 @@ def _totals(
 
 def _divergence_select(kind: pl.Expr, field: pl.Expr, value: pl.Expr, source: str) -> list[pl.Expr]:
     return [
-        kind.alias("kind"), pl.col("SIHD_KEY"), field.alias("field"),
-        value.cast(pl.String).alias("value"), pl.lit(source).alias("source_manifest_id"),
+        kind.alias("kind"),
+        pl.col("SIHD_KEY"),
+        field.alias("field"),
+        value.cast(pl.String).alias("value"),
+        pl.lit(source).alias("source_manifest_id"),
     ]
 
 
-def _orphans(
-    frame: pl.DataFrame, other: pl.DataFrame, kind: str, source: str
-) -> pl.DataFrame:
+def _orphans(frame: pl.DataFrame, other: pl.DataFrame, kind: str, source: str) -> pl.DataFrame:
     keys = other.select(list(_AIH_JOIN)).unique()
     missing = frame.join(keys, on=list(_AIH_JOIN), how="anti")
     return missing.select(

@@ -17,9 +17,7 @@ import yaml
 SCRATCH_ROOT = Path(__file__).parents[2]
 WORKFLOW_ROOT = SCRATCH_ROOT / ".github/workflows"
 FIXTURE_PATH = SCRATCH_ROOT / "tests/scripts/vendor/actions-expressions-0.3.61.tgz"
-PROVENANCE_PATH = SCRATCH_ROOT / (
-    "tests/scripts/vendor/actions-expressions-0.3.61.provenance.json"
-)
+PROVENANCE_PATH = SCRATCH_ROOT / ("tests/scripts/vendor/actions-expressions-0.3.61.provenance.json")
 HELPER_PATH = SCRATCH_ROOT / "tests/scripts/actions_expression_oracle.mjs"
 LICENSE_PATH = SCRATCH_ROOT / "tests/scripts/vendor/actions-expressions-0.3.61.LICENSE"
 EXPECTED_SHA512 = (
@@ -54,9 +52,11 @@ GROUP_CASES = (
     GroupCase("ci.yml", "deploy DEVELOP", "refs/heads/develop"),
 )
 
+
 def _load_yaml(path: Path) -> dict[str, Any]:
     document = yaml.load(
-        path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader  # noqa: S506
+        path.read_text(encoding="utf-8"),
+        Loader=yaml.BaseLoader,
     )
     if not isinstance(document, dict):
         raise AssertionError(f"{path}: workflow must be a mapping")
@@ -139,9 +139,7 @@ def run_oracle(
     return [item["value"] for item in json.loads(process.stdout)["results"]]
 
 
-def run_oracle_error(
-    oracle_package: tuple[Path, Path, str], request: dict[str, object]
-) -> str:
+def run_oracle_error(oracle_package: tuple[Path, Path, str], request: dict[str, object]) -> str:
     package_root, helper, node_path = oracle_package
     process = subprocess.run(  # noqa: S603
         [node_path, str(helper)],
@@ -322,6 +320,10 @@ def test_sonar_isola_cada_pr_e_so_cancela_head_superado_do_mesmo_pr(
     values = run_oracle(oracle_package, requests)
 
     assert values[: len(SONAR_RUNS)] == [
-        "sonar-7", "sonar-8", "sonar-trunk", "sonar-trunk", "sonar-trunk",
+        "sonar-7",
+        "sonar-8",
+        "sonar-trunk",
+        "sonar-trunk",
+        "sonar-trunk",
     ]
     assert values[len(SONAR_RUNS) :] == [True, True, False, False, False]

@@ -1,4 +1,5 @@
 """Recuperação de reservas de quota abandonadas converge após crashes e perdas."""
+
 from __future__ import annotations
 
 import pytest
@@ -18,12 +19,12 @@ from cnes_domain.billing.inbox import (
 )
 from cnes_domain.billing.models import ReservationStatus
 from cnes_domain.control_plane.enums import RunState
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
-from cnes_infra.billing.dynamodb_quota_items import decode_reservation
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import usage_key
 from cnes_infra.control_plane.dynamodb_codec import item_key
 from cnes_infra.control_plane.dynamodb_keys import run_entity_key
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
+from packages.cnes_infra.tests.billing.quota_items_support import reservation_of
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
     RESERVATION_TTL,
@@ -56,7 +57,7 @@ class _FailingTransact:
         return self._inner.transact_write_items(**kwargs)
 
 
-def _reconcile(repo: DynamoQuotaReservations, env: QuotaEnv) -> ReservationRecoveryResult:
+def _reconcile(repo: QuotaLedger, env: QuotaEnv) -> ReservationRecoveryResult:
     request = ReservationRecoveryRequest(now=env.clock.now(), limit=50, cursor=None)
     return repo.reconcile_expired_reservations(request)
 
@@ -71,7 +72,7 @@ def _snapshot(env: QuotaEnv) -> list[dict[str, Any]]:
 
 def _reservation(env: QuotaEnv) -> Any:
     item = next(i for i in _snapshot(env) if i.get("entity", {}).get("S") == "QUOTARESERVATION")
-    return decode_reservation(item)[0]
+    return reservation_of(item)
 
 
 def _counters(env: QuotaEnv) -> dict[str, int]:
@@ -150,7 +151,7 @@ def test_converge_apos_falha_entre_descoberta_e_liquidacao() -> None:
         _lose_run(env)
         env.clock.advance(_PAST_EXPIRY)
         client = _FailingTransact(env.client)
-        flaky = DynamoQuotaReservations(client, TABLE_NAME, env.clock.now)
+        flaky = QuotaLedger(client, TABLE_NAME, env.clock.now)
 
         with pytest.raises(BillingDependencyError):
             _reconcile(flaky, env)

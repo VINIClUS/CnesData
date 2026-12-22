@@ -11,51 +11,58 @@ from cnes_domain.processing.row_mapper import (
     mapear_vinculos,
 )
 from cnes_domain.tenant import set_tenant_id
+from cnes_domain.types import TenantId
 
 
 @pytest.fixture(autouse=True)
 def _tenant():
-    set_tenant_id("355030")
+    set_tenant_id(TenantId("355030"))
 
 
 @pytest.fixture
 def df_prof() -> pl.DataFrame:
-    return pl.DataFrame({
-        "CPF": ["11122233344", "11122233344", "55566677788"],
-        "CNS": ["700000000000001", "700000000000001", "700000000000002"],
-        "NOME_PROFISSIONAL": ["ANA", "ANA", "JOAO"],
-        "SEXO": ["F", "F", "M"],
-        "FONTE": ["LOCAL", "LOCAL", "LOCAL"],
-    })
+    return pl.DataFrame(
+        {
+            "CPF": ["11122233344", "11122233344", "55566677788"],
+            "CNS": ["700000000000001", "700000000000001", "700000000000002"],
+            "NOME_PROFISSIONAL": ["ANA", "ANA", "JOAO"],
+            "SEXO": ["F", "F", "M"],
+            "FONTE": ["LOCAL", "LOCAL", "LOCAL"],
+        }
+    )
 
 
 @pytest.fixture
 def df_vinc() -> pl.DataFrame:
-    return pl.DataFrame({
-        "CPF": ["11122233344"],
-        "CNES": ["0985333"],
-        "CBO": ["225142"],
-        "TIPO_VINCULO": ["010101"],
-        "SUS": ["S"],
-        "CH_TOTAL": [40],
-        "CH_AMBULATORIAL": [40],
-        "CH_OUTRAS": [0],
-        "CH_HOSPITALAR": [0],
-        "FONTE": ["LOCAL"],
-    })
+    return pl.DataFrame(
+        {
+            "CPF": ["11122233344"],
+            "CNES": ["0985333"],
+            "CBO": ["225142"],
+            "TIPO_VINCULO": ["010101"],
+            "SUS": ["S"],
+            "CH_TOTAL": [40],
+            "CH_AMBULATORIAL": [40],
+            "CH_OUTRAS": [0],
+            "CH_HOSPITALAR": [0],
+            "FONTE": ["LOCAL"],
+        }
+    )
 
 
 @pytest.fixture
 def df_estab() -> pl.DataFrame:
-    return pl.DataFrame({
-        "CNES": ["0985333", "0985334"],
-        "NOME_FANTASIA": ["UBS A", "UBS B"],
-        "TIPO_UNIDADE": ["02", "01"],
-        "CNPJ_MANTENEDORA": ["55293427000117", "55293427000117"],
-        "NATUREZA_JURIDICA": ["1023", "1023"],
-        "VINCULO_SUS": ["S", "N"],
-        "FONTE": ["LOCAL", "LOCAL"],
-    })
+    return pl.DataFrame(
+        {
+            "CNES": ["0985333", "0985334"],
+            "NOME_FANTASIA": ["UBS A", "UBS B"],
+            "TIPO_UNIDADE": ["02", "01"],
+            "CNPJ_MANTENEDORA": ["55293427000117", "55293427000117"],
+            "NATUREZA_JURIDICA": ["1023", "1023"],
+            "VINCULO_SUS": ["S", "N"],
+            "FONTE": ["LOCAL", "LOCAL"],
+        }
+    )
 
 
 def test_mapear_profissionais_dedup_cpf(df_prof: pl.DataFrame):

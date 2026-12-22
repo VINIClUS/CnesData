@@ -5,6 +5,7 @@ Uso:
         --pdf E:/siasus/MANUAL_OPERACIONAL_SIA.pdf \\
         --output docs/_tmp_sia_pdf_extract.md
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,13 +36,14 @@ def extract_schema_tables(text: str) -> list[list[str]]:
 
 def main() -> int:
     import pdfplumber  # pyright: ignore[reportMissingImports]
+
     logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser()
     parser.add_argument("--pdf", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
-    with pdfplumber.open(str(args.pdf)) as pdf:
+    with pdfplumber.open(str(args.pdf)) as pdf:  # noqa: PLR1702
         parts = [
             f"# Extract from `{args.pdf.name}`",
             "",

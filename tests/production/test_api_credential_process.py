@@ -170,8 +170,11 @@ def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Host:
     wrapper = tmp_path / "cnesdata-aws-credentials"
     wrapper.write_text(
         WRAPPER.format(
-            log=state / "invocations", hang=state / "hang", seconds=HUNG_READER_SECONDS,
-            python=sys.executable, source=READER_SOURCE,
+            log=state / "invocations",
+            hang=state / "hang",
+            seconds=HUNG_READER_SECONDS,
+            python=sys.executable,
+            source=READER_SOURCE,
         ),
         encoding="utf-8",
     )
@@ -254,18 +257,28 @@ def test_na_janela_advisory_a_geracao_nova_assina_no_mesmo_client_e_pid(host: _H
     ("code", "corrupt"),
     [
         ("missing", lambda host: host.credentials.unlink()),
-        ("access_key", lambda host: host.publish(
-            LONG_TERM_KEY,
-            datetime.now(UTC) + timedelta(seconds=NEXT_GENERATION_SECONDS),
-        )),
-        ("expiration_window", lambda host: host.publish(
-            KEY_B, datetime.now(UTC) + timedelta(seconds=ADVISORY_SECONDS),
-        )),
+        (
+            "access_key",
+            lambda host: host.publish(
+                LONG_TERM_KEY,
+                datetime.now(UTC) + timedelta(seconds=NEXT_GENERATION_SECONDS),
+            ),
+        ),
+        (
+            "expiration_window",
+            lambda host: host.publish(
+                KEY_B,
+                datetime.now(UTC) + timedelta(seconds=ADVISORY_SECONDS),
+            ),
+        ),
     ],
     ids=["arquivo-ausente", "chave-de-longo-prazo", "geracao-sem-margem"],
 )
 def test_falha_do_leitor_segue_na_advisory_e_fecha_na_mandatoria(
-    host: _Host, caplog: pytest.LogCaptureFixture, code: str, corrupt: Any,
+    host: _Host,
+    caplog: pytest.LogCaptureFixture,
+    code: str,
+    corrupt: Any,
 ) -> None:
     client = host.connect()
     corrupt(host)

@@ -1,4 +1,5 @@
 """Shared slowapi limiter keyed by the client IP behind the edge proxy."""
+
 import ipaddress
 import os
 from functools import lru_cache

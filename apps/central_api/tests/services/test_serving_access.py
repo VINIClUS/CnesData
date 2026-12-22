@@ -13,14 +13,15 @@ from cnes_contracts.manifests.raw import SourceType
 from cnes_domain.control_plane.entities import DatasetPointer, DatasetVersion, Membership
 from cnes_domain.ports.object_store import ObjectStat
 from cnes_domain.ports.serving import ServingAccessPort, ServingRequest
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.ports.control_plane import ControlPlanePort
     from cnes_domain.ports.object_store import ObjectStorePort
 
 NOW = datetime(2026, 7, 2, tzinfo=UTC)
-TENANT = "354130"
-OTHER_TENANT = "999999"
+TENANT = TenantId("354130")
+OTHER_TENANT = TenantId("999999")
 USER = "user-1"
 DATASET = "cnes"
 RUN_ID = "run-1"
@@ -34,7 +35,10 @@ def ports(control: object, store: object) -> "tuple[ControlPlanePort, ObjectStor
 
 def membership(**updates: Any) -> Membership:
     values: dict[str, Any] = {
-        "tenant_id": TENANT, "user_id": USER, "role": "viewer", "created_at": NOW,
+        "tenant_id": TENANT,
+        "user_id": USER,
+        "role": "viewer",
+        "created_at": NOW,
     }
     return Membership(**(values | updates))
 
@@ -152,18 +156,18 @@ class ControlPlane:
         self.version = version
         self.calls: list[str] = []
 
-    def get_membership(self, tenant_id: str, user_id: str) -> Membership | None:
+    def get_membership(self, tenant_id: TenantId, user_id: str) -> Membership | None:
         del tenant_id, user_id
         self.calls.append("get_membership")
         return self.membership
 
-    def get_dataset_pointer(self, tenant_id: str, dataset_name: str) -> DatasetPointer | None:
+    def get_dataset_pointer(self, tenant_id: TenantId, dataset_name: str) -> DatasetPointer | None:
         del tenant_id, dataset_name
         self.calls.append("get_dataset_pointer")
         return self.pointer
 
     def get_dataset_version(
-        self, tenant_id: str, dataset_name: str, version_id: str
+        self, tenant_id: TenantId, dataset_name: str, version_id: str
     ) -> DatasetVersion | None:
         del tenant_id, dataset_name, version_id
         self.calls.append("get_dataset_version")
@@ -463,12 +467,14 @@ def test_authorize_carrega_manifesto_e_concede_so_serving() -> None:
     store = ObjectStore()
     zzz_key = f"serving/{TENANT}/{RUN_ID}/zzz.json"
     aaa_key = f"serving/{TENANT}/{RUN_ID}/aaa.json"
-    manifest = run_manifest((
-        output("normalized", "cnes"),
-        output("reconciliation", "reconciled"),
-        output("serving", "zzz"),
-        output("serving", "aaa"),
-    ))
+    manifest = run_manifest(
+        (
+            output("normalized", "cnes"),
+            output("reconciliation", "reconciled"),
+            output("serving", "zzz"),
+            output("serving", "aaa"),
+        )
+    )
     store_manifest(store, manifest)
     store.objects[zzz_key] = b'{"a": 1}'
     store.objects[aaa_key] = b'{"b": 2}'

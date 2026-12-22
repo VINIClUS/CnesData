@@ -153,7 +153,8 @@ def test_transacao_so_com_updates_permitidos_passa(lab: ProbeLab) -> None:
 def test_transacao_com_um_update_negado_falha_com_mensagem_de_autorizacao(lab: ProbeLab) -> None:
     reply = FakeSession(lab.aws, "role-audit").call(
         Request(
-            "dynamodb", "transact-write-items",
+            "dynamodb",
+            "transact-write-items",
             transaction("TENANT#_GLOBAL", "OUTBOX#CURSOR", "OTHER#1"),
         ),
         lab.context,

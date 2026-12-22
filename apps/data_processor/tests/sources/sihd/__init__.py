@@ -16,6 +16,7 @@ import polars as pl
 from cnes_contracts.manifests.processing import NormalizeRequest, ReconcileRequest
 from cnes_contracts.manifests.raw import RawManifest, SourceType
 from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from contextlib import AbstractContextManager as ContextManager
@@ -24,7 +25,7 @@ if TYPE_CHECKING:
     from cnes_contracts.manifests.outputs import OutputManifest
 
 FIXTURES_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "sihd"
-TENANT = "354130"
+TENANT = TenantId("354130")
 COMPETENCIA = "2026-01"
 RUN_ID = "run-1"
 NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
@@ -97,9 +98,7 @@ def serialize(frame: pl.DataFrame) -> bytes:
     return output.getvalue()
 
 
-def put_raw(
-    store: FakeObjectStore, spec: dict[str, object], frame: pl.DataFrame
-) -> RawManifest:
+def put_raw(store: FakeObjectStore, spec: dict[str, object], frame: pl.DataFrame) -> RawManifest:
     payload = serialize(frame)
     fields = {key: value for key, value in spec.items() if key != "rows_file"}
     fields.update(

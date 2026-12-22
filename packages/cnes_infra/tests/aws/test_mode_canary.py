@@ -1,4 +1,5 @@
 """Provider de admissão sintética: record e control fortes do control plane."""
+
 from __future__ import annotations
 
 import json
@@ -20,6 +21,7 @@ from cnes_domain.orchestration.mode_canary import (
     SyntheticContextRequired,
 )
 from cnes_domain.ports.processing import StartRunExecution
+from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary import ModeCanaryContext, canonical_text
 from cnes_infra.aws.runtime import build_dispatch_admission
 from cnes_infra.aws.settings import AwsRuntimeConfigurationError, AwsRuntimeSettings
@@ -45,7 +47,7 @@ from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-_TENANT = f"prod-canary-{CANARY_ID}"
+_TENANT = TenantId(f"prod-canary-{CANARY_ID}")
 _RUN = "unit-aaaaaaaaaaaaaaaa"
 _HOLDER = PermitHolder(_TENANT, _RUN, "0123456789abcdef")
 _NOW = datetime(2026, 11, 12, 12, 10, tzinfo=UTC)
@@ -67,16 +69,25 @@ class _Env:
         return sha256(text.encode()).hexdigest()
 
     def _put(self, sort_key: str, text: str) -> None:
-        self.client.put_item(TableName=_TABLE_NAME, Item={
-            "pk": {"S": tenant_partition(_TENANT)}, "sk": {"S": sort_key},
-            "entity": {"S": "MODECANARY"}, "payload": {"S": text},
-        })
+        self.client.put_item(
+            TableName=_TABLE_NAME,
+            Item={
+                "pk": {"S": tenant_partition(_TENANT)},
+                "sk": {"S": sort_key},
+                "entity": {"S": "MODECANARY"},
+                "payload": {"S": text},
+            },
+        )
 
     def context(self, record_sha: str | None = None) -> ModeCanaryContext:
         digest = record_sha or sha256(canonical_text(self.record).encode()).hexdigest()
         binding = ModeCanaryBinding(
-            tenant_id=_TENANT, run_ids=(_RUN,), owner_sha256=_OWNER, record_sha256=digest,
-            phase="unit", context_kind="promotion",
+            tenant_id=_TENANT,
+            run_ids=(_RUN,),
+            owner_sha256=_OWNER,
+            record_sha256=digest,
+            phase="unit",
+            context_kind="promotion",
         )
         return ModeCanaryContext(self.client, _TABLE_NAME, binding, _Dispatches())
 
@@ -109,7 +120,7 @@ def test_binding_for_devolve_o_promotion_id_do_record_ativo(env: _Env) -> None:
 
 def test_record_valido_nao_autoriza_scheduler_normal(env: _Env) -> None:
     env.put()
-    other = PermitHolder("354130", "run-a", "0123456789abcdef")
+    other = PermitHolder(TenantId("354130"), "run-a", "0123456789abcdef")
 
     with pytest.raises(SyntheticContextRequired):
         env.context().binding_for(other, _NOW)
@@ -122,9 +133,13 @@ def test_mesma_flag_sem_registro_nao_admite(env: _Env) -> None:
 
 def test_control_ausente_ou_selado_nao_admite(env: _Env) -> None:
     env.put()
-    env.client.delete_item(TableName=_TABLE_NAME, Key={
-        "pk": {"S": tenant_partition(_TENANT)}, "sk": {"S": f"PROD_CANARY_CONTROL#{_OWNER}"},
-    })
+    env.client.delete_item(
+        TableName=_TABLE_NAME,
+        Key={
+            "pk": {"S": tenant_partition(_TENANT)},
+            "sk": {"S": f"PROD_CANARY_CONTROL#{_OWNER}"},
+        },
+    )
     with pytest.raises(SyntheticContextRequired, match="reason=control_missing"):
         env.context().binding_for(_HOLDER, _NOW)
     sealed = _mutated(env.control, admission_state="SEALED", sealed_at="2026-11-12T12:05:00Z")
@@ -145,16 +160,21 @@ def test_control_ausente_ou_selado_nao_admite(env: _Env) -> None:
             lambda e: e.put(control=_mutated(e.control, context_manifest_sha256="c" * 64)),
             "control_mismatch",
         ),
-        (lambda e: e.put(control=_mutated(e.control, deadline="2026-11-12T12:05:00Z")),
-         "context_expired"),
-        (lambda e: e.put(_mutated(e.record, expires_at="2026-11-12T12:05:00Z")),
-         "context_expired"),
-        (lambda e: e.put(_mutated(e.record, canary_deadline="2026-11-12T12:05:00Z")),
-         "context_expired"),
+        (
+            lambda e: e.put(control=_mutated(e.control, deadline="2026-11-12T12:05:00Z")),
+            "context_expired",
+        ),
+        (lambda e: e.put(_mutated(e.record, expires_at="2026-11-12T12:05:00Z")), "context_expired"),
+        (
+            lambda e: e.put(_mutated(e.record, canary_deadline="2026-11-12T12:05:00Z")),
+            "context_expired",
+        ),
     ],
 )
 def test_contexto_divergente_ou_vencido_nao_admite(
-    env: _Env, mutate: Any, reason: str,
+    env: _Env,
+    mutate: Any,
+    reason: str,
 ) -> None:
     mutate(env)
     context = env.context(sha256(_stored(env).encode()).hexdigest())
@@ -219,7 +239,9 @@ def test_admissao_de_producao_repassa_o_provider_sintetico() -> None:
     settings = AwsRuntimeSettings.from_mapping(PRODUCTION_VALUES)
     clients = _clients(_LOCKED)
     control_plane = DynamoDBControlPlane(
-        clients.dynamodb, settings.control_plane_table, lambda: _NOW,
+        clients.dynamodb,
+        settings.control_plane_table,
+        lambda: _NOW,
     )
     provider = _Provider()
 
@@ -237,25 +259,42 @@ def test_admissao_sintetica_fora_da_politica_de_producao_falha_fechado() -> None
 
     with pytest.raises(AwsRuntimeConfigurationError, match=r"^mode_canary_requires_production$"):
         build_dispatch_admission(
-            _settings(), clients, cast("Any", object()), cast("Any", _Provider()),
+            _settings(),
+            clients,
+            cast("Any", object()),
+            cast("Any", _Provider()),
         )
 
     assert _mock(clients.step_functions).mock_calls == []
 
 
 _VECTOR_RECORD = {
-    "schema": "cnesdata.mode-canary/v2", "activation_sha256": "a" * 64,
-    "candidate_sha256": "b" * 64, "source_sha": "c" * 40, "release_id": "liberação-é",
-    "canary_id": "0123456789abcdef0123456789abcdef", "owner_sha256": "d" * 64,
-    "promotion_id": "promoção-1", "promotion_generation": 3, "phase_receipt_sha256": "e" * 64,
+    "schema": "cnesdata.mode-canary/v2",
+    "activation_sha256": "a" * 64,
+    "candidate_sha256": "b" * 64,
+    "source_sha": "c" * 40,
+    "release_id": "liberação-é",
+    "canary_id": "0123456789abcdef0123456789abcdef",
+    "owner_sha256": "d" * 64,
+    "promotion_id": "promoção-1",
+    "promotion_generation": 3,
+    "phase_receipt_sha256": "e" * 64,
     "machine_arn": "arn:aws:states:us-east-2:111122223333:stateMachine:m",
-    "revisions": {"unit": "1", "recovery": "2", "audit": "3"}, "run_ids": ["r1", "r2"],
-    "fixture_manifest_sha256": "1" * 64, "seed_manifest_sha256": "2" * 64,
-    "fixed_deadline": "2026-11-13T12:00:00+00:00", "stage_deadline": "2026-11-13T12:30:00+00:00",
-    "canary_deadline": "2026-11-13T11:45:00+00:00", "phase": "unit",
-    "freeze_policy_sha256": "3" * 64, "expires_at": "2026-11-13T13:00:00+00:00",
-    "context_kind": "promotion", "context_manifest_sha256": "4" * 64, "scenario": "unit_wave",
-    "fault": "none", "mode": "unit",
+    "revisions": {"unit": "1", "recovery": "2", "audit": "3"},
+    "run_ids": ["r1", "r2"],
+    "fixture_manifest_sha256": "1" * 64,
+    "seed_manifest_sha256": "2" * 64,
+    "fixed_deadline": "2026-11-13T12:00:00+00:00",
+    "stage_deadline": "2026-11-13T12:30:00+00:00",
+    "canary_deadline": "2026-11-13T11:45:00+00:00",
+    "phase": "unit",
+    "freeze_policy_sha256": "3" * 64,
+    "expires_at": "2026-11-13T13:00:00+00:00",
+    "context_kind": "promotion",
+    "context_manifest_sha256": "4" * 64,
+    "scenario": "unit_wave",
+    "fault": "none",
+    "mode": "unit",
 }
 _VECTOR_PK = (
     "TENANT#70726f642d63616e6172792d30313233343536373839616263646566"
@@ -272,16 +311,31 @@ def test_item_do_vetor_compartilhado_admite_com_control_correspondente(env: _Env
     owner = "d" * 64
     for sort_key, payload in (
         (f"PROD_CANARY#{owner}#unit", text),
-        (f"PROD_CANARY_CONTROL#{owner}", canonical_text(_mutated(
-            _control(), owner_sha256=owner, context_manifest_sha256="4" * 64,
-            admitted_at="2026-11-13T11:00:00Z", deadline="2026-11-13T12:00:00Z"))),
+        (
+            f"PROD_CANARY_CONTROL#{owner}",
+            canonical_text(
+                _mutated(
+                    _control(),
+                    owner_sha256=owner,
+                    context_manifest_sha256="4" * 64,
+                    admitted_at="2026-11-13T11:00:00Z",
+                    deadline="2026-11-13T12:00:00Z",
+                )
+            ),
+        ),
     ):
-        env.client.put_item(TableName=_TABLE_NAME, Item={
-            "pk": {"S": _VECTOR_PK}, "sk": {"S": sort_key}, "entity": {"S": "MODECANARY"},
-            "payload": {"S": payload},
-        })
-    binding = ModeCanaryBinding(_TENANT, ("r1",), owner, sha256(text.encode()).hexdigest(),
-                                "unit", "promotion")
+        env.client.put_item(
+            TableName=_TABLE_NAME,
+            Item={
+                "pk": {"S": _VECTOR_PK},
+                "sk": {"S": sort_key},
+                "entity": {"S": "MODECANARY"},
+                "payload": {"S": payload},
+            },
+        )
+    binding = ModeCanaryBinding(
+        _TENANT, ("r1",), owner, sha256(text.encode()).hexdigest(), "unit", "promotion"
+    )
     context = ModeCanaryContext(env.client, _TABLE_NAME, binding, _Dispatches())
     now = datetime(2026, 11, 13, 11, 30, tzinfo=UTC)
 
@@ -292,13 +346,24 @@ def test_item_do_vetor_compartilhado_admite_com_control_correspondente(env: _Env
 
 _MACHINE = "arn:aws:states:us-east-2:123456789012:stateMachine:cnesdata-prod"
 _START = StartRunExecution(
-    tenant_id=_TENANT, run_id=_RUN, wave_id="a" * 16, dispatch_id="0123456789abcdef",
-    unit_ids=("unit-1",), max_concurrency=1,
+    tenant_id=_TENANT,
+    run_id=_RUN,
+    wave_id="a" * 16,
+    dispatch_id="0123456789abcdef",
+    unit_ids=("unit-1",),
+    max_concurrency=1,
 )
 _ORIGINAL = json.dumps(
-    {"dispatch_id": "0123456789abcdef", "max_concurrency": 1, "run_id": _RUN,
-     "tenant_id": _TENANT, "unit_ids": ["unit-1"], "wave_id": "a" * 16},
-    separators=(",", ":"), sort_keys=True,
+    {
+        "dispatch_id": "0123456789abcdef",
+        "max_concurrency": 1,
+        "run_id": _RUN,
+        "tenant_id": _TENANT,
+        "unit_ids": ["unit-1"],
+        "wave_id": "a" * 16,
+    },
+    separators=(",", ":"),
+    sort_keys=True,
 )
 
 
@@ -324,12 +389,15 @@ def test_execution_already_exists_exige_input_original_privado() -> None:
     assert client.describes == [{"executionArn": ref}]
 
 
-@pytest.mark.parametrize("described", [
-    {"status": "RUNNING"},
-    {"status": "RUNNING", "input": None},
-    {"status": "RUNNING", "input": json.dumps(json.loads(_ORIGINAL))},
-    {"status": "RUNNING", "input": _ORIGINAL.replace('"unit-1"', '"unit-2"')},
-])
+@pytest.mark.parametrize(
+    "described",
+    [
+        {"status": "RUNNING"},
+        {"status": "RUNNING", "input": None},
+        {"status": "RUNNING", "input": json.dumps(json.loads(_ORIGINAL))},
+        {"status": "RUNNING", "input": _ORIGINAL.replace('"unit-1"', '"unit-2"')},
+    ],
+)
 def test_execution_already_exists_input_ausente_ou_alterado_rejeita(
     described: dict[str, Any],
 ) -> None:

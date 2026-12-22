@@ -30,7 +30,7 @@
     "ind_vinc": {
       "anyOf": [
         {
-          "pattern": "^\\w{1,6}$",
+          "pattern": "^[A-Za-z0-9_]{1,6}$",
           "type": "string"
         },
         {

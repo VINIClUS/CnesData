@@ -6,6 +6,7 @@ from re import fullmatch
 from typing import Any, Literal, cast
 
 from cnes_domain.refresh_tokens import RefreshTokenRecord, validate_refresh_token
+from cnes_domain.types import parse_tenant_id
 from cnes_infra.control_plane.dynamodb_keys import key_component
 
 type Projection = Literal["DIGEST", "AGENT"]
@@ -59,7 +60,7 @@ def decode_record(value: object, key: Item, projection: Projection) -> RefreshTo
     record = RefreshTokenRecord(
         token_sha256=_text(item, "token_sha256"),
         agent_id=_text(item, "agent_id"),
-        tenant_id=_text(item, "tenant_id"),
+        tenant_id=parse_tenant_id(_text(item, "tenant_id")),
         machine_fingerprint=_text(item, "machine_fingerprint"),
         issued_at=datetime.fromisoformat(_text(item, "issued_at")),
         expires_at=datetime.fromisoformat(_text(item, "token_expires_at")),

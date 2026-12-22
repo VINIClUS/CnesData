@@ -24,23 +24,37 @@ from tests.integration.aws_capability.cli import Request
 
 ECS_TRUST = {
     "Version": "2012-10-17",
-    "Statement": [{
-        "Effect": "Allow", "Principal": {"Service": "ecs-tasks.amazonaws.com"},
-        "Action": "sts:AssumeRole",
-        "Condition": {"StringEquals": {"aws:SourceAccount": ACCOUNT}},
-    }],
+    "Statement": [
+        {
+            "Effect": "Allow",
+            "Principal": {"Service": "ecs-tasks.amazonaws.com"},
+            "Action": "sts:AssumeRole",
+            "Condition": {"StringEquals": {"aws:SourceAccount": ACCOUNT}},
+        }
+    ],
 }
+
+
 def pull_policy(stream: str = "recovery/processor/*") -> dict:
     repo, group = repo_arn(NAME), group_arn(NAME)
     return {
         "Version": "2012-10-17",
         "Statement": [
-            {"Effect": "Allow", "Action": [
-                "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer",
-                "ecr:BatchCheckLayerAvailability"], "Resource": repo},
+            {
+                "Effect": "Allow",
+                "Action": [
+                    "ecr:BatchGetImage",
+                    "ecr:GetDownloadUrlForLayer",
+                    "ecr:BatchCheckLayerAvailability",
+                ],
+                "Resource": repo,
+            },
             {"Effect": "Allow", "Action": "ecr:GetAuthorizationToken", "Resource": "*"},
-            {"Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
-             "Resource": f"{group}:log-stream:{stream}"},
+            {
+                "Effect": "Allow",
+                "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+                "Resource": f"{group}:log-stream:{stream}",
+            },
         ],
     }
 
@@ -60,10 +74,21 @@ def ok(lab: FargateLab, service: str, operation: str, **payload: object) -> dict
 
 def trust_roles(lab: FargateLab) -> None:
     for suffix in ("exec", "task"):
-        ok(lab, "iam", "update-assume-role-policy", RoleName=f"{NAME}-{suffix}",
-           PolicyDocument=json.dumps(ECS_TRUST))
-    ok(lab, "iam", "put-role-policy", RoleName=f"{NAME}-exec", PolicyName="cap",
-       PolicyDocument=json.dumps(PULL))
+        ok(
+            lab,
+            "iam",
+            "update-assume-role-policy",
+            RoleName=f"{NAME}-{suffix}",
+            PolicyDocument=json.dumps(ECS_TRUST),
+        )
+    ok(
+        lab,
+        "iam",
+        "put-role-policy",
+        RoleName=f"{NAME}-exec",
+        PolicyName="cap",
+        PolicyDocument=json.dumps(PULL),
+    )
 
 
 def push(lab: FargateLab) -> str:
@@ -75,26 +100,53 @@ def push(lab: FargateLab) -> str:
 
 def definition(lab: FargateLab, image: str, entry: list[str] | None = None) -> str:
     container: dict = {
-        "name": "processor", "image": image,
-        "logConfiguration": {"logDriver": "awslogs", "options": {
-            "awslogs-group": NAME, "awslogs-region": "us-east-2",
-            "awslogs-stream-prefix": "recovery"}},
+        "name": "processor",
+        "image": image,
+        "logConfiguration": {
+            "logDriver": "awslogs",
+            "options": {
+                "awslogs-group": NAME,
+                "awslogs-region": "us-east-2",
+                "awslogs-stream-prefix": "recovery",
+            },
+        },
     }
     if entry:
         container["entryPoint"] = entry
-    reply = ok(lab, "ecs", "register-task-definition", family=f"{NAME}-recovery",
-               containerDefinitions=[container], cpu="256", memory="512",
-               networkMode="awsvpc", requiresCompatibilities=["FARGATE"],
-               executionRoleArn=f"arn:aws:iam::{ACCOUNT}:role/cnesdata-cap/{NAME}-exec",
-               taskRoleArn=f"arn:aws:iam::{ACCOUNT}:role/cnesdata-cap/{NAME}-task")
+    reply = ok(
+        lab,
+        "ecs",
+        "register-task-definition",
+        family=f"{NAME}-recovery",
+        containerDefinitions=[container],
+        cpu="256",
+        memory="512",
+        networkMode="awsvpc",
+        requiresCompatibilities=["FARGATE"],
+        executionRoleArn=f"arn:aws:iam::{ACCOUNT}:role/cnesdata-cap/{NAME}-exec",
+        taskRoleArn=f"arn:aws:iam::{ACCOUNT}:role/cnesdata-cap/{NAME}-task",
+    )
     return str(reply["taskDefinition"]["taskDefinitionArn"])
 
 
 def run(lab: FargateLab, arn: str, public: str = "ENABLED") -> str:
-    network = {"awsvpcConfiguration": {
-        "subnets": list(SUBNETS), "securityGroups": [SG_ID], "assignPublicIp": public}}
-    reply = ok(lab, "ecs", "run-task", cluster=NAME, launchType="FARGATE", taskDefinition=arn,
-               count=1, networkConfiguration=network)
+    network = {
+        "awsvpcConfiguration": {
+            "subnets": list(SUBNETS),
+            "securityGroups": [SG_ID],
+            "assignPublicIp": public,
+        }
+    }
+    reply = ok(
+        lab,
+        "ecs",
+        "run-task",
+        cluster=NAME,
+        launchType="FARGATE",
+        taskDefinition=arn,
+        count=1,
+        networkConfiguration=network,
+    )
     return str(reply["tasks"][0]["taskArn"])
 
 
@@ -110,8 +162,9 @@ def wait_stopped(lab: FargateLab, task: str) -> dict:
 def events(lab: FargateLab, task: str, prefix: str = "recovery") -> list[str]:
     stream = f"{prefix}/processor/{task.rsplit('/', 1)[1]}"
     lab.clock[0] += 60
-    data = ok(lab, "logs", "get-log-events", logGroupName=NAME, logStreamName=stream,
-              startFromHead=True)
+    data = ok(
+        lab, "logs", "get-log-events", logGroupName=NAME, logStreamName=stream, startFromHead=True
+    )
     return [str(event["message"]) for event in data["events"]]
 
 
@@ -147,10 +200,17 @@ def test_logs_so_aparecem_depois_do_atraso_e_o_token_de_paginacao_se_repete_no_f
     early = call(lab, "logs", "get-log-events", logGroupName=NAME, logStreamName=stream)
     assert getattr(early.error, "code", None) == "ResourceNotFoundException"
     lab.clock[0] += 60
-    first = ok(lab, "logs", "get-log-events", logGroupName=NAME, logStreamName=stream,
-               startFromHead=True)
-    again = ok(lab, "logs", "get-log-events", logGroupName=NAME, logStreamName=stream,
-               nextToken=first["nextForwardToken"])
+    first = ok(
+        lab, "logs", "get-log-events", logGroupName=NAME, logStreamName=stream, startFromHead=True
+    )
+    again = ok(
+        lab,
+        "logs",
+        "get-log-events",
+        logGroupName=NAME,
+        logStreamName=stream,
+        nextToken=first["nextForwardToken"],
+    )
     assert again["events"] == []
     assert again["nextForwardToken"] == first["nextForwardToken"]
 
@@ -158,8 +218,14 @@ def test_logs_so_aparecem_depois_do_atraso_e_o_token_de_paginacao_se_repete_no_f
 def test_security_group_nasce_com_egress_total_e_so_sai_depois_da_task_e_da_eni(
     lab: FargateLab,
 ) -> None:
-    created = ok(lab, "ec2", "create-security-group", GroupName="cnesdata-cap-x",
-                 Description="d", VpcId=DEFAULT_VPC)
+    created = ok(
+        lab,
+        "ec2",
+        "create-security-group",
+        GroupName="cnesdata-cap-x",
+        Description="d",
+        VpcId=DEFAULT_VPC,
+    )
     row = ok(lab, "ec2", "describe-security-groups", GroupIds=[created["GroupId"]])
     group = row["SecurityGroups"][0]
     assert group["IpPermissions"] == []
@@ -205,8 +271,7 @@ def test_apos_delete_task_definitions_familia_inativa_persiste_mas_nao_ha_revisa
     for status in ("ACTIVE", "INACTIVE"):
         listed = ok(lab, "ecs", "list-task-definitions", familyPrefix=NAME, status=status)
         assert listed["taskDefinitionArns"] == []
-    families = ok(lab, "ecs", "list-task-definition-families", familyPrefix=NAME,
-                  status="INACTIVE")
+    families = ok(lab, "ecs", "list-task-definition-families", familyPrefix=NAME, status="INACTIVE")
     assert families["families"] == [f"{NAME}-recovery"]
     active = ok(lab, "ecs", "list-task-definition-families", familyPrefix=NAME, status="ACTIVE")
     assert active["families"] == []
@@ -233,16 +298,26 @@ def _without(action: str) -> dict:
 @pytest.mark.parametrize(
     "action",
     [
-        "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability",
-        "ecr:GetAuthorizationToken", "logs:CreateLogStream", "logs:PutLogEvents",
+        "ecr:BatchGetImage",
+        "ecr:GetDownloadUrlForLayer",
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:GetAuthorizationToken",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents",
     ],
 )
 def test_politica_de_execucao_sem_qualquer_acao_obrigatoria_impede_o_container(
     lab: FargateLab, action: str
 ) -> None:
     trust_roles(lab)
-    ok(lab, "iam", "put-role-policy", RoleName=f"{NAME}-exec", PolicyName="cap",
-       PolicyDocument=json.dumps(_without(action)))
+    ok(
+        lab,
+        "iam",
+        "put-role-policy",
+        RoleName=f"{NAME}-exec",
+        PolicyName="cap",
+        PolicyDocument=json.dumps(_without(action)),
+    )
     row = wait_stopped(lab, run(lab, definition(lab, push(lab))))
     assert "exitCode" not in row["containers"][0]
     assert "ResourceInitializationError" in row["stoppedReason"]
@@ -253,8 +328,14 @@ def test_politica_com_recurso_de_log_errado_so_vale_quando_cobre_o_stream(
     lab: FargateLab, stream: str
 ) -> None:
     trust_roles(lab)
-    ok(lab, "iam", "put-role-policy", RoleName=f"{NAME}-exec", PolicyName="cap",
-       PolicyDocument=json.dumps(pull_policy(stream)))
+    ok(
+        lab,
+        "iam",
+        "put-role-policy",
+        RoleName=f"{NAME}-exec",
+        PolicyName="cap",
+        PolicyDocument=json.dumps(pull_policy(stream)),
+    )
     row = wait_stopped(lab, run(lab, definition(lab, push(lab))))
     assert ("exitCode" in row["containers"][0]) == (stream == "recovery/*")
 
@@ -284,12 +365,17 @@ def test_register_task_definition_recusa_definicao_que_o_fargate_recusaria(
 ) -> None:
     options = {"awslogs-group": NAME, "awslogs-stream-prefix": "recovery"}
     container = {
-        "name": "processor", "image": "x",
+        "name": "processor",
+        "image": "x",
         "logConfiguration": {"logDriver": "awslogs", "options": options},
     }
     payload: dict = {
-        "family": f"{NAME}-recovery", "containerDefinitions": [container], "cpu": "256",
-        "memory": "512", "networkMode": "awsvpc", "requiresCompatibilities": ["FARGATE"],
+        "family": f"{NAME}-recovery",
+        "containerDefinitions": [container],
+        "cpu": "256",
+        "memory": "512",
+        "networkMode": "awsvpc",
+        "requiresCompatibilities": ["FARGATE"],
         "executionRoleArn": f"arn:aws:iam::{ACCOUNT}:role/cnesdata-cap/{NAME}-exec",
         "taskRoleArn": f"arn:aws:iam::{ACCOUNT}:role/cnesdata-cap/{NAME}-task",
     }
@@ -312,8 +398,9 @@ def test_get_log_events_sem_start_from_head_devolve_a_cauda(lab: FargateLab) -> 
     stream = _stopped_with_lines(lab, lines, 3)
     tail = ok(lab, "logs", "get-log-events", logGroupName=NAME, logStreamName=stream)
     assert [e["message"] for e in tail["events"]] == lines[-3:]
-    head = ok(lab, "logs", "get-log-events", logGroupName=NAME, logStreamName=stream,
-              startFromHead=True)
+    head = ok(
+        lab, "logs", "get-log-events", logGroupName=NAME, logStreamName=stream, startFromHead=True
+    )
     assert [e["message"] for e in head["events"]] == lines[:3]
 
 
@@ -324,8 +411,15 @@ def test_get_log_events_entrega_paginas_parciais_ate_o_token_se_repetir(lab: Far
     token = None
     for _ in range(10):
         extra = {} if token is None else {"nextToken": token}
-        page = ok(lab, "logs", "get-log-events", logGroupName=NAME, logStreamName=stream,
-                  startFromHead=True, **extra)
+        page = ok(
+            lab,
+            "logs",
+            "get-log-events",
+            logGroupName=NAME,
+            logStreamName=stream,
+            startFromHead=True,
+            **extra,
+        )
         seen += [e["message"] for e in page["events"]]
         if page["nextForwardToken"] == token:
             break
@@ -336,11 +430,19 @@ def test_get_log_events_entrega_paginas_parciais_ate_o_token_se_repetir(lab: Far
 def test_primeira_pagina_pode_vir_vazia_mesmo_com_eventos_adiante(lab: FargateLab) -> None:
     stream = _stopped_with_lines(lab, ["a", "b"], 5)
     lab.state.empty_first_log_page = True
-    first = ok(lab, "logs", "get-log-events", logGroupName=NAME, logStreamName=stream,
-               startFromHead=True)
+    first = ok(
+        lab, "logs", "get-log-events", logGroupName=NAME, logStreamName=stream, startFromHead=True
+    )
     assert first["events"] == []
-    later = ok(lab, "logs", "get-log-events", logGroupName=NAME, logStreamName=stream,
-               startFromHead=True, nextToken=first["nextForwardToken"])
+    later = ok(
+        lab,
+        "logs",
+        "get-log-events",
+        logGroupName=NAME,
+        logStreamName=stream,
+        startFromHead=True,
+        nextToken=first["nextForwardToken"],
+    )
     assert [e["message"] for e in later["events"]] == ["a", "b"]
 
 
@@ -350,17 +452,30 @@ def test_describe_tasks_responde_missing_nas_primeiras_chamadas(lab: FargateLab)
     lab.state.describe_missing = 2
     replies = [ok(lab, "ecs", "describe-tasks", cluster=NAME, tasks=[task]) for _ in range(3)]
     assert [(r["tasks"] == [], [f["reason"] for f in r["failures"]]) for r in replies] == [
-        (True, ["MISSING"]), (True, ["MISSING"]), (False, [])]
+        (True, ["MISSING"]),
+        (True, ["MISSING"]),
+        (False, []),
+    ]
 
 
 def test_run_task_pode_voltar_ok_com_failures_e_sem_tasks(lab: FargateLab) -> None:
     trust_roles(lab)
     arn = definition(lab, push(lab))
     lab.state.run_failures = 1
-    network = {"awsvpcConfiguration": {
-        "subnets": list(SUBNETS), "securityGroups": [SG_ID], "assignPublicIp": "ENABLED"}}
-    payload = {"cluster": NAME, "launchType": "FARGATE", "taskDefinition": arn, "count": 1,
-               "networkConfiguration": network}
+    network = {
+        "awsvpcConfiguration": {
+            "subnets": list(SUBNETS),
+            "securityGroups": [SG_ID],
+            "assignPublicIp": "ENABLED",
+        }
+    }
+    payload = {
+        "cluster": NAME,
+        "launchType": "FARGATE",
+        "taskDefinition": arn,
+        "count": 1,
+        "networkConfiguration": network,
+    }
     refused = ok(lab, "ecs", "run-task", **payload)
     assert refused["tasks"] == []
     assert refused["failures"]

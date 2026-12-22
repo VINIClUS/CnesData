@@ -40,21 +40,26 @@ def crashed_lab(tmp_path: Path) -> FargateLab:
     seed_foreign(lab.aws, lab.spec)
     state = lab.state
     state.revisions += [
-        FakeRevision(f"{NAME}-probe", 1, {}), FakeRevision(f"{NAME}-recovery", 1, {}),
+        FakeRevision(f"{NAME}-probe", 1, {}),
+        FakeRevision(f"{NAME}-recovery", 1, {}),
         FakeRevision(f"{OTHER_RUN}-probe", 1, {}),
         FakeRevision("cnesdata-prod-processor-recovery", 1, {}),
     ]
     task = FakeTask(
-        f"arn:aws:ecs:us-east-2:{ACCOUNT}:task/{NAME}/t1", NAME, SG_ID, 0.0, FAR_FUTURE,
-        True, 0, None,
+        f"arn:aws:ecs:us-east-2:{ACCOUNT}:task/{NAME}/t1",
+        NAME,
+        SG_ID,
+        0.0,
+        FAR_FUTURE,
+        True,
+        0,
+        None,
     )
     state.tasks[task.arn] = task
     return lab
 
 
-def write_journal(
-    lab: FargateLab, created: list, pending: tuple[str, str] | None = None
-) -> None:
+def write_journal(lab: FargateLab, created: list, pending: tuple[str, str] | None = None) -> None:
     prepare_directory(lab.spec.journal_dir)
     journal = Journal(lab.spec)
     journal.created = created
@@ -87,8 +92,9 @@ def own_gone(lab: FargateLab) -> bool:
         and state.clusters[NAME].status == "INACTIVE"
         and SG_ID not in state.groups
         and not any(name.startswith(NAME) for name in lab.aws.roles)
-        and all(r.status == "DELETE_IN_PROGRESS" for r in state.revisions
-                if r.family.startswith(NAME))
+        and all(
+            r.status == "DELETE_IN_PROGRESS" for r in state.revisions if r.family.startswith(NAME)
+        )
     )
 
 
@@ -104,7 +110,8 @@ def test_janitor_apos_queda_com_task_rodando_remove_so_o_que_e_do_run_sem_a_imag
     assert foreign_intact(lab)
     assert lab.state.tasks[f"arn:aws:ecs:us-east-2:{ACCOUNT}:task/{NAME}/t1"].stopped_by_request
     text = " ".join(
-        str(r.payload) for r in lab.aws.requests
+        str(r.payload)
+        for r in lab.aws.requests
         if r.operation.startswith(("delete", "deregister", "stop"))
     )
     assert OTHER_RUN not in text
@@ -125,7 +132,11 @@ def test_janitor_com_journal_minimo_remove_recursos_achados_so_pelo_nome_do_run(
     assert outcome.evidence["counts"] == dict.fromkeys(FARGATE_SERVICES, 0)
     assert outcome.evidence["final_counts_all_cap"] == {
         **dict.fromkeys(FARGATE_SERVICES, 0),
-        "ecr": 1, "ecs": 1, "logs": 1, "ec2": 1, "iam": 1,
+        "ecr": 1,
+        "ecs": 1,
+        "logs": 1,
+        "ec2": 1,
+        "iam": 1,
     }
 
 

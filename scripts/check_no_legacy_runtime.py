@@ -1,4 +1,5 @@
 """Scanner de ausência do runtime legado (MIG-014, #280): Postgres, MinIO, BigQuery, Keycloak."""
+
 from __future__ import annotations
 
 import argparse
@@ -15,35 +16,78 @@ _LEFT = r"(?<![A-Za-z0-9])"
 _SEP = r"[-_.]"
 
 DENY_PACKAGES: tuple[str, ...] = (
-    "sqlalchemy", "psycopg", "asyncpg", "alembic", "minio", "basedosdados",
-    "google-cloud-bigquery", "pandas-gbq",
+    "sqlalchemy",
+    "psycopg",
+    "asyncpg",
+    "alembic",
+    "minio",
+    "basedosdados",
+    "google-cloud-bigquery",
+    "pandas-gbq",
 )
 DENY_TOKENS: tuple[str, ...] = (
-    "DB_URL", "MINIO_", "GCP_PROJECT_ID", "KEYCLOAK_", "S3PresignedStorage", "s3_presigned",
-    "cnesdata-landing", "RAW_AWS_",
+    "DB_URL",
+    "MINIO_",
+    "GCP_PROJECT_ID",
+    "KEYCLOAK_",
+    "S3PresignedStorage",
+    "s3_presigned",
+    "cnesdata-landing",
+    "RAW_AWS_",
 )
 
 RUNTIME_GLOBS: tuple[str, ...] = (
-    "apps/*/src/**/*.py", "packages/*/src/**/*.py", "apps/*/docker/**", "apps/*/scripts/**",
-    "scripts/**/*.py", "scripts/**/*.sh", "scripts/**/*.ps1", "deploy/**/*.py",
-    "deploy/**/*.sh", "apps/dump_agent_go/**/*.go", "apps/web_dashboard/src/**/*.ts",
+    "apps/*/src/**/*.py",
+    "packages/*/src/**/*.py",
+    "apps/*/docker/**",
+    "apps/*/scripts/**",
+    "scripts/**/*.py",
+    "scripts/**/*.sh",
+    "scripts/**/*.ps1",
+    "deploy/**/*.py",
+    "deploy/**/*.sh",
+    "apps/dump_agent_go/**/*.go",
+    "apps/web_dashboard/src/**/*.ts",
     "apps/web_dashboard/src/**/*.tsx",
 )
 MANIFEST_GLOBS: tuple[str, ...] = (
-    "**/pyproject.toml", "**/package.json", "**/go.mod", "**/requirements*.txt",
-    "**/Dockerfile*", "**/Makefile", "pytest.ini", ".coveragerc", "sonar-project.properties",
+    "**/pyproject.toml",
+    "**/package.json",
+    "**/go.mod",
+    "**/requirements*.txt",
+    "**/Dockerfile*",
+    "**/Makefile",
+    "pytest.ini",
+    ".coveragerc",
+    "sonar-project.properties",
 )
 CONFIG_GLOBS: tuple[str, ...] = (
-    "**/.env.example", "**/*.env.example", "**/.env.*.example", "**/docker-compose*.yml",
-    "**/docker-compose*.yaml", "**/compose*.yml", "**/compose*.yaml",
-    "docker-compose.keycloak/**", ".github/workflows/*.yml", ".github/actions/**",
+    "**/.env.example",
+    "**/*.env.example",
+    "**/.env.*.example",
+    "**/docker-compose*.yml",
+    "**/docker-compose*.yaml",
+    "**/compose*.yml",
+    "**/compose*.yaml",
+    "docker-compose.keycloak/**",
+    ".github/workflows/*.yml",
+    ".github/actions/**",
     ".pre-commit-config.yaml",
 )
 DOC_GLOBS: tuple[str, ...] = (
-    "README.md", "CLAUDE.md", "AGENTS.md", "apps/*/CLAUDE.md", "apps/*/README.md",
-    "packages/*/CLAUDE.md", "packages/*/README.md", "docs/architecture.md",
-    "docs/development.md", "docs/roadmap.md", "docs/production-readiness.md",
-    "docs/perf-testing.md", "docs/runbooks/**/*.md",
+    "README.md",
+    "CLAUDE.md",
+    "AGENTS.md",
+    "apps/*/CLAUDE.md",
+    "apps/*/README.md",
+    "packages/*/CLAUDE.md",
+    "packages/*/README.md",
+    "docs/architecture.md",
+    "docs/development.md",
+    "docs/roadmap.md",
+    "docs/production-readiness.md",
+    "docs/perf-testing.md",
+    "docs/runbooks/**/*.md",
 )
 CODE_GLOBS = RUNTIME_GLOBS + MANIFEST_GLOBS + CONFIG_GLOBS
 SCOPES: dict[str, tuple[str, ...]] = {
@@ -52,8 +96,15 @@ SCOPES: dict[str, tuple[str, ...]] = {
 }
 
 TEST_GLOBS: tuple[str, ...] = (
-    "**/tests/**", "**/__tests__/**", "**/test_*.py", "**/*_test.py", "**/*_test.go",
-    "**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "**/*.spec.tsx",
+    "**/tests/**",
+    "**/__tests__/**",
+    "**/test_*.py",
+    "**/*_test.py",
+    "**/*_test.go",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.spec.tsx",
 )
 LOCKFILE_REASON = "transitive pins; manifests plus a single `uv lock` are the requirement"
 LOCKFILES: tuple[str, ...] = ("uv.lock", "bun.lock", "bun.lockb", "go.sum", "package-lock.json")
@@ -71,19 +122,27 @@ _PLACEHOLDER = ("DB_URL", "psycopg", "postgresql-url")
 EXCEPTIONS: tuple[PathException, ...] = (
     PathException("docs/superpowers/**", None, "approved specs and plans"),
     PathException(
-        "docs/runbooks/legacy-retirement-attestation.md", None, "MIG-013 attestation evidence",
+        "docs/runbooks/legacy-retirement-attestation.md",
+        None,
+        "MIG-013 attestation evidence",
     ),
     PathException("tests/production/**", None, "delivery production gate, frozen"),
     PathException(
-        ".github/workflows/production-runtime.yml", _PLACEHOLDER, "frozen DB_URL placeholder",
+        ".github/workflows/production-runtime.yml",
+        _PLACEHOLDER,
+        "frozen DB_URL placeholder",
     ),
     PathException("scripts/check_no_legacy_runtime.py", None, "the deny list itself"),
     PathException(
-        "scripts/tests/test_check_no_legacy_runtime.py", None, "deny list fixtures",
+        "scripts/tests/test_check_no_legacy_runtime.py",
+        None,
+        "deny list fixtures",
     ),
     PathException("tests/acceptance/test_no_legacy_runtime.py", None, "deny list fixtures"),
     PathException(
-        "apps/central_api/src/central_api/raw_aws_runtime.py", ("RAW_AWS_",), _RAW_RUNTIME,
+        "apps/central_api/src/central_api/raw_aws_runtime.py",
+        ("RAW_AWS_",),
+        _RAW_RUNTIME,
     ),
     PathException("apps/central_api/src/central_api/deps.py", ("RAW_AWS_",), _RAW_RUNTIME),
     PathException("apps/central_api/CLAUDE.md", ("RAW_AWS_",), _RAW_RUNTIME),
@@ -123,7 +182,8 @@ DENY_MODULES: dict[str, tuple[str, ...]] = {
     "minio": ("minio",),
     "basedosdados": ("basedosdados",),
     "google-cloud-bigquery": (
-        "google.cloud.bigquery", "google.cloud.bigquery_storage",
+        "google.cloud.bigquery",
+        "google.cloud.bigquery_storage",
         "google.cloud.bigquery_connection",
     ),
     "pandas-gbq": ("pandas_gbq",),
@@ -156,10 +216,11 @@ def is_excepted(path: str, token: str) -> bool:
 
 
 def _text_hits(
-    text: str, rules: tuple[tuple[str, re.Pattern[str]], ...] = _RULES,
+    text: str,
+    rules: tuple[tuple[str, re.Pattern[str]], ...] = _RULES,
 ) -> list[tuple[int, int, str]]:
     hits: list[tuple[int, int, str]] = []
-    for number, line in enumerate(text.splitlines(), start=1):
+    for number, line in enumerate(text.splitlines(), start=1):  # noqa: PLR1702
         taken: set[int] = set()
         for token, pattern in rules:
             for match in pattern.finditer(line):
@@ -190,7 +251,8 @@ def _python_hits(text: str) -> list[tuple[int, int, str]]:
     for line, col, module in _imported_modules(tree):
         lowered = module.lower()
         hits += [
-            (line, col, token) for token, modules in DENY_MODULES.items()
+            (line, col, token)
+            for token, modules in DENY_MODULES.items()
             if any(lowered == m or lowered.startswith(f"{m}.") for m in modules)
         ]
     return hits
@@ -224,9 +286,7 @@ def scan(root: Path, paths: list[str], scope: str = "full") -> list[Finding]:
     """Args: root: raiz do repositório; paths: caminhos relativos POSIX; scope: chave de SCOPES.
     Returns: Achados de todos os paths, ordenados por path e linha.
     """
-    return [
-        finding for path in sorted(set(paths)) for finding in scan_file(root, path, scope)
-    ]
+    return [finding for path in sorted(set(paths)) for finding in scan_file(root, path, scope)]
 
 
 def discover(root: Path) -> list[str]:
@@ -239,7 +299,10 @@ def discover(root: Path) -> list[str]:
         raise FileNotFoundError("executable=git")
     result = subprocess.run(
         [git, "ls-files", "--cached", "--others", "--exclude-standard"],
-        cwd=root.resolve(strict=True), check=True, capture_output=True, text=True,
+        cwd=root.resolve(strict=True),
+        check=True,
+        capture_output=True,
+        text=True,
     )
     return [line for line in result.stdout.splitlines() if line]
 

@@ -53,8 +53,15 @@ def _ignore_lines(root: Path = OPENTOFU_ROOT) -> Iterator[tuple[str, str]]:
         ("#trivy:ignore:AVD-AWS-0132:exp:2027-02-30", "expiracao_invalida"),
     ],
     ids=[
-        "amanha", "indentado", "colchetes_futuro", "colchetes_vencido", "sem_exp", "tfsec",
-        "vence_hoje", "vencido", "data_inexistente",
+        "amanha",
+        "indentado",
+        "colchetes_futuro",
+        "colchetes_vencido",
+        "sem_exp",
+        "tfsec",
+        "vence_hoje",
+        "vencido",
+        "data_inexistente",
     ],
 )
 def test_gate_rejeita_ignore_com_colchetes_sem_exp_ou_vencido(
@@ -69,7 +76,7 @@ def test_descoberta_de_ignores_percorre_subdiretorios_e_pula_ocultos(tmp_path: P
     hidden = root / "env" / ".terraform" / "modules" / "y" / "main.tf"
     for path in (nested, hidden):
         path.parent.mkdir(parents=True)
-        path.write_text('#trivy:ignore:AVD-AWS-0132[exp:2027-04-11]\n', encoding="utf-8")
+        path.write_text("#trivy:ignore:AVD-AWS-0132[exp:2027-04-11]\n", encoding="utf-8")
 
     assert [where for where, _ in _ignore_lines(root)] == ["modules/x/main.tf:1"]
 
@@ -90,11 +97,26 @@ def test_modulo_data_buckets_dispensa_ignore_global_do_trivy(
     ignorefile.write_text("", encoding="utf-8")
     result = subprocess.run(  # noqa: S603
         [
-            trivy, "config", "--quiet", "--skip-check-update", "--format", "json",
-            "--cache-dir", str(tmp_path / "cache"), "--ignorefile", str(ignorefile),
-            "--severity", "HIGH,CRITICAL", "--exit-code", "1", str(DATA_BUCKETS),
+            trivy,
+            "config",
+            "--quiet",
+            "--skip-check-update",
+            "--format",
+            "json",
+            "--cache-dir",
+            str(tmp_path / "cache"),
+            "--ignorefile",
+            str(ignorefile),
+            "--severity",
+            "HIGH,CRITICAL",
+            "--exit-code",
+            "1",
+            str(DATA_BUCKETS),
         ],
-        check=False, capture_output=True, cwd=tmp_path, text=True,
+        check=False,
+        capture_output=True,
+        cwd=tmp_path,
+        text=True,
     )
     results = json.loads(result.stdout or "{}").get("Results") or []
     failures = [found["ID"] for item in results for found in item.get("Misconfigurations") or []]

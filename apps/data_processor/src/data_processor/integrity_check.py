@@ -1,4 +1,5 @@
 """Recompute SHA-256 over downloaded Parquet bytes; reject mismatch."""
+
 from __future__ import annotations
 
 import hashlib
@@ -26,7 +27,5 @@ def verify_parquet(path: str, expected_sha256: str | None) -> bool:
             h.update(chunk)
     computed = h.hexdigest()
     if computed != expected_sha256:
-        raise IntegrityError(
-            f"sha256_mismatch expected={expected_sha256} got={computed}"
-        )
+        raise IntegrityError(f"sha256_mismatch expected={expected_sha256} got={computed}")
     return True

@@ -142,26 +142,40 @@ def companion(env: RevEnv, run_id: str) -> Any:
 def start_run_wave(env: RevEnv, run_id: str, unit_ids: tuple[str, ...]) -> RunDispatch:
     dispatch = env.plane.reserve_run_dispatch(
         ReserveRunDispatch(
-            tenant_id=TENANT, run_id=run_id, wave_id="9" * 16, unit_ids=unit_ids,
-            now=env.clock.now(), lease_seconds=LEASE_SECONDS,
+            tenant_id=TENANT,
+            run_id=run_id,
+            wave_id="9" * 16,
+            unit_ids=unit_ids,
+            now=env.clock.now(),
+            lease_seconds=LEASE_SECONDS,
         )
     )
     reference = f"exec-{run_id}"
     env.plane.bind_run_dispatch(
         BindRunDispatch(
-            tenant_id=TENANT, run_id=run_id, dispatch_id=dispatch.dispatch_id,
-            execution_ref=reference, now=env.clock.now(), lease_seconds=LEASE_SECONDS,
+            tenant_id=TENANT,
+            run_id=run_id,
+            dispatch_id=dispatch.dispatch_id,
+            execution_ref=reference,
+            now=env.clock.now(),
+            lease_seconds=LEASE_SECONDS,
         )
     )
     state = companion(env, run_id)
     env.plane.bind_run_execution(
         RunExecutionBindingCommand(
-            tenant_id=TENANT, run_id=run_id, wave_id=dispatch.wave_id,
-            dispatch_id=dispatch.dispatch_id, generation=dispatch.generation,
-            execution_ref=reference, unit_ids=dispatch.unit_ids,
-            expected_previous_dispatch_id=None, expected_previous_execution_ref=None,
+            tenant_id=TENANT,
+            run_id=run_id,
+            wave_id=dispatch.wave_id,
+            dispatch_id=dispatch.dispatch_id,
+            generation=dispatch.generation,
+            execution_ref=reference,
+            unit_ids=dispatch.unit_ids,
+            expected_previous_dispatch_id=None,
+            expected_previous_execution_ref=None,
             expected_entitlement_version=state.authorization.entitlement_version,
-            expected_fencing_token=state.fencing_token, bound_at=env.clock.now(),
+            expected_fencing_token=state.fencing_token,
+            bound_at=env.clock.now(),
         )
     )
     return dispatch.model_copy(update={"execution_ref": reference})
@@ -176,12 +190,15 @@ def seed_simple_run(env: RevEnv, run_id: str) -> RunDispatch:
 
 def seed_three_wave_run(env: RevEnv) -> tuple[RunDispatch, dict[str, Any]]:
     create_run(env)
-    put_units(env, (
-        make_unit("unit-norm", RunStage.NORMALIZE),
-        make_unit("unit-recon", RunStage.RECONCILE, depends_on_unit_ids=("unit-norm",)),
-        make_unit("unit-mat1", RunStage.MATERIALIZE, depends_on_unit_ids=("unit-recon",)),
-        make_unit("unit-mat2", RunStage.MATERIALIZE, depends_on_unit_ids=("unit-recon",)),
-    ))
+    put_units(
+        env,
+        (
+            make_unit("unit-norm", RunStage.NORMALIZE),
+            make_unit("unit-recon", RunStage.RECONCILE, depends_on_unit_ids=("unit-norm",)),
+            make_unit("unit-mat1", RunStage.MATERIALIZE, depends_on_unit_ids=("unit-recon",)),
+            make_unit("unit-mat2", RunStage.MATERIALIZE, depends_on_unit_ids=("unit-recon",)),
+        ),
+    )
     first = start_wave(env, ("unit-norm",), None)
     finish_wave(env, first)
     second = start_wave(env, ("unit-recon",), first)
@@ -212,12 +229,14 @@ def assert_run_canceled(env: RevEnv, run_id: str, dispatch: RunDispatch) -> None
     stored = dispatch_of(env, run_id)
     assert stored.dispatch_id == dispatch.dispatch_id
     assert (stored.state, stored.terminal_outcome) == (
-        DispatchState.TERMINAL, DispatchOutcome.CANCELED
+        DispatchState.TERMINAL,
+        DispatchOutcome.CANCELED,
     )
     state = companion(env, run_id)
     assert (state.cancel_requested, state.fencing_token) == (True, 1)
     assert (state.execution_status, state.execution_terminal_outcome) == (
-        DispatchState.TERMINAL, DispatchOutcome.CANCELED
+        DispatchState.TERMINAL,
+        DispatchOutcome.CANCELED,
     )
     assert stored_reservation(env, run_id).status is ReservationStatus.RELEASED
 
@@ -269,7 +288,8 @@ def revoke_two_runs_scenario(env: RevEnv) -> None:
     progress = env.store.get_revocation_progress(ACCOUNT)
     assert progress is not None
     assert (progress.entitlement_version, progress.phase) == (
-        after.entitlement_version, RevocationPhase.COMPLETE
+        after.entitlement_version,
+        RevocationPhase.COMPLETE,
     )
     assert_outbox(env, after.entitlement_version)
 

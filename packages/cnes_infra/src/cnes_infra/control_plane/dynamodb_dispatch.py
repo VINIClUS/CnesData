@@ -6,11 +6,18 @@ from datetime import timedelta
 from hashlib import sha256
 from typing import TYPE_CHECKING, Any
 
+from botocore.exceptions import ClientError
+
 from cnes_domain.control_plane.entities import Run, RunDispatch, RunUnit
 from cnes_domain.control_plane.enums import DispatchState, RunState, RunUnitState
-from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost, NotFound
+from cnes_domain.control_plane.errors import Conflict, NotFound
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_infra.control_plane._claim_actions import (
+    unit_is_claimable,
+    validate_dispatch_lease,
+)
 from cnes_infra.control_plane.dynamodb_codec import (
+    Action,
     Item,
     check_action,
     decode_model,
@@ -25,6 +32,7 @@ from cnes_infra.control_plane.dynamodb_keys import (
     run_entity_key,
     unit_key,
 )
+from cnes_infra.control_plane.dynamodb_transaction import transaction_conflict
 
 if TYPE_CHECKING:
     from cnes_domain.control_plane.commands import (
@@ -34,6 +42,17 @@ if TYPE_CHECKING:
         FinishRunDispatch,
         ReserveRunDispatch,
     )
+    from cnes_domain.types import TenantId
+
+_LATE_BIND_STATES = frozenset(
+    {
+        RunState.PUBLISHING,
+        RunState.PUBLISHED,
+        RunState.PUBLISHED_DEGRADED,
+        RunState.FAILED,
+        RunState.CANCELED,
+    }
+)
 
 
 class DynamoDBDispatch(DynamoDBHost):
@@ -49,34 +68,15 @@ class DynamoDBDispatch(DynamoDBHost):
         key = dispatch_key(dispatch.tenant_id, dispatch.run_id)
         return encode_model(dispatch, "RUNDISPATCH", key, attributes)
 
-    @staticmethod
-    def _validate_dispatch_lease(dispatch: RunDispatch, dispatch_id: str, now: Any) -> None:
-        if dispatch.dispatch_id != dispatch_id:
-            raise FenceRejected(ErrorCode.DISPATCH_FENCE_REJECTED)
-        if dispatch.state not in {
-            DispatchState.RESERVED,
-            DispatchState.STARTING,
-            DispatchState.STARTED,
-        }:
-            raise LeaseLost(ErrorCode.DISPATCH_TERMINAL)
-        if dispatch.lease_until <= now and dispatch.start_claim is None:
-            raise LeaseLost(ErrorCode.DISPATCH_EXPIRED)
-
     def _late_bind_units(
         self, run: Run, dispatch: RunDispatch, command: BindRunDispatch
     ) -> tuple[Item, ...] | None:
-        late_states = {
-            RunState.PUBLISHED,
-            RunState.PUBLISHED_DEGRADED,
-            RunState.FAILED,
-            RunState.CANCELED,
-        }
         completed_states = {
             RunUnitState.SUCCEEDED,
             RunUnitState.SUCCEEDED_DEGRADED,
             RunUnitState.FAILED_FINAL,
         }
-        if run.state not in late_states or dispatch.start_claim != command.claim:
+        if run.state not in _LATE_BIND_STATES or dispatch.start_claim != command.claim:
             return None
         items: list[Item] = []
         for unit_id in dispatch.unit_ids:
@@ -163,7 +163,7 @@ class DynamoDBDispatch(DynamoDBHost):
             if item is None:
                 raise Conflict(ErrorCode.DISPATCH_UNIT_MISSING)
             unit = decode_model(item, RunUnit)
-            if not self._unit_is_claimable(unit, command.now):
+            if not unit_is_claimable(unit, command.now):
                 raise Conflict(ErrorCode.DISPATCH_UNIT_UNAVAILABLE)
             items.append(item)
         return tuple(items)
@@ -174,15 +174,10 @@ class DynamoDBDispatch(DynamoDBHost):
         if run_item is None:
             raise Conflict(ErrorCode.RUN_NOT_PROCESSING)
         run = decode_model(run_item, Run)
-        if run.state is not RunState.PROCESSING and run.state not in {
-            RunState.PUBLISHED,
-            RunState.PUBLISHED_DEGRADED,
-            RunState.FAILED,
-            RunState.CANCELED,
-        }:
+        if run.state is not RunState.PROCESSING and run.state not in _LATE_BIND_STATES:
             raise Conflict(ErrorCode.RUN_NOT_PROCESSING)
         item, dispatch = self._required_dispatch(command.tenant_id, command.run_id)
-        self._validate_dispatch_lease(dispatch, command.dispatch_id, command.now)
+        validate_dispatch_lease(dispatch, command.dispatch_id, command.now)
         if dispatch.state in {DispatchState.STARTING, DispatchState.STARTED}:
             if (
                 dispatch.execution_ref == command.execution_ref
@@ -208,8 +203,16 @@ class DynamoDBDispatch(DynamoDBHost):
         checked = (run_item, *(() if late_units is None else late_units))
         actions = [check_action(self._table_name, checked_item) for checked_item in checked]
         actions.append(put_action(self._table_name, self._dispatch_item(updated), payload(item)))
-        self._transact(tuple(actions))
+        self._transact_bind(tuple(actions))
         return updated
+
+    def _transact_bind(self, actions: tuple[Action, ...]) -> None:
+        try:
+            self._transact(actions)
+        except ClientError as error:
+            if transaction_conflict(error):
+                raise Conflict(ErrorCode.TRANSACTION_CONFLICT) from error
+            raise
 
     def claim_run_dispatch_start(self, command: ClaimRunDispatchStart) -> RunDispatch | None:
         from cnes_infra.control_plane.dynamodb_dispatch_start import claim_start
@@ -247,18 +250,18 @@ class DynamoDBDispatch(DynamoDBHost):
         self._transact((put_action(self._table_name, self._dispatch_item(updated), payload(item)),))
         return updated
 
-    def _required_dispatch(self, tenant_id: str, run_id: str) -> tuple[Item, RunDispatch]:
+    def _required_dispatch(self, tenant_id: TenantId, run_id: str) -> tuple[Item, RunDispatch]:
         item = self._get_item(dispatch_key(tenant_id, run_id))
         if item is None:
             raise NotFound(ErrorCode.DISPATCH_MISSING)
         return item, decode_model(item, RunDispatch)
 
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         """Lê a geração persistida, inclusive depois da liquidação."""
         item = self._get_item(dispatch_key(tenant_id, run_id))
         return decode_model(item, RunDispatch) if item is not None else None
 
-    def get_active_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_active_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         """Retorna o dispatch ativo do run."""
         item = self._get_item(dispatch_key(tenant_id, run_id))
         if item is None:

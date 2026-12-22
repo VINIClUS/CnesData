@@ -31,7 +31,10 @@ from .conftest import FIXTURES_DIR, FakeObjectStore, SiaHarness
 
 _SUBTYPES = [item.file_subtype for item in SIA_LAYOUT.normalized]
 _FIXTURE_FILES = (
-    "raw_manifests.json", "raw_rows.json", "expected_normalized.json", "expected_serving.json",
+    "raw_manifests.json",
+    "raw_rows.json",
+    "expected_normalized.json",
+    "expected_serving.json",
 )
 
 
@@ -209,8 +212,9 @@ def test_rejeita_manifesto_de_competencia_cruzada(sia: SiaHarness) -> None:
     foreign = "normalized/354130/SIA_LOCAL/2025-12/run-sia-1"
 
     with pytest.raises(ValidationError):
-        sia.normalize_request(raw, target_keys=(f"{foreign}/apa.parquet",
-                                                f"{foreign}/quality_issues_sia_apa.parquet"))
+        sia.normalize_request(
+            raw, target_keys=(f"{foreign}/apa.parquet", f"{foreign}/quality_issues_sia_apa.parquet")
+        )
 
 
 def test_rejeita_unidade_com_subtipo_misto(sia: SiaHarness) -> None:
@@ -239,12 +243,19 @@ def test_rejeita_fonte_diferente_de_sia_local(sia: SiaHarness) -> None:
 
 def test_rejeita_cadeia_delta(sia: SiaHarness) -> None:
     full = sia.put_raw("SIA_APA", sia.raw_frame("SIA_APA", []))
-    delta = RawManifest.model_validate_json(json.dumps({
-        **json.loads(full.model_dump_json()),
-        "manifest_id": "raw-sia-apa-2", "snapshot_mode": SnapshotMode.DELTA.value,
-        "snapshot_id": "sia-apa-full-1", "base_snapshot_id": "sia-apa-full-1", "sequence": 2,
-        "previous_manifest_sha256": manifest_sha256(full),
-    }))
+    delta = RawManifest.model_validate_json(
+        json.dumps(
+            {
+                **json.loads(full.model_dump_json()),
+                "manifest_id": "raw-sia-apa-2",
+                "snapshot_mode": SnapshotMode.DELTA.value,
+                "snapshot_id": "sia-apa-full-1",
+                "base_snapshot_id": "sia-apa-full-1",
+                "sequence": 2,
+                "previous_manifest_sha256": manifest_sha256(full),
+            }
+        )
+    )
 
     with pytest.raises(SiaContractError, match="sia_delta_unsupported subtype=SIA_APA"):
         normalize_sia(sia.normalize_request(full, raw_manifests=(full, delta)), sia.store)

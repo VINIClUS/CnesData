@@ -1,4 +1,5 @@
 """Testes do CircuitBreaker com backoff exponencial e HALF-OPEN."""
+
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -45,7 +46,9 @@ class TestCircuitBreaker:
         mock_time.monotonic.return_value = 0.0
         mock_time.sleep = MagicMock()
         cb = CircuitBreaker(
-            failure_threshold=3, base_delay=1.0, max_delay=30.0,
+            failure_threshold=3,
+            base_delay=1.0,
+            max_delay=30.0,
         )
 
         with pytest.raises(ConnectionError):
@@ -65,12 +68,14 @@ class TestCircuitBreaker:
 
     @patch(MODULE)
     def test_half_open_permite_tentativa_apos_reset(
-        self, mock_time: MagicMock,
+        self,
+        mock_time: MagicMock,
     ) -> None:
         mock_time.sleep = MagicMock()
         mock_time.monotonic.return_value = 100.0
         cb = CircuitBreaker(
-            failure_threshold=2, reset_after=60.0,
+            failure_threshold=2,
+            reset_after=60.0,
         )
 
         for _ in range(2):
@@ -87,12 +92,14 @@ class TestCircuitBreaker:
 
     @patch(MODULE)
     def test_half_open_fecha_se_probe_falha(
-        self, mock_time: MagicMock,
+        self,
+        mock_time: MagicMock,
     ) -> None:
         mock_time.sleep = MagicMock()
         mock_time.monotonic.return_value = 100.0
         cb = CircuitBreaker(
-            failure_threshold=1, reset_after=60.0,
+            failure_threshold=1,
+            reset_after=60.0,
         )
 
         with pytest.raises(ConnectionError):

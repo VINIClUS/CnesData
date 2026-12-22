@@ -1,4 +1,5 @@
 """Composição dos gates de billing da API: aws e serving."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -19,20 +20,20 @@ from central_api.serving import S3SignedServingAccess
 from cnes_domain.billing.models import BillingEnforcementMode
 from cnes_domain.billing.shadow import NULL_SHADOW_OBSERVER, ShadowEntitlementObserver
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.aws import AwsRuntimeSettings
 from cnes_infra.aws.runtime import AwsProcessorCore
 from cnes_infra.billing import BillingGateResources, BillingSettings
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 
 if TYPE_CHECKING:
-
     from cnes_infra.aws.runtime import AwsClients
 
 if TYPE_CHECKING:
     from central_api.services.billing_gates import ApiBillingGates
 
-TENANT = "354130"
+TENANT = TenantId("354130")
 
 
 def _clock() -> datetime:
@@ -48,14 +49,21 @@ def _resources() -> BillingGateResources:
 
 
 def _aws_settings() -> AwsRuntimeSettings:
-    return AwsRuntimeSettings.from_mapping({
-        "PROFILE": "aws", "AUTH_MODE": "oidc", "AWS_REGION": "us-east-1",
-        "AWS_CONTROL_PLANE_TABLE": "tabela", "AWS_DATA_BUCKET": "dados",
-        "AWS_AUDIT_BUCKET": "auditoria",
-        "AWS_STATE_MACHINE_ARN": "arn:aws:states:us-east-1:000000000000:stateMachine:x",
-        "AWS_PROCESSOR_CONTAINER_NAME": "processor", "AWS_AUDIT_RETENTION_DAYS": "365",
-        "OIDC_ISSUER": "https://id.example.test", "OIDC_AUDIENCE": "cnesdata-dashboard",
-    })
+    return AwsRuntimeSettings.from_mapping(
+        {
+            "PROFILE": "aws",
+            "AUTH_MODE": "oidc",
+            "AWS_REGION": "us-east-1",
+            "AWS_CONTROL_PLANE_TABLE": "tabela",
+            "AWS_DATA_BUCKET": "dados",
+            "AWS_AUDIT_BUCKET": "auditoria",
+            "AWS_STATE_MACHINE_ARN": "arn:aws:states:us-east-1:000000000000:stateMachine:x",
+            "AWS_PROCESSOR_CONTAINER_NAME": "processor",
+            "AWS_AUDIT_RETENTION_DAYS": "365",
+            "OIDC_ISSUER": "https://id.example.test",
+            "OIDC_AUDIENCE": "cnesdata-dashboard",
+        }
+    )
 
 
 def test_api_billing_gates_enforce_usa_catalogo_e_capacidade_dynamodb() -> None:
@@ -65,7 +73,7 @@ def test_api_billing_gates_enforce_usa_catalogo_e_capacidade_dynamodb() -> None:
 
     assert gates.mode is BillingMode.STRIPE
     assert isinstance(gates.accounts.catalog, DynamoBillingCatalog)
-    assert isinstance(gates.capacity, DynamoQuotaReservations)
+    assert isinstance(gates.capacity, QuotaLedger)
     assert gates.capacity is gates.gate._quotas
 
 
@@ -135,9 +143,7 @@ def test_runtime_aws_envolve_serving_assinado_com_gate() -> None:
         BillingGateResources(_clock, 4),
     )
 
-    services = composition._aws_api_services(
-        settings, cast("AwsClients", clients), core, gates
-    )
+    services = composition._aws_api_services(settings, cast("AwsClients", clients), core, gates)
 
     assert isinstance(services.serving_access, S3SignedServingAccess)
     assert isinstance(services.serving_access._access_policy, EntitledServingAccess)
@@ -148,7 +154,9 @@ def test_runtime_aws_envolve_serving_assinado_com_gate() -> None:
 def test_runtime_aws_api_usa_o_mesmo_gate_em_runs_serving_e_runtime() -> None:
     settings = _aws_settings()
     clients = SimpleNamespace(
-        dynamodb=Mock(name="dynamodb"), s3=Mock(name="s3"), step_functions=Mock(),
+        dynamodb=Mock(name="dynamodb"),
+        s3=Mock(name="s3"),
+        step_functions=Mock(),
     )
     core = AwsProcessorCore(control_plane=Mock(), object_store=Mock())
     billing = composition._AwsBilling(

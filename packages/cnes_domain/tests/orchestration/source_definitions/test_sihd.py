@@ -31,11 +31,13 @@ def test_layout_sihd_e_exato() -> None:
     expected = PipelineLayout(
         normalized=(
             SubtypeLayout(
-                "SIHD", "SIHD_INTERNACAO",
+                "SIHD",
+                "SIHD_INTERNACAO",
                 ("internacoes.parquet", "quality_issues_internacao.parquet"),
             ),
             SubtypeLayout(
-                "SIHD", "SIHD_PROC_AIH",
+                "SIHD",
+                "SIHD_PROC_AIH",
                 ("procedimentos_aih.parquet", "quality_issues_proc_aih.parquet"),
             ),
         ),

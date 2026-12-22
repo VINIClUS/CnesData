@@ -23,8 +23,12 @@ SEED_ITEMS = [
     {"pk": "OTHER#1", "sk": "meta", "gsi1pk": "ADMIN#1", "gsi1sk": "admin"},
 ]
 SECONDS = {
-    "assume_audit_seconds", "audit_get_ready_seconds", "audit_update_ready_seconds",
-    "audit_query_ready_seconds", "assume_api_seconds", "api_get_ready_seconds",
+    "assume_audit_seconds",
+    "audit_get_ready_seconds",
+    "audit_update_ready_seconds",
+    "audit_query_ready_seconds",
+    "assume_api_seconds",
+    "api_get_ready_seconds",
     "api_query_ready_seconds",
 }
 EXPECTED = {
@@ -130,7 +134,8 @@ def test_cada_negacao_de_condicao_ou_recurso_tem_controle_anterior_com_uma_unica
     calls = record(lab)
     run(lab)
     denials = [
-        i for i, c in enumerate(calls)
+        i
+        for i, c in enumerate(calls)
         if not c.ok and c.who != "operator" and c.operation != "transact-write-items"
     ]
     ungranted = {"put-item", "delete-item", "scan"}
@@ -145,7 +150,9 @@ def test_acoes_nao_concedidas_vem_logo_depois_de_um_get_item_ok_da_mesma_sessao(
     calls = record(lab)
     observed = run(lab)
     assert {k for k in observed if k.endswith("_ungranted")} == {
-        "audit_put_item_ungranted", "audit_delete_item_ungranted", "audit_scan_ungranted",
+        "audit_put_item_ungranted",
+        "audit_delete_item_ungranted",
+        "audit_scan_ungranted",
     }
     first = next(
         i for i, c in enumerate(calls) if c.operation == "put-item" and c.who != "operator"
@@ -153,8 +160,8 @@ def test_acoes_nao_concedidas_vem_logo_depois_de_um_get_item_ok_da_mesma_sessao(
     control = calls[first - 1]
     assert (control.who, control.operation, control.ok) == ("role-audit", "get-item", True)
     assert dims(control) == {"key": "TENANT#_GLOBAL"}
-    assert [c.operation for c in calls[first:first + 3]] == ["put-item", "delete-item", "scan"]
-    assert [dims(c).get("key") for c in calls[first:first + 2]] == ["TENANT#_GLOBAL"] * 2
+    assert [c.operation for c in calls[first : first + 3]] == ["put-item", "delete-item", "scan"]
+    assert [dims(c).get("key") for c in calls[first : first + 2]] == ["TENANT#_GLOBAL"] * 2
 
 
 def test_formatos_exatos_de_cada_operacao(lab: ProbeLab) -> None:
@@ -169,12 +176,16 @@ def test_formatos_exatos_de_cada_operacao(lab: ProbeLab) -> None:
     assert update["UpdateExpression"] == "SET touched = :v"
     assert update["ExpressionAttributeValues"] == {":v": {"N": "2"}}
     assert dict(by[("role-audit", "query")].payload) == {
-        "TableName": NAME, "IndexName": "gsi6", "Select": "COUNT",
+        "TableName": NAME,
+        "IndexName": "gsi6",
+        "Select": "COUNT",
         "KeyConditionExpression": "gsi6pk = :pk",
         "ExpressionAttributeValues": {":pk": {"S": "OUTBOX#PENDING"}},
     }
     assert dict(by[("role-audit", "scan")].payload) == {
-        "TableName": NAME, "Select": "COUNT", "ConsistentRead": True,
+        "TableName": NAME,
+        "Select": "COUNT",
+        "ConsistentRead": True,
     }
     assert dict(by[("role-audit", "delete-item")].payload) == {"TableName": NAME, "Key": key}
 
@@ -182,11 +193,10 @@ def test_formatos_exatos_de_cada_operacao(lab: ProbeLab) -> None:
 def test_consulta_na_tabela_base_usa_pk_sem_indice(lab: ProbeLab) -> None:
     calls = record(lab)
     run(lab)
-    (base,) = [
-        c for c in calls if c.operation == "query" and "IndexName" not in c.payload
-    ]
+    (base,) = [c for c in calls if c.operation == "query" and "IndexName" not in c.payload]
     assert dict(base.payload) == {
-        "TableName": NAME, "Select": "COUNT",
+        "TableName": NAME,
+        "Select": "COUNT",
         "KeyConditionExpression": "pk = :pk",
         "ExpressionAttributeValues": {":pk": {"S": "OUTBOX#PENDING"}},
     }
@@ -214,10 +224,12 @@ def test_policies_inline_espelham_task_roles_com_os_arns_do_run(lab: ProbeLab) -
     run(lab)
     puts = {c.payload["RoleName"]: c.payload for c in calls if c.operation == "put-role-policy"}
     assert json.loads(puts[AUDIT]["PolicyDocument"]) == {  # type: ignore[arg-type]
-        "Version": "2012-10-17", "Statement": policies.audit_dynamodb(TABLE_ARN),
+        "Version": "2012-10-17",
+        "Statement": policies.audit_dynamodb(TABLE_ARN),
     }
     assert json.loads(puts[API]["PolicyDocument"]) == {  # type: ignore[arg-type]
-        "Version": "2012-10-17", "Statement": policies.api_dynamodb(TABLE_ARN),
+        "Version": "2012-10-17",
+        "Statement": policies.api_dynamodb(TABLE_ARN),
     }
 
 

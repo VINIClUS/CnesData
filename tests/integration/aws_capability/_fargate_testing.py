@@ -61,9 +61,7 @@ class FakeImages:
     pushes: list[tuple[str, str]] = field(default_factory=list)
     logins: list[RegistryLogin] = field(default_factory=list)
 
-    def push(
-        self, image: str, target: str, login: RegistryLogin, context: RequestContext
-    ) -> str:
+    def push(self, image: str, target: str, login: RegistryLogin, context: RequestContext) -> str:
         self.logins.append(login)
         self.pushes.append((image, target))
         if login.token != TOKEN_CANARY:
@@ -108,7 +106,12 @@ def make_fargate_lab(
     aws = FakeAws(lambda: clock[0], advance, **options)
     deadline = START + PROFILES[PROBE].window
     spec = RunSpec(
-        ACCOUNT, "us-east-2", "a1b2c3d4", deadline, tmp_path, allow_governance_bypass=True,
+        ACCOUNT,
+        "us-east-2",
+        "a1b2c3d4",
+        deadline,
+        tmp_path,
+        allow_governance_bypass=True,
         probe=PROBE,
     )
     if seeded:
@@ -164,8 +167,7 @@ def last(lab: FargateLab, operation: str, lane: str | None = None) -> int:
 def requests_of(lab: FargateLab, operation: str) -> list[dict]:
     service, _, name = operation.partition(".")
     return [
-        dict(r.payload) for r in lab.aws.requests
-        if (r.service, r.operation) == (service, name)
+        dict(r.payload) for r in lab.aws.requests if (r.service, r.operation) == (service, name)
     ]
 
 

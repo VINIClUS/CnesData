@@ -107,7 +107,7 @@ def _validate_layout_names(definition: PipelineDefinition) -> None:
 
 def _validate_global_normalized_filenames(definitions: tuple[PipelineDefinition, ...]) -> None:
     seen: set[str] = set()
-    for definition in definitions:
+    for definition in definitions:  # noqa: PLR1702
         for subtype_layout in definition.layout.normalized:
             for filename in subtype_layout.normalized_filenames:
                 if filename in seen:
@@ -156,9 +156,7 @@ def build_source_catalog() -> SourceCatalog:
         source_types=("CNES_LOCAL", "CNES_NACIONAL"),
         dependencies=(
             RunDependency(source_type="CNES_LOCAL", file_subtype="CNES_VINCULO", required=True),
-            RunDependency(
-                source_type="CNES_NACIONAL", file_subtype="CNES_VINCULO", required=False
-            ),
+            RunDependency(source_type="CNES_NACIONAL", file_subtype="CNES_VINCULO", required=False),
         ),
         layout=PipelineLayout(
             normalized=(

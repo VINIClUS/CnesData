@@ -39,13 +39,22 @@ _RECONCILIATION_SCHEMA_VERSION = "sia-reconciliation-v1"
 _DIVERGENCE_SCHEMA_VERSION = "sia-divergence-v1"
 _KEY = ("competencia", "cnes", "cod_procedimento", "fonte")
 _RECONCILIATION_COLUMNS = (
-    *_KEY, "descricao_procedimento", "linhas", "quantidade", "valor_aprovado_cents",
+    *_KEY,
+    "descricao_procedimento",
+    "linhas",
+    "quantidade",
+    "valor_aprovado_cents",
 )
 _DIVERGENCE_COLUMNS = (*_KEY, "tipo", "linhas", "referencias")
 _REFERENCES = pl.List(pl.String)
 _DIVERGENCE_SCHEMA = {
-    "competencia": pl.String, "cnes": pl.String, "cod_procedimento": pl.String,
-    "fonte": pl.String, "tipo": pl.String, "linhas": pl.Int64, "referencias": _REFERENCES,
+    "competencia": pl.String,
+    "cnes": pl.String,
+    "cod_procedimento": pl.String,
+    "fonte": pl.String,
+    "tipo": pl.String,
+    "linhas": pl.Int64,
+    "referencias": _REFERENCES,
 }
 
 
@@ -68,9 +77,9 @@ def reconcile_sia(request: ReconcileRequest, store: ObjectStorePort) -> Reconcil
     }
     procedures = _procedures(frames["reference_sigtap.parquet"][0])
     reconciled = _aggregate(_facts(frames), procedures)
-    divergences = pl.concat([
-        _unknown_procedures(reconciled, procedures.height), _history_duplicates(frames)
-    ])
+    divergences = pl.concat(
+        [_unknown_procedures(reconciled, procedures.height), _history_duplicates(frames)]
+    )
     divergences = divergences.sort(
         [*_KEY, "tipo", pl.col("referencias").list.join(",")], nulls_last=True
     ).select(_DIVERGENCE_COLUMNS)
@@ -84,12 +93,12 @@ def reconcile_sia(request: ReconcileRequest, store: ObjectStorePort) -> Reconcil
         store, request, (request.reconciliation_key, reconciled), reconciliation_metadata
     )
     divergence_manifest = _persist(
-        store, request, (request.divergence_key, divergences),
+        store,
+        request,
+        (request.divergence_key, divergences),
         provenance_metadata(_DIVERGENCE_SCHEMA_VERSION, raw_hashes),
     )
-    logger.info(
-        "sia_reconciled rows=%d divergences=%d", reconciled.height, divergences.height
-    )
+    logger.info("sia_reconciled rows=%d divergences=%d", reconciled.height, divergences.height)
     return ReconcileResult(
         reconciliation_manifest=reconciliation_manifest,
         divergence_manifest=divergence_manifest,
@@ -106,19 +115,21 @@ def _facts(frames: Frames) -> pl.DataFrame:
             if "valor_aprovado_cents" in frame.columns
             else pl.lit(None, dtype=pl.Int64)
         )
-        parts.append(frame.select(
-            "competencia", "cnes", "cod_procedimento",
-            pl.lit(fonte).alias("fonte"),
-            "quantidade",
-            value.alias("valor_aprovado_cents"),
-        ))
+        parts.append(
+            frame.select(
+                "competencia",
+                "cnes",
+                "cod_procedimento",
+                pl.lit(fonte).alias("fonte"),
+                "quantidade",
+                value.alias("valor_aprovado_cents"),
+            )
+        )
     return pl.concat(parts)
 
 
 def _procedures(sigtap: pl.DataFrame) -> pl.DataFrame:
-    return sigtap.select(
-        "cod_procedimento", pl.col("descricao").alias("descricao_procedimento")
-    )
+    return sigtap.select("cod_procedimento", pl.col("descricao").alias("descricao_procedimento"))
 
 
 def _aggregate(facts: pl.DataFrame, procedures: pl.DataFrame) -> pl.DataFrame:
@@ -130,9 +141,9 @@ def _aggregate(facts: pl.DataFrame, procedures: pl.DataFrame) -> pl.DataFrame:
     reported_value = pl.col("fonte") == "SIA_APA"
     return (
         aggregated.with_columns(
-            pl.when(reported_value).then(pl.col("valor_aprovado_cents")).alias(
-                "valor_aprovado_cents"
-            )
+            pl.when(reported_value)
+            .then(pl.col("valor_aprovado_cents"))
+            .alias("valor_aprovado_cents")
         )
         .join(procedures, on="cod_procedimento", how="left")
         .sort(list(_KEY))
@@ -147,9 +158,13 @@ def _unknown_procedures(reconciled: pl.DataFrame, reference_size: int) -> pl.Dat
         # missing reference once instead of flagging every production row.
         return pl.DataFrame(
             {
-                "competencia": [reconciled["competencia"][0]], "cnes": [None],
-                "cod_procedimento": [None], "fonte": [None], "tipo": [EMPTY_SIGTAP],
-                "linhas": [int(unknown["linhas"].sum())], "referencias": [None],
+                "competencia": [reconciled["competencia"][0]],
+                "cnes": [None],
+                "cod_procedimento": [None],
+                "fonte": [None],
+                "tipo": [EMPTY_SIGTAP],
+                "linhas": [int(unknown["linhas"].sum())],
+                "referencias": [None],
             },
             schema=_DIVERGENCE_SCHEMA,
         )
@@ -167,10 +182,15 @@ def _history_duplicates(frames: Frames) -> pl.DataFrame:
     canonical = [name for name in current.columns if not name.startswith("_")]
     pairs = current.select(*canonical, "_source_row").join(
         history.select(*canonical, "_source_row"),
-        on=canonical, how="inner", nulls_equal=True, suffix="_historico",
+        on=canonical,
+        how="inner",
+        nulls_equal=True,
+        suffix="_historico",
     )
     return pairs.select(
-        "competencia", "cnes", "cod_procedimento",
+        "competencia",
+        "cnes",
+        "cod_procedimento",
         pl.lit("SIA_BPI+SIA_BPIHST").alias("fonte"),
         pl.lit(BPI_HISTORY_DUPLICATE).alias("tipo"),
         pl.lit(1, dtype=pl.Int64).alias("linhas"),

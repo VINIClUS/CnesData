@@ -16,12 +16,18 @@ from tests.production.infra._static_web_free import (
 ROOT = Path(__file__).resolve().parents[3] / "infra/opentofu/modules/static-web"
 FILES = ("main.tf", "variables.tf", "outputs.tf", "function.js", "headers.js")
 RESOURCES = (
-    ("s3_bucket", "this"), ("s3_bucket_public_access_block", "this"),
-    ("s3_bucket_ownership_controls", "this"), ("s3_bucket_versioning", "this"),
-    ("s3_bucket_server_side_encryption_configuration", "this"), ("s3_bucket_policy", "this"),
-    ("s3_bucket_lifecycle_configuration", "this"), ("cloudfront_origin_access_control", "this"),
-    ("cloudfront_function", "spa"), ("cloudfront_function", "headers"),
-    ("wafv2_web_acl", "this"), ("cloudfront_distribution", "this"),
+    ("s3_bucket", "this"),
+    ("s3_bucket_public_access_block", "this"),
+    ("s3_bucket_ownership_controls", "this"),
+    ("s3_bucket_versioning", "this"),
+    ("s3_bucket_server_side_encryption_configuration", "this"),
+    ("s3_bucket_policy", "this"),
+    ("s3_bucket_lifecycle_configuration", "this"),
+    ("cloudfront_origin_access_control", "this"),
+    ("cloudfront_function", "spa"),
+    ("cloudfront_function", "headers"),
+    ("wafv2_web_acl", "this"),
+    ("cloudfront_distribution", "this"),
 )
 KINDS = [kind for kind, _ in RESOURCES]
 INPUT_NAMES = (

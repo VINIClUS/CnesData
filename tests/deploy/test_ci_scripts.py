@@ -48,10 +48,14 @@ def test_imagem_com_sbom_provenance_patch_level_e_push_por_tree(tmp_path: Path) 
     result = run_script("build.sh", env, "image", "central_api", "production")
     assert result.returncode == 0, result.stderr
     call = tool_calls(tmp_path, "buildctl")[0]
-    for flag in ("--local dockerfile=apps/central_api", "--opt target=production",
-                 "--opt attest:sbom=", "--opt attest:provenance=mode=max",
-                 "--opt build-arg:OS_PATCH_LEVEL=2026-12-15-jenkins-7",
-                 f"name={GHCR}/central_api:tree-{TREE},push=true"):
+    for flag in (
+        "--local dockerfile=apps/central_api",
+        "--opt target=production",
+        "--opt attest:sbom=",
+        "--opt attest:provenance=mode=max",
+        "--opt build-arg:OS_PATCH_LEVEL=2026-12-15-jenkins-7",
+        f"name={GHCR}/central_api:tree-{TREE},push=true",
+    ):
         assert flag in call
     ref = (tmp_path / "out/central_api.ref").read_text().strip()
     assert ref == f"{GHCR}/central_api@{DIGEST}"
@@ -87,8 +91,12 @@ def test_scan_exige_digest_e_aplica_a_politica(tmp_path: Path) -> None:
     result = run_script("build.sh", env, "scan", f"{GHCR}/central_api@{DIGEST}")
     assert result.returncode == 0, result.stderr
     call = tool_calls(tmp_path, "trivy")[0]
-    for flag in ("--severity CRITICAL,HIGH", "--ignore-unfixed", "--exit-code 1",
-                 "--ignorefile .trivyignore"):
+    for flag in (
+        "--severity CRITICAL,HIGH",
+        "--ignore-unfixed",
+        "--exit-code 1",
+        "--ignorefile .trivyignore",
+    ):
         assert flag in call
 
 
@@ -120,14 +128,14 @@ def test_release_ja_presente_nao_e_sobrescrito(tmp_path: Path) -> None:
 
 
 def test_resolve_fixa_o_release_por_digest_e_resume_os_quatro_digests(tmp_path: Path) -> None:
-    env = fake_tools(tmp_path, "present") | {"CRANE_DIGEST": RELEASE_DIGEST,
-                                             "RELEASE_TREE": TREE}
+    env = fake_tools(tmp_path, "present") | {"CRANE_DIGEST": RELEASE_DIGEST, "RELEASE_TREE": TREE}
     (tmp_path / "release.json").write_text(json.dumps(release_record()))
     result = run_script("promote.sh", env, "resolve")
     assert result.returncode == 0, result.stderr
     out = tmp_path / "out"
     assert tool_calls(tmp_path, "crane") == [
-        "auth login ghcr.io -u robot --password-stdin", f"digest {GHCR}/release:tree-{TREE}",
+        "auth login ghcr.io -u robot --password-stdin",
+        f"digest {GHCR}/release:tree-{TREE}",
     ]
     assert tool_calls(tmp_path, "oras") == [
         f"pull {GHCR}/release@{RELEASE_DIGEST} -o {out}/release",
@@ -137,8 +145,10 @@ def test_resolve_fixa_o_release_por_digest_e_resume_os_quatro_digests(tmp_path: 
     assert isinstance(images, dict)
     assert (out / "release-summary.txt").read_text().splitlines() == [
         f"release: {GHCR}/release@{RELEASE_DIGEST}",
-        *(f"{name}: {images[name]}" for name in ("central_api", "data_processor",
-                                                  "dashboard_dist")),
+        *(
+            f"{name}: {images[name]}"
+            for name in ("central_api", "data_processor", "dashboard_dist")
+        ),
     ]
     assert (out / "processor.ref").read_text().strip() == f"{GHCR}/data_processor@{DIGEST}"
 
@@ -171,8 +181,11 @@ def test_config_do_aws_ra_env_e_apagado_ao_fim_do_passo(tmp_path: Path, ecr_dige
 
 
 def _tag_repo(tmp_path: Path, hook_status: int) -> tuple[Path, dict[str, str]]:
-    env = fake_tools(tmp_path) | {"GITHUB_TOKEN": "t", "PYTHONPATH": str(ROOT),
-                              "GIT_CONFIG_NOSYSTEM": "1"}
+    env = fake_tools(tmp_path) | {
+        "GITHUB_TOKEN": "t",
+        "PYTHONPATH": str(ROOT),
+        "GIT_CONFIG_NOSYSTEM": "1",
+    }
     remote, work = tmp_path / "remote.git", tmp_path / "work"
     run_git(tmp_path, env, "init", "-q", "--bare", str(remote))
     hook = remote / "hooks/pre-receive"
@@ -181,8 +194,9 @@ def _tag_repo(tmp_path: Path, hook_status: int) -> tuple[Path, dict[str, str]]:
     run_git(tmp_path, env, "init", "-q", "-b", "main", str(work))
     (work / "f").write_text("x")
     run_git(work, env, "add", "f")
-    run_git(work, env, "-c", "user.name=t", "-c", "user.email=t@example.test",
-         "commit", "-q", "-m", "x")
+    run_git(
+        work, env, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "x"
+    )
     run_git(work, env, "remote", "add", "origin", str(remote))
     (tmp_path / "out").mkdir()
     (tmp_path / "out/tree").write_text(run_git(work, env, "rev-parse", "HEAD^{tree}") + "\n")
@@ -223,18 +237,35 @@ def test_ecr_com_tag_da_tree_em_outro_digest_e_recusado(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("mode", "extra", "status", "error"),
-    [("absent", {}, 0, "Copying from"), ("present", {}, 0, "ecr=ready"),
-     ("present", {"CRANE_DIGEST": "sha256:" + "9" * 64}, 1, "ecr=digest_mismatch"),
-     ("denied", {}, 1,
-      "DENIED: User: arn:aws:sts::<aws_account>:assumed-role/ci/s is not authorized"),
-     ("absent", {"CRANE_LOST": "1"}, 1, "UNAUTHORIZED: authentication required"),
-     ("name_unknown", {}, 7,
-      "NAME_UNKNOWN: The repository with name 'cnesdata-prod-processor' does not exist "
-      "in the registry with id '<aws_account>'")],
-    ids=["copia", "presente", "digest_divergente", "negado", "digest_apos_copia_falha",
-         "repositorio_inexistente"],
+    [
+        ("absent", {}, 0, "Copying from"),
+        ("present", {}, 0, "ecr=ready"),
+        ("present", {"CRANE_DIGEST": "sha256:" + "9" * 64}, 1, "ecr=digest_mismatch"),
+        (
+            "denied",
+            {},
+            1,
+            "DENIED: User: arn:aws:sts::<aws_account>:assumed-role/ci/s is not authorized",
+        ),
+        ("absent", {"CRANE_LOST": "1"}, 1, "UNAUTHORIZED: authentication required"),
+        (
+            "name_unknown",
+            {},
+            7,
+            "NAME_UNKNOWN: The repository with name 'cnesdata-prod-processor' does not exist "
+            "in the registry with id '<aws_account>'",
+        ),
+    ],
+    ids=[
+        "copia",
+        "presente",
+        "digest_divergente",
+        "negado",
+        "digest_apos_copia_falha",
+        "repositorio_inexistente",
+    ],
 )
-def test_ecr_nao_imprime_o_account_id_no_console(
+def test_ecr_nao_imprime_o_account_id_no_console(  # noqa: PLR0913
     tmp_path: Path, mode: str, extra: dict[str, str], status: int, error: str
 ) -> None:
     result = run_script("promote.sh", promote_env(tmp_path, mode) | extra, "ecr")
@@ -249,8 +280,12 @@ def test_ecr_nao_imprime_o_account_id_no_console(
 
 
 def _plan(actions: list[str]) -> str:
-    change = {"address": "aws_s3_bucket.x", "type": "aws_s3_bucket", "mode": "managed",
-              "change": {"actions": actions}}
+    change = {
+        "address": "aws_s3_bucket.x",
+        "type": "aws_s3_bucket",
+        "mode": "managed",
+        "change": {"actions": actions},
+    }
     return json.dumps({"format_version": "1.2", "resource_changes": [change]})
 
 

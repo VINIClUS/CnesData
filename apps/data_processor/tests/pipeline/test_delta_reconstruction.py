@@ -16,20 +16,47 @@ def _frame(rows: list[dict[str, object]]) -> pl.DataFrame:
 def test_reconstroi_full_mais_delta_upsert_e_delete() -> None:
     base = _frame(
         [
-            {"CPF": "11111111111", "CNS": "111111111111111", "CNES": "0000001",
-             "CBO": "000001", "NOME_PROFISSIONAL": "Ana"},
-            {"CPF": "22222222222", "CNS": "222222222222222", "CNES": "0000001",
-             "CBO": "000001", "NOME_PROFISSIONAL": "Bruno"},
-            {"CPF": "33333333333", "CNS": "333333333333333", "CNES": "0000001",
-             "CBO": "000001", "NOME_PROFISSIONAL": "Carla"},
+            {
+                "CPF": "11111111111",
+                "CNS": "111111111111111",
+                "CNES": "0000001",
+                "CBO": "000001",
+                "NOME_PROFISSIONAL": "Ana",
+            },
+            {
+                "CPF": "22222222222",
+                "CNS": "222222222222222",
+                "CNES": "0000001",
+                "CBO": "000001",
+                "NOME_PROFISSIONAL": "Bruno",
+            },
+            {
+                "CPF": "33333333333",
+                "CNS": "333333333333333",
+                "CNES": "0000001",
+                "CBO": "000001",
+                "NOME_PROFISSIONAL": "Carla",
+            },
         ]
     )
     delta = _frame(
         [
-            {"CPF": "22222222222", "CNS": "222222222222222", "CNES": "0000001",
-             "CBO": "000001", "NOME_PROFISSIONAL": "Bruno Atualizado", "_op": "U"},
-            {"CPF": "33333333333", "CNS": "333333333333333", "CNES": "0000001",
-             "CBO": "000001", "NOME_PROFISSIONAL": None, "_op": "D"},
+            {
+                "CPF": "22222222222",
+                "CNS": "222222222222222",
+                "CNES": "0000001",
+                "CBO": "000001",
+                "NOME_PROFISSIONAL": "Bruno Atualizado",
+                "_op": "U",
+            },
+            {
+                "CPF": "33333333333",
+                "CNS": "333333333333333",
+                "CNES": "0000001",
+                "CBO": "000001",
+                "NOME_PROFISSIONAL": None,
+                "_op": "D",
+            },
         ]
     )
 
@@ -43,18 +70,40 @@ def test_reconstroi_full_mais_delta_upsert_e_delete() -> None:
 def test_aplica_upsert_e_delete_em_chave_com_cns_nulo() -> None:
     base = _frame(
         [
-            {"CPF": "10000000001", "CNS": None, "CNES": "0000001", "CBO": "000001",
-             "NOME_PROFISSIONAL": "Ana"},
-            {"CPF": "10000000002", "CNS": None, "CNES": "0000002", "CBO": "000002",
-             "NOME_PROFISSIONAL": "Bea"},
+            {
+                "CPF": "10000000001",
+                "CNS": None,
+                "CNES": "0000001",
+                "CBO": "000001",
+                "NOME_PROFISSIONAL": "Ana",
+            },
+            {
+                "CPF": "10000000002",
+                "CNS": None,
+                "CNES": "0000002",
+                "CBO": "000002",
+                "NOME_PROFISSIONAL": "Bea",
+            },
         ]
     )
     delta = _frame(
         [
-            {"CPF": "10000000001", "CNS": None, "CNES": "0000001", "CBO": "000001",
-             "NOME_PROFISSIONAL": "Ana Atualizada", "_op": "U"},
-            {"CPF": "10000000002", "CNS": None, "CNES": "0000002", "CBO": "000002",
-             "NOME_PROFISSIONAL": None, "_op": "D"},
+            {
+                "CPF": "10000000001",
+                "CNS": None,
+                "CNES": "0000001",
+                "CBO": "000001",
+                "NOME_PROFISSIONAL": "Ana Atualizada",
+                "_op": "U",
+            },
+            {
+                "CPF": "10000000002",
+                "CNS": None,
+                "CNES": "0000002",
+                "CBO": "000002",
+                "NOME_PROFISSIONAL": None,
+                "_op": "D",
+            },
         ]
     )
 
@@ -70,16 +119,33 @@ def test_aplica_upsert_e_delete_em_chave_com_cns_nulo() -> None:
 def test_delete_vence_upsert_na_mesma_chave_do_mesmo_delta() -> None:
     base = _frame(
         [
-            {"CPF": "44444444444", "CNS": "444444444444444", "CNES": "0000001",
-             "CBO": "000001", "NOME_PROFISSIONAL": "Diana"},
+            {
+                "CPF": "44444444444",
+                "CNS": "444444444444444",
+                "CNES": "0000001",
+                "CBO": "000001",
+                "NOME_PROFISSIONAL": "Diana",
+            },
         ]
     )
     delta = _frame(
         [
-            {"CPF": "44444444444", "CNS": "444444444444444", "CNES": "0000001",
-             "CBO": "000001", "NOME_PROFISSIONAL": "Diana Atualizada", "_op": "U"},
-            {"CPF": "44444444444", "CNS": "444444444444444", "CNES": "0000001",
-             "CBO": "000001", "NOME_PROFISSIONAL": None, "_op": "D"},
+            {
+                "CPF": "44444444444",
+                "CNS": "444444444444444",
+                "CNES": "0000001",
+                "CBO": "000001",
+                "NOME_PROFISSIONAL": "Diana Atualizada",
+                "_op": "U",
+            },
+            {
+                "CPF": "44444444444",
+                "CNS": "444444444444444",
+                "CNES": "0000001",
+                "CBO": "000001",
+                "NOME_PROFISSIONAL": None,
+                "_op": "D",
+            },
         ]
     )
 
@@ -91,14 +157,25 @@ def test_delete_vence_upsert_na_mesma_chave_do_mesmo_delta() -> None:
 def test_reconstrucao_nao_muta_frames_de_entrada() -> None:
     base = _frame(
         [
-            {"CPF": "55555555555", "CNS": "555555555555555", "CNES": "0000001",
-             "CBO": "000001", "NOME_PROFISSIONAL": "Elis"},
+            {
+                "CPF": "55555555555",
+                "CNS": "555555555555555",
+                "CNES": "0000001",
+                "CBO": "000001",
+                "NOME_PROFISSIONAL": "Elis",
+            },
         ]
     )
     delta = _frame(
         [
-            {"CPF": "55555555555", "CNS": "555555555555555", "CNES": "0000001",
-             "CBO": "000001", "NOME_PROFISSIONAL": "Elis Atualizada", "_op": "U"},
+            {
+                "CPF": "55555555555",
+                "CNS": "555555555555555",
+                "CNES": "0000001",
+                "CBO": "000001",
+                "NOME_PROFISSIONAL": "Elis Atualizada",
+                "_op": "U",
+            },
         ]
     )
     base_before = base.clone()
@@ -113,8 +190,13 @@ def test_reconstrucao_nao_muta_frames_de_entrada() -> None:
 def test_lista_de_deltas_vazia_devolve_base_equivalente() -> None:
     base = _frame(
         [
-            {"CPF": "66666666666", "CNS": "666666666666666", "CNES": "0000001",
-             "CBO": "000001", "NOME_PROFISSIONAL": "Fabio"},
+            {
+                "CPF": "66666666666",
+                "CNS": "666666666666666",
+                "CNES": "0000001",
+                "CBO": "000001",
+                "NOME_PROFISSIONAL": "Fabio",
+            },
         ]
     )
 
@@ -126,14 +208,26 @@ def test_lista_de_deltas_vazia_devolve_base_equivalente() -> None:
 def test_delta_sem_colunas_opcionais_e_reconstruido() -> None:
     base = _frame(
         [
-            {"CPF": "77777777777", "CNS": "777777777777777", "CNES": "0000001",
-             "CBO": "000001", "NOME_PROFISSIONAL": "Gil", "NOME_SOCIAL": "Gigi"},
+            {
+                "CPF": "77777777777",
+                "CNS": "777777777777777",
+                "CNES": "0000001",
+                "CBO": "000001",
+                "NOME_PROFISSIONAL": "Gil",
+                "NOME_SOCIAL": "Gigi",
+            },
         ]
     )
     delta = _frame(
         [
-            {"CPF": "88888888888", "CNS": "888888888888888", "CNES": "0000002",
-             "CBO": "000002", "NOME_PROFISSIONAL": "Helo", "_op": "I"},
+            {
+                "CPF": "88888888888",
+                "CNS": "888888888888888",
+                "CNES": "0000002",
+                "CBO": "000002",
+                "NOME_PROFISSIONAL": "Helo",
+                "_op": "I",
+            },
         ]
     )
 

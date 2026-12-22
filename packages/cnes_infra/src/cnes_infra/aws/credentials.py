@@ -72,7 +72,9 @@ class CredentialAdoption:
         if previous != fingerprint:
             logger.info(
                 "aws_credentials_refreshed key_fp=%s previous_fp=%s pid=%d",
-                fingerprint, previous or "none", os.getpid(),
+                fingerprint,
+                previous or "none",
+                os.getpid(),
             )
         return fingerprint
 
@@ -100,7 +102,9 @@ class CredentialAdoption:
             self._signed[service] = fingerprint
         logger.info(
             "aws_credentials_signed key_fp=%s service=%s pid=%d",
-            fingerprint, service, os.getpid(),
+            fingerprint,
+            service,
+            os.getpid(),
         )
 
 
@@ -118,7 +122,8 @@ def register_signing_observer(session: Session, adoption: CredentialAdoption) ->
 
 
 async def watch_credentials(
-    adoption: CredentialAdoption, interval: float = WATCH_INTERVAL_SECONDS,
+    adoption: CredentialAdoption,
+    interval: float = WATCH_INTERVAL_SECONDS,
 ) -> None:
     """Dorme e depois observa, fora do event loop, até ser cancelado."""
     while True:

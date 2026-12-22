@@ -34,13 +34,14 @@ from cnes_domain.control_plane.entities import OutboxEvent, Run, RunDependency, 
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.control_plane.transitions import transition_run
 from cnes_domain.ports.processing import CancelRunExecution
+from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.billing.ports import EntitlementProjectionPort
 
 NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)
 LATER = datetime(2026, 10, 30, 12, tzinfo=UTC)
-TENANT = "tenant-1"
+TENANT = TenantId("tenant-1")
 ACCOUNT = "acct-1"
 WAVE = "0123456789abcdef"
 DISPATCH = "fedcba9876543210"
@@ -185,20 +186,20 @@ class FakeStore:
         if error is not None:
             raise error
 
-    def get_run(self, tenant_id: str, run_id: str) -> Run | None:
+    def get_run(self, tenant_id: TenantId, run_id: str) -> Run | None:
         if run_id in self.hide_run:
             return None
         run = self.runs[run_id]
         override = self.get_run_state.get(run_id)
         return run if override is None else run.model_copy(update={"state": override})
 
-    def get_run_billing_state(self, tenant_id: str, run_id: str) -> RunBillingState | None:
+    def get_run_billing_state(self, tenant_id: TenantId, run_id: str) -> RunBillingState | None:
         return None if run_id in self.hide_state else self.states[run_id]
 
-    def get_active_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_active_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         return self.dispatches.get(run_id)
 
-    def get_run_dispatch(self, tenant_id: str, run_id: str) -> RunDispatch | None:
+    def get_run_dispatch(self, tenant_id: TenantId, run_id: str) -> RunDispatch | None:
         return self.dispatches.get(run_id)
 
     def fail_denied_publication(

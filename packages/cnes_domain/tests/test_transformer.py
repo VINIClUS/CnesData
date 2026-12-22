@@ -13,32 +13,33 @@ from cnes_domain.processing.transformer import (
 
 
 def _df_minimo(cpf: str | None = "11716723817", ch_total=40) -> pl.DataFrame:
-    return pl.DataFrame({
-        "CPF": [cpf],
-        "CNS": ["702002887429583"],
-        "NOME_PROFISSIONAL": ["TESTE"],
-        "NOME_SOCIAL": [None],
-        "SEXO": ["F"],
-        "DATA_NASCIMENTO": ["1990-01-01"],
-        "CBO": ["515105"],
-        "TIPO_VINCULO": ["010101"],
-        "SUS": ["S"],
-        "CH_TOTAL": [ch_total],
-        "CH_AMBULATORIAL": [ch_total],
-        "CH_OUTRAS": [0],
-        "CH_HOSPITALAR": [0],
-        "CNES": ["0985333"],
-        "ESTABELECIMENTO": ["UBS TESTE"],
-        "TIPO_UNIDADE": ["02"],
-        "COD_MUNICIPIO": ["354130"],
-        "INE": [None],
-        "NOME_EQUIPE": [None],
-        "TIPO_EQUIPE": [None],
-    })
+    return pl.DataFrame(
+        {
+            "CPF": [cpf],
+            "CNS": ["702002887429583"],
+            "NOME_PROFISSIONAL": ["TESTE"],
+            "NOME_SOCIAL": [None],
+            "SEXO": ["F"],
+            "DATA_NASCIMENTO": ["1990-01-01"],
+            "CBO": ["515105"],
+            "TIPO_VINCULO": ["010101"],
+            "SUS": ["S"],
+            "CH_TOTAL": [ch_total],
+            "CH_AMBULATORIAL": [ch_total],
+            "CH_OUTRAS": [0],
+            "CH_HOSPITALAR": [0],
+            "CNES": ["0985333"],
+            "ESTABELECIMENTO": ["UBS TESTE"],
+            "TIPO_UNIDADE": ["02"],
+            "COD_MUNICIPIO": ["354130"],
+            "INE": [None],
+            "NOME_EQUIPE": [None],
+            "TIPO_EQUIPE": [None],
+        }
+    )
 
 
 class TestZeroPaddingCPF:
-
     def test_cpf_10_digitos_recebe_zero_a_esquerda(self):
         resultado = transformar(_df_minimo(cpf="1234567890"))
         assert resultado["CPF"][0] == "01234567890"
@@ -57,7 +58,6 @@ class TestZeroPaddingCPF:
 
 
 class TestPreservacaoDeDados:
-
     def test_nao_perde_registros_com_cpf_valido(self, df_profissionais_bruto):
         total_antes = len(df_profissionais_bruto)
         resultado = transformar(df_profissionais_bruto)
@@ -79,7 +79,6 @@ class TestPreservacaoDeDados:
 
 
 class TestLimpezaDeStrings:
-
     def test_cpf_sem_espacos_extras(self, df_profissionais_bruto):
         resultado = transformar(df_profissionais_bruto)
         for cpf in resultado["CPF"].to_list():
@@ -107,7 +106,6 @@ class TestLimpezaDeStrings:
 
 
 class TestRQ002ValidacaoCpf:
-
     def test_remove_cpf_nulo(self, df_com_cpf_invalido):
         resultado = transformar(df_com_cpf_invalido)
         assert len(resultado) == 1
@@ -128,7 +126,6 @@ class TestRQ002ValidacaoCpf:
 
 
 class TestRQ003FlagCargaHoraria:
-
     def test_flag_ativo_sem_ch_quando_carga_zero(self, df_com_carga_horaria_zero):
         resultado = transformar(df_com_carga_horaria_zero)
         flags = resultado["ALERTA_STATUS_CH"].to_list()
@@ -150,7 +147,6 @@ class TestRQ003FlagCargaHoraria:
 
 
 class TestPreenchimentoDeNulos:
-
     def test_nome_equipe_nulo_vira_sem_equipe(self, df_profissionais_bruto):
         resultado = transformar(df_profissionais_bruto)
         assert resultado["NOME_EQUIPE"].null_count() == 0
@@ -174,7 +170,6 @@ class TestPreenchimentoDeNulos:
 
 
 class TestImutabilidade:
-
     def test_dataframe_original_nao_modificado(self, df_profissionais_bruto):
         valores_originais = df_profissionais_bruto["NOME_EQUIPE"].to_list()
         transformar(df_profissionais_bruto)
@@ -183,19 +178,27 @@ class TestImutabilidade:
 
 
 class TestCasosDeBorda:
-
     def test_dataframe_vazio_retorna_vazio_com_colunas(self):
         df_vazio = pl.DataFrame(
             schema={
-                "CPF": pl.Utf8, "NOME_PROFISSIONAL": pl.Utf8,
-                "NOME_SOCIAL": pl.Utf8, "SEXO": pl.Utf8,
-                "DATA_NASCIMENTO": pl.Utf8, "CBO": pl.Utf8,
-                "TIPO_VINCULO": pl.Utf8, "SUS": pl.Utf8,
-                "CH_TOTAL": pl.Int64, "CH_AMBULATORIAL": pl.Int64,
-                "CH_OUTRAS": pl.Int64, "CH_HOSPITALAR": pl.Int64,
-                "CNES": pl.Utf8, "ESTABELECIMENTO": pl.Utf8,
-                "TIPO_UNIDADE": pl.Utf8, "COD_MUNICIPIO": pl.Utf8,
-                "INE": pl.Utf8, "NOME_EQUIPE": pl.Utf8,
+                "CPF": pl.Utf8,
+                "NOME_PROFISSIONAL": pl.Utf8,
+                "NOME_SOCIAL": pl.Utf8,
+                "SEXO": pl.Utf8,
+                "DATA_NASCIMENTO": pl.Utf8,
+                "CBO": pl.Utf8,
+                "TIPO_VINCULO": pl.Utf8,
+                "SUS": pl.Utf8,
+                "CH_TOTAL": pl.Int64,
+                "CH_AMBULATORIAL": pl.Int64,
+                "CH_OUTRAS": pl.Int64,
+                "CH_HOSPITALAR": pl.Int64,
+                "CNES": pl.Utf8,
+                "ESTABELECIMENTO": pl.Utf8,
+                "TIPO_UNIDADE": pl.Utf8,
+                "COD_MUNICIPIO": pl.Utf8,
+                "INE": pl.Utf8,
+                "NOME_EQUIPE": pl.Utf8,
                 "TIPO_EQUIPE": pl.Utf8,
             }
         )
@@ -210,7 +213,6 @@ class TestCasosDeBorda:
 
 
 class TestCboEnrichment:
-
     def test_adiciona_descricao_cbo_quando_lookup_fornecido(self):
         lookup = {"515105": "AGENTE COMUNITARIO DE SAUDE"}
         df = _df_minimo(cpf="11716723817")
@@ -237,7 +239,6 @@ class TestCboEnrichment:
 
 
 class TestContratoNormalizacaoCPF:
-
     def test_cpf_com_espaco_final_e_stripado_e_preservado(self):
         df = _df_minimo(cpf="11716723817 ")
         resultado = transformar(df)

@@ -3,6 +3,7 @@
 Uso:
     benchstat main.bench pr.bench | python scripts/bench_gate.py --max-pct 20
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,21 +31,22 @@ def parse_benchstat(text: str) -> list[BenchResult]:
         m = _LINE.match(line)
         if not m:
             continue
-        out.append(BenchResult(
-            name=m.group("name"),
-            delta_pct=float(m.group("delta")),
-            p_value=float(m.group("p")),
-        ))
+        out.append(
+            BenchResult(
+                name=m.group("name"),
+                delta_pct=float(m.group("delta")),
+                p_value=float(m.group("p")),
+            )
+        )
     return out
 
 
 def check_regression(
-    results: list[BenchResult], *, max_pct: float,
+    results: list[BenchResult],
+    *,
+    max_pct: float,
 ) -> list[BenchResult]:
-    return [
-        r for r in results
-        if r.delta_pct > max_pct and r.p_value <= 0.05
-    ]
+    return [r for r in results if r.delta_pct > max_pct and r.p_value <= 0.05]
 
 
 def main() -> int:

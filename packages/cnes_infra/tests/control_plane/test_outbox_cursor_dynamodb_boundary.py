@@ -31,7 +31,8 @@ def dynamo(monkeypatch: pytest.MonkeyPatch) -> Iterator[OutboxHarness]:
 
 @pytest.mark.parametrize("state", ["missing", "delivered", "position"])
 def test_candidato_gsi_invalido_consume_pagina_bruta_e_avanca_ate_evento_bom(
-    dynamo: OutboxHarness, state: str,
+    dynamo: OutboxHarness,
+    state: str,
 ) -> None:
     dynamo.stale_candidate(state)
     dynamo.put(evento("good"))
@@ -55,7 +56,7 @@ def test_cada_append_tem_getitem_forte_da_identidade_correta(dynamo: OutboxHarne
     dynamo.sdk.calls.clear()
 
     def observar(event: Any) -> None:
-        calls = dynamo.sdk.calls[previous[0]:]
+        calls = dynamo.sdk.calls[previous[0] :]
         reads = [request for name, request in calls if name == "get_item"]
         evidence.append((event.event_id, reads))
         previous[0] = len(dynamo.sdk.calls)
@@ -106,9 +107,9 @@ def _cursor_valido(dynamo: OutboxHarness) -> tuple[dict[str, Any], dict[str, Any
     key = updates[-1]["Key"]
     assert key != item_key(*outbox_key("first"))
     assert key != item_key(*outbox_key("second"))
-    item = dynamo.client.get_item(
-        TableName="cnesdata-control-plane", Key=key, ConsistentRead=True
-    )["Item"]
+    item = dynamo.client.get_item(TableName="cnesdata-control-plane", Key=key, ConsistentRead=True)[
+        "Item"
+    ]
     assert "entity" in item
     assert dynamo.restart().read_outbox_page(None, 1).expected == page.next_cursor
     return key, item
@@ -151,7 +152,8 @@ def test_cursor_duravel_e_resolvido_com_getitem_forte(dynamo: OutboxHarness) -> 
     page = dynamo.restart().read_outbox_page(None, 1)
     assert page.events == (evento("second", 1),)
     reads = [
-        request for name, request in dynamo.sdk.calls
+        request
+        for name, request in dynamo.sdk.calls
         if name == "get_item" and request["Key"] == key
     ]
     assert reads
@@ -208,7 +210,9 @@ def test_cursor_com_tipo_de_posicao_corrupto_preserva_item(dynamo: OutboxHarness
     with pytest.raises(ValueError):
         dynamo.restart().read_outbox_page(None, 1)
     stored = dynamo.client.get_item(
-        TableName="cnesdata-control-plane", Key=key, ConsistentRead=True,
+        TableName="cnesdata-control-plane",
+        Key=key,
+        ConsistentRead=True,
     )["Item"]
     assert stored == corrupt
 
@@ -265,7 +269,8 @@ def test_erro_sdk_no_marcador_propaga_sem_marcar(dynamo: OutboxHarness) -> None:
 
 def _item_da_segunda_outbox(dynamo: OutboxHarness) -> Any:
     return dynamo.client.get_item(
-        TableName="cnesdata-control-plane", Key=item_key(*outbox_key("second")),
+        TableName="cnesdata-control-plane",
+        Key=item_key(*outbox_key("second")),
         ConsistentRead=True,
     ).get("Item")
 
@@ -273,7 +278,8 @@ def _item_da_segunda_outbox(dynamo: OutboxHarness) -> Any:
 def _alterar_so_metadados(dynamo: OutboxHarness, state: str) -> Any:
     before = _item_da_segunda_outbox(dynamo)
     request: dict[str, Any] = {
-        "TableName": "cnesdata-control-plane", "Key": item_key(*outbox_key("second")),
+        "TableName": "cnesdata-control-plane",
+        "Key": item_key(*outbox_key("second")),
     }
     if state == "unindexed":
         request["UpdateExpression"] = "REMOVE gsi6pk, gsi6sk"
@@ -302,7 +308,8 @@ def _alterar_so_metadados(dynamo: OutboxHarness, state: str) -> Any:
 
 def _observar_segunda_revalidacao(dynamo: OutboxHarness, sink: Any, result: Any) -> dict[str, Any]:
     markers = [
-        request for name, request in dynamo.sdk.calls
+        request
+        for name, request in dynamo.sdk.calls
         if name == "update_item" and request["Key"] == item_key(*outbox_key("second"))
     ]
     following = dynamo.restart().read_outbox_page(None, 1)
@@ -324,7 +331,8 @@ def _observar_segunda_revalidacao(dynamo: OutboxHarness, sink: Any, result: Any)
 
 @pytest.mark.parametrize("state", ["foreign", "position", "partition", "unindexed"])
 def test_get_final_rejeita_drift_so_de_metadados_sem_append_ou_marcador(
-    dynamo: OutboxHarness, state: str,
+    dynamo: OutboxHarness,
+    state: str,
 ) -> None:
     for index, event_id in enumerate(("first", "second", "third")):
         dynamo.put(evento(event_id, index))
@@ -335,7 +343,8 @@ def test_get_final_rejeita_drift_so_de_metadados_sem_append_ou_marcador(
     def alterar_apos_pagina(event: Any) -> None:
         if event.event_id == "first":
             reads = [
-                request for name, request in dynamo.sdk.calls
+                request
+                for name, request in dynamo.sdk.calls
                 if name == "get_item" and request["Key"] == item_key(*outbox_key("second"))
             ]
             assert len(reads) == 1
@@ -346,9 +355,15 @@ def test_get_final_rejeita_drift_so_de_metadados_sem_append_ou_marcador(
     result = dispatch_once(dynamo.adapter, sink, _NOW, 2)
     assert len(changed) == 1
     assert _observar_segunda_revalidacao(dynamo, sink, result) == {
-        "result": DispatchResult(1, 0), "attempts": ["first"], "records": ["first"],
-        "second_item": changed[0], "second_markers": 0, "cursor_version": 1,
-        "following": ["third"], "allowed_operations": True, "strong_reads": True,
+        "result": DispatchResult(1, 0),
+        "attempts": ["first"],
+        "records": ["first"],
+        "second_item": changed[0],
+        "second_markers": 0,
+        "cursor_version": 1,
+        "following": ["third"],
+        "allowed_operations": True,
+        "strong_reads": True,
     }
     assert dynamo.stored("first").delivered_at == _NOW
 
@@ -368,16 +383,23 @@ def test_get_final_sem_drift_entrega_e_preserva_lookup_e_replay_entregue(
     assert "gsi6pk" not in stored
     assert "gsi6sk" not in stored
     assert _observar_segunda_revalidacao(dynamo, sink, result) == {
-        "result": DispatchResult(2, 0), "attempts": ["first", "second"],
-        "records": ["first", "second"], "second_item": stored, "second_markers": 1,
-        "cursor_version": 1, "following": ["third"],
-        "allowed_operations": True, "strong_reads": True,
+        "result": DispatchResult(2, 0),
+        "attempts": ["first", "second"],
+        "records": ["first", "second"],
+        "second_item": stored,
+        "second_markers": 1,
+        "cursor_version": 1,
+        "following": ["third"],
+        "allowed_operations": True,
+        "strong_reads": True,
     }
 
 
 @pytest.mark.parametrize(("state", "markers"), [("delivered", 1), ("missing", 0)])
 def test_get_final_preserva_entrega_ou_remocao_concorrente(
-    dynamo: OutboxHarness, state: str, markers: int,
+    dynamo: OutboxHarness,
+    state: str,
+    markers: int,
 ) -> None:
     for index, event_id in enumerate(("first", "second", "third")):
         dynamo.put(evento(event_id, index))
@@ -392,7 +414,8 @@ def test_get_final_preserva_entrega_ou_remocao_concorrente(
             dynamo.adapter.mark_outbox_delivered("second", _NOW)
         else:
             dynamo.client.delete_item(
-                TableName="cnesdata-control-plane", Key=item_key(*outbox_key("second")),
+                TableName="cnesdata-control-plane",
+                Key=item_key(*outbox_key("second")),
             )
         changed.append(_item_da_segunda_outbox(dynamo))
 
@@ -400,10 +423,15 @@ def test_get_final_preserva_entrega_ou_remocao_concorrente(
     result = dispatch_once(dynamo.adapter, sink, _NOW, 2)
     assert len(changed) == 1
     assert _observar_segunda_revalidacao(dynamo, sink, result) == {
-        "result": DispatchResult(1, 0), "attempts": ["first"], "records": ["first"],
-        "second_item": changed[0], "second_markers": markers,
-        "cursor_version": 1, "following": ["third"],
-        "allowed_operations": True, "strong_reads": True,
+        "result": DispatchResult(1, 0),
+        "attempts": ["first"],
+        "records": ["first"],
+        "second_item": changed[0],
+        "second_markers": markers,
+        "cursor_version": 1,
+        "following": ["third"],
+        "allowed_operations": True,
+        "strong_reads": True,
     }
 
 
@@ -430,7 +458,13 @@ def test_get_final_propaga_erro_sdk_e_dispatch_conta_falha_sem_append(
         dynamo.adapter.get_outbox_event("second")
     dynamo.sdk.before = None
     assert _observar_segunda_revalidacao(dynamo, sink, result) == {
-        "result": DispatchResult(1, 1), "attempts": ["first"], "records": ["first"],
-        "second_item": original, "second_markers": 0, "cursor_version": 1,
-        "following": ["third"], "allowed_operations": True, "strong_reads": True,
+        "result": DispatchResult(1, 1),
+        "attempts": ["first"],
+        "records": ["first"],
+        "second_item": original,
+        "second_markers": 0,
+        "cursor_version": 1,
+        "following": ["third"],
+        "allowed_operations": True,
+        "strong_reads": True,
     }

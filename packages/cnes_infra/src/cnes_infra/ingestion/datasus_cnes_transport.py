@@ -20,6 +20,8 @@ from cnes_domain.pipeline.circuit_breaker import CircuitBreaker, CircuitBreakerA
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping
 
+    from cnes_domain.types import TenantId
+
 _HOST = "ftp.datasus.gov.br"
 _ROOT = "/dissemin/publicos/CNES/200508_/Dados/PF"
 _SUBTYPE = "CNES_VINCULO"
@@ -111,7 +113,7 @@ class DatasusCnesError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class DatasusCnesRequest:
-    tenant_id: str
+    tenant_id: TenantId
     competencia: str
     file_subtype: str
     snapshot_id: str
@@ -179,12 +181,8 @@ def _validate_request(request: DatasusCnesRequest) -> None:
     if not all(isinstance(cast("object", value), str) for value in values):
         _raise("request_invalid", False)
     valid_tenant = bool(fullmatch(r"[0-9]{6}", request.tenant_id))
-    valid_competencia = bool(
-        fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", request.competencia)
-    )
-    valid_snapshot = bool(
-        fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", request.snapshot_id)
-    )
+    valid_competencia = bool(fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", request.competencia))
+    valid_snapshot = bool(fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", request.snapshot_id))
     valid_identity = valid_snapshot and bool(request.agent_version.strip())
     if not valid_tenant or request.tenant_id[:2] not in _UF_BY_CODE:
         _raise("request_invalid", False)
@@ -258,11 +256,11 @@ class DatasusCnesFtpTransport:
                 _raise("size_mismatch", True)
         except DatasusCnesError:
             raise
-        except error_perm as error:
+        except error_perm as error:  # noqa: S321
             if str(error).startswith("550"):
                 return False
             _raise("source_unavailable", True)
-        except (FtpError, OSError, EOFError):
+        except (FtpError, OSError, EOFError):  # noqa: S321
             _raise("source_unavailable", True)
         finally:
             self._close_ftp(ftp)
@@ -357,7 +355,7 @@ class DatasusCnesFtpTransport:
             _close(cast("_Closable", iterator))
 
     @staticmethod
-    def _municipal_rows(table: object, tenant_id: str) -> Iterator[Mapping[str, object]]:
+    def _municipal_rows(table: object, tenant_id: TenantId) -> Iterator[Mapping[str, object]]:
         iterator = _table_iterator(table)
         found = False
         try:

@@ -1,4 +1,5 @@
 """Candidato stale do GSI é revalidado na chave base do DynamoDB Local antes de autorizar."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
@@ -8,6 +9,7 @@ import pytest
 from central_api.auth.aws_oidc import MembershipAuthorizer, TenantAccessDenied
 from cnes_domain.control_plane.commands import ClaimJob
 from cnes_domain.control_plane.enums import JobState
+from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import entity_key
@@ -32,11 +34,11 @@ pytestmark = [pytest.mark.dynamodb_local, pytest.mark.s3_integration]
 
 def test_gsi_membership_revogada_nao_autoriza(aws_runtime: AwsTestRuntime) -> None:
     table = aws_runtime.resources.table_name
-    seed_membership(aws_runtime, "tenant-a", "user-1")
+    seed_membership(aws_runtime, TenantId("tenant-a"), "user-1")
     recorder = QueryRecorder(aws_runtime.dynamodb)
     candidates = DynamoDBMembershipCandidates(cast("BaseClient", recorder), table)
     assert candidates.list_candidates("user-1") == ("tenant-a",)
-    delete_membership(aws_runtime, "tenant-a", "user-1")
+    delete_membership(aws_runtime, TenantId("tenant-a"), "user-1")
     stale = StaleQueryClient(aws_runtime.dynamodb, recorder.pages)
     authorizer = MembershipAuthorizer(
         aws_runtime.api.control_plane,
@@ -65,8 +67,11 @@ def test_gsi_job_stale_nao_permite_claim(aws_runtime: AwsTestRuntime) -> None:
 
     assert control_plane.list_claimable_jobs(TENANT, job.agent_id, 10) == ()
     claim = ClaimJob(
-        tenant_id=TENANT, job_id=job.job_id, owner="worker-new",
-        now=aws_runtime.clock.now(), lease_seconds=300,
+        tenant_id=TENANT,
+        job_id=job.job_id,
+        owner="worker-new",
+        now=aws_runtime.clock.now(),
+        lease_seconds=300,
     )
     assert control_plane.claim_job(claim) is None
     served_keys = {(item["pk"]["S"], item["sk"]["S"]) for item in stale.served_items}

@@ -67,7 +67,9 @@ _SPECS: dict[str, _SubtypeSpec] = {
         schema_version=INTERNACAO_SCHEMA_VERSION,
         delta_key=("COMPETENCIA", "OE_GESTOR", "SEQ"),
         key_parts=(
-            pl.col("NUM_AIH"), pl.col("PROC_REALIZADO"), pl.col("COMPETENCIA"),
+            pl.col("NUM_AIH"),
+            pl.col("PROC_REALIZADO"),
+            pl.col("COMPETENCIA"),
             pl.concat_str(
                 [pl.col("OE_GESTOR").fill_null(""), pl.col("SEQ").cast(pl.String)],
                 separator=".",
@@ -85,7 +87,9 @@ _SPECS: dict[str, _SubtypeSpec] = {
         schema_version=PROC_AIH_SCHEMA_VERSION,
         delta_key=("COMPETENCIA", "OE_GESTOR", "SEQ_PRINC", "INDX"),
         key_parts=(
-            pl.col("NUM_AIH"), pl.col("PROCEDIMENTO"), pl.col("COMPETENCIA"),
+            pl.col("NUM_AIH"),
+            pl.col("PROCEDIMENTO"),
+            pl.col("COMPETENCIA"),
             pl.concat_str(
                 [
                     pl.col("OE_GESTOR").fill_null(""),
@@ -96,7 +100,13 @@ _SPECS: dict[str, _SubtypeSpec] = {
             ),
         ),
         required=(
-            "NUM_AIH", "OE_GESTOR", "SEQ_PRINC", "INDX", "CNES", "PROCEDIMENTO", "VALOR",
+            "NUM_AIH",
+            "OE_GESTOR",
+            "SEQ_PRINC",
+            "INDX",
+            "CNES",
+            "PROCEDIMENTO",
+            "VALOR",
         ),
         domains={},
         procedure_fields=("PROCEDIMENTO",),
@@ -150,7 +160,11 @@ def serialize_parquet(frame: pl.DataFrame) -> bytes:
     """
     output = BytesIO()
     frame.write_parquet(
-        output, compression="zstd", compression_level=3, statistics=True, row_group_size=64_000,
+        output,
+        compression="zstd",
+        compression_level=3,
+        statistics=True,
+        row_group_size=64_000,
     )
     return output.getvalue()
 
@@ -220,8 +234,9 @@ def _canonicalize(frame: pl.DataFrame, spec: _SubtypeSpec) -> pl.DataFrame:
     competencia = pl.col("COMPETENCIA")
     return frame.with_columns(
         pl.col("CNES").str.pad_start(7, "0"),
-        pl.concat_str([competencia.str.slice(0, 4), competencia.str.slice(4, 2)], separator="-")
-        .alias("COMPETENCIA"),
+        pl.concat_str(
+            [competencia.str.slice(0, 4), competencia.str.slice(4, 2)], separator="-"
+        ).alias("COMPETENCIA"),
     )
 
 

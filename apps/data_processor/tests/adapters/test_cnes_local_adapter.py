@@ -11,45 +11,51 @@ from data_processor.adapters.cnes_local_adapter import CnesLocalAdapter
 
 
 def _raw_profissionais() -> pl.DataFrame:
-    return pl.DataFrame({
-        "CPF_PROF": [" 12345678901 "],
-        "COD_CNS": [" 123456 "],
-        "NOME_PROF": ["JO\u00c3O"],
-        "NO_SOCIAL": [None],
-        "SEXO": ["M"],
-        "DATA_NASC": ["1990-01-01"],
-        "COD_CBO": ["225125"],
-        "IND_VINC": ["1"],
-        "TP_SUS_NAO_SUS": ["S"],
-        "CARGA_HORARIA_TOTAL": [40],
-        "CG_HORAAMB": [20],
-        "CGHORAOUTR": [10],
-        "CGHORAHOSP": [10],
-        "CNES": [" 1234567 "],
-        "NOME_FANTA": ["UBS CENTRAL"],
-        "TP_UNID_ID": ["1"],
-        "CODMUNGEST": ["354130"],
-    })
+    return pl.DataFrame(
+        {
+            "CPF_PROF": [" 12345678901 "],
+            "COD_CNS": [" 123456 "],
+            "NOME_PROF": ["JO\u00c3O"],
+            "NO_SOCIAL": [None],
+            "SEXO": ["M"],
+            "DATA_NASC": ["1990-01-01"],
+            "COD_CBO": ["225125"],
+            "IND_VINC": ["1"],
+            "TP_SUS_NAO_SUS": ["S"],
+            "CARGA_HORARIA_TOTAL": [40],
+            "CG_HORAAMB": [20],
+            "CGHORAOUTR": [10],
+            "CGHORAHOSP": [10],
+            "CNES": [" 1234567 "],
+            "NOME_FANTA": ["UBS CENTRAL"],
+            "TP_UNID_ID": ["1"],
+            "CODMUNGEST": ["354130"],
+        }
+    )
 
 
 def _raw_estabelecimentos() -> pl.DataFrame:
-    return pl.DataFrame({
-        "CNES": [" 123 "],
-        "NOME_FANTA": ["UBS CENTRAL"],
-        "TP_UNID_ID": ["1"],
-        "CODMUNGEST": ["354130"],
-        "CNPJ_MANT": ["55293427000117"],
-    })
+    return pl.DataFrame(
+        {
+            "CNES": [" 123 "],
+            "NOME_FANTA": ["UBS CENTRAL"],
+            "TP_UNID_ID": ["1"],
+            "CODMUNGEST": ["354130"],
+            "CNPJ_MANT": ["55293427000117"],
+        }
+    )
 
 
 def _raw_equipes() -> pl.DataFrame:
-    return pl.DataFrame({
-        "SEQ_EQUIPE": ["999"],
-        "INE": ["0001234567"],
-        "DS_AREA": ["EQUIPE ALFA"],
-        "TP_EQUIPE": ["70"],
-        "COD_MUN": ["354130"],
-    })
+    return pl.DataFrame(
+        {
+            "SEQ_EQUIPE": ["999"],
+            "INE": ["0001234567"],
+            "DS_AREA": ["EQUIPE ALFA"],
+            "TP_EQUIPE": ["70"],
+            "COD_MUN": ["354130"],
+        }
+    )
 
 
 class TestListarProfissionais:

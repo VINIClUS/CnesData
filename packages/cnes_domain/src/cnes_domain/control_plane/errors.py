@@ -4,14 +4,6 @@ from enum import StrEnum
 
 
 class ControlPlaneErrorCode(StrEnum):
-    ACCESS_REQUEST_CONFLICT = "access_request_conflict"
-    ACCESS_REQUEST_CREATION_CONFLICT = "access_request_creation_conflict"
-    ACCESS_REQUEST_CREATION_STATE = "access_request_creation_state"
-    ACCESS_REQUEST_DECISION_CONFLICT = "access_request_decision_conflict"
-    ACCESS_REQUEST_DECISION_STATE = "access_request_decision_state"
-    ACCESS_REQUEST_IDENTITY_CONFLICT = "access_request_identity_conflict"
-    ACCESS_REQUEST_MISSING = "access_request_missing"
-    ACCESS_REQUEST_STATE_CONFLICT = "access_request_state_conflict"
     ACTIVE_DISPATCH_CONFLICT = "active_dispatch_conflict"
     AGENT_REVOKED = "agent_revoked"
     DEGRADED_ERROR_REQUIRED = "degraded_error_required"

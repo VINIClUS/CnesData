@@ -84,13 +84,17 @@ def _sf_schedule(aws: _OfflineAws, prior: RunDispatch | None = None, status: str
         arn = request["executionArn"]
         if prior is not None and arn == prior.execution_ref:
             return {
-                "status": status, "executionArn": arn,
+                "status": status,
+                "executionArn": arn,
                 "input": _start_request(prior).model_dump_json(),
             }
         name = aws.step_functions.start_execution.call_args.kwargs["name"]
         assert arn == _EXECUTION_PREFIX + name
-        return {"status": "RUNNING", "executionArn": arn,
-                "input": aws.step_functions.start_execution.call_args.kwargs["input"]}
+        return {
+            "status": "RUNNING",
+            "executionArn": arn,
+            "input": aws.step_functions.start_execution.call_args.kwargs["input"],
+        }
 
     def start(**request: Any) -> dict[str, str]:
         return {"executionArn": _EXECUTION_PREFIX + request["name"]}
@@ -101,20 +105,35 @@ def _sf_schedule(aws: _OfflineAws, prior: RunDispatch | None = None, status: str
 
 def _start_request(dispatch: RunDispatch) -> StartRunExecution:
     return StartRunExecution(
-        tenant_id=dispatch.tenant_id, run_id=dispatch.run_id, wave_id=dispatch.wave_id,
-        dispatch_id=dispatch.dispatch_id, unit_ids=dispatch.unit_ids, max_concurrency=1,
+        tenant_id=dispatch.tenant_id,
+        run_id=dispatch.run_id,
+        wave_id=dispatch.wave_id,
+        dispatch_id=dispatch.dispatch_id,
+        unit_ids=dispatch.unit_ids,
+        max_concurrency=1,
     )
 
 
 def _native_dispatch(aws: _OfflineAws) -> RunDispatch:
-    dispatch = aws.control_plane.reserve_run_dispatch(ReserveRunDispatch(
-        tenant_id=_TENANT, run_id=_RUN, wave_id=f"{1:016x}", unit_ids=("unit-n",),
-        now=_NOW, lease_seconds=3600,
-    ))
+    dispatch = aws.control_plane.reserve_run_dispatch(
+        ReserveRunDispatch(
+            tenant_id=_TENANT,
+            run_id=_RUN,
+            wave_id=f"{1:016x}",
+            unit_ids=("unit-n",),
+            now=_NOW,
+            lease_seconds=3600,
+        )
+    )
     request = _start_request(dispatch)
-    acquisition = aws.control_plane.acquire_unit_permit(AcquireUnitPermit(
-        "prod", dispatch_holder(dispatch, request), _NOW, 3600,
-    ))
+    acquisition = aws.control_plane.acquire_unit_permit(
+        AcquireUnitPermit(
+            "prod",
+            dispatch_holder(dispatch, request),
+            _NOW,
+            3600,
+        )
+    )
     permit = acquisition.permit
     assert permit is not None
     attempt = StartAdmission(UnitAdmission("prod", permit.token, permit.fence_version), _NOW, 3600)
@@ -122,9 +141,14 @@ def _native_dispatch(aws: _OfflineAws) -> RunDispatch:
     assert isinstance(claim, DispatchStartClaim)
     execution_ref = _EXECUTION_PREFIX + dispatch.dispatch_id
     bound = aws.control_plane.bind_run_dispatch(attempt.bind(dispatch, execution_ref, claim))
-    assert aws.control_plane.bind_unit_permit(BindUnitPermit(
-        "prod", permit.token, execution_ref, _NOW,
-    ))
+    assert aws.control_plane.bind_unit_permit(
+        BindUnitPermit(
+            "prod",
+            permit.token,
+            execution_ref,
+            _NOW,
+        )
+    )
     _bind_fixture_billing(aws, bound)
     assert bound.start_claim == claim
     return bound
@@ -133,18 +157,29 @@ def _native_dispatch(aws: _OfflineAws) -> RunDispatch:
 def _bind_fixture_billing(aws: _OfflineAws, dispatch: RunDispatch) -> None:
     state = aws.control_plane.get_run_billing_state(_TENANT, _RUN)
     assert state is not None
-    aws.control_plane.bind_run_execution(RunExecutionBindingCommand(
-        tenant_id=_TENANT, run_id=_RUN, wave_id=dispatch.wave_id,
-        dispatch_id=dispatch.dispatch_id, generation=dispatch.generation,
-        execution_ref=str(dispatch.execution_ref), unit_ids=dispatch.unit_ids,
-        expected_previous_dispatch_id=state.execution_dispatch_id,
-        expected_previous_execution_ref=state.execution_ref,
-        expected_entitlement_version=1, expected_fencing_token=0, bound_at=_NOW,
-    ))
+    aws.control_plane.bind_run_execution(
+        RunExecutionBindingCommand(
+            tenant_id=_TENANT,
+            run_id=_RUN,
+            wave_id=dispatch.wave_id,
+            dispatch_id=dispatch.dispatch_id,
+            generation=dispatch.generation,
+            execution_ref=str(dispatch.execution_ref),
+            unit_ids=dispatch.unit_ids,
+            expected_previous_dispatch_id=state.execution_dispatch_id,
+            expected_previous_execution_ref=state.execution_ref,
+            expected_entitlement_version=1,
+            expected_fencing_token=0,
+            bound_at=_NOW,
+        )
+    )
 
 
 def _binding_callback(
-    aws: _OfflineAws, generation: int, produced: list[ExecutionPermit], clock: Any = _NOW,
+    aws: _OfflineAws,
+    generation: int,
+    produced: list[ExecutionPermit],
+    clock: Any = _NOW,
 ):
     received: list[ExecutionPermit] = []
     previous = aws.control_plane.get_run_billing_state(_TENANT, _RUN)
@@ -185,7 +220,8 @@ def _binding_callback(
 
 def _billing_values(enforcement: str = "enforce") -> dict[str, str]:
     return _values() | {
-        "BILLING_MODE": "stripe", "BILLING_ENFORCEMENT_MODE": enforcement,
+        "BILLING_MODE": "stripe",
+        "BILLING_ENFORCEMENT_MODE": enforcement,
         "BILLING_CACHE_TTL_SECONDS": "0",
     }
 
@@ -193,20 +229,28 @@ def _billing_values(enforcement: str = "enforce") -> dict[str, str]:
 def _prepare_publication(aws: _OfflineAws) -> None:
     dispatch = _prepare_materialize(aws, "stripe")
     serving = _seed_output(
-        aws, "unit-m", f"serving/354130/{_RUN}/overview.json",
+        aws,
+        "unit-m",
+        f"serving/354130/{_RUN}/overview.json",
         (_FIXTURES / "cnes-serving-v1.json").read_bytes(),
     )
     _complete(aws, dispatch, "unit-m", (serving,))
-    aws.control_plane.transition_run(TransitionRun(
-        tenant_id=_TENANT, run_id=_RUN, expected_state=RunState.PROCESSING,
-        new_state=RunState.PUBLISHING,
-    ), _event("publishing"))
+    aws.control_plane.transition_run(
+        TransitionRun(
+            tenant_id=_TENANT,
+            run_id=_RUN,
+            expected_state=RunState.PROCESSING,
+            new_state=RunState.PUBLISHING,
+        ),
+        _event("publishing"),
+    )
     assert all(unit.output_manifests for unit in aws.control_plane.list_run_units(_TENANT, _RUN))
 
 
 @pytest.mark.parametrize("status", ["RUNNING", "ABORTED"])
 def test_callback_de_unidade_observa_binding_persistido_e_permit_original(
-    offline_aws: _OfflineAws, status: str,
+    offline_aws: _OfflineAws,
+    status: str,
 ) -> None:
     _seed_graph(offline_aws, "disabled")
     dispatch = _native_dispatch(offline_aws)
@@ -254,7 +298,9 @@ def test_callback_de_recovery_encadeia_billing_antes_do_callback_explicito(
 
 @pytest.mark.parametrize("enforcement", ["off", "shadow", "enforce"])
 def test_recovery_respeita_off_shadow_enforce_sem_companion(
-    offline_aws: _OfflineAws, enforcement: str, caplog: pytest.LogCaptureFixture,
+    offline_aws: _OfflineAws,
+    enforcement: str,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     _seed_graph(offline_aws)
     _sf_schedule(offline_aws)
@@ -282,8 +328,9 @@ def test_recovery_respeita_off_shadow_enforce_sem_companion(
     assert offline_aws.control_plane.get_run_billing_state(_TENANT, _RUN) is None
     active = offline_aws.control_plane.get_active_run_dispatch(_TENANT, _RUN)
     assert active is not None
-    assert active.state is (DispatchState.RESERVED if enforcement == "enforce"
-                            else DispatchState.STARTED)
+    assert active.state is (
+        DispatchState.RESERVED if enforcement == "enforce" else DispatchState.STARTED
+    )
 
 
 @pytest.mark.parametrize("revoked", [False, True], ids=["active", "admin-revoked"])
@@ -293,12 +340,14 @@ def test_publicacao_enforce_usa_snapshot_real(offline_aws: _OfflineAws, revoked:
     if revoked:
         snapshot = projection.get_snapshot("ba_01", ReadConsistency.STRONG)
         assert snapshot is not None
-        snapshot = replace(snapshot, entitlement_version=2,
-                           subscription_status=SubscriptionStatus.ADMIN_REVOKED)
+        snapshot = replace(
+            snapshot, entitlement_version=2, subscription_status=SubscriptionStatus.ADMIN_REVOKED
+        )
         assert projection.compare_and_set_snapshot(SnapshotWrite(1, snapshot, ()))
     settings = AwsRecoverySettings.from_mapping(_values("minimal"))
     policy = AwsExecutionPolicy(
-        BillingSettings.from_mapping(_billing_values()), noop_execution_started,
+        BillingSettings.from_mapping(_billing_values()),
+        noop_execution_started,
     )
     runtime = build_aws_recovery_runtime(settings, offline_aws.session, lambda: _NOW, policy)
     if revoked:
@@ -318,11 +367,13 @@ def test_publicacao_enforce_usa_snapshot_real(offline_aws: _OfflineAws, revoked:
 
 @pytest.mark.parametrize("mode", ["unit", "recovery"])
 def test_factory_aplica_policy_explicita_apesar_do_ambiente_desabilitado(
-    offline_aws: _OfflineAws, mode: str,
+    offline_aws: _OfflineAws,
+    mode: str,
 ) -> None:
     _seed_graph(offline_aws)
     policy = AwsExecutionPolicy(
-        BillingSettings.from_mapping(_billing_values()), noop_execution_started,
+        BillingSettings.from_mapping(_billing_values()),
+        noop_execution_started,
     )
     with patch.dict(os.environ, _values(), clear=True):
         assert os.environ["BILLING_MODE"] == "disabled"
@@ -336,7 +387,10 @@ def test_factory_aplica_policy_explicita_apesar_do_ambiente_desabilitado(
         else:
             settings = AwsRecoverySettings.from_mapping(_values("minimal"))
             runtime = build_aws_recovery_runtime(
-                settings, offline_aws.session, lambda: _NOW, policy,
+                settings,
+                offline_aws.session,
+                lambda: _NOW,
+                policy,
             )
             with pytest.raises(RecoveryFailed) as error:
                 runtime.recovery.run_once(100)
@@ -347,7 +401,8 @@ def test_factory_aplica_policy_explicita_apesar_do_ambiente_desabilitado(
 
 @pytest.mark.parametrize("mode", ["unit", "recovery"])
 def test_factory_transporta_callback_e_relogio_explicitos(
-    offline_aws: _OfflineAws, mode: str,
+    offline_aws: _OfflineAws,
+    mode: str,
 ) -> None:
     clock = _NOW + timedelta(seconds=17)
     _seed_graph(offline_aws, "disabled" if mode == "unit" else "stripe")
@@ -355,7 +410,10 @@ def test_factory_transporta_callback_e_relogio_explicitos(
     _sf_schedule(offline_aws, dispatch, "ABORTED")
     with _policy_returns() as produced:
         started, received = _binding_callback(
-            offline_aws, 2 if mode == "unit" else 1, produced, clock,
+            offline_aws,
+            2 if mode == "unit" else 1,
+            produced,
+            clock,
         )
         billing = BillingSettings.from_mapping(_values() if mode == "unit" else _billing_values())
         policy = AwsExecutionPolicy(billing, started)
@@ -375,7 +433,10 @@ def test_factory_transporta_callback_e_relogio_explicitos(
         else:
             settings = AwsRecoverySettings.from_mapping(_values("minimal"))
             runtime = build_aws_recovery_runtime(
-                settings, offline_aws.session, lambda: clock, policy,
+                settings,
+                offline_aws.session,
+                lambda: clock,
+                policy,
             )
             assert runtime.recovery.run_once(100).recovered == 1
     assert len(produced) == len(received) == 1

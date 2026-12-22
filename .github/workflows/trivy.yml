@@ -24,11 +24,24 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
+      - uses: astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57 # v8.0.0
+        with:
+          version: "0.9.26"
+
+      # Trivy reads uv.lock from the root package, whose dependencies = [] hides every
+      # workspace member: the runtime the images install is scanned from its export.
+      - name: Export runtime dependencies from uv.lock
+        run: >-
+          uv export --locked --no-dev --all-packages --no-emit-workspace
+          --format requirements-txt --no-hashes --quiet
+          --output-file trivy-runtime/requirements.txt
+
       - name: Trivy fs scan (dependencies)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: '.'
+          version: 'v0.74.0'
           scanners: 'vuln,license'
           format: 'sarif'
           output: 'trivy-deps.sarif'

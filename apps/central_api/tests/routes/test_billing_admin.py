@@ -31,6 +31,7 @@ from cnes_domain.billing.revocation_models import (
     RevocationResult,
 )
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
 from .billing_fakes import HEADERS, NOW, PRINCIPAL, Env, make_account, make_link
 
@@ -55,7 +56,7 @@ class AdminEnv(Env):
             get_billing_principal: lambda: PRINCIPAL,
             get_membership_authorizer: lambda: self.authorizer,
             get_billing_catalog: lambda: self.catalog,
-            get_billing_clock: lambda: (lambda: NOW),
+            get_billing_clock: lambda: lambda: NOW,
         }
         if configured:
             overrides[get_revocation_service] = lambda: self.service
@@ -111,7 +112,7 @@ def test_admin_de_tenant_nao_vinculado_nao_revoga(client, env):
 
 
 def test_link_divergente_nao_revoga(client, env):
-    env.catalog.get_tenant_link.return_value = make_link("tenant-z")
+    env.catalog.get_tenant_link.return_value = make_link(TenantId("tenant-z"))
     response = revoke(client)
     assert response.status_code == 403
     assert response.json() == {"detail": "billing_owner_required"}

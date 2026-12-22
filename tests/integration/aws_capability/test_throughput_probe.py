@@ -68,10 +68,7 @@ def test_ordem_espera_active_transacao_quatro_lotes_e_contagem(tmp_path: Path) -
     lab.aws.tables[NAME].ready_in = 3
     run(lab)
     assert operations(lab) == (
-        ["describe-table"] * 4
-        + ["transact-write-items"]
-        + ["batch-write-item"] * 4
-        + ["scan"]
+        ["describe-table"] * 4 + ["transact-write-items"] + ["batch-write-item"] * 4 + ["scan"]
     )
     assert len(lab.pauses) == 3
     assert set(lab.pauses) == {2.0}
@@ -106,9 +103,7 @@ def test_quatro_lotes_de_25_puts_sem_chaves_repetidas_nem_da_transacao(lab: Prob
 
 def test_contagem_e_scan_fortemente_consistente_so_com_count(lab: ProbeLab) -> None:
     run(lab)
-    assert requests(lab, "scan") == [
-        {"TableName": NAME, "Select": "COUNT", "ConsistentRead": True}
-    ]
+    assert requests(lab, "scan") == [{"TableName": NAME, "Select": "COUNT", "ConsistentRead": True}]
 
 
 def test_contagem_vem_do_scan_e_nao_do_que_foi_enviado(tmp_path: Path) -> None:
@@ -181,7 +176,7 @@ def test_falha_de_transporte_nao_vira_observacao(tmp_path: Path) -> None:
     def local_failure(payload: dict, who: str) -> Reply:
         return Reply(False, {}, ApiError("operation_failed", {}, "local"))
 
-    lab.aws._dynamodb_scan = local_failure  # type: ignore[method-assign]
+    lab.aws._dynamodb_scan = local_failure
     with pytest.raises(ServiceFailure) as error:
         run(lab)
     assert error.value.args == ("probe=throughput_call_failed",)
@@ -237,7 +232,7 @@ def test_tabela_ainda_inexistente_na_espera_e_tentada_de_novo(tmp_path: Path) ->
             lab.aws.tables[NAME] = table
         return original(payload, who)
 
-    lab.aws._dynamodb_describe_table = appearing  # type: ignore[method-assign]
+    lab.aws._dynamodb_describe_table = appearing
     assert run(lab)["tx_code"] == "ok"
     assert operations(lab)[:3] == ["describe-table"] * 3
 
@@ -256,7 +251,7 @@ def lagging_gsi(lab: ProbeLab, polls: int) -> None:
         rows = [*indexes[:-1], {**indexes[-1], "IndexStatus": "UPDATING"}]
         return Reply(True, {"Table": {**table, "GlobalSecondaryIndexes": rows}}, None)
 
-    lab.aws._dynamodb_describe_table = lagging  # type: ignore[method-assign]
+    lab.aws._dynamodb_describe_table = lagging
 
 
 def test_gsi_ainda_nao_active_com_tabela_active_adia_a_carga(tmp_path: Path) -> None:
@@ -277,6 +272,7 @@ def test_gsi_que_nunca_fica_active_esgota_a_espera_sem_escrever(tmp_path: Path) 
     assert set(operations(lab)) == {"describe-table"}
     assert len(lab.aws.calls) == 30
 
+
 def broken(breakage: str) -> dict[str, object] | None:
     if breakage == "ausente":
         return None
@@ -285,9 +281,7 @@ def broken(breakage: str) -> dict[str, object] | None:
     return {**THROUGHPUT, "MaxWriteRequestUnits": 26}
 
 
-@pytest.mark.parametrize(
-    "target", ["table", *INDEXES], ids=lambda target: f"mismatch-{target}"
-)
+@pytest.mark.parametrize("target", ["table", *INDEXES], ids=lambda target: f"mismatch-{target}")
 @pytest.mark.parametrize("breakage", ["leitura", "escrita", "ausente"])
 def test_divergencia_de_teto_na_leitura_falha_antes_de_qualquer_escrita(
     lab: ProbeLab, target: str, breakage: str

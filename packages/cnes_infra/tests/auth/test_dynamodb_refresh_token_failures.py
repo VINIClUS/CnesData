@@ -10,10 +10,11 @@ from botocore.exceptions import ClientError
 
 from cnes_domain.refresh_tokens import (
     RefreshTokenConflict,
-    RefreshTokenContext,
     RefreshTokenInvalid,
+    RefreshTokenMutation,
     RefreshTokenUnavailable,
 )
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
     AGENT,
     CANARY,
@@ -142,27 +143,27 @@ def test_import_classifica_digest_e_limite_de_storage(
 
 
 @pytest.mark.parametrize(
-    ("token", "context"),
+    ("token", "mutation"),
     [
-        (TOKEN, RefreshTokenContext("Bad", NOW)),
-        (TOKEN, RefreshTokenContext(TENANT, NOW.replace(tzinfo=None))),
+        (TOKEN, RefreshTokenMutation(TenantId("Bad"), NOW, 0)),
+        (TOKEN, RefreshTokenMutation(TENANT, NOW.replace(tzinfo=None), 0)),
     ],
 )
-def test_validate_invalido_de_contexto_nao_faz_io(
+def test_uso_invalido_de_contexto_nao_faz_io(
     dynamodb_case: tuple[Any, Any],
     token: str,
-    context: RefreshTokenContext,
+    mutation: RefreshTokenMutation,
 ) -> None:
     boundary, _ = dynamodb_case
     with pytest.raises(RefreshTokenInvalid):
-        fresh_store(boundary).validate(token, context)
+        fresh_store(boundary).mark_used(token, mutation)
     assert boundary.requests == []
 
 
-def test_validate_token_vazio_eh_caso_independente(dynamodb_case: tuple[Any, Any]) -> None:
+def test_uso_com_token_vazio_eh_caso_independente(dynamodb_case: tuple[Any, Any]) -> None:
     boundary, _ = dynamodb_case
     with pytest.raises(RefreshTokenInvalid):
-        fresh_store(boundary).validate("", RefreshTokenContext(TENANT, NOW))
+        fresh_store(boundary).mark_used("", RefreshTokenMutation(TENANT, NOW, 0))
     assert boundary.requests == []
 
 
@@ -193,7 +194,7 @@ def test_corrupcao_isolada_de_um_campo_falha_fechado(
     field, value = field_change
     _seed_corrupt_pair(boundary, field, value)
     with pytest.raises(RefreshTokenUnavailable) as raised:
-        fresh_store(boundary).validate(TOKEN, RefreshTokenContext(TENANT, NOW))
+        fresh_store(boundary).mark_used(TOKEN, RefreshTokenMutation(TENANT, NOW, 0))
     _assert_public_clean(raised.value, caplog)
 
 
@@ -210,7 +211,7 @@ def test_corrupcao_agente_sozinha_falha_fechado(
     _seed_pair(boundary)
     seed_item(boundary, active_item("AGENT", **{field: value}))
     with pytest.raises(RefreshTokenUnavailable):
-        fresh_store(boundary).validate(TOKEN, RefreshTokenContext(TENANT, NOW))
+        fresh_store(boundary).mark_used(TOKEN, RefreshTokenMutation(TENANT, NOW, 0))
 
 
 @pytest.mark.parametrize(
@@ -236,7 +237,7 @@ def test_par_decodificado_completo_discordante_falha(
     _seed_pair(boundary)
     seed_item(boundary, active_item("AGENT", **{field: value}))
     with pytest.raises(RefreshTokenUnavailable):
-        fresh_store(boundary).validate(TOKEN, RefreshTokenContext(TENANT, NOW))
+        fresh_store(boundary).mark_used(TOKEN, RefreshTokenMutation(TENANT, NOW, 0))
 
 
 def test_campo_obrigatorio_ausente_nao_e_ausencia(dynamodb_case: tuple[Any, Any]) -> None:
@@ -246,7 +247,7 @@ def test_campo_obrigatorio_ausente_nao_e_ausencia(dynamodb_case: tuple[Any, Any]
     del item["machine_fingerprint"]
     seed_item(boundary, item)
     with pytest.raises(RefreshTokenUnavailable):
-        fresh_store(boundary).validate(TOKEN, RefreshTokenContext(TENANT, NOW))
+        fresh_store(boundary).mark_used(TOKEN, RefreshTokenMutation(TENANT, NOW, 0))
 
 
 @pytest.mark.parametrize(

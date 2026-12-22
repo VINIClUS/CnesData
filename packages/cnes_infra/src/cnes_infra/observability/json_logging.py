@@ -16,14 +16,16 @@ if TYPE_CHECKING:
 _REDACTED = "[REDACTED]"
 _TRUNCATED = "[TRUNCATED]"
 _MAX_DEPTH = 16
-_REDACTED_FIELDS = frozenset({
-    "authorization",
-    "token",
-    "signed_url",
-    "aws_access_key_id",
-    "aws_secret_access_key",
-    "email",
-})
+_REDACTED_FIELDS = frozenset(
+    {
+        "authorization",
+        "token",
+        "signed_url",
+        "aws_access_key_id",
+        "aws_secret_access_key",
+        "email",
+    }
+)
 _BASE_FIELDS = frozenset({"timestamp", "level", "service", "logger", "event"})
 _SPEC = re.compile(
     r"%(?:\([^)]*\))?[#0 +\-]*(?:\*|\d*)(?:\.(?:\*|\d*))?[hlL]?([diouxXeEfFgGcrsa%])"
@@ -87,7 +89,7 @@ def _redact_labeled(message: str, args: tuple[Any, ...]) -> tuple[str, list[Any]
         consumed = [next(values, None) for _ in range(spec.group(0).count("*") + 1)]
         label = _LABEL.search(message, cursor, spec.start())
         if label is not None and _is_sensitive(label.group(1)):
-            parts.append(message[cursor:spec.start()] + _REDACTED)
+            parts.append(message[cursor : spec.start()] + _REDACTED)
             cursor = spec.end()
         else:
             kept.extend(consumed)
@@ -95,9 +97,7 @@ def _redact_labeled(message: str, args: tuple[Any, ...]) -> tuple[str, list[Any]
 
 
 def _safe_extra(record: logging.LogRecord) -> dict[str, Any]:
-    return _sanitize({
-        key: value for key, value in record.__dict__.items() if key not in _RESERVED
-    })
+    return _sanitize({key: value for key, value in record.__dict__.items() if key not in _RESERVED})
 
 
 class JsonLogFormatter(logging.Formatter):

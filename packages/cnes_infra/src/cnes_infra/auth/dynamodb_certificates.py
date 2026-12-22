@@ -13,6 +13,7 @@ from cnes_domain.auth.certificates import (
     validate_certificate_instant_utc,
 )
 from cnes_domain.control_plane.errors import Conflict
+from cnes_domain.types import parse_tenant_id
 from cnes_infra.control_plane.dynamodb_codec import (
     Item,
     decode_model,
@@ -93,7 +94,7 @@ class DynamoDBCertificateRegister:
         try:
             response = self._client.get_item(
                 TableName=self._table_name,
-                Key=item_key(*certificate_key(key.tenant_id, key.serial)),
+                Key=item_key(*certificate_key(parse_tenant_id(key.tenant_id), key.serial)),
                 ConsistentRead=True,
             )
         except (BotoCoreError, ClientError) as error:
@@ -102,7 +103,9 @@ class DynamoDBCertificateRegister:
 
     def _encode(self, certificate: CertificateRecord) -> Item:
         return encode_model(
-            certificate, "CERTIFICATE", certificate_key(certificate.tenant_id, certificate.serial)
+            certificate,
+            "CERTIFICATE",
+            certificate_key(parse_tenant_id(certificate.tenant_id), certificate.serial),
         )
 
 

@@ -1,4 +1,5 @@
 """Tabela canônica do control plane (pk/sk, gsi1..gsi6 ALL, TTL expires_at) para os cenários."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
@@ -30,7 +31,9 @@ def _indexes() -> list[dict[str, Any]]:
 
 
 def create_canonical_table(
-    dynamodb: Any, name: str, options: Mapping[str, Any] | None = None,
+    dynamodb: Any,
+    name: str,
+    options: Mapping[str, Any] | None = None,
 ) -> str:
     """Cria a tabela on-demand com o schema canônico, espera ACTIVE e liga o TTL.
 

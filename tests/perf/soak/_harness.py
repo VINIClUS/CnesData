@@ -1,4 +1,5 @@
 """Soak: carga constante com sampling de RSS/FD; detecção de leak via regressão linear."""
+
 from __future__ import annotations
 
 import os
@@ -33,10 +34,7 @@ def _slope_linear(xs: list[float], ys: list[float]) -> float:
 
 
 def _fd_count(proc: psutil.Process) -> int:
-    return (
-        proc.num_fds() if hasattr(proc, "num_fds")
-        else len(proc.open_files())
-    )
+    return proc.num_fds() if hasattr(proc, "num_fds") else len(proc.open_files())
 
 
 def run_soak(

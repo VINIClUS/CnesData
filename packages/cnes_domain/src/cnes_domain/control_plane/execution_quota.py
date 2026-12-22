@@ -76,7 +76,9 @@ class AttemptOutcome:
 
 
 def decide_attempt(
-    attempts: int, counted: Set[str], command: ConsumeExecutionAttempt,
+    attempts: int,
+    counted: Set[str],
+    command: ConsumeExecutionAttempt,
 ) -> AttemptOutcome:
     """Decide a tentativa sobre o contador do período; o dispatch já contado vence o limite.
 

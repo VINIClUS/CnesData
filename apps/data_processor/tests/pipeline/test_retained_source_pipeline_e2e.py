@@ -1,4 +1,5 @@
 """E2E das fontes retidas: três ondas até PUBLISHED sobre DynamoDB e S3 em moto."""
+
 from __future__ import annotations
 
 import json
@@ -28,6 +29,7 @@ from cnes_domain.ports.processing import (
     RunUnitMessage,
     StartRunExecution,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.billing import (
     LOCAL_BILLING_SETTINGS,
     BillingGateResources,
@@ -60,7 +62,7 @@ if TYPE_CHECKING:
     from cnes_infra.object_store.s3 import S3ObjectStore
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
-_TENANT = "354130"
+_TENANT = TenantId("354130")
 _COMPETENCIA = "2026-01"
 _RUN_ID = "run-e2e"
 _LIMIT = 4
@@ -69,8 +71,17 @@ _MAX_WAVES = 6
 _WAVE_STAGES = ((RunStage.NORMALIZE,), (RunStage.RECONCILE,), (RunStage.MATERIALIZE,))
 _NOW = datetime(2026, 10, 1, 12, tzinfo=UTC)
 _STRINGS = ("prd_uid", "prd_cmp", "prd_apanum", "prd_pa", "prd_cbo", "prd_cidpri")
-_BPI_STRINGS = ("bpi_uid", "bpi_cmp", "bpi_cnsmed", "bpi_cbo", "bpi_flh", "bpi_seq",
-                "bpi_pa", "bpi_cid", "bpi_dtaten")
+_BPI_STRINGS = (
+    "bpi_uid",
+    "bpi_cmp",
+    "bpi_cnsmed",
+    "bpi_cbo",
+    "bpi_flh",
+    "bpi_seq",
+    "bpi_pa",
+    "bpi_cid",
+    "bpi_dtaten",
+)
 _SIA_BPI = {**dict.fromkeys(_BPI_STRINGS, pl.String), "bpi_qt_p": pl.Int64, "bpi_qt_a": pl.Int64}
 _SIA_DTYPES: dict[str, dict[str, Any]] = {
     "SIA_APA": {
@@ -81,11 +92,22 @@ _SIA_DTYPES: dict[str, dict[str, Any]] = {
     "SIA_BPI": _SIA_BPI,
     "SIA_BPIHST": _SIA_BPI,
     "DIM_SIGTAP": dict.fromkeys(
-        ("co_procedimento", "no_procedimento", "tp_complexidade", "co_financiamento",
-         "dt_competencia"), pl.String),
+        (
+            "co_procedimento",
+            "no_procedimento",
+            "tp_complexidade",
+            "co_financiamento",
+            "dt_competencia",
+        ),
+        pl.String,
+    ),
     "DIM_MUNICIPIO": {
-        "coduf": pl.String, "codmunic": pl.String, "nome": pl.String, "condic": pl.String,
-        "tetopab": pl.Float64, "calcpab": pl.Float64,
+        "coduf": pl.String,
+        "codmunic": pl.String,
+        "nome": pl.String,
+        "condic": pl.String,
+        "tetopab": pl.Float64,
+        "calcpab": pl.Float64,
     },
 }
 
@@ -138,33 +160,56 @@ class _Wave:
 def runtime() -> Iterator[_Runtime]:
     clock = _MutableClock(_NOW)
     with open_dynamodb_plane(clock.now) as control_plane, open_s3_store() as store:
-        control_plane.put_tenant(Tenant(
-            tenant_id=_TENANT, municipality_name="tenant-354130", created_at=_NOW,
-        ))
+        control_plane.put_tenant(
+            Tenant(
+                tenant_id=_TENANT,
+                municipality_name="tenant-354130",
+                created_at=_NOW,
+            )
+        )
         executor = _FakeExecutor()
         processor = StageProcessor(control_plane, store, build_source_registry(), clock.now)
         publisher = DatasetPublisher(store=store, control_plane=control_plane)
-        execution = ExecutionPolicyConfig(_LIMIT, _LEASE, build_execution_callbacks(
-            LOCAL_BILLING_SETTINGS, control_plane, BillingGateResources(clock.now, _LIMIT),
-            noop_execution_started,
-        ))
+        execution = ExecutionPolicyConfig(
+            _LIMIT,
+            _LEASE,
+            build_execution_callbacks(
+                LOCAL_BILLING_SETTINGS,
+                control_plane,
+                BillingGateResources(clock.now, _LIMIT),
+                noop_execution_started,
+            ),
+        )
         coordinator = PipelineCoordinator(
-            CoordinatorDependencies(control_plane, executor, publisher, clock.now), execution,
+            CoordinatorDependencies(control_plane, executor, publisher, clock.now),
+            execution,
         )
         worker = UnitWorker(
             UnitWorkerDependencies(
-                control_plane=control_plane, store=store, processor=processor, clock=clock.now,
+                control_plane=control_plane,
+                store=store,
+                processor=processor,
+                clock=clock.now,
             ),
-            UnitWorkerPolicy(after_persist=lambda unit: coordinator.resume(
-                unit.tenant_id, unit.run_id,
-            )),
+            UnitWorkerPolicy(
+                after_persist=lambda unit: coordinator.resume(
+                    unit.tenant_id,
+                    unit.run_id,
+                )
+            ),
         )
         service = RunPlanningService(
             RunPlanningDependencies(control_plane, store, executor, build_source_catalog()),
-            execution, clock.now,
+            execution,
+            clock.now,
         )
         yield _Runtime(
-            control_plane, store, executor, service, coordinator, RunUnitCommandHandler(worker),
+            control_plane,
+            store,
+            executor,
+            service,
+            coordinator,
+            RunUnitCommandHandler(worker),
             clock,
         )
 
@@ -176,8 +221,7 @@ def _fixture(source: str, name: str) -> Any:
 def _sihd_inputs() -> list[tuple[dict[str, Any], pl.DataFrame]]:
     subtypes = ("SIHD_INTERNACAO", "SIHD_PROC_AIH")
     return [
-        ({k: v for k, v in sihd_spec(s).items() if k != "rows_file"},
-         pl.DataFrame(sihd_rows(s)))
+        ({k: v for k, v in sihd_spec(s).items() if k != "rows_file"}, pl.DataFrame(sihd_rows(s)))
         for s in subtypes
     ]
 
@@ -185,8 +229,10 @@ def _sihd_inputs() -> list[tuple[dict[str, Any], pl.DataFrame]]:
 def _bpa_inputs() -> list[tuple[dict[str, Any], pl.DataFrame]]:
     rows = _fixture("bpa", "raw_rows.json")
     return [
-        (_fixture("bpa", f"raw_manifest_{s.lower()}.json"),
-         pl.DataFrame(rows[s], schema_overrides={"prd_qt_p": pl.Float64}))
+        (
+            _fixture("bpa", f"raw_manifest_{s.lower()}.json"),
+            pl.DataFrame(rows[s], schema_overrides={"prd_qt_p": pl.Float64}),
+        )
         for s in ("BPA_C", "BPA_I")
     ]
 
@@ -204,7 +250,9 @@ _RAW_INPUTS = {"sihd": _sihd_inputs, "bpa": _bpa_inputs, "sia": _sia_inputs}
 
 
 def _seed_raw(
-    runtime: _Runtime, spec: dict[str, Any], frame: pl.DataFrame,
+    runtime: _Runtime,
+    spec: dict[str, Any],
+    frame: pl.DataFrame,
 ) -> RawManifestRef:
     output = BytesIO()
     frame.write_parquet(output, compression="zstd", compression_level=3)
@@ -212,31 +260,54 @@ def _seed_raw(
     digest = sha256(body).hexdigest()
     object_key = spec["object_key"].replace(spec["competencia"], _COMPETENCIA)
     runtime.store.put(object_key, BytesIO(body), digest)
-    manifest = RawManifest.model_validate_json(json.dumps({
-        **spec, "competencia": _COMPETENCIA, "object_key": object_key,
-        "object_sha256": digest, "size_bytes": len(body), "row_count": frame.height,
-    }))
-    key = (f"raw/{_TENANT}/{manifest.source_type.value}/{_COMPETENCIA}/"
-           f"{manifest.snapshot_id}/manifest.json")
+    manifest = RawManifest.model_validate_json(
+        json.dumps(
+            {
+                **spec,
+                "competencia": _COMPETENCIA,
+                "object_key": object_key,
+                "object_sha256": digest,
+                "size_bytes": len(body),
+                "row_count": frame.height,
+            }
+        )
+    )
+    key = (
+        f"raw/{_TENANT}/{manifest.source_type.value}/{_COMPETENCIA}/"
+        f"{manifest.snapshot_id}/manifest.json"
+    )
     payload = manifest.model_dump_json(exclude_none=False, by_alias=False).encode()
     runtime.store.put(key, BytesIO(payload), sha256(payload).hexdigest())
     _register(runtime.control_plane, manifest, key, sha256(payload).hexdigest())
     return RawManifestRef(
-        manifest_id=manifest.manifest_id, manifest_key=key,
-        source_type=manifest.source_type.value, file_subtype=manifest.file_subtype,
+        manifest_id=manifest.manifest_id,
+        manifest_key=key,
+        source_type=manifest.source_type.value,
+        file_subtype=manifest.file_subtype,
         partition=_COMPETENCIA,
     )
 
 
 def _register(
-    control_plane: DynamoDBControlPlane, manifest: RawManifest, key: str, digest: str,
+    control_plane: DynamoDBControlPlane,
+    manifest: RawManifest,
+    key: str,
+    digest: str,
 ) -> None:
     record = RawManifestRecord(
-        tenant_id=_TENANT, manifest_id=manifest.manifest_id, manifest_key=key,
-        agent_id=manifest.agent_id, source_type=manifest.source_type.value,
-        file_subtype=manifest.file_subtype, competencia=_COMPETENCIA,
-        snapshot_mode="FULL", snapshot_id=manifest.snapshot_id, base_snapshot_id=None,
-        sequence=manifest.sequence, previous_manifest_sha256=None, manifest_sha256=digest,
+        tenant_id=_TENANT,
+        manifest_id=manifest.manifest_id,
+        manifest_key=key,
+        agent_id=manifest.agent_id,
+        source_type=manifest.source_type.value,
+        file_subtype=manifest.file_subtype,
+        competencia=_COMPETENCIA,
+        snapshot_mode="FULL",
+        snapshot_id=manifest.snapshot_id,
+        base_snapshot_id=None,
+        sequence=manifest.sequence,
+        previous_manifest_sha256=None,
+        manifest_sha256=digest,
         created_at=_NOW,
     )
     seed_raw_manifest(control_plane, record)
@@ -247,8 +318,13 @@ def _planned_run(runtime: _Runtime, pipeline_id: str) -> tuple[Run, tuple[RawMan
     refs = tuple(_seed_raw(runtime, spec, frame) for spec, frame in _RAW_INPUTS[pipeline_id]())
     assert len(refs) == len(definition.dependencies)
     run = Run(
-        tenant_id=_TENANT, run_id=_RUN_ID, competencia=_COMPETENCIA, dataset_name=pipeline_id,
-        state=RunState.PLANNED, dependencies=definition.dependencies, missing_sources=(),
+        tenant_id=_TENANT,
+        run_id=_RUN_ID,
+        competencia=_COMPETENCIA,
+        dataset_name=pipeline_id,
+        state=RunState.PLANNED,
+        dependencies=definition.dependencies,
+        missing_sources=(),
         created_at=_NOW,
     )
     runtime.control_plane.put_run(run)
@@ -257,9 +333,14 @@ def _planned_run(runtime: _Runtime, pipeline_id: str) -> tuple[Run, tuple[RawMan
 
 def _message(runtime: _Runtime, dispatch: Any, unit_id: str) -> RunUnitMessage:
     return RunUnitMessage(
-        tenant_id=dispatch.tenant_id, run_id=dispatch.run_id, wave_id=dispatch.wave_id,
-        dispatch_id=dispatch.dispatch_id, unit_id=unit_id, owner=dispatch.execution_ref,
-        now=runtime.clock.now(), lease_seconds=_LEASE,
+        tenant_id=dispatch.tenant_id,
+        run_id=dispatch.run_id,
+        wave_id=dispatch.wave_id,
+        dispatch_id=dispatch.dispatch_id,
+        unit_id=unit_id,
+        owner=dispatch.execution_ref,
+        now=runtime.clock.now(),
+        lease_seconds=_LEASE,
     )
 
 
@@ -302,7 +383,9 @@ def _by_id(units: tuple[RunUnit, ...]) -> list[str]:
 
 
 def _assert_dag_replay(
-    runtime: _Runtime, planned: Run, refs: tuple[RawManifestRef, ...],
+    runtime: _Runtime,
+    planned: Run,
+    refs: tuple[RawManifestRef, ...],
 ) -> None:
     persisted = runtime.control_plane.list_run_units(_TENANT, _RUN_ID)
     replanned = plan_run(PlanRequest(run=planned, manifests=refs, deployment_limit=_LIMIT))

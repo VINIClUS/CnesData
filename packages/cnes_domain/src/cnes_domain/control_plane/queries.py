@@ -2,12 +2,13 @@
 
 from dataclasses import dataclass
 
-from cnes_domain.control_plane.entities import require_competencia, require_key_component
+from cnes_domain.types import TenantId
+from cnes_domain.validators import require_competencia, require_key_component
 
 
 @dataclass(frozen=True, slots=True)
 class RawIdentity:
-    tenant_id: str
+    tenant_id: TenantId
     source_type: str
     file_subtype: str
     competencia: str
@@ -36,7 +37,7 @@ class RawManifestChainQuery:
 
 @dataclass(frozen=True, slots=True)
 class RawManifestByIdQuery:
-    tenant_id: str
+    tenant_id: TenantId
     manifest_id: str
 
     def __post_init__(self) -> None:

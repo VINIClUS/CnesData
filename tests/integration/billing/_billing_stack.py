@@ -51,6 +51,7 @@ from cnes_domain.billing.models import (
     SubscriptionStatus,
 )
 from cnes_domain.control_plane.entities import RunDependency
+from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_items import (
     encode_account,
@@ -194,7 +195,7 @@ def make_plan(plan_version_id: str, max_agents: int, prices: tuple[str, ...]) ->
 def make_run_request() -> CreateRunRequest:
     return CreateRunRequest(
         billing_account_id=ACCOUNT_ID,
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         run_id="run-1",
         competencia="2026-08",
         dataset_name="cnes",
@@ -207,7 +208,9 @@ def make_run_request() -> CreateRunRequest:
 
 
 def webhook_body(
-    event_id: str, event_type: str = "checkout.session.completed", created: int = 1_780_000_123,
+    event_id: str,
+    event_type: str = "checkout.session.completed",
+    created: int = 1_780_000_123,
 ) -> bytes:
     obj = {"object": "checkout.session", "customer": CUSTOMER, "subscription": SUBSCRIPTION}
     event = {"id": event_id, "type": event_type, "created": created, "data": {"object": obj}}
@@ -348,9 +351,13 @@ class BillingStack:
         signing_key: str = SIGNING_KEY,
     ) -> Any:
         payload = webhook_body(event_id, event_type)
-        return self.http.post(WEBHOOK_URL, content=payload, headers={
-            "Stripe-Signature": sign(payload, signing_key),
-        })
+        return self.http.post(
+            WEBHOOK_URL,
+            content=payload,
+            headers={
+                "Stripe-Signature": sign(payload, signing_key),
+            },
+        )
 
     def drain(self) -> Any:
         return self.recovery.drain_inbox(100)

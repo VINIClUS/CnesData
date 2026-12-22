@@ -41,9 +41,11 @@ class RecoveryRemote(Remote):
 
     def store(self, resource: Resource, owner: Ownership | None = None) -> None:
         self.rows[(resource.service, resource.resource_id)] = (
-            resource, owner or Ownership(
+            resource,
+            owner
+            or Ownership(
                 ACCOUNT, owned_tags(), "aws-global" if resource.service == "iam" else "us-east-2"
-            )
+            ),
         )
 
     def inventory(self, service: str, cursor: str | None, context: RequestContext) -> Page:
@@ -54,8 +56,7 @@ class RecoveryRemote(Remote):
             self.touch("inventory_error", service, cursor)
             raise ServiceFailure("inventory=unavailable")
         rows = [
-            r for key, (r, _) in self.rows.items()
-            if key[0] == service and key not in self.hidden
+            r for key, (r, _) in self.rows.items() if key[0] == service and key not in self.hidden
         ]
         page = self.paginate(rows, cursor)
         self.touch("inventory_result", service, cursor, page)
@@ -80,10 +81,14 @@ class RecoveryRemote(Remote):
         result = row[1] if row else None
         self.touch("lookup_result", *key, result)
         if self.appear_after_lookup is not None:
-            self.store(self.appear_after_lookup, Ownership(
-                OTHER_ACCOUNT, {},
-                "aws-global" if self.appear_after_lookup.service == "iam" else "us-east-2",
-            ))
+            self.store(
+                self.appear_after_lookup,
+                Ownership(
+                    OTHER_ACCOUNT,
+                    {},
+                    "aws-global" if self.appear_after_lookup.service == "iam" else "us-east-2",
+                ),
+            )
         return result
 
     def delete(self, resource: Resource, bypass: bool, context: RequestContext) -> None:
@@ -140,7 +145,8 @@ def assert_inventory_after(lab: Lab, resource: Resource, after: int) -> None:
 
 def assert_absence_after_delete(lab: Lab, resource: Resource) -> None:
     deletes = [
-        i for i, e in enumerate(lab.events)
+        i
+        for i, e in enumerate(lab.events)
         if e[:3] == ("delete", resource.service, resource.resource_id)
     ]
     assert deletes
@@ -166,7 +172,10 @@ def test_id_ausente_confirmado_aposenta_so_apos_lookup_e_lista(lab: Lab) -> None
     index = lab.events.index(lookup)
     final = lab.events[index + 1 :]
     assert {e[1] for e in final if e[0] == "inventory_result"} == {
-        "cognito", "dynamodb", "s3", "iam"
+        "cognito",
+        "dynamodb",
+        "s3",
+        "iam",
     }
     assert not any(e[0] == "delete" for e in lab.events)
 
@@ -218,9 +227,7 @@ def test_delete_sem_resposta_exige_lookup_e_recupera_id_ausente(lab: Lab) -> Non
 def test_id_visivel_com_outro_nome_nao_e_aposentado(lab: Lab) -> None:
     resource = Resource("s3", "renamed-bucket", NAME)
     remote = recovery(lab, resource)
-    remote.store(
-        replace(resource, name="foreign-name"), Ownership(OTHER_ACCOUNT, {}, "us-east-2")
-    )
+    remote.store(replace(resource, name="foreign-name"), Ownership(OTHER_ACCOUNT, {}, "us-east-2"))
     outcome = lifecycle.janitor(lab.spec, lab.ports())
     assert outcome.status == "incomplete"
     assert_reference_retained(lab, resource)
@@ -292,7 +299,10 @@ def test_segundo_janitor_e_idempotente(lab: Lab) -> None:
     assert fresh.journal().read_bytes() == durable
     assert not any(e[0] in {"create", "delete", "lookup", "probe"} for e in fresh.events)
     assert {e[1] for e in fresh.events if e[0] == "inventory"} == {
-        "cognito", "dynamodb", "s3", "iam"
+        "cognito",
+        "dynamodb",
+        "s3",
+        "iam",
     }
 
 
@@ -358,8 +368,13 @@ def test_lookup_presente_e_lista_visivel_limpam_com_controle_positivo(lab: Lab) 
 @pytest.mark.parametrize(
     "lookup_state",
     [
-        "present", "timeout", "AccessDenied", "NoSuchTagSet",
-        "invalid_cursor", "empty_response", "s3_404",
+        "present",
+        "timeout",
+        "AccessDenied",
+        "NoSuchTagSet",
+        "invalid_cursor",
+        "empty_response",
+        "s3_404",
     ],
 )
 def test_delete_aceito_reutiliza_recibo_ate_ausencia_confirmada(
@@ -384,7 +399,8 @@ def test_delete_aceito_reutiliza_recibo_ate_ausencia_confirmada(
     assert ("delete_accepted", *key) in lab.events
     result = (
         ("lookup_result", *key, Ownership(ACCOUNT, owned_tags(), "us-east-2"))
-        if lookup_state == "present" else ("lookup_error", *key, lookup_state)
+        if lookup_state == "present"
+        else ("lookup_error", *key, lookup_state)
     )
     lookups = [i for i, e in enumerate(lab.events) if i > max(deletes) and e == result]
     assert lookups

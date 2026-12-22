@@ -1,4 +1,5 @@
 """Testes do scanner de ausência do runtime legado (MIG-014)."""
+
 from __future__ import annotations
 
 import shutil
@@ -44,7 +45,8 @@ def test_normaliza_pandas_gbq_e_bigquery_storage_no_manifest(tmp_path: Path) -> 
     text = 'deps = [\n  "pandas_gbq>=0.2",\n  "google-cloud-bigquery-storage",\n]\n'
 
     assert _tokens(tmp_path, "packages/cnes_infra/pyproject.toml", text) == [
-        "pandas-gbq", "google-cloud-bigquery",
+        "pandas-gbq",
+        "google-cloud-bigquery",
     ]
 
 
@@ -76,7 +78,9 @@ def test_rejeita_tokens_do_storage_legado(tmp_path: Path) -> None:
     text = "S3PresignedStorage\ncnes_infra.storage.s3_presigned\nbucket cnesdata-landing\n"
 
     assert _tokens(tmp_path, "docs/development.md", text) == [
-        "S3PresignedStorage", "s3_presigned", "cnesdata-landing",
+        "S3PresignedStorage",
+        "s3_presigned",
+        "cnesdata-landing",
     ]
 
 
@@ -94,27 +98,33 @@ def test_comentario_de_supressao_nao_silencia(tmp_path: Path) -> None:
     assert _tokens(tmp_path, "scripts/x.py", text) == ["alembic"]
 
 
-@pytest.mark.parametrize("rel", [
-    "tests/integration/test_x.py",
-    "apps/central_api/tests/test_x.py",
-    "scripts/tests/test_x.py",
-    "scripts/x_test.py",
-    "apps/dump_agent_go/internal/x_test.go",
-    "apps/web_dashboard/src/x.test.tsx",
-    "uv.lock",
-    "apps/web_dashboard/bun.lock",
-    "apps/dump_agent_go/go.sum",
-    "docs/project-context.md",
-])
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "tests/integration/test_x.py",
+        "apps/central_api/tests/test_x.py",
+        "scripts/tests/test_x.py",
+        "scripts/x_test.py",
+        "apps/dump_agent_go/internal/x_test.go",
+        "apps/web_dashboard/src/x.test.tsx",
+        "uv.lock",
+        "apps/web_dashboard/bun.lock",
+        "apps/dump_agent_go/go.sum",
+        "docs/project-context.md",
+    ],
+)
 def test_ignora_arquivo_fora_do_escopo(tmp_path: Path, rel: str) -> None:
     assert _tokens(tmp_path, rel, "sqlalchemy DB_URL\n") == []
 
 
-@pytest.mark.parametrize("rel", [
-    "docs/superpowers/specs/x.md",
-    "docs/runbooks/legacy-retirement-attestation.md",
-    "scripts/check_no_legacy_runtime.py",
-])
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "docs/superpowers/specs/x.md",
+        "docs/runbooks/legacy-retirement-attestation.md",
+        "scripts/check_no_legacy_runtime.py",
+    ],
+)
 def test_excecao_por_path_libera_qualquer_token(tmp_path: Path, rel: str) -> None:
     assert _tokens(tmp_path, rel, "minio DB_URL KEYCLOAK_X\n") == []
 
@@ -150,7 +160,8 @@ def _git_repo(root: Path) -> None:
 
 
 def test_main_sai_1_e_lista_path_linha_token(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     _git_repo(tmp_path)
     _write(tmp_path, "docker-compose.yml", "services:\n  minio:\n    image: x\n")
@@ -170,10 +181,16 @@ def test_main_sai_0_sem_achados(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert "legacy_runtime_findings=0" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("rel", [
-    "README.md", "CLAUDE.md", "apps/central_api/CLAUDE.md", "docs/architecture.md",
-    "docs/runbooks/operacao-geral.md",
-])
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "README.md",
+        "CLAUDE.md",
+        "apps/central_api/CLAUDE.md",
+        "docs/architecture.md",
+        "docs/runbooks/operacao-geral.md",
+    ],
+)
 def test_escopo_sem_docs_ignora_docs_operacionais(tmp_path: Path, rel: str) -> None:
     _write(tmp_path, rel, "Sobe o MinIO com DB_URL.\n")
 
@@ -187,11 +204,14 @@ def test_escopo_sem_docs_mantem_codigo_e_config(tmp_path: Path) -> None:
     assert scan(tmp_path, [rel], scope="no-docs") == [Finding(rel, 1, "DB_URL")]
 
 
-@pytest.mark.parametrize("rel", [
-    "deploy/prod/docker-compose.prod.yml",
-    "deploy/prod/deploy.sh",
-    "docs/runbooks/deploy-main.md",
-])
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "deploy/prod/docker-compose.prod.yml",
+        "deploy/prod/deploy.sh",
+        "docs/runbooks/deploy-main.md",
+    ],
+)
 def test_paths_da_prod_legada_removida_nao_tem_mais_excecao(tmp_path: Path, rel: str) -> None:
     assert _tokens(tmp_path, rel, "MinIO DB_URL\n") == ["minio", "DB_URL"]
 
@@ -203,7 +223,8 @@ def test_runbook_aposentado_nao_libera_mais_o_bucket_de_landing(tmp_path: Path) 
 
 
 def test_main_no_escopo_sem_docs_ignora_readme(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     _git_repo(tmp_path)
     _write(tmp_path, "README.md", "Sobe o MinIO.\n")
@@ -224,15 +245,21 @@ def test_main_recusa_root_inexistente(tmp_path: Path) -> None:
         main(["--root", str(tmp_path / "ausente")])
 
 
-@pytest.mark.parametrize(("rel", "text", "token"), [
-    ("docker-compose.yml", "    image: postgres:16-alpine\n", "postgres-image"),
-    (".github/workflows/x.yml", "        image: postgres:16-alpine\n", "postgres-image"),
-    ("docker-compose.yml", "    image: quay.io/keycloak/keycloak:25.0\n", "keycloak"),
-    (".env.example", "URL=postgresql://u:p@h/db\n", "postgresql-url"),
-    (".github/workflows/x.yml", "  X: postgresql+asyncpg://u:p@h/db\n", "postgresql-url"),
-])
+@pytest.mark.parametrize(
+    ("rel", "text", "token"),
+    [
+        ("docker-compose.yml", "    image: postgres:16-alpine\n", "postgres-image"),
+        (".github/workflows/x.yml", "        image: postgres:16-alpine\n", "postgres-image"),
+        ("docker-compose.yml", "    image: quay.io/keycloak/keycloak:25.0\n", "keycloak"),
+        (".env.example", "URL=postgresql://u:p@h/db\n", "postgresql-url"),
+        (".github/workflows/x.yml", "  X: postgresql+asyncpg://u:p@h/db\n", "postgresql-url"),
+    ],
+)
 def test_rejeita_servico_legado_em_compose_ci_e_env(
-    tmp_path: Path, rel: str, text: str, token: str,
+    tmp_path: Path,
+    rel: str,
+    text: str,
+    token: str,
 ) -> None:
     assert token in _tokens(tmp_path, rel, text)
 
@@ -247,22 +274,28 @@ def test_placeholder_de_producao_libera_a_url_postgresql(tmp_path: Path) -> None
     assert _tokens(tmp_path, ".github/workflows/production-runtime.yml", text) == []
 
 
-@pytest.mark.parametrize("rel", [
-    "apps/dump_agent_go/scripts/ci/raw_smoke.ps1",
-    "apps/web_dashboard/scripts/smoke.sh",
-])
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "apps/dump_agent_go/scripts/ci/raw_smoke.ps1",
+        "apps/web_dashboard/scripts/smoke.sh",
+    ],
+)
 def test_scripts_de_app_entram_no_escopo(tmp_path: Path, rel: str) -> None:
     assert _tokens(tmp_path, rel, '$env:DB_URL = "x"\n') == ["DB_URL"]
 
 
-@pytest.mark.parametrize(("source", "expected"), [
-    ("import minio_helper\n", []),
-    ("import alembic_utils\n", []),
-    ("import minio\n", ["minio"]),
-    ("from minio.api import Minio\n", ["minio"]),
-    ("import psycopg2.extras\n", ["psycopg"]),
-    ("import psycopg_pool\n", ["psycopg"]),
-    ("from google.cloud import bigquery_storage\n", ["google-cloud-bigquery"]),
-])
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("import minio_helper\n", []),
+        ("import alembic_utils\n", []),
+        ("import minio\n", ["minio"]),
+        ("from minio.api import Minio\n", ["minio"]),
+        ("import psycopg2.extras\n", ["psycopg"]),
+        ("import psycopg_pool\n", ["psycopg"]),
+        ("from google.cloud import bigquery_storage\n", ["google-cloud-bigquery"]),
+    ],
+)
 def test_import_compara_nome_exato_do_modulo(source: str, expected: list[str]) -> None:
     assert [token for _l, _c, token in _python_hits(source)] == expected

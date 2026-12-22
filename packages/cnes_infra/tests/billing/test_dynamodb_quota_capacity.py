@@ -18,18 +18,19 @@ from cnes_domain.billing.errors import (
     RetryableBillingError,
 )
 from cnes_domain.billing.models import CapacityKind, ReservationStatus, SubscriptionStatus
-from cnes_infra.billing.dynamodb_items import deterministic_id, outbox_item
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
-from cnes_infra.billing.dynamodb_quota_capacity import (
-    CAPACITY_RESERVATION_TTL,
-    CapacityTransition,
-)
-from cnes_infra.billing.dynamodb_quota_items import (
+from cnes_infra.billing._dynamodb_quota_items import (
     CAPACITY_SCOPE,
     encode_capacity_reservation,
     quota_event,
     usage_counter,
 )
+from cnes_infra.billing.dynamodb_items import deterministic_id, outbox_item
+from cnes_infra.billing.dynamodb_quota_capacity import (
+    CAPACITY_RESERVATION_TTL,
+    CapacityReservations,
+    CapacityTransition,
+)
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import (
     capacity_reservation_key,
     capacity_usage_key,
@@ -41,6 +42,7 @@ from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
     HASH_B,
     TENANT,
+    QuotaEnv,
     make_capacity_command,
     make_quota_snapshot,
     quota_env,
@@ -240,7 +242,7 @@ def test_replay_concorrente_na_falha_retorna_reserva_gravada() -> None:
     with quota_env() as env:
         winner = partial(env.repo.reserve_capacity, make_capacity_command())
         client = _ContendedClient(env.client, 1, winner)
-        repo = DynamoQuotaReservations(client, TABLE_NAME, env.clock.now)
+        repo = QuotaLedger(client, TABLE_NAME, env.clock.now)
 
         reservation = repo.reserve_capacity(make_capacity_command())
 
@@ -330,7 +332,7 @@ def test_liberacao_apos_consumo_decrementa_uma_vez() -> None:
 def test_contencao_transitoria_e_repetida_ate_sucesso() -> None:
     with quota_env() as env:
         env.repo.reserve_capacity(make_capacity_command())
-        repo = DynamoQuotaReservations(_ContendedClient(env.client, 2), TABLE_NAME, env.clock.now)
+        repo = QuotaLedger(_ContendedClient(env.client, 2), TABLE_NAME, env.clock.now)
 
         assert repo.consume_capacity(_consume()).status is ReservationStatus.CONSUMED
 
@@ -338,7 +340,7 @@ def test_contencao_transitoria_e_repetida_ate_sucesso() -> None:
 def test_contencao_persistente_levanta_erro_retentavel() -> None:
     with quota_env() as env:
         env.repo.reserve_capacity(make_capacity_command())
-        repo = DynamoQuotaReservations(_ContendedClient(env.client, 3), TABLE_NAME, env.clock.now)
+        repo = QuotaLedger(_ContendedClient(env.client, 3), TABLE_NAME, env.clock.now)
 
         with pytest.raises(RetryableBillingError) as error:
             repo.release_capacity(_release())
@@ -347,13 +349,17 @@ def test_contencao_persistente_levanta_erro_retentavel() -> None:
         assert _counter(env) == 1
 
 
+def _capacity(env: QuotaEnv) -> CapacityReservations:
+    return CapacityReservations(env.client, TABLE_NAME, env.clock.now)
+
+
 def test_transicao_com_guarda_ausente_falhando_retorna_falso() -> None:
     with quota_env() as env:
         env.repo.reserve_capacity(make_capacity_command())
         guard = absent_check_action(TABLE_NAME, entitlement_snapshot_key(ACCOUNT))
         change = CapacityTransition(ReservationStatus.RELEASED, NOW, "expired", (guard,))
 
-        assert env.repo._transition_capacity(_stored(env), change) is False
+        assert _capacity(env).transition(_stored(env), change) is False
         assert _counter(env) == 1
         assert _stored(env)["status"]["S"] == "reserved"
 
@@ -363,10 +369,8 @@ def test_transicao_liberada_sem_motivo_omite_reason_code() -> None:
         env.repo.reserve_capacity(make_capacity_command())
         change = CapacityTransition(ReservationStatus.RELEASED, NOW)
 
-        assert env.repo._transition_capacity(_stored(env), change) is True
+        assert _capacity(env).transition(_stored(env), change) is True
         assert "reason_code" not in _events(env)["quota.released"]
-
-
 
 
 def test_carencia_expirada_nega_capacidade_sem_escrever() -> None:

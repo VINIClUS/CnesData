@@ -31,6 +31,13 @@ os apps deployáveis.
 - 100% branch coverage é gate de CI para este pacote
 - `_LAZY_ATTRS` em `cnes_infra.config` não tem equivalente aqui — domínio
   não lê env vars diretamente (receber via parâmetro)
+- Contratos `icontract` só em função pura escalar, com condição nomeada e tipada (lambda
+  quebra o pyright strict). Função viva recebe o contrato por chamada
+  (`f = icontract.ensure(cond)(_f)`), porque o mutmut pula função decorada. Todo alvo dos
+  `MODULES` de `scripts/quality/adapters/crosshair.py` (`nightly.d/70`) entra em `TARGETS` se
+  o CrossHair acha uma semente própria a 20 s de CPU por condição; senão, em `RUNTIME_ONLY`.
+  Alvo de `TARGETS` que levanta por desenho leva uma linha `:raises X:` na implementação,
+  mesmo privada: é o formato que o CrossHair lê (ver `docs/quality.md`).
 
 ## Module Map
 

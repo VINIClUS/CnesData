@@ -16,9 +16,8 @@ from cnes_domain.control_plane.commands import (
     ReserveRunDispatch,
     TransitionRun,
 )
-from cnes_domain.control_plane.entities import AccessRequest, Membership, RunDependency
+from cnes_domain.control_plane.entities import Membership, RunDependency
 from cnes_domain.control_plane.enums import (
-    AccessRequestState,
     AgentState,
     DispatchOutcome,
     DispatchState,
@@ -27,16 +26,12 @@ from cnes_domain.control_plane.enums import (
 )
 from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost, NotFound
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
+from cnes_infra.control_plane._claim_actions import unit_item
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.control_plane.dynamodb_claims import DynamoDBClaims
 from cnes_infra.control_plane.dynamodb_codec import put_action
-from cnes_infra.control_plane.dynamodb_keys import (
-    entity_key,
-    item_key,
-    key_component,
-    unit_key,
-)
+from cnes_infra.control_plane.dynamodb_keys import entity_key, item_key, key_component, unit_key
 from packages.cnes_infra.tests.contracts.clock import (
     _NOW,
     _TENANT,
@@ -89,6 +84,7 @@ class ClientSpy:
         self.calls: list[str] = []
         self.query_requests: list[dict[str, Any]] = []
         self.requests: list[tuple[str, dict[str, Any]]] = []
+
     def transact_write_items(self, **kwargs: Any) -> dict[str, Any]:
         actions: list[dict[str, Any]] = kwargs["TransactItems"]
         self.calls.append("transact_write_items")
@@ -307,6 +303,8 @@ def _hide_unit_from_gsi(adapter: DynamoDBControlPlane, unit_id: str) -> None:
     item.pop("gsi5pk")
     item.pop("gsi5sk")
     adapter._client.put_item(TableName=_TABLE_NAME, Item=item)
+
+
 def test_claims_retornam_none_quando_cas_perde_corrida(ctx: _DynamoContext) -> None:
     adapter, clock = ctx
     adapter.put_agent(_agent("agent-a"))
@@ -345,9 +343,7 @@ def test_claim_job_com_relogio_futuro_nao_toma_lease_vivo(ctx: _DynamoContext) -
 @pytest.mark.parametrize(
     "reported_now", [(_NOW - timedelta(hours=1),), (_NOW + timedelta(hours=1),)]
 )
-def test_renovacao_de_job_usa_relogio_autoritativo(
-    ctx: _DynamoContext, reported_now: Any
-) -> None:
+def test_renovacao_de_job_usa_relogio_autoritativo(ctx: _DynamoContext, reported_now: Any) -> None:
     adapter, clock = ctx
     adapter.put_agent(_agent("agent-a"))
     adapter.create_job(_job("job-a"), _event("job-created"))
@@ -376,29 +372,6 @@ def test_commit_retorna_sucesso_quando_resposta_da_transacao_confirmada_se_perde
     assert completed.state is RunUnitState.SUCCEEDED
     assert adapter.list_run_units(_TENANT, "run-a")[0] == completed
     assert adapter.get_outbox_event(event.event_id) == event
-
-
-def test_token_de_commit_diferencia_tabelas(ctx: _DynamoContext) -> None:
-    adapter, clock = ctx
-    command = _commit_command("a" * 16, "worker-a", 1)
-    event = _event("unit-completed")
-    other = DynamoDBControlPlane(adapter._client, "another-control-plane", clock.now)
-
-    token = adapter._commit_client_request_token(command, event)
-
-    assert other._commit_client_request_token(command, event) != token
-
-
-def test_token_de_commit_nao_colide_com_separador_em_identificadores(
-    ctx: _DynamoContext,
-) -> None:
-    adapter, _ = ctx
-    command = _commit_command("a" * 16, "worker-a", 1).model_copy(update={"unit_id": "a"})
-    first = adapter._commit_client_request_token(command, _event("b\x1fc"))
-    colliding = command.model_copy(update={"unit_id": "a\x1fb"})
-    second = adapter._commit_client_request_token(colliding, _event("c"))
-
-    assert second != first
 
 
 @pytest.mark.parametrize("error_type", [ReadTimeoutError, ConnectionClosedError])
@@ -449,12 +422,8 @@ def test_commit_repete_transacao_com_token_estavel_apos_timeout_antes_da_respost
     assert adapter.list_run_units(_TENANT, "run-a")[0] == completed
 
 
-def test_commit_repete_apos_transacao_em_progresso(
-    ctx: _DynamoContext, monkeypatch: Any
-) -> None:
-    monkeypatch.setattr(
-        "cnes_infra.control_plane.dynamodb_claims.sleep", lambda _: None, raising=False
-    )
+def test_commit_repete_apos_transacao_em_progresso(ctx: _DynamoContext, monkeypatch: Any) -> None:
+    monkeypatch.setattr("cnes_infra.control_plane.dynamodb_claims.sleep", lambda _: None)
     adapter, clock = ctx
     dispatch = _prepare_unit(adapter, clock)
     claimed = _claim_unit(adapter, clock, dispatch.dispatch_id, "worker-a")
@@ -502,7 +471,7 @@ def test_commit_aguarda_transacao_em_progresso_inicial(
                 "output_manifests": command.output_manifests,
             }
         )
-        adapter._put_direct(adapter._unit_item(winner))
+        adapter._put_direct(unit_item(winner))
         adapter._put_direct(adapter._outbox_item(event))
 
     def in_progress_then_timeout(_: list[dict[str, Any]]) -> None:
@@ -643,7 +612,7 @@ def test_commit_propaga_conflito_se_repeticao_apos_timeout_nao_encontra_replay(
                 "output_manifests": command.output_manifests,
             }
         )
-        adapter._put_direct(adapter._unit_item(winner))
+        adapter._put_direct(unit_item(winner))
 
     adapter._client = ClientSpy(
         adapter._client, before_transaction=timeout_then_persist_incompatible
@@ -671,7 +640,7 @@ def test_commit_propaga_conflito_quando_evento_persistido_nao_corresponde(
             }
         )
         different_event = event.model_copy(update={"payload": {"event_id": "different"}})
-        adapter._put_direct(adapter._unit_item(winner))
+        adapter._put_direct(unit_item(winner))
         adapter._put_direct(adapter._outbox_item(different_event))
 
     adapter._client = ClientSpy(adapter._client, before_transaction=persist_winner_incompativel)
@@ -706,22 +675,6 @@ def test_falha_opcional_rele_parent_apos_cas_concorrente(ctx: _DynamoContext) ->
         RunUnitState.SUCCEEDED_DEGRADED,
         ("CNES/ST", "SIHD/AIH"),
     )
-
-
-def test_access_request_propaga_conflito_sem_winner(ctx: _DynamoContext) -> None:
-    adapter, _ = ctx
-    request = AccessRequest(
-        tenant_id=_TENANT,
-        request_id="missing-winner",
-        user_id="user-a",
-        state=AccessRequestState.PENDING,
-        decided_by=None,
-        decided_at=None,
-    )
-    adapter._client = ClientSpy(adapter._client, before_transaction=_raise_transaction_canceled)
-    with pytest.raises(Conflict, match="transaction_conflict"):
-        adapter.put_access_request(request, _event("missing-winner"))
-    assert adapter.get_access_request(_TENANT, "missing-winner") is None
 
 
 def test_unit_ausente_nao_e_reivindicada_nem_finalizada(ctx: _DynamoContext) -> None:
@@ -803,11 +756,11 @@ def test_dispatch_expirado_rejeita_unidade_omitida(ctx: _DynamoContext) -> None:
     adapter._put_direct(adapter._dispatch_item(terminal_dispatch))
     with pytest.raises(Conflict, match="dispatch_unit_unavailable"):
         adapter.reserve_run_dispatch(replacement)
-    adapter._put_direct(adapter._unit_item(_unit("unit-001")))
+    adapter._put_direct(unit_item(_unit("unit-001")))
 
     def mutate_prior_then_replace(_: list[dict[str, Any]]) -> None:
         stale = _unit("unit-001").model_copy(update={"state": RunUnitState.SUCCEEDED})
-        contender._put_direct(contender._unit_item(stale))
+        contender._put_direct(unit_item(stale))
 
     adapter._client = ClientSpy(adapter._client, before_transaction=mutate_prior_then_replace)
     with pytest.raises(Conflict, match="transaction_conflict"):
@@ -820,7 +773,7 @@ def test_dispatch_expirado_rejeita_unidade_omitida(ctx: _DynamoContext) -> None:
     with pytest.raises(Conflict, match="dispatch_unit_missing"):
         adapter.reserve_run_dispatch(replacement)
     terminal = _unit("unit-001").model_copy(update={"state": RunUnitState.SUCCEEDED})
-    adapter._put_direct(adapter._unit_item(terminal))
+    adapter._put_direct(unit_item(terminal))
     with pytest.raises(Conflict, match="dispatch_unit_unavailable"):
         adapter.reserve_run_dispatch(replacement.model_copy(update={"unit_ids": ("unit-001",)}))
 
@@ -875,7 +828,7 @@ def test_commit_rejeita_dispatch_obsoleto(ctx: _DynamoContext) -> None:
     dispatch = _prepare_unit(adapter, clock)
     claimed = _claim_unit(adapter, clock, dispatch.dispatch_id, "worker-a")
     stale = claimed.model_copy(update={"dispatch_id": "b" * 16})
-    adapter._put_direct(adapter._unit_item(stale))
+    adapter._put_direct(unit_item(stale))
     with pytest.raises(FenceRejected, match="unit_dispatch_rejected"):
         adapter.commit_run_unit(
             _commit_command(dispatch.dispatch_id, "worker-a", claimed.fencing_token),
@@ -883,22 +836,7 @@ def test_commit_rejeita_dispatch_obsoleto(ctx: _DynamoContext) -> None:
         )
 
 
-def test_validador_rejeita_lease_corrompido_sem_prazo() -> None:
-    unit = _unit("unit-a").model_copy(
-        update={
-            "state": "LEASED",
-            "fencing_token": 1,
-            "dispatch_id": "a" * 16,
-            "lease_owner": "worker-a",
-            "lease_until": None,
-        }
-    )
-    command = _commit_command("a" * 16, "worker-a", 1)
-    with pytest.raises(LeaseLost, match="unit_lease_expired"):
-        DynamoDBClaims._validate_unit_fence(unit, command, _NOW)
-
-
-def _membership(tenant_id: str = _TENANT, user_id: str = "user-1") -> Membership:
+def _membership(tenant_id: TenantId = _TENANT, user_id: str = "user-1") -> Membership:
     return Membership(tenant_id=tenant_id, user_id=user_id, role="gestor", created_at=_NOW)
 
 
@@ -913,12 +851,12 @@ def test_put_membership_grava_projecao_gsi1(ctx: _DynamoContext) -> None:
 
 def test_candidatos_refletem_membership_gravada_e_revogada(ctx: _DynamoContext) -> None:
     adapter, _ = ctx
-    adapter.put_membership(_membership("tenant-a"))
-    adapter.put_membership(_membership("tenant-b"))
-    adapter.put_membership(_membership("tenant-c", user_id="user-2"))
+    adapter.put_membership(_membership(TenantId("tenant-a")))
+    adapter.put_membership(_membership(TenantId("tenant-b")))
+    adapter.put_membership(_membership(TenantId("tenant-c"), user_id="user-2"))
     candidates = DynamoDBMembershipCandidates(adapter._client, _TABLE_NAME)
     assert set(candidates.list_candidates("user-1")) == {"tenant-a", "tenant-b"}
-    key = entity_key("tenant-a", "MEMBERSHIP", "user-1")
+    key = entity_key(TenantId("tenant-a"), "MEMBERSHIP", "user-1")
     adapter._client.delete_item(TableName=_TABLE_NAME, Key=item_key(*key))
     assert candidates.list_candidates("user-1") == ("tenant-b",)
 

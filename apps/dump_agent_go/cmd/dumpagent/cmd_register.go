@@ -1,9 +1,10 @@
 // Package main — cmd_register: `dumpagent register` subcommand.
 //
 // One-shot enrollment flow:
-//   parse flags → load CA pin → bootstrap HTTPS → device flow →
-//   keypair + CSR → POST /provision/cert (3x retry) →
-//   persist cert/key/refresh → mTLS smoke probe → exit 0
+//
+//	parse flags → load CA pin → bootstrap HTTPS → device flow →
+//	keypair + CSR → POST /provision/cert (3x retry) →
+//	persist cert/key/refresh → mTLS smoke probe → exit 0
 //
 // Exit codes:
 //

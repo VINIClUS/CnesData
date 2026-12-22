@@ -1,4 +1,5 @@
 """cert_extensions: OIDs do PEN IANA 67386 + valor DER UTF8String estrito."""
+
 import pytest
 
 from cnes_infra.auth.cert_extensions import (
@@ -33,7 +34,8 @@ def test_codifica_comprimento_em_bytes_e_nao_em_caracteres():
 
 
 @pytest.mark.parametrize(
-    "valor", ["354130", "agent-0f3c", "ação", "x" * 127, "y" * 128, "z" * 300],
+    "valor",
+    ["354130", "agent-0f3c", "ação", "x" * 127, "y" * 128, "z" * 300],
 )
 def test_decodifica_ida_e_volta(valor):
     assert decode_extension_value(encode_extension_value(valor)) == valor

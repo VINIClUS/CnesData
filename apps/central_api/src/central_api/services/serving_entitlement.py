@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from cnes_domain.billing.models import EntitlementDecision
     from cnes_domain.control_plane.entities import DatasetVersion
     from cnes_domain.ports.serving import ServingAccessPort, ServingGrant, ServingRequest
+    from cnes_domain.types import TenantId
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +38,7 @@ SERVING_DENIED_EVENT = "serving.denied"
 
 class DatasetVersionReader(Protocol):
     def get_dataset_version(
-        self, tenant_id: str, dataset_name: str, version_id: str
+        self, tenant_id: TenantId, dataset_name: str, version_id: str
     ) -> DatasetVersion | None: ...
 
 
@@ -83,9 +84,13 @@ class EntitledServingAccess:
         if decision.access_level is AccessLevel.READ_ONLY and decision.quota_limit is not None:
             self._require_retention(request, (account, grant), decision.quota_limit)
         anchor = partial(self._version_created_at, request, grant)
-        self._gates.observer.observe(ShadowObservation(
-            EntitlementAction.SERVING_ACCESS, request.tenant_id, retention_anchor=anchor,
-        ))
+        self._gates.observer.observe(
+            ShadowObservation(
+                EntitlementAction.SERVING_ACCESS,
+                request.tenant_id,
+                retention_anchor=anchor,
+            )
+        )
         return grant
 
     def _decide(self, request: ServingRequest) -> tuple[str, EntitlementDecision]:
@@ -93,7 +98,8 @@ class EntitledServingAccess:
         try:
             account = self._gates.accounts.resolve(request.tenant_id)
             decision = self._gates.gate.authorize_serving_access(
-                GateRequest(account, request.tenant_id), allow_cached=_SERVING_ALLOW_CACHED,
+                GateRequest(account, request.tenant_id),
+                allow_cached=_SERVING_ALLOW_CACHED,
             )
         except BillingAccountMissing as error:
             raise self._deny(request, account, _Denial(error.code, _BLOCKED)) from error
@@ -105,31 +111,41 @@ class EntitledServingAccess:
         return account, decision
 
     def _deny(
-        self, request: ServingRequest, aggregate_id: str, denial: _Denial,
+        self,
+        request: ServingRequest,
+        aggregate_id: str,
+        denial: _Denial,
     ) -> ServingUnavailable:
         logger.warning(
-            "serving_denied reason=%s access_level=%s", denial.reason, denial.level,
+            "serving_denied reason=%s access_level=%s",
+            denial.reason,
+            denial.level,
         )
         if self._gates.audit is not None:
             now = self._clock()
             # One durable event per tenant/dataset/reason and hour keeps polling clients from
             # writing an outbox row per request.
             bucket = deterministic_id(
-                request.tenant_id, request.dataset_name, denial.reason, now.strftime("%Y%m%d%H"),
+                request.tenant_id,
+                request.dataset_name,
+                denial.reason,
+                now.strftime("%Y%m%d%H"),
             )
-            self._gates.audit.append(BillingAuditEvent(
-                event_id=f"{SERVING_DENIED_EVENT}:{bucket}",
-                event_type=SERVING_DENIED_EVENT,
-                aggregate_id=aggregate_id,
-                actor_id=request.user_id,
-                reason_code=denial.reason,
-                occurred_at=now,
-                attributes={
-                    "tenant_id": request.tenant_id,
-                    "dataset_name": request.dataset_name,
-                    "access_level": denial.level,
-                },
-            ))
+            self._gates.audit.append(
+                BillingAuditEvent(
+                    event_id=f"{SERVING_DENIED_EVENT}:{bucket}",
+                    event_type=SERVING_DENIED_EVENT,
+                    aggregate_id=aggregate_id,
+                    actor_id=request.user_id,
+                    reason_code=denial.reason,
+                    occurred_at=now,
+                    attributes={
+                        "tenant_id": request.tenant_id,
+                        "dataset_name": request.dataset_name,
+                        "access_level": denial.level,
+                    },
+                )
+            )
         return ServingUnavailable(denial.code or denial.reason)
 
     def _require_retention(
@@ -144,7 +160,9 @@ class EntitledServingAccess:
             raise self._deny(request, account, denial)
 
     def _version_created_at(
-        self, request: ServingRequest, grant: ServingGrant,
+        self,
+        request: ServingRequest,
+        grant: ServingGrant,
     ) -> datetime | None:
         version = self._versions.get_dataset_version(
             grant.tenant_id, request.dataset_name, grant.version_id

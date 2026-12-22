@@ -29,15 +29,29 @@ if TYPE_CHECKING:
 
 _GROUP_KEY = ("competencia", "cnes", "sigtap", "cbo", "file_subtype")
 _RECONCILIATION_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
-    "tenant_id": pl.String, "competencia": pl.String, "cnes": pl.String, "sigtap": pl.String,
-    "cbo": pl.String, "file_subtype": pl.String, "linhas": pl.Int64, "linhas_aceitas": pl.Int64,
-    "qtd_apresentada": pl.Int64, "qtd_aceita": pl.Int64,
-    "source_record_ids": pl.List(pl.String), "source_manifest_ids": pl.List(pl.String),
+    "tenant_id": pl.String,
+    "competencia": pl.String,
+    "cnes": pl.String,
+    "sigtap": pl.String,
+    "cbo": pl.String,
+    "file_subtype": pl.String,
+    "linhas": pl.Int64,
+    "linhas_aceitas": pl.Int64,
+    "qtd_apresentada": pl.Int64,
+    "qtd_aceita": pl.Int64,
+    "source_record_ids": pl.List(pl.String),
+    "source_manifest_ids": pl.List(pl.String),
 }
 _DIVERGENCE_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
-    "tenant_id": pl.String, "competencia": pl.String, "file_subtype": pl.String,
-    "cnes": pl.String, "source_record_id": pl.String, "field": pl.String, "code": pl.String,
-    "raw_value": pl.String, "source_manifest_id": pl.String,
+    "tenant_id": pl.String,
+    "competencia": pl.String,
+    "file_subtype": pl.String,
+    "cnes": pl.String,
+    "source_record_id": pl.String,
+    "field": pl.String,
+    "code": pl.String,
+    "raw_value": pl.String,
+    "source_manifest_id": pl.String,
 }
 _RECONCILIATION_SCHEMA_VERSION = "bpa-reconciliation-v1"
 _DIVERGENCE_SCHEMA_VERSION = "bpa-divergence-v1"
@@ -63,12 +77,14 @@ def reconcile_bpa(request: ReconcileRequest, store: ObjectStorePort) -> Reconcil
     divergences = _divergences(data, issues, request)
     return ReconcileResult(
         reconciliation_manifest=_write(
-            store, request,
+            store,
+            request,
             (request.reconciliation_key, "reconciliation", _RECONCILIATION_SCHEMA_VERSION),
             reconciled,
         ),
         divergence_manifest=_write(
-            store, request,
+            store,
+            request,
             (request.divergence_key, "divergence", _DIVERGENCE_SCHEMA_VERSION),
             divergences,
         ),
@@ -84,7 +100,7 @@ def _normalized_by_leaf(request: ReconcileRequest) -> dict[str, OutputManifest]:
     return by_leaf
 
 
-def _aggregate(data: pl.DataFrame, tenant_id: str) -> pl.DataFrame:
+def _aggregate(data: pl.DataFrame, raw_tenant: str) -> pl.DataFrame:
     quantity = pl.col("quantidade").fill_null(0)
     grouped = data.group_by(list(_GROUP_KEY)).agg(
         pl.len().alias("linhas"),
@@ -94,7 +110,7 @@ def _aggregate(data: pl.DataFrame, tenant_id: str) -> pl.DataFrame:
         pl.col("source_record_id").sort().alias("source_record_ids"),
         pl.col("_source_manifest_id").unique().sort().alias("source_manifest_ids"),
     )
-    grouped = grouped.with_columns(pl.lit(tenant_id).alias("tenant_id"))
+    grouped = grouped.with_columns(pl.lit(raw_tenant).alias("tenant_id"))
     return (
         grouped.select(list(_RECONCILIATION_SCHEMA))
         .cast(cast("_CastSchema", _RECONCILIATION_SCHEMA))
@@ -106,7 +122,9 @@ def _divergences(
     data: pl.DataFrame, issues: pl.DataFrame, request: ReconcileRequest
 ) -> pl.DataFrame:
     origin = data.select(
-        "source_record_id", "cnes", pl.col("_source_manifest_id").alias("source_manifest_id"),
+        "source_record_id",
+        "cnes",
+        pl.col("_source_manifest_id").alias("source_manifest_id"),
     )
     joined = issues.join(origin, on="source_record_id", how="left")
     joined = joined.with_columns(

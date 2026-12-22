@@ -34,27 +34,28 @@ APEX = "cnesdata.com.br"
 API_URL = "https://api.cnesdata.com.br/api/v1"
 LOGIN_ORIGIN = "https://cnesdata-prod54qgag.auth.us-east-2.amazoncognito.com"
 STATIC_BUCKET_DEFAULTS = {
-    "id": "cnesdata-fixture", "arn": "arn:aws:s3:::cnesdata-fixture",
+    "id": "cnesdata-fixture",
+    "arn": "arn:aws:s3:::cnesdata-fixture",
     "bucket_regional_domain_name": "fixture-other.s3.us-east-2.amazonaws.com",
 }
 BOUNDARIES = {
     "a": {
         "serving_host": "fixture-a.s3.us-east-2.amazonaws.com",
         "certificate_arn": (
-            "arn:aws:acm:us-east-1:123456789012:certificate/"
-            "11111111-1111-4111-8111-111111111111"
+            "arn:aws:acm:us-east-1:123456789012:certificate/11111111-1111-4111-8111-111111111111"
         ),
-        "distribution_domain": "d1111111111111.cloudfront.net", "distribution_id": "E1111111111111",
+        "distribution_domain": "d1111111111111.cloudfront.net",
+        "distribution_id": "E1111111111111",
         "record_name": "_1111111111111111.cnesdata.com.br.",
         "record_value": "_aaaaaaaaaaaaaaaa.acm-validations.aws.",
     },
     "b": {
         "serving_host": "fixture-b.s3.us-east-2.amazonaws.com",
         "certificate_arn": (
-            "arn:aws:acm:us-east-1:123456789012:certificate/"
-            "22222222-2222-4222-8222-222222222222"
+            "arn:aws:acm:us-east-1:123456789012:certificate/22222222-2222-4222-8222-222222222222"
         ),
-        "distribution_domain": "d2222222222222.cloudfront.net", "distribution_id": "E2222222222222",
+        "distribution_domain": "d2222222222222.cloudfront.net",
+        "distribution_id": "E2222222222222",
         "record_name": "_2222222222222222.cnesdata.com.br.",
         "record_value": "_bbbbbbbbbbbbbbbb.acm-validations.aws.",
     },
@@ -86,15 +87,21 @@ def _mock_provider(boundary: Node, alias: bool = False) -> str:
             "arn": "arn:aws:cloudfront::123456789012:function/fixture-spa",
         },
         "aws_acm_certificate": {
-            "arn": boundary["certificate_arn"], "id": boundary["certificate_arn"],
+            "arn": boundary["certificate_arn"],
+            "id": boundary["certificate_arn"],
             "subject_alternative_names": [APEX],
-            "domain_validation_options": [{
-                "domain_name": APEX, "resource_record_name": boundary["record_name"],
-                "resource_record_type": "CNAME", "resource_record_value": boundary["record_value"],
-            }],
+            "domain_validation_options": [
+                {
+                    "domain_name": APEX,
+                    "resource_record_name": boundary["record_name"],
+                    "resource_record_type": "CNAME",
+                    "resource_record_value": boundary["record_value"],
+                }
+            ],
         },
         "aws_cloudfront_distribution": {
-            "id": boundary["distribution_id"], "domain_name": boundary["distribution_domain"],
+            "id": boundary["distribution_id"],
+            "domain_name": boundary["distribution_domain"],
             "arn": f"arn:aws:cloudfront::123456789012:distribution/{boundary['distribution_id']}",
         },
     }
@@ -111,36 +118,55 @@ def _mock_provider(boundary: Node, alias: bool = False) -> str:
 def _static_overrides(boundary: Node, artifacts: Node) -> list[Node]:
     seeds = artifacts["seeds"]
     record = dict(next(item for item in seeds if item["address"].endswith("aws_s3_bucket.data")))
-    data = {"id": "cnesdata-prod-data", "arn": "arn:aws:s3:::cnesdata-prod-data",
-            "bucket_regional_domain_name": boundary["serving_host"]}
-    record["fields"] = {name: {"value": value, "source": {"boundary": boundary}}
-                        for name, value in data.items()}
+    data = {
+        "id": "cnesdata-prod-data",
+        "arn": "arn:aws:s3:::cnesdata-prod-data",
+        "bucket_regional_domain_name": boundary["serving_host"],
+    }
+    record["fields"] = {
+        name: {"value": value, "source": {"boundary": boundary}} for name, value in data.items()
+    }
     return preserve_root_mock_defaults(
-        merge_identity_records(seeds, [record]), artifacts["configuration"], artifacts["schema"],
-        {"value": STATIC_BUCKET_DEFAULTS["bucket_regional_domain_name"],
-         "source": "tests/production/infra/test_static_web_composition.py::STATIC_BUCKET_DEFAULTS"},
+        merge_identity_records(seeds, [record]),
+        artifacts["configuration"],
+        artifacts["schema"],
+        {
+            "value": STATIC_BUCKET_DEFAULTS["bucket_regional_domain_name"],
+            "source": (
+                "tests/production/infra/test_static_web_composition.py::STATIC_BUCKET_DEFAULTS"
+            ),
+        },
     )
 
 
 def _suite(boundary: Node, shared_outputs: Node, overrides: list[Node]) -> str:
     providers = _mock_provider(boundary) + _mock_provider(boundary, alias=True)
-    return (providers + '\nrun "composicao_static_web" {\n  command = plan\n  variables {\n'
-            + f'    shared_outputs = {json.dumps(shared_outputs)}\n  }}\n'
-            + _override_hcl(overrides) + "}\n")
+    return (
+        providers
+        + '\nrun "composicao_static_web" {\n  command = plan\n  variables {\n'
+        + f"    shared_outputs = {json.dumps(shared_outputs)}\n  }}\n"
+        + _override_hcl(overrides)
+        + "}\n"
+    )
 
 
 def _tofu(workspace: Workspace, label: str, arguments: tuple[str, ...]) -> Node:
     executable, environment = workspace.tofu
     command = [executable, f"-chdir={workspace.root}", *arguments]
     result = subprocess.run(  # noqa: S603
-        command, check=False, capture_output=True, env=environment, text=True,
+        command,
+        check=False,
+        capture_output=True,
+        env=environment,
+        text=True,
     )
     evidence = workspace.root / ".test-evidence"
     evidence.mkdir(exist_ok=True)
     (evidence / f"{label}.stdout").write_text(result.stdout, encoding="utf-8")
     (evidence / f"{label}.stderr").write_text(result.stderr, encoding="utf-8")
     (evidence / f"{label}.json").write_text(
-        json.dumps({"command": command, "returncode": result.returncode}), encoding="utf-8",
+        json.dumps({"command": command, "returncode": result.returncode}),
+        encoding="utf-8",
     )
     assert result.returncode == 0, (
         f"native_setup_failed command={label} rc={result.returncode} "
@@ -151,13 +177,12 @@ def _tofu(workspace: Workspace, label: str, arguments: tuple[str, ...]) -> Node:
     messages = [json.loads(line) for line in result.stdout.splitlines()]
     statuses = {
         m["test_run"]["run"]: m["test_run"]["status"]
-        for m in messages if m.get("type") == "test_run"
+        for m in messages
+        if m.get("type") == "test_run"
     }
     errors = [m for m in messages if m.get("diagnostic", {}).get("severity") == "error"]
     plans = [m["test_plan"] for m in messages if m.get("type") == "test_plan"]
-    message = (
-        f"native_plan_unavailable statuses={statuses} errors={errors} plans={len(plans)}"
-    )
+    message = f"native_plan_unavailable statuses={statuses} errors={errors} plans={len(plans)}"
     assert statuses == {"composicao_static_web": "pass"}, message
     assert not errors, message
     assert len(plans) == 1, message
@@ -171,7 +196,9 @@ def static_web_boundary(request: pytest.FixtureRequest) -> Node:
 
 @pytest.fixture(scope="module")
 def static_web_workspace(
-    static_web_boundary: Node, tofu_context: Tofu, prod_root: Path,
+    static_web_boundary: Node,
+    tofu_context: Tofu,
+    prod_root: Path,
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Workspace:
     directory = tmp_path_factory.mktemp("sw")
@@ -186,13 +213,23 @@ def static_web_workspace(
     assert Path(mirror).is_dir(), "native_provider_mirror_required"
     environment.update({"TF_DATA_DIR": str(directory / "data"), "TF_CLI_CONFIG_FILE": os.devnull})
     workspace = Workspace(root, (tofu_context[0], environment), static_web_boundary, {})
-    _tofu(workspace, "init", (
-        "init", "-backend=false", "-input=false", "-lockfile=readonly", f"-plugin-dir={mirror}",
-    ))
-    workspace.artifacts.update({
-        "configuration": _tofu(workspace, "configuration", ("show", "-json", "-config")),
-        "version": _tofu(workspace, "version", ("version", "-json")),
-    })
+    _tofu(
+        workspace,
+        "init",
+        (
+            "init",
+            "-backend=false",
+            "-input=false",
+            "-lockfile=readonly",
+            f"-plugin-dir={mirror}",
+        ),
+    )
+    workspace.artifacts.update(
+        {
+            "configuration": _tofu(workspace, "configuration", ("show", "-json", "-config")),
+            "version": _tofu(workspace, "version", ("version", "-json")),
+        }
+    )
     schema = _provider_schema(workspace.tofu, root, workspace.artifacts, (f"-plugin-dir={mirror}",))
     workspace.artifacts["schema"] = schema
     workspace.artifacts["seeds"] = root_identity_seeds(
@@ -201,21 +238,27 @@ def static_web_workspace(
     workspace.artifacts["overrides"] = _static_overrides(static_web_boundary, workspace.artifacts)
     records = {name: workspace.artifacts[name] for name in ("seeds", "overrides")}
     (Path(environment["TF_DATA_DIR"]) / "root-identity-records.json").write_text(
-        json.dumps(records, indent=2), encoding="utf-8",
+        json.dumps(records, indent=2),
+        encoding="utf-8",
     )
     return workspace
 
 
 @pytest.fixture(scope="module")
 def static_web_composition(
-    static_web_workspace: Workspace, valid_shared_outputs: Node,
+    static_web_workspace: Workspace,
+    valid_shared_outputs: Node,
 ) -> Composition:
     root = static_web_workspace.root
     tests = root / "tests"
     tests.mkdir(exist_ok=True)
     (tests / "composition.tftest.hcl").write_text(
-        _suite(static_web_workspace.boundary, valid_shared_outputs,
-               static_web_workspace.artifacts["overrides"]), encoding="utf-8",
+        _suite(
+            static_web_workspace.boundary,
+            valid_shared_outputs,
+            static_web_workspace.artifacts["overrides"],
+        ),
+        encoding="utf-8",
     )
     validation = _tofu(static_web_workspace, "validation", ("validate", "-json"))
     assert validation.get("valid") is True, f"native_validation_failed diagnostics={validation}"
@@ -310,9 +353,9 @@ def test_raiz_agenda_static_web_e_acm_do_produto(static_web_composition: Composi
     oac = _resource(composition, "module.static_web.aws_cloudfront_origin_access_control.this")
     assert oac["signing_behavior"] == "always"
     assert _resource(composition, "module.static_web.aws_cloudfront_distribution.this")["enabled"]
-    assert _resource(composition, "module.static_web.aws_wafv2_web_acl.this")[
-        "scope"
-    ] == "CLOUDFRONT"
+    assert (
+        _resource(composition, "module.static_web.aws_wafv2_web_acl.this")["scope"] == "CLOUDFRONT"
+    )
     assert _resource(composition, "aws_acm_certificate.static_web")["domain_name"] == APEX
     calls = _configured(composition).get("module_calls", {})
     assert [n for n, c in calls.items() if c["source"] == "../../modules/static-web"] == [
@@ -326,8 +369,9 @@ def test_composicao_consume_cognito_serving_e_certificado(
     composition = static_web_composition
     boundary = composition.workspace.boundary
     distribution = _resource(composition, "module.static_web.aws_cloudfront_distribution.this")
-    assert distribution["viewer_certificate"][0]["acm_certificate_arn"] == (
-        boundary["certificate_arn"]
+    assert (
+        distribution["viewer_certificate"][0]["acm_certificate_arn"]
+        == (boundary["certificate_arn"])
     )
     assert _report_only_csp(composition) == (
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -353,7 +397,8 @@ def test_composicao_permanece_em_validacao_sem_hsts(static_web_composition: Comp
     waf = _resource(composition, "module.static_web.aws_wafv2_web_acl.this")
     groups = [rule["statement"][0]["managed_rule_group_statement"][0] for rule in waf["rule"]]
     assert sorted((group["name"], group["vendor_name"]) for group in groups) == [
-        ("AWSManagedRulesAmazonIpReputationList", "AWS"), ("AWSManagedRulesCommonRuleSet", "AWS"),
+        ("AWSManagedRulesAmazonIpReputationList", "AWS"),
+        ("AWSManagedRulesCommonRuleSet", "AWS"),
     ]
 
 
@@ -373,13 +418,19 @@ def test_acm_apex_dns_e_borda_us_east_1(static_web_composition: Composition) -> 
     assert acm["domain_name"] == APEX
     assert acm["validation_method"] == "DNS"
     assert set(acm.get("subject_alternative_names") or ()) <= {APEX}
-    assert all(acm.get(k) is None for k in (
-        "private_key", "certificate_body", "certificate_chain", "certificate_authority_arn",
-    ))
+    assert all(
+        acm.get(k) is None
+        for k in (
+            "private_key",
+            "certificate_body",
+            "certificate_chain",
+            "certificate_authority_arn",
+        )
+    )
     for address in ("aws_acm_certificate.static_web", "module.static_web.aws_wafv2_web_acl.this"):
-        assert _region(
-            composition, address
-        ) == "us-east-1", f"edge_region_required address={address}"
+        assert _region(composition, address) == "us-east-1", (
+            f"edge_region_required address={address}"
+        )
     assert _region(composition, "module.static_web.aws_s3_bucket.this") == "us-east-2"
     source = (composition.workspace.root / "main.tf").read_text(encoding="utf-8")
     acm_source = _block(source, 'resource "aws_acm_certificate" "static_web"')

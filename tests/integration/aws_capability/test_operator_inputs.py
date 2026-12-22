@@ -147,9 +147,7 @@ def test_fabrica_de_sessao_sem_token_nao_herda_o_token_do_operador(lab: Lab) -> 
     assert isinstance(ports.services, AwsServices)
     factory = ports.services.ports.session
     assert factory is not None
-    session = factory(
-        {"AWS_ACCESS_KEY_ID": "KEY_CANARY", "AWS_SECRET_ACCESS_KEY": "SECRET_CANARY"}
-    )
+    session = factory({"AWS_ACCESS_KEY_ID": "KEY_CANARY", "AWS_SECRET_ACCESS_KEY": "SECRET_CANARY"})
     assert isinstance(session, AwsCommands)
     assert "AWS_SESSION_TOKEN" not in session.environment
     keys = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY")

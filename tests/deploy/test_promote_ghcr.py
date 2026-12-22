@@ -32,8 +32,13 @@ def _ghcr_env(tmp_path: Path, step: str) -> dict[str, str]:
     (out / "release").mkdir()
     (out / "release/release.json").write_text(json.dumps(release_record()))
     (out / "bundle.ref").write_text(f"{GHCR}/promotion@{DIGEST}\n")
-    env |= {"GHCR_PRIVATE": "1", "DEPLOY_PYTHON": str(python), "REAL_PYTHON": sys.executable,
-            "COSIGN_KEY_FILE": "cosign.key", "COSIGN_PASSWORD": "p"}
+    env |= {
+        "GHCR_PRIVATE": "1",
+        "DEPLOY_PYTHON": str(python),
+        "REAL_PYTHON": sys.executable,
+        "COSIGN_KEY_FILE": "cosign.key",
+        "COSIGN_PASSWORD": "p",
+    }
     if step == "resolve":
         (tmp_path / "release.json").write_text(json.dumps(release_record()))
         env |= {"CRANE_MODE": "present", "CRANE_DIGEST": RELEASE_DIGEST, "RELEASE_TREE": TREE}

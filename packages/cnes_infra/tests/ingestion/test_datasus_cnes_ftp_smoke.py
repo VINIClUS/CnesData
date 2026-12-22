@@ -6,6 +6,7 @@ import os
 
 import pytest
 
+from cnes_domain.types import TenantId
 from cnes_infra.ingestion.datasus_cnes_transport import (
     DatasusCnesFtpTransport,
     DatasusCnesRequest,
@@ -18,7 +19,7 @@ pytestmark = pytest.mark.skipif(
 
 def test_ftp_publica_pf_sem_expor_dados_pessoais():
     request = DatasusCnesRequest(
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         competencia="2026-01",
         file_subtype="CNES_VINCULO",
         snapshot_id="smoke",

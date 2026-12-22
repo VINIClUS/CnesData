@@ -9,9 +9,9 @@ from cnes_domain.control_plane.entities import OutboxEvent
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.control_plane.transitions import transition_run
 from cnes_infra.billing.dynamodb_items import outbox_item, put_new, transact
-from cnes_infra.billing.dynamodb_quota import DynamoQuotaReservations
+from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.dynamodb_revocation_units import RunContext, load_context
-from cnes_infra.control_plane.dynamodb_codec import Action, check_action, payload, put_action
+from cnes_infra.control_plane.dynamodb_codec import Action, payload, put_action
 from cnes_infra.control_plane.dynamodb_run_codec import run_item
 
 _STALE = "run_revocation_stale"
@@ -41,7 +41,7 @@ class PublicationDenial:
     def __init__(self, client: Any, table_name: str, clock: ClockPort) -> None:
         self._client = client
         self._table = table_name
-        self._quota = DynamoQuotaReservations(client, table_name, clock)
+        self._quota = QuotaLedger(client, table_name, clock)
 
     def fail(self, command: FailDeniedPublicationCommand, event: OutboxEvent) -> bool:
         """Falha o Run com publicação negada.
@@ -67,7 +67,7 @@ class PublicationDenial:
         failed = transition_run(context.run, RunState.FAILED)
         return (
             put_action(self._table, run_item(failed), payload(context.run_item)),
-            check_action(self._table, context.companion_item),
+            context.companion.guard(self._table),
             put_new(self._table, outbox_item(event)),
             *self._release(context, command),
         )
@@ -79,7 +79,9 @@ class PublicationDenial:
         if reservation_id is None:
             return ()
         return self._quota.release_reserved_actions(
-            context.state.billing_account_id, reservation_id, command.failed_at,
+            context.state.billing_account_id,
+            reservation_id,
+            command.failed_at,
             command.reason_code,
         )
 

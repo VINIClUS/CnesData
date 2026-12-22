@@ -15,8 +15,7 @@ from cnes_domain.billing.errors import (
     QuotaExceeded,
 )
 from cnes_domain.billing.models import ReservationKind, ReservationStatus, SubscriptionStatus
-from cnes_infra.billing.dynamodb_items import decode_idempotency_record, deterministic_id
-from cnes_infra.billing.dynamodb_quota_items import (
+from cnes_infra.billing._dynamodb_quota_items import (
     ANALYTICS_SCOPE,
     RUN_SCOPE,
     decode_analytics_result,
@@ -26,6 +25,7 @@ from cnes_infra.billing.dynamodb_quota_items import (
     scan_attributes,
     usage_counter,
 )
+from cnes_infra.billing.dynamodb_items import decode_idempotency_record, deterministic_id
 from cnes_infra.billing.keys import (
     entitlement_snapshot_key,
     reservation_key,

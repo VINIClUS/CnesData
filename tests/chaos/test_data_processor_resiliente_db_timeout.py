@@ -1,4 +1,5 @@
 """DB timeout triggers CircuitBreaker — job safely re-enqueues."""
+
 from __future__ import annotations
 
 import pytest

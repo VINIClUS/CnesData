@@ -4,6 +4,7 @@ Caddy (`client_auth verify_if_given`) proves key possession during the TLS
 handshake and overwrites X-SSL-Client-Cert. Callers must only trust the header
 from an allowlisted proxy peer; `verify_peer_cert` re-checks chain + validity.
 """
+
 from __future__ import annotations
 
 import base64
@@ -14,6 +15,7 @@ from cryptography import x509
 from cryptography.exceptions import InvalidSignature
 from cryptography.x509.oid import NameOID
 
+from cnes_domain.types import TenantId, parse_tenant_id
 from cnes_infra.auth.cert_extensions import (
     AGENT_ID_OID,
     TENANT_ID_OID,
@@ -44,7 +46,9 @@ def extract_peer_cert(request: Request) -> x509.Certificate:
 
 
 def verify_peer_cert(
-    cert: x509.Certificate, root_cert_pem: bytes, now: dt.datetime,
+    cert: x509.Certificate,
+    root_cert_pem: bytes,
+    now: dt.datetime,
 ) -> None:
     """Raises: OAuthError 401 se não emitido pela CA ou fora da validade."""
     root = x509.load_pem_x509_certificate(root_cert_pem)
@@ -57,7 +61,8 @@ def verify_peer_cert(
 
 
 def _read_oid_value(
-    cert: x509.Certificate, oid: x509.ObjectIdentifier,
+    cert: x509.Certificate,
+    oid: x509.ObjectIdentifier,
 ) -> str:
     for ext in cert.extensions:
         if ext.oid == oid and isinstance(ext.value, x509.UnrecognizedExtension):
@@ -72,8 +77,13 @@ def read_agent_id(cert: x509.Certificate) -> str:
     return _read_oid_value(cert, AGENT_ID_OID)
 
 
-def read_tenant_id(cert: x509.Certificate) -> str:
-    return _read_oid_value(cert, TENANT_ID_OID)
+def read_tenant_id(cert: x509.Certificate) -> TenantId:
+    """Raises: OAuthError 401 se o OID faltar ou não for componente de chave válido."""
+    raw = _read_oid_value(cert, TENANT_ID_OID)
+    try:
+        return parse_tenant_id(raw)
+    except ValueError as exc:
+        raise _invalid_token() from exc
 
 
 def read_machine_id(cert: x509.Certificate) -> str:

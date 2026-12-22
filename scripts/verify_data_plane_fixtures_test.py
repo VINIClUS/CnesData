@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -11,7 +12,11 @@ from typing import Any
 import polars as pl
 import pytest
 
-from scripts.verify_data_plane_fixtures import FixtureError, verify_fixture_set
+from scripts.verify_data_plane_fixtures import (
+    FixtureError,
+    update_fixture_set,
+    verify_fixture_set,
+)
 
 VERSIONED_ROOT = Path(__file__).parents[1] / "docs" / "fixtures" / "data-plane"
 
@@ -182,3 +187,84 @@ def test_cli_retorna_nao_zero_para_fixture_invalida(tmp_path: Path) -> None:
 
 def test_valida_conjunto_versionado() -> None:
     verify_fixture_set(VERSIONED_ROOT, _load_manifest(VERSIONED_ROOT))
+
+
+def _edita_fonte_local(root: Path) -> None:
+    filename = "cnes-local-v1.parquet"
+    local = pl.read_parquet(root / filename)
+    editado = local.with_columns(
+        pl.when(pl.col("CPF") == "90000000002")
+        .then(pl.lit(35, dtype=pl.Int64))
+        .otherwise(pl.col("CH_TOTAL"))
+        .alias("CH_TOTAL")
+    )
+    editado.write_parquet(
+        root / filename,
+        compression="zstd",
+        compression_level=3,
+        statistics=True,
+        row_group_size=5,
+    )
+
+
+def _roda_cli(root: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "scripts/verify_data_plane_fixtures.py", str(root)],
+        cwd=Path(__file__).parents[1],
+        env={**os.environ, **env},
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_update_golden_regrava_derivados_apos_edicao_deliberada_da_fonte(
+    tmp_path: Path,
+) -> None:
+    root, _ = _copy_fixture_set(tmp_path)
+    _edita_fonte_local(root)
+    with pytest.raises(FixtureError, match="field=sha256"):
+        verify_fixture_set(root, _load_manifest(root))
+
+    update_fixture_set(root, _load_manifest(root))
+
+    manifest = _load_manifest(root)
+    verify_fixture_set(root, manifest)
+    gold = pl.read_parquet(root / "cnes-gold-v2.parquet")
+    assert gold.filter(pl.col("CPF") == "90000000002")["CH_TOTAL"].to_list() == [35]
+    assert [item["local_value"] for item in manifest["divergences"]] == [
+        "PROFISSIONAL TESTE 002",
+        35,
+    ]
+
+
+def test_update_golden_em_fixture_atual_preserva_todos_os_bytes(tmp_path: Path) -> None:
+    root, manifest = _copy_fixture_set(tmp_path)
+
+    update_fixture_set(root, manifest)
+
+    for path in VERSIONED_ROOT.iterdir():
+        assert (root / path.name).read_bytes() == path.read_bytes(), path.name
+
+
+def test_cli_fixture_desatualizada_falha_e_indica_o_comando_de_update(tmp_path: Path) -> None:
+    root, _ = _copy_fixture_set(tmp_path)
+    _edita_fonte_local(root)
+
+    completed = _roda_cli(root, {})
+
+    assert completed.returncode == 1
+    assert f"update=UPDATE_GOLDEN=1 python scripts/verify_data_plane_fixtures.py {root}" in (
+        completed.stderr
+    )
+
+
+def test_cli_com_update_golden_regrava_e_valida(tmp_path: Path) -> None:
+    root, _ = _copy_fixture_set(tmp_path)
+    _edita_fonte_local(root)
+
+    completed = _roda_cli(root, {"UPDATE_GOLDEN": "1"})
+
+    assert completed.returncode == 0, completed.stderr
+    assert "fixture_update status=written" in completed.stderr
+    verify_fixture_set(root, _load_manifest(root))

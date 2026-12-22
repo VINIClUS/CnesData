@@ -45,7 +45,8 @@ def test_claim_obsoleto_usa_codigo_inbox_claim_stale() -> None:
 
 
 @pytest.mark.parametrize(
-    "error_type", [RetryableBillingError, PermanentBillingError, BillingDependencyError],
+    "error_type",
+    [RetryableBillingError, PermanentBillingError, BillingDependencyError],
 )
 def test_erro_classificado_expoe_codigo_sanitizado(error_type: type[BillingError]) -> None:
     error = error_type("stripe_unavailable")
@@ -54,7 +55,8 @@ def test_erro_classificado_expoe_codigo_sanitizado(error_type: type[BillingError
 
 
 @pytest.mark.parametrize(
-    "raw", ["", "Stripe Unavailable", '{"card": "4242"}', "a" * 65, "9x", None],
+    "raw",
+    ["", "Stripe Unavailable", '{"card": "4242"}', "a" * 65, "9x", None],
 )
 def test_erro_classificado_rejeita_payload_cru(raw: object) -> None:
     with pytest.raises(ValueError, match="unsanitized_error_code"):
@@ -75,7 +77,8 @@ def test_erro_classificado_aceita_detalhe_chave_valor_sanitizado() -> None:
 
 
 @pytest.mark.parametrize(
-    "detail", ["", "price 123", '{"card": "4242"}', "k=v=w", "=v", "k=", "k=v  x=y"],
+    "detail",
+    ["", "price 123", '{"card": "4242"}', "k=v=w", "=v", "k=", "k=v  x=y"],
 )
 def test_erro_classificado_rejeita_detalhe_nao_sanitizado(detail: str) -> None:
     with pytest.raises(ValueError, match="unsanitized_error_detail"):

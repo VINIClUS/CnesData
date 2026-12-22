@@ -190,9 +190,7 @@ def _sequence_inputs(
                 evidence / "processing-provider-schema/data/processing-schema-schema.stdout"
             ).read_text()
         )
-        services = _service_identity_overrides(
-            discovery[A_RUN], native.configuration, schema, root
-        )
+        services = _service_identity_overrides(discovery[A_RUN], native.configuration, schema, root)
         return shared, identities + services, task_identities
     except (FileNotFoundError, KeyError, json.JSONDecodeError, TypeError) as error:
         pytest.fail(f"setup_error stateful_sequence_inputs={error}")
@@ -264,9 +262,7 @@ def _stateful_sequence(
             "phase_a_register_b",
             "phase_b_route_plan",
         ]
-        statuses = {
-            run: event_for(events, "test_run", run)["test_run"]["status"] for run in runs
-        }
+        statuses = {run: event_for(events, "test_run", run)["test_run"]["status"] for run in runs}
         if statuses != dict.fromkeys(runs, "pass"):
             pytest.fail(f"setup_error stateful_sequence_statuses={statuses!r}")
         diagnostics = [
@@ -326,9 +322,7 @@ def test_bootstrap_expoe_cluster_role_e_saida_nula_da_machine(
     processing_native: NativePlans, prod_root: Path
 ) -> None:
     plan = processing_native.plans[ROOT_RUN]
-    cluster = resource_named(
-        plan, "aws_ecs_cluster", f"{PREFIX}-processor", "processor_cluster"
-    )
+    cluster = resource_named(plan, "aws_ecs_cluster", f"{PREFIX}-processor", "processor_cluster")
     assert cluster["change"]["actions"] == ["create"]
     settings = cluster["change"]["after"].get("setting", [])
     assert settings == [{"name": "containerInsights", "value": "disabled"}]
@@ -359,17 +353,29 @@ def _common_grants(plan: Node) -> Grants:
     account = plan["variables"]["shared_outputs"]["value"]["account_id"]
     rule = f"arn:aws:events:us-east-2:{account}:rule/StepFunctionsGetEventsForECSTaskRule"
     logs = (
-        "logs:CreateLogDelivery", "logs:GetLogDelivery", "logs:UpdateLogDelivery",
-        "logs:DeleteLogDelivery", "logs:ListLogDeliveries", "logs:CreateLogStream",
-        "logs:PutLogEvents", "logs:PutResourcePolicy", "logs:DescribeResourcePolicies",
+        "logs:CreateLogDelivery",
+        "logs:GetLogDelivery",
+        "logs:UpdateLogDelivery",
+        "logs:DeleteLogDelivery",
+        "logs:ListLogDeliveries",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents",
+        "logs:PutResourcePolicy",
+        "logs:DescribeResourcePolicies",
         "logs:DescribeLogGroups",
     )
     return (
-        literal_grants(("iam:PassRole",), (roles["unit"], execution), {
-            "StringEquals": {"iam:PassedToService": "ecs-tasks.amazonaws.com"},
-        })
+        literal_grants(
+            ("iam:PassRole",),
+            (roles["unit"], execution),
+            {
+                "StringEquals": {"iam:PassedToService": "ecs-tasks.amazonaws.com"},
+            },
+        )
         | literal_grants(
-            ("events:PutTargets", "events:PutRule", "events:DescribeRule"), (rule,), {},
+            ("events:PutTargets", "events:PutRule", "events:DescribeRule"),
+            (rule,),
+            {},
         )
         | literal_grants(logs, ("*",), {})
     )
@@ -384,10 +390,16 @@ def test_role_step_functions_tem_trust_e_grants_common_exatos_no_bootstrap(
     role = _step_role(processing_native, prod_root, ROOT_RUN)
     exact_step_functions_trust(role, ACCOUNT, expected_machine_arn(plan))
     address = "module.runtime_iam.aws_iam_role_policy.step_functions[0]"
-    assert_policy_grants(plan, role, {
-        "address": address, "name": f"{PREFIX}-step-functions-common",
-        "allowed": [address, "module.processing.aws_iam_role_policy.step_functions_ecs[0]"],
-    }, _common_grants(plan))
+    assert_policy_grants(
+        plan,
+        role,
+        {
+            "address": address,
+            "name": f"{PREFIX}-step-functions-common",
+            "allowed": [address, "module.processing.aws_iam_role_policy.step_functions_ecs[0]"],
+        },
+        _common_grants(plan),
+    )
     assert "ecs:RunTask" not in actions_in_runtime_iam(
         plan, processing_native.configuration, prod_root
     )
@@ -440,8 +452,9 @@ def test_policy_ecs_depende_somente_dos_locals_de_decisao_e_recursos_run_task(
 
 def _call_references(call: Node) -> set[str]:
     found: set[str] = set(call.get("depends_on", []))
-    pending: list[object] = [call.get(key) for key in ("expressions", "count_expression",
-                                                       "for_each_expression")]
+    pending: list[object] = [
+        call.get(key) for key in ("expressions", "count_expression", "for_each_expression")
+    ]
     while pending:
         node = pending.pop()
         if isinstance(node, dict):

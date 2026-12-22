@@ -78,7 +78,9 @@ def external_trace() -> Iterator[list[str]]:
         pytest.param("WAVE_ID", "111111111111111A", id="wave-hex-maiusculo"),
         pytest.param("DISPATCH_ID", "2222", id="dispatch-hex-curto"),
         pytest.param(
-            "EXECUTION_OWNER", "arn:aws:ecs:us-east-2:000000000000:task/x", id="owner-ecs",
+            "EXECUTION_OWNER",
+            "arn:aws:ecs:us-east-2:000000000000:task/x",
+            id="owner-ecs",
         ),
         pytest.param("LEASE_SECONDS", "29", id="lease-abaixo-minimo"),
         pytest.param("LEASE_SECONDS", "3601", id="lease-acima-maximo"),
@@ -86,7 +88,9 @@ def external_trace() -> Iterator[list[str]]:
     ],
 )
 def test_rejeita_envelope_malformado_antes_de_session(
-    external_trace: list[str], name: str, value: str,
+    external_trace: list[str],
+    name: str,
+    value: str,
 ) -> None:
     from data_processor.main import main
 
@@ -106,15 +110,20 @@ def test_rejeita_envelope_malformado_antes_de_session(
         pytest.param({"UNIT_ID": "unit-01"}, id="somente-unidade"),
         pytest.param(
             {
-                "TENANT_ID": "354130", "RUN_ID": "run-01", "WAVE_ID": "1111111111111111",
-                "DISPATCH_ID": "2222222222222222", "UNIT_ID": "unit-01", "LEASE_SECONDS": "3600",
+                "TENANT_ID": "354130",
+                "RUN_ID": "run-01",
+                "WAVE_ID": "1111111111111111",
+                "DISPATCH_ID": "2222222222222222",
+                "UNIT_ID": "unit-01",
+                "LEASE_SECONDS": "3600",
             },
             id="owner-ausente",
         ),
     ],
 )
 def test_rejeita_envelope_parcial_antes_de_session(
-    external_trace: list[str], partial: dict[str, str],
+    external_trace: list[str],
+    partial: dict[str, str],
 ) -> None:
     from data_processor.main import main
 
@@ -130,12 +139,18 @@ def test_rejeita_envelope_parcial_antes_de_session(
 @pytest.mark.parametrize(
     "name",
     [
-        "TENANT_ID", "RUN_ID", "WAVE_ID", "DISPATCH_ID", "UNIT_ID", "EXECUTION_OWNER",
+        "TENANT_ID",
+        "RUN_ID",
+        "WAVE_ID",
+        "DISPATCH_ID",
+        "UNIT_ID",
+        "EXECUTION_OWNER",
         "LEASE_SECONDS",
     ],
 )
 def test_recover_rejeita_variavel_de_unidade_presente_vazia_antes_de_session(
-    external_trace: list[str], name: str,
+    external_trace: list[str],
+    name: str,
 ) -> None:
     from data_processor.main import main
 
@@ -160,7 +175,9 @@ def test_recover_rejeita_variavel_de_unidade_presente_vazia_antes_de_session(
     ],
 )
 def test_rejeita_argv_invalido_antes_de_session(
-    external_trace: list[str], values: dict[str, str], args: list[str],
+    external_trace: list[str],
+    values: dict[str, str],
+    args: list[str],
 ) -> None:
     from data_processor.main import main
 
@@ -181,7 +198,9 @@ def test_rejeita_argv_invalido_antes_de_session(
     ],
 )
 def test_invocacao_valida_alcanca_session_e_classifica_falha_externa_como_1(
-    external_trace: list[str], values: dict[str, str], args: list[str],
+    external_trace: list[str],
+    values: dict[str, str],
+    args: list[str],
 ) -> None:
     from data_processor.main import main
 

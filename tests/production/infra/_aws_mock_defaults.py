@@ -2,7 +2,8 @@
 
 BUCKET_REGIONAL_DOMAIN_NAME = "fixture-data.s3.us-east-2.amazonaws.com"
 
-MOCK_AWS_PROVIDERS = '''mock_provider "aws" {
+MOCK_AWS_PROVIDERS = (
+    '''mock_provider "aws" {
   mock_resource "aws_acm_certificate" {
     defaults = {
       arn = "arn:aws:acm:us-east-1:123456789012:certificate/11111111-1111-4111-8111-111111111111"
@@ -20,7 +21,9 @@ MOCK_AWS_PROVIDERS = '''mock_provider "aws" {
   }
   mock_resource "aws_s3_bucket" {
     defaults = {
-      bucket_regional_domain_name = "''' + BUCKET_REGIONAL_DOMAIN_NAME + '''"
+      bucket_regional_domain_name = "'''
+    + BUCKET_REGIONAL_DOMAIN_NAME
+    + '''"
     }
   }
   mock_data "aws_region" {
@@ -49,7 +52,9 @@ mock_provider "aws" {
   }
   mock_resource "aws_s3_bucket" {
     defaults = {
-      bucket_regional_domain_name = "''' + BUCKET_REGIONAL_DOMAIN_NAME + '''"
+      bucket_regional_domain_name = "'''
+    + BUCKET_REGIONAL_DOMAIN_NAME
+    + """"
     }
   }
   mock_data "aws_region" {
@@ -58,4 +63,5 @@ mock_provider "aws" {
     }
   }
 }
-'''
+"""
+)

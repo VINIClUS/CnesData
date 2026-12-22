@@ -14,7 +14,9 @@ from cnes_domain.refresh_tokens import (
     RefreshTokenInvalid,
     RefreshTokenUnavailable,
 )
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
+    AGENT,
     CANARY,
     DIGEST,
     FINGERPRINT,
@@ -91,12 +93,8 @@ def test_cria_par_completo_e_reabre_por_novo_store(dynamodb_case: tuple[Any, Any
     )
     assert read_item(boundary, item_key(OTHER_TENANT, DIGEST, "DIGEST")) is None
     fresh_client = boundary.independent()
-    assert (
-        fresh_store(fresh_client).validate(
-            TOKEN, RefreshTokenContext(TENANT, datetime(2026, 1, 2, 6, tzinfo=UTC))
-        )
-        is not None
-    )
+    context = RefreshTokenContext(TENANT, datetime(2026, 1, 2, 6, tzinfo=UTC))
+    assert fresh_store(fresh_client).has_active_for_agent(AGENT, context)
     assert calls == 1
     writes = requests_for(boundary, "transact_write_items")
     assert len(writes) == 1
@@ -200,7 +198,7 @@ def test_entrada_invalida_precede_fabrica_e_sdk(dynamodb_case: tuple[Any, Any]) 
         return TOKEN
 
     with pytest.raises(RefreshTokenInvalid):
-        fresh_store(boundary, secret).create(token_input(tenant_id="Bad"))
+        fresh_store(boundary, secret).create(token_input(tenant_id=TenantId("Bad")))
     assert calls == 0
     assert requests_for(boundary, "transact_write_items") == []
 
@@ -275,7 +273,7 @@ def test_resposta_perdida_preserva_par_sem_inventar_sucesso(
         original(**kwargs)
         raise ReadTimeoutError(endpoint_url="https://synthetic.invalid")
 
-    boundary.transact_write_items = uncertain  # type: ignore[method-assign]
+    boundary.transact_write_items = uncertain
     with pytest.raises(RefreshTokenUnavailable) as raised:
         store.create(token_input())
     _assert_sanitized(raised.value, caplog)
@@ -289,7 +287,7 @@ def test_resposta_perdida_preserva_par_sem_inventar_sucesso(
     assert factory_calls == 1
     assert len(requests_for(boundary, "transact_write_items")) == 1
     _assert_requests_plaintext_free(boundary)
-    boundary.transact_write_items = original  # type: ignore[method-assign]
+    boundary.transact_write_items = original
     with pytest.raises(RefreshTokenConflict):
         fresh_store(boundary).import_hashed(token_record())
     assert invocations == 1

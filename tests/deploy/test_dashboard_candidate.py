@@ -35,8 +35,14 @@ def _link(name: str) -> tarfile.TarInfo:
         (release_files(), [_link("./assets/x-AbCd1234.js")], "member"),
         ({**release_files(), "../escape.js": b"x"}, [], "key"),
         ({**release_files(), "robots.txt": b"x"}, [], "key"),
-        ({**release_files(), "index.html": index_html("assets/index-AbCd1234.js",
-                                                         theme="theme-init.js")}, [], "relative"),
+        (
+            {
+                **release_files(),
+                "index.html": index_html("assets/index-AbCd1234.js", theme="theme-init.js"),
+            },
+            [],
+            "relative",
+        ),
     ],
     ids=["link", "traversal", "fora-do-contrato", "referencia-relativa"],
 )

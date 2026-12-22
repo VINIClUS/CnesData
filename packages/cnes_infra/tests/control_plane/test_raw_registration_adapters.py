@@ -77,7 +77,8 @@ class _TransactionSpy:
     def _create_marker(self, actions: list[dict[str, Any]]) -> None:
         self.before_transaction = None
         marker = next(
-            action["Update"] for action in actions
+            action["Update"]
+            for action in actions
             if "if_not_exists" in action.get("Update", {}).get("UpdateExpression", "")
         )
         self.client.update_item(**marker)
@@ -146,9 +147,7 @@ def _case_rejection_loses_to_full(adapter: Any, clock: MutableClock) -> None:
     assert adapter.query_raw_resync_state(RawResyncStateQuery(identity, "agent-a")) is None
 
 
-def _guarded_failure(
-    job_id: str, fence: int, marker: bool, head: str | None = None
-) -> FailJob:
+def _guarded_failure(job_id: str, fence: int, marker: bool, head: str | None = None) -> FailJob:
     return FailJob(
         tenant_id=_TENANT,
         job_id=job_id,
@@ -225,14 +224,21 @@ def test_dynamodb_retry_de_full_reavalia_marcador_criado_em_corrida(
     adapter.create_job(job, _event("recovery-created"))
     claim = adapter.claim_job(_claim_job(job.job_id, "worker", clock))
     command = CompleteJob(
-        tenant_id=_TENANT, job_id=job.job_id, owner="worker",
-        fencing_token=claim.fencing_token, manifest=recovery,
+        tenant_id=_TENANT,
+        job_id=job.job_id,
+        owner="worker",
+        fencing_token=claim.fencing_token,
+        manifest=recovery,
     )
     partition = raw_partition(_TENANT, "CNES", "ST", "2026-07")
     key = raw_resync_key(partition, "agent-a")
     state = RawResyncState(
-        tenant_id=_TENANT, agent_id="agent-a", source_type="CNES",
-        file_subtype="ST", competencia="2026-07", required_since=clock.now(),
+        tenant_id=_TENANT,
+        agent_id="agent-a",
+        source_type="CNES",
+        file_subtype="ST",
+        competencia="2026-07",
+        required_since=clock.now(),
     )
     adapter._client = spy = _FullMarkerRaceSpy(
         adapter._client, encode_model(state, "RAWRESYNCSTATE", key)
@@ -262,9 +268,7 @@ def test_dynamodb_rejeita_resync_se_head_observado_sumir(dynamodb_adapter) -> No
     rejected = _job("job-rejected-missing")
     adapter.create_job(rejected, _event("rejected-missing-created"))
     claim = adapter.claim_job(_claim_job(rejected.job_id, "worker", clock))
-    failure = _guarded_failure(
-        rejected.job_id, claim.fencing_token, False, base.manifest_id
-    )
+    failure = _guarded_failure(rejected.job_id, claim.fencing_token, False, base.manifest_id)
     partition = raw_partition(_TENANT, "CNES", "ST", "2026-07")
     key = partition, f"LATEST_JOB#{key_component('agent-a')}"
     adapter._client.delete_item(TableName=_TABLE_NAME, Key=item_key(*key))
@@ -296,7 +300,5 @@ def test_dynamodb_omite_cadeia_se_lookup_da_cabeca_sumir(dynamodb_adapter) -> No
     _accept_record(adapter, record, clock, "job-corrupted")
     key = raw_manifest_lookup_key(_TENANT, record.manifest_id)
     adapter._client.delete_item(TableName=_TABLE_NAME, Key=item_key(*key))
-    query = AgentRawManifestChainQuery(
-        RawIdentity(_TENANT, "CNES", "ST", "2026-07"), "agent-a"
-    )
+    query = AgentRawManifestChainQuery(RawIdentity(_TENANT, "CNES", "ST", "2026-07"), "agent-a")
     assert adapter.query_agent_raw_manifest_chain(query) == ()

@@ -4,10 +4,12 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, cast
 
 import pytest
+from pydantic import ValidationError
 
 from central_api.services.raw_enqueue import RawEnqueueRequest, RawEnqueueService
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.errors import Conflict
+from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
 if TYPE_CHECKING:
@@ -32,7 +34,9 @@ def _service(control: DynamoDBControlPlane) -> RawEnqueueService:
 def test_cria_dez_pares_raw_e_replay_idempotente(control) -> None:
     service = _service(control)
     request = RawEnqueueRequest(
-        tenant_id="354130", agent_id="agent-1", competencia="2026-09",
+        tenant_id=TenantId("354130"),
+        agent_id="agent-1",
+        competencia="2026-09",
     )
 
     first = service.enqueue(request, "same-key")
@@ -40,26 +44,34 @@ def test_cria_dez_pares_raw_e_replay_idempotente(control) -> None:
 
     assert second == first
     assert len(first) == 10
-    assert {(
-        cast("Job", control.get_job("354130", job_id)).source_type,
-        cast("Job", control.get_job("354130", job_id)).file_subtype,
-    ) for job_id in first} == {
+    assert {
+        (
+            cast("Job", control.get_job("354130", job_id)).source_type,
+            cast("Job", control.get_job("354130", job_id)).file_subtype,
+        )
+        for job_id in first
+    } == {
         ("CNES_LOCAL", "CNES_VINCULO"),
-        ("SIHD", "SIHD_INTERNACAO"), ("SIHD", "SIHD_PROC_AIH"),
-        ("BPA_MAG", "BPA_C"), ("BPA_MAG", "BPA_I"),
-        ("SIA_LOCAL", "SIA_APA"), ("SIA_LOCAL", "SIA_BPI"),
-        ("SIA_LOCAL", "SIA_BPIHST"), ("SIA_LOCAL", "DIM_SIGTAP"),
+        ("SIHD", "SIHD_INTERNACAO"),
+        ("SIHD", "SIHD_PROC_AIH"),
+        ("BPA_MAG", "BPA_C"),
+        ("BPA_MAG", "BPA_I"),
+        ("SIA_LOCAL", "SIA_APA"),
+        ("SIA_LOCAL", "SIA_BPI"),
+        ("SIA_LOCAL", "SIA_BPIHST"),
+        ("SIA_LOCAL", "DIM_SIGTAP"),
         ("SIA_LOCAL", "DIM_MUNICIPIO"),
     }
     assert all(
-        cast("Job", control.get_job("354130", job_id)).state is JobState.PENDING
-        for job_id in first
+        cast("Job", control.get_job("354130", job_id)).state is JobState.PENDING for job_id in first
     )
 
 
 def test_replay_completa_criacao_interrompida(control) -> None:
     service = _service(control)
-    request = RawEnqueueRequest(tenant_id="354130", agent_id="agent-1", competencia="2026-09")
+    request = RawEnqueueRequest(
+        tenant_id=TenantId("354130"), agent_id="agent-1", competencia="2026-09"
+    )
     original = control.create_job
     calls = 0
 
@@ -80,8 +92,27 @@ def test_replay_completa_criacao_interrompida(control) -> None:
 
 def test_mesma_chave_com_pedido_diferente_rejeitada(control) -> None:
     service = _service(control)
-    request = RawEnqueueRequest(tenant_id="354130", agent_id="agent-1", competencia="2026-09")
+    request = RawEnqueueRequest(
+        tenant_id=TenantId("354130"), agent_id="agent-1", competencia="2026-09"
+    )
     service.enqueue(request, "same-key")
 
     with pytest.raises(Conflict):
         service.enqueue(request.model_copy(update={"competencia": "2026-08"}), "same-key")
+
+
+@pytest.mark.parametrize("tenant_id", ["354130/outro", "TENANT#x", ".."])
+def test_pedido_rejeita_tenant_que_nao_e_componente_de_chave(tenant_id: TenantId) -> None:
+    with pytest.raises(ValidationError, match="invalid_key_component"):
+        RawEnqueueRequest.model_validate(
+            {"tenant_id": tenant_id, "agent_id": "agent-1", "competencia": "2026-09"}
+        )
+
+
+def test_pedido_rejeita_competencia_com_digito_nao_ascii() -> None:
+    with pytest.raises(ValidationError, match="competencia"):
+        RawEnqueueRequest(
+            tenant_id=TenantId("354130"),
+            agent_id="agent-1",
+            competencia="\u0662\u0660\u0662\u0666-09",
+        )

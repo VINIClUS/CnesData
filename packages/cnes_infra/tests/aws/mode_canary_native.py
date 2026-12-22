@@ -17,7 +17,11 @@ from cnes_domain.control_plane.dispatch_start import (
     request_sha256,
 )
 from cnes_domain.control_plane.enums import RunStage, RunState
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission, dispatch_holder
+from cnes_domain.orchestration.dispatch_admission import (
+    AdmissionDependencies,
+    EnvironmentAdmission,
+    dispatch_holder,
+)
 from cnes_domain.orchestration.planner import (
     RunPlan,
     execution_request,
@@ -36,6 +40,7 @@ if TYPE_CHECKING:
 
     from cnes_domain.control_plane.entities import RunDispatch
     from cnes_domain.control_plane.environment_gate import PermitHolder
+    from cnes_domain.types import TenantId
 
 MACHINE = "arn:aws:states:us-east-2:111122223333:stateMachine:cnesdata-prod"
 STEPS = ("reserve", "admit", "claim", "bind", "confirm")
@@ -63,8 +68,10 @@ class Recorder:
 
     def requests(self) -> dict[str, list[list[Any]]]:
         """Returns: Requests dos passos do start, na ordem em que o produto os enviou."""
-        return {step: [[name, kwargs] for recorded, name, kwargs in self.calls
-                       if recorded == step] for step in STEPS}
+        return {
+            step: [[name, kwargs] for recorded, name, kwargs in self.calls if recorded == step]
+            for step in STEPS
+        }
 
 
 class Sfn:
@@ -96,7 +103,7 @@ class _AbsentProbe:
 class NativeCase:
     """Run do unit, relógio único do estágio, lease e promoção do canário."""
 
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     now: datetime
     lease_seconds: int
@@ -106,16 +113,33 @@ class NativeCase:
 def seed_unit_run(client: Any, table: str, case: NativeCase) -> None:
     """Grava o RUN em PROCESSING, n-a e n-b em NORMALIZE e rec em RECONCILE depois deles."""
     plane = DynamoDBControlPlane(client, table, lambda: case.now)
-    plane.put_run(_run(case.run_id).model_copy(update={
-        "tenant_id": case.tenant_id, "created_at": case.now - timedelta(minutes=4)}))
-    normalize = tuple(_unit(unit_id).model_copy(update={
-        "tenant_id": case.tenant_id, "run_id": case.run_id}) for unit_id in ("n-b", "n-a"))
-    reconcile = normalize[0].model_copy(update={
-        "unit_id": "rec", "stage": RunStage.RECONCILE, "source_type": None,
-        "file_subtype": None, "input_manifests": (), "depends_on_unit_ids": ("n-a", "n-b")})
-    plane.put_run_units(PutRunUnits(tenant_id=case.tenant_id, run_id=case.run_id,
-                                    expected_run_state=RunState.PROCESSING,
-                                    units=(*normalize, reconcile)))
+    plane.put_run(
+        _run(case.run_id).model_copy(
+            update={"tenant_id": case.tenant_id, "created_at": case.now - timedelta(minutes=4)}
+        )
+    )
+    normalize = tuple(
+        _unit(unit_id).model_copy(update={"tenant_id": case.tenant_id, "run_id": case.run_id})
+        for unit_id in ("n-b", "n-a")
+    )
+    reconcile = normalize[0].model_copy(
+        update={
+            "unit_id": "rec",
+            "stage": RunStage.RECONCILE,
+            "source_type": None,
+            "file_subtype": None,
+            "input_manifests": (),
+            "depends_on_unit_ids": ("n-a", "n-b"),
+        }
+    )
+    plane.put_run_units(
+        PutRunUnits(
+            tenant_id=case.tenant_id,
+            run_id=case.run_id,
+            expected_run_state=RunState.PROCESSING,
+            units=(*normalize, reconcile),
+        )
+    )
 
 
 def _plan(plane: DynamoDBControlPlane, case: NativeCase) -> RunPlan:
@@ -126,19 +150,29 @@ def _plan(plane: DynamoDBControlPlane, case: NativeCase) -> RunPlan:
 
 
 def _inputs(client: Any, table: str, case: NativeCase, unit_ids: tuple[str, ...]) -> Any:
-    keys = [run_entity_key(case.tenant_id, case.run_id),
-            *(unit_key(case.tenant_id, case.run_id, unit_id) for unit_id in unit_ids)]
-    items = [client.get_item(TableName=table, Key=item_key(*key), ConsistentRead=True)["Item"]
-             for key in keys]
+    keys = [
+        run_entity_key(case.tenant_id, case.run_id),
+        *(unit_key(case.tenant_id, case.run_id, unit_id) for unit_id in unit_ids),
+    ]
+    items = [
+        client.get_item(TableName=table, Key=item_key(*key), ConsistentRead=True)["Item"]
+        for key in keys
+    ]
     return items[0], items[1:]
 
 
 def _reserve(plane: DynamoDBControlPlane, case: NativeCase, plan: RunPlan) -> RunDispatch:
     ready = ready_units(plan, case.now)
-    return plane.reserve_run_dispatch(ReserveRunDispatch(
-        tenant_id=case.tenant_id, run_id=case.run_id, wave_id=logical_wave_id(ready),
-        unit_ids=tuple(unit.unit_id for unit in ready), now=case.now,
-        lease_seconds=case.lease_seconds))
+    return plane.reserve_run_dispatch(
+        ReserveRunDispatch(
+            tenant_id=case.tenant_id,
+            run_id=case.run_id,
+            wave_id=logical_wave_id(ready),
+            unit_ids=tuple(unit.unit_id for unit in ready),
+            now=case.now,
+            lease_seconds=case.lease_seconds,
+        )
+    )
 
 
 def native_start(client: Any, table: str, case: NativeCase) -> dict[str, Any]:
@@ -146,14 +180,14 @@ def native_start(client: Any, table: str, case: NativeCase) -> dict[str, Any]:
     recorder = Recorder(client)
     plane = DynamoDBControlPlane(cast("Any", recorder), table, lambda: case.now)
     plan = _plan(plane, case)
-    run_item, unit_items = _inputs(client, table, case,
-                                   tuple(unit.unit_id for unit in ready_units(plan, case.now)))
+    run_item, unit_items = _inputs(
+        client, table, case, tuple(unit.unit_id for unit in ready_units(plan, case.now))
+    )
     recorder.step = "reserve"
     reserved = _reserve(plane, case, plan)
-    request = execution_request(plan, reserved, min(len(reserved.unit_ids),
-                                                    plan.deployment_limit))
-    gate = EnvironmentAdmission(plane, _AbsentProbe(), "prod", case.lease_seconds, plane,
-                                mode_canary=_Canary(case.promotion_id))
+    request = execution_request(plan, reserved, min(len(reserved.unit_ids), plan.deployment_limit))
+    dependencies = AdmissionDependencies(plane, _AbsentProbe(), plane, _Canary(case.promotion_id))
+    gate = EnvironmentAdmission(dependencies, "prod", case.lease_seconds)
     recorder.step = "admit"
     admission = gate.admit(dispatch_holder(reserved, request), case.now)
     assert isinstance(admission, UnitAdmission)
@@ -171,12 +205,18 @@ def native_start(client: Any, table: str, case: NativeCase) -> dict[str, Any]:
     [call] = sfn.calls
     return {
         "units": [json.loads(unit.model_dump_json()) for unit in plan.units],
-        "run_item": run_item, "unit_items": unit_items,
+        "run_item": run_item,
+        "unit_items": unit_items,
         "result": {
-            "dispatch_id": reserved.dispatch_id, "wave_id": reserved.wave_id,
-            "unit_ids": list(reserved.unit_ids), "max_concurrency": request.max_concurrency,
+            "dispatch_id": reserved.dispatch_id,
+            "wave_id": reserved.wave_id,
+            "unit_ids": list(reserved.unit_ids),
+            "max_concurrency": request.max_concurrency,
             "start_execution": {"name": call["name"], "input": call["input"]},
-            "start_request_sha256": request_sha256(request), "claim": claim.model_dump(),
+            "start_request_sha256": request_sha256(request),
+            "claim": claim.model_dump(),
             "permit": {"token": admission.token, "fence_version": admission.fence_version},
-            "execution_ref": execution, "requests": recorder.requests()},
+            "execution_ref": execution,
+            "requests": recorder.requests(),
+        },
     }

@@ -78,7 +78,8 @@ def production(monkeypatch: pytest.MonkeyPatch) -> None:
     ids=["sem-credencial", "env", "process-sem-expiration"],
 )
 def test_producao_nao_sobe_sem_credential_process_renovavel(
-    resolved: Credentials | None, error: str,
+    resolved: Credentials | None,
+    error: str,
 ) -> None:
     app = _make_app()
 

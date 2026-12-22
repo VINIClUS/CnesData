@@ -157,31 +157,41 @@ def test_preflight_le_o_mesmo_json_do_perfil_da_imagem() -> None:
 @pytest.mark.parametrize("name", STATIC_CREDENTIAL_NAMES)
 @pytest.mark.parametrize("value", ["placeholder", ""], ids=["com-valor", "vazia"])
 def test_entrypoint_recusa_credencial_estatica_antes_do_preflight(
-    entrypoint: _Entrypoint, name: str, value: str,
+    entrypoint: _Entrypoint,
+    name: str,
+    value: str,
 ) -> None:
     result = entrypoint.run(entrypoint.environment() | SOURCE_AND_SETTING_DRIFT | {name: value})
 
     assert (result.returncode, result.stdout, result.stderr) == (
-        CONFIGURATION_EXIT, "", f"static_credential_forbidden name={name}\n",
+        CONFIGURATION_EXIT,
+        "",
+        f"static_credential_forbidden name={name}\n",
     )
 
 
 @pytest.mark.parametrize("name", CREDENTIAL_SOURCE_NAMES)
 @pytest.mark.parametrize("value", ["placeholder", ""], ids=["com-valor", "vazia"])
 def test_entrypoint_recusa_outra_fonte_de_credencial_antes_do_preflight(
-    entrypoint: _Entrypoint, name: str, value: str,
+    entrypoint: _Entrypoint,
+    name: str,
+    value: str,
 ) -> None:
     result = entrypoint.run(entrypoint.environment() | {"PROFILE": "legacy", name: value})
 
     assert (result.returncode, result.stdout, result.stderr) == (
-        CONFIGURATION_EXIT, "", f"credential_source_forbidden name={name}\n",
+        CONFIGURATION_EXIT,
+        "",
+        f"credential_source_forbidden name={name}\n",
     )
 
 
 @pytest.mark.parametrize("name", list(FIXED_SETTINGS))
 @pytest.mark.parametrize("value", ["outro", "", None], ids=["outro", "vazio", "ausente"])
 def test_entrypoint_exige_settings_fixos_de_producao_antes_do_preflight(
-    entrypoint: _Entrypoint, name: str, value: str | None,
+    entrypoint: _Entrypoint,
+    name: str,
+    value: str | None,
 ) -> None:
     environment = entrypoint.environment()
     environment.pop(name)
@@ -190,7 +200,9 @@ def test_entrypoint_exige_settings_fixos_de_producao_antes_do_preflight(
     result = entrypoint.run(environment | overrides)
 
     assert (result.returncode, result.stdout, result.stderr) == (
-        CONFIGURATION_EXIT, "", f"setting_mismatch name={name}\n",
+        CONFIGURATION_EXIT,
+        "",
+        f"setting_mismatch name={name}\n",
     )
 
 
@@ -202,7 +214,9 @@ def test_entrypoint_recusa_o_arquivo_ini_do_compose_anterior(entrypoint: _Entryp
     )
 
     assert (result.returncode, result.stdout, result.stderr) == (
-        CONFIGURATION_EXIT, "", "setting_mismatch name=AWS_SHARED_CREDENTIALS_FILE\n",
+        CONFIGURATION_EXIT,
+        "",
+        "setting_mismatch name=AWS_SHARED_CREDENTIALS_FILE\n",
     )
 
 
@@ -210,7 +224,9 @@ def test_entrypoint_recusa_json_ausente_pelo_leitor(entrypoint: _Entrypoint) -> 
     result = entrypoint.run(entrypoint.environment())
 
     assert (result.returncode, result.stdout, result.stderr) == (
-        CONFIGURATION_EXIT, "", entrypoint.refusal("missing"),
+        CONFIGURATION_EXIT,
+        "",
+        entrypoint.refusal("missing"),
     )
 
 
@@ -224,14 +240,19 @@ def test_entrypoint_recusa_json_ausente_pelo_leitor(entrypoint: _Entrypoint) -> 
     ids=["chave-de-longo-prazo", "legivel-por-todos", "expirado"],
 )
 def test_entrypoint_propaga_a_recusa_do_leitor_sem_vazar_valor(
-    entrypoint: _Entrypoint, code: str, mode: int, changes: dict[str, object],
+    entrypoint: _Entrypoint,
+    code: str,
+    mode: int,
+    changes: dict[str, object],
 ) -> None:
     entrypoint.publish(mode, **changes)
 
     result = entrypoint.run(entrypoint.environment())
 
     assert (result.returncode, result.stdout, result.stderr) == (
-        CONFIGURATION_EXIT, "", entrypoint.refusal(code),
+        CONFIGURATION_EXIT,
+        "",
+        entrypoint.refusal(code),
     )
     assert SECRET not in result.stderr
     assert TOKEN not in result.stderr

@@ -1,0 +1,4 @@
+{
+  "project": ["*.{js,ts}", "scripts/**/*.ts", "src/**/*.{css,ts,tsx}", "tests/**/*.{ts,tsx}"],
+  "ignore": ["src/api/generated.ts"]
+}

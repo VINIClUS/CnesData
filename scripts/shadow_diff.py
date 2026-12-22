@@ -10,6 +10,7 @@ execucao: agrupa as diferencas da mesma linha, mas nao e reversivel por dicionar
 correlacionavel entre execucoes); `--show-values` expoe chaves e valores brutos (dados
 pessoais em saidas de producao).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -82,8 +83,10 @@ def _positional_differences(a: pl.DataFrame, b: pl.DataFrame) -> list[Difference
     for column in a.columns:
         indices = a[column].head(shared).ne_missing(b[column].head(shared)).arg_true()
         pairs = zip(
-            indices.to_list(), a[column].gather(indices).to_list(),
-            b[column].gather(indices).to_list(), strict=True,
+            indices.to_list(),
+            a[column].gather(indices).to_list(),
+            b[column].gather(indices).to_list(),
+            strict=True,
         )
         found.extend(Difference("cell", (str(i),), column, left, right) for i, left, right in pairs)
     return found + _extra_rows(a, b)
@@ -179,12 +182,14 @@ def compare_parquets(a: Path, b: Path, key: Sequence[str] | None = None) -> Diff
 
     if df_a.columns != df_b.columns:
         return DiffResult(
-            identical=False, diff_rows=-1,
+            identical=False,
+            diff_rows=-1,
             summary=f"column mismatch a={df_a.columns} b={df_b.columns}",
         )
     if key is None and df_a.height != df_b.height:
         return DiffResult(
-            identical=False, diff_rows=abs(df_a.height - df_b.height),
+            identical=False,
+            diff_rows=abs(df_a.height - df_b.height),
             summary=f"row count mismatch a={df_a.height} b={df_b.height}",
         )
 
@@ -194,7 +199,10 @@ def compare_parquets(a: Path, b: Path, key: Sequence[str] | None = None) -> Diff
     count = len(differences) if key is None else len({item.key for item in differences})
     unit = "cell" if key is None else "row"
     return DiffResult(
-        identical=False, diff_rows=count, summary=f"{count} {unit} diffs", differences=differences,
+        identical=False,
+        diff_rows=count,
+        summary=f"{count} {unit} diffs",
+        differences=differences,
     )
 
 
@@ -202,19 +210,23 @@ def _key_token(key: tuple[object, ...], secret: bytes) -> str:
     return hmac.new(secret, repr(key).encode(), sha256).hexdigest()[:_DIGEST_CHARS]
 
 
-def _log_differences(
-    differences: tuple[Difference, ...], show_values: bool, secret: bytes
-) -> None:
+def _log_differences(differences: tuple[Difference, ...], show_values: bool, secret: bytes) -> None:
     for item in differences[:_MAX_LOGGED_DIFFERENCES]:
         if show_values:
             logger.info(
                 "difference kind=%s key=%s column=%s left=%r right=%r",
-                item.kind, item.key, item.column, item.left, item.right,
+                item.kind,
+                item.key,
+                item.column,
+                item.left,
+                item.right,
             )
         else:
             logger.info(
                 "difference kind=%s column=%s key_token=%s",
-                item.kind, item.column, _key_token(item.key, secret),
+                item.kind,
+                item.column,
+                _key_token(item.key, secret),
             )
     if len(differences) > _MAX_LOGGED_DIFFERENCES:
         logger.info("differences_truncated shown=%d", _MAX_LOGGED_DIFFERENCES)
@@ -236,7 +248,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     logger.info(
         "diff_result identical=%s diff=%d summary=%s",
-        result.identical, result.diff_rows, result.summary,
+        result.identical,
+        result.diff_rows,
+        result.summary,
     )
     _log_differences(result.differences, args.show_values, secrets.token_bytes(32))
     return 0 if result.identical else 1

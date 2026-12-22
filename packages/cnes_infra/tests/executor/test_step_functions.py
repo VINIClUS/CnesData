@@ -21,6 +21,7 @@ from cnes_domain.ports.processing import (
     ProcessorExecutorPort,
     StartRunExecution,
 )
+from cnes_domain.types import TenantId
 from cnes_infra.executor.step_functions import (
     IncompatibleStateMachine,
     ProcessorExecutionUnavailable,
@@ -133,7 +134,9 @@ def _client_for_definition(definition: dict[str, Any], workflow_type: str = "STA
 
 
 def _client_with_existing_execution(
-    status: str = "FAILED", describe_error: str | None = None, existing_input: str | None = None,
+    status: str = "FAILED",
+    describe_error: str | None = None,
+    existing_input: str | None = None,
 ) -> Any:
     request = _request()
     client = _client()
@@ -280,13 +283,14 @@ def test_cancel_chama_stop_execution() -> None:
         stubber.add_response(
             "stop_execution",
             {"stopDate": _NOW},
-            {
-                "executionArn": _EXECUTION_ARN,
-                "cause": "tenant_id=354130 run_id=run-1",
-            },
+            {"executionArn": _EXECUTION_ARN, "cause": "tenant_id=354130 run_id=run-1"},
         )
         executor.cancel(
-            CancelRunExecution(tenant_id="354130", run_id="run-1", execution_ref=_EXECUTION_ARN)
+            CancelRunExecution(
+                tenant_id=TenantId("354130"),
+                run_id="run-1",
+                execution_ref=_EXECUTION_ARN,
+            )
         )
         stubber.assert_no_pending_responses()
 
@@ -295,7 +299,13 @@ def test_cancel_sem_execution_ref_nao_acessa_aws() -> None:
     client = MagicMock()
     executor = StepFunctionsExecutor(client, _STATE_MACHINE_ARN)
 
-    executor.cancel(CancelRunExecution(tenant_id="354130", run_id="run-1", execution_ref=None))
+    executor.cancel(
+        CancelRunExecution(
+            tenant_id=TenantId("354130"),
+            run_id="run-1",
+            execution_ref=None,
+        )
+    )
 
     assert client.mock_calls == []
 
@@ -364,11 +374,29 @@ def test_rejeita_workflow_incompativel(fixture_name: str, workflow_type: str, er
         ((*_ENVIRONMENT, 5), {"Name": "OTHER", "Value": "x"}, "environment_bindings_mismatch"),
     ],
     ids=[
-        "sem_map", "dois_maps", "map_fora_do_inicio", "items_divergente", "sem_selector",
-        "concorrencia_implicita", "task_fora_do_inicio", "modo_implicito", "task_sem_sync",
-        "duas_tasks", "catch_no_map", "falha_tolerada", "catch_na_task", "ec2",
-        "sem_task_definition", "sem_subnets", "ip_publico", "container_errado", "comando",
-        "lease_divergente", "binding_divergente", "variavel_duplicada", "variavel_faltante",
+        "sem_map",
+        "dois_maps",
+        "map_fora_do_inicio",
+        "items_divergente",
+        "sem_selector",
+        "concorrencia_implicita",
+        "task_fora_do_inicio",
+        "modo_implicito",
+        "task_sem_sync",
+        "duas_tasks",
+        "catch_no_map",
+        "falha_tolerada",
+        "catch_na_task",
+        "ec2",
+        "sem_task_definition",
+        "sem_subnets",
+        "ip_publico",
+        "container_errado",
+        "comando",
+        "lease_divergente",
+        "binding_divergente",
+        "variavel_duplicada",
+        "variavel_faltante",
     ],
 )
 def test_rejeita_definicao_ecs_incompativel(path: tuple[Any, ...], value: Any, error: str) -> None:
@@ -462,8 +490,13 @@ def test_falha_ao_descrever_existente_e_normalizada() -> None:
         ({"max_concurrency": -1}, "positive_value_required"),
     ],
     ids=[
-        "wave_invalida", "dispatch_invalido", "sem_unidades", "unidade_duplicada",
-        "unidade_vazia", "concorrencia_zero", "concorrencia_negativa",
+        "wave_invalida",
+        "dispatch_invalido",
+        "sem_unidades",
+        "unidade_duplicada",
+        "unidade_vazia",
+        "concorrencia_zero",
+        "concorrencia_negativa",
     ],
 )
 def test_rejeita_payload_invalido_sem_acessar_aws(overrides: dict[str, Any], error: str) -> None:
@@ -485,9 +518,13 @@ def test_normaliza_erro_do_cancel() -> None:
     with Stubber(client) as stubber:
         stubber.add_client_error("stop_execution", service_error_code="ExecutionDoesNotExist")
         with pytest.raises(ProcessorExecutionUnavailable, match="ExecutionDoesNotExist"):
-            executor.cancel(CancelRunExecution(
-                tenant_id="354130", run_id="run-1", execution_ref=_EXECUTION_ARN,
-            ))
+            executor.cancel(
+                CancelRunExecution(
+                    tenant_id=TenantId("354130"),
+                    run_id="run-1",
+                    execution_ref=_EXECUTION_ARN,
+                )
+            )
 
 
 def test_normaliza_erro_do_status() -> None:

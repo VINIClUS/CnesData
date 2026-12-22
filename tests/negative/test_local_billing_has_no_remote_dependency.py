@@ -18,6 +18,7 @@ from cnes_domain.billing.models import ReadConsistency
 from cnes_domain.billing.policy import EntitlementPolicy
 from cnes_domain.control_plane.entities import RunDependency
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 from cnes_infra.billing.disabled import DisabledEntitlementProjection, DisabledQuotaReservations
 
 if TYPE_CHECKING:
@@ -30,7 +31,7 @@ _REMOTE_MODULES = ("stripe", "boto3", "botocore")
 def _create_run_request() -> CreateRunRequest:
     return CreateRunRequest(
         billing_account_id="local",
-        tenant_id="354130",
+        tenant_id=TenantId("354130"),
         run_id="run-1",
         competencia="2026-08",
         dataset_name="cnes",
@@ -53,7 +54,8 @@ def test_local_disabled_nao_le_secrets_nem_abre_rede(monkeypatch: pytest.MonkeyP
         patch("socket.getaddrinfo", side_effect=network) as resolve,
     ):
         snapshot = DisabledEntitlementProjection(lambda: _NOW).get_snapshot(
-            "local", ReadConsistency.STRONG,
+            "local",
+            ReadConsistency.STRONG,
         )
         command = ReserveRunCommand(
             _create_run_request(), cast("EntitlementSnapshot", snapshot), 4, "r-1", _NOW
@@ -79,15 +81,17 @@ def test_gate_local_disabled_autoriza_run_sem_rede(monkeypatch: pytest.MonkeyPat
         patch("socket.create_connection", side_effect=network) as connect,
         patch("socket.getaddrinfo", side_effect=network) as resolve,
     ):
-        gate = EntitlementGate(EntitlementGateDependencies(
-            projection=DisabledEntitlementProjection(clock),
-            quotas=DisabledQuotaReservations(clock),
-            clock=clock,
-            run_settings=RunReservationSettings(4, lambda: "r-1", timedelta(minutes=5)),
-            policy=EntitlementPolicy(BillingMode.DISABLED),
-        ))
+        gate = EntitlementGate(
+            EntitlementGateDependencies(
+                projection=DisabledEntitlementProjection(clock),
+                quotas=DisabledQuotaReservations(clock),
+                clock=clock,
+                run_settings=RunReservationSettings(4, lambda: "r-1", timedelta(minutes=5)),
+                policy=EntitlementPolicy(BillingMode.DISABLED),
+            )
+        )
         run = gate.authorize_create_run(_create_run_request())
-        serving = gate.authorize_serving_access(GateRequest("local", "354130"))
+        serving = gate.authorize_serving_access(GateRequest("local", TenantId("354130")))
     assert run.plan_version_id == "local-unmetered-v1"
     assert run.budget_reservation_id is None
     assert serving.allowed
@@ -102,6 +106,9 @@ def test_import_do_modo_disabled_nao_carrega_sdk_remoto() -> None:
         f"print(','.join(m for m in {_REMOTE_MODULES!r} if m in sys.modules))"
     )
     loaded = subprocess.run(  # noqa: S603
-        [sys.executable, "-c", probe], capture_output=True, text=True, check=True,
+        [sys.executable, "-c", probe],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
     assert loaded == ""

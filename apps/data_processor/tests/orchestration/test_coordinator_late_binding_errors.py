@@ -1,4 +1,5 @@
 """Erros posteriores à conclusão comprovada não compensam a execução concluída."""
+
 from __future__ import annotations
 
 from dataclasses import replace
@@ -30,7 +31,11 @@ from cnes_domain.control_plane.enums import (
     RunUnitState,
 )
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
-from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission, UnitPermitLost
+from cnes_domain.orchestration.dispatch_admission import (
+    AdmissionDependencies,
+    EnvironmentAdmission,
+    UnitPermitLost,
+)
 from cnes_domain.ports.processing import ExecutionStatus
 from data_processor.orchestration.coordinator import PipelineCoordinator
 
@@ -85,10 +90,13 @@ def test_erro_started_apos_conclusao_propaga_sem_cancelar_onda(race: _Race) -> N
 
 
 def test_reconcile_terminal_antes_do_confirm_nao_cancela_onda_concluida(
-    race: _Race, gate: DynamoDBControlPlane,
+    race: _Race,
+    gate: DynamoDBControlPlane,
 ) -> None:
     race.prepare_last_wave()
-    admission = EnvironmentAdmission(gate, race.executor, _ENVIRONMENT, _LEASE_SECONDS)
+    admission = EnvironmentAdmission(
+        AdmissionDependencies(gate, race.executor), _ENVIRONMENT, _LEASE_SECONDS
+    )
 
     def complete_then_reconcile(request: StartRunExecution) -> None:
         assert _permit(gate) is not None
@@ -112,10 +120,13 @@ def test_reconcile_terminal_antes_do_confirm_nao_cancela_onda_concluida(
 
 
 def test_erro_probe_no_settle_apos_conclusao_propaga_sem_cancelar_onda(
-    race: _Race, gate: DynamoDBControlPlane,
+    race: _Race,
+    gate: DynamoDBControlPlane,
 ) -> None:
     race.prepare_last_wave()
-    admission = EnvironmentAdmission(gate, race.executor, _ENVIRONMENT, _LEASE_SECONDS)
+    admission = EnvironmentAdmission(
+        AdmissionDependencies(gate, race.executor), _ENVIRONMENT, _LEASE_SECONDS
+    )
     failure = RuntimeError("probe_unavailable")
 
     def reject_probe(dispatch_id: str) -> ExecutionObservation:

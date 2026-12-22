@@ -64,7 +64,8 @@ def test_dist_build_usa_so_os_vite_de_producao_e_sem_minificar() -> None:
     )
     assert set(env) == {"VITE_RUNTIME_POLICY", "VITE_API_BASE_URL", *OIDC}
     assert (env["VITE_RUNTIME_POLICY"], env["VITE_API_BASE_URL"]) == (
-        "production", "https://api.cnesdata.com.br/api/v1",
+        "production",
+        "https://api.cnesdata.com.br/api/v1",
     )
     _, source = _stage("source")
     assert not [line for line in source if "VITE_" in line]

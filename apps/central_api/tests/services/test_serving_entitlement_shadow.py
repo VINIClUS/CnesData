@@ -28,6 +28,7 @@ from cnes_domain.billing.shadow import (
     ShadowObserverDependencies,
 )
 from cnes_domain.profiles import BillingMode
+from cnes_domain.types import TenantId
 
 
 class SpyObserver:
@@ -41,7 +42,11 @@ class SpyObserver:
 def _shadow_gates(observer: Any, mode: BillingMode = BillingMode.DISABLED) -> ApiBillingGates:
     gates = _gates(FakeProjection(_snapshot()), mode=mode)
     return ApiBillingGates(
-        gates.mode, gates.gate, gates.capacity, gates.accounts, observer=observer,
+        gates.mode,
+        gates.gate,
+        gates.capacity,
+        gates.accounts,
+        observer=observer,
     )
 
 
@@ -55,7 +60,9 @@ def test_shadow_observa_serving_permitido_com_ancora_preguicosa() -> None:
     assert grant is inner.authorize.return_value
     [observation] = observer.observations
     assert (observation.action, observation.tenant_id, observation.billing_account_id) == (
-        EntitlementAction.SERVING_ACCESS, TENANT, None,
+        EntitlementAction.SERVING_ACCESS,
+        TENANT,
+        None,
     )
     assert versions.calls == []
     anchor = observation.retention_anchor
@@ -88,7 +95,11 @@ def test_decisao_real_negada_nao_chama_observador() -> None:
     observer = SpyObserver()
     gates = _gates(FakeProjection(_snapshot(SubscriptionStatus.ADMIN_REVOKED)))
     gates = ApiBillingGates(
-        gates.mode, gates.gate, gates.capacity, gates.accounts, observer=observer,
+        gates.mode,
+        gates.gate,
+        gates.capacity,
+        gates.accounts,
+        observer=observer,
     )
 
     with pytest.raises(ServingUnavailable):
@@ -98,7 +109,7 @@ def test_decisao_real_negada_nao_chama_observador() -> None:
 
 
 class _BrokenCatalog:
-    def get_tenant_account(self, tenant_id: str, consistency: Any) -> None:
+    def get_tenant_account(self, tenant_id: TenantId, consistency: Any) -> None:
         raise BillingDependencyError("dynamodb_unavailable")
 
 
@@ -108,10 +119,15 @@ class _NoAudit:
 
 
 def test_falha_do_observador_real_mantem_o_grant() -> None:
-    observer = ShadowEntitlementObserver(ShadowObserverDependencies(
-        cast("Any", _BrokenCatalog()), cast("Any", None), cast("Any", None), _NoAudit(),
-        lambda: NOW,
-    ))
+    observer = ShadowEntitlementObserver(
+        ShadowObserverDependencies(
+            cast("Any", _BrokenCatalog()),
+            cast("Any", None),
+            cast("Any", None),
+            _NoAudit(),
+            lambda: NOW,
+        )
+    )
     inner = _inner()
 
     grant = _access(_shadow_gates(observer), inner=inner).authorize(_request())

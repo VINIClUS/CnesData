@@ -18,6 +18,7 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "bundle:check": "bun run scripts/bundle-check.ts",
+    "knip": "knip --no-gitignore",
     "prepare": "simple-git-hooks"
   },
   "simple-git-hooks": {
@@ -51,6 +52,7 @@
     "seroval": "1.6.8"
   },
   "devDependencies": {
+    "@eslint/js": "^9",
     "@headlessui/tailwindcss": "^0.2.2",
     "@playwright/test": "^1.59.1",
     "@tanstack/router-cli": "1.166.37",
@@ -73,6 +75,7 @@
     "eslint-plugin-react-refresh": "^0.4",
     "globals": "^15",
     "jsdom": "^29.0.2",
+    "knip": "6.57.0",
     "lint-staged": "^15",
     "msw": "^2.13.6",
     "openapi-typescript": "^7.13.0",

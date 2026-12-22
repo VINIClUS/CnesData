@@ -36,11 +36,15 @@ def _mode(path: Path) -> int:
 
 
 def test_promote_volta_o_modo_do_infra_opentofu_ao_do_git_antes_do_tofu(tmp_path: Path) -> None:
-    work, env = _tofu_repo(tmp_path, {
-        "infra/opentofu/modules/athena/cutoff_handler.py": 0o600,
-        "infra/opentofu/modules/athena/main.tf": 0o664, "infra/opentofu/bin/check.sh": 0o755,
-        "deploy/fora.sh": 0o600,
-    })
+    work, env = _tofu_repo(
+        tmp_path,
+        {
+            "infra/opentofu/modules/athena/cutoff_handler.py": 0o600,
+            "infra/opentofu/modules/athena/main.tf": 0o664,
+            "infra/opentofu/bin/check.sh": 0o755,
+            "deploy/fora.sh": 0o600,
+        },
+    )
     run_git(work, env, "add", ".")
     assert run_git(work, env, "ls-files", "-s", "infra/opentofu/bin/check.sh").startswith("100755")
     (work / "infra/opentofu/bin/check.sh").chmod(0o700)
@@ -48,12 +52,15 @@ def test_promote_volta_o_modo_do_infra_opentofu_ao_do_git_antes_do_tofu(tmp_path
     (work / "infra/opentofu/nao-rastreado.tf").chmod(0o600)
     result = run_script("promote.sh", env, "apply", cwd=work)
     assert result.returncode == 0, result.stderr
-    seen = dict(line.split(" ", 1)[::-1] for line in
-                (tmp_path / "tofu-modes").read_text().splitlines())
+    seen = dict(
+        line.split(" ", 1)[::-1] for line in (tmp_path / "tofu-modes").read_text().splitlines()
+    )
     assert seen == {
         "infra/opentofu/modules/athena/cutoff_handler.py": "644",
-        "infra/opentofu/modules/athena/main.tf": "644", "infra/opentofu/bin/check.sh": "755",
-        "infra/opentofu/nao-rastreado.tf": "600", "deploy/fora.sh": "600",
+        "infra/opentofu/modules/athena/main.tf": "644",
+        "infra/opentofu/bin/check.sh": "755",
+        "infra/opentofu/nao-rastreado.tf": "600",
+        "deploy/fora.sh": "600",
     }
 
 
@@ -69,9 +76,9 @@ def test_promote_fora_de_um_repo_git_falha_fechado_antes_do_tofu(tmp_path: Path)
 
 
 def test_promote_com_chmod_que_falha_no_meio_da_lista_falha_fechado(tmp_path: Path) -> None:
-    work, env = _tofu_repo(tmp_path, {
-        f"infra/opentofu/{name}.tf": 0o600 for name in ("a", "b", "c")
-    })
+    work, env = _tofu_repo(
+        tmp_path, {f"infra/opentofu/{name}.tf": 0o600 for name in ("a", "b", "c")}
+    )
     run_git(work, env, "add", ".")
     (work / "infra/opentofu/b.tf").unlink()
     result = run_script("promote.sh", env, "apply", cwd=work)
@@ -81,9 +88,13 @@ def test_promote_com_chmod_que_falha_no_meio_da_lista_falha_fechado(tmp_path: Pa
 
 
 def test_promote_fora_da_raiz_do_repo_sem_arquivo_casado_falha_fechado(tmp_path: Path) -> None:
-    work, env = _tofu_repo(tmp_path, {
-        "infra/opentofu/main.tf": 0o600, "deploy/fora.sh": 0o600,
-    })
+    work, env = _tofu_repo(
+        tmp_path,
+        {
+            "infra/opentofu/main.tf": 0o600,
+            "deploy/fora.sh": 0o600,
+        },
+    )
     run_git(work, env, "add", ".")
     result = run_script("promote.sh", env, "apply", cwd=work / "deploy")
     assert result.returncode != 0

@@ -1,4 +1,5 @@
 """Pydantic OAuth response models."""
+
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
@@ -77,6 +78,7 @@ def test_token_response_default_refresh_token_none():
 
 def test_cert_rotate_response_serializa_pem_e_expires_at():
     from cnes_infra.auth import CertRotateResponse
+
     expires = datetime.now(UTC) + timedelta(days=90)
     resp = CertRotateResponse(
         cert_pem="-----BEGIN CERTIFICATE-----\nABC",

@@ -1,12 +1,12 @@
 {
   "properties": {
     "ibge6": {
-      "pattern": "^\\d{6}$",
+      "pattern": "^[0-9]{6}$",
       "title": "Ibge6",
       "type": "string"
     },
     "ibge7": {
-      "pattern": "^\\d{7}$",
+      "pattern": "^[0-9]{7}$",
       "title": "Ibge7",
       "type": "string"
     },

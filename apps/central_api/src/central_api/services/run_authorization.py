@@ -1,4 +1,5 @@
 """Autoriza a criação de Run pelo gate de entitlement e dispara o launch."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -18,7 +19,9 @@ _LAUNCHABLE_STATES = frozenset({RunState.PLANNED, RunState.WAITING_INPUTS})
 
 class RunAuthorizationService:
     def __init__(
-        self, entitlement_gate: EntitlementGate, control_plane: ControlPlanePort,
+        self,
+        entitlement_gate: EntitlementGate,
+        control_plane: ControlPlanePort,
         run_planning: RunPlanningService,
     ) -> None:
         self._gate = entitlement_gate

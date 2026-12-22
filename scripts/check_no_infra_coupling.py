@@ -1,4 +1,5 @@
 """Scanner de acoplamento do CnesData com a infra externa do CD (R2 do desacoplamento)."""
+
 from __future__ import annotations
 
 import argparse
@@ -72,7 +73,10 @@ def discover(root: Path) -> list[str]:
         raise FileNotFoundError("executable=git")
     result = subprocess.run(
         [git, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-        cwd=root.resolve(strict=True), check=True, capture_output=True, text=True,
+        cwd=root.resolve(strict=True),
+        check=True,
+        capture_output=True,
+        text=True,
     )
     return [path for path in result.stdout.split("\0") if path]
 

@@ -46,9 +46,7 @@ def revision_counts(
     commands: CommandPort, spec: RunSpec, context: RequestContext
 ) -> dict[str, int]:
     """Returns: contagem de revisões ACTIVE e INACTIVE do run."""
-    return {
-        status: len(list_revisions(commands, spec, status, context)) for status in STATUSES
-    }
+    return {status: len(list_revisions(commands, spec, status, context)) for status in STATUSES}
 
 
 def purge_revisions(commands: CommandPort, spec: RunSpec, context: RequestContext) -> None:

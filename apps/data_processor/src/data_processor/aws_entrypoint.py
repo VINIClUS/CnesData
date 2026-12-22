@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from cnes_domain.orchestration.mode_canary import AuditObserveLocator, ModeCanaryBinding
 from cnes_domain.ports.processing import RunUnitMessage
+from cnes_domain.types import TenantId, parse_tenant_id
 from data_processor.aws_composition import AwsAuditRuntime, AwsRecoveryRuntime, AwsUnitRuntime
 
 if TYPE_CHECKING:
@@ -59,6 +60,14 @@ def _hex_id(values: Mapping[str, str], name: str) -> str:
     return value
 
 
+def _tenant_id(values: Mapping[str, str]) -> TenantId:
+    value = _required(values, "TENANT_ID")
+    try:
+        return parse_tenant_id(value)
+    except ValueError as error:
+        raise EntrypointConfigurationError("invalid=TENANT_ID") from error
+
+
 def _lease_seconds(values: Mapping[str, str]) -> int:
     raw = _required(values, "LEASE_SECONDS")
     if not raw.isdecimal() or not _MIN_LEASE_SECONDS <= int(raw) <= _MAX_LEASE_SECONDS:
@@ -68,7 +77,7 @@ def _lease_seconds(values: Mapping[str, str]) -> int:
 
 @dataclass(frozen=True, slots=True)
 class EcsUnitEnvelope:
-    tenant_id: str
+    tenant_id: TenantId
     run_id: str
     wave_id: str
     dispatch_id: str
@@ -83,7 +92,7 @@ class EcsUnitEnvelope:
         Raises: EntrypointConfigurationError: variável ausente ou inválida.
         """
         envelope = cls(
-            tenant_id=_required(values, "TENANT_ID"),
+            tenant_id=_tenant_id(values),
             run_id=_required(values, "RUN_ID"),
             wave_id=_hex_id(values, "WAVE_ID"),
             dispatch_id=_hex_id(values, "DISPATCH_ID"),

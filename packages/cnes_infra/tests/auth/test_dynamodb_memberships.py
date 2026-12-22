@@ -1,8 +1,10 @@
 """Testes do DynamoDBMembershipCandidates — paginação e parsing estrito do gsi1sk."""
+
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
+from cnes_domain.types import TenantId
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.control_plane.dynamodb_keys import key_component
 
@@ -34,24 +36,26 @@ def _sk(value: str, index: str = "gsi1") -> dict[str, Any]:
     return {f"{index}sk": {"S": value}}
 
 
-def _tenant(tenant_id: str) -> dict[str, Any]:
+def _tenant(tenant_id: TenantId) -> dict[str, Any]:
     return _sk(f"TENANT#{key_component(tenant_id)}")
 
 
 def test_consulta_gsi1_por_igualdade_do_usuario() -> None:
     client = _FakeClient([])
     _candidates(client).list_candidates("user-1")
-    assert client.requests == [{
-        "TableName": _TABLE,
-        "IndexName": "gsi1",
-        "KeyConditionExpression": "gsi1pk = :user",
-        "ExpressionAttributeValues": {":user": {"S": f"USER#{key_component('user-1')}"}},
-        "ProjectionExpression": "gsi1sk",
-    }]
+    assert client.requests == [
+        {
+            "TableName": _TABLE,
+            "IndexName": "gsi1",
+            "KeyConditionExpression": "gsi1pk = :user",
+            "ExpressionAttributeValues": {":user": {"S": f"USER#{key_component('user-1')}"}},
+            "ProjectionExpression": "gsi1sk",
+        }
+    ]
 
 
 def test_pagina_query_e_preserva_ordem() -> None:
-    client = _FakeClient([_tenant("tenant-a")], [_tenant("tenant-b")])
+    client = _FakeClient([_tenant(TenantId("tenant-a"))], [_tenant(TenantId("tenant-b"))])
     result = _candidates(client).list_candidates("user-1")
     assert result == ("tenant-a", "tenant-b")
     assert "ExclusiveStartKey" not in client.requests[0]
@@ -59,7 +63,10 @@ def test_pagina_query_e_preserva_ordem() -> None:
 
 
 def test_deduplica_candidatos_repetidos() -> None:
-    client = _FakeClient([_tenant("tenant-a"), _tenant("tenant-a")], [_tenant("tenant-a")])
+    client = _FakeClient(
+        [_tenant(TenantId("tenant-a")), _tenant(TenantId("tenant-a"))],
+        [_tenant(TenantId("tenant-a"))],
+    )
     result = _candidates(client).list_candidates("user-1")
     assert result == ("tenant-a",)
 
@@ -78,12 +85,19 @@ def test_deduplica_candidatos_repetidos() -> None:
         _sk("TENANT#ff"),
     ],
     ids=[
-        "sem_sk", "vazio", "sem_prefixo", "outro_prefixo", "hex_invalido", "hex_impar",
-        "hex_maiusculo", "com_espaco", "utf8_invalido",
+        "sem_sk",
+        "vazio",
+        "sem_prefixo",
+        "outro_prefixo",
+        "hex_invalido",
+        "hex_impar",
+        "hex_maiusculo",
+        "com_espaco",
+        "utf8_invalido",
     ],
 )
 def test_descarta_gsi1sk_malformado(item: dict[str, Any]) -> None:
-    client = _FakeClient([item, _tenant("tenant-a")])
+    client = _FakeClient([item, _tenant(TenantId("tenant-a"))])
     result = _candidates(client).list_candidates("user-1")
     assert result == ("tenant-a",)
 

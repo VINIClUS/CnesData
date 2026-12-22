@@ -26,9 +26,9 @@ API_ROLE_ARN = f"{IAM}:role/{API_NAME}"
 TRUST_ANCHOR = (
     f"arn:aws:rolesanywhere:us-east-2:{ACCOUNT}:trust-anchor/00000000-0000-4000-8000-000000000005"
 )
-EXAMPLE_IDENTITY: dict[str, str] = json.loads(
-    (DEPLOYER_ROOT / TFVARS).read_text(encoding="utf-8")
-)["api_identity"]
+EXAMPLE_IDENTITY: dict[str, str] = json.loads((DEPLOYER_ROOT / TFVARS).read_text(encoding="utf-8"))[
+    "api_identity"
+]
 INVALID_IDENTITIES = {
     "ca_com_chave_privada": {
         "ca_certificate_pem": (
@@ -74,23 +74,32 @@ _SUITE = (
 
 
 def _copy_without_imports(target: Path) -> None:
-    sources = [*DEPLOYER_ROOT.glob("*.tf"), DEPLOYER_ROOT / ".terraform.lock.hcl",
-               DEPLOYER_ROOT / TFVARS]
+    sources = [
+        *DEPLOYER_ROOT.glob("*.tf"),
+        DEPLOYER_ROOT / ".terraform.lock.hcl",
+        DEPLOYER_ROOT / TFVARS,
+    ]
     for source in sources:
         if source.name != IMPORTS:
             shutil.copy2(source, target / source.name)
 
 
 def run_tofu(
-    context: TofuContext, root: Path, data_dir: Path, *arguments: str,
+    context: TofuContext,
+    root: Path,
+    data_dir: Path,
+    *arguments: str,
 ) -> subprocess.CompletedProcess[str]:
     """Args: contexto do tofu, root, TF_DATA_DIR e argumentos.
     Returns: Processo concluído, sem levantar em código de saída diferente de zero.
     """
     executable, environment = context
     return subprocess.run(  # noqa: S603
-        [executable, f"-chdir={root}", *arguments], check=False, capture_output=True,
-        env=environment | {"TF_DATA_DIR": str(data_dir)}, text=True,
+        [executable, f"-chdir={root}", *arguments],
+        check=False,
+        capture_output=True,
+        env=environment | {"TF_DATA_DIR": str(data_dir)},
+        text=True,
     )
 
 
@@ -101,25 +110,42 @@ class DeployerCopy(NamedTuple):
 
 @pytest.fixture(name="deployer_copy", scope="session")
 def fixture_deployer_copy(
-    tofu_context: TofuContext, tmp_path_factory: pytest.TempPathFactory,
+    tofu_context: TofuContext,
+    tmp_path_factory: pytest.TempPathFactory,
 ) -> DeployerCopy:
     # tofu test crashes on import blocks, so the mocked copy leaves imports.tf out.
-    copy = DeployerCopy(tmp_path_factory.mktemp("deployer-root"),
-                        tmp_path_factory.mktemp("deployer-data"))
+    copy = DeployerCopy(
+        tmp_path_factory.mktemp("deployer-root"), tmp_path_factory.mktemp("deployer-data")
+    )
     _copy_without_imports(copy.root)
     (copy.root / "tests").mkdir()
     (copy.root / "tests" / "suite.tftest.hcl").write_text(_SUITE, encoding="utf-8")
-    init = run_tofu(tofu_context, copy.root, copy.data_dir,
-                    "init", "-backend=false", "-input=false", "-lockfile=readonly")
+    init = run_tofu(
+        tofu_context,
+        copy.root,
+        copy.data_dir,
+        "init",
+        "-backend=false",
+        "-input=false",
+        "-lockfile=readonly",
+    )
     assert init.returncode == 0, init.stderr
     return copy
 
 
 @pytest.fixture(name="deployer_events", scope="session")
 def fixture_deployer_events(tofu_context: TofuContext, deployer_copy: DeployerCopy) -> list[Node]:
-    result = run_tofu(tofu_context, deployer_copy.root, deployer_copy.data_dir, "test",
-                      "-no-color", "-json", "-verbose", "-test-directory=tests",
-                      f"-var-file={TFVARS}")
+    result = run_tofu(
+        tofu_context,
+        deployer_copy.root,
+        deployer_copy.data_dir,
+        "test",
+        "-no-color",
+        "-json",
+        "-verbose",
+        "-test-directory=tests",
+        f"-var-file={TFVARS}",
+    )
     assert result.stdout.strip(), result.stderr
     return [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
 
@@ -130,7 +156,8 @@ def run_statuses(events: list[Node]) -> dict[str, str]:
     """
     return {
         event["test_run"]["run"]: event["test_run"]["status"]
-        for event in events if event.get("type") == "test_run"
+        for event in events
+        if event.get("type") == "test_run"
     }
 
 
@@ -139,6 +166,7 @@ def fixture_deployer_plan(deployer_events: list[Node]) -> Node:
     errors = [event["@message"] for event in deployer_events if event.get("@level") == "error"]
     assert run_statuses(deployer_events).get(RUN) == "pass", errors
     return next(
-        event["test_plan"] for event in deployer_events
+        event["test_plan"]
+        for event in deployer_events
         if event.get("type") == "test_plan" and event.get("@testrun") == RUN
     )

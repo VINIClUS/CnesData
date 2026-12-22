@@ -10,14 +10,14 @@ import pytest
 from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingError
 from cnes_domain.billing.models import BillingEnforcementMode
 from cnes_domain.control_plane.commands import BindRunDispatch, ClaimRunUnit
-from cnes_domain.control_plane.enums import RunStage
+from cnes_domain.control_plane.enums import RunStage, RunUnitState
 from cnes_domain.profiles import BillingMode
-from cnes_infra.billing.dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_billing import ClaimDeferred
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
+from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import TENANT
 from packages.cnes_infra.tests.billing.revocation_support import (
     RevEnv,
@@ -70,15 +70,18 @@ def once(env: Env, hook: Any) -> None:
 def set_cancel(env: Env, plane: DynamoDBControlPlane) -> None:
     state = plane.get_run_billing_state(TENANT, "run-01")
     assert state is not None
-    env.client.put_item(
-        TableName=TABLE_NAME, Item=encode_run_billing_state(replace(state, cancel_requested=True))
-    )
+    put_companion(env.client, TABLE_NAME, replace(state, cancel_requested=True))
 
 
 def claim_command(dispatch: Any) -> ClaimRunUnit:
     return ClaimRunUnit(
-        tenant_id=TENANT, run_id="run-01", unit_id=UNIT_ID, dispatch_id=dispatch.dispatch_id,
-        owner="worker-a", now=NOW, lease_seconds=60,
+        tenant_id=TENANT,
+        run_id="run-01",
+        unit_id=UNIT_ID,
+        dispatch_id=dispatch.dispatch_id,
+        owner="worker-a",
+        now=NOW,
+        lease_seconds=60,
     )
 
 
@@ -98,7 +101,8 @@ def test_reparo_vincula_companion_a_dispatch_iniciado_e_reivindica(env: Env) -> 
 
 
 def test_dispatch_reservado_sem_referencia_segue_pendente_de_bind(
-    env: Env, monkeypatch: pytest.MonkeyPatch,
+    env: Env,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plane = plane_for(env, STRIPE)
     dispatch = processing_run(plane)
@@ -125,7 +129,8 @@ def test_reparo_bloqueado_por_cancelamento_nega_claim(env: Env) -> None:
 
 
 def test_cancelamento_apos_reparo_e_antes_do_claim_nega_claim(
-    env: Env, monkeypatch: pytest.MonkeyPatch,
+    env: Env,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plane = plane_for(env, STRIPE)
     dispatch = processing_run(plane)
@@ -143,6 +148,21 @@ def test_cancelamento_apos_reparo_e_antes_do_claim_nega_claim(
     assert cast("Any", plane.get_run_billing_state(TENANT, "run-01")).cancel_requested is True
 
 
+def test_cancelamento_entre_o_reparo_e_a_transacao_do_claim_aborta_o_claim(env: Env) -> None:
+    plane = plane_for(env, STRIPE)
+    dispatch = processing_run(plane)
+    start_dispatch(plane, dispatch)
+    once(env, lambda: once(env, lambda: set_cancel(env, plane)))
+
+    assert claim(plane, dispatch) is None
+    state = plane.get_run_billing_state(TENANT, "run-01")
+    assert state is not None
+    assert state.cancel_requested is True
+    (stored,) = plane.list_run_units(TENANT, "run-01")
+    assert stored.state is RunUnitState.PENDING
+    assert stored.lease_owner is None
+
+
 def test_reparo_concorrente_com_bind_legitimo_ainda_reivindica(env: Env) -> None:
     plane = plane_for(env, STRIPE)
     dispatch = processing_run(plane)
@@ -156,7 +176,8 @@ def test_reparo_concorrente_com_bind_legitimo_ainda_reivindica(env: Env) -> None
 
 
 def test_reparo_com_erro_retryable_adia_o_claim(
-    env: Env, monkeypatch: pytest.MonkeyPatch,
+    env: Env,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plane = plane_for(env, STRIPE)
     dispatch = processing_run(plane)
@@ -172,7 +193,8 @@ def test_reparo_com_erro_retryable_adia_o_claim(
 
 
 def test_reparo_com_erro_permanente_nega_o_claim(
-    env: Env, monkeypatch: pytest.MonkeyPatch,
+    env: Env,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plane = plane_for(env, STRIPE)
     dispatch = processing_run(plane)
@@ -187,7 +209,8 @@ def test_reparo_com_erro_permanente_nega_o_claim(
 
 
 def test_reparo_sem_efeito_no_companion_nega_o_claim(
-    env: Env, monkeypatch: pytest.MonkeyPatch,
+    env: Env,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plane = plane_for(env, STRIPE)
     dispatch = processing_run(plane)
@@ -199,9 +222,7 @@ def test_reparo_sem_efeito_no_companion_nega_o_claim(
 
 def test_reparo_envia_vinculo_anterior_quando_ha_geracao_previa() -> None:
     with open_rev_env() as env:
-        plane = DynamoDBControlPlane(
-            env.spy, TABLE_NAME, env.clock.now, billing=STRIPE_SETTINGS
-        )
+        plane = DynamoDBControlPlane(env.spy, TABLE_NAME, env.clock.now, billing=STRIPE_SETTINGS)
         second = repair_second_wave(env)
 
         claimed = claim_unit(env, second, "unit-recon", plane)
@@ -215,17 +236,24 @@ def test_reparo_envia_vinculo_anterior_quando_ha_geracao_previa() -> None:
 
 def repair_second_wave(env: RevEnv) -> Any:
     create_run(env)
-    put_units(env, (
-        make_unit("unit-norm", RunStage.NORMALIZE),
-        make_unit("unit-recon", RunStage.RECONCILE, depends_on_unit_ids=("unit-norm",)),
-    ))
+    put_units(
+        env,
+        (
+            make_unit("unit-norm", RunStage.NORMALIZE),
+            make_unit("unit-recon", RunStage.RECONCILE, depends_on_unit_ids=("unit-norm",)),
+        ),
+    )
     first = start_wave(env, ("unit-norm",), None)
     finish_wave(env, first)
     second = reserve_wave(env, ("unit-recon",), first)
     env.plane.bind_run_dispatch(
         BindRunDispatch(
-            tenant_id=TENANT, run_id="run-01", dispatch_id=second.dispatch_id,
-            execution_ref="exec-2", now=env.clock.now(), lease_seconds=300,
+            tenant_id=TENANT,
+            run_id="run-01",
+            dispatch_id=second.dispatch_id,
+            execution_ref="exec-2",
+            now=env.clock.now(),
+            lease_seconds=300,
         )
     )
     return second
@@ -262,9 +290,7 @@ def test_disabled_nega_claim_se_companion_muda_antes_da_transacao(env: Env) -> N
     state = plane.get_run_billing_state(TENANT, "run-01")
     assert state is not None
     changed = replace(state, updated_at=NOW + timedelta(seconds=5))
-    once(env, lambda: env.client.put_item(
-        TableName=TABLE_NAME, Item=encode_run_billing_state(changed)
-    ))
+    once(env, lambda: put_companion(env.client, TABLE_NAME, changed))
 
     assert claim(plane, dispatch) is None
 

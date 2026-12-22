@@ -31,10 +31,7 @@ BRANCH_EXAMPLES = (
 )
 CONTROLLER_ROWS = (
     "| Dependency manifests | Root and package `pyproject.toml` files |",
-    (
-        "| Locks | `uv.lock`, Go module lock changes spanning another task, "
-        "and frontend lockfiles |"
-    ),
+    ("| Locks | `uv.lock`, Go module lock changes spanning another task, and frontend lockfiles |"),
     "| Shared package exports | Package `__init__.py` exports used by multiple tasks |",
     "| Composition roots | Application bootstrap and dependency-injection composition roots |",
     "| Generated contracts | Generated OpenAPI and JSON Schema artifacts |",
@@ -99,9 +96,7 @@ def test_define_tipos_dos_campos_e_renderizacao_shell() -> None:
 
 def test_exibe_campos_de_caminhos_em_portugues() -> None:
     fields = {field["id"]: field for field in _load_issue_form()["body"]}
-    labels = {
-        field_id: fields[field_id]["attributes"]["label"] for field_id in EXPECTED_LABELS
-    }
+    labels = {field_id: fields[field_id]["attributes"]["label"] for field_id in EXPECTED_LABELS}
 
     assert labels == EXPECTED_LABELS
     assert "faixa de controle" in fields["forbidden_shared_paths"]["attributes"]["description"]
