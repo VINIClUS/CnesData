@@ -1,0 +1,9 @@
+name = "CdcDelta"
+defaultTargets = ["CdcDelta", "vectors"]
+
+[[lean_lib]]
+name = "CdcDelta"
+
+[[lean_exe]]
+name = "vectors"
+root = "Vectors"

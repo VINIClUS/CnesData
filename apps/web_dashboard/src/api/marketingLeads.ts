@@ -1,13 +1,9 @@
 import { ApiError, apiFetch } from "./client";
-
-import type { Lead } from "@/components/contact/leadSchema";
+import type { components } from "./generated";
 
 export const LEADS_PATH = "/public/leads";
 
-export type LeadPayload = Lead & {
-  municipality: string;
-  source_path: string;
-  source_cta: string;
+export type LeadPayload = components["schemas"]["LeadCreate"] & {
   privacy_notice_version: "1";
   newsletter_opt_in: false;
 };

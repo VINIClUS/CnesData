@@ -116,7 +116,9 @@ secrets/
 secrets/**
 secrets/*
 
-.claude/
+**/.claude/*
+!/.claude/skills/
+!/.claude/settings.json
 .claudeignore
 .claudeignore.json
 .claudeignore.json.bak

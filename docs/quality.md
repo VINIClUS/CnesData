@@ -40,10 +40,11 @@ recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam 
 | Testes | stateful, diferencial, golden Go→Python, `inline-snapshot`; contrato e diferencial do gate de ambiente; contrato do livro de cota | `checks.d/45-behavior.sh` (perfil `ci`), `nightly.d/20` (perfil `nightly`), `nightly.d/71` (gate), `nightly.d/72` (cota); snapshots na fase `apps` | ativo |
 | Testes | mutmut, schemathesis | ratchet de score `mutmut` (job `mutation` do `Quality nightly`); schemathesis em `checks.d/50` (amostra) e `nightly.d/45` | ativo |
 | Testes | ordem aleatória (`pytest-randomly`) | `nightly.d` | ativo |
-| Formal | TLA+/TLC, CrossHair, Lean | `nightly.d` | planejado (WS6, WS7, WS9) |
+| Formal | TLA+/TLC, CrossHair | `nightly.d` | planejado (WS6, WS7) |
+| Formal | modelo Lean 4 da reconstrução CDC, com provas e vetores | `nightly.d/65`; vetores na suíte rápida | ativo |
 | Runtime | simulação determinística, invariantes | suíte rápida + `nightly.d` | planejado (WS8, WS10) |
 | Runtime | simulação por seed de claims e outbox com falhas combinadas (`contracts/claim_simulation.py`) | suíte rápida + `nightly.d/73` | ativo |
-| Agente | skills `.claude/`, prompt de review | sem gate | planejado (WS12) |
+| Agente | skills `.claude/`, hook de formatação (`.claude/settings.json`), prompt de review (só PRs para `main`; workflow desabilitado no GitHub) | sem gate; o hook nunca bloqueia | ativo (review inativo) |
 
 ## Comandos
 
@@ -105,6 +106,8 @@ próprio checkout.
   estouro dá rc=124.
 - O nightly de ordem aleatória registra `random_order_seed=<n>`; reproduza com
   `RANDOM_ORDER_SEED=<n> bash scripts/quality/nightly.d/50-random-order.sh`.
+
+Para levar o ratchet a outro repo: `quality-kit/README.md`.
 
 ## Como adicionar um check
 
@@ -168,7 +171,7 @@ calada.
   `QUALITY_SKIP_MUTATION=1`.
 - O ratchet de score usa tolerância de 1,0 ponto percentual
   (`ratchet_run scores ... --tolerance 1.0`). Uma queda maior que 1 ponto é regressão; uma
-  subida maior que 1 ponto é stale e pede `RATCHET_MODE=update`. Editar um módulo muda a
+  subida só avisa (`ratchet_score_up`). Editar um módulo muda a
   contagem de mutantes e mexe alguns centésimos no score, e isso não deve reprovar o PR.
 - O `update` de score só sobe um valor, grava chave nova e remove chave que sumiu. Uma queda,
   mesmo dentro da tolerância, só entra na baseline com `RATCHET_ACCEPT_REGRESSION=1`. Assim a
@@ -270,6 +273,28 @@ O reformat único do repositório foi feito. `ruff format --check .` bloqueia no
   - serving: `uv run pytest <arquivo> --inline-snapshot=fix`;
   - data plane: `UPDATE_GOLDEN=1 uv run python scripts/verify_data_plane_fixtures.py
     docs/fixtures/data-plane`.
+
+## Modelo Lean do CDC
+
+`formal/lean/CdcDelta` (toolchain em `lean-toolchain`, sem dependências) modela
+`reconstruct_from_deltas` e a guarda `delta_identity_repeated` do `normalize_cnes_local`.
+`tests/formal/test_lean_vectors.py` roda `tests/fixtures/lean_vectors/cdc_delta.json` contra o
+Python, sem Lean.
+
+- Provado: `apply(apply(s,d1),d2) = apply(s, compact(d1,d2))` para qualquer estado e delta, com
+  `compact(d1,d2)` = linhas de `d1` cuja chave `d2` não toca, seguidas de `d2`; `D` vence no
+  mesmo delta; o último `I`/`U` vence se a chave não tem `D` nele.
+- Chaves únicas na saída só se a base já as tem: identidade repetida e não tocada é preservada.
+- `d1 ++ d2` não compacta: o `D` de `d1` venceria o `I` de `d2`.
+- A guarda não se compõe: `D k` e depois `I k` passa delta a delta, e o delta compactado
+  (`I k` sobre base com `k`) é recusado.
+- Na CNES_LOCAL a guarda recusa identidade repetida no delta; `D` vence e último vence só
+  decidem em BPA e SIHD, que não têm a guarda.
+- Fora do modelo: canonicalização, valores de `_op` além de `I`/`U`/`D` e colunas diferentes
+  entre base e delta. A chave junta as colunas com `\x1f`, como o Python.
+- `nightly.d/65-lean.sh` instala o elan (release pinado por sha256) se faltar, roda
+  `lake build --wfail`, aceita só os axiomas padrão (`propext`, `Classical.choice`,
+  `Quot.sound`) e falha se os vetores regenerados diferirem dos versionados.
 
 ## Contrato e diferencial do gate de ambiente
 
