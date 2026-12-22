@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # ---------- Stage 1: dependencies and source ----------
-FROM oven/bun:1.3-alpine AS source
+FROM oven/bun:1.3-alpine@sha256:5acc90a93e91ff07bf72aa90a7c9f0fa189765aec90b47bdbf2152d2196383c0 AS source
 WORKDIR /app
 
 # Install deps first for cache reuse
@@ -85,7 +85,7 @@ FROM scratch AS dist
 COPY --from=dist-test /dist/ /
 
 # ---------- Final stage: nginx (default target, keep last) ----------
-FROM nginx:1.29-alpine
+FROM nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
 # OS_PATCH_LEVEL is referenced in the RUN so its value is part of the layer
 # cache key: without it the upgrade freezes at first-build package versions.
 ARG OS_PATCH_LEVEL=base

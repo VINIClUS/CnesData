@@ -1,6 +1,6 @@
 services:
   firebird_perf:
-    image: jacobalberty/firebird:v4.0.2
+    image: jacobalberty/firebird:v4.0.2@sha256:aebff0bb0b7833d38608c707b8d183356e811b864b790e88232c10159d8c5b81
     container_name: cnesdata_fb_perf
     environment:
       ISC_PASSWORD: masterkey
@@ -12,7 +12,7 @@ services:
     profiles:
     - perf
   firebird-shadow:
-    image: jacobalberty/firebird:2.5-ss
+    image: jacobalberty/firebird:2.5-ss@sha256:6efd02fc057818e3f9b5da77d56997bafd883a582e666cf7e5371aefec7f84ac
     container_name: cnesdata_fb_shadow
     environment:
       FIREBIRD_DATABASE: shadow.fdb
