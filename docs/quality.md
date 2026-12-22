@@ -43,7 +43,7 @@ recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam 
 | Formal | TLA+/TLC, CrossHair, Lean | `nightly.d` | planejado (WS6, WS7, WS9) |
 | Runtime | simulação determinística, invariantes | suíte rápida + `nightly.d` | planejado (WS8, WS10) |
 | Runtime | simulação por seed de claims e outbox com falhas combinadas (`contracts/claim_simulation.py`) | suíte rápida + `nightly.d/73` | ativo |
-| Agente | skills `.claude/`, prompt de review | sem gate | planejado (WS12) |
+| Agente | skills `.claude/`, hook de formatação (`.claude/settings.json`), prompt de review (só PRs para `main`; workflow desabilitado no GitHub) | sem gate; o hook nunca bloqueia | ativo (review inativo) |
 
 ## Comandos
 
@@ -105,6 +105,8 @@ próprio checkout.
   estouro dá rc=124.
 - O nightly de ordem aleatória registra `random_order_seed=<n>`; reproduza com
   `RANDOM_ORDER_SEED=<n> bash scripts/quality/nightly.d/50-random-order.sh`.
+
+Para levar o ratchet a outro repo: `quality-kit/README.md`.
 
 ## Como adicionar um check
 
@@ -168,7 +170,7 @@ calada.
   `QUALITY_SKIP_MUTATION=1`.
 - O ratchet de score usa tolerância de 1,0 ponto percentual
   (`ratchet_run scores ... --tolerance 1.0`). Uma queda maior que 1 ponto é regressão; uma
-  subida maior que 1 ponto é stale e pede `RATCHET_MODE=update`. Editar um módulo muda a
+  subida só avisa (`ratchet_score_up`). Editar um módulo muda a
   contagem de mutantes e mexe alguns centésimos no score, e isso não deve reprovar o PR.
 - O `update` de score só sobe um valor, grava chave nova e remove chave que sumiu. Uma queda,
   mesmo dentro da tolerância, só entra na baseline com `RATCHET_ACCEPT_REGRESSION=1`. Assim a
