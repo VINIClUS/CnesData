@@ -41,7 +41,8 @@ recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam 
 | Testes | mutmut, schemathesis | ratchet de score `mutmut` (job `mutation` do `Quality nightly`); schemathesis em `checks.d/50` (amostra) e `nightly.d/45` | ativo |
 | Testes | ordem aleatória (`pytest-randomly`) | `nightly.d` | ativo |
 | Formal | TLA+/TLC: claims e leases, bind de dispatch, outbox (`formal/control_plane/`) | `nightly.d/60`; conformidade das transições na suíte rápida | ativo |
-| Formal | CrossHair, Lean | `nightly.d` | planejado (WS7, WS9) |
+| Formal | CrossHair | `nightly.d/70` | ativo |
+| Formal | Lean | `nightly.d` | planejado (WS9) |
 | Runtime | simulação determinística, invariantes | suíte rápida + `nightly.d` | planejado (WS8, WS10) |
 | Runtime | simulação por seed de claims e outbox com falhas combinadas (`contracts/claim_simulation.py`) | suíte rápida + `nightly.d/73` | ativo |
 | Agente | skills `.claude/`, prompt de review | sem gate | planejado (WS12) |
