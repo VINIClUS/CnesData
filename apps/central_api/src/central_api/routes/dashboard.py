@@ -2,12 +2,13 @@
 
 from fastapi import APIRouter, Request
 
+from central_api.openapi_responses import detail_errors
 from central_api.routes.tenant_discovery import AwsMeResponse, memberships, require_principal
 
 router = APIRouter(tags=["dashboard"])
 
 
-@router.get("/auth/me", response_model=AwsMeResponse)
+@router.get("/auth/me", response_model=AwsMeResponse, responses=detail_errors(401))
 def auth_me(request: Request) -> AwsMeResponse:
     principal = require_principal(request)
     return AwsMeResponse(
@@ -18,4 +19,6 @@ def auth_me(request: Request) -> AwsMeResponse:
     )
 
 
-router.add_api_route("/memberships", memberships, methods=["GET"])
+router.add_api_route(
+    "/memberships", memberships, methods=["GET"], responses=detail_errors(401, 503)
+)

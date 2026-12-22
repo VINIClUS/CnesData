@@ -10,9 +10,12 @@ import pytest
 import schemathesis
 from schemathesis.checks import (
     content_type_conformance,
+    negative_data_rejection,
     not_a_server_error,
+    positive_data_acceptance,
     response_headers_conformance,
     response_schema_conformance,
+    status_code_conformance,
 )
 from schemathesis.generation.feedback import FeedbackSources
 from schemathesis.pytest._test_builder import build_operation_test
@@ -35,10 +38,18 @@ CHECKS = (
     response_schema_conformance,
     content_type_conformance,
     response_headers_conformance,
+    status_code_conformance,
+    negative_data_rejection,
+    positive_data_acceptance,
 )
 AUTH = {"Authorization": f"Bearer {TOKEN}", "X-Tenant-Id": TENANT}
 SERVING_DOCUMENT = "GET /api/v1/dashboard/serving/{dataset_name}/{document_name}"
 PUBLIC_LEADS = "POST /api/v1/public/leads"
+LEGITIMATE = {
+    ("POST /oauth/token", 400): positive_data_acceptance,
+    ("POST /api/v1/activate/confirm", 400): positive_data_acceptance,
+    ("GET /api/v1/billing/status", 200): negative_data_rejection,
+}
 
 
 @dataclass(frozen=True)
@@ -147,4 +158,12 @@ def test_serving_rejeita_nome_de_documento_invalido_conforme_o_contrato(
 
 @schema.parametrize()
 def test_operacao_responde_sem_5xx_e_conforme_o_openapi(case: Case) -> None:
-    case.call_and_validate(headers=AUTH, checks=CHECKS)
+    response = case.call(headers=AUTH)
+
+    excluded = LEGITIMATE.get((case.operation.label, response.status_code))
+    case.validate_response(
+        response,
+        checks=CHECKS,
+        excluded_checks=[excluded] if excluded else None,
+        transport_kwargs={"headers": AUTH},
+    )

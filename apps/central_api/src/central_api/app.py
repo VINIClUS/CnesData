@@ -12,6 +12,17 @@ from slowapi.errors import RateLimitExceeded
 
 from central_api.deps import lifespan
 from central_api.middleware import AuthMiddleware
+from central_api.openapi_responses import (
+    ACTIVATION_ERRORS,
+    ADMIN_RAW_ERRORS,
+    AGENT_ERRORS,
+    BILLING_ERRORS,
+    EDGE_ERRORS,
+    LEAD_ERRORS,
+    PROVISION_ERRORS,
+    SERVING_ERRORS,
+    WEBHOOK_ERRORS,
+)
 from central_api.ratelimit import limiter, rate_limit_handler
 from central_api.routes import (
     agents,
@@ -127,19 +138,19 @@ def create_app() -> FastAPI:
     app.add_exception_handler(OAuthError, cast("ExceptionHandler", _oauth_error_handler))
     app.include_router(health.router, prefix="/api/v1")
     app.include_router(readiness.router)
-    app.include_router(agents.router, prefix="/api/v1")
+    app.include_router(agents.router, prefix="/api/v1", responses=AGENT_ERRORS)
     app.include_router(dashboard.router, prefix="/api/v1/dashboard")
-    app.include_router(public_leads.router, prefix="/api/v1/public")
+    app.include_router(public_leads.router, prefix="/api/v1/public", responses=LEAD_ERRORS)
     app.include_router(oauth.router)
-    app.include_router(oauth.activation_router, prefix="/api/v1")
-    app.include_router(provision.router)
-    app.include_router(provision_rotate.router)
-    app.include_router(raw_jobs.router)
-    app.include_router(raw_admin.router)
-    app.include_router(raw_manifests.router)
-    app.include_router(serving.router)
-    app.include_router(billing.router)
-    app.include_router(tenants.router)
-    app.include_router(billing_admin.router)
-    app.include_router(stripe_webhook.router)
+    app.include_router(oauth.activation_router, prefix="/api/v1", responses=ACTIVATION_ERRORS)
+    app.include_router(provision.router, responses=PROVISION_ERRORS)
+    app.include_router(provision_rotate.router, responses=PROVISION_ERRORS)
+    app.include_router(raw_jobs.router, responses=EDGE_ERRORS)
+    app.include_router(raw_admin.router, responses=ADMIN_RAW_ERRORS)
+    app.include_router(raw_manifests.router, responses=EDGE_ERRORS)
+    app.include_router(serving.router, responses=SERVING_ERRORS)
+    app.include_router(billing.router, responses=BILLING_ERRORS)
+    app.include_router(tenants.router, responses=BILLING_ERRORS)
+    app.include_router(billing_admin.router, responses=BILLING_ERRORS)
+    app.include_router(stripe_webhook.router, responses=WEBHOOK_ERRORS)
     return app

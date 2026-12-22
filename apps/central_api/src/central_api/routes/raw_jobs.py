@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Annotated, cast
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 
+from central_api.openapi_responses import detail_errors
 from central_api.schemas.raw_api import (
     EdgeIdentity,
     EdgeJobResponse,
@@ -210,7 +211,11 @@ def next_job(
     return Response(status_code=204)
 
 
-@router.post("/jobs/{job_id}/heartbeat", response_model=HeartbeatResponse)
+@router.post(
+    "/jobs/{job_id}/heartbeat",
+    response_model=HeartbeatResponse,
+    responses=detail_errors(400, 404),
+)
 def heartbeat(
     job_id: str,
     body: HeartbeatRequest,
@@ -247,7 +252,11 @@ def heartbeat(
     )
 
 
-@router.put("/jobs/{job_id}/raw-object", response_model=RawUploadResponse)
+@router.put(
+    "/jobs/{job_id}/raw-object",
+    response_model=RawUploadResponse,
+    responses=detail_errors(404, 413, 415),
+)
 async def upload_raw_object(
     job_id: str,
     identity: Annotated[EdgeIdentity, Depends(require_edge_agent)],
