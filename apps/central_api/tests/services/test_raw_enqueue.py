@@ -107,3 +107,12 @@ def test_pedido_rejeita_tenant_que_nao_e_componente_de_chave(tenant_id: TenantId
         RawEnqueueRequest.model_validate(
             {"tenant_id": tenant_id, "agent_id": "agent-1", "competencia": "2026-09"}
         )
+
+
+def test_pedido_rejeita_competencia_com_digito_nao_ascii() -> None:
+    with pytest.raises(ValidationError, match="competencia"):
+        RawEnqueueRequest(
+            tenant_id=TenantId("354130"),
+            agent_id="agent-1",
+            competencia="\u0662\u0660\u0662\u0666-09",
+        )

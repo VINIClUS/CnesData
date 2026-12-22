@@ -46,3 +46,16 @@ def test_parse_tenant_id_rejeita_qualquer_separador_de_chave(
 @given(raw=_KEY_TEXT)
 def test_parse_tenant_id_preserva_valor_valido(raw: str) -> None:
     assert parse_tenant_id(raw) == raw
+
+
+@pytest.mark.parametrize(
+    "raw", ["\u0663\u0665\u0664\u0661\u0663\u0660", "35413\u00b2", "354130\n", "354\x00130"]
+)
+def test_rejeita_tenant_nao_ascii_ou_com_caractere_de_controle(raw: str) -> None:
+    with pytest.raises(ValueError, match="invalid_key_component"):
+        parse_tenant_id(raw)
+
+
+@pytest.mark.parametrize("raw", ["354130", "prod-canary-0123456789abcdef", "_billing"])
+def test_aceita_tenant_ascii_imprimivel(raw: str) -> None:
+    assert parse_tenant_id(raw) == raw

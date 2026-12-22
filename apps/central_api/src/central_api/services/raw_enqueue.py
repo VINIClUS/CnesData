@@ -13,6 +13,7 @@ from cnes_domain.control_plane.commands import BeginIdempotency
 from cnes_domain.control_plane.entities import Job, OutboxEvent
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.types import TenantId, parse_tenant_id
+from cnes_domain.validators import require_competencia
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -40,6 +41,7 @@ class RawEnqueueRequest(BaseModel):
     cnes_snapshot_mode: Literal["FULL", "DELTA"] = "FULL"
 
     _tenant = field_validator("tenant_id")(parse_tenant_id)
+    _competencia = field_validator("competencia")(require_competencia)
 
     @field_validator("sources")
     @classmethod

@@ -442,7 +442,7 @@ class DatasetVersion(ControlPlaneModel):
             raise ValueError("version_run_mismatch")
         pattern = re.compile(
             rf"^reconciliation/{re.escape(self.tenant_id)}/"
-            rf"\d{{4}}-(?:0[1-9]|1[0-2])/{re.escape(self.run_id)}/run-manifest\.json$"
+            rf"[0-9]{{4}}-(?:0[1-9]|1[0-2])/{re.escape(self.run_id)}/run-manifest\.json$"
         )
         if not pattern.fullmatch(self.run_manifest_key):
             raise ValueError("invalid_run_manifest_key")
