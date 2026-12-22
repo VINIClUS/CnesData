@@ -89,6 +89,7 @@ def test_rejeita_pii_aninhada_em_lista_de_qualquer_fonte(dataset: str) -> None:
     "field",
     [
         "cns",
+        "cns_profissional",
         "cpf_hash",
         "nome",
         "nome_social",

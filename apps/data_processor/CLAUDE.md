@@ -60,7 +60,7 @@ do perfil (DynamoDB).
 | `PROFILE` | sim | `aws`; ausente/outro valor sai com 1 (`profile_required`) |
 | `AWS_*` | sim | Recursos e envelope do task: ver `.env.example` (seção Perfil aws) |
 | `PROD_CANARY_BINDING` | não | JSON do binding sintético do canary; só em `recover-once` (fase `recovery`/`readiness`) |
-| `PROD_CANARY_AUDIT_OBSERVE` | não | JSON com `event_ids` que o `dispatch-outbox-once` só observa e loga; não altera cursor |
+| `PROD_CANARY_AUDIT_OBSERVE` | não | JSON com `event_ids`, `owner_sha256` e `record_sha256`; o `dispatch-outbox-once` loga os eventos canary da página e os ids ausentes |
 
 ## Module Map
 

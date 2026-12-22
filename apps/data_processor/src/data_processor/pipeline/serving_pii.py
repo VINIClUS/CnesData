@@ -59,6 +59,7 @@ _CANONICAL = (
     "cpf",
     "cpf_hash",
     "cns",
+    "cns_profissional",
     "nome",
     "nome_profissional",
     "nome_social",
