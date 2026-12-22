@@ -87,6 +87,20 @@ def test_vinculo_cnes_rejeita_ind_vinc_invalido():
         )
 
 
+@pytest.mark.parametrize("ind_vinc", ["01010\u0661", "01010\uff11", "\u00c7LT"])
+def test_vinculo_cnes_rejeita_ind_vinc_nao_ascii(ind_vinc: str) -> None:
+    with pytest.raises(ValidationError, match="string_pattern_mismatch"):
+        VinculoCNES.model_validate({"ind_vinc": ind_vinc})
+
+
+@pytest.mark.parametrize("ind_vinc", ["010101", "010500", "020900", "021000", "070101"])
+def test_vinculo_cnes_aceita_ind_vinc_documentado(ind_vinc: str) -> None:
+    with pytest.raises(ValidationError) as erro:
+        VinculoCNES.model_validate({"ind_vinc": ind_vinc})
+
+    assert "string_pattern_mismatch" not in {item["type"] for item in erro.value.errors()}
+
+
 def test_producao_ambulatorial_valida():
     p = ProducaoAmbulatorial(
         sk_profissional=1,

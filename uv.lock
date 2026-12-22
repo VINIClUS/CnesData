@@ -437,7 +437,7 @@ dev = [
     { name = "crosshair-tool", specifier = ">=0.0.95" },
     { name = "dbfread", specifier = ">=2.0.7" },
     { name = "faker", specifier = ">=30" },
-    { name = "hypothesis", specifier = ">=6.100" },
+    { name = "hypothesis", specifier = ">=6.139" },
     { name = "hypothesis-crosshair", specifier = ">=0.0.24" },
     { name = "import-linter", specifier = ">=2.3" },
     { name = "inline-snapshot", specifier = ">=0.29" },

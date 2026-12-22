@@ -33,6 +33,7 @@ _MAPEAMENTO_NULOS_EQUIPE: Final[dict[str, str]] = {
 }
 
 _SENTINELAS_NULO: set[str] = {"", "None", "nan", "NaN", "NaT"}
+_DIGITOS_CPF: Final[pl.Expr] = pl.col("CPF").str.replace_all(r"\D", "")
 
 
 def _aplicar_rq002_validar_cpf(df: pl.DataFrame) -> pl.DataFrame:
@@ -109,9 +110,9 @@ def transformar(
             pl.when(pl.col("CPF").is_in(_SENTINELAS_NULO))
             .then(pl.col("CPF"))
             .otherwise(
-                pl.when(pl.col("CPF").str.replace_all(r"\D", "") == "")
+                pl.when((_DIGITOS_CPF == "") | _DIGITOS_CPF.str.contains("[^0-9]"))
                 .then(pl.lit(""))
-                .otherwise(pl.col("CPF").str.replace_all(r"\D", "").str.pad_start(11, "0"))
+                .otherwise(_DIGITOS_CPF.str.pad_start(11, "0"))
             )
             .alias("CPF")
         )

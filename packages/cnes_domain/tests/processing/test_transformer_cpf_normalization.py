@@ -1,6 +1,7 @@
 """Regressão: transformer remove pontuação antes de validar/pad CPF."""
 
 import polars as pl
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -97,3 +98,15 @@ class TestCpfPropertyInvariant:
             saida = resultado["CPF"][0]
             assert saida.isdigit()
             assert len(saida) == 11
+
+
+@pytest.mark.parametrize(
+    "cpf",
+    [
+        "\uff11\uff12\uff13\uff14\uff15\uff16\uff17\uff18\uff19\uff10\uff11",
+        "1234567890\uff11",
+        "123.456.789-0\u0661",
+    ],
+)
+def test_rejeita_cpf_com_digito_nao_ascii(cpf: str) -> None:
+    assert transformar(_df_minimo(cpf)).height == 0

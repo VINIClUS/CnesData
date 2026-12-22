@@ -112,3 +112,11 @@ def test_palavra_chave_desconhecida_aninhada_e_recusada_antes_de_validar() -> No
     nested = {"type": "object", "properties": {"a": {"type": "string", "maxLength": 3}}}
     with pytest.raises(SchemaError, match="keyword=maxLength"):
         validate(nested, {})
+
+
+@pytest.mark.parametrize("version", ["v\uff11.2.3", "v1.\u0662.3", "v1.2.3-rc.\uff11"])
+def test_manifesto_recusa_versao_com_digito_nao_ascii(version: str) -> None:
+    schema = json.loads(SCHEMAS[1].read_text(encoding="utf-8"))
+
+    with pytest.raises(ValidationError, match="reason=pattern"):
+        validate({**schema["$defs"]["semver"], "$defs": {}}, version)
