@@ -10,10 +10,11 @@ elan_sha256=42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-if [ ! -x "$elan_home/bin/lake" ]; then
+if [[ ! -x "$elan_home/bin/lake" ]]; then
   archive="$work/elan.tar.gz"
   releases=https://github.com/leanprover/elan/releases/download
-  curl -fsSL -o "$archive" "$releases/$elan_version/elan-x86_64-unknown-linux-gnu.tar.gz"
+  curl --proto '=https' -fsSL -o "$archive" \
+    "$releases/$elan_version/elan-x86_64-unknown-linux-gnu.tar.gz"
   printf '%s  %s\n' "$elan_sha256" "$archive" | sha256sum --check --quiet
   tar -xzf "$archive" -C "$work" elan-init
   ELAN_HOME="$elan_home" "$work/elan-init" -y --no-modify-path --default-toolchain none
@@ -40,7 +41,7 @@ reported="$(grep -oE "depends on axioms: \[[^]]*\]|does not depend on any axioms
 added="$(grep -oE 'depends on axioms: \[[^]]*\]' <<<"$report" |
   sed 's/.*\[//; s/\]//' | tr ',' '\n' | tr -d ' ' |
   grep -vxE 'propext|Classical\.choice|Quot\.sound' | sort -u | tr '\n' ' ' || true)"
-if [ "$theorems" -eq 0 ] || [ "$reported" -ne "$theorems" ] || [ -n "$added" ]; then
+if [[ "$theorems" -eq 0 || "$reported" -ne "$theorems" || -n "$added" ]]; then
   printf 'lean_axioms_rejected theorems=%s reported=%s added=%s\n' \
     "$theorems" "$reported" "$added"
   exit 1
