@@ -12,6 +12,7 @@ from cnes_domain.control_plane.commands import (
 )
 from cnes_domain.control_plane.dispatch_start import (
     StartAdmission,
+    bind_started_dispatch,
     claim_dispatch_start,
     execute_dispatch_start,
 )
@@ -188,7 +189,7 @@ def _bind_dispatch(
     unit_ids: tuple[str, ...],
 ) -> RunDispatch | None:
     try:
-        return control_plane.bind_run_dispatch(command)
+        return bind_started_dispatch(control_plane, command)
     except Conflict as error:
         if error.code != ControlPlaneErrorCode.PARENT_NOT_PROCESSING:
             raise
