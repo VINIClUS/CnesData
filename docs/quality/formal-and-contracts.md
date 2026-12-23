@@ -24,11 +24,12 @@ check de `nightly.d` falhar. Quando usar cada nível está na escada de
   (`scripts/quality/adapters/crosshair.py`), com `CROSSHAIR_BUDGET` segundos de CPU por
   condição (inteiro de 1 a 600, padrão 20). Chave `path::crosshair::função`, uma ocorrência
   por contraexemplo, inclusive a linha `:0: error:` de função com `lru_cache`; baseline vazia.
-- Antes, o CrossHair precisa achar um contrato violado semeado. Dá rc=2: quebra, estouro do
-  tempo de parede, alvo listado que deixou de ser analisável,
-  contrato analisável fora das listas, orçamento inválido e `Unable to meet precondition`
-  (nenhum caminho chegou às pós-condições). O teste `tests/quality/test_crosshair_contracts.py`
-  confere no `checks.d/00` que todo alvo segue analisável.
+- Antes de checar os alvos, o script confirma que o CrossHair acha um contrato violado de
+  propósito. O check termina com rc=2 em caso de: quebra; estouro do tempo de parede; alvo listado
+  que deixou de ser analisável; contrato analisável fora das listas; orçamento inválido; ou
+  `Unable to meet precondition` (nenhum caminho chegou às pós-condições). O teste
+  `tests/quality/test_crosshair_contracts.py` confere no `checks.d/00` que todo alvo segue
+  analisável.
 - As property tests escalares rodam no backend `hypothesis-crosshair`
   (`HYPOTHESIS_PROFILE=crosshair`).
 - O CrossHair verifica de fato (`TARGETS`; cada um acha uma semente própria a 20 s de CPU

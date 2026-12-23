@@ -112,11 +112,13 @@ Três pontos que o código deixa menos óbvios:
 
 ## Multi-tenancy
 
-O tenant vem só da credencial. Header, corpo ou path sozinhos nunca o definem.
+O tenant vem só da credencial. Header, corpo ou path sozinhos nunca o definem. A exceção é o
+enqueue administrativo: o operador, com `X-Admin-Token`, informa o `tenant_id` no corpo.
 
 - **Dashboard:** o usuário manda o Bearer do Cognito e escolhe o tenant em `X-Tenant-Id`.
   `AuthMiddleware` (`central_api/middleware.py`) relê a membership do usuário naquele tenant e só
-  então chama `set_tenant_id()`. O billing faz a mesma checagem em `get_authorized_tenant`.
+  então chama `set_tenant_id()`. O billing confere a mesma membership em `get_authorized_tenant`,
+  mas devolve o tenant à rota em vez de chamar `set_tenant_id()`.
 - **Agente:** o tenant está em uma extensão do certificado mTLS. `require_agent_cert`
   (`central_api/agent_auth.py`) a lê e chama `set_tenant_id()`.
 - **Registro do agente:** a ativação e a emissão do certificado definem o tenant a partir da
@@ -152,8 +154,7 @@ Não é Kubernetes. O sistema roda em três lugares:
   credencial AWS temporária por Roles Anywhere. O compose é `deploy/api/compose.yaml`, levado
   dentro do bundle assinado da promoção. O stack de desenvolvimento da VPS foi aposentado em
   2026-12-06; os hostnames `dev.*`, `api.dev.*` e `storage.dev.*` respondem 410.
-- **Município:** o `dump_agent_go`, como serviço do Windows. No Linux ele roda em primeiro plano; o
-  `install` ainda não cria a unit do systemd.
+- **Município:** o `dump_agent_go`, como serviço do Windows. No Linux, só em primeiro plano por ora.
 
 O deploy é feito só pelo Jenkins, desde 2026-12-16 (primeira tag `prod/2026-12-16.1`); o caminho
 antigo, pelo GitHub Actions, saiu do repositório na Fase 6 do #691. A lógica fica em
@@ -191,9 +192,8 @@ ainda não se atualiza sozinho; a instalação é manual
 
 ## Dashboard e ambiente local
 
-`apps/web_dashboard` é uma SPA em Bun, React e TypeScript: login pelo Cognito, página `/activate`
-para aprovar agentes, páginas de produto lidas do serving, tema claro, escuro ou do sistema, e
-limite de tamanho por chunk conferido no CI.
+`apps/web_dashboard` é uma SPA em Bun, React e TypeScript: login pelo Cognito, `/activate` para
+aprovar agentes, páginas lidas do serving, três temas e limite de tamanho por chunk no CI.
 
 Não há como subir a stack completa localmente. O `docker-compose.yml` só tem profiles de teste:
 `aws-test` e `floci` (emuladores AWS), `shadow` (comparação do agente) e `perf`. Há Dockerfile em

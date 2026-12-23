@@ -99,11 +99,11 @@ SonarCloud é `develop`, do tipo longo, e é ela que tem quality gate próprio.
   branch antes do token. Uma branch do tipo curto não tem quality gate, e o Sonar responde com
   essa mensagem enganosa. Foi o que aconteceu quando `develop` ainda era do tipo curto.
 
-Como `sonar`, `dependencies` e `config` viraram exigidos: antes, o `main` carregava 69 achados
-abertos de confiabilidade e segurança, todos contados como código novo (janela de 30 dias). Eles
-foram corrigidos ou registrados na baseline abaixo. O PR #194 confirmou nota 1 nas duas métricas,
-e os PRs de prova #197 e #198, fechados sem merge, confirmaram que uma regressão real reprova o
-gate.
+`sonar`, `dependencies` e `config` só passaram a ser exigidos depois de uma limpeza: antes, o
+`main` carregava 69 achados abertos de confiabilidade e segurança, todos contados como código novo
+(janela de 30 dias). Eles foram corrigidos ou registrados na baseline abaixo. O PR #194 confirmou
+nota 1 nas duas métricas, e os PRs de prova #197 e #198, fechados sem merge, confirmaram que uma
+regressão real reprova o gate.
 
 ## Baseline de segurança
 
