@@ -1,0 +1,182 @@
+# A run como saga
+
+O que é: como uma run de processamento anda do pedido até a publicação, e o que acontece quando um
+passo falha. Leia antes de mexer em dispatch, bind, publicação ou recovery, e quando uma run parar
+no meio do caminho. Os estados estão em [run-states.md](run-states.md); a cobrança, em
+[billing-flow.md](billing-flow.md).
+
+Tudo aqui vem do código e do IaC (os arquivos de infraestrutura como código). Nada descreve o estado
+ao vivo da AWS.
+
+## A ideia em um minuto
+
+Uma **run** transforma os dados de um tenant (município) e de uma competência (mês) em um dataset
+publicado. Ela é quebrada em **units** (tarefas pequenas), agrupadas em **waves** (units que podem
+rodar juntas). Um **dispatch** é a tentativa de executar uma wave em uma execução do Step Functions.
+
+A run é uma **saga**: uma sequência de transações pequenas, sem uma transação única que cubra tudo.
+
+- **Orquestrada.** `RunPlanningService` (`central_api`) e `PipelineCoordinator` (`data_processor`)
+  decidem o próximo passo lendo o estado no DynamoDB.
+- **Assíncrona.** Iniciar a execução não espera o resultado. O progresso volta pelo DynamoDB.
+- **Com consistência eventual.** Entre dois passos, o DynamoDB, o S3 e o Step Functions podem
+  discordar por um tempo.
+- **Para a frente, quase sempre.** A falha comum se resolve repetindo o passo ou abrindo outra
+  geração do dispatch. Desfazer é exceção: vale para o início da execução, a cota
+  mensal esgotada e a revogação.
+
+## Caminho feliz
+
+```mermaid
+sequenceDiagram
+    participant C as Coordenador
+    participant D as DynamoDB
+    participant S as Step Functions
+    participant W as Task da unit
+    participant O as S3
+    participant A as Entrega de auditoria
+    C->>D: reserva a wave (dispatch RESERVED)
+    C->>D: obtém o permit do ambiente (só em produção)
+    C->>D: reivindica o início, STARTING (só em produção)
+    C->>S: StartExecution com o nome do dispatch
+    C->>D: bind (STARTED e referência da execução)
+    S->>W: uma task ECS por unit
+    W->>D: claim (lease, attempt + 1, fence + 1)
+    W->>O: grava as saídas da tentativa
+    W->>D: commit da unit e evento na outbox
+    Note over C,S: recover-once abre a próxima wave
+    W->>D: última unit pronta: run em PUBLISHING
+    W->>O: promove objetos e grava o manifest da run
+    W->>D: troca o pointer e grava a outbox (transação única)
+    A->>D: lê eventos pendentes
+    A->>O: grava no bucket de auditoria
+    A->>D: marca o evento como entregue
+```
+
+O coordenador do diagrama é um papel, não um processo. A `central_api` inicia a primeira wave quando
+um manifest aceito completa as entradas de uma run em espera. O `recover-once` do `data_processor`
+inicia as seguintes. A task da última unit publica, por `after_persist`. Se não for a última, ela
+encontra a própria execução ainda rodando e não abre outra wave.
+
+## Dois permits diferentes
+
+O código usa a palavra permit para duas coisas sem relação:
+
+| Permit | Pergunta que responde | Onde vive | Quando vale |
+|---|---|---|---|
+| `ExecutionPermit` | Quantas units esta run pode rodar em paralelo, e com qual fence de billing? | Calculado por `BillingConcurrencyPolicy`; não é um item gravado | Em todo início de dispatch |
+| `UnitPermit` | O ambiente está livre para iniciar uma execução? | Semáforo único do ambiente no DynamoDB | Só com a política de produção ligada |
+
+Apesar do nome, o `UnitPermit` cobre um dispatch inteiro, não uma unit. Depois de obtê-lo, o código
+conta a tentativa do mês (`MONTHLY_ATTEMPT_LIMIT`). Sem a política de produção, a admissão é livre
+(`UNGATED_ADMISSION`): não há semáforo nem `STARTING`.
+
+## Passo a passo
+
+| Passo | O que grava | Se falhar |
+|---|---|---|
+| Reservar a wave | Dispatch `RESERVED`, se a run e as units ainda forem as lidas (`reserve_run_dispatch`) | Conflito sobe como erro. Repetir a mesma wave devolve a mesma reserva enquanto o lease dela valer; depois, abre outra geração |
+| Obter o permit | Semáforo e, depois, contador mensal (`EnvironmentAdmission.admit`) | Fence fechado ou semáforo ocupado: adia, e o dispatch segue `RESERVED`. Cota mensal esgotada: cancela a reserva e devolve o permit adquirido agora |
+| Reivindicar o início | Dispatch e semáforo em `STARTING`, com o fence conferido, em uma transação (`claim_start`) | Quem perde a disputa adia |
+| Iniciar o Step Functions | Nada no DynamoDB; a execução tem o nome do `dispatch_id` | O erro sobe. Uma execução que já existe com a mesma entrada conta como sucesso. Recusa definitiva prende o semáforo ([#811](https://github.com/VINIClUS/CnesData/issues/811)) |
+| Bind | Dispatch `STARTED` com a referência da execução; depois, bind e renovação do semáforo e, se a run tiver registro de billing, a execução nele (`callbacks.started`) | Conflito de transação no bind do dispatch: até cinco tentativas. Outro erro: em geral, compensa (ver [abaixo](#quando-a-compensação-falha)) |
+| Rodar as units | Claim: lease, `attempt` e `fencing_token`. Fim: unit e outbox; se degradou, também a run | Erro do processamento: volta a `FAILED_RETRYABLE` e pode repetir. Na terceira tentativa, ou com saída inválida, a falha é final; fonte opcional vira `SUCCEEDED_DEGRADED` |
+| Promover objetos | Só S3: objetos da tentativa vão ao destino, e o manifest da run é gravado (`DatasetPublisher`) | A run fica em `PUBLISHING`, e o pointer antigo continua valendo. Se o manifest já foi gravado, a retomada falha ([#812](https://github.com/VINIClUS/CnesData/issues/812)) |
+| Trocar o pointer | Versão, pointer, run, evento na outbox e billing, em uma transação (`publish_dataset`) | Nada é gravado. Se a publicação idêntica já existir, ela é aceita; senão, o conflito sobe |
+| Entregar a auditoria | Dois objetos no S3 (identidade e data); depois, a marca de entregue (`dispatch_once`) | O evento continua pendente e volta quando o cursor recomeçar |
+
+A troca do pointer é o **ponto sem retorno**. Antes dela, ninguém lê o dataset novo. Depois, a run
+está publicada e só resta entregar os eventos. A **outbox** é a fila de eventos gravada na própria
+tabela do DynamoDB. Como ela entra na mesma transação, toda publicação deixa o seu evento gravado.
+
+### Lease, fencing e retry nas units
+
+- **Lease** é um prazo de posse. A task da unit usa 3.600 segundos, segundo o IaC, e o código não
+  renova esse prazo.
+- **Fencing token** é um contador que sobe a cada claim. O commit de um dono antigo é recusado
+  porque o token dele ficou para trás.
+- Um lease vencido pode ser retomado enquanto o dispatch aceitar claims. O limite de três tentativas
+  vale para erro do processamento; retomada de lease vencido não tem limite no código.
+- O Step Functions repete sozinho apenas `AmazonECS.Unknown`, até três vezes, e a definição não tem
+  `Catch`.
+
+## Quando a compensação falha
+
+Compensar o início significa pedir `StopExecution`, fechar o dispatch como `CANCELED` e liquidar o
+semáforo. O `data_processor` faz duas conferências antes. Se a wave já terminou e a run está em
+`PUBLISHING` ou encerrada, não cancela. Se o bind deu erro, mas ficou gravado com a mesma execução,
+também não. Nos demais casos, compensa, inclusive se o passo que falhou veio depois do bind. A
+`central_api` compensa sempre, sem conferir
+([#810](https://github.com/VINIClUS/CnesData/issues/810)).
+
+A própria compensação pode parar no meio:
+
+- **`StopExecution` falha.** A execução segue viva, o dispatch não é fechado e o semáforo fica
+  ocupado até o `reconcile` ver o fim dela.
+- **Fechar o dispatch falha.** A execução já recebeu o pedido de parada, mas o dispatch parece vivo.
+- **Liquidar falha.** O dispatch está fechado, e só o semáforo continua ocupado.
+
+Quem corrige é o `reconcile` (`EnvironmentAdmission.reconcile`). Ele olha o dono atual do semáforo e
+pergunta ao Step Functions o que aconteceu com aquela execução:
+
+| Resposta | O que o `reconcile` faz |
+|---|---|
+| Rodando | Completa o bind que faltou ou renova o lease: a recuperação é para a frente |
+| Terminada | Fecha o dispatch com o resultado real e libera o semáforo |
+| Não existe, dispatch `RESERVED` | Cancela a reserva e libera o semáforo |
+| Não existe, mas o semáforo tem a referência dela | Nada; o semáforo continua ocupado |
+| Não existe, dispatch `STARTING` | Nada; o semáforo continua ocupado ([#811](https://github.com/VINIClUS/CnesData/issues/811)) |
+
+Limites do `reconcile`:
+
+- Só enxerga o dono atual do semáforo. Outro dispatch em `STARTED` espera a próxima retomada da run,
+  que consulta a execução e o fecha se ela já terminou.
+- Só existe com a política de produção ligada.
+- Não roda sozinho. É chamado pelo `recover-once`, por uma admissão que encontra o semáforo ocupado,
+  pela liquidação de um dispatch e quando o worker inicia uma wave e vê a run já encerrada.
+- Erro do gate ou do Step Functions sobe sem liberar nada.
+
+**Cancelar a run é outra coisa.** O passo que conclui o cancelamento chama o executor sem referência
+de execução, então não para o Step Functions. Quem envia a referência é a revogação de billing. Uma
+execução que sobrar roda até o fim, mas os commits são recusados, porque a run saiu de `PROCESSING`.
+
+## Quem chama o recovery
+
+O `recover-once` faz o `reconcile` e retoma até 100 runs em `PROCESSING`, `PUBLISHING` ou
+`CANCEL_REQUESTED`. Sem ele, uma run de várias waves não passa da primeira, e uma run cuja última
+task morreu fica parada.
+
+Segundo o IaC, o módulo `infra/opentofu/modules/schedulers` cria um agendamento a cada 30 minutos
+para o recovery e outro para a auditoria. Cada um só existe se receber o ARN da task definition. Em
+`infra/opentofu/env/prod/prod.tfvars.example.json`, os dois ARNs são `null`, ou seja, nenhum
+agendamento: `scheduler_recovery_task_definition_arn` e `scheduler_audit_task_definition_arn`. O
+[runbook de entradas de prod](../runbooks/opentofu-prod-inputs.md) registra o mesmo; o estado atual
+da AWS não foi verificado aqui. A operação está em
+[recover-once agendado](../runbooks/aws-runtime-validation.md#recover-once-agendado).
+
+## Limitações conhecidas
+
+- [#810](https://github.com/VINIClUS/CnesData/issues/810): a `central_api` cancela a própria
+  execução quando perde a resposta do bind. Também marca como cancelada uma wave que já terminou,
+  se um passo posterior ao bind falhar.
+- [#811](https://github.com/VINIClUS/CnesData/issues/811): uma recusa definitiva do `StartExecution`
+  prende o semáforo do ambiente, sem saída automática. Bloqueia todos os tenants.
+- [#812](https://github.com/VINIClUS/CnesData/issues/812): se a publicação falha depois de gravar o
+  manifest da run, a retomada falha com `object=immutable`, porque o manifest leva a hora da
+  tentativa.
+- Objetos promovidos por uma publicação que não terminou não são removidos pelo publisher.
+- Não há caller fora dos testes que crie runs: `RunAuthorizationService.authorize_and_create` está
+  composto na `central_api`, mas nenhuma rota o chama.
+
+## Onde ler no código
+
+| Assunto | Arquivo e símbolo |
+|---|---|
+| Início na API | `apps/central_api/src/central_api/services/run_planning.py`, `_start_and_bind` |
+| Início no worker | `apps/data_processor/src/data_processor/orchestration/coordinator_dispatch_start.py`, `_start_and_bind` |
+| Avanço da run | `apps/data_processor/src/data_processor/orchestration/coordinator.py`, `PipelineCoordinator` |
+| Semáforo e `reconcile` | `packages/cnes_domain/src/cnes_domain/orchestration/dispatch_admission.py`, `EnvironmentAdmission` |
+| Dispatch no DynamoDB | `packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_dispatch.py`, `DynamoDBDispatch` |
+| Units | `apps/data_processor/src/data_processor/orchestration/unit_worker.py`, `UnitWorker` |
+| Publicação | `apps/data_processor/src/data_processor/orchestration/publisher.py`, `DatasetPublisher` |
+| Entrega da outbox | `packages/cnes_domain/src/cnes_domain/outbox_dispatcher.py`, `dispatch_once` |
