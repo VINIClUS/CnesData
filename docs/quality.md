@@ -1,9 +1,20 @@
-# Qualidade: escada de verificação e ratchet
+# Qualidade: como o repositório decide se uma mudança está certa
 
-Fonte única de como o repo decide se uma mudança está certa. Cada regra vive no nível mais
-barato e mais determinístico que consegue decidi-la.
+Esta página descreve as verificações automáticas: o que cada uma garante, como rodá-las e como
+acrescentar outra. Leia antes do primeiro PR ou quando um gate falhar. Um **gate** é uma
+verificação que reprova a mudança. Um **ratchet** ("catraca") é um gate que tolera problemas
+antigos registrados, mas não aceita novos.
+
+| Página | Conteúdo |
+|---|---|
+| [governance.md](quality/governance.md) | o que bloqueia merge, Sonar, Trivy, exceções de segurança, runners |
+| [static-gates.md](quality/static-gates.md) | regras completas de código morto e de ciclos de import |
+| [formal-and-contracts.md](quality/formal-and-contracts.md) | contratos, CrossHair, Lean, TLA+, mutação, fuzz, gate de ambiente e livro de cota |
 
 ## Escada de escalonamento
+
+Cada regra vive no nível mais barato e mais determinístico que consegue decidi-la. Comece do 1 e só
+desça se o nível anterior não der conta.
 
 1. **Tipo**: torne o estado ilegal irrepresentável (pyright strict, `NewType`, `StrEnum`,
    `assert_never`).
@@ -25,6 +36,7 @@ recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam 
 
 | Camada | Ferramenta | Gate | Status |
 |---|---|---|---|
+| Tooling | testes dos próprios checks (`tests/quality/`) | `checks.d/00`, required `lint-test-coverage` | ativo |
 | Estática | `ruff check`, `pyright` (strict em `src`) | required `lint-test-coverage` | ativo |
 | Estática | `ruff format` | `ruff format --check` em `ci_python_gate.sh`, required `lint-test-coverage` | ativo |
 | Estática | fronteiras Python: import-linter (`.importlinter`) | `checks.d`, required `lint-test-coverage` | ativo |
@@ -35,11 +47,12 @@ recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam 
 | Estática | código morto: vulture (Python), knip (web), deadcode (Go) | ratchet `dead-code-py` (`checks.d/40`, required `lint-test-coverage`); `dead-code-web` e `dead-code-go` (`nightly.d/40` e `41`) | ativo |
 | Arquitetura | fitness function: ciclos entre componentes | ratchet `fitness-cycles` (`checks.d/33`, só Python) | ativo |
 | Forma | `NewType` de domínio + codemod LibCST | pyright + drift de contratos | ativo |
-| Testes | pytest + cobertura (100% branch packages, 90% apps) | required | ativo |
+| Testes | pytest + cobertura: 100% de branch em `cnes_domain` e `cnes_infra`, 90% nos apps | `ci_python_gate.sh`, required `lint-test-coverage` | ativo |
 | Testes | contratos JSON Schema/OpenAPI | drift em `ci_python_gate.sh` | ativo |
-| Testes | stateful, diferencial, golden Go→Python, `inline-snapshot`; contrato e diferencial do gate de ambiente; contrato do livro de cota | `checks.d/45-behavior.sh` (perfil `ci`), `nightly.d/20` (perfil `nightly`), `nightly.d/71` (gate), `nightly.d/72` (cota); snapshots na fase `apps` | ativo |
+| Testes | stateful, diferencial, golden Go→Python, `inline-snapshot`; contrato e diferencial do gate de ambiente; contrato do livro de cota; fixtures do data plane | `checks.d/45-behavior.sh` (perfil `ci`), `nightly.d/20` (perfil `nightly`), `nightly.d/71` (gate), `nightly.d/72` (cota); snapshots na fase `apps` | ativo |
 | Testes | mutmut, schemathesis | ratchet de score `mutmut` (job `mutation` do `Quality nightly`); schemathesis em `checks.d/50` (amostra) e `nightly.d/45` | ativo |
-| Testes | ordem aleatória (`pytest-randomly`) | `nightly.d` | ativo |
+| Testes | ordem aleatória (`pytest-randomly`) | `nightly.d/50` | ativo |
+| Testes | corrida, caos e entrada inválida (`tests/{property,chaos,negative}/`) | fase `root` de `ci_python_gate.sh`, required `lint-test-coverage`; jobs próprios informativos em `python-quality.yml` ([governance.md](quality/governance.md#workflows-python-além-do-ciyml)) | ativo |
 | Formal | TLA+/TLC: claims e leases, bind de dispatch, outbox (`formal/control_plane/`) | `nightly.d/60`; conformidade das transições na suíte rápida | ativo |
 | Formal | CrossHair | `nightly.d/70` | ativo |
 | Formal | modelo Lean 4 da reconstrução CDC, com provas e vetores | `nightly.d/65`; vetores na suíte rápida | ativo |
@@ -47,13 +60,20 @@ recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam 
 | Runtime | simulação por seed de claims e outbox com falhas combinadas (`contracts/claim_simulation.py`) | suíte rápida + `nightly.d/73` | ativo |
 | Agente | skills `.claude/`, hook de formatação (`.claude/settings.json`), prompt de review (só PRs para `main`; workflow desabilitado no GitHub) | sem gate; o hook nunca bloqueia | ativo (review inativo) |
 
+"Required" quer dizer exigido pelo GitHub para o merge. Os testes de `cnes_contracts` não rodam em
+`ci_python_gate.sh`; rode-os à mão ao mexer no pacote (`uv run pytest packages/cnes_contracts -q`).
+Localmente, o pre-commit (`.pre-commit-config.yaml`) roda ruff, formatação e pyright.
+
 ## Comandos
 
-- Checks rápidos, os mesmos do required:
-  `bash scripts/quality/run_checks.sh scripts/quality/checks.d`
-- Checks pesados: `bash scripts/quality/run_checks.sh scripts/quality/nightly.d`
-- Em PR, o label `run-quality-heavy` roda o workflow `Quality nightly`. Falha aplica
-  `needs-quality-review` (informativo).
+```bash
+uv run ruff check . && uv run ruff format --check . && uv run pyright
+bash scripts/quality/run_checks.sh scripts/quality/checks.d    # rápidos, os mesmos do required
+bash scripts/quality/run_checks.sh scripts/quality/nightly.d   # pesados
+bash scripts/ci_python_gate.sh                                 # o principal do required
+```
+
+Em PR, o label `run-quality-heavy` roda o `Quality nightly`; falha só aplica `needs-quality-review`.
 
 ## Ratchet
 
@@ -70,13 +90,15 @@ recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam 
   `match` e o PLR0913 não conta parâmetro com prefixo `_`.
 - **Scores:** linhas `<chave> <0..100>` (ex.: score de mutação por módulo), com `--tolerance`.
 - **Regressão** (contagem sobe ou score cai) falha.
-- **Stale** (baseline de violações poderia encolher, ou chave de score nova ou removida) também falha. A mensagem
-  traz o comando exato de update.
-- **Score que sobe** só avisa (`ratchet_score_up`); o update grava o valor novo.
+- **Stale** (a baseline de violações poderia encolher, ou há chave de score nova ou removida)
+  também falha. A mensagem traz o comando exato de update.
+- **Score que sobe além da tolerância** só avisa (`ratchet_score_up`); o update grava o valor novo.
 - Modos, sempre pelo script do check:
-  - `RATCHET_MODE=init bash scripts/quality/checks.d/<check>.sh` cria a baseline.
+  - `RATCHET_MODE=init bash scripts/quality/checks.d/<check>.sh` cria a baseline (ou `nightly.d/`,
+    se o check mora lá); falha se ela já existir.
   - `RATCHET_MODE=update bash ...` grava o estado atual; recusa crescimento.
-  - `RATCHET_ACCEPT_REGRESSION=1` aceita crescimento localmente. Use só com justificativa no PR.
+  - `RATCHET_ACCEPT_REGRESSION=1`, junto com `RATCHET_MODE=update`, aceita crescimento localmente.
+    Use só com justificativa no PR.
     Renomear ou mover código legado com violação também precisa dele, porque a chave carrega o
     caminho e o símbolo: a chave antiga fica stale e a nova aparece como regressão.
 
@@ -94,8 +116,8 @@ próprio checkout.
 
 ### Escopo e supressões
 
-- Os gates 30 e 32 varrem a lista de `git ls-files --cached --others --exclude-standard`, não o
-  filesystem.
+- Os gates 30, 32, 33 e 40 varrem a lista de `git ls-files --cached --others --exclude-standard`,
+  não o filesystem.
 - `ast-grep-ignore` inline vira uma chave `path::ast-grep-ignore::símbolo` por match que ele
   esconde, então suprimir também passa pelo ratchet.
 - `ast-grep-ignore` de arquivo inteiro (comentário na 1ª linha seguido de linha em branco) é
@@ -103,12 +125,15 @@ próprio checkout.
 
 ### Execução
 
-- Cada check roda sob `timeout` (`QUALITY_CHECK_TIMEOUT`, padrão 600 s; 2400 s no nightly);
-  estouro dá rc=124.
-- O nightly de ordem aleatória registra `random_order_seed=<n>`; reproduza com
-  `RANDOM_ORDER_SEED=<n> bash scripts/quality/nightly.d/50-random-order.sh`.
+- Cada check roda sob `timeout`: `QUALITY_CHECK_TIMEOUT`, padrão 600 s. O job `heavy` do
+  `quality-nightly.yml` usa 2400 s. Estouro dá rc=124, ou 137 se o processo precisar ser morto.
+- Checks aleatórios registram a semente no log. Reproduza com a mesma variável:
+  `RANDOM_ORDER_SEED` (`nightly.d/50`), `API_FUZZ_SEED` (`45`), `GATE_DIFFERENTIAL_SEED` (`71`) ou
+  `CLAIM_SIMULATION_SEED` (`73`). Exemplo:
+  `RANDOM_ORDER_SEED=<n> bash scripts/quality/nightly.d/50-random-order.sh`. O `nightly.d/20` é
+  exceção: na falha, o Hypothesis imprime o `@reproduce_failure` a usar.
 
-Para levar o ratchet a outro repo: `quality-kit/README.md`.
+Para levar o ratchet a outro repositório: `quality-kit/README.md`.
 
 ## Como adicionar um check
 
@@ -134,134 +159,25 @@ calada.
 
 ## Código morto
 
-- `checks.d/40-dead-code.sh` roda o vulture e só gera chave em `packages/*/src` e
-  `apps/*/src`. `deploy/` e `scripts/`, sem os testes, entram só como uso. Código chamado só por
-  teste conta como morto.
-- O uso é global por nome, como no vulture. Um nome usado em qualquer arquivo varrido esconde
-  toda definição homônima. Uma string de tipo (`cast("X", ...)`, anotação) conta como uso de `X`
-  só se o módulo dela importa ou define `X`; depois disso vale para o repo inteiro.
-- `quality/vulture_whitelist.py` declara o que o vulture não vê. Bases e decoradores são
-  comparados pelo nome qualificado, resolvido pelo import ou pela definição do próprio módulo:
-  - rota de router atribuído de `fastapi.APIRouter()` ou `FastAPI()`;
-  - membro de `typing.Protocol`;
-  - atributo direto no corpo de dataclass, `Enum`/`StrEnum`, `pandera.DataFrameModel` ou modelo
-    pydantic, lido por valor, por `getattr` ou na serialização. Atributo de classe aninhada
-    (ex.: `Config` do pandera) continua contando.
-- Ganchos pydantic (`@field_validator`, `@computed_field` e afins) e `__getattr__` casam pelo
-  nome. A whitelist só cresce com justificativa no PR.
-- O vulture varre com `# noqa` neutralizado: o item que o noqa esconderia vira chave
-  `suppressed-<regra>` (ex.: `suppressed-unused-function`).
-- `nightly.d/40-dead-code-web.sh` roda o knip, pinado no `bun.lock`, no runtime do bun
-  (`bun --bun`), depois do `bun run codegen`. Os testes contam como uso. Uma supressão vira chave
-  `suppressed-<tipo>`.
-- `nightly.d/41-dead-code-go.sh` roda o deadcode, pinado pela diretiva `tool` de
-  `apps/dump_agent_go/tools.go.mod` (fora do `go.mod` do agente), em `GOOS=linux` e `windows`.
-  Uma função só é morta se todo GOOS que compila o arquivo dela a reporta. Chamador de teste não
-  conta.
-- No nightly, faltar bun, `node_modules` ou Go é falha (rc=2), nunca pulo.
-- Nenhum gate apaga código. Remover legado é proposta para o dono.
-
-## Mutação e fuzz de API
-
-- `nightly.d/30-mutmut.sh`: score por módulo de `cnes_domain` e dos módulos de transformação de
-  `data_processor/pipeline`, score = (killed + timeout) / (total - skipped). Roda num stage com
-  cada pacote em `src/<pkg>`, porque o install editável faria os testes importarem o código
-  original. Antes do score, um mutante semeado à mão no canário de cada shard precisa morrer.
-  `MUTMUT_SHARD` escolhe o shard, e as chaves dos outros shards passam intactas.
-- No CI, ele roda no job `mutation` (matriz de shards). O `heavy` exporta
-  `QUALITY_SKIP_MUTATION=1`.
-- O ratchet de score usa tolerância de 1,0 ponto percentual
-  (`ratchet_run scores ... --tolerance 1.0`). Uma queda maior que 1 ponto é regressão; uma
-  subida só avisa (`ratchet_score_up`). Editar um módulo muda a
-  contagem de mutantes e mexe alguns centésimos no score, e isso não deve reprovar o PR.
-- O `update` de score só sobe um valor, grava chave nova e remove chave que sumiu. Uma queda,
-  mesmo dentro da tolerância, só entra na baseline com `RATCHET_ACCEPT_REGRESSION=1`. Assim a
-  tolerância absorve ruído no `check`, mas não abaixa o piso a cada update.
-- Limite aceito: a medição é por módulo, então apagar um único teste pode ficar dentro de 1
-  ponto (até cerca de N/100 sobreviventes novos num módulo de N mutantes, por PR).
-- `checks.d/50-schemathesis-smoke.sh` e `nightly.d/45-schemathesis.sh`: toda operação do
-  OpenAPI do `central_api` (app aws em processo, sob moto) responde sem 5xx e conforme o
-  schema. O smoke usa 10 exemplos fixos; o nightly usa `API_FUZZ_MAX_EXAMPLES` e registra
-  `api_fuzz_seed`. Também reprova status não documentado, request fora do schema aceita e
-  request válida recusada. Exceções, por operação, status e check (`LEGITIMATE`):
-  - `POST /oauth/token` 400, `positive_data_acceptance`: RFC 8628 recusa `device_code` ou grant
-    desconhecido, o que o schema não expressa.
-  - `POST /api/v1/activate/confirm` 400, `positive_data_acceptance`: `user_code` válido no schema
-    pode não existir.
-  - `GET /api/v1/billing/status` 200, `negative_data_rejection`: com billing desabilitado a rota
-    responde antes de validar a query.
+Código que ninguém usa em produção reprova o gate: vulture no Python (`checks.d/40`, required),
+knip no web e deadcode no Go (`nightly.d/40` e `41`). Em Python e Go, código chamado só por teste
+conta como morto; no web, os testes contam como uso. Se o gate acusar código novo seu, apague-o.
+A whitelist (`quality/vulture_whitelist.py`) só cresce com justificativa no PR. Nenhum gate apaga
+código: remover legado é proposta para o dono. Regras completas em
+[static-gates.md](quality/static-gates.md#código-morto).
 
 ## Fitness de arquitetura
 
-Gate de ciclos de import entre componentes, em `scripts/quality/fitness/`.
-
-- **Componente:** cada pacote (diretório com `__init__.py`) de `packages/*/src` e
-  `apps/*/src`, e cada namespace declarado; um módulo pertence ao pacote que o contém, e o
-  pacote pai é um componente distinto dos filhos.
-  - O grimp só enxerga namespace package (diretório sem `__init__.py`) passado como raiz; sem
-    isso, um ciclo por ele passaria calado. Namespace intencional vai em
-    `quality/fitness-namespaces.txt`, com o motivo, e o fitness o soma como raiz e componente.
-    Hoje a lista tem só `cnes_contracts.manifests`, que o
-    `tests/production/infra/test_processing_origins.py` exige como namespace.
-  - Para achar um namespace aninhado, o grimp importa o pacote pai: um erro de import nele
-    derruba o gate com rc=1.
-  - `checks.d/33` falha com rc=2 nestes casos:
-    - diretório de `src` com `.py` e sem `__init__.py` fora da lista
-      (`fitness_namespace_package`);
-    - entrada sem motivo (`fitness_namespace_entry`);
-    - entrada cujo diretório ganhou `__init__.py` ou sumiu (`fitness_namespace_stale`).
-  - Só entram arquivos de `packages/<pacote>/src` e `apps/<app>/src`, pelo pathspec
-    `:(glob)`; um `src` mais fundo, como `packages/x/tests/src`, fica fora.
-- **Acoplamento:** só entre componentes do próprio repo. O grafo é o do grimp (o do
-  import-linter); import tardio dentro de função conta, o `__init__` que importa o próprio
-  subpacote é fachada e import só de `TYPE_CHECKING` fica fora.
-- **Gate** (`checks.d/33`, violations): uma chave `<pacote>::component-cycle::<pacote
-  importado>`, com contagem 1, por aresta de componente dentro de um ciclo de runtime.
-  - Aresta nova que fecha ciclo falha.
-  - Um import a mais ao longo de uma aresta que já está num ciclo não muda a chave, então não
-    trava PR de feature.
-  - Os ciclos legados só encolhem.
-
-## Contratos e CrossHair
-
-- Pós-condições `icontract` nas funções puras escalares de `competencia`, `validators`,
-  `control_plane/ids`, `control_plane/transitions` e `control_plane/dispatch_identity`. Valem
-  em runtime, então a suíte também as exercita.
-- `nightly.d/70-crosshair.sh` roda `crosshair check --report_all` em cada alvo de `TARGETS`
-  (`scripts/quality/adapters/crosshair.py`), com `CROSSHAIR_BUDGET` segundos de CPU por
-  condição (inteiro de 1 a 600, padrão 20). Chave `path::crosshair::função`, uma ocorrência
-  por contraexemplo, inclusive a linha `:0: error:` de função com `lru_cache`; baseline vazia.
-- Antes, o CrossHair precisa achar um contrato violado semeado. Dá rc=2: quebra, estouro do
-  tempo de parede, alvo listado que deixou de ser analisável e `Unable to meet precondition`
-  (nenhum caminho chegou às pós-condições). O teste `tests/quality/test_crosshair_contracts.py`
-  confere no `checks.d/00` que todo alvo segue analisável.
-- As property tests escalares rodam no backend `hypothesis-crosshair`
-  (`HYPOTHESIS_PROFILE=crosshair`).
-- O CrossHair verifica de fato (`TARGETS`; cada um acha uma semente própria a 20 s de CPU
-  por condição):
-  `quinto_dia_util`, `sexto_dia_util`, `validate_competencia`, `require_competencia`,
-  `_legal_job_edge`, `_legal_run_edge` e `_legal_unit_edge`.
-- Só em runtime (`RUNTIME_ONLY`, fora do nightly; o CrossHair não acha a semente no
-  orçamento): `validate_cpf`, `validate_cns`, `janela_valida`, `require_dispatch_id` e
-  `run_dependency_key`. Os contratos seguem ativos em runtime.
-- Custo do contrato ativo (melhor de 5, auditoria do #775): `require_competencia` 0,29→4,74 µs,
-  `require_dispatch_id` 0,42→6,47 µs, `run_dependency_key` 2,90→14,17 µs, `Run.model_validate`
-  10,2→17,2 µs, `transition_run` 16,3→29,8 µs, `transition_job` 18,7→34,5 µs, import +33 ms;
-  fica ativo, pequeno diante do I/O do DynamoDB.
-- Exceção à regra de função privada sem docstring: uma linha `:raises X:` (Sphinx) na
-  implementação de alvo de `TARGETS` que levanta por desenho. É o único formato de exceção
-  esperada que o CrossHair lê; sem ela, toda entrada inválida vira contraexemplo.
-
-## Formatação
-
-O reformat único do repositório foi feito. `ruff format --check .` bloqueia no gate required (`scripts/ci_python_gate.sh`).
+Import novo que fecha um ciclo entre componentes Python reprova o gate (`checks.d/33`); os ciclos
+antigos só podem encolher. O que é componente, como tratar namespace e o formato da chave estão em
+[static-gates.md](quality/static-gates.md#fitness-de-arquitetura).
 
 ## Testes de comportamento
 
 - Perfis Hypothesis no `conftest.py` raiz, escolhidos por `HYPOTHESIS_PROFILE`: `dev` (padrão
-  local), `ci` (derandomize; é o padrão quando o Hypothesis detecta CI) e `nightly` (1000
-  exemplos, semente nova a cada noite). O `race` de `tests/property/conftest.py` herda do perfil
-  escolhido.
+  local), `ci` (derandomize; é o padrão quando o Hypothesis detecta CI), `nightly` (1000
+  exemplos, semente nova a cada noite) e `crosshair` (backend do CrossHair). O `race` de
+  `tests/property/conftest.py` herda do perfil escolhido, com número próprio de exemplos.
 - `tests/model/`: `RuleBasedStateMachine` de runs, jobs e unidades contra uma tabela de
   transições própria do teste, nunca a de `transitions.py`. As runs passam pelo
   `_HarnessState` de `packages/cnes_infra/tests/contracts/clock.py`, o control plane in-memory
@@ -274,61 +190,11 @@ O reformat único do repositório foi feito. `ruff format --check .` bloqueia no
   - data plane: `UPDATE_GOLDEN=1 uv run python scripts/verify_data_plane_fixtures.py
     docs/fixtures/data-plane`.
 
-## Modelo Lean do CDC
-
-`formal/lean/CdcDelta` (toolchain em `lean-toolchain`, sem dependências) modela
-`reconstruct_from_deltas` e a guarda `delta_identity_repeated` do `normalize_cnes_local`.
-`tests/formal/test_lean_vectors.py` roda `tests/fixtures/lean_vectors/cdc_delta.json` contra o
-Python, sem Lean.
-
-- Provado: `apply(apply(s,d1),d2) = apply(s, compact(d1,d2))` para qualquer estado e delta, com
-  `compact(d1,d2)` = linhas de `d1` cuja chave `d2` não toca, seguidas de `d2`; `D` vence no
-  mesmo delta; o último `I`/`U` vence se a chave não tem `D` nele.
-- Chaves únicas na saída só se a base já as tem: identidade repetida e não tocada é preservada.
-- `d1 ++ d2` não compacta: o `D` de `d1` venceria o `I` de `d2`.
-- A guarda não se compõe: `D k` e depois `I k` passa delta a delta, e o delta compactado
-  (`I k` sobre base com `k`) é recusado.
-- Na CNES_LOCAL a guarda recusa identidade repetida no delta; `D` vence e último vence só
-  decidem em BPA e SIHD, que não têm a guarda.
-- Fora do modelo: canonicalização, valores de `_op` além de `I`/`U`/`D` e colunas diferentes
-  entre base e delta. A chave junta as colunas com `\x1f`, como o Python.
-- `nightly.d/65-lean.sh` instala o elan (release pinado por sha256) se faltar, roda
-  `lake build --wfail`, aceita só os axiomas padrão (`propext`, `Classical.choice`,
-  `Quot.sound`) e falha se os vetores regenerados diferirem dos versionados.
-
-## Contrato e diferencial do gate de ambiente
-
-- `packages/cnes_infra/tests/contracts/environment_gate_contract.py`: um catálogo de cenários do
-  permit e do fence contra três adapters. São eles as transições puras de
-  `cnes_domain/control_plane/environment_gate.py`, o adapter DynamoDB e as requests do product
-  frame `aws/mode_canary_dispatch.py`, os dois últimos sob moto.
-- Campo do estado observado fora da comparação precisa estar em `EVIDENCE_FIELDS`.
-- Cada caso tem um mutante em `environment_gate_mutants.py` que só ele mata. Um caso novo
-  precisa de mutante novo.
-- `nightly.d/71-gate-differential.sh` roda sequências aleatórias de comandos nos três adapters e
-  compara retorno e estado a cada passo.
-  - A divergência é reduzida a uma sequência mínima e vira um caso do catálogo.
-  - O check registra `gate_differential_seed=<n>`. Para reproduzir:
-    `GATE_DIFFERENTIAL_SEED=<n> bash scripts/quality/nightly.d/71-gate-differential.sh`.
-  - Na suíte rápida, o mesmo teste roda 2 sequências da semente 0.
-
-## Contrato do livro de cota
-
-- `packages/cnes_infra/tests/contracts/quota_ledger_contract.py`: cenários de reserve, consume,
-  release, settle (na transação do chamador), reconcile_expired e guardas do `QuotaLedger`,
-  sob moto, pelas entradas reais (ledger, control plane, revogação e catálogo).
-- `quota_ledger_wire.json` guarda o sha256 das escritas e leituras DynamoDB de cada caso. Cobre
-  só as requisições emitidas pelos casos do contrato: mudar item, atributo, condição ou ordem das
-  ações exercidas por eles quebra o teste, e caminho fora dos casos não é visto. O dump completo
-  sai com `QUOTA_LEDGER_WIRE_DUMP=<dir>`.
-- Cada caso tem em `quota_ledger_mutants.py` um mutante (edição do wire ou de uma função do
-  ledger) que só ele mata. A suíte rápida confere o caso e os 2 seguintes do catálogo;
-  `nightly.d/72-quota-ledger-mutants.sh` roda a matriz inteira.
-
 ## Onde investir em testes
 
 - Teste novo entra no nível de porta/contrato: harness
-  `packages/cnes_infra/tests/contracts/` sobre adapters in-memory, que conta para a cobertura.
+  `packages/cnes_infra/tests/contracts/`. Conta para a cobertura o código de `cnes_domain` e
+  `cnes_infra` que ele exercita, não o control plane in-memory do próprio harness.
 - Property-based ou model-based antes de exemplos soltos.
 - Unit test novo só para função pura.
 - Unit tests existentes não são apagados: o gate de 100% de branch dos packages depende deles.

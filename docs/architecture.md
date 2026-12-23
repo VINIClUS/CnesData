@@ -1,345 +1,200 @@
-# CnesData — Arquitetura
+# CnesData: arquitetura
 
-> Visão sistêmica do monorepo. Para contexto histórico/narrativa ver `docs/project-context.md`.
-> Para roadmap ver `docs/roadmap.md`.
+O CnesData recolhe dados de saúde pública dos sistemas de um município, compara e reconcilia
+esses dados e publica o resultado em um dashboard. Esta página dá a visão geral: as peças, os
+termos, o caminho do dado, o isolamento entre municípios e o deploy. Leia antes de mexer em
+qualquer app. Ela descreve o que está no código e na infraestrutura como código (IaC), não o
+estado ao vivo da AWS ou da VPS.
 
-## Visão macro
+| Para saber mais sobre | Leia |
+|---|---|
+| Agente de borda, BPA/SIA, rotas da API, fixtures | [edge-and-contracts.md](architecture/edge-and-contracts.md) |
+| Testes, gates e proteção de branch | [quality.md](quality.md) e [governance.md](quality/governance.md) |
+| Prioridades e história do projeto | [roadmap.md](roadmap.md) e [project-context.md](project-context.md) |
 
-Plataforma distribuída edge/central para reconciliação de dados de saúde
-pública. Edge Agents (`dump_agent_go`) rodam próximo às fontes municipais
-(CNES Firebird, SIHD, BPA-Mag Firebird 1.5 e SIA DBF), extraem Parquet raw e
-publicam manifests raw pelo `central_api`. O `central_api` (FastAPI) atende os
-jobs raw do edge, o dashboard, o device flow, o provisionamento mTLS e o
-billing. O `data_processor` executa por fonte as etapas normalize → reconcile →
-materialize e publica documentos de serving; o dashboard lê só o documento
-apontado pelo pointer `current`. Regras de auditoria ficam em serviço externo.
+## O sistema em um diagrama
 
-O runtime tem exatamente um perfil (`cnes_domain.profiles`); o perfil `local`
-(SQLite + filesystem) foi aposentado:
+```mermaid
+flowchart LR
+  subgraph municipio["Município (on-prem)"]
+    fontes["CNES, SIHD, BPA-Mag, SIA"] --> agente["dump_agent_go"]
+  end
+  subgraph vps["VPS"]
+    api["central_api"]
+  end
+  subgraph aws["AWS"]
+    s3[("S3: raw e serving")]
+    ddb[("DynamoDB: control plane")]
+    sfn["Step Functions"] --> proc["data_processor (ECS Fargate)"]
+    web["web_dashboard (S3 + CloudFront)"]
+    cognito["Cognito (login)"]
+  end
+  usuario["Usuário"] --> web
+  agente -- "mTLS: jobs, Parquet, manifest" --> api
+  api --> s3
+  api --> ddb
+  api -- "inicia a primeira wave" --> sfn
+  proc --> s3
+  proc --> ddb
+  web -- "Bearer + X-Tenant-Id" --> api
+  web -- "lê por URL assinada" --> s3
+  web --> cognito
+  api -- "billing" --> stripe["Stripe"]
+```
 
-| Perfil | Control plane | Objetos | Orquestração | Login do dashboard |
-|---|---|---|---|---|
-| `PROFILE=aws` | DynamoDB | S3 | Step Functions + ECS Fargate | Cognito (OIDC) |
+| Peça | Papel |
+|---|---|
+| `apps/dump_agent_go` | roda junto das fontes, extrai Parquet e publica manifests |
+| `apps/central_api` | FastAPI: jobs do agente, dashboard, device flow, certificados mTLS e billing |
+| `apps/data_processor` | normaliza, reconcilia e publica os documentos de serving |
+| `apps/web_dashboard` | SPA que mostra os documentos de serving |
+| `apps/billing_worker` | CLI dos ciclos de billing do Stripe |
+| `packages/` | contratos (`cnes_contracts`), domínio (`cnes_domain`) e adapters (`cnes_infra`) |
 
-Não há banco relacional, migrations, storage legado de objetos, BigQuery nem
-Keycloak no código, no CI ou no compose desde o MIG-014 (#280).
+As regras de auditoria ficam em um serviço externo, fora deste repositório.
 
-## Data flow
+Só existe um perfil de execução, `PROFILE=aws` (`cnes_domain.profiles`): DynamoDB, S3, Step
+Functions com ECS Fargate, e Cognito. O perfil `local` (SQLite e disco) foi aposentado. Desde o
+MIG-014 (#280) também não há banco relacional, migrations, BigQuery nem Keycloak no runtime.
 
-1. **Edge:** `dump_agent_go` lê CNES.GDB, SIHD, BPAMAG.GDB e os DBF do SIA,
-   aplica delta por fingerprint de linha (CNES/SIHD/BPA; SIA é full) e grava
-   Parquet raw com SHA-256.
-2. **Jobs raw:** o agente pede trabalho em `GET /api/v1/edge/jobs/next`, envia
-   o objeto em `PUT /api/v1/edge/jobs/{job_id}/raw-object`, mantém o lease com
-   `POST .../heartbeat` e fecha com `POST /api/v1/edge/raw-manifests`. Jobs são
-   criados por `POST /api/v1/admin/raw-jobs/enqueue` (ver
-   `docs/runbooks/raw-edge-jobs.md`).
-3. **Objetos:** o raw fica no object store do perfil (S3 ou filesystem), com o
-   tenant na chave; o manifest (`cnes_contracts.manifests.raw.RawManifest`)
-   referencia cada arquivo e seu hash.
-4. **Processamento:** o run de cada fonte passa por normalize, reconcile e
-   materialize (`apps/data_processor/src/data_processor/pipeline/` e
-   `sources/{bpa,sia,sihd}/`). O CNES nacional chega pelo contrato raw DATASUS
-   (`pipeline/normalize_cnes_nacional.py`) e é reconciliado com o CNES local
-   em `reconcile_cnes`.
-5. **Serving:** a publicação grava a versão nova e move o pointer `current`; o
-   dashboard lê `GET /api/v1/dashboard/serving/{dataset}/{document}` (envelope
-   com URL assinada), sem fallback para versão
+## Glossário
+
+| Termo | O que é aqui |
+|---|---|
+| CNES | Cadastro Nacional de Estabelecimentos de Saúde: unidades, profissionais e vínculos |
+| SIHD | sistema de internações hospitalares do SUS |
+| AIH | Autorização de Internação Hospitalar, o documento de cada internação no SIHD |
+| BPA | Boletim de Produção Ambulatorial: consolidado (BPA-C) ou individualizado (BPA-I) |
+| SIA | Sistema de Informações Ambulatoriais do SUS, lido de arquivos DBF |
+| competência | mês de referência do dado, no formato `YYYY-MM` |
+| tenant | o município dono dos dados; por convenção, o código IBGE de seis dígitos |
+| raw | o dado como saiu da fonte, em Parquet, antes de qualquer tratamento |
+| manifest | JSON imutável que lista arquivos e seus hashes; o raw é `cnes_contracts.manifests.raw.RawManifest` |
+| control plane | o estado do trabalho no DynamoDB: jobs, runs, units, versões e ponteiros |
+| run | o processamento de um conjunto de dados em uma competência |
+| unit | um passo do run: um normalize, o reconcile ou o materialize; uma task Fargate por tentativa |
+| wave | as units prontas ao mesmo tempo, disparadas em uma execução do Step Functions |
+| serving | os documentos JSON prontos para o dashboard, gravados no S3 |
+| lease | posse temporária de um job ou unit; expira se o dono parar de renovar |
+
+Os dicionários de cada fonte são os `docs/data-dictionary-*.md`, listados no `CLAUDE.md` da raiz.
+
+## Fluxo de dados
+
+1. **Pedido:** um operador cria os jobs raw com `POST /api/v1/admin/raw-jobs/enqueue`; ver
+   [raw-edge-jobs.md](runbooks/raw-edge-jobs.md).
+2. **Extração:** o agente busca um job em `GET /api/v1/edge/jobs/next`, lê a fonte e grava um
+   Parquet com SHA-256. O CNES pode mandar só as linhas alteradas; as outras fontes vão completas.
+3. **Upload:** o agente envia o arquivo em `PUT /api/v1/edge/jobs/{job_id}/raw-object`, que o
+   grava no S3 com o tenant na chave. O heartbeat mantém o lease durante o trabalho.
+4. **Manifest:** `POST /api/v1/edge/raw-manifests` registra o que foi enviado e fecha o job.
+5. **Plano:** se há um run à espera desse raw, o `central_api` o planeja em units e inicia a
+   primeira wave (`apps/central_api/src/central_api/services/run_planning.py`).
+6. **Processamento:** o Step Functions roda uma task do `data_processor` por unit. O caminho
+   normal tem três waves: todos os normalize, depois o reconcile, depois o materialize. O código
+   está em `pipeline/` e `sources/{bpa,sia,sihd}/` do app.
+7. **Serving:** ao fim do materialize, a publicação grava a versão nova e move o ponteiro `current`.
+8. **Leitura:** o dashboard pede `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` e
+   recebe uma URL assinada do documento apontado por `current`. Não há volta automática à versão
    anterior.
 
-## BPA + SIA edge flow
+Três pontos que o código deixa menos óbvios:
 
-- **BPA-Mag:** lê FB 1.5 `BPAMAG.GDB` via o driver Go `nakagami/firebirdsql`.
-  A tabela real é `S_PRD`, separada pelo Edge em BPA-C/BPA-I por `PRD_ORG`.
-  Fixtures e o zip do servidor em `docs/fixtures/firebird/`; setup de CI via
-  `scripts/fb156_setup.py --server` + `apps/dump_agent_go/scripts/ci/start_fb15.ps1`.
-- **SIA:** lê `.DBF` (S_APA, S_BPI, S_BPIHST, S_CDN, CADMUN) via
-  `LindsayBradford/go-dbf` com sanitização cp1252. O Parquet do Edge em
-  `apps/data_processor/tests/fixtures/sia/edge_golden/` é o contrato verificado
-  pelos dois lados.
-
-Os plugins downstream estão em `apps/data_processor/src/data_processor/sources/`
-(ver `apps/data_processor/CLAUDE.md`).
-
-## Edge agent reliability
-
-Current `dump_agent_go` production path includes:
-
-- mTLS registration via `dumpagent register` and cert rotation via
-  `/provision/cert/rotate`.
-- Persistent bbolt outbox for `CompleteJob`/`FailJob` envelopes.
-- Jittered backoff on certificate rotation and jitter between jobs.
-- One circuit breaker (`internal/breaker/`) over raw claim, object upload and
-  manifest calls to `central_api`: opens after 5 consecutive network errors, 5xx
-  or 429, probes again after about 1 minute; 4xx and cancellation do not count.
-  Upload responses do not count either (they reflect the object store); only
-  network errors do. The lease heartbeat stays outside it.
-- `dumpagent diagnose` for cert, auth dir, outbox, log dir and optional live
-  probes.
-- Source discovery into `%PROGRAMDATA%\dumpagent\config.yaml` with DPAPI-wrapped
-  per-source Firebird secrets.
-- Delta store at `%PROGRAMDATA%\dumpagent\state\delta.db`; SIA remains
-  full-extract.
-- SHA-256 integrity metadata per upload and an HMAC audit JSONL of each raw
-  extraction (`extracted`, `uploaded`, `committed` or `aborted`), checked with
-  `dumpagent audit verify`.
-
-## Contratos entre apps
-
-### API surface do edge
-
-| Verb + Path | Consumidor | Descrição |
-|---|---|---|
-| `POST /oauth/device_authorization` | device flow init | `{device_code, user_code, verification_uri}` |
-| `POST /oauth/token` | device code grant | access token ou pending/denied |
-| `POST /api/v1/activate/confirm` | Bearer + user code (dashboard) | confirmação da ativação; sem rota na raiz |
-| `POST /provision/cert` | CSR + registration token | certificado de cliente |
-| `POST /provision/cert/rotate` | mTLS + CSR | certificado renovado |
-| `GET /api/v1/edge/jobs/next` | agente | próximo job raw do tenant (204 sem trabalho) |
-| `POST /api/v1/edge/jobs/{job_id}/heartbeat` | agente | renova o lease |
-| `PUT /api/v1/edge/jobs/{job_id}/raw-object` | agente | upload do objeto raw |
-| `POST /api/v1/edge/raw-manifests` | agente | publica o manifest raw |
-
-Device codes e access tokens do device flow vivem em memória no processo da
-API. Certificados emitidos e refresh tokens ficam no adapter DynamoDB (ver `docs/contracts/refresh-token-dynamodb.md`).
-
-mTLS: o Caddy (`client_auth verify_if_given`) prova a posse da chave e sobrescreve
-`X-SSL-Client-Cert`; o `central_api` só confia no header vindo de
-`TRUSTED_PROXY_CIDRS` e revalida cadeia, serial ativo e refresh token
-(`apps/central_api/src/central_api/agent_auth.py`). Tenant e agente vêm das extensões
-`1.3.6.1.4.1.67386.1.{1,2}` do PEN IANA 67386, em DER UTF8String; ver
-`docs/contracts/agent-certificate-oids.md`.
-
-### Dashboard → Central
-
-| Verb + Path | Purpose |
-|---|---|
-| `GET /api/v1/dashboard/auth/me` | usuário autenticado + tenants com membership |
-| `GET /api/v1/dashboard/serving/{dataset}/{document}` | documento de serving do pointer `current` |
-| `/api/v1/billing/*` | Billing Owner API (404 `billing_disabled` fora do modo `stripe`) |
-| `POST /api/v1/public/leads` | formulário público de contato (sem auth) |
-
-O acesso a um tenant vem só de memberships (`MEMBERSHIP` no control plane; ver
-`docs/runbooks/dashboard-membership-grant.md`). Pedidos de acesso,
-`/dashboard/tenants`, status/execuções de agentes e o audit log SQL foram
-aposentados no MIG-014; ações do dashboard viram log estruturado. Leads
-públicos ficam em DynamoDB.
+- **Quem cria o run.** `RunAuthorizationService.authorize_and_create` cria e autoriza o run, mas
+  neste repositório só os testes o chamam. O manifest aceito apenas acorda runs que já existem.
+- **Quem avança as waves.** O `data_processor` tenta a próxima ao terminar uma unit. Se a execução
+  atual do Step Functions ainda consta como ativa, quem avança é o modo `recover-once`, que a IaC
+  agenda a cada 30 minutos quando a task de recuperação está configurada
+  (`infra/opentofu/modules/schedulers`).
+- **CNES nacional.** O contrato raw do DATASUS existe (`pipeline/normalize_cnes_nacional.py`) e é
+  reconciliado com o local em `reconcile_cnes`. O serviço que o ingere, `NationalIngestionService`,
+  ainda não tem chamador de produção neste repositório.
 
 ## Multi-tenancy
 
-O tenant vem só da credencial:
+O tenant vem só da credencial. Header, corpo ou path sozinhos nunca o definem.
 
-- **Dashboard:** Bearer (Cognito) +
-  `X-Tenant-Id`; `require_tenant_header` relê a membership do usuário naquele
-  tenant e só então chama `set_tenant_id()`.
-- **Edge:** certificado mTLS; `require_agent_cert` extrai o tenant da extensão
-  do certificado e chama `set_tenant_id()`.
+- **Dashboard:** o usuário manda o Bearer do Cognito e escolhe o tenant em `X-Tenant-Id`.
+  `AuthMiddleware` (`central_api/middleware.py`) relê a membership do usuário naquele tenant e só
+  então chama `set_tenant_id()`. O billing faz a mesma checagem em `get_authorized_tenant`.
+- **Agente:** o tenant está em uma extensão do certificado mTLS. `require_agent_cert`
+  (`central_api/agent_auth.py`) a lê e chama `set_tenant_id()`.
+- **Registro do agente:** a ativação e a emissão do certificado definem o tenant a partir da
+  autorização feita pelo usuário no device flow.
 
-`cnes_domain.tenant.set_tenant_id()` grava um `ContextVar`. Toda chave do
-control plane (partição `TENANT#<hex(tenant)>` no DynamoDB) e do object store é
-escopada pelo tenant. `X-Tenant-Id`, corpo ou path sozinhos
-nunca definem tenant. A dependência que define o tenant precisa ser `async`:
-dependência sync roda no threadpool e o `ContextVar` não chega ao endpoint.
+`cnes_domain.tenant.set_tenant_id()` grava um `ContextVar`, variável própria de cada requisição.
+Dependência síncrona do FastAPI roda em outra thread, e o valor gravado nela não chega ao
+endpoint. Quem precisa do `ContextVar` no endpoint deve defini-lo em código `async`; as rotas do
+agente usam `identity.tenant_id`, que a dependência devolve.
+
+Dado de tenant sempre leva o tenant na chave: partição `TENANT#<tenant codificado>` no DynamoDB e
+prefixo no S3. Registros da plataforma ficam em partições globais: outbox, leads públicos, gate de
+ambiente e parte do billing.
 
 ## Observabilidade
 
-- **Logs:** structured `key=value` via `logging` stdlib (sem prose); JSON em
-  stdout na política de produção do perfil aws.
-- **Tracing:** OTel opcional — se `OTEL_EXPORTER_OTLP_ENDPOINT` setado,
-  `cnes_infra.telemetry.init_telemetry("<service>")` exporta spans.
-- **Métricas:** OTel quando ativo; métricas EMF de billing no perfil aws.
-- **Health:** `GET /api/v1/system/health`.
+- **Logs:** pares `key=value` pelo `logging` padrão; JSON em stdout na política de produção.
+- **Tracing:** com `OTEL_EXPORTER_OTLP_ENDPOINT` definido, `cnes_infra.telemetry.init_telemetry`
+  exporta spans por OpenTelemetry. Ele não exporta métricas.
+- **Métricas:** as de billing saem em EMF, o formato de log que o CloudWatch lê como métrica. Exigem
+  `BILLING_METRICS_ENVIRONMENT`.
+- **Saúde:** `GET /api/v1/system/health` diz se o processo responde; `GET /health/ready` diz se ele
+  alcança a AWS com credencial válida.
 
 ## Deploy target
 
-Não é Kubernetes.
+Não é Kubernetes. O sistema roda em três lugares:
 
-- **AWS (EPIC #94):** S3 + CloudFront (frontend), Step Functions Standard +
-  ECS Fargate (processamento), DynamoDB (control plane), S3 (raw e serving) e
-  Cognito (OIDC). Infra em `infra/opentofu/env/prod`, com uma única entrada
-  por release (`image_digest` do `data_processor`).
-- **API:** roda na VPS em Docker Compose, em blue/green, com credencial Roles
-  Anywhere. O compose vem de `deploy/api/compose.yaml`, dentro do bundle
-  assinado da promoção.
-- **Stack dev da VPS:** aposentado em 2026-12-06. Os hostnames `dev.*`,
-  `api.dev.*` e `storage.dev.*` respondem 410.
+- **AWS (EPIC #94):** frontend, processamento, control plane, objetos e login. A infraestrutura
+  está em `infra/opentofu/env/prod`; cada release muda uma única entrada, o `image_digest` do
+  `data_processor`.
+- **VPS:** só a API, em Docker Compose blue/green (duas cores; a nova assume depois de subir), com
+  credencial AWS temporária por Roles Anywhere. O compose é `deploy/api/compose.yaml`, levado
+  dentro do bundle assinado da promoção. O stack de desenvolvimento da VPS foi aposentado em
+  2026-12-06; os hostnames `dev.*`, `api.dev.*` e `storage.dev.*` respondem 410.
+- **Município:** o `dump_agent_go`, como serviço do Windows. No Linux ele roda em primeiro plano; o
+  `install` ainda não cria a unit do systemd.
 
-O CD é Jenkins. Os passos ficam em `deploy/ci/*.sh` e nos módulos Python de
-`deploy/`; os Jenkinsfiles só ordenam. Desde 2026-12-16 a produção é promovida
-por este fluxo (primeira tag `prod/2026-12-16.1`).
+O deploy é feito só pelo Jenkins, desde 2026-12-16 (primeira tag `prod/2026-12-16.1`); o caminho
+antigo, pelo GitHub Actions, saiu do repositório na Fase 6 do #691. A lógica fica em
+`deploy/ci/*.sh` e nos módulos Python de `deploy/`; os Jenkinsfiles só ordenam os passos.
+"Tree" abaixo é o hash do conteúdo do repositório no git.
 
-1. **Build (`develop`, `Jenkinsfile`):** uma release por git tree. Imagens de
-   `central_api` e `data_processor`, dist do dashboard testado e Trivy por
-   digest; por último, o artefato `release:tree-<tree>` no GHCR, com o
-   `release.json` dos três digests. Esse push é o ponto de commit do
-   build-once; tree já publicada não é reconstruída.
-2. **Release para o `main`:** PR com um commit que tem a tree do `develop` e
-   o `main` como pai. O `main` nunca constrói: a promoção resolve
-   `release:tree-<tree do HEAD>`.
-3. **Promote (`main`, `Jenkinsfile.promote`):** `tofu plan` com
-   `image_digest` e guarda do plano, `input` de aprovação, cópia do processor
-   para o ECR, `tofu apply` do plano salvo, publicação do dashboard no S3 e
-   invalidação do CloudFront, bundle `promotion:<id>` (release, compose e
-   config da API) assinado com cosign e `deploy` por SSH num forced command do
-   host, que troca a cor da API (blue/green). Depois, smoke da API e do
-   release e tag `prod/AAAA-MM-DD.N` no commit que produziu a tree implantada. Falha depois do
-   `apply` volta a API e o dashboard; o `apply` não é desfeito.
-4. **Rollback:** o mesmo promote com `RELEASE_TREE=prod/AAAA-MM-DD.N` (ou a
-   tree de 40 hex): digests da release antiga com o código atual do `main`.
+1. **Build (`develop`, `Jenkinsfile`):** uma release por tree. Gera as imagens de `central_api` e
+   `data_processor` e o dashboard testado, e passa o Trivy por digest. Por último publica o
+   artefato `release:tree-<tree>` no GHCR, com os três digests em `release.json`. Tree já publicada
+   não é reconstruída.
+2. **Release para o `main`:** um PR com um commit que tem a tree do `develop` e o `main` como pai. O
+   `main` nunca constrói: a promoção resolve `release:tree-<tree do HEAD>`.
+3. **Promote (`main`, `Jenkinsfile.promote`):**
+   - `tofu plan` com o `image_digest`, guarda do plano e aprovação humana;
+   - cópia do processor para o ECR e `tofu apply` do plano salvo;
+   - dashboard publicado no S3 e cache do CloudFront invalidado;
+   - bundle `promotion:<id>` (release, compose e config da API) assinado com cosign;
+   - deploy por SSH, em um comando forçado do host que troca a cor da API;
+   - smoke da API e da release, e tag `prod/AAAA-MM-DD.N` no commit que produziu a tree.
+4. **Rollback:** o mesmo promote com `RELEASE_TREE=prod/AAAA-MM-DD.N` (ou a tree de 40 dígitos
+   hexadecimais): digests da release antiga com o código atual do `main`.
 
-Runbooks: `docs/runbooks/release.md` e `docs/runbooks/rollback.md`.
+Se um passo falha depois do `apply`, o pipeline tenta voltar o dashboard, e volta a API se o deploy
+dela já tinha concluído. O `apply` não é desfeito, e uma falha só na tag não reverte nada.
+Procedimentos: [release.md](runbooks/release.md) e [rollback.md](runbooks/rollback.md).
 
-A stack legada da VPS (compose próprio, Caddyfile versionado e deploy pelo
-GitHub Actions) saiu do repositório na Fase 6 do #691, passo final do #280. O
-Jenkins é o único caminho de deploy de produção.
+**Binário do agente.** Sai pelo job Jenkins `cnesdata-edge/dumpagent` (`Jenkinsfile.dumpagent`). O
+registro canônico de versões são os GitHub Releases (tag `dumpagent-go-v*`); o download principal é
+o Cloudflare R2 (`releases.cnesdata.com.br`), com o GitHub como reserva. Canais `stable` e `rc`,
+corte e rollback estão em [dumpagent-release.md](runbooks/dumpagent-release.md); o contrato do
+manifesto de atualização, em
+[dumpagent-update-manifest.schema.json](contracts/dumpagent-update-manifest.schema.json). O agente
+ainda não se atualiza sozinho; a instalação é manual
+([dumpagent-install-windows.md](runbooks/dumpagent-install-windows.md)).
 
-Edge (on-prem): `dump_agent_go` como Windows Service (municípios) ou systemd
-(servidores Linux).
+## Dashboard e ambiente local
 
-Distribuição do binário do edge agent é independente do perfil de runtime: GitHub
-Releases é o registro canônico de versões (tag `dumpagent-go-v*`, notas, checksums) e
-Cloudflare R2 (`releases.cnesdata.com.br`, leitura pública) é a camada primária
-de download, com o GitHub Release como fallback. Job Jenkins
-`cnesdata-edge/dumpagent` (`Jenkinsfile.dumpagent`); contrato do manifesto de update em
-`docs/contracts/dumpagent-update-manifest.schema.json`; corte de release, canais
-(`stable`/`rc`) e rollback em `docs/runbooks/dumpagent-release.md`. O cliente de update
-check / self-update no agente ainda não existe — hoje a instalação/atualização é manual
-(`docs/runbooks/dumpagent-install-windows.md`).
+`apps/web_dashboard` é uma SPA em Bun, React e TypeScript: login pelo Cognito, página `/activate`
+para aprovar agentes, páginas de produto lidas do serving, tema claro, escuro ou do sistema, e
+limite de tamanho por chunk conferido no CI.
 
-Dockerfiles existem em cada `apps/*/Dockerfile`.
-
-## Fixtures (git-lfs)
-
-LFS-tracked test data:
-
-| Path | Purpose | Size |
-|---|---|---|
-| `docs/fixtures/shadow-seed/` | FB 2.5 seed SQL + CNES reference Parquet for shadow-e2e | ~100KB |
-| `docs/fixtures/firebird/` | Firebird 1.5.6 embedded client for BPA-Mag local tests (x86-only) | 1.6MB |
-
-Fresh-clone setup:
-
-```bash
-git lfs pull
-python scripts/fb156_setup.py   # extract FB 1.5.6 client to .cache/
-```
-
-## Docker Compose
-
-Não há profile de stack completa. Os profiles de teste AWS (`aws-test`,
-`floci`) servem às matrizes de adapters; ver `docs/development.md`.
-
-## web_dashboard
-
-`apps/web_dashboard/` — SPA Bun + React + TypeScript:
-
-- Login OIDC (Cognito).
-- Página `/activate` (RFC 8628 device flow) para aprovar edge agents.
-- Páginas de produto lidas do serving (`/api/v1/dashboard/serving/*`).
-- Dark mode 3-state; orçamento de bundle por chunk gated em CI.
-
-Build estático publicado no S3 atrás do CloudFront pelo promote
-(`docs/runbooks/release.md`).
-
-## Governance — Quality Gates
-
-Python PRs run 4 quality jobs via `.github/workflows/python-quality.yml`:
-
-- `race` — hypothesis property-based tests on job claims, tenant context and leases.
-- `chaos` — fault-injection fixtures (control plane, object store, HTTP).
-- `chaos-infra` — testcontainers-python container restart chaos (PR label `run-chaos` or nightly).
-- `negative` — hypothesis-driven invalid input tests (CPF/CNS/competencia/tenant/SQL-injection).
-
-Violations auto-apply PR labels via `scripts/flag_quality_violation.py`:
-
-- `needs-quality-review` — race
-- `needs-chaos-review` — chaos test failure (design bug)
-- `needs-security-review` — negative-test failure (input handling bug)
-
-Branch protection rules (`main` + `develop`, verified via
-`gh api repos/.../rules/branches/<branch>`):
-- Required status checks (ruleset `required-checks-long-lived`, both
-  branches): `image (central_api)`, `image (data_processor)`,
-  `image (web_dashboard)` (the three Trivy image-scan matrix legs from
-  `trivy.yml`), plus `sonar`, `dependencies`
-  (Trivy), `config` (Trivy) and `lint-test-coverage`. Not strict (branches
-  don't need to be up to date before merge). A flaky leg blocks all PRs into
-  either branch; the repo owner's `RepositoryRole` bypass actor can override.
-- `required_linear_history`, `non_fast_forward` (no direct force-pushes)
-- PR required before merge, but with `required_approving_review_count: 0`
-  and `require_code_owner_review: false` — no reviewer/CODEOWNERS approval
-  is actually enforced by the ruleset today, despite `.github/CODEOWNERS`
-  existing.
-- `sonar`, `dependencies` and `config` used to be excluded from required
-  checks because `main` carried an unaddressed Reliability/Security baseline
-  (69 open issues, all counted as new code under a 30-day New Code Definition
-  on a new repo). That baseline is now fixed or suppressed in-repo (see
-  "Baseline de segurança" below); PR #194 confirmed `new_reliability_rating`
-  and `new_security_rating` come back at `1` on PR-level analysis, and a
-  throwaway negative-gate proof (PRs #197/#198, closed unmerged) confirmed a
-  real regression on either rating fails the gate. `ci.yml`'s `pull_request`
-  trigger had its `paths:` filter removed so `lint-test-coverage` runs
-  unconditionally (a required check gated by a filter that doesn't always
-  fire would leave matching PRs permanently pending) — `push` keeps the
-  filter. `sonar.yml` and `trivy.yml` have no `paths:` filter on either
-  trigger, so they needed no change.
-- The ruleset's `conditions.ref_name.include` covers `main` and `develop`
-  under one rule with no per-branch check scoping. `main`'s `ci.yml` now
-  also lacks the `pull_request` `paths:` filter (carried over by the
-  `develop` → `main` promotion, PR #200), so `lint-test-coverage` runs
-  unconditionally on PRs against either branch.
-- `sonar.yml`'s `push` trigger only runs on `main`, not `develop`: `develop`
-  is a `short`-type branch in SonarCloud (not the project's main/long-lived
-  branch), which has no quality gate to compute. `sonar.qualitygate.wait=true`
-  polling a `short` branch's status fails with a misleading "Not authorized
-  or project not found" error — a branch-type mismatch, not a token problem
-  (confirmed by comparing `main`'s `push` run, type `long`, which
-  authenticates and reports a real gate verdict, against `develop`'s, type
-  `short`, run `35372745045`). PR-triggered analysis on `develop` (the
-  actual enforcement path, before and after this becomes a required check)
-  is unaffected — it authenticates and evaluates normally on both branches.
-- Quality-gate labels (`needs-quality-review`, `needs-chaos-review`,
-  `needs-security-review`, applied by `scripts/flag_quality_violation.py`)
-  are informational — not enforced as a merge block by any ruleset rule.
-
-Configured via GitHub rulesets (`gh api repos/.../rulesets`), not classic
-branch protection.
-
-### Baseline de segurança
-
-Achados residuais de SonarCloud e Trivy que são falso positivo ou restrição
-externa documentada (não bug real) ficam registrados como baseline
-versionado, nunca silenciados por exclusão de diretório inteiro:
-
-- **SonarCloud**: `sonar.issue.ignore.multicriteria` em
-  `sonar-project.properties`, escopado por `ruleKey` + `resourceKey` (nunca
-  um diretório inteiro sem regra específica). Cada entrada carrega
-  justificativa + data de revisão em comentário.
-- **Trivy**: `.trivyignore`, uma linha por CVE/AVD-ID com `# reason + review
-  date (YYYY-MM-DD)`.
-
-Ambos os arquivos são revisados na cadência atual (2026-12-17). Alargar
-qualquer um dos dois — adicionar uma entrada nova ou ampliar o escopo de uma
-existente — é mudança revisável em PR, visível em code review; não há
-mecanismo para suprimir achados fora desses dois arquivos versionados.
-
-### Trivy image scans — OS patch cache busting
-
-`trivy.yml` builds the app images with
-`cache-from/cache-to: type=gha,scope=<app>`. Because Docker keys a `RUN` layer
-on its command string, the `apt-get upgrade`/`apk upgrade` layer in each
-runtime `Dockerfile` would cache-hit forever and freeze at whatever OS packages
-were available on first build. The workflow passes an `OS_PATCH_LEVEL`
-build-arg (`date -u +%Y-%m-%d`) into that layer's `RUN`, which busts just that
-layer once per day — the expensive builder stages (`uv build`,
-`bun run build`) stay cached. The Jenkins build passes
-`OS_PATCH_LEVEL=<date>-jenkins-<build>` and scans the pushed image by digest
-itself (`deploy/ci/build.sh scan`), so the scanned image is the released one.
-
-### Self-hosted runners
-
-None. The self-hosted runners were retired on 2026-12-14; every GitHub
-Actions job (CI, quality gates, Sonar, Trivy) runs on GitHub-hosted
-`ubuntu-latest`/`windows-latest`. Image build, production promotion and the
-edge agent release run in Jenkins, outside GitHub Actions, only from
-`develop` and `main`.
+Não há como subir a stack completa localmente. O `docker-compose.yml` só tem profiles de teste:
+`aws-test` e `floci` (emuladores AWS), `shadow` (comparação do agente) e `perf`. Há Dockerfile em
+`central_api`, `data_processor` e `web_dashboard`. Ver [development.md](development.md).
