@@ -77,13 +77,13 @@ conta a tentativa do mês (`MONTHLY_ATTEMPT_LIMIT`). Sem a política de produç�
 |---|---|---|
 | Reservar a wave | Dispatch `RESERVED`, se a run e as units ainda forem as lidas (`reserve_run_dispatch`) | Conflito sobe como erro. Repetir a mesma wave devolve a mesma reserva enquanto o lease dela valer; depois, abre outra geração |
 | Obter o permit | Semáforo e, depois, contador mensal (`EnvironmentAdmission.admit`) | Fence fechado ou semáforo ocupado: adia, e o dispatch segue `RESERVED`. Cota mensal esgotada: cancela a reserva e devolve o permit adquirido agora |
-| Reivindicar o início | Dispatch e semáforo em `STARTING`, com o fence conferido, em uma transação (`claim_start`) | Quem perde a disputa adia |
+| Reivindicar o início | Dispatch e semáforo em `STARTING`, com o fence conferido, em uma transação (`claim_start`) | Quem perde a disputa adia e passa por `settle`: se a execução não existe e o semáforo ainda está `RESERVED`, a reserva é cancelada e o semáforo, liberado |
 | Iniciar o Step Functions | Nada no DynamoDB; a execução tem o nome do `dispatch_id` | O erro sobe. Uma execução que já existe com a mesma entrada conta como sucesso. Recusa definitiva prende o semáforo ([#811](https://github.com/VINIClUS/CnesData/issues/811)) |
 | Bind | Dispatch `STARTED` com a referência da execução; depois, bind e renovação do semáforo e, se a run tiver registro de billing, a execução nele (`callbacks.started`) | Conflito de transação no bind do dispatch: até cinco tentativas. Outro erro: em geral, compensa (ver [abaixo](#quando-a-compensação-falha)) |
 | Rodar as units | Claim: lease, `attempt` e `fencing_token`. Fim: unit e outbox; se degradou, também a run | Erro do processamento: volta a `FAILED_RETRYABLE` e pode repetir. Na terceira tentativa, ou com saída inválida, a falha é final; fonte opcional vira `SUCCEEDED_DEGRADED` |
 | Promover objetos | Só S3: objetos da tentativa vão ao destino, e o manifest da run é gravado (`DatasetPublisher`) | A run fica em `PUBLISHING`, e o pointer antigo continua valendo. Se o manifest já foi gravado, a retomada falha ([#812](https://github.com/VINIClUS/CnesData/issues/812)) |
 | Trocar o pointer | Versão, pointer, run, evento na outbox e billing, em uma transação (`publish_dataset`) | Nada é gravado. Se a publicação idêntica já existir, ela é aceita; senão, o conflito sobe |
-| Entregar a auditoria | Dois objetos no S3 (identidade e data); depois, a marca de entregue (`dispatch_once`) | O evento continua pendente e volta quando o cursor recomeçar |
+| Entregar a auditoria | Dois objetos no S3 (identidade e data); depois, a marca de entregue (`dispatch_once`) | Falha ao entregar ou marcar: o evento continua pendente e volta quando o cursor recomeçar. Evento que não decodifica: o erro sobe, o cursor não avança e a página trava |
 
 A troca do pointer é o **ponto sem retorno**. Antes dela, ninguém lê o dataset novo. Depois, a run
 está publicada e só resta entregar os eventos. A **outbox** é a fila de eventos gravada na própria
@@ -103,10 +103,11 @@ tabela do DynamoDB. Como ela entra na mesma transação, toda publicação deixa
 ## Quando a compensação falha
 
 Compensar o início significa pedir `StopExecution`, fechar o dispatch como `CANCELED` e liquidar o
-semáforo. O `data_processor` faz duas conferências antes. Se a wave já terminou e a run está em
+semáforo. O `data_processor` faz três conferências antes. Se a wave já terminou e a run está em
 `PUBLISHING` ou encerrada, não cancela. Se o bind deu erro, mas ficou gravado com a mesma execução,
-também não. Nos demais casos, compensa, inclusive se o passo que falhou veio depois do bind. A
-`central_api` compensa sempre, sem conferir
+também não. Se o bind falhou e o dispatch já está ligado a outra execução, para só a execução
+nova, sem fechar o dispatch. Nos demais casos, compensa, inclusive se o passo que falhou veio depois
+do bind. A `central_api` compensa sempre, sem conferir
 ([#810](https://github.com/VINIClUS/CnesData/issues/810)).
 
 A própria compensação pode parar no meio:
@@ -114,18 +115,24 @@ A própria compensação pode parar no meio:
 - **`StopExecution` falha.** A execução segue viva, o dispatch não é fechado e o semáforo fica
   ocupado até o `reconcile` ver o fim dela.
 - **Fechar o dispatch falha.** A execução já recebeu o pedido de parada, mas o dispatch parece vivo.
-- **Liquidar falha.** O dispatch está fechado, e só o semáforo continua ocupado.
+- **Liquidar falha.** O dispatch está fechado, e só o semáforo continua ocupado. Se a run reservar
+  outra geração antes da correção, ele fica preso (ver a exceção abaixo).
 
-Quem corrige é o `reconcile` (`EnvironmentAdmission.reconcile`). Ele olha o dono atual do semáforo e
-pergunta ao Step Functions o que aconteceu com aquela execução:
+Quem costuma corrigir é o `reconcile` (`EnvironmentAdmission.reconcile`). Ele olha o dono atual do
+semáforo e pergunta ao Step Functions o que aconteceu com aquela execução:
 
 | Resposta | O que o `reconcile` faz |
 |---|---|
 | Rodando | Completa o bind que faltou ou renova o lease: a recuperação é para a frente |
-| Terminada | Fecha o dispatch com o resultado real e libera o semáforo |
+| Terminada | Se o dispatch gravado na run ainda for o do dono do semáforo, fecha-o com o resultado real e libera o semáforo |
 | Não existe, dispatch `RESERVED` | Cancela a reserva e libera o semáforo |
 | Não existe, mas o semáforo tem a referência dela | Nada; o semáforo continua ocupado |
 | Não existe, dispatch `STARTING` | Nada; o semáforo continua ocupado ([#811](https://github.com/VINIClUS/CnesData/issues/811)) |
+
+Há uma exceção que vale para qualquer resposta. Se a run já reservou outra geração, o dispatch
+gravado nela não é mais o do dono do semáforo. O `reconcile` então não completa o bind, não renova,
+não cancela e não libera. O semáforo continua ocupado, sem saída automática, e bloqueia todos os
+tenants. Isso pode ocorrer quando a liquidação falha e a run segue para a geração seguinte.
 
 Limites do `reconcile`:
 
@@ -161,6 +168,10 @@ da AWS não foi verificado aqui. A operação está em
   se um passo posterior ao bind falhar.
 - [#811](https://github.com/VINIClUS/CnesData/issues/811): uma recusa definitiva do `StartExecution`
   prende o semáforo do ambiente, sem saída automática. Bloqueia todos os tenants.
+- Se a run reservar outra geração enquanto o semáforo ainda é da anterior, ele fica preso, sem saída
+  automática. Bloqueia todos os tenants (ver [acima](#quando-a-compensação-falha)).
+- Um evento da outbox que não decodifica trava a entrega: a mesma página é lida a cada ciclo. Não
+  saem os eventos dela, os seguintes nem os que falharam antes e esperam o cursor recomeçar.
 - [#812](https://github.com/VINIClUS/CnesData/issues/812): se a publicação falha depois de gravar o
   manifest da run, a retomada falha com `object=immutable`, porque o manifest leva a hora da
   tentativa.

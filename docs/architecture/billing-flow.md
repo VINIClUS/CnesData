@@ -56,7 +56,8 @@ stateDiagram-v2
 | Liberar por revogação | Devolve os bytes. A run continua contada no período | Separada do cancelamento das units (`RunCancellation`) |
 | Expirar | Depende do estado da run (próxima tabela) | Uma por reserva (`dynamodb_quota_recovery.py`) |
 
-Vencer não libera a reserva por si só. O comando `release-expired-reservations` olha a run:
+Quem acerta uma reserva vencida é o comando `release-expired-reservations`. A de consulta analítica
+ele libera direto. Na de run, vencer não basta para liberar; ele olha a run:
 
 | Situação da run | Resultado |
 |---|---|
@@ -71,10 +72,11 @@ entrada, só tem chamadores em testes. O mesmo vale para a cota de consultas ana
 ### Capacidade de agentes e tenants
 
 Capacidade é o número de agentes e tenants que o plano permite. Em `enforce`, a API reserva a vaga
-por 15 minutos antes de criar o recurso. No agente, criar e consumir a reserva são passos separados;
-no tenant, são uma transação só. Se parar no meio, o comando de expiração procura prova de que o
-recurso nasceu daquela reserva: com prova, consome; sem prova, libera. Com `BILLING_MODE=stripe` em
-`off` ou `shadow`, a contagem sobe junto com o recurso, sem limite. Detalhes em
+por 15 minutos antes de criar o recurso. Nos dois casos, reservar é um passo, e criar o recurso e
+consumir a reserva são uma transação só. Se parar entre os dois, sobra uma reserva sem recurso, que
+o comando de expiração libera. Antes de liberar, ele procura prova de que o recurso nasceu daquela
+reserva; se achar, consome. Com `BILLING_MODE=stripe` em `off` ou `shadow`, a contagem sobe junto
+com o recurso, sem limite. Detalhes em
 [capacidade](../runbooks/billing-reconciliation.md#capacidade-agentes-e-tenants).
 
 ### `ExecutionPermit` não é o semáforo
@@ -116,6 +118,7 @@ stateDiagram-v2
 Revogar é cortar o acesso agora. Há dois começos:
 
 - **Administrador**, pela API: grava `ADMIN_REVOKED` no snapshot. Vale em qualquer modo `stripe`.
+  A rota aceita o dono da conta ou um administrador de tenant vinculado (`require_billing_owner`).
 - **Perda de acesso vista na Stripe**: só corta runs em `enforce`; em `shadow`, só audita.
 
 Nos dois casos, a revogação só alcança runs criadas com reserva de cota, porque é a reserva que
@@ -135,11 +138,17 @@ stateDiagram-v2
    `FAILED` já aqui, com a reserva liberada, e fica fora das fases seguintes.
 2. **canceling**: pede `StopExecution` das execuções conhecidas. Se o pedido falhar, o erro é
    registrado e a fase segue; a execução pode rodar até o fim sem conseguir gravar.
-3. **finalizing**: para as runs em `CANCEL_REQUESTED`, cancela as units, libera a reserva, fecha o
-   dispatch e leva a run a `CANCELED`.
+3. **finalizing**: para as runs em `CANCEL_REQUESTED`, cancela as units em lotes. No último passo,
+   libera a reserva e fecha o dispatch antes de cancelar as units restantes e levar a run a
+   `CANCELED`.
 
 O progresso fica gravado por conta. Se o processo cair, `revoke-pending` continua da fase em que
 parou.
+
+Na revogação por administrador, o snapshot e o progresso são gravados em passos separados. Se o
+processo cair entre os dois, `revoke-pending` não tem o que retomar, e é preciso repetir a chamada
+da API. Se a conta já tiver um progresso antigo em `complete`, nem a repetição corta runs. Isso vem
+da leitura do código; não foi reproduzido.
 
 ## Comandos do billing_worker
 
@@ -161,9 +170,9 @@ Todos, exceto `recover`, aceitam `--limit` de 1 a 100 (padrão 100).
 | 1 | Erro de billing que interrompeu o ciclo, ou falha temporária ao ler segredos |
 | 2 | Argumento, configuração ou segredo inválido |
 
-O `reconcile` sai com 0 também quando uma dependência falha ao tratar uma conta: ele para antes dela
-e a repete no próximo ciclo. Falha ao ler o cursor ou a lista de contas sai com 1. Olhe os
-contadores no log, não só o código de saída.
+O `reconcile` e o `revoke-pending` saem com 0 também quando uma dependência falha ao tratar uma
+conta: o comando para antes dela e a repete no próximo ciclo. Falha ao ler o cursor ou a lista de
+contas sai com 1. Olhe os contadores no log, não só o código de saída.
 
 ## Onde ler no código
 

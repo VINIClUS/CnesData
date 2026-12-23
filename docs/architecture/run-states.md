@@ -16,6 +16,7 @@ Uma run processa um dataset de um tenant em uma competência.
 ```mermaid
 stateDiagram-v2
     [*] --> PLANNED
+    [*] --> WAITING_INPUTS
     PLANNED --> WAITING_INPUTS
     PLANNED --> PROCESSING
     PLANNED --> CANCEL_REQUESTED
@@ -35,6 +36,8 @@ stateDiagram-v2
     CANCELED --> [*]
 ```
 
+- A criação com reserva de cota nasce em `WAITING_INPUTS`. Não há código de produto que crie run em
+  `PLANNED`.
 - `PUBLISHED_DEGRADED` quer dizer publicado sem alguma fonte opcional. As fontes que faltaram ficam
   em `missing_sources`.
 - Basta uma unit em `FAILED_FINAL` para a run ir a `FAILED`, se ela normaliza uma fonte obrigatória
@@ -111,6 +114,10 @@ Não existe estado de descarte (dead letter). Um evento cuja entrega falha conti
 limite de tentativas, e volta quando o cursor recomeça. A entrega é **ao menos uma vez**; repetir
 não duplica, porque as chaves no S3 são fixas por evento.
 
+Um evento que não decodifica é diferente. A leitura da página falha antes de o cursor avançar. A
+mesma página é lida a cada ciclo. Ficam travados os eventos dela, os seguintes e os que falharam
+antes e esperam o cursor recomeçar.
+
 ## Invariantes e provas
 
 Uma **invariante** é uma regra que precisa valer em qualquer ordem de eventos. Os modelos TLA+ em
@@ -154,7 +161,9 @@ A lista vale para os modelos TLA+. Um item pode ter teste comum.
 - O `reconcile` e a falha do `StopExecution`.
 - O esgotamento das cinco tentativas de bind. O modelo repete sem limite.
 - Falha do `confirm` ou do callback de início depois que a wave terminou, e a resposta perdida de um
-  bind já gravado.
+  bind já gravado ou de um commit de unit.
+- A criação com reserva em `WAITING_INPUTS`. Nas units, `RunLifecycle.tla` só parte de run em
+  `PLANNED` (`Init`).
 - As diferenças entre `central_api` e `data_processor`: `DispatchBind` tem um só coordenador.
 - Mais de uma wave ou de uma geração de dispatch.
 - O vencimento do lease do dispatch, e lease de unit e estado do dispatch no mesmo modelo.
