@@ -144,7 +144,7 @@ antigo. O `RunManifest` só passa por conferência de hash e validação.
 Segundo `infra/opentofu/modules/runtime-iam/task-roles.tf`, a política da API não concede:
 
 - `Query` na partição `TENANT#t#RUN#r`, usada para listar as unidades de um run;
-- acesso a `ENV#`, `BILLING#`, `STRIPE_*` e `PLAN_VERSION#`.
+- acesso a `ENV#`, `BILLING#`, `BILLING_ACCOUNTS`, `STRIPE_*` e `PLAN_VERSION#`.
 
 O código da API usa essas chaves nos caminhos descritos acima. Não foi verificado se outra
 política, fora deste módulo, completa o acesso. A política do processor cobre `ENV#prod` e os
