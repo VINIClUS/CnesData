@@ -5,7 +5,8 @@ description: Use quando um gate de qualidade falhar (lint-test-coverage, checks.
 
 # Gates de qualidade
 
-Regras, limites e exceções estão em `docs/quality.md`; aqui é só o caminho da falha ao conserto.
+Regras, limites e exceções estão em `docs/quality.md` e nas páginas de `docs/quality/`; aqui é só
+o caminho da falha ao conserto.
 
 ## Achar o check
 
@@ -24,8 +25,8 @@ Regras, limites e exceções estão em `docs/quality.md`; aqui é só o caminho 
 | `20-import-linter` | remova o import que cruza a fronteira; não há baseline |
 | `30-limits` | divida a função (> 50 linhas) ou o arquivo (> 500) |
 | `32-ast-grep` | siga a `message` da regra em `quality/ast-grep/rules/` |
-| `33-fitness-cycles` | desfaça a aresta nova do ciclo |
-| `40-dead-code` | apague o código novo sem uso (`docs/quality.md`, "Código morto") |
+| `33-fitness-cycles` | desfaça a aresta nova do ciclo (`docs/quality/static-gates.md`) |
+| `40-dead-code` | apague o código novo sem uso (`docs/quality.md`, "Código morto"; regras em `docs/quality/static-gates.md`) |
 
 ## Ler o ratchet
 

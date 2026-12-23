@@ -188,6 +188,9 @@ def test_main_sai_0_sem_achados(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "CLAUDE.md",
         "apps/central_api/CLAUDE.md",
         "docs/architecture.md",
+        "docs/architecture/edge-and-contracts.md",
+        "docs/quality.md",
+        "docs/quality/governance.md",
         "docs/runbooks/operacao-geral.md",
     ],
 )

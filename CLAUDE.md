@@ -186,7 +186,7 @@ FIREBIRD_DLL, etc): ver `apps/<app>/CLAUDE.md`.
 - Quality gates: 3 suites em `tests/{property,chaos,negative}/`.
   Markers: `race`, `chaos`, `chaos_infra`, `negative`.
   Violações aplicam label `needs-*-review` (informativo — nenhuma regra de
-  ruleset bloqueia merge por causa dele; ver `docs/architecture.md`).
+  ruleset bloqueia merge por causa dele; ver `docs/quality/governance.md`).
 - Per-app coverage/test gates (ex.: Go coverage 65%): ver `apps/<app>/CLAUDE.md`.
 - Nenhum runner self-hosted: todo job do GitHub Actions roda em runner
   hospedado, sem credencial de SSH ou de deploy; nunca use `runs-on: self-hosted`.
