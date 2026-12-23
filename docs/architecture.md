@@ -9,6 +9,8 @@ estado ao vivo da AWS ou da VPS.
 | Para saber mais sobre | Leia |
 |---|---|
 | Agente de borda, BPA/SIA, rotas da API, fixtures | [edge-and-contracts.md](architecture/edge-and-contracts.md) |
+| Estados da run, falhas e recuperação | [run-states.md](architecture/run-states.md) e [run-saga.md](architecture/run-saga.md) |
+| Billing, acoplamento e decisões | [billing-flow.md](architecture/billing-flow.md), [coupling.md](architecture/coupling.md), [runtime-coupling.md](architecture/runtime-coupling.md) e [ADRs](adr/README.md) |
 | Testes, gates e proteção de branch | [quality.md](quality.md) e [governance.md](quality/governance.md) |
 | Prioridades e história do projeto | [roadmap.md](roadmap.md) e [project-context.md](project-context.md) |
 
@@ -51,11 +53,10 @@ flowchart LR
 | `apps/billing_worker` | CLI dos ciclos de billing do Stripe |
 | `packages/` | contratos (`cnes_contracts`), domínio (`cnes_domain`) e adapters (`cnes_infra`) |
 
-As regras de auditoria ficam em um serviço externo, fora deste repositório.
-
 Só existe um perfil de execução, `PROFILE=aws` (`cnes_domain.profiles`): DynamoDB, S3, Step
 Functions com ECS Fargate, e Cognito. O perfil `local` (SQLite e disco) foi aposentado. Desde o
 MIG-014 (#280) também não há banco relacional, migrations, BigQuery nem Keycloak no runtime.
+As regras de auditoria ficam em um serviço externo, fora deste repositório.
 
 ## Glossário
 
@@ -103,9 +104,9 @@ Três pontos que o código deixa menos óbvios:
   neste repositório só os testes o chamam. O manifest aceito apenas acorda runs que já existem.
 - **Quem avança as waves.** A segunda e a terceira dependem do modo `recover-once`, porque a
   execução anterior ainda consta como ativa enquanto sua última task termina. A IaC só o agenda, a
-  cada 30 minutos, com `scheduler_recovery_task_definition_arn` definido. Em produção está nulo
-  ([opentofu-prod-inputs.md](runbooks/opentofu-prod-inputs.md)): o run para depois da primeira
-  wave. A última unit publica o resultado ela mesma.
+  cada 30 minutos, com `scheduler_recovery_task_definition_arn` definido. No apply de 2026-12-14 ele
+  estava nulo ([runbook](runbooks/opentofu-prod-inputs.md)); sem agenda, o run para depois da
+  primeira wave. A última unit publica o resultado ela mesma.
 - **CNES nacional.** O contrato raw do DATASUS existe (`pipeline/normalize_cnes_nacional.py`) e é
   reconciliado com o local em `reconcile_cnes`. O serviço que o ingere, `NationalIngestionService`,
   ainda não tem chamador de produção neste repositório.
@@ -118,12 +119,11 @@ tenant no billing (após conferir o dono da conta) e a ativação do agente (ap�
 
 - **Dashboard:** o usuário manda o Bearer do Cognito e escolhe o tenant em `X-Tenant-Id`.
   `AuthMiddleware` (`central_api/middleware.py`) relê a membership do usuário naquele tenant e só
-  então chama `set_tenant_id()`. O billing confere a mesma membership em `get_authorized_tenant`,
-  mas devolve o tenant à rota em vez de chamar `set_tenant_id()`.
+  então chama `set_tenant_id()`. No billing, o dono da conta dispensa o header, exceto para
+  transferi-la; se ele vem, `get_authorized_tenant` confere a membership, sem `set_tenant_id()`.
 - **Agente:** o tenant está em uma extensão do certificado mTLS. `require_agent_cert`
   (`central_api/agent_auth.py`) a lê e chama `set_tenant_id()`.
-- **Registro do agente:** a ativação e a emissão do certificado definem o tenant a partir da
-  autorização feita pelo usuário no device flow.
+- **Registro do agente:** o tenant vem da autorização feita pelo usuário no device flow.
 
 `cnes_domain.tenant.set_tenant_id()` grava um `ContextVar`, por requisição. Dependência síncrona
 do FastAPI roda em outra thread, e o valor gravado nela não chega ao endpoint. Para usá-lo lá,

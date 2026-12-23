@@ -63,8 +63,9 @@ Functions, Cognito); the former `local` profile (SQLite + filesystem) was retire
    moves the serving pointer `current`.
 4. The dashboard reads only the current serving document.
 
-See `docs/architecture.md` for the more detailed system model, job state, and
-deploy target; the route map is in `docs/architecture/edge-and-contracts.md`.
+See `docs/architecture.md` for the more detailed system model and deploy target.
+Run states are in `docs/architecture/run-states.md`; the route map is in
+`docs/architecture/edge-and-contracts.md`.
 
 ## Source Contracts
 

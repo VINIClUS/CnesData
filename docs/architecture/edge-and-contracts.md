@@ -68,11 +68,15 @@ O agente grava tudo em um diretório de dados: `%PROGRAMDATA%\CnesAgent` no Wind
 - **Fila persistente (outbox):** o manifest de cada extração entra em uma fila bbolt antes do
   envio. Se o agente cair, ele retoma. O manifest sai da fila em três casos: o servidor aceitou;
   o servidor respondeu 409 de tentativa obsoleta (lease ou fence perdidos); ou o servidor pediu
-  reenvio completo (resync), e a próxima extração é completa. Em qualquer outro erro, o envelope
-  fica e a entrega para nele, então um envelope sempre recusado segura os seguintes. Envelopes do
-  protocolo antigo (`CompleteJob` e `FailJob`) são descartados com o log
+  reenvio completo (resync). Em qualquer outro erro, o envelope fica e a entrega para nele, então
+  um envelope sempre recusado segura os seguintes. Envelopes do protocolo antigo (`CompleteJob` e
+  `FailJob`) são descartados com o log
   `outbox_legacy_envelope_discarded`, porque o servidor não os aceita mais
   (`discardLegacyEnvelope` em `internal/worker/drain.go`).
+- **Resync não é automático:** depois do pedido de reenvio completo, o agente recusa jobs `DELTA`
+  da mesma fonte e competência com `force_full=required`. Isso só acaba quando um operador enfileira
+  um job da mesma competência com `cnes_snapshot_mode=FULL` (o padrão) e o servidor o aceita; ver
+  [raw-edge-jobs.md](../runbooks/raw-edge-jobs.md).
 - **Circuit breaker:** um único disjuntor (`internal/breaker/`) cobre busca de job, upload e envio
   de manifest. Abre após 5 falhas seguidas e testa de novo após cerca de 1 minuto. Contam como
   falha: erro de rede, 5xx e 429. Não contam: 4xx, cancelamento e as respostas do upload, que
