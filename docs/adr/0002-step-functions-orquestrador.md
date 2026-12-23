@@ -7,7 +7,8 @@ mexer na state machine, no coordinator ou no executor.
 
 Aceita. Decisão de 2026-08-16 (spec de plano de dados, tabela de adapters da seção 8 e seção 10).
 Restringida em 2026-08-29 pela spec de implantação em produção, seção 11.1. Em 2026-10-31, a
-emenda de IAM do Step Functions mandou não incluir `Catch`, o que muda esse ponto da seção 11.1.
+emenda de IAM do Step Functions mandou não incluir `Catch` nem configuração de logging (registro
+de execução) na state machine, o que muda esses dois pontos da seção 11.1.
 
 ## Contexto
 
@@ -76,8 +77,9 @@ Sobre alternativas, há só o seguinte registrado:
 - A definição não tem `Catch`, como manda a emenda de 2026-10-31, e o validador o proíbe. A falha
   aparece como execução falha, e o coordinator a traduz.
 - O avanço entre ondas depende de `recover-once` (`ProcessorRecovery.run_once`) rodar de tempos em
-  tempos. No IaC o schedule só existe com ARN (identificador do recurso) não nulo, e o default é
-  nulo. O runbook de entradas registra `null` e nenhum schedule no apply de 2026-12-14. Sem
+  tempos. Ele também retoma runs cuja última task morreu; sem ele, os runs param em `PROCESSING` ou
+  `PUBLISHING`. No IaC o schedule só existe com ARN (identificador do recurso) não nulo, e o default
+  é nulo. O runbook de entradas registra `null` e nenhum schedule no apply de 2026-12-14. Sem
   schedule, a onda seguinte espera alguém rodar o comando. O estado atual não foi verificado.
 - Há um teto de 200 tentativas de execução por mês (`MONTHLY_ATTEMPT_LIMIT`).
 

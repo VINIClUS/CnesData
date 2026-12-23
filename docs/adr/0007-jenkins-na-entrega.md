@@ -69,9 +69,12 @@ leitura nossa: a issue não a menciona. Não achamos comparação do Jenkins com
 
 - São dois sistemas para operar. O próprio Jenkins fica fora deste repo: aqui só estão os
   Jenkinsfiles e os scripts.
-- Não há guarda global contra a volta de runner self-hosted. Existem só testes para workflows
-  específicos: `tests/scripts/test_ci_billing.py`, `test_ci_opentofu_runner.py`,
-  `test_ci_aws_runtime.py` e
+- A guarda contra a volta de runner self-hosted é parcial.
+  `tests/production/infra/test_cost_manifest.py` varre todos os `.github/workflows/*.yml`, mas
+  aceita a forma `[self-hosted, ...]` e, num PR, só roda quando muda um caminho listado em
+  `infra-native.yml` (dos workflows, só o próprio `infra-native.yml` está na lista). Outros
+  testes cobrem workflows específicos, por exemplo: `tests/scripts/test_ci_billing.py`,
+  `test_ci_opentofu_runner.py`, `test_ci_aws_runtime.py`, `test_ci_floci.py` e
   `tests/production/infra/test_athena_delivery_contracts.py`. Também não achamos guarda global
   contra deploy no Actions.
 - Os estágios pesados disputam o lock `vps-ci-slot`: um job pesado por vez no host.

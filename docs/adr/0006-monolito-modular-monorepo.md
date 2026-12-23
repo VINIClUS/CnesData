@@ -38,6 +38,13 @@ outro assunto.
   camada pode importar qualquer uma abaixo, nunca uma acima.
 - Os apps Python não importam uns aos outros.
 - O dashboard e o agente falam com a `central_api` por HTTP.
+- O dashboard também fala direto com o Cognito (serviço de login da AWS), em
+  `apps/web_dashboard/src/auth/oidcSettings.ts`. E baixa o documento de serving (o dado já
+  materializado) por URL assinada (endereço temporário com assinatura): `downloadSigned`, em
+  `useServingOverview.ts`.
+
+O diagrama mostra o HTTP entre os apps e as dependências entre camadas, sem o Cognito e a URL
+assinada.
 
 ```mermaid
 flowchart TD

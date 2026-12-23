@@ -64,7 +64,8 @@ citada em Fontes, põe entre os não objetivos a entrega exatamente uma vez quan
 - `dispatch_once`, em
   [outbox_dispatcher.py](../../packages/cnes_domain/src/cnes_domain/outbox_dispatcher.py), marca a
   entrega só depois da gravação e segue para o próximo evento quando um falha.
-- O cursor (marca de onde a leitura parou) avança mesmo com falhas, sem travar os seguintes.
+- O cursor (marca de onde a leitura parou) avança mesmo quando a releitura, a entrega ou a
+  marcação de um evento falha (`dispatch_once` trata essas falhas por evento).
 - `DynamoOutboxCursor`, em [dynamodb_outbox_cursor.py](
   ../../packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_outbox_cursor.py), usa
   compare-and-swap (só grava se ninguém mudou antes): um dispatcher não desfaz o avanço de outro.
@@ -75,8 +76,14 @@ citada em Fontes, põe entre os não objetivos a entrega exatamente uma vez quan
 
 ### Ruins
 
-- Um evento com defeito permanente continua pendente e é retentado quando o cursor dá a volta.
-  `DispatchResult` só tem contadores: sem fila de mortos, limite de tentativas ou espera crescente.
+- Um evento cuja releitura, entrega ou marcação sempre falha continua pendente e é retentado
+  quando o cursor dá a volta. `DispatchResult` só tem contadores: sem fila de mortos, limite de
+  tentativas ou espera crescente.
+- Um registro que não decodifica (não vira um `OutboxEvent` válido) faz falhar a leitura da
+  página inteira: `read_outbox_page` decodifica fora do tratamento por evento de
+  `dispatch_once`. O cursor não avança nem dá a volta: essa página, os eventos seguintes e os
+  que aguardavam nova tentativa esperam correção manual. Não procuramos um caminho de produção
+  que grave um registro assim.
 - Cada execução trata só uma página de até 100 eventos.
 - O despacho periódico precisa de um agendamento. Segundo o IaC
   (infraestrutura como código), o

@@ -48,9 +48,14 @@ Header, corpo ou path sozinhos não definem o tenant.
   ([`middleware.py`](../../apps/central_api/src/central_api/middleware.py)) responde 400
   `tenant_header_required` ou 403 `tenant_not_allowed`. Só depois de autorizar chama
   `set_tenant_id`. As rotas de descoberta (quem sou eu, minhas memberships) ficam de fora.
-- As rotas de billing autorizam o `X-Tenant-Id` por conta própria, com o mesmo
-  `MembershipAuthorizer`
+- Nas rotas de billing o `X-Tenant-Id` é opcional (`get_authorized_tenant`, em
+  [`billing.py`](../../apps/central_api/src/central_api/routes/billing.py)). Quando vem, é
+  conferido pelo mesmo `MembershipAuthorizer`
   ([`aws_oidc.py`](../../apps/central_api/src/central_api/auth/aws_oidc.py)).
+- Numa conta de billing já existente, o dono é autorizado pela titularidade (`_check_owner`),
+  mesmo sem o header, inclusive para revogar o acesso em
+  `POST /api/v1/admin/billing/{id}/revoke`. Quem não é dono precisa do header e de ser
+  administrador do tenant vinculado à conta. A transferência de titularidade sempre exige o header.
 - A ativação de agente recebe o tenant no corpo, mas só o aceita depois de conferir a
   membership (`aws_activation_gate`, em
   [`activation.py`](../../apps/central_api/src/central_api/activation.py)).
