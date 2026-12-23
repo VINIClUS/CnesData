@@ -45,15 +45,22 @@ flowchart LR
 | Dashboard lê o resumo | API devolve URL assinada; o navegador baixa do S3 | sim | `useServingOverview.ts`; `serving/aws_signed.py` |
 | API inicia o processamento | `StartExecution`, dentro da entrega do manifesto | só pelo início | `RunPlanningService.on_raw_manifest_accepted` |
 | Step Functions roda uma tarefa por unidade | `ecs:runTask.sync` | sim | `infra/opentofu/modules/processing/state_machine.asl.json` |
-| Processor inicia a próxima onda | `StartExecution` depois de gravar a unidade | só pelo início | `after_persist` em `aws_composition.py` |
+| Processor inicia a próxima onda | `StartExecution` na recuperação periódica | só pelo início | `PipelineCoordinator.recover` em `orchestration/coordinator.py` |
 | Scheduler roda recuperação e auditoria | `runTask` periódico, se a task definition foi informada | não | `infra/opentofu/modules/schedulers/main.tf` |
-| Revogação para execuções | `StopExecution`, pela rota admin ou pelo worker | só pelo pedido | `ImmediateRevocationService` |
+| Revogação para execuções | `StopExecution`, pela rota admin ou pelo worker | só pelo pedido | `ImmediateRevocationService`; o worker só com enforce (ver abaixo) |
 | API ou processor desfaz um início que não conseguiu registrar | `StopExecution` | só pelo pedido | `run_planning.py`; `coordinator_dispatch_start.py` |
 | Stripe avisa a API | webhook; a API só guarda o evento | não | `routes/stripe_webhook.py` |
 | API e worker consultam a Stripe | HTTP | sim | `cnes_infra/billing/stripe_gateway.py` |
 
-Cinco comportamentos que não são óbvios:
+Seis comportamentos que não são óbvios:
 
+- **Gravar a unidade não inicia a próxima onda.** `after_persist` (em `aws_composition.py`) roda
+  dentro da tarefa `runTask.sync`. Como a execução ainda está `RUNNING`, `_settle_started` devolve
+  o dispatch atual e nada novo é iniciado. O que `after_persist` faz é publicar o dataset, falhar
+  o run ou finalizar um cancelamento pedido. A próxima onda começa quando a recuperação encontra a
+  execução anterior terminada. Exceção, fora da política de produção: um dispatch sem
+  `start_claim` e com lease vencido deixa de contar como ativo (`get_active_run_dispatch`), e aí
+  `after_persist` pode iniciar outra onda.
 - **A falha ao iniciar não volta para o agente.** `_launch_accepted` registra o erro e segue; o
   manifesto continua aceito. A recuperação do processor retoma runs em `PROCESSING`,
   `PUBLISHING` e `CANCEL_REQUESTED`, mas não em `WAITING_INPUTS`. Um run que falhe ainda nesse
@@ -70,9 +77,16 @@ Cinco comportamentos que não são óbvios:
 
 ## Itens compartilhados no DynamoDB
 
-API, processor e worker de cobrança usam a mesma tabela. As chaves são montadas em
-`cnes_infra/control_plane/dynamodb_keys.py` e `cnes_infra/billing/keys.py`. A tabela abaixo só
-lista acesso com caminho de código a partir de uma rota ou de um comando.
+API, processor e worker de cobrança usam a mesma tabela. A maior parte das chaves é montada em
+`cnes_infra/control_plane/dynamodb_keys.py` e `cnes_infra/billing/keys.py`. Há exceções, como:
+
+- `ENV#`, em `dynamodb_environment_gate.py` e `dynamodb_promotion_snapshot.py`;
+- refresh token, em `auth/dynamodb_refresh_codec.py`;
+- lead, em `public_leads/dynamodb.py`;
+- cursor da outbox, em `dynamodb_outbox_cursor.py`.
+
+A tabela abaixo só lista acesso com caminho de código a partir de uma rota ou de um comando.
+Tenant, membership, agente e o cursor da outbox ficaram fora dela.
 
 Ressalva importante: **nenhuma rota ou comando deste repo cria um run**.
 `RunAuthorizationService.authorize_and_create` é montado na API, mas ninguém o chama. As linhas
@@ -84,9 +98,9 @@ Leitor e escritor são a API (A), o processor (P) e o worker de cobrança (W).
 | Item (partição / ordenação) | Escreve | Lê |
 |---|---|---|
 | Run: `TENANT#t` / `RUN#r` | A manifesto; P recuperação e unidade; A e W revogação | A, P, W |
-| Unidade: `TENANT#t#RUN#r` / `UNIT#u` | A cria; P executa; A e W cancelam na revogação | A, P, W |
+| Unidade: `TENANT#t#RUN#r` / `UNIT#u` | A cria; P executa e cancela ao finalizar um cancelamento; A e W cancelam na revogação | A, P, W |
 | Dispatch: mesma partição / `DISPATCH#ACTIVE` | A, P; A e W encerram na revogação | A, P, W |
-| Marcador de dependência: `RUN_DEP#` no índice `gsi3` | A, junto com run em `WAITING_INPUTS` | A |
+| Marcador de dependência: `RUN_DEP#` no índice `gsi3` | nenhum caminho vivo; é gravado com o run, na criação ou na passagem de `PLANNED` para `WAITING_INPUTS` | A |
 | Outbox: `TENANT#_GLOBAL` / `OUTBOX#e` | A, P, W | P entrega; os escritores releem para reconhecer repetição |
 | Manifesto raw: `TENANT#t#RAW#...` e `RAW_MANIFEST#m` | A | A |
 | Versão e ponteiro: `VERSION#...`, `POINTER#...` | P | A (serving), P |
@@ -101,23 +115,27 @@ Leitor e escritor são a API (A), o processor (P) e o worker de cobrança (W).
 **fence** é a trava que impede novas execuções durante uma promoção.
 
 Itens de cobrança. Eles dependem de `BILLING_MODE=stripe`, exceto `RUN_BILLING`, que a criação de
-run sem medição também grava:
+run sem medição também grava. Abaixo, "com enforce" quer dizer `BILLING_MODE=stripe` e
+`BILLING_ENFORCEMENT_MODE=enforce` (`BillingSettings.execution_mode`):
 
 | Item | Escreve | Lê |
 |---|---|---|
 | Cobrança do run: `RUN_BILLING#r` | A e P vinculam a execução; A e W revogam | A, P, W |
-| Direito de uso: `ENTITLEMENT` | W, a partir da Stripe; A na revogação admin | A, W; P na publicação, em modo `stripe` |
+| Direito de uso: `ENTITLEMENT` | W, a partir da Stripe; A na revogação admin | A, W; P na publicação, com enforce |
 | Conta, vínculo com tenant e customer | A | A, W |
 | Plano e preço | nenhum chamador de `publish_plan` | A no checkout; W |
-| Uso e reservas de cota do período | P consome na publicação, em modo `stripe`; A e W liberam na revogação; W trata as vencidas | A, P, W |
-| Capacidade de tenants e agentes | A reserva e consome; W trata as vencidas | A, W |
+| Uso e reservas de cota do período | P consome na publicação, com enforce; A e W liberam na revogação; W trata as vencidas | A, P, W |
+| Capacidade de tenants e agentes | A reserva, consome e libera; W trata as vencidas | A, W |
 | Evento da Stripe: `STRIPE_EVENT#e` | A guarda; W processa e importa | W |
 | Progresso da revogação: `REVOCATION#v` | A, W | A, W |
 | Cursores: `BILLING#SYSTEM` | W | W |
 
 O IaC roda as tarefas do processor com `BILLING_MODE=disabled`. Nesse modo ele ainda lê
 `RUN_BILLING` e respeita um cancelamento gravado ali, mas não consome cota. O consumo na
-publicação existe no código e depende do modo `stripe`.
+publicação existe no código e só ocorre com enforce, assim como a leitura de `ENTITLEMENT` por P.
+
+A revogação feita pelo worker (parar execuções, cancelar unidades, liberar cota) também só ocorre
+com enforce. Em `shadow`, a perda de acesso só gera um registro de auditoria.
 
 ## Prefixos compartilhados no S3
 
@@ -125,7 +143,7 @@ publicação existe no código e depende do modo `stripe`.
 |---|---|---|
 | `raw/` | A, arquivo e manifesto do agente | A valida a cadeia e planeja; P normaliza |
 | `tmp/` | P, saída de cada tentativa | P, na unidade seguinte e na publicação |
-| `normalized/` | P, ao publicar | nenhum leitor encontrado |
+| `normalized/` | P, ao publicar | nenhum leitor além da conferência de hash na promoção |
 | `reconciliation/` | P, ao publicar | A lê só o `run-manifest.json` |
 | `serving/` | P, ao publicar | A confere e assina; o navegador baixa |
 | `audit/` (outro bucket) | P, na entrega da outbox | nenhum leitor de negócio encontrado |
@@ -144,7 +162,13 @@ antigo. O `RunManifest` só passa por conferência de hash e validação.
 Segundo `infra/opentofu/modules/runtime-iam/task-roles.tf`, a política da API não concede:
 
 - `Query` na partição `TENANT#t#RUN#r`, usada para listar as unidades de um run;
+- `Query` na partição `TENANT#t`, usada para procurar memberships ao criar tenant
+  (`_raise_if_memberships` em `dynamodb_tenants.py`);
+- `Query` no índice `gsi2`, usado para localizar reserva de cota
+  (`dynamodb_quota_settlement.py`);
 - acesso a `ENV#`, `BILLING#`, `BILLING_ACCOUNTS`, `STRIPE_*` e `PLAN_VERSION#`.
+
+A lista não é exaustiva.
 
 O código da API usa essas chaves nos caminhos descritos acima. Não foi verificado se outra
 política, fora deste módulo, completa o acesso. A política do processor cobre `ENV#prod` e os

@@ -60,7 +60,7 @@ versão de schema. Disso saem quatro consequências:
    rollback também cai nesse caso.
 3. Validação mais rígida pode recusar item antigo que era válido quando foi gravado.
 4. A escrita condicional compara o texto do `payload` (`put_action`, `check_action`). Quase
-   sempre o texto comparado é o que acabou de ser lido. Numa entidade há uma exceção:
+   sempre o texto comparado é o que acabou de ser lido. Entre as exceções conhecidas,
    `DynamoDBControlPlane._cancel_unit_action` recodifica a unidade em vez de usar o texto lido.
    Com um campo novo em `RunUnit`, o texto recodificado de uma unidade antiga fica diferente
    do gravado, e o cancelamento do run falha por conflito. O mesmo padrão existe em
@@ -90,9 +90,10 @@ primeiro. Revise as tabelas de `transitions.py` e os conjuntos de estados fora d
 `RECOVERABLE_RUN_STATES` em `dynamodb_run_codec.py`, que decide o que a recuperação encontra.
 
 **Mudar campo que entra em ID ou chave.** Não é evolução, é identidade nova. `job_id`,
-`unit_id`, o `dispatch_id` calculado em `dynamodb_dispatch.py` e as chaves de
-`dynamodb_keys.py` precisam dar o mesmo resultado numa repetição. Se o cálculo muda, a
-repetição não reconhece o que já existe e cria outro.
+`unit_id` e as chaves de `dynamodb_keys.py` precisam dar o mesmo resultado numa repetição. Se o
+cálculo muda, a repetição não reconhece o que já existe e cria outro. O `dispatch_id`, que é
+também o nome da execução na Step Functions, é um caso à parte: com um dispatch ainda ativo,
+`_dispatch_replay` (`dynamodb_dispatch.py`) devolve o gravado sem recalcular o ID.
 
 Há no repo um modelo mais tolerante. O gate de ambiente e o fence de promoção gravam cada campo
 num atributo próprio e tratam a falta dos opcionais (`decode_fence` em
@@ -105,8 +106,9 @@ seria só a montagem dos apps importar esse pacote. Rotas e serviços, em geral,
 outros pacotes de infra importam as peças internas: chaves, codec e transação. O maior
 consumidor é `cnes_infra.billing`; `cnes_infra.auth` e `cnes_infra.aws` vêm depois.
 
-O motivo é prático: as peças são um kit genérico de DynamoDB que mora dentro do adapter. Mudar
-`dynamodb_codec.py` ou `dynamodb_keys.py` é, portanto, mudar cobrança e autenticação.
+O motivo provável (inferido do código): as peças são um kit genérico de DynamoDB que mora dentro
+do adapter. Mudar `dynamodb_codec.py` ou `dynamodb_keys.py` é, portanto, mudar cobrança e
+autenticação.
 
 ### O ciclo com `cnes_infra.billing`
 
@@ -129,7 +131,8 @@ O difícil é o que precisa ser gravado junto, numa só transação do DynamoDB:
 - criar o run e reservar a cota (`dynamodb_quota.py`);
 - criar tenant ou agente e ocupar a capacidade do plano (`dynamodb_tenants.py`,
   `edge_registration.py`);
-- publicar o dataset e consumir a reserva (`dynamodb_billing_fences.py`).
+- publicar o dataset e consumir a reserva (transação em `dynamodb_publication.py`;
+  `dynamodb_billing_fences.py` só monta as ações).
 
 Separar esses casos em duas gravações abriria uma janela com run sem cota, ou cota sem run.
 Mover só as peças fáceis reduz o ciclo, mas não o elimina.
@@ -169,7 +172,8 @@ Regras que o código pratica ao criar um port:
    `cnes_domain`; polars nenhum gate proíbe.
 3. **Tenant explícito** no argumento ou dentro do comando, nunca lido de contexto global.
    Ficam sem ele as operações que atravessam tenants (`list_recoverable_runs`, a outbox), as
-   feitas por conta ou por referência de execução, e o object store, que recebe a chave pronta.
+   feitas por conta ou por referência de execução, as do gate que agem sobre o ambiente (como o
+   fence), o `PublicLeadStore` e o object store, que recebe a chave pronta.
 4. **Síncrono.**
 5. **Pequeno.** `AuditSinkPort` tem um método e `ObjectStorePort`, cinco. `ControlPlanePort` é
    a maior exceção, não o modelo: junta jobs, runs, cobrança, publicação e outbox.
