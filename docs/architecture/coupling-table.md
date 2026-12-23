@@ -1,0 +1,56 @@
+# Tabela de acoplamento
+
+Arquivo gerado: não edite à mão. Ele lista quantos módulos dependem de cada componente Python e
+de quantos módulos próprios partem dependências. Leia junto com
+[a interpretação](coupling.md), que explica as colunas.
+
+- Commit de origem (o último que mudou o código medido): `a568c6a6a16fd253c90821a23460dfcb8a8095e3`
+- Data do commit: 2026-12-22
+- Para regenerar, com o código já commitado:
+
+```bash
+uv run python -m scripts.quality.fitness.coupling_table > docs/architecture/coupling-table.md
+```
+
+| Componente | Ca | Ce | I |
+|---|---:|---:|---:|
+| `billing_worker` | 0 | 3 | 1.00 |
+| `central_api` | 11 | 9 | 0.45 |
+| `central_api.auth` | 4 | 1 | 0.20 |
+| `central_api.repositories` | 0 | 0 | - |
+| `central_api.routes` | 3 | 20 | 0.87 |
+| `central_api.schemas` | 3 | 1 | 0.25 |
+| `central_api.services` | 9 | 12 | 0.57 |
+| `central_api.serving` | 2 | 0 | 0.00 |
+| `cnes_contracts` | 5 | 1 | 0.17 |
+| `cnes_contracts.manifests` | 22 | 0 | 0.00 |
+| `cnes_domain` | 72 | 1 | 0.01 |
+| `cnes_domain.auth` | 3 | 0 | 0.00 |
+| `cnes_domain.billing` | 61 | 10 | 0.14 |
+| `cnes_domain.contracts` | 2 | 0 | 0.00 |
+| `cnes_domain.control_plane` | 68 | 5 | 0.07 |
+| `cnes_domain.models` | 1 | 1 | 0.50 |
+| `cnes_domain.orchestration` | 17 | 4 | 0.19 |
+| `cnes_domain.orchestration.source_definitions` | 4 | 3 | 0.43 |
+| `cnes_domain.pipeline` | 2 | 0 | 0.00 |
+| `cnes_domain.ports` | 26 | 6 | 0.19 |
+| `cnes_domain.processing` | 0 | 1 | 1.00 |
+| `cnes_infra` | 5 | 1 | 0.17 |
+| `cnes_infra.audit` | 2 | 1 | 0.33 |
+| `cnes_infra.auth` | 11 | 5 | 0.31 |
+| `cnes_infra.aws` | 6 | 7 | 0.54 |
+| `cnes_infra.billing` | 19 | 39 | 0.67 |
+| `cnes_infra.control_plane` | 33 | 19 | 0.37 |
+| `cnes_infra.executor` | 6 | 2 | 0.25 |
+| `cnes_infra.ingestion` | 1 | 3 | 0.75 |
+| `cnes_infra.object_store` | 3 | 1 | 0.25 |
+| `cnes_infra.observability` | 3 | 0 | 0.00 |
+| `cnes_infra.public_leads` | 1 | 1 | 0.50 |
+| `data_processor` | 0 | 7 | 1.00 |
+| `data_processor.adapters` | 5 | 3 | 0.38 |
+| `data_processor.orchestration` | 4 | 5 | 0.56 |
+| `data_processor.pipeline` | 6 | 7 | 0.54 |
+| `data_processor.sources` | 0 | 0 | - |
+| `data_processor.sources.bpa` | 1 | 4 | 0.80 |
+| `data_processor.sources.sia` | 1 | 5 | 0.83 |
+| `data_processor.sources.sihd` | 1 | 4 | 0.80 |
