@@ -25,7 +25,7 @@ flowchart LR
     api --> s3
     api -->|StartExecution| sfn[Step Functions]
     sfn -->|runTask.sync| proc[Processor]
-    proc -->|próxima onda| sfn
+    proc -->|próxima onda ou StopExecution| sfn
     proc --> ddb
     proc --> s3
     proc -->|auditoria| audit[(S3 de auditoria)]
@@ -48,6 +48,7 @@ flowchart LR
 | Processor inicia a próxima onda | `StartExecution` depois de gravar a unidade | só pelo início | `after_persist` em `aws_composition.py` |
 | Scheduler roda recuperação e auditoria | `runTask` periódico, se a task definition foi informada | não | `infra/opentofu/modules/schedulers/main.tf` |
 | Revogação para execuções | `StopExecution`, pela rota admin ou pelo worker | só pelo pedido | `ImmediateRevocationService` |
+| API ou processor desfaz um início que não conseguiu registrar | `StopExecution` | só pelo pedido | `run_planning.py`; `coordinator_dispatch_start.py` |
 | Stripe avisa a API | webhook; a API só guarda o evento | não | `routes/stripe_webhook.py` |
 | API e worker consultam a Stripe | HTTP | sim | `cnes_infra/billing/stripe_gateway.py` |
 
@@ -56,12 +57,12 @@ Cinco comportamentos que não são óbvios:
 - **A falha ao iniciar não volta para o agente.** `_launch_accepted` registra o erro e segue; o
   manifesto continua aceito. A recuperação do processor retoma runs em `PROCESSING`,
   `PUBLISHING` e `CANCEL_REQUESTED`, mas não em `WAITING_INPUTS`. Um run que falhe ainda nesse
-  estado espera outro manifesto da mesma dependência.
+  estado espera um manifesto novo de qualquer uma das suas dependências.
 - **O nome da execução é o `dispatch_id`.** Repetir o início com a mesma entrada devolve a
   execução existente. Mudar o cálculo desse ID ou o JSON de entrada muda a proteção.
 - **O cancelamento comum não chama a AWS.** `RunPlanningService` e o coordinator cancelam sem
-  informar a execução, e `StepFunctionsExecutor.cancel` não faz nada nesse caso. Só a revogação
-  informa qual execução parar.
+  informar a execução, e `StepFunctionsExecutor.cancel` não faz nada nesse caso. Param a execução
+  de fato a revogação e a compensação de um início que não pôde ser registrado.
 - **A API não processa evento da Stripe.** Só o worker lê a fila de eventos e aplica o
   resultado.
 - **Não achei agendamento do worker de cobrança neste repo.** O `CLAUDE.md` do app diz a
@@ -90,7 +91,8 @@ Leitor e escritor são a API (A), o processor (P) e o worker de cobrança (W).
 | Manifesto raw: `TENANT#t#RAW#...` e `RAW_MANIFEST#m` | A | A |
 | Versão e ponteiro: `VERSION#...`, `POINTER#...` | P | A (serving), P |
 | Job do agente: `TENANT#t` / `JOB#j` | A | A |
-| Certificado, refresh token e idempotência | A | A |
+| Certificado e refresh token | A | A |
+| Idempotência: `IDEMPOTENCY#` | A | A; W, ao tratar capacidade vencida |
 | Lead público: `PUBLIC_LEADS` | A | nenhum leitor encontrado |
 | Semáforo e contador: `ENV#e#SEMAPHORE`, `ENV#e#ATTEMPTS` | A, P, com política de produção | A, P |
 | Fence de promoção: `ENV#e#FENCE` | nenhum chamador neste repo | A, P, com política de produção |
@@ -98,15 +100,16 @@ Leitor e escritor são a API (A), o processor (P) e o worker de cobrança (W).
 **Outbox** é a fila de eventos gravada na mesma transação da mudança que a originou. O
 **fence** é a trava que impede novas execuções durante uma promoção.
 
-Itens de cobrança. Eles só existem com `BILLING_MODE=stripe`:
+Itens de cobrança. Eles dependem de `BILLING_MODE=stripe`, exceto `RUN_BILLING`, que a criação de
+run sem medição também grava:
 
 | Item | Escreve | Lê |
 |---|---|---|
 | Cobrança do run: `RUN_BILLING#r` | A e P vinculam a execução; A e W revogam | A, P, W |
-| Direito de uso: `ENTITLEMENT` | W, a partir da Stripe; A na revogação admin | A, W |
+| Direito de uso: `ENTITLEMENT` | W, a partir da Stripe; A na revogação admin | A, W; P na publicação, em modo `stripe` |
 | Conta, vínculo com tenant e customer | A | A, W |
 | Plano e preço | nenhum chamador de `publish_plan` | A no checkout; W |
-| Uso e reservas de cota do período | A e W liberam na revogação; W trata as vencidas | A, W |
+| Uso e reservas de cota do período | P consome na publicação, em modo `stripe`; A e W liberam na revogação; W trata as vencidas | A, P, W |
 | Capacidade de tenants e agentes | A reserva e consome; W trata as vencidas | A, W |
 | Evento da Stripe: `STRIPE_EVENT#e` | A guarda; W processa e importa | W |
 | Progresso da revogação: `REVOCATION#v` | A, W | A, W |
@@ -132,15 +135,16 @@ a saída em `tmp/`, que só é promovida ao prefixo final na publicação. Apaga
 quebra um run em andamento.
 
 O formato dos arquivos de controle está em `cnes_contracts.manifests`: `RawManifest`,
-`OutputManifest` e `RunManifest`. Quem lê recodifica o manifesto e exige os mesmos bytes. Por
-isso um campo novo com default já basta para o leitor novo recusar um manifesto antigo.
+`OutputManifest` e `RunManifest`. Quem lê os dois primeiros recodifica o manifesto e exige os
+mesmos bytes. Por isso um campo novo com default já basta para o leitor novo recusar um manifesto
+antigo. O `RunManifest` só passa por conferência de hash e validação.
 
 ## Permissões: o IaC da API não cobre tudo
 
 Segundo `infra/opentofu/modules/runtime-iam/task-roles.tf`, a política da API não concede:
 
 - `Query` na partição `TENANT#t#RUN#r`, usada para listar as unidades de um run;
-- nenhum acesso a `ENV#`, `BILLING#`, `STRIPE_*`.
+- acesso a `ENV#`, `BILLING#`, `STRIPE_*` e `PLAN_VERSION#`.
 
 O código da API usa essas chaves nos caminhos descritos acima. Não foi verificado se outra
 política, fora deste módulo, completa o acesso. A política do processor cobre `ENV#prod` e os
@@ -156,8 +160,9 @@ itens de tenant, mas não `BILLING#`.
   exigiriam escolher um único dono do run.
 - **Cobrança é a separação mais cara.** Run com cota, e tenant ou agente com capacidade, são
   gravados numa transação só. Em outro serviço, isso vira reserva e compensação.
-- **Serving é a fronteira mais limpa.** O processor publica; a API lê o ponteiro, a versão, o
-  `run-manifest.json` e o documento. O contrato é pequeno e imutável, exceto o ponteiro.
+- **Serving é a fronteira mais limpa.** O processor publica; a API lê o ponteiro, a versão e o
+  `run-manifest.json`, confere o direito de uso e assina a URL do documento. O contrato é pequeno
+  e imutável, exceto o ponteiro.
 - **Auditoria já é quase separada.** Só depende da outbox e do bucket dela. O que a prende é o
   formato de `OutboxEvent`.
 - **O agente está isolado do banco e do S3.** Ele só conhece o HTTP da API. Em troca, a API é o

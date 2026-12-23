@@ -19,9 +19,9 @@ O pacote pai e cada subpacote são componentes diferentes.
   pouco. Perto de 1, ele depende de muito e quase ninguém depende dele. Um traço quer dizer
   que não há import entre ele e outro componente.
 
-I não é nota de qualidade. Um app fica perto de 1 e um domínio fica perto de 0, e os dois estão
-certos. O sinal ruim é a combinação de muito uso com mudança frequente, ou um componente de I
-baixo que importa outro de I alto.
+I não é nota de qualidade. Um ponto de entrada, como um worker, fica perto de 1. Um domínio fica
+perto de 0. Os dois estão certos. O sinal ruim é a combinação de muito uso com mudança frequente,
+ou um componente de I baixo que importa outro de I alto.
 
 A tabela tem limites:
 
@@ -60,10 +60,11 @@ versão de schema. Disso saem quatro consequências:
    rollback também cai nesse caso.
 3. Validação mais rígida pode recusar item antigo que era válido quando foi gravado.
 4. A escrita condicional compara o texto do `payload` (`put_action`, `check_action`). Quase
-   sempre o texto comparado é o que acabou de ser lido. Há uma exceção:
+   sempre o texto comparado é o que acabou de ser lido. Numa entidade há uma exceção:
    `DynamoDBControlPlane._cancel_unit_action` recodifica a unidade em vez de usar o texto lido.
    Com um campo novo em `RunUnit`, o texto recodificado de uma unidade antiga fica diferente
-   do gravado, e o cancelamento do run falha por conflito.
+   do gravado, e o cancelamento do run falha por conflito. O mesmo padrão existe em
+   `DynamoRevocationStore.save_revocation_progress`, para o progresso de revogação.
 
 Um item ilegível pode afetar mais do que ele mesmo. `read_outbox_page` decodifica a página de
 eventos inteira, e um evento inválido derruba a leitura da página.
@@ -72,10 +73,13 @@ eventos inteira, e um evento inválido derruba a leitura da página.
 
 **Acrescentar campo.** Dê um default que represente "item antigo". Depois separe em duas
 entregas: na primeira, todos os leitores aceitam o campo e ninguém o grava; na segunda, a
-gravação começa. Só o default não basta para a primeira, pelo motivo 2: o codec precisa omitir
-o campo enquanto ele não for usado. Não volte a uma versão anterior à primeira entrega depois
-que a segunda gravar itens. Em `RunUnit`, corrija antes o cancelamento descrito no motivo 4.
-Teste com um `payload` antigo literal, não com um objeto criado pela classe nova.
+gravação começa. Só o default não basta para a primeira, pelo motivo 2: a gravação precisa omitir
+o campo enquanto ele não for usado. Mudar `encode_model` não cobre tudo: há código que serializa
+a entidade por conta própria, como `dynamodb_revocation_units.py` (`RunUnit`) e
+`aws/mode_canary_dispatch.py` (`RunDispatch`). Procure todos antes. Não volte a uma versão
+anterior à primeira entrega depois que a segunda gravar itens. Em `RunUnit`, corrija antes o
+cancelamento descrito no motivo 4. Teste com um `payload` antigo literal, não com um objeto
+criado pela classe nova.
 
 **Renomear ou remover campo.** Trate como campo novo mais migração: ler os dois formatos,
 gravar o novo, regravar os itens antigos e só então apagar o nome antigo. Remover direto
@@ -115,6 +119,7 @@ negócio.
 | billing para control_plane | `TENANT_CAPACITY_SCOPE`, `EDGE_AGENT_SCOPE` em `dynamodb_quota_recovery.py` | fácil: constantes |
 | billing para control_plane | `dynamodb_run_codec` (cota e revogação) | difícil: o item do run entra na transação da cobrança |
 | billing para control_plane | `DynamoDBControlPlane` em `dynamodb_revocation*.py` | médio: `DynamoRevocationStore` cria o adapter; poderia recebê-lo pronto |
+| control_plane para billing | `DynamoRevocationStore` em `dynamodb_billing.py` | médio: é o par da linha acima; poderia vir da montagem |
 | control_plane para billing | `settings` em `dynamodb_adapter.py` | fácil: só configuração |
 | control_plane para billing | `billing.keys` e as funções de `dynamodb_items` | médio: movíveis, mas usadas nas transações abaixo |
 | control_plane para billing | `dynamodb_quota_actions`, `dynamodb_quota_counters`, `QuotaLedger` | difícil: regra de cota dentro da transação |
@@ -160,13 +165,14 @@ Regras que o código pratica ao criar um port:
    `@runtime_checkable` só onde houver `isinstance`; hoje vários ports têm o decorador sem
    esse uso.
 2. **Fala a língua do domínio.** Recebe e devolve entidades, comandos e consultas. Nada de
-   boto3, polars ou HTTP. O `.importlinter` proíbe boto3 e HTTP em todo o `cnes_domain`.
+   boto3, polars ou HTTP na assinatura. O `.importlinter` proíbe boto3 e HTTP em todo o
+   `cnes_domain`; polars nenhum gate proíbe.
 3. **Tenant explícito** no argumento ou dentro do comando, nunca lido de contexto global.
-   Ficam sem ele as operações que atravessam tenants, como `list_recoverable_runs` e a leitura
-   da outbox, e o object store, que recebe a chave pronta.
+   Ficam sem ele as operações que atravessam tenants (`list_recoverable_runs`, a outbox), as
+   feitas por conta ou por referência de execução, e o object store, que recebe a chave pronta.
 4. **Síncrono.**
 5. **Pequeno.** `AuditSinkPort` tem um método e `ObjectStorePort`, cinco. `ControlPlanePort` é
-   a exceção, não o modelo: junta jobs, runs, cobrança, publicação e outbox.
+   a maior exceção, não o modelo: junta jobs, runs, cobrança, publicação e outbox.
 6. **Dados de apoio imutáveis**, como `ObjectStat`, ao lado do port. Comandos e entidades do
    control plane ficam no pacote deles.
 7. **Erros de domínio fora de `ports/`**, como `Conflict` em `control_plane/errors.py`.
@@ -174,7 +180,8 @@ Regras que o código pratica ao criar um port:
    `packages/cnes_infra/tests/contracts/`. Control plane, object store, auditoria e gate de
    ambiente têm; executor e serving não têm um ali.
 
-`repository.py` e parte de `storage.py` devolvem `dict[str, Any]`. Não os use como modelo.
+`repository.py` e `storage.py` são legado: usam `dict[str, Any]` e não recebem tenant. Não os
+use como modelo.
 
 ### O ciclo dentro do domínio
 
