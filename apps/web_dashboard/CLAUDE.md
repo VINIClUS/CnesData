@@ -53,7 +53,7 @@ Persona secundária: técnico hospitalar redimindo `user_code` na rota
 
 | Var                      | Obrigatória | Descrição                                     |
 | ------------------------ | ----------- | --------------------------------------------- |
-| `VITE_API_BASE_URL`      | não         | Default `/api/v1`                             |
+| `VITE_API_BASE_URL`      | não         | Default `/api/v1`; `VITE_RUNTIME_POLICY=production` recusa o default e exige `https://api.cnesdata.com.br/api/v1` (`src/lib/env.ts`) |
 | `VITE_OIDC_AUTHORITY`    | opcional    | URL do issuer (ex.: user pool Cognito)        |
 | `VITE_OIDC_CLIENT_ID`    | opcional    | `.env.example` usa `cnesdata-dashboard`       |
 | `VITE_OIDC_REDIRECT_URI` | opcional    | Ex.: `http://localhost:5173/auth/callback`    |
@@ -157,7 +157,8 @@ bun run typecheck
   prod = `https://api.cnesdata.com.br/api/v1`, local = `/api/v1` via proxy do Vite/nginx).
 - **CSP `connect-src`:** na imagem nginx, recebe `${API_ORIGIN}` em runtime
   (`nginx/entrypoint.sh`); sem ele, chamadas cross-origin à API são bloqueadas. No dashboard
-  estático de produção, segundo o IaC, vem de `infra/opentofu/modules/static-web/main.tf`.
+  estático de produção, segundo o IaC, vem de `infra/opentofu/modules/static-web/main.tf` e a CSP
+  está em `report_only` (`infra/opentofu/env/prod/main.tf`).
 - **`noindex` de `/precos` é pré-lançamento e configurável**: meta via build-arg
   `VITE_PRECOS_NOINDEX` (default `true`), header só na imagem nginx, via env de runtime
   `PRECOS_NOINDEX` (default

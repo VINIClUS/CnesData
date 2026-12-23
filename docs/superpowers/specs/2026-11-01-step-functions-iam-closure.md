@@ -2,6 +2,7 @@
 
 > **Histórico (documento de 2026-11-01).** Nota de fechamento da #385. A entrega de produção passou
 > depois ao Jenkins ([ADR 0007](../../adr/0007-jenkins-na-entrega.md)).
+> A união exata de revisões em `ecs:RunTask` deu lugar à família `processor-unit:*`.
 > Ainda vale: o piso `>= 1.10.0` do OpenTofu. O
 > [runbook de inputs](../../runbooks/opentofu-prod-inputs.md) ainda cita esta nota.
 > Documento atual: [arquitetura](../../architecture.md#deploy-target).

@@ -130,7 +130,9 @@ código ou de uma página viva, vale o código. Os superados têm um aviso no to
 **Ainda são a referência do assunto:**
 
 - [Topologia de produção](superpowers/specs/2026-08-29-cnesdata-production-deployment-design.md),
-  com a emenda de ownership de 2026-11-07. A entrega descrita ali hoje é feita pelo Jenkins.
+  com a emenda de ownership de 2026-11-07. Mudaram desde então: a entrega (hoje pelo Jenkins), o
+  proxy da API (a spec diz Nginx; hoje é Caddy) e as identidades de canary (`mode_*`) e de fence,
+  que [saíram do IaC](runbooks/opentofu-prod-inputs.md#remoção-do-iam-do-delivery-antigo-r4).
 - [Ingestão raw](superpowers/specs/2026-09-06-cnesdata-phase3-raw-ingestion-contract.md).
 - [Athena, alarmes e custo](superpowers/specs/2026-11-01-athena-observability-cost-amendment.md).
 - [Chave ausente no S3](superpowers/specs/2026-11-01-s3-missing-object-amendment.md).
@@ -145,7 +147,6 @@ código ou de uma página viva, vale o código. Os superados têm um aviso no to
 - [Contrato da Phase A](superpowers/specs/2026-11-07-phase-a-contract-amendment.md)
 - [Ownership externo](superpowers/specs/2026-11-07-prod-delivery-external-ownership-amendment.md)
 - [Fechamento da infraestrutura](superpowers/specs/2026-11-05-prod-infra-closure-amendment.md)
-- [Plano do backlog](superpowers/plans/2026-10-25-backlog-execution-plan.md)
 - [Plano de entrega e operação][plano-entrega]
 
 ## Histórico
@@ -155,6 +156,7 @@ Leia para saber o que aconteceu, não como instrução.
 - [Plano de infraestrutura de 2026-08-31][plano-infra]: declarado **imutável** pela emenda da web
   estática, por isso sem aviso no próprio arquivo. O que existe hoje está em
   `infra/opentofu/` e no [gate de infraestrutura](runbooks/infrastructure-plan.md).
+- [Plano do backlog](superpowers/plans/2026-10-25-backlog-execution-plan.md).
 - Demais planos em `superpowers/plans/` e as specs de
   [execução do redesign](superpowers/specs/2026-08-23-cnesdata-redesign-execution-design.md),
   [Phase 2](superpowers/specs/2026-08-28-cnesdata-phase2-readiness-and-adapter-hardening-design.md),

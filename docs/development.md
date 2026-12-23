@@ -122,7 +122,7 @@ confira com o `checksums.txt` (o CI fixa o sha256) e extraia só o binário em `
 O passo a passo, o comando `conftest test` (exige `--ignore rejected`), o job e a matriz de checks
 de capacidade estão em [infrastructure-plan.md](runbooks/infrastructure-plan.md).
 `PROCESSING_SOURCE_BINDINGS` fixa por sha256 os fontes de processamento: rode de novo o
-`bind_processing_sources.py` depois de editar qualquer arquivo em `apps/data_processor/src` ou
+`bind_processing_sources.py` depois de editar qualquer `*.py` em `apps/data_processor/src` ou
 `packages/cnes_{contracts,domain,infra}/src`.
 
 ```bash
@@ -147,8 +147,9 @@ make build-windows
 ```
 
 Quando o agente ou suas entradas mudam, o check obrigatório do PR roda
-`bash scripts/ci_go_gate.sh gate` (na raiz, com golangci-lint 2.14.0). O workflow
-`dump-agent-go.yml` exige ainda 65% de cobertura (em `apps/dump_agent_go`):
+`bash scripts/ci_go_gate.sh gate` (na raiz, com golangci-lint 2.14.0). Em 2026-12-23,
+`dump-agent-go.yml` estava desativado: a cobertura mínima de 65% e as integrações só rodam no GitHub
+se ele for [religado](quality/governance.md#workflows-python-além-do-ciyml). Para rodar local:
 
 ```bash
 go test -race -count=1 -coverprofile=coverage.out ./...
@@ -157,16 +158,15 @@ grep -v -E "internal/apiclient/generated\.go|cmd/|internal/service/|_windows\.go
 go tool cover -func=coverage.filtered.out | tail -1
 ```
 
-Labels do GitHub que ligam testes de integração no PR (fora de PR eles rodam sem label):
+Só com o workflow ativo, estas labels ligam a integração no PR (push e agenda dispensam label):
 
 | Label | Efeito |
 |---|---|
 | `run-windows-integration` | Roda a integração do Firebird no Windows |
 | `run-integration` | Roda a integração do SIA no Linux |
 
-Release: job `cnesdata-edge/dumpagent` do Jenkins (`Jenkinsfile.dumpagent`,
-`deploy/ci/dumpagent.sh`). Como cortar uma release, dry-run, canais e rollback:
-[dumpagent-release.md](runbooks/dumpagent-release.md).
+Release: job Jenkins `cnesdata-edge/dumpagent` (`Jenkinsfile.dumpagent`, `deploy/ci/dumpagent.sh`).
+Corte, dry-run, canais e rollback: [dumpagent-release.md](runbooks/dumpagent-release.md).
 
 ## Web Dashboard
 
