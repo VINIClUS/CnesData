@@ -23,8 +23,8 @@ class Graph:
         """Returns: o pacote do módulo (o próprio módulo, se for `__init__`)."""
         return module if module in self.packages else module.rpartition(".")[0]
 
-    def crossing(self) -> Iterable[Edge]:
-        """Returns: arestas de componente entre componentes distintos.
+    def crossing_modules(self) -> Iterable[tuple[str, str, str]]:
+        """Returns: (módulo importador, seu componente, componente importado) entre distintos.
 
         O `__init__` que importa o próprio subpacote é fachada, não acoplamento.
         """
@@ -32,7 +32,11 @@ class Graph:
             source, target = self.component(importer), self.component(imported)
             facade = importer in self.packages and imported.startswith(f"{importer}.")
             if source != target and not facade:
-                yield source, target
+                yield importer, source, target
+
+    def crossing(self) -> Iterable[Edge]:
+        """Returns: arestas de componente entre componentes distintos."""
+        return ((source, target) for _, source, target in self.crossing_modules())
 
 
 def _reachable(start: str, adjacency: Mapping[str, set[str]]) -> set[str]:
