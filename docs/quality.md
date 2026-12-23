@@ -89,7 +89,7 @@ Em PR, o label `run-quality-heavy` roda o `Quality nightly`; falha só aplica `n
   Troca aceita: `noqa` novo passa no gate e se decide na revisão do PR; o PLR1702 não conta
   `match` e o PLR0913 não conta parâmetro com prefixo `_`.
 - **Scores:** linhas `<chave> <0..100>` (ex.: score de mutação por módulo), com `--tolerance`.
-- **Regressão** (contagem sobe ou score cai) falha.
+- **Regressão** (contagem sobe ou score cai além da tolerância) falha.
 - **Stale** (a baseline de violações poderia encolher, ou há chave de score nova ou removida)
   também falha. A mensagem traz o comando exato de update.
 - **Score que sobe além da tolerância** só avisa (`ratchet_score_up`); o update grava o valor novo.
@@ -110,9 +110,9 @@ mão não basta para crescer. Cada chave nova ou maior precisa de uma linha
 `<tool> <chave> <contagem> <motivo>` **adicionada pelo próprio PR** em
 `quality/accepted-regressions.txt`; linhas herdadas da base não valem. A contagem é o máximo
 aceito para a chave. Em ratchet de score (`--kind scores`), o terceiro campo é um piso decimal
-entre 0 e 100: a queda contra a base só passa se o score atual for maior ou igual ao piso, e
-uma chave sem linha nunca passa, nem caindo a 0. Em push e localmente, só vale a baseline do
-próprio checkout.
+de 0 a 100: queda contra a base além da `--tolerance` só passa com linha e score atual no piso
+ou acima; sem linha, falha, ainda que caia a 0. Queda dentro da tolerância passa sem linha.
+Em push e localmente, só vale a baseline do próprio checkout.
 
 ### Escopo e supressões
 

@@ -75,7 +75,7 @@ MIG-014 (#280) também não há banco relacional, migrations, BigQuery nem Keycl
 | unit | um passo do run: um normalize, o reconcile ou o materialize; uma task Fargate por tentativa |
 | wave | as units prontas ao mesmo tempo, disparadas em uma execução do Step Functions |
 | serving | os documentos JSON prontos para o dashboard, gravados no S3 |
-| lease | posse temporária de um job ou unit; expira se o dono parar de renovar |
+| lease | posse que expira; a de job é renovada por heartbeat, a de unit dura 3600 s sem renovação |
 
 Os dicionários de cada fonte são os `docs/data-dictionary-*.md`, listados no `CLAUDE.md` da raiz.
 
@@ -95,25 +95,26 @@ Os dicionários de cada fonte são os `docs/data-dictionary-*.md`, listados no `
    está em `pipeline/` e `sources/{bpa,sia,sihd}/` do app.
 7. **Serving:** ao fim do materialize, a publicação grava a versão nova e move o ponteiro `current`.
 8. **Leitura:** o dashboard pede `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` e
-   recebe uma URL assinada do documento apontado por `current`. Não há volta automática à versão
-   anterior.
+   recebe a URL assinada do documento em `current`. Não há volta automática à versão anterior.
 
 Três pontos que o código deixa menos óbvios:
 
 - **Quem cria o run.** `RunAuthorizationService.authorize_and_create` cria e autoriza o run, mas
   neste repositório só os testes o chamam. O manifest aceito apenas acorda runs que já existem.
-- **Quem avança as waves.** O `data_processor` tenta a próxima ao terminar uma unit. Se a execução
-  atual do Step Functions ainda consta como ativa, quem avança é o modo `recover-once`, que a IaC
-  agenda a cada 30 minutos quando a task de recuperação está configurada
-  (`infra/opentofu/modules/schedulers`).
+- **Quem avança as waves.** A segunda e a terceira dependem do modo `recover-once`, porque a
+  execução anterior ainda consta como ativa enquanto sua última task termina. A IaC só o agenda, a
+  cada 30 minutos, com `scheduler_recovery_task_definition_arn` definido. Em produção está nulo
+  ([opentofu-prod-inputs.md](runbooks/opentofu-prod-inputs.md)): o run para depois da primeira
+  wave. A última unit publica o resultado ela mesma.
 - **CNES nacional.** O contrato raw do DATASUS existe (`pipeline/normalize_cnes_nacional.py`) e é
   reconciliado com o local em `reconcile_cnes`. O serviço que o ingere, `NationalIngestionService`,
   ainda não tem chamador de produção neste repositório.
 
 ## Multi-tenancy
 
-O tenant vem só da credencial. Header, corpo ou path sozinhos nunca o definem. A exceção é o
-enqueue administrativo: o operador, com `X-Admin-Token`, informa o `tenant_id` no corpo.
+O tenant vem só da credencial. Header, corpo ou path sozinhos nunca o definem. Em três rotas o
+`tenant_id` do corpo escolhe o tenant: o enqueue administrativo (com `X-Admin-Token`), a criação de
+tenant no billing (após conferir o dono da conta) e a ativação do agente (após conferir membership).
 
 - **Dashboard:** o usuário manda o Bearer do Cognito e escolhe o tenant em `X-Tenant-Id`.
   `AuthMiddleware` (`central_api/middleware.py`) relê a membership do usuário naquele tenant e só
@@ -124,10 +125,9 @@ enqueue administrativo: o operador, com `X-Admin-Token`, informa o `tenant_id` n
 - **Registro do agente:** a ativação e a emissão do certificado definem o tenant a partir da
   autorização feita pelo usuário no device flow.
 
-`cnes_domain.tenant.set_tenant_id()` grava um `ContextVar`, variável própria de cada requisição.
-Dependência síncrona do FastAPI roda em outra thread, e o valor gravado nela não chega ao
-endpoint. Quem precisa do `ContextVar` no endpoint deve defini-lo em código `async`; as rotas do
-agente usam `identity.tenant_id`, que a dependência devolve.
+`cnes_domain.tenant.set_tenant_id()` grava um `ContextVar`, por requisição. Dependência síncrona
+do FastAPI roda em outra thread, e o valor gravado nela não chega ao endpoint. Para usá-lo lá,
+defina-o em código `async`; as rotas do agente usam `identity.tenant_id`, que a dependência devolve.
 
 Dado de tenant sempre leva o tenant na chave: partição `TENANT#<tenant codificado>` no DynamoDB e
 prefixo no S3. Registros da plataforma ficam em partições globais: outbox, leads públicos, gate de
@@ -136,8 +136,9 @@ ambiente e parte do billing.
 ## Observabilidade
 
 - **Logs:** pares `key=value` pelo `logging` padrão; JSON em stdout na política de produção.
-- **Tracing:** com `OTEL_EXPORTER_OTLP_ENDPOINT` definido, `cnes_infra.telemetry.init_telemetry`
-  exporta spans por OpenTelemetry. Ele não exporta métricas.
+- **Tracing:** com `OTEL_EXPORTER_OTLP_ENDPOINT`, `cnes_infra.telemetry.init_telemetry` exporta
+  spans (não métricas) se houver o extra `cnes-infra[otel]`. As imagens atuais de `central_api` e
+  `data_processor` não o instalam: nelas, só sai o aviso `otel_not_installed`.
 - **Métricas:** as de billing saem em EMF, o formato de log que o CloudWatch lê como métrica. Exigem
   `BILLING_METRICS_ENVIRONMENT`.
 - **Saúde:** `GET /api/v1/system/health` diz se o processo responde; `GET /health/ready` diz se ele
@@ -156,15 +157,13 @@ Não é Kubernetes. O sistema roda em três lugares:
   2026-12-06; os hostnames `dev.*`, `api.dev.*` e `storage.dev.*` respondem 410.
 - **Município:** o `dump_agent_go`, como serviço do Windows. No Linux, só em primeiro plano por ora.
 
-O deploy é feito só pelo Jenkins, desde 2026-12-16 (primeira tag `prod/2026-12-16.1`); o caminho
-antigo, pelo GitHub Actions, saiu do repositório na Fase 6 do #691. A lógica fica em
-`deploy/ci/*.sh` e nos módulos Python de `deploy/`; os Jenkinsfiles só ordenam os passos.
-"Tree" abaixo é o hash do conteúdo do repositório no git.
+O deploy é feito só pelo Jenkins desde 2026-12-16 (primeira tag `prod/2026-12-16.1`); o caminho pelo
+GitHub Actions saiu na Fase 6 do #691. A lógica fica em `deploy/ci/*.sh` e em módulos Python de
+`deploy/`; os Jenkinsfiles só ordenam os passos. "Tree" é o hash do conteúdo do repositório no git.
 
-1. **Build (`develop`, `Jenkinsfile`):** uma release por tree. Gera as imagens de `central_api` e
-   `data_processor` e o dashboard testado, e passa o Trivy por digest. Por último publica o
-   artefato `release:tree-<tree>` no GHCR, com os três digests em `release.json`. Tree já publicada
-   não é reconstruída.
+1. **Build (`develop`, `Jenkinsfile`):** uma release por tree, nunca reconstruída. Gera imagens de
+   `central_api` e `data_processor` e o dashboard testado, passa o Trivy por digest e, por último,
+   publica `release:tree-<tree>` no GHCR, com os três digests em `release.json`.
 2. **Release para o `main`:** um PR com um commit que tem a tree do `develop` e o `main` como pai. O
    `main` nunca constrói: a promoção resolve `release:tree-<tree do HEAD>`.
 3. **Promote (`main`, `Jenkinsfile.promote`):**
@@ -173,7 +172,8 @@ antigo, pelo GitHub Actions, saiu do repositório na Fase 6 do #691. A lógica f
    - dashboard publicado no S3 e cache do CloudFront invalidado;
    - bundle `promotion:<id>` (release, compose e config da API) assinado com cosign;
    - deploy por SSH, em um comando forçado do host que troca a cor da API;
-   - smoke da API e da release, e tag `prod/AAAA-MM-DD.N` no commit que produziu a tree.
+   - smoke da API e da release, e tag `prod/AAAA-MM-DD.N` no HEAD do `main`; só se a tree da
+     release difere da do HEAD, como no rollback, a tag vai no commit do build.
 4. **Rollback:** o mesmo promote com `RELEASE_TREE=prod/AAAA-MM-DD.N` (ou a tree de 40 dígitos
    hexadecimais): digests da release antiga com o código atual do `main`.
 

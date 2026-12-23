@@ -19,17 +19,21 @@ Cada fonte gera um conjunto fixo de arquivos Parquet. A lista vive em `rawSubtyp
 | `SIA_LOCAL` | arquivos DBF | `SIA_APA`, `SIA_BPI`, `SIA_BPIHST`, `DIM_SIGTAP`, `DIM_MUNICIPIO` | completo |
 
 "Delta" quer dizer enviar só as linhas que mudaram desde a última extração confirmada. O agente
-sabe disso porque guarda uma impressão digital (hash) de cada linha. Só o CNES usa delta; nas
-outras fontes, `validateRawScope` (`internal/worker/executor_raw_sources.go`) recusa qualquer
-modo que não seja completo.
+sabe disso porque guarda em `state/delta.db`, para cada linha, a identidade em texto claro (CPF,
+CNES, CBO, tipo de vínculo e SUS) e um hash do conteúdo. Esse arquivo, portanto, contém dado
+pessoal (CPF). Só o CNES usa delta; nas outras fontes, `validateRawScope`
+(`internal/worker/executor_raw_sources.go`) recusa qualquer modo que não seja completo.
 
 ### BPA-Mag
 
 - O driver Go `nakagami/firebirdsql` lê o `BPAMAG.GDB` do Firebird 1.5.
 - A tabela real é `S_PRD`. O agente a divide pela coluna `PRD_ORG`: valor `BPI` vira `BPA_I`
   (individualizado); qualquer outro vira `BPA_C` (consolidado). Ver `internal/extractor/bpa.go`.
-- No CI, o servidor sobe com `scripts/fb156_setup.py --server` e
-  `apps/dump_agent_go/scripts/ci/start_fb15.ps1`.
+- No CI, o workflow do agente, `dump-agent-go.yml` (desativado no GitHub na leitura de
+  2026-12-23), usa Firebird 2.5 com esquema BPA sintético (`setup_fb25.ps1`, `start_fb25.ps1` e
+  `setup_bpa_db.ps1`, em `apps/dump_agent_go/scripts/ci/`).
+- `scripts/fb156_setup.py` e `start_fb15.ps1` (Firebird 1.5) não são usados no CI; servem para
+  testes e ferramentas locais.
 
 ### SIA
 
@@ -47,7 +51,8 @@ O processamento de cada fonte está em `apps/data_processor/src/data_processor/s
 ## Como o agente resiste a falhas
 
 O agente grava tudo em um diretório de dados: `%PROGRAMDATA%\CnesAgent` no Windows
-(`AppDataDir` em `internal/platform/paths.go`).
+(`AppDataDir` em `internal/platform/paths.go`). No Linux, é `$XDG_STATE_HOME/cnes-agent` (ou
+`~/.local/state/cnes-agent`). `AGENT_APPDATA_DIR` muda a raiz.
 
 | Caminho relativo | Conteúdo |
 |---|---|
@@ -55,14 +60,19 @@ O agente grava tudo em um diretório de dados: `%PROGRAMDATA%\CnesAgent` no Wind
 | `secrets/` | segredos por fonte e chave da trilha de auditoria, protegidos por DPAPI no Windows |
 | `auth/` | certificado e chave do agente (mude com `AGENT_AUTH_DIR`) |
 | `queue/outbox.db` | fila persistente de manifests a entregar |
-| `state/delta.db` | impressões digitais do delta do CNES |
+| `queue/raw-spool/` | Parquets à espera de envio (contêm dado pessoal) |
+| `state/delta.db` | delta do CNES: identidade em claro (com CPF) e hash de cada linha |
 | `audit/` | trilha de auditoria assinada |
 | `logs/` | logs (mude com `DUMP_LOGS_DIR`) |
 
 - **Fila persistente (outbox):** o manifest de cada extração entra em uma fila bbolt antes do
-  envio e só sai após a entrega. Se o agente cair, ele retoma. Envelopes do protocolo antigo
-  (`CompleteJob` e `FailJob`) são descartados com o log `outbox_legacy_envelope_discarded`, porque
-  o servidor não os aceita mais (`discardLegacyEnvelope` em `internal/worker/drain.go`).
+  envio. Se o agente cair, ele retoma. O manifest sai da fila em três casos: o servidor aceitou;
+  o servidor respondeu 409 de tentativa obsoleta (lease ou fence perdidos); ou o servidor pediu
+  reenvio completo (resync), e a próxima extração é completa. Em qualquer outro erro, o envelope
+  fica e a entrega para nele, então um envelope sempre recusado segura os seguintes. Envelopes do
+  protocolo antigo (`CompleteJob` e `FailJob`) são descartados com o log
+  `outbox_legacy_envelope_discarded`, porque o servidor não os aceita mais
+  (`discardLegacyEnvelope` em `internal/worker/drain.go`).
 - **Circuit breaker:** um único disjuntor (`internal/breaker/`) cobre busca de job, upload e envio
   de manifest. Abre após 5 falhas seguidas e testa de novo após cerca de 1 minuto. Contam como
   falha: erro de rede, 5xx e 429. Não contam: 4xx, cancelamento e as respostas do upload, que
@@ -72,9 +82,10 @@ O agente grava tudo em um diretório de dados: `%PROGRAMDATA%\CnesAgent` no Wind
   que muitos agentes não chamem a API ao mesmo tempo.
 - **Certificado:** `dumpagent register` registra o agente com mTLS; a renovação automática usa
   `/provision/cert/rotate`.
-- **Integridade e auditoria:** cada upload leva o SHA-256 do arquivo. Cada extração grava, em uma
-  trilha JSONL com HMAC, os estágios `extracted`, `uploaded` e, no fim, `committed` ou `aborted`.
-  Confira com `dumpagent audit verify`.
+- **Integridade e auditoria:** o manifest, não o upload, leva o SHA-256 do arquivo. O agente
+  confere o hash do arquivo local antes do envio e o do corpo enviado. Cada extração grava, em
+  uma trilha JSONL com HMAC, os estágios `extracted`, `uploaded` e, no fim, `committed` ou
+  `aborted`. Confira com `dumpagent audit verify`.
 - **Diagnóstico:** `dumpagent diagnose` verifica certificado, diretório de auth, outbox e
   diretório de log, com sondas de rede opcionais.
 

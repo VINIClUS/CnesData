@@ -50,18 +50,29 @@ changes" se há trabalho.
 `.github/workflows/python-quality.yml` tem oito jobs. O gatilho de PR filtra caminhos (pacotes,
 apps Python, `tests/` e alguns arquivos), e nenhum dos jobs é check exigido. Os testes de
 `race`, `chaos` e `negative` que não pedem emulador também rodam no `lint-test-coverage`, na fase
-`root` de `scripts/ci_python_gate.sh`; lá, uma falha bloqueia o merge.
+`root` de `scripts/ci_python_gate.sh`; lá, uma falha bloqueia o merge. Parte dos testes com
+emulador também bloqueia, pelo check `production-runtime-acceptance`: ele depende de um job de
+`production-runtime.yml` que roda `tests/integration/aws` (`dynamodb_local and s3_integration`) e
+`tests/integration/floci`.
 
 | Job | O que roda | Quando |
 |---|---|---|
-| `race` | testes de propriedade de claims de job, contexto de tenant e leases | PR e agenda |
-| `chaos` | injeção de falha em control plane, object store e HTTP | PR e agenda |
-| `negative` | entradas inválidas geradas (CPF, CNS, competência, tenant, injeção de SQL) | PR e agenda |
-| `chaos-infra` | falha com reinício de container (testcontainers) | agenda, manual ou label `run-chaos` (vale a partir do próximo push do PR) |
+| `race` | corridas de cota, reserva de checkout, projeção de entitlement, eventos do Stripe fora de ordem e contexto de tenant | PR e agenda |
+| `chaos` | injeção de falha em control plane, object store e billing (Stripe simulado) | PR e agenda |
+| `negative` | entradas inválidas (CPF, CNS, competência, tenant), mais guardas do repositório: billing desligado sem rede e configuração de base | PR e agenda |
+| `chaos-infra` | falhas do Stripe e do DynamoDB na projeção do billing (`tests/chaos/test_stripe_projection_failures.py`) | agenda, manual ou label `run-chaos` (vale a partir do próximo push do PR) |
 | `aws-runtime-integration` | adapters AWS contra emuladores, incluindo billing e auth do agente | PR e agenda |
 | `floci-integration` | adapters contra o emulador Floci | PR e agenda |
 | `billing-acceptance` | matriz de aceitação do billing, sem rede do Stripe | PR e agenda |
 | `phase2-adapter-conformance` | conformidade dos adapters | agenda ou manual |
+
+**O `chaos-infra` hoje não exercita nada.** O job não sobe o DynamoDB Local de que os testes
+precisam, então eles são pulados e o job passa. Quem os roda é `aws-runtime-integration`, que
+falha se algum for pulado; mas ele fica no mesmo workflow, desativado (veja abaixo).
+
+A guarda de que só o serviço de autorização cria run
+(`tests/negative/test_no_direct_run_creation.py`) não tem a marca `negative`: roda no
+`lint-test-coverage`, não no job `negative`.
 
 Os checks pesados noturnos ficam em `quality-nightly.yml`; ver [quality.md](../quality.md).
 
@@ -88,8 +99,9 @@ As labels só informam: quem bloqueia é o check exigido, nunca a label.
 ## Sonar
 
 O `sonar` analisa todo PR para `develop` e `main`, e todo `push` em `develop`. Não roda em `push`
-no `main`: o `main` recebe a mesma tree já analisada no `develop`. A branch primária no
-SonarCloud é `develop`, do tipo longo, e é ela que tem quality gate próprio.
+no `main`. O workflow não registra o motivo; o provável é que o `main` recebe a mesma tree já
+analisada no `develop`. A branch primária no SonarCloud é `develop`, do tipo longo, e é ela que
+tem quality gate próprio.
 
 - O job espera o veredito com `sonar.qualitygate.wait=true`; gate vermelho deixa o check vermelho.
 - Disparo manual comum só é aceito em `develop` (job `dispatch-ref-guard`).

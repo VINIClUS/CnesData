@@ -37,7 +37,7 @@ os apps deployáveis.
   `MODULES` de `scripts/quality/adapters/crosshair.py` (`nightly.d/70`) entra em `TARGETS` se
   o CrossHair acha uma semente própria a 20 s de CPU por condição; senão, em `RUNTIME_ONLY`.
   Alvo de `TARGETS` que levanta por desenho leva uma linha `:raises X:` na implementação,
-  mesmo privada: é o formato que o CrossHair lê (ver `docs/quality.md`).
+  mesmo privada: é o formato que o CrossHair lê (ver `docs/quality/formal-and-contracts.md`).
 
 ## Module Map
 
