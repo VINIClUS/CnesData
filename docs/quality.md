@@ -178,7 +178,7 @@ antigos só podem encolher. O que é componente, como tratar namespace e o forma
   local), `ci` (derandomize; é o padrão quando o Hypothesis detecta CI), `nightly` (1000
   exemplos, semente nova a cada noite) e `crosshair` (backend do CrossHair). O `race` de
   `tests/property/conftest.py` herda do perfil escolhido, com número próprio de exemplos.
-- `tests/model/`: `RuleBasedStateMachine` de runs, jobs e unidades contra uma tabela de
+- `tests/model/`: `RuleBasedStateMachine` de runs, jobs e units contra uma tabela de
   transições própria do teste, nunca a de `transitions.py`. As runs passam pelo
   `_HarnessState` de `packages/cnes_infra/tests/contracts/clock.py`, o control plane in-memory
   do harness de contratos; renomeá-lo exige ajustar a máquina.

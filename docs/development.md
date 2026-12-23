@@ -1,7 +1,9 @@
 # CnesData — Development
 
-This page keeps local setup and verification commands in one place. It mirrors
-the CI workflows where practical.
+Esta página reúne o preparo do ambiente local e os comandos de verificação, próximos do que o CI
+(a integração contínua, no GitHub Actions) executa. Leia ao configurar a máquina e antes de abrir
+um PR. O que cada gate (verificação que reprova a mudança) garante está em
+[quality.md](quality.md).
 
 ## Toolchain
 
@@ -13,7 +15,14 @@ the CI workflows where practical.
 | Frontend runtime | Bun 1.3 |
 | AWS emulators | DynamoDB Local, LocalStack and Floci via Docker Compose |
 
-For Firebird fixture archives, run:
+Instale as dependências com o comando abaixo. O extra `national` compila código nativo; os
+pré-requisitos (Rust e compilador C) estão no [README](../README.md#desenvolvimento-local).
+
+```bash
+uv sync --locked --all-packages
+```
+
+Para os arquivos de fixture do Firebird, rode:
 
 ```bash
 git lfs pull
@@ -22,18 +31,17 @@ uv run python scripts/fb156_setup.py
 
 ## Local Stack
 
-The runtime has a single profile, `PROFILE=aws` (DynamoDB, S3, Step Functions,
-Cognito); the `local` profile (SQLite + filesystem) was retired. There is no
-relational database, legacy object storage, BigQuery or Keycloak. There is no
-local full-stack bring-up: development runs through tests, which use moto and
-the emulator profiles `aws-test` and `floci` below.
+Há um único perfil de runtime, `PROFILE=aws` (DynamoDB, S3, Step Functions, Cognito); o perfil
+`local` (SQLite + filesystem) foi aposentado. Não há banco relacional, object storage legado,
+BigQuery nem Keycloak. Também não há como subir a stack completa: o desenvolvimento roda por
+testes, com moto (biblioteca que simula a AWS) e os perfis de emulador `aws-test` e `floci`.
 
-`--profile aws-test` (DynamoDB Local + LocalStack, used by
-`scripts/ci_phase2_adapters.sh` and the AWS adapter matrix) needs no license.
+`--profile aws-test` (DynamoDB Local + LocalStack, usado por `scripts/ci_phase2_adapters.sh` e
+pela matriz de adapters AWS) não precisa de licença.
 
-`--profile floci` runs the pinned Floci emulator (MIT, no license file) on
-`127.0.0.1:4577` only, for the PROD-013 Cognito/DynamoDB/S3 Object Lock/IAM
-suite (marker `floci`, excluded from the fast suite with `not floci`):
+`--profile floci` roda o emulador Floci, com versão fixada (MIT, sem arquivo de licença), só em
+`127.0.0.1:4577`, para a suíte PROD-013 de Cognito/DynamoDB/S3 Object Lock/IAM (marcador
+`floci`, fora da suíte rápida com `not floci`):
 
 ```bash
 docker compose --profile floci up -d --wait floci
@@ -41,58 +49,41 @@ FLOCI_ENDPOINT_URL=http://127.0.0.1:4577 uv run --no-build pytest -rs -m floci t
 docker compose --profile floci down -v
 ```
 
-Isolation rules, the real-AWS check procedure and the divergence matrix:
-`docs/runbooks/floci-and-aws-capability.md`.
+Regras de isolamento, o procedimento de conferência na AWS real e a matriz de divergências:
+[floci-and-aws-capability.md](runbooks/floci-and-aws-capability.md).
 
 ## Contract Generation
 
-The central API OpenAPI document and Pydantic JSON Schemas are generated
-artifacts. Regenerate them after changing routes or contracts:
+O documento OpenAPI da central API e os JSON Schemas do Pydantic são artefatos gerados.
+Regenere-os depois de mudar rotas ou contratos:
 
 ```bash
 uv run python scripts/gen_openapi.py
 uv run python scripts/gen_contracts.py
 ```
 
-CI checks that:
+O CI (`scripts/ci_python_gate.sh`) falha se `docs/contracts/openapi.json` ou
+`docs/contracts/schemas/` divergirem do que esses scripts geram.
 
-- `docs/contracts/openapi.json` matches `scripts/gen_openapi.py`
-- `docs/contracts/schemas/` matches `scripts/gen_contracts.py`
-- `apps/web_dashboard/src/api/generated.ts` matches `docs/contracts/openapi.json`
-
-For the dashboard client:
-
-```bash
-cd apps/web_dashboard
-bun run codegen
-```
+O cliente TypeScript do dashboard, `apps/web_dashboard/src/api/generated.ts`, é ignorado pelo
+git. O CI só o regenera a partir do OpenAPI: o `git diff --exit-code` do workflow
+`web-dashboard.yml` nunca falha para ele. Para gerar localmente, use `bun run codegen` (ver
+[Web Dashboard](#web-dashboard)).
 
 ## Python Verification
 
-Lint everything:
+Ruff e pyright são gates do CI (`scripts/ci_python_gate.sh`). O pyright lê `[tool.pyright]` do
+`pyproject.toml` (strict em `packages/*/src` e `apps/*/src`, standard em testes e `scripts/`).
+O `ty`, ainda em pré-lançamento, é uma segunda opinião mais rápida e não bloqueia o CI.
 
 ```bash
 uv run ruff check .
 uv run ruff format --check .
-```
-
-Type check (CI gate in `scripts/ci_python_gate.sh`; config in
-`pyproject.toml` `[tool.pyright]` — strict for `packages/*/src` and
-`apps/*/src`, standard for tests and `scripts/`):
-
-```bash
 uv run pyright
-```
-
-`ty` is also in the dev group as a faster, non-blocking second opinion
-(pre-release; not a CI gate):
-
-```bash
 uv run ty check
 ```
 
-Git hooks (`.pre-commit-config.yaml`: ruff + pyright on commit, `ty` only
-on demand):
+Hooks de git (`.pre-commit-config.yaml`: ruff e pyright no commit; `ty` só sob demanda):
 
 ```bash
 uv run pre-commit install
@@ -100,7 +91,7 @@ uv run pre-commit run --all-files
 uv run pre-commit run ty --hook-stage manual --all-files
 ```
 
-Core packages with coverage:
+Testes com cobertura, primeiro os pacotes centrais e depois os apps:
 
 ```bash
 uv run pytest \
@@ -108,11 +99,6 @@ uv run pytest \
   -m "not e2e and not stress and not soak and not spike" \
   --cov --cov-config=pyproject.toml \
   --cov-report=term-missing
-```
-
-Apps with coverage:
-
-```bash
 uv run pytest \
   apps/ \
   -m "not integration and not e2e and not stress and not soak and not spike and not windows_only" \
@@ -120,7 +106,7 @@ uv run pytest \
   --cov-report=term-missing
 ```
 
-Quality suites:
+Suítes de qualidade (demais checks e ratchet em [quality.md](quality.md#comandos)):
 
 ```bash
 uv run pytest tests/property/ -m race --hypothesis-show-statistics -v
@@ -128,22 +114,18 @@ uv run pytest tests/chaos/ -m "chaos and not chaos_infra" -v
 uv run pytest tests/negative/ -m negative -v
 ```
 
-OpenTofu native suite and non-mutating infrastructure acceptance gate (`tests/production/infra`;
-CI job `opentofu-native` in `.github/workflows/infra-native.yml`, eligible as a required check:
-`pull_request` has no path filter and a git-only step skips the job body when no infra path
-changed; single command and capability matrix in `docs/runbooks/infrastructure-plan.md`).
-Needs `tofu` (CI pins 1.13.2) and `trivy` 0.74.0 on `PATH`; `CI=true` fails on a missing tool.
-The OPA policy tests also need `conftest` 0.71.1 (CI installs it with a pinned sha256 in the same
-job; locally download the release tarball, check it against `checksums.txt`, extract only the
-`conftest` binary into `~/.local/bin`). Acceptance gate:
-`conftest test tests/fixtures/plans --policy policies --ignore rejected`; the literal command
-without `--ignore` exits 1 by design because the rejection fixtures live in the same tree.
-`PROCESSING_SOURCE_BINDINGS` pins the processing sources by sha256: rerun
-`bind_processing_sources.py` after editing any file under
-`apps/data_processor/src` or `packages/cnes_{contracts,domain,infra}/src`.
+Suíte nativa do OpenTofu e gate de aceite da infraestrutura, que não altera nada
+(`tests/production/infra`; job `opentofu-native` em `.github/workflows/infra-native.yml`).
+Precisa de `tofu` (o CI fixa 1.13.2), `trivy` 0.74.0 e `conftest` 0.71.1 no `PATH`; com
+`CI=true`, ferramenta ausente é falha, não skip. Para o `conftest`, baixe o tarball da release,
+confira com o `checksums.txt` (o CI fixa o sha256) e extraia só o binário em `~/.local/bin`.
+O passo a passo, o comando `conftest test` (exige `--ignore rejected`), o job e a matriz de checks
+de capacidade estão em [infrastructure-plan.md](runbooks/infrastructure-plan.md).
+`PROCESSING_SOURCE_BINDINGS` fixa por sha256 os fontes de processamento: rode de novo o
+`bind_processing_sources.py` depois de editar qualquer arquivo em `apps/data_processor/src` ou
+`packages/cnes_{contracts,domain,infra}/src`.
 
 ```bash
-uv sync --locked --all-packages
 export TF_PLUGIN_CACHE_DIR=~/.cache/tofu-plugins
 export PROCESSING_SOURCE_BINDINGS=/tmp/processing-source-bindings.json
 mkdir -p "$TF_PLUGIN_CACHE_DIR"
@@ -164,7 +146,9 @@ make build-linux
 make build-windows
 ```
 
-Filtered coverage gate used by CI:
+Quando o agente ou suas entradas mudam, o check obrigatório do PR roda
+`bash scripts/ci_go_gate.sh gate` (na raiz, com golangci-lint 2.14.0). O workflow
+`dump-agent-go.yml` exige ainda 65% de cobertura (em `apps/dump_agent_go`):
 
 ```bash
 go test -race -count=1 -coverprofile=coverage.out ./...
@@ -173,16 +157,16 @@ grep -v -E "internal/apiclient/generated\.go|cmd/|internal/service/|_windows\.go
 go tool cover -func=coverage.filtered.out | tail -1
 ```
 
-Integration test labels in GitHub:
+Labels do GitHub que ligam testes de integração no PR (fora de PR eles rodam sem label):
 
-| Label | Effect |
+| Label | Efeito |
 |---|---|
-| `run-windows-integration` | Runs Windows Firebird integration |
-| `run-integration` | Runs Linux SIA integration |
+| `run-windows-integration` | Roda a integração do Firebird no Windows |
+| `run-integration` | Roda a integração do SIA no Linux |
 
-Release: Jenkins job `cnesdata-edge/dumpagent` (`Jenkinsfile.dumpagent`,
-`deploy/ci/dumpagent.sh`). Cut a release, dry-run, channels and rollback are documented in
-`docs/runbooks/dumpagent-release.md`.
+Release: job `cnesdata-edge/dumpagent` do Jenkins (`Jenkinsfile.dumpagent`,
+`deploy/ci/dumpagent.sh`). Como cortar uma release, dry-run, canais e rollback:
+[dumpagent-release.md](runbooks/dumpagent-release.md).
 
 ## Web Dashboard
 
@@ -194,30 +178,23 @@ bun run lint
 bun run format:check
 bun run typecheck
 bun run test --coverage
+bunx playwright install --with-deps chromium  # só na primeira vez ou em versão nova
 bun run e2e
 bun run build
 bun run bundle:check
 ```
 
-Playwright may need browser dependencies locally:
-
-```bash
-bunx playwright install --with-deps chromium
-```
-
 ## Performance Suites
 
-See [perf-testing.md](perf-testing.md) for thresholds and interpretation.
+Limites e interpretação, inclusive quais tiers têm testes: [perf-testing.md](perf-testing.md).
 
 ```bash
 uv run pytest tests/perf/micro -m perf_micro --benchmark-only
 ```
 
-Só o tier micro tem testes; macro, stress, soak e spike não têm cenário desde o MIG-014.
-
-Actionlint local/CI (Linux amd64): **1.7.7**, archive
+Actionlint, usado no CI e localmente (Linux amd64): **1.7.7**, arquivo
 `actionlint_1.7.7_linux_amd64.tar.gz`, SHA256
 `023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757`.
-Download from `https://github.com/rhysd/actionlint/releases/download/v1.7.7/`,
-verify with `sha256sum -c` before extraction and add the binary to `PATH`.
-The `workflow-lint` job in `.github/workflows/ci.yml` is the CI equivalent.
+Baixe de `https://github.com/rhysd/actionlint/releases/download/v1.7.7/`, verifique com
+`sha256sum -c` antes de extrair e ponha o binário no `PATH`. O job `workflow-lint` de
+`.github/workflows/ci.yml` roda `actionlint .github/workflows/production-runtime.yml`.

@@ -89,6 +89,8 @@ as ordens de execução de um cenário pequeno. Os modelos ficam em `formal/cont
   passo falha depois do início, ela compensa sem conferir e pode cancelar uma execução saudável
   ([#810](https://github.com/VINIClUS/CnesData/issues/810)). Ver
   [run-saga.md](../architecture/run-saga.md).
+- As invariantes, com a guarda de cada uma no código, e o que nenhum modelo cobre estão em
+  [estados da run](../architecture/run-states.md#invariantes-e-provas).
 - Só segurança é verificada ("nada de ruim acontece"); não há prova de progresso. O que cada modelo
   deixa de fora está no comentário do topo do `.tla`.
 - O elo com o código é `tests/formal/test_tla_conformance.py`, na suíte rápida: as tabelas de

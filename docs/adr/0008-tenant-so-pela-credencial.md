@@ -89,6 +89,7 @@ Header, corpo ou path sozinhos não definem o tenant.
 
 ## Fontes
 
+- [Arquitetura, multi-tenancy](../architecture.md#multi-tenancy).
 - Issue [#260](https://github.com/VINIClUS/CnesData/issues/260) e PR
   [#265](https://github.com/VINIClUS/CnesData/pull/265).
 - [Spec do plano de dados](

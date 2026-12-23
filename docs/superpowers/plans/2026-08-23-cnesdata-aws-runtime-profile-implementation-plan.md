@@ -1,5 +1,11 @@
 # CnesData AWS Runtime Profile Implementation Plan
 
+> **Histórico (documento de 2026-08-23).** Plano de implementação do perfil AWS. Hoje ele é o único
+> perfil, e o deploy, que o plano deixava de fora, está no IaC e no Jenkins.
+> Ainda vale: Step Functions com ECS, tenant conferido no servidor por membership e auditoria com
+> S3 Object Lock.
+> Documento atual: [arquitetura](../../architecture.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Compose and verify the multi-tenant AWS application profile on the stable CND ports and adapters, with generic OIDC authorization, Step Functions Standard/ECS execution, CloudWatch-compatible logs, Object-Locked audit delivery, and tenant-safe signed serving access.

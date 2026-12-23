@@ -3,7 +3,8 @@
 Este documento mostra a dependência entre processos que nenhum import revela: quem chama quem,
 e quais itens do DynamoDB e prefixos do S3 são compartilhados. Leia antes de mudar o formato de
 um item ou arquivo, de separar um serviço ou de investigar por que um processo afeta outro. Para
-imports, veja [acoplamento entre componentes](coupling.md).
+imports, veja [acoplamento entre componentes](coupling.md). A sequência de uma run está em
+[run-saga.md](run-saga.md) e os estados, em [run-states.md](run-states.md).
 
 Tudo aqui vem do código e do IaC (OpenTofu) deste repo. Não descreve o que está implantado na
 AWS ou na VPS.
@@ -25,7 +26,7 @@ flowchart LR
     api --> s3
     api -->|StartExecution| sfn[Step Functions]
     sfn -->|runTask.sync| proc[Processor]
-    proc -->|próxima onda ou StopExecution| sfn
+    proc -->|próxima wave ou StopExecution| sfn
     proc --> ddb
     proc --> s3
     proc -->|auditoria| audit[(S3 de auditoria)]
@@ -44,8 +45,8 @@ flowchart LR
 | Agente envia o arquivo | `PUT` na API, que grava no S3; não há upload direto | sim | `internal/upload/put.go`; `routes/raw_jobs.py` |
 | Dashboard lê o resumo | API devolve URL assinada; o navegador baixa do S3 | sim | `useServingOverview.ts`; `serving/aws_signed.py` |
 | API inicia o processamento | `StartExecution`, dentro da entrega do manifesto | só pelo início | `RunPlanningService.on_raw_manifest_accepted` |
-| Step Functions roda uma tarefa por unidade | `ecs:runTask.sync` | sim | `infra/opentofu/modules/processing/state_machine.asl.json` |
-| Processor inicia a próxima onda | `StartExecution` na recuperação periódica | só pelo início | `PipelineCoordinator.recover` em `orchestration/coordinator.py` |
+| Step Functions roda uma tarefa por unit | `ecs:runTask.sync` | sim | `infra/opentofu/modules/processing/state_machine.asl.json` |
+| Processor inicia a próxima wave | `StartExecution` na recuperação periódica | só pelo início | `PipelineCoordinator.recover` em `orchestration/coordinator.py` |
 | Scheduler roda recuperação e auditoria | `runTask` periódico, se a task definition foi informada | não | `infra/opentofu/modules/schedulers/main.tf` |
 | Revogação para execuções | `StopExecution`, pela rota admin ou pelo worker | só pelo pedido | `ImmediateRevocationService`; o worker só com enforce (ver abaixo) |
 | API ou processor desfaz um início que não conseguiu registrar | `StopExecution` | só pelo pedido | `run_planning.py`; `coordinator_dispatch_start.py` |
@@ -54,13 +55,13 @@ flowchart LR
 
 Seis comportamentos que não são óbvios:
 
-- **Gravar a unidade não inicia a próxima onda.** `after_persist` (em `aws_composition.py`) roda
+- **Gravar a unit não inicia a próxima wave.** `after_persist` (em `aws_composition.py`) roda
   dentro da tarefa `runTask.sync`. Como a execução ainda está `RUNNING`, `_settle_started` devolve
   o dispatch atual e nada novo é iniciado. O que `after_persist` faz é publicar o dataset, falhar
-  o run ou finalizar um cancelamento pedido. A próxima onda começa quando a recuperação encontra a
+  o run ou finalizar um cancelamento pedido. A próxima wave começa quando a recuperação encontra a
   execução anterior terminada. Exceção, fora da política de produção: um dispatch sem
   `start_claim` e com lease vencido deixa de contar como ativo (`get_active_run_dispatch`), e aí
-  `after_persist` pode iniciar outra onda.
+  `after_persist` pode iniciar outra wave, se nenhuma unit da run tiver lease vivo.
 - **A falha ao iniciar não volta para o agente.** `_launch_accepted` registra o erro e segue; o
   manifesto continua aceito. A recuperação do processor retoma runs em `PROCESSING`,
   `PUBLISHING` e `CANCEL_REQUESTED`, mas não em `WAITING_INPUTS`. Um run que falhe ainda nesse
@@ -90,15 +91,15 @@ Tenant, membership, agente e o cursor da outbox ficaram fora dela.
 
 Ressalva importante: **nenhuma rota ou comando deste repo cria um run**.
 `RunAuthorizationService.authorize_and_create` é montado na API, mas ninguém o chama. As linhas
-de run, unidade, dispatch, publicação e cota descrevem o que o código faz com um run que já
+de run, unit, dispatch, publicação e cota descrevem o que o código faz com um run que já
 exista.
 
 Leitor e escritor são a API (A), o processor (P) e o worker de cobrança (W).
 
 | Item (partição / ordenação) | Escreve | Lê |
 |---|---|---|
-| Run: `TENANT#t` / `RUN#r` | A manifesto; P recuperação e unidade; A e W revogação | A, P, W |
-| Unidade: `TENANT#t#RUN#r` / `UNIT#u` | A cria; P executa e cancela ao finalizar um cancelamento; A e W cancelam na revogação | A, P, W |
+| Run: `TENANT#t` / `RUN#r` | A manifesto; P recuperação e unit; A e W revogação | A, P, W |
+| Unit: `TENANT#t#RUN#r` / `UNIT#u` | A cria; P executa e cancela ao finalizar um cancelamento; A e W cancelam na revogação | A, P, W |
 | Dispatch: mesma partição / `DISPATCH#ACTIVE` | A, P; A e W encerram na revogação | A, P, W |
 | Marcador de dependência: `RUN_DEP#` no índice `gsi3` | nenhum caminho vivo; é gravado com o run, na criação ou na passagem de `PLANNED` para `WAITING_INPUTS` | A |
 | Outbox: `TENANT#_GLOBAL` / `OUTBOX#e` | A, P, W | P entrega; os escritores releem para reconhecer repetição |
@@ -114,9 +115,10 @@ Leitor e escritor são a API (A), o processor (P) e o worker de cobrança (W).
 **Outbox** é a fila de eventos gravada na mesma transação da mudança que a originou. O
 **fence** é a trava que impede novas execuções durante uma promoção.
 
-Itens de cobrança. Eles dependem de `BILLING_MODE=stripe`, exceto `RUN_BILLING`, que a criação de
-run sem medição também grava. Abaixo, "com enforce" quer dizer `BILLING_MODE=stripe` e
-`BILLING_ENFORCEMENT_MODE=enforce` (`BillingSettings.execution_mode`):
+Itens de cobrança, cujo fluxo está em [billing-flow.md](billing-flow.md). Eles dependem de
+`BILLING_MODE=stripe`, exceto `RUN_BILLING`, que a criação de run sem medição também grava. Abaixo,
+"com enforce" quer dizer `BILLING_MODE=stripe` e `BILLING_ENFORCEMENT_MODE=enforce`
+(`BillingSettings.execution_mode`):
 
 | Item | Escreve | Lê |
 |---|---|---|
@@ -134,7 +136,7 @@ O IaC roda as tarefas do processor com `BILLING_MODE=disabled`. Nesse modo ele a
 `RUN_BILLING` e respeita um cancelamento gravado ali, mas não consome cota. O consumo na
 publicação existe no código e só ocorre com enforce, assim como a leitura de `ENTITLEMENT` por P.
 
-A revogação feita pelo worker (parar execuções, cancelar unidades, liberar cota) também só ocorre
+A revogação feita pelo worker (parar execuções, cancelar units, liberar cota) também só ocorre
 com enforce. Em `shadow`, a perda de acesso só gera um registro de auditoria.
 
 ## Prefixos compartilhados no S3
@@ -142,7 +144,7 @@ com enforce. Em `shadow`, a perda de acesso só gera um registro de auditoria.
 | Prefixo | Escreve | Lê |
 |---|---|---|
 | `raw/` | A, arquivo e manifesto do agente | A valida a cadeia e planeja; P normaliza |
-| `tmp/` | P, saída de cada tentativa | P, na unidade seguinte e na publicação |
+| `tmp/` | P, saída de cada tentativa | P, na unit seguinte e na publicação |
 | `normalized/` | P, ao publicar | nenhum leitor além da conferência de hash na promoção |
 | `reconciliation/` | P, ao publicar | A lê só o `run-manifest.json` |
 | `serving/` | P, ao publicar | A confere e assina; o navegador baixa |
@@ -161,7 +163,7 @@ antigo. O `RunManifest` só passa por conferência de hash e validação.
 
 Segundo `infra/opentofu/modules/runtime-iam/task-roles.tf`, a política da API não concede:
 
-- `Query` na partição `TENANT#t#RUN#r`, usada para listar as unidades de um run;
+- `Query` na partição `TENANT#t#RUN#r`, usada para listar as units de um run;
 - `Query` na partição `TENANT#t`, usada para procurar memberships ao criar tenant
   (`_raise_if_memberships` em `dynamodb_tenants.py`);
 - `Query` no índice `gsi2`, usado para localizar reserva de cota

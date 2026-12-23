@@ -1,5 +1,10 @@
 # CnesData Production Delivery and Operations Implementation Plan
 
+> **Histórico, parcialmente superado (documento de 2026-08-31).** A entrega descrita aqui deu lugar
+> ao Jenkins ([ADR 0007](../../adr/0007-jenkins-na-entrega.md)). Não siga os passos.
+> Ainda vale: promoção com plan salvo e aprovação humana antes do apply.
+> Documento atual: [release](../../runbooks/release.md) e [rollback](../../runbooks/rollback.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
                            (recommended) or superpowers:executing-plans to implement this plan
                            task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

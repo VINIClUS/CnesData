@@ -1,6 +1,6 @@
 # CnesData — Project Context
 
-> Living document. Last updated: 2026-12-06.
+> Living document. Last updated: 2026-12-23.
 > Audience: developers, operators, and future AI sessions that need the
 > project shape without rediscovering the whole repository.
 
@@ -64,8 +64,9 @@ Functions, Cognito); the former `local` profile (SQLite + filesystem) was retire
 4. The dashboard reads only the current serving document.
 
 See `docs/architecture.md` for the more detailed system model and deploy target.
-Run states are in `docs/architecture/run-states.md`; the route map is in
-`docs/architecture/edge-and-contracts.md`.
+Run states are in `docs/architecture/run-states.md`, the run saga in
+`docs/architecture/run-saga.md`, and the route map in `docs/architecture/edge-and-contracts.md`.
+The reasons behind the main choices are in the [decision records](adr/README.md).
 
 ## Source Contracts
 
@@ -120,7 +121,7 @@ Important historical discoveries still matter:
 | Central API | FastAPI; Cognito OIDC |
 | Control plane | DynamoDB |
 | Object storage | S3 |
-| Processing | in-process loop (local) or Step Functions + ECS Fargate (aws) |
+| Processing | Step Functions + ECS Fargate |
 | Edge runtime | Windows Service target, Linux supported for dev/CI |
 | Observability | stdlib structured logs; optional OTel |
 | Generated contracts | OpenAPI + JSON Schema under `docs/contracts/` |

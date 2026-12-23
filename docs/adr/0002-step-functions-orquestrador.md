@@ -12,10 +12,10 @@ de execução) na state machine, o que muda esses dois pontos da seção 11.1.
 
 ## Contexto
 
-Um run (uma execução de processamento) passa por três ondas: `NORMALIZE`, `RECONCILE` e
-`MATERIALIZE`. A primeira pode ter várias units (unidades de trabalho) em paralelo, uma por fonte e
-subtipo de arquivo. As outras duas têm uma unit cada. O processamento roda em contêineres sob
-demanda.
+Um run (uma execução de processamento) passa por três waves (grupos de units que rodam juntas):
+`NORMALIZE`, `RECONCILE` e `MATERIALIZE`. A primeira pode ter várias units (unidades de trabalho) em
+paralelo, uma por fonte e subtipo de arquivo. As outras duas têm uma unit cada. O processamento roda
+em contêineres sob demanda.
 Em produção, a spec de implantação (seção 11.2) limita a uma task de unit por vez.
 
 ## Decisão
@@ -25,18 +25,20 @@ Usar AWS Step Functions Standard, o serviço de máquinas de estado da AWS. A st
 (sem servidor para administrar) por `ecs:runTask.sync`. A entrada leva só IDs e o limite de
 concorrência.
 
-O control plane continua sendo a verdade do run. A state machine executa UMA onda e não conhece a
+O control plane continua sendo a verdade do run. A state machine executa UMA wave e não conhece a
 sequência. O planner do domínio define as dependências entre units (`plan_run`) e indica as
 prontas (`ready_units`).
 
-A `central_api` dispara a primeira onda (`RunPlanningService`). As seguintes são disparadas pelo
+A `central_api` dispara a primeira wave (`RunPlanningService`). As seguintes são disparadas pelo
 comando `recover-once` do processor, pelo `PipelineCoordinator`, depois que a execução anterior
-termina. A retomada feita dentro da própria execução ainda a vê rodando e não reserva outra onda.
+termina. A retomada feita dentro da própria execução ainda a vê rodando e, em geral, não reserva
+outra wave. A exceção está em
+[limitações conhecidas](../architecture/run-saga.md#limitações-conhecidas).
 
 ```mermaid
 flowchart LR
-    A[central_api: primeira onda] --> R[Reserva do dispatch no control plane]
-    C[recover-once: ondas seguintes] --> R
+    A[central_api: primeira wave] --> R[Reserva do dispatch no control plane]
+    C[recover-once: waves seguintes] --> R
     R --> S[StartExecution]
     S --> M[Map INLINE]
     M --> F[Tarefas Fargate]
@@ -76,11 +78,11 @@ Sobre alternativas, há só o seguinte registrado:
   [#413](https://github.com/VINIClUS/CnesData/issues/413) foi outra corrida, no perfil local.
 - A definição não tem `Catch`, como manda a emenda de 2026-10-31, e o validador o proíbe. A falha
   aparece como execução falha, e o coordinator a traduz.
-- O avanço entre ondas depende de `recover-once` (`ProcessorRecovery.run_once`) rodar de tempos em
+- O avanço entre waves depende de `recover-once` (`ProcessorRecovery.run_once`) rodar de tempos em
   tempos. Ele também retoma runs cuja última task morreu; sem ele, os runs param em `PROCESSING` ou
   `PUBLISHING`. No IaC o schedule só existe com ARN (identificador do recurso) não nulo, e o default
   é nulo. O runbook de entradas registra `null` e nenhum schedule no apply de 2026-12-14. Sem
-  schedule, a onda seguinte espera alguém rodar o comando. O estado atual não foi verificado.
+  schedule, a wave seguinte espera alguém rodar o comando. O estado atual não foi verificado.
 - Há um teto de 200 tentativas de execução por mês (`MONTHLY_ATTEMPT_LIMIT`).
 
 ## Fontes
@@ -95,6 +97,8 @@ Sobre alternativas, há só o seguinte registrado:
 - [Planner][planner], [coordinator][coord], [início e bind][bind] e [recuperação][rec].
 - [Cota de execuções][quota] e [módulo de schedulers][sched].
 - [Runbook de entradas de produção](../runbooks/opentofu-prod-inputs.md).
+- [A run como saga](../architecture/run-saga.md) e
+  [estados da run](../architecture/run-states.md).
 
 [plano]: ../superpowers/specs/2026-08-16-parquet-data-plane-orchestration-design.md
 [deploy]: ../superpowers/specs/2026-08-29-cnesdata-production-deployment-design.md

@@ -2,11 +2,11 @@
 
 ## Executive Summary
 
-SPA Bun-built que provê login OIDC, página /activate (P4 device flow) e
-KPIs do serving ativo. Consumida via mesmo origin que central_api
-em produção. Stack: Bun 1.3, Vite 5, React 18, TS strict, Tailwind 3.4,
-shadcn/ui, TanStack Router/Query, oidc-client-ts, Zod, ESLint, Prettier,
-OxLint (replaces Biome), Vitest, Playwright, msw.
+SPA Bun-built que provê login OIDC, página /activate (P4 device flow) e KPIs do serving ativo. Em
+produção o build estático chama `https://api.cnesdata.com.br/api/v1` (outra origem, via CORS); em
+dev e no default da imagem nginx usa `/api/v1` na mesma origem, por proxy. Stack: Bun 1.3, Vite 5,
+React 18, TS strict, Tailwind 3.4, shadcn/ui, TanStack Router/Query, oidc-client-ts, Zod, ESLint,
+Prettier, OxLint (replaces Biome), Vitest, Playwright, msw.
 
 ## Role
 
@@ -35,7 +35,8 @@ Persona secundária: técnico hospitalar redimindo `user_code` na rota
 - LCP < 1.5s, TTI < 2s
 - Bundle main ≤ 200KB gzipped
 - Coverage 80% line / 70% branch
-- Zero contract drift (CI gate via openapi-typescript)
+- Tipos do contrato gerados de `openapi.json` no CI e no build (só `api/marketingLeads.ts` os
+  importa hoje, então o `typecheck` pega pouco drift)
 
 ## Limitations
 
@@ -45,16 +46,17 @@ Persona secundária: técnico hospitalar redimindo `user_code` na rota
 
 ## Requirements
 
-**Bun 1.1+ (instalar via https://bun.sh).** Backend: central_api rodando :8000.
+**Bun 1.3 (versão do CI e do Dockerfile; instalar via https://bun.sh).** Backend: central_api em
+:8000 (ver "Rodar localmente" em `../central_api/CLAUDE.md`).
 
 **Env vars (`.env.local`, prefix `VITE_`):**
 
 | Var                      | Obrigatória | Descrição                                     |
 | ------------------------ | ----------- | --------------------------------------------- |
-| `VITE_API_BASE_URL`      | sim         | Default `/api/v1`                             |
+| `VITE_API_BASE_URL`      | não         | Default `/api/v1`                             |
 | `VITE_OIDC_AUTHORITY`    | opcional    | URL do issuer (ex.: user pool Cognito)        |
-| `VITE_OIDC_CLIENT_ID`    | opcional    | Default `cnesdata-dashboard`                  |
-| `VITE_OIDC_REDIRECT_URI` | opcional    | Default `http://localhost:5173/auth/callback` |
+| `VITE_OIDC_CLIENT_ID`    | opcional    | `.env.example` usa `cnesdata-dashboard`       |
+| `VITE_OIDC_REDIRECT_URI` | opcional    | Ex.: `http://localhost:5173/auth/callback`    |
 
 Se `VITE_OIDC_AUTHORITY` estiver ausente o `oidc.ts` faz fail-soft (lazy
 manager) — SPA carrega mas login falha controladamente.
@@ -113,8 +115,9 @@ bun run typecheck
 
 ## Gotchas
 
-- **Tokens em memória apenas.** Nunca localStorage (XSS risk).
-- **Codegen drift:** CI roda `git diff --exit-code src/api/generated.ts`.
+- **Tokens em `sessionStorage`** (`auth/oidc.ts`). Nunca `localStorage` (risco de XSS).
+- **Codegen:** `generated.ts` é gitignored. O CI roda `bun run codegen` e depois
+  `git diff --exit-code src/api/generated.ts`, que não detecta nada em arquivo ignorado.
   Sempre rode `bun run codegen` após mudar openapi.json.
 - **TanStack Router pathless layout:** `_app.tsx` é pathless; rotas filhas
   ficam em `/overview`, `/activate`, etc. (não `/_app/overview`).
@@ -152,16 +155,19 @@ bun run typecheck
   só para indisponibilidade/rede; "Enviar e-mail" sempre. Hosts de API vêm só de
   `VITE_API_BASE_URL` (build-arg do Dockerfile;
   prod = `https://api.cnesdata.com.br/api/v1`, local = `/api/v1` via proxy do Vite/nginx).
-- **CSP `connect-src`** recebe `${API_ORIGIN}` em runtime (`nginx/entrypoint.sh`); o compose de
-  cada ambiente define `API_ORIGIN`. Sem ele, chamadas cross-origin à API são bloqueadas.
+- **CSP `connect-src`:** na imagem nginx, recebe `${API_ORIGIN}` em runtime
+  (`nginx/entrypoint.sh`); sem ele, chamadas cross-origin à API são bloqueadas. No dashboard
+  estático de produção, segundo o IaC, vem de `infra/opentofu/modules/static-web/main.tf`.
 - **`noindex` de `/precos` é pré-lançamento e configurável**: meta via build-arg
-  `VITE_PRECOS_NOINDEX` (default `true`), header via env de runtime `PRECOS_NOINDEX` (default
+  `VITE_PRECOS_NOINDEX` (default `true`), header só na imagem nginx, via env de runtime
+  `PRECOS_NOINDEX` (default
   `true`; `false` remove o header). Não é mecanismo de segurança.
 - **Termos/Privacidade/Ajuda são rotas** (`/termos`, `/privacidade`, `/ajuda`, `components/legal/`).
   Seções com `pending: true` em `i18n/legal.ts` marcam pontos de negócio ainda não definidos.
 - **Fonte Inter self-hosted** (`@fontsource-variable/inter` em `main.tsx`) — CSP não permite
   Google Fonts.
-- **Dark mode FOUC script** inline em `index.html` `<head>` aplica classe
+- **Dark mode FOUC script** em `public/theme-init.js` (externo, por causa da CSP), carregado no
+  `<head>` do `index.html`, aplica classe
   `.dark` antes do React montar — evita flash branco em system/dark.
   Mantém em sync com a chave `localStorage["cnesdata-theme"]`.
 - **`/access-pending` fica FORA do `_app` guard**: `_app.tsx` redireciona para lá quando
@@ -170,5 +176,5 @@ bun run typecheck
   `/dashboard/serving/cnes/overview`; as rotas legadas `/dashboard/overview` e `/faturamento/*`
   saíram da API — não reintroduzir. `useServingOverview` não refaz busca no foco da janela e repete 1x,
   nunca em 503 `active_serving_unavailable`.
-- **Per-chunk bundle budget**: main ≤ 200KB gzipped,
-  recharts ≤ 100KB, qualquer rota ≤ 100KB (gate em `scripts/bundle-check.ts`).
+- **Per-chunk bundle budget**: chunk `index-*` ≤ 200KB gzipped, qualquer outro ≤ 100KB (gate em
+  `scripts/bundle-check.ts`).

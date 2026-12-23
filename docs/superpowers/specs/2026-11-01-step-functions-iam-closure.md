@@ -1,5 +1,11 @@
 # #385 — fechamento do Slice 3: API ativa, RunTask e rastreabilidade
 
+> **Histórico (documento de 2026-11-01).** Nota de fechamento da #385. A entrega de produção passou
+> depois ao Jenkins ([ADR 0007](../../adr/0007-jenkins-na-entrega.md)).
+> Ainda vale: o piso `>= 1.10.0` do OpenTofu. O
+> [runbook de inputs](../../runbooks/opentofu-prod-inputs.md) ainda cita esta nota.
+> Documento atual: [arquitetura](../../architecture.md#deploy-target).
+
 **Status:** nota de fechamento do amendment
 `2026-10-31-step-functions-iam-amendment.md` (v5), que continua sendo a autoridade de escopo.
 Esta nota registra decisões tomadas na conclusão e mapeia os testes nomeados na issue.

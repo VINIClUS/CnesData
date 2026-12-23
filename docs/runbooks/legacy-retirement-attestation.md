@@ -1,5 +1,10 @@
 # Atestado de aposentadoria do legado e snapshot (MIG-013, #279)
 
+> **Histórico (2026-12-23).** O legado saiu no MIG-014 (2026-12-06); os comandos para as
+> stacks da VPS não descrevem o sistema atual. Ainda serve de referência para o atestado e o
+> snapshot da #279, inclusive a seção "Restauração". Atual:
+> [cutover MIG-014](../production-readiness.md#cutover-mig-014--2026-12-06).
+
 Antes da remoção do runtime legado (MIG-014, #280), registre três coisas:
 - **Atestado.** O Postgres legado (Gold/landing) e o storage legado de landing não guardam histórico
   real a preservar.

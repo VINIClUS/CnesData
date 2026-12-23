@@ -61,7 +61,7 @@ default `TENANT_ID` quando omitido, só precisa divergir onde o tenant não for
 o próprio código IBGE:
 
 ```env
-CENTRAL_API_URL=https://api.cnesdata.gov.br
+CENTRAL_API_URL=https://api.cnesdata.com.br
 TENANT_ID=354130
 COD_MUN_IBGE=354130
 CNES_DB_HOST=localhost

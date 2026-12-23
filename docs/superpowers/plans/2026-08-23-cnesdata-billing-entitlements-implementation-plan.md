@@ -1,5 +1,11 @@
 # CnesData Billing and Entitlements Implementation Plan
 
+> **Histórico (documento de 2026-08-23).** Plano de implementação do billing. O perfil local citado
+> aqui não existe mais.
+> Ainda vale: o domínio em `cnes_domain.billing` não importa Stripe, FastAPI nem boto3, e o
+> webhook só guarda o evento, que um worker aplica depois.
+> Documento atual: [fluxo de billing](../../architecture/billing-flow.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Entregar `BIL-010` a `BIL-024`: billing local desativado, projeção de entitlements e quotas transacionais no perfil AWS, fluxos Stripe hospedados, webhooks seguros e recuperáveis, revogação com fencing e testes E2E de lifecycle.

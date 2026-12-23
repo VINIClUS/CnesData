@@ -6,24 +6,34 @@ por `central_api`; o agente não recebe chaves AWS.
 
 ## Infraestrutura AWS
 
-`deploy/aws/raw/main.tf` cria tabelas e buckets separados para `dev` e `prod`,
-seis GSIs, TTL `expires_at`, versionamento, criptografia e IAM por ambiente.
-Aplicar com backend remoto de estado protegido; o estado contém as chaves IAM.
-Antes do apply, confirmar `aws sts get-caller-identity` = `836651842853` e
-`terraform plan` sem alterações em recursos fora de `cnesdata-raw-*`.
+Segundo o código, o raw não tem infraestrutura própria. Sob `PROFILE=aws`, a API guarda os
+jobs e manifestos na tabela do control plane (`AWS_CONTROL_PLANE_TABLE`) e os objetos no
+bucket de dados (`AWS_DATA_BUCKET`), em chaves `raw/{tenant}/...`. A composição está em
+`central_api.composition.build_runtime` e `cnes_infra.aws.runtime.build_aws_processor_core`;
+o IaC atual fica em `infra/opentofu/`. As credenciais vêm só da cadeia do provider (o
+mecanismo padrão da AWS para obtê-las), e o boot recusa `RAW_BACKEND` e `RAW_AWS_*`
+(`raw_backend=forbidden`).
 
-Só a imagem legada da VPS, aposentada, lia `RAW_BACKEND=aws`,
-`RAW_DYNAMODB_TABLE`, `RAW_S3_BUCKET`, `RAW_AWS_REGION`, `RAW_AWS_ACCESS_KEY_ID` e
-`RAW_AWS_SECRET_ACCESS_KEY`, e o boot dela verificava o acesso à tabela e ao bucket. O código
-atual não lê essas variáveis: `PROFILE=aws` usa só a cadeia de credenciais do provider e
-recusa `RAW_BACKEND`/`RAW_AWS_*` no boot (`raw_backend=forbidden`).
+### Fora de uso: runtime raw separado (#294)
+
+`deploy/aws/raw/` cria tabelas e buckets separados para `dev` e `prod` (`cnesdata-raw-*`),
+com seis GSIs, TTL `expires_at`, versionamento, criptografia e IAM por ambiente. Esse caminho
+é legado. `central_api.raw_aws_runtime` só é importado por teste. Só a imagem antiga da VPS,
+aposentada, lia `RAW_BACKEND=aws`, `RAW_DYNAMODB_TABLE`, `RAW_S3_BUCKET`, `RAW_AWS_REGION`,
+`RAW_AWS_ACCESS_KEY_ID` e `RAW_AWS_SECRET_ACCESS_KEY`, e o boot dela verificava o acesso à
+tabela e ao bucket.
+
+O IaC segue no repositório, e não foi verificado se os recursos ainda existem na conta. Se for
+preciso aplicá-lo, use backend remoto de estado protegido (o estado contém chaves IAM). Antes
+do apply, confirme `aws sts get-caller-identity` = `836651842853` e `terraform plan` sem
+alterações em recursos fora de `cnesdata-raw-*`.
 
 ## VPS
 
 O stack dev da VPS foi aposentado em 2026-12-06 (`dev.*`, `api.dev.*` e
 `storage.dev.*` respondem 410). A API de prod é promovida pelo Jenkins
-([release.md](release.md)). Tabelas e objetos raw de `prod` ficam preservados para
-replay. Para o agente, rollback é restaurar o canal anterior no manifesto de release
+([release.md](release.md)). Tabelas e objetos raw de `prod` devem ser preservados
+para replay. Para o agente, rollback é restaurar o canal anterior no manifesto de release
 (`dumpagent-release.md`).
 
 ## Enqueue

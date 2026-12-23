@@ -20,6 +20,8 @@ importam classes concretas diretamente (exceto factories no bootstrap).
 - **Telemetry:** init OTel (opcional — pragmas no cover se SDK não instalado)
 - **Config:** `_exigir`, `_exigir_inteiro`, lazy lookups com `@lru_cache`
 
+Dependências entre os módulos: [coupling.md](../../docs/architecture/coupling.md).
+
 ## Conventions
 
 - Cada adapter implementa um Port de `cnes_domain`; os adapters AWS passam pela

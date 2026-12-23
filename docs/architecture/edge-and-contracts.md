@@ -120,7 +120,8 @@ sobrescreve `X-SSL-Client-Cert`. O `central_api` só confia nesse header se ele 
 (`apps/central_api/src/central_api/agent_auth.py`). O Caddyfile não está neste repositório; a
 configuração esperada é `client_auth verify_if_given`. Tenant e agente vêm das extensões
 `1.3.6.1.4.1.67386.1.{1,2}` (PEN IANA 67386), em DER UTF8String; ver
-[agent-certificate-oids.md](../contracts/agent-certificate-oids.md).
+[agent-certificate-oids.md](../contracts/agent-certificate-oids.md). O isolamento por tenant está em
+[multi-tenancy](../architecture.md#multi-tenancy).
 
 ### Jobs raw
 

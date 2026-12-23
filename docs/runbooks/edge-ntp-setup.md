@@ -2,8 +2,9 @@
 
 ## Por quê
 
-Clock drift > 5min invalida presigned URLs (HTTP 403 `RequestTimeTooSkewed`).
-Skew > 60min trava o dumpagent (`CLOCK_FATAL.txt` escrito em boot).
+O agente mede o desvio do relógio (skew) ao iniciar e o registra no log `ntp_skew`: até 1 min é
+normal, de 1 a 5 min é aviso e de 5 a 60 min é erro, sem parar o agente.
+Skew de 60 min ou mais trava o dumpagent (`CLOCK_FATAL.txt` escrito em boot).
 
 ## Windows
 
@@ -28,10 +29,10 @@ w32tm /resync /force
 
 ### Configurar time server
 
-Para domínios internos:
+Use servidores públicos (NTP.br e pool.ntp.org):
 
 ```powershell
-w32tm /config /manualpeerlist:"ntp.cnesdata.gov.br,0x8 br.pool.ntp.org,0x8" `
+w32tm /config /manualpeerlist:"a.st1.ntp.br,0x8 br.pool.ntp.org,0x8" `
   /syncfromflags:manual /reliable:yes /update
 Restart-Service w32time
 ```
@@ -76,5 +77,5 @@ chronyc tracking
 | Sintoma | Causa | Ação |
 |---|---|---|
 | `CLOCK_FATAL.txt` presente | Skew > 60min | `w32tm /resync /force`, reiniciar dumpagent |
-| Upload falha 403 silencioso | Skew 5-60min | Resync NTP + retry automático |
+| `ntp_skew` com `level=error` no log | Skew 5-60min | `w32tm /resync /force` |
 | NTP resync falha | Firewall bloqueia UDP 123 | Liberar porta 123 para NTP server |

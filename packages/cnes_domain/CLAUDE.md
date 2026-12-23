@@ -4,9 +4,10 @@
 
 Biblioteca de tipos, protocolos e primitivas do domínio. **Zero dependências
 de infra** (nada de boto3, httpx, fdb). Define o contrato entre
-os 4 apps via PEP 544 Protocols e modelos Pydantic. É consumida por
-`cnes_infra` (implementações concretas) e direta ou indiretamente por todos
-os apps deployáveis.
+os 3 apps Python (`central_api`, `data_processor`, `billing_worker`) via PEP 544 Protocols e
+modelos Pydantic. É consumida por `cnes_infra` (implementações concretas) e direta ou
+indiretamente por esses apps. Quem depende do quê:
+[coupling.md](../../docs/architecture/coupling.md).
 
 ## Scope
 
@@ -73,6 +74,8 @@ os apps deployáveis.
 
 - **CircuitBreaker lock não cruza await:** usa `threading.Lock`. Seção
   crítica pequena e não contém `await` — seguro em async.
+- **`call()` é só para função síncrona e `call_async()` só para coroutine:** misturar levanta
+  `TypeError`.
 - **Backoff expoente capado em `_MAX_BACKOFF_EXPONENTE=30`:** evita
   `OverflowError` quando `_falhas_consecutivas > 1023` (Python `2**N` para
   float). Sem isso, o breaker quebra em cenários de contenção prolongada.

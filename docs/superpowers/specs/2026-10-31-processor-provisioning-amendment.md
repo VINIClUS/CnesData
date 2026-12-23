@@ -1,5 +1,11 @@
 # Amendment de escopo #384 — provisionamento offline
 
+> **Histórico (documento de 2026-10-31).** Recorte de entrega da #384, depois emendado pelo
+> [fechamento de 2026-11-05](2026-11-05-prod-infra-closure-amendment.md).
+> Ainda vale: o processor roda em famílias de task ECS declaradas em
+> `infra/opentofu/modules/processing`.
+> Documento atual: [arquitetura](../../architecture.md#deploy-target).
+
 Autoridade: issue #384, Task 7/8 do plano de infraestrutura e plano aprovado nesta
 conversa. Base revalidada após a #436: `e9d012b635b741d03649a28c3247eae5dff82d9e`.
 Este amendment organiza a integração; não dispensa critérios de aceite da issue.
