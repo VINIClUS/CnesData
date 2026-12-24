@@ -4,7 +4,7 @@ Arquivo gerado: não edite à mão. Ele lista quantos módulos dependem de cada 
 de quantos módulos próprios partem dependências. Leia junto com
 [a interpretação](coupling.md), que explica as colunas.
 
-- Commit de origem (o último que mudou o código medido): `13bb719bf415cfa77021cf65e0f6ec3f4b1f8189`
+- Commit de origem (o último que mudou o código medido): `0482d40010b4e063b56ab3d2e99ffa3ce638523d`
 - Data do commit: 2026-12-24
 - Para regenerar, com o código já commitado:
 
@@ -18,13 +18,12 @@ uv run python -m scripts.quality.fitness.coupling_table > docs/architecture/coup
 | `central_api` | 0 | 8 | 1.00 | 0.00 | 0.00 |
 | `central_api.auth` | 4 | 1 | 0.20 | 0.50 | 0.30 |
 | `central_api.http` | 13 | 2 | 0.13 | 0.00 | 0.87 |
-| `central_api.repositories` | 0 | 0 | - | - | - |
 | `central_api.routes` | 3 | 20 | 0.87 | 0.07 | 0.06 |
 | `central_api.schemas` | 3 | 1 | 0.25 | 0.00 | 0.75 |
 | `central_api.services` | 9 | 12 | 0.57 | 0.12 | 0.30 |
 | `central_api.serving` | 2 | 0 | 0.00 | 0.00 | 1.00 |
 | `cnes_contracts` | 5 | 1 | 0.17 | 0.00 | 0.83 |
-| `cnes_contracts.manifests` | 22 | 0 | 0.00 | 0.00 | 1.00 |
+| `cnes_contracts.manifests` | 23 | 0 | 0.00 | 0.00 | 1.00 |
 | `cnes_domain` | 0 | 0 | - | - | - |
 | `cnes_domain.auth` | 5 | 1 | 0.17 | 0.29 | 0.55 |
 | `cnes_domain.billing` | 0 | 0 | - | - | - |
@@ -66,10 +65,10 @@ uv run python -m scripts.quality.fitness.coupling_table > docs/architecture/coup
 | `cnes_infra.observability` | 3 | 0 | 0.00 | 0.00 | 1.00 |
 | `cnes_infra.public_leads` | 1 | 1 | 0.50 | 0.00 | 0.50 |
 | `data_processor` | 0 | 7 | 1.00 | 0.00 | 0.00 |
-| `data_processor.adapters` | 5 | 3 | 0.38 | 0.00 | 0.62 |
 | `data_processor.orchestration` | 4 | 5 | 0.56 | 0.00 | 0.44 |
-| `data_processor.pipeline` | 6 | 7 | 0.54 | 0.00 | 0.46 |
+| `data_processor.pipeline` | 8 | 4 | 0.33 | 0.00 | 0.67 |
 | `data_processor.sources` | 0 | 0 | - | - | - |
 | `data_processor.sources.bpa` | 1 | 4 | 0.80 | 0.00 | 0.20 |
+| `data_processor.sources.cnes` | 1 | 5 | 0.83 | 0.00 | 0.17 |
 | `data_processor.sources.sia` | 1 | 5 | 0.83 | 0.00 | 0.17 |
-| `data_processor.sources.sihd` | 1 | 4 | 0.80 | 0.00 | 0.20 |
+| `data_processor.sources.sihd` | 1 | 5 | 0.83 | 0.00 | 0.17 |
