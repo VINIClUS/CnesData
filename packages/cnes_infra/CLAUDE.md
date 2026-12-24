@@ -10,8 +10,8 @@ importam classes concretas diretamente (exceto factories no bootstrap).
 
 ## Scope
 
-- **Control plane:** `control_plane/dynamodb_*` —
-  tenants, memberships, jobs raw, runs, publicação/pointer, outbox, billing
+- **Control plane:** `control_plane/` (kit neutro: chaves, codec, transação) e
+  `control_plane_store/` (adapter: tenants, memberships, jobs raw, runs, publicação, outbox, gate)
 - **Object store:** `object_store/s3.py`
 - **Auth:** certificados e refresh tokens em DynamoDB,
   OIDC (Cognito), device codes/access tokens em memória
@@ -24,6 +24,8 @@ Dependências entre os módulos: [coupling.md](../../docs/architecture/coupling.
 
 ## Conventions
 
+- De fora, importe só a fachada do componente (`from cnes_infra.auth import ...`); o
+  import-linter barra o módulo interno. Exceção: os frames isolados, que importam direto
 - Cada adapter implementa um Port de `cnes_domain`; os adapters AWS passam pela
   suíte de conformidade (`scripts/ci_phase2_adapters.sh`)
 - Toda chave de control plane/object store é escopada pelo tenant
@@ -39,7 +41,7 @@ Dependências entre os módulos: [coupling.md](../../docs/architecture/coupling.
 | `aws/mode_canary.py` | `ModeCanaryContext`: provider de admissão sintética (record+control fortes, #499) |
 | `ingestion/cnes_oficial_web_adapter.py` | API de Dados Abertos do Ministério da Saúde (CNES oficial) |
 | `ingestion/datasus_cnes_raw.py`, `datasus_cnes_transport.py` | CNES nacional raw DATASUS (DBC) |
-| `control_plane/dynamodb_adapter.py` | `ControlPlanePort` (memberships, jobs, runs, outbox) |
+| `control_plane_store/dynamodb_adapter.py` | `ControlPlanePort` (memberships, jobs, runs, outbox) |
 | `object_store/s3.py` | `ObjectStorePort` |
 | `auth/dynamodb_*` | Certificados, refresh tokens e memberships |
 | `public_leads/dynamodb.py` | Leads do formulário público |
@@ -58,7 +60,7 @@ Dependências entre os módulos: [coupling.md](../../docs/architecture/coupling.
 | `billing/audit_outbox.py` | `DynamoBillingAudit`: `BillingAuditPort` no outbox canônico (tenant `_billing`) |
 | `billing/stripe_gateway.py`, `secrets_manager.py`, `webhook_*.py`, `projector.py`, `recovery*.py` | Stripe (BIL-020/021); `stripe`/`botocore` só importados no ramo `stripe` |
 | `billing/reconciliation*.py`, `snapshot_mapping.py`, `metrics.py` | Reconciliação Stripe (drift por CAS, cursor retomável), mapeamento compartilhado com o projector, métricas EMF (BIL-023) |
-| `control_plane/dynamodb_billing.py` | Extensões billing do `ControlPlanePort` (companion, run sem medição, claim) |
+| `control_plane_store/dynamodb_billing.py` | Extensões billing do `ControlPlanePort` (companion, run sem medição, claim) |
 | `control_plane/dynamodb_transaction.py` | `execute_transaction` de chaves únicas, sem pydantic (child `-I` do application gate, #473) |
 | `executor/step_functions_probe.py` | `StepFunctionsExecutionProbe` e `ProcessorExecutionUnavailable`, sem pydantic (#473) |
 

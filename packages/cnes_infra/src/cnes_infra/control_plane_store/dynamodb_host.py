@@ -24,8 +24,8 @@ if TYPE_CHECKING:
     from cnes_domain.kernel import TenantId
     from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
     from cnes_infra.billing.settings import BillingSettings
-    from cnes_infra.control_plane.dynamodb_billing import ClaimDeferred
-    from cnes_infra.control_plane.dynamodb_codec import Action, Item
+    from cnes_infra.control_plane import Action, Item
+    from cnes_infra.control_plane_store.dynamodb_billing import ClaimDeferred
 
     class DynamoDBHost:
         _client: Any

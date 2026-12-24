@@ -26,9 +26,9 @@ from cnes_infra.billing.keys import (
     run_billing_key,
     run_lookup_key,
 )
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import item_key, run_entity_key
 from cnes_infra.control_plane.dynamodb_run_codec import run_item
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, NOW, TENANT
 from packages.cnes_infra.tests.billing.revocation_support import (

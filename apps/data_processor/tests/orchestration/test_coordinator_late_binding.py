@@ -64,7 +64,7 @@ if TYPE_CHECKING:
     )
     from cnes_domain.control_plane.entities import Run
     from cnes_domain.execution.ports import StartRunExecution
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 __all__ = ["adapter", "clock", "executor", "gate", "store"]
 _OPTIONAL = "CNES_NACIONAL/CNES_VINCULO"

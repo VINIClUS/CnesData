@@ -4,7 +4,7 @@ Arquivo gerado: não edite à mão. Ele lista quantos módulos dependem de cada 
 de quantos módulos próprios partem dependências. Leia junto com
 [a interpretação](coupling.md), que explica as colunas.
 
-- Commit de origem (o último que mudou o código medido): `17a343a9233e328e02b35c0328b595e5259608ea`
+- Commit de origem (o último que mudou o código medido): `5bf2a3fb71a6ca48df97100d3b105735bad3a09b`
 - Data do commit: 2026-12-24
 - Para regenerar, com o código já commitado:
 
@@ -47,7 +47,8 @@ uv run python -m scripts.quality.fitness.coupling_table > docs/architecture/coup
 | `cnes_infra.auth` | 11 | 5 | 0.31 | 0.00 | 0.69 |
 | `cnes_infra.aws` | 6 | 7 | 0.54 | 0.02 | 0.44 |
 | `cnes_infra.billing` | 19 | 39 | 0.67 | 0.05 | 0.28 |
-| `cnes_infra.control_plane` | 35 | 19 | 0.35 | 0.00 | 0.65 |
+| `cnes_infra.control_plane` | 43 | 3 | 0.07 | 0.00 | 0.93 |
+| `cnes_infra.control_plane_store` | 6 | 16 | 0.73 | 0.00 | 0.27 |
 | `cnes_infra.executor` | 6 | 2 | 0.25 | 0.00 | 0.75 |
 | `cnes_infra.ingestion` | 1 | 3 | 0.75 | 0.25 | 0.00 |
 | `cnes_infra.object_store` | 3 | 1 | 0.25 | 0.00 | 0.75 |

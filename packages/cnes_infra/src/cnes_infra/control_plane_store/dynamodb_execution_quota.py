@@ -10,15 +10,15 @@ from botocore.exceptions import ClientError
 from cnes_domain.control_plane import Conflict
 from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.environment_gate import AttemptOutcome, AttemptStatus, decide_attempt
-from cnes_infra.control_plane.dynamodb_environment_gate import attempts_key
-from cnes_infra.control_plane.dynamodb_host import DynamoDBHost
-from cnes_infra.control_plane.dynamodb_keys import item_key
+from cnes_infra.control_plane import item_key
+from cnes_infra.control_plane_store.dynamodb_environment_gate import attempts_key
+from cnes_infra.control_plane_store.dynamodb_host import DynamoDBHost
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from cnes_domain.environment_gate import ConsumeExecutionAttempt
-    from cnes_infra.control_plane.dynamodb_codec import Item
+    from cnes_infra.control_plane import Item
 
 _ENTITY: Final = "EXECUTIONATTEMPTS"
 _ATTEMPTS: Final = "attempts"

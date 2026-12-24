@@ -13,8 +13,8 @@ from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.control_plane.queries import RawIdentity, WaitingRunsForDependencyQuery
 from cnes_infra.billing.dynamodb_quota import RUN_FIXED_ACTIONS
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_run_codec import run_dependency_actions
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME, create_table
 from packages.cnes_infra.tests.billing.quota_support import (
     TENANT,

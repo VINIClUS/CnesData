@@ -36,7 +36,7 @@ from cnes_infra.billing.stripe_gateway import StripeGateway, StripeGatewayConfig
 from cnes_infra.billing.webhook_inbox import WebhookInbox
 from cnes_infra.billing.webhook_inbox_items import INBOX_ENTITY, STRIPE_WEBHOOK_EVENT_TYPES
 from cnes_infra.billing.wiring import BillingGateResources, build_entitlement_gate
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import make_account, make_plan
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, make_limits, make_run_request
 from packages.cnes_infra.tests.billing.revocation_support import (

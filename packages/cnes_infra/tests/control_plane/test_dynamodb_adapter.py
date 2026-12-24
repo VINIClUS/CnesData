@@ -28,10 +28,10 @@ from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost,
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
-from cnes_infra.control_plane._claim_actions import unit_item
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import put_action
 from cnes_infra.control_plane.dynamodb_keys import entity_key, item_key, key_component, unit_key
+from cnes_infra.control_plane_store._claim_actions import unit_item
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.contracts.clock import (
     _NOW,
     _TENANT,
@@ -423,7 +423,7 @@ def test_commit_repete_transacao_com_token_estavel_apos_timeout_antes_da_respost
 
 
 def test_commit_repete_apos_transacao_em_progresso(ctx: _DynamoContext, monkeypatch: Any) -> None:
-    monkeypatch.setattr("cnes_infra.control_plane.dynamodb_claims.sleep", lambda _: None)
+    monkeypatch.setattr("cnes_infra.control_plane_store.dynamodb_claims.sleep", lambda _: None)
     adapter, clock = ctx
     dispatch = _prepare_unit(adapter, clock)
     claimed = _claim_unit(adapter, clock, dispatch.dispatch_id, "worker-a")
@@ -482,7 +482,7 @@ def test_commit_aguarda_transacao_em_progresso_inicial(
         raise ReadTimeoutError(endpoint_url="https://dynamodb.us-east-1.amazonaws.com")
 
     monkeypatch.setattr(
-        "cnes_infra.control_plane.dynamodb_claims.sleep", finish_original_transaction
+        "cnes_infra.control_plane_store.dynamodb_claims.sleep", finish_original_transaction
     )
     adapter._client = ClientSpy(adapter._client, before_transaction=in_progress_then_timeout)
 

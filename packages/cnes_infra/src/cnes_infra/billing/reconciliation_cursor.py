@@ -16,7 +16,7 @@ from cnes_infra.billing.dynamodb_items import (
     utc_attribute,
 )
 from cnes_infra.billing.keys import Key, stripe_reconciliation_cursor_key
-from cnes_infra.control_plane.dynamodb_keys import item_key
+from cnes_infra.control_plane import item_key
 
 RECONCILIATION_CURSOR_ENTITY = "STRIPERECONCILIATIONCURSOR"
 _CONDITION_LOST = "ConditionalCheckFailedException"

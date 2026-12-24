@@ -21,8 +21,8 @@ from cnes_infra.billing.dynamodb_quota_counters import DynamoCapacityCounters
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.settings import BillingSettings
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import item_key
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
     TABLE_NAME,

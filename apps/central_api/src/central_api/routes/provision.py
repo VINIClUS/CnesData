@@ -25,8 +25,7 @@ from cnes_domain.auth import (
     RefreshTokenUnavailable,
 )
 from cnes_domain.kernel import set_tenant_id
-from cnes_infra.auth import CertProvisionResponse
-from cnes_infra.auth.errors import OAuthError
+from cnes_infra.auth import CertProvisionResponse, OAuthError
 
 if TYPE_CHECKING:
     from cnes_domain.kernel import TenantId

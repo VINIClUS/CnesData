@@ -21,7 +21,21 @@ from cnes_domain.billing.policy import EntitlementPolicy, require_allowed
 from cnes_domain.control_plane import Membership, Tenant
 from cnes_domain.kernel import TenantId, parse_tenant_id
 from cnes_domain.runtime import BillingMode
-from cnes_infra.control_plane.billed_tenant import (
+from cnes_infra.control_plane import (
+    MEMBERSHIP,
+    Action,
+    Item,
+    decode_model,
+    encode_model,
+    idempotency_key,
+    item_key,
+    key_component,
+    membership_key,
+    payload,
+    put_action,
+    tenant_partition,
+)
+from cnes_infra.control_plane_store.billed_tenant import (
     TENANT_SCOPE,
     billed_tenant_digest,
     capacity_marker,
@@ -29,22 +43,6 @@ from cnes_infra.control_plane.billed_tenant import (
     creator_membership,
     require_creatable_tenant_id,
     tenant_created_event,
-)
-from cnes_infra.control_plane.dynamodb_codec import (
-    Action,
-    Item,
-    decode_model,
-    encode_model,
-    payload,
-    put_action,
-)
-from cnes_infra.control_plane.dynamodb_keys import (
-    MEMBERSHIP,
-    idempotency_key,
-    item_key,
-    key_component,
-    membership_key,
-    tenant_partition,
 )
 
 if TYPE_CHECKING:

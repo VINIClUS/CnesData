@@ -11,9 +11,13 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from cnes_infra import config
-from cnes_infra.auth import AccessTokenStore, CertAuthority, DeviceCodeStore
-from cnes_infra.auth.dynamodb_certificates import DynamoDBCertificateRegister
-from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
+from cnes_infra.auth import (
+    AccessTokenStore,
+    CertAuthority,
+    DeviceCodeStore,
+    DynamoDBCertificateRegister,
+    DynamoDBRefreshTokenStore,
+)
 from cnes_infra.public_leads import DynamoDBPublicLeadStore
 
 if TYPE_CHECKING:

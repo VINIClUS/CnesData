@@ -23,9 +23,9 @@ from cnes_domain.control_plane.entities import Membership, Tenant
 from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.auth.oidc import OidcPrincipal, OidcVerifier
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import encode_model
 from cnes_infra.control_plane.dynamodb_keys import entity_key, key_component, membership_key
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient

@@ -18,7 +18,7 @@ from cnes_domain.environment_gate.gate import (
 )
 from cnes_domain.kernel.types import TenantId
 from cnes_infra.aws.mode_canary_dispatch import start_request_sha256
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.contracts.environment_gate_contract import (
     CANARY,
     ENV,

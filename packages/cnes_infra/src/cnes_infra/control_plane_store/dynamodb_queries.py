@@ -14,20 +14,18 @@ from cnes_domain.control_plane import (
     Run,
     RunState,
 )
-from cnes_infra.control_plane.dynamodb_codec import (
+from cnes_infra.control_plane import (
     CandidateQuery,
     ancestry_prefix,
     bounded_candidates,
-    raw_head_chain,
-    unique_partition_item,
-)
-from cnes_infra.control_plane.dynamodb_host import DynamoDBHost
-from cnes_infra.control_plane.dynamodb_keys import (
     key_component,
+    raw_head_chain,
     raw_manifest_lookup_key,
     raw_partition,
     raw_resync_key,
+    unique_partition_item,
 )
+from cnes_infra.control_plane_store.dynamodb_host import DynamoDBHost
 
 if TYPE_CHECKING:
     from pydantic import BaseModel

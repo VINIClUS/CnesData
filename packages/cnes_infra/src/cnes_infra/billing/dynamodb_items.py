@@ -41,18 +41,16 @@ from cnes_infra.billing.keys import (
     stripe_price_key,
     tenant_account_key,
 )
-from cnes_infra.control_plane.dynamodb_codec import (
+from cnes_infra.control_plane import (
     Action,
     Item,
     encode_model,
     execute_transaction,
-    put_action,
-)
-from cnes_infra.control_plane.dynamodb_keys import (
     idempotency_key,
     item_key,
     key_component,
     outbox_key,
+    put_action,
     timestamp,
 )
 

@@ -31,7 +31,7 @@ from cnes_infra.billing.dynamodb_items import (
 )
 from cnes_infra.billing.keys import QUOTA_RESERVATION_LOCATOR_INDEX as LOCATOR_INDEX
 from cnes_infra.billing.keys import quota_reservation_locator, usage_key
-from cnes_infra.control_plane.dynamodb_codec import Action, Item, payload, put_action
+from cnes_infra.control_plane import Action, Item, payload, put_action
 
 _MAX_ATTEMPTS = 3
 _NOT_FOUND = "quota_reservation_not_found"

@@ -59,7 +59,7 @@ from cnes_domain.billing.ports import (
 from cnes_domain.kernel import TenantId
 from cnes_domain.ports import ControlPlanePort
 from cnes_domain.runtime import BillingMode
-from cnes_infra.auth.oidc import OidcPrincipal
+from cnes_infra.auth import OidcPrincipal
 from cnes_infra.billing.disabled import LOCAL_UNMETERED_PLAN_VERSION_ID
 
 logger = logging.getLogger(__name__)

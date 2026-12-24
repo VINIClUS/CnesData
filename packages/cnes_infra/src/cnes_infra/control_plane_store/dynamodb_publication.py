@@ -25,26 +25,24 @@ from cnes_domain.control_plane import (
     transition_run,
 )
 from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
-from cnes_infra.control_plane.dynamodb_codec import (
+from cnes_infra.control_plane import (
     Action,
     Item,
     decode_model,
     encode_model,
-    payload,
-    put_action,
-)
-from cnes_infra.control_plane.dynamodb_host import DynamoDBHost
-from cnes_infra.control_plane.dynamodb_keys import (
     idempotency_key,
     item_key,
     key_component,
     outbox_key,
+    payload,
     pointer_key,
+    put_action,
     run_entity_key,
     timestamp,
     version_key,
 )
-from cnes_infra.control_plane.dynamodb_outbox_cursor import DynamoOutboxCursor
+from cnes_infra.control_plane_store.dynamodb_host import DynamoDBHost
+from cnes_infra.control_plane_store.dynamodb_outbox_cursor import DynamoOutboxCursor
 
 if TYPE_CHECKING:
     from datetime import datetime

@@ -8,18 +8,18 @@ from typing import TYPE_CHECKING, cast
 from botocore.config import Config
 
 from cnes_domain.execution import ExecutionPolicyConfig
-from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
-from cnes_infra.aws.mode_canary import ModeCanaryContext
-from cnes_infra.aws.runtime import (
+from cnes_infra.audit import S3ObjectLockAuditSink
+from cnes_infra.aws import (
+    AwsRuntimeConfigurationError,
+    ModeCanaryContext,
     build_aws_processor_core,
     build_dispatch_admission,
     create_aws_clients,
 )
-from cnes_infra.aws.settings import AwsRuntimeConfigurationError
 from cnes_infra.billing import build_execution_callbacks
 from cnes_infra.billing.wiring import BillingGateResources
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.executor.step_functions import (
+from cnes_infra.control_plane_store import DynamoDBControlPlane
+from cnes_infra.executor import (
     ProductionNetworkPolicy,
     StepFunctionsExecutor,
     validate_production_state_machine,
@@ -53,12 +53,12 @@ if TYPE_CHECKING:
     from cnes_domain.orchestration import ModeCanaryBinding
     from cnes_domain.outbox import AuditSinkPort
     from cnes_domain.ports import ControlPlanePort, ObjectStorePort
-    from cnes_infra.aws.processor_settings import (
+    from cnes_infra.aws import (
         AwsAuditDispatchSettings,
+        AwsClients,
         AwsRecoverySettings,
         AwsUnitSettings,
     )
-    from cnes_infra.aws.runtime import AwsClients
     from cnes_infra.billing.settings import BillingSettings
 
 

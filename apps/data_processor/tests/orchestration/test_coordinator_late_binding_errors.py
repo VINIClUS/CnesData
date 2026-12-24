@@ -42,7 +42,7 @@ from data_processor.orchestration.coordinator import PipelineCoordinator
 if TYPE_CHECKING:
     from cnes_domain.environment_gate.ports import ExecutionObservation
     from cnes_domain.execution.ports import StartRunExecution
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 __all__ = ["adapter", "clock", "executor", "gate", "race", "store"]
 

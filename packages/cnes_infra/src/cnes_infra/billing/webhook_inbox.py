@@ -52,8 +52,7 @@ from cnes_infra.billing.webhook_inbox_items import (
     require_error_code,
     retry_delay_seconds,
 )
-from cnes_infra.control_plane.dynamodb_codec import Action, Item
-from cnes_infra.control_plane.dynamodb_keys import item_key
+from cnes_infra.control_plane import Action, Item, item_key
 
 _CONDITIONAL_FAILED = "ConditionalCheckFailedException"
 _CLAIMABLE = (

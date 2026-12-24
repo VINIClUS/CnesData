@@ -32,7 +32,7 @@ from cnes_domain.control_plane.entities import Membership, Tenant
 from cnes_domain.kernel.types import TenantId
 from cnes_infra import config
 from cnes_infra.auth import OidcPrincipal
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.object_store import S3ObjectStore
 from packages.cnes_infra.tests.aws.production_values import PRODUCTION_VALUES
 from packages.cnes_infra.tests.billing.revocation_support import create_named_table

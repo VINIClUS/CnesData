@@ -104,32 +104,20 @@ Há no repo um modelo mais tolerante. O gate de ambiente e o fence de promoção
 num atributo próprio e tratam a falta dos opcionais (`decode_fence` em
 `dynamodb_promotion_snapshot.py`). Eles aceitam item antigo e ignoram atributo desconhecido.
 
-## `cnes_infra.control_plane`: dependentes demais para um adapter
+## `cnes_infra.control_plane` e `cnes_infra.control_plane_store`
 
-Um adapter traduz uma interface do domínio para uma tecnologia, aqui o DynamoDB. O esperado
-seria só a montagem dos apps importar esse pacote. Rotas e serviços, em geral, usam o port. Mas
-outros pacotes de infra importam as peças internas: chaves, codec e transação. O maior
-consumidor é `cnes_infra.billing`; `cnes_infra.auth` e `cnes_infra.aws` vêm depois.
+Até 2026-12-24 era um pacote só, e ele e `cnes_infra.billing` se importavam. Agora são dois:
 
-O motivo provável (inferido do código): as peças são um kit genérico de DynamoDB que mora dentro
-do adapter. Mudar `dynamodb_codec.py` ou `dynamodb_keys.py` é, portanto, mudar cobrança e
-autenticação.
+- **`control_plane`** é o kit neutro do DynamoDB: chaves, codec, transação e o codec do run. Não
+  importa outro componente da infra. Mudar `dynamodb_codec.py` ou `dynamodb_keys.py` é mudar
+  também cobrança e autenticação.
+- **`control_plane_store`** é o adapter do `ControlPlanePort`, com dispatch, claims, publicação,
+  gate de ambiente e cota de execução. Só a montagem dos apps e a admissão de agente o importam.
 
-### O ciclo com `cnes_infra.billing`
+O sentido permitido é um só: `control_plane_store` -> `billing` -> `control_plane`.
 
-Os dois pacotes se importam. Parte do ciclo é endereço errado de código comum; parte é regra de
-negócio.
-
-| Sentido | O que é importado | Cortar é |
-|---|---|---|
-| billing para control_plane | `dynamodb_codec`, `dynamodb_keys` (a maior parte) | fácil: funções sem regra de cobrança, cabem num pacote neutro |
-| billing para control_plane | `dynamodb_run_codec` (cota e revogação) | difícil: o item do run entra na transação da cobrança |
-| control_plane para billing | `DynamoRevocationStore` em `dynamodb_billing.py` | médio: o store já recebe o control plane pronto; poderia vir da montagem |
-| control_plane para billing | `settings` em `dynamodb_adapter.py` | fácil: só configuração |
-| control_plane para billing | `billing.keys` e as funções de `dynamodb_items` | médio: movíveis, mas usadas nas transações abaixo |
-| control_plane para billing | `dynamodb_quota_actions`, `dynamodb_quota_counters`, `QuotaLedger` | difícil: regra de cota dentro da transação |
-
-O difícil é o que precisa ser gravado junto, numa só transação do DynamoDB:
+`control_plane_store` depende de `billing` porque alguns dados são gravados juntos, numa só
+transação do DynamoDB:
 
 - criar o run e reservar a cota (`dynamodb_quota.py`);
 - criar tenant ou agente e ocupar a capacidade do plano (`dynamodb_tenants.py`,
@@ -138,10 +126,9 @@ O difícil é o que precisa ser gravado junto, numa só transação do DynamoDB:
   `dynamodb_billing_fences.py` só monta as ações).
 
 Separar esses casos em duas gravações abriria uma janela com run sem cota, ou cota sem run.
-Mover só as peças fáceis reduz o ciclo, mas não o elimina.
 
-O sentido control_plane para billing usa quase sempre import dentro de função. Isso evita erro
-na carga do módulo, não o acoplamento: o ciclo existe e a tabela o conta.
+A revogação de billing cancela runs e precisa do adapter, no sentido contrário. Por isso
+`DynamoRevocationStore` recebe o control plane pronto, em vez de importá-lo.
 
 ## `cnes_infra.billing`: por que depende de tanto
 
@@ -153,12 +140,12 @@ O pacote junta trabalhos diferentes, e cada um puxa uma dependência:
   outbox e a mesma idempotência. Puxam chaves e codec.
 - **Webhook, recuperação e reconciliação** traduzem a Stripe para o domínio. Puxam
   `cnes_domain.billing`.
-- **Revogação** cancela runs em andamento. Puxa comandos, estados e o adapter.
+- **Revogação** cancela runs em andamento. Puxa comandos e estados; o adapter chega pronto.
 
 A dependência de `cnes_domain.billing` é a saudável: adapter olhando para o domínio. Um I alto
 aqui é esperado. O que pesa é a dependência lateral, de um adapter para outro, porque nenhuma
-interface a protege. O `.importlinter` ordena as camadas, mas não proíbe
-imports entre pacotes de `cnes_infra`.
+interface a protege. O `.importlinter` proíbe ciclo entre os pacotes de `cnes_infra`, inclusive por
+import só de tipo, e exige que um use o outro pela fachada.
 
 ## `cnes_domain.ports`: a fronteira saudável
 

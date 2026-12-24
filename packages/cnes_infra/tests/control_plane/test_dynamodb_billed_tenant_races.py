@@ -14,9 +14,9 @@ from cnes_domain.billing.errors import (
 )
 from cnes_domain.billing.models import ReservationStatus
 from cnes_infra.billing.settings import BillingSettings
-from cnes_infra.control_plane.billed_tenant import TENANT_SCOPE
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key
+from cnes_infra.control_plane_store.billed_tenant import TENANT_SCOPE
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME, make_snapshot
 from packages.cnes_infra.tests.billing.dynamodb_catalog_support import raise_conflict
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, seed_snapshot

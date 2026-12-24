@@ -70,8 +70,7 @@ from cnes_infra.billing.keys import (
     tenant_account_key,
     tenant_entity_key,
 )
-from cnes_infra.control_plane.dynamodb_codec import Action, Item, payload, put_action
-from cnes_infra.control_plane.dynamodb_keys import idempotency_key, item_key
+from cnes_infra.control_plane import Action, Item, idempotency_key, item_key, payload, put_action
 
 CREATE_SCOPE = "billing_account.create"
 IDEMPOTENCY_TTL = timedelta(days=1)

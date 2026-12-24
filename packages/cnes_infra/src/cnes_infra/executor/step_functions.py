@@ -13,7 +13,6 @@ from cnes_domain.execution import ExecutionStatus, StartRunExecution
 from cnes_infra.executor.step_functions_probe import (
     ProcessorExecutionUnavailable,
     StepFunctionsExecutionProbe,
-    require_unqualified_state_machine_arn,
 )
 from cnes_infra.executor.step_functions_probe import error_code as _error_code
 from cnes_infra.executor.step_functions_probe import execution_arn as _execution_arn
@@ -341,9 +340,6 @@ class StepFunctionsExecutor:
             raise ProcessorExecutionUnavailable("execution_name_conflict")
         return execution_ref
 
-
-# processor_settings importa o nome privado original.
-_require_unqualified_state_machine_arn = require_unqualified_state_machine_arn
 
 __all__ = [
     "IncompatibleStateMachine",

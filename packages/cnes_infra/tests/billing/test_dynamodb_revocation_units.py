@@ -20,9 +20,9 @@ from cnes_infra.billing import dynamodb_revocation_units as revocation_units
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings
-from cnes_infra.control_plane import dynamodb_adapter
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import dispatch_key, item_key, run_entity_key
+from cnes_infra.control_plane_store import dynamodb_adapter
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import TENANT
 from packages.cnes_infra.tests.billing.revocation_support import (
@@ -114,7 +114,7 @@ def test_revogacao_nao_depende_do_modo_de_billing_do_plano_injetado(env: RevEnv)
 def test_fence_invalida_claims_do_dispatch_antigo(
     env: RevEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("cnes_infra.control_plane.dynamodb_billing.sleep", lambda _: None)
+    monkeypatch.setattr("cnes_infra.control_plane_store.dynamodb_billing.sleep", lambda _: None)
     create_run(env)
     put_units(env, (make_unit("unit-a"), make_unit("unit-b")))
     dispatch = start_wave(env, ("unit-a", "unit-b"), None)

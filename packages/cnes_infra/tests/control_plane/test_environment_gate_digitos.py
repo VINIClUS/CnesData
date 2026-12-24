@@ -2,7 +2,7 @@
 
 import pytest
 
-from cnes_infra.control_plane.dynamodb_environment_gate import attempts_key
+from cnes_infra.control_plane_store.dynamodb_environment_gate import attempts_key
 
 
 def test_rejeita_periodo_com_digito_nao_ascii() -> None:

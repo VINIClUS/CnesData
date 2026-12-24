@@ -25,8 +25,8 @@ from cnes_domain.orchestration.mode_canary import (
 from cnes_infra.aws.mode_canary import ModeCanaryContext, canonical_text
 from cnes_infra.aws.runtime import build_dispatch_admission
 from cnes_infra.aws.settings import AwsRuntimeConfigurationError, AwsRuntimeSettings
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import tenant_partition
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.executor.step_functions import (
     ProcessorExecutionUnavailable,
     StepFunctionsExecutor,

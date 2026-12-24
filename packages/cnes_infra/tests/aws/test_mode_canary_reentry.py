@@ -44,8 +44,8 @@ from cnes_infra.aws.mode_canary_frames import (
     ledger_effect,
     transition,
 )
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import run_partition, tenant_partition
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_domain.tests.orchestration.test_mode_canary_records import (
     CANARY_ID,
     _control,

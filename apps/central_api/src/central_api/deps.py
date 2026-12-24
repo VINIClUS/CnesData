@@ -18,17 +18,17 @@ from central_api.activation import aws_activation_gate
 from central_api.agent_runtime import aws_agent_stores, install_agent_auth
 from central_api.billing_deps import install_billing
 from central_api.composition import build_runtime
-from cnes_infra.auth.oidc import OidcVerifier
+from cnes_infra.auth import OidcVerifier
 from cnes_infra.aws import (
     AwsRuntimeConfigurationError,
     AwsRuntimeSettings,
     CredentialAdoption,
+    production_policy_enabled,
     register_signing_observer,
     require_process_credentials,
     watch_credentials,
 )
-from cnes_infra.aws.settings import production_policy_enabled
-from cnes_infra.observability.json_logging import configure_json_stdout
+from cnes_infra.observability import configure_json_stdout
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Mapping

@@ -41,13 +41,13 @@ from cnes_infra.billing.keys import (
     tenant_account_key,
 )
 from cnes_infra.billing.settings import BillingSettings
-from cnes_infra.control_plane.billed_tenant import (
+from cnes_infra.control_plane.dynamodb_keys import idempotency_key, item_key
+from cnes_infra.control_plane_store.billed_tenant import (
     TENANT_SCOPE,
     billed_tenant_digest,
     require_creatable_tenant_id,
     tenant_created_event,
 )
-from cnes_infra.control_plane.dynamodb_keys import idempotency_key, item_key
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
     TABLE_NAME,

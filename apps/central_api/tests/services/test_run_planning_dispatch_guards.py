@@ -53,8 +53,8 @@ from cnes_domain.environment_gate.ports import (
     UnitAdmission,
 )
 from cnes_domain.execution.ports import ExecutionCallbacks, ExecutionPermit, ExecutionStatus
-from cnes_infra.control_plane.dynamodb_environment_gate import attempts_key
 from cnes_infra.control_plane.dynamodb_keys import item_key
+from cnes_infra.control_plane_store.dynamodb_environment_gate import attempts_key
 from cnes_infra.executor.step_functions import ProcessorExecutionUnavailable
 from data_processor.orchestration.coordinator import (
     CoordinatorDependencies,
@@ -79,7 +79,7 @@ if TYPE_CHECKING:
     from cnes_domain.environment_gate.gate import PermitHolder
     from cnes_domain.environment_gate.ports import ExecutionObservation
     from cnes_domain.kernel.types import TenantId
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
     from data_processor.orchestration.coordinator import CoordinatorResult
 
 type _Pass = Callable[[], RunLaunchResult | CoordinatorResult]

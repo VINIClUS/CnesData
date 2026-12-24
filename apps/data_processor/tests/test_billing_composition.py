@@ -16,7 +16,7 @@ from cnes_domain.billing.publication import BillingPublicationPolicy
 from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.aws.processor_settings import AwsRecoverySettings
 from cnes_infra.billing import BillingConfigurationError, BillingSettings
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from data_processor.aws_composition import AwsExecutionPolicy, build_aws_recovery_runtime
 from data_processor.orchestration.coordinator import noop_execution_started
 

@@ -70,6 +70,13 @@ type = acyclic_siblings
 ancestors =
     cnes_domain
 
+[importlinter:contract:infra-sem-ciclo]
+name = Componentes de cnes_infra sem ciclo, contando import de tipo
+type = acyclic_siblings
+ancestors =
+    cnes_infra
+depth = 0
+
 [importlinter:contract:fachada-dominio-auth]
 name = cnes_domain.auth so pela fachada
 type = protected
@@ -194,6 +201,99 @@ protected_modules =
     cnes_domain.orchestration.mode_canary
 allowed_importers =
     cnes_domain.orchestration
+    cnes_infra.aws.mode_canary_dispatch
+    cnes_infra.aws.mode_canary_frames
+    cnes_infra.aws.mode_canary_unit_observe
+
+[importlinter:contract:fachada-infra-audit]
+name = cnes_infra.audit so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.audit.*
+allowed_importers =
+    cnes_infra.audit
+
+[importlinter:contract:fachada-infra-auth]
+name = cnes_infra.auth so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.auth.*
+allowed_importers =
+    cnes_infra.auth
+
+[importlinter:contract:fachada-infra-aws]
+name = cnes_infra.aws so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.aws.*
+allowed_importers =
+    cnes_infra.aws
+
+[importlinter:contract:fachada-infra-control-plane-store]
+name = cnes_infra.control_plane_store so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.control_plane_store.*
+allowed_importers =
+    cnes_infra.control_plane_store
+
+[importlinter:contract:fachada-infra-executor]
+name = cnes_infra.executor so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.executor.*
+allowed_importers =
+    cnes_infra.executor
+
+[importlinter:contract:fachada-infra-ingestion]
+name = cnes_infra.ingestion so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.ingestion.*
+allowed_importers =
+    cnes_infra.ingestion
+
+[importlinter:contract:fachada-infra-object-store]
+name = cnes_infra.object_store so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.object_store.*
+allowed_importers =
+    cnes_infra.object_store
+
+[importlinter:contract:fachada-infra-observability]
+name = cnes_infra.observability so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.observability.*
+allowed_importers =
+    cnes_infra.observability
+
+[importlinter:contract:fachada-infra-public-leads]
+name = cnes_infra.public_leads so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.public_leads.*
+allowed_importers =
+    cnes_infra.public_leads
+
+[importlinter:contract:fachada-infra-control-plane]
+name = cnes_infra.control_plane so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.control_plane.dynamodb_codec
+    cnes_infra.control_plane.dynamodb_run_codec
+    cnes_infra.control_plane.dynamodb_transaction
+allowed_importers =
+    cnes_infra.control_plane
+
+[importlinter:contract:frame-dynamodb-keys]
+name = cnes_infra.control_plane.dynamodb_keys so pela fachada e pelos frames isolados
+type = protected
+protected_modules =
+    cnes_infra.control_plane.dynamodb_keys
+allowed_importers =
+    cnes_infra.control_plane
     cnes_infra.aws.mode_canary_dispatch
     cnes_infra.aws.mode_canary_frames
     cnes_infra.aws.mode_canary_unit_observe

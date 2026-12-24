@@ -52,9 +52,31 @@ _FACHADAS = {
     "fachada-dominio-public-leads": "cnes_domain.public_leads",
     "fachada-dominio-runtime": "cnes_domain.runtime",
     "fachada-dominio-source-catalog": "cnes_domain.source_catalog",
+    "fachada-infra-audit": "cnes_infra.audit",
+    "fachada-infra-auth": "cnes_infra.auth",
+    "fachada-infra-aws": "cnes_infra.aws",
+    "fachada-infra-control-plane-store": "cnes_infra.control_plane_store",
+    "fachada-infra-executor": "cnes_infra.executor",
+    "fachada-infra-ingestion": "cnes_infra.ingestion",
+    "fachada-infra-object-store": "cnes_infra.object_store",
+    "fachada-infra-observability": "cnes_infra.observability",
+    "fachada-infra-public-leads": "cnes_infra.public_leads",
 }
 _ORQUESTRACAO = "cnes_domain.orchestration"
-_FRAMES_DE_ORQUESTRACAO = {f"{_ORQUESTRACAO}.mode_canary"}
+# Contrato -> pacote com um módulo que os frames isolados importam direto, fora da fachada.
+_FACHADAS_COM_FRAME = {
+    "fachada-dominio-orchestration": (_ORQUESTRACAO, "mode_canary"),
+    "fachada-infra-control-plane": ("cnes_infra.control_plane", "dynamodb_keys"),
+}
+_CONTRATOS_DE_FRAME = {
+    "frame-mode-canary": "fachada-dominio-orchestration",
+    "frame-dynamodb-keys": "fachada-infra-control-plane",
+}
+_FRAMES_IMPORTADORES = {
+    "cnes_infra.aws.mode_canary_dispatch",
+    "cnes_infra.aws.mode_canary_frames",
+    "cnes_infra.aws.mode_canary_unit_observe",
+}
 _CHAVES_POR_SECAO = {
     "importlinter": {"root_packages", "include_external_packages"},
     f"{_PREFIXO_CONTRATO}dominio-sem-infra": _CHAVES_DE_CONTRATO_PROIBIDO,
@@ -62,9 +84,11 @@ _CHAVES_POR_SECAO = {
     f"{_PREFIXO_CONTRATO}apps-independentes": {"name", "type", "modules"},
     f"{_PREFIXO_CONTRATO}contratos-sem-interno": _CHAVES_DE_CONTRATO_PROIBIDO,
     f"{_PREFIXO_CONTRATO}dominio-sem-ciclo": {"name", "type", "ancestors"},
-    f"{_PREFIXO_CONTRATO}fachada-dominio-orchestration": _CHAVES_DE_FACHADA,
-    f"{_PREFIXO_CONTRATO}frame-mode-canary": _CHAVES_DE_FACHADA,
-    **{f"{_PREFIXO_CONTRATO}{nome}": _CHAVES_DE_FACHADA for nome in _FACHADAS},
+    f"{_PREFIXO_CONTRATO}infra-sem-ciclo": {"name", "type", "ancestors", "depth"},
+    **{
+        f"{_PREFIXO_CONTRATO}{nome}": _CHAVES_DE_FACHADA
+        for nome in (*_FACHADAS, *_FACHADAS_COM_FRAME, *_CONTRATOS_DE_FRAME)
+    },
 }
 _LINT_IMPORTS = Path(sys.executable).parent / "lint-imports"
 _CONFIG = """
@@ -165,21 +189,44 @@ def test_componente_so_e_importado_pela_fachada(contrato_id: str, componente: st
     assert _lista(contrato["allowed_importers"]) == [componente]
 
 
-def test_orquestracao_protege_todo_modulo_menos_o_frame_isolado() -> None:
-    contrato = _contrato(_config_real(), "fachada-dominio-orchestration")
-    pasta = _ROOT / "packages/cnes_domain/src/cnes_domain/orchestration"
-    modulos = {f"{_ORQUESTRACAO}.{p.stem}" for p in pasta.glob("*.py") if p.stem != "__init__"}
-
-    assert set(_lista(contrato["protected_modules"])) == modulos - _FRAMES_DE_ORQUESTRACAO
-    assert _lista(contrato["allowed_importers"]) == [_ORQUESTRACAO]
+def _pasta(pacote: str) -> Path:
+    raiz = pacote.partition(".")[0]
+    return _ROOT / "packages" / raiz / "src" / pacote.replace(".", "/")
 
 
-def test_todo_componente_do_dominio_sem_subpacote_tem_fachada_travada() -> None:
-    raiz = _ROOT / "packages/cnes_domain/src/cnes_domain"
-    componentes = {f"cnes_domain.{p.parent.name}" for p in raiz.glob("*/__init__.py")}
+@pytest.mark.parametrize("contrato_id", _FACHADAS_COM_FRAME)
+def test_fachada_protege_todo_modulo_menos_o_frame_isolado(contrato_id: str) -> None:
+    pacote, frame = _FACHADAS_COM_FRAME[contrato_id]
+    contrato = _contrato(_config_real(), contrato_id)
+    modulos = {p.stem for p in _pasta(pacote).glob("*.py")} - {"__init__", frame}
 
-    travados = set(_FACHADAS.values()) | {_ORQUESTRACAO}
-    assert componentes - travados == {"cnes_domain.billing", "cnes_domain.processing"}
+    assert contrato["type"] == "protected"
+    assert set(_lista(contrato["protected_modules"])) == {f"{pacote}.{m}" for m in modulos}
+    assert _lista(contrato["allowed_importers"]) == [pacote]
+
+
+@pytest.mark.parametrize(("contrato_id", "fachada"), _CONTRATOS_DE_FRAME.items())
+def test_frame_so_abre_para_a_fachada_e_para_os_frames(contrato_id: str, fachada: str) -> None:
+    pacote, frame = _FACHADAS_COM_FRAME[fachada]
+    contrato = _contrato(_config_real(), contrato_id)
+
+    assert contrato["type"] == "protected"
+    assert _lista(contrato["protected_modules"]) == [f"{pacote}.{frame}"]
+    assert set(_lista(contrato["allowed_importers"])) == {pacote, *_FRAMES_IMPORTADORES}
+
+
+@pytest.mark.parametrize(
+    ("raiz", "sem_fachada"),
+    [
+        ("cnes_domain", {"cnes_domain.billing", "cnes_domain.processing"}),
+        ("cnes_infra", {"cnes_infra.billing"}),
+    ],
+)
+def test_todo_componente_tem_fachada_travada(raiz: str, sem_fachada: set[str]) -> None:
+    componentes = {f"{raiz}.{p.parent.name}" for p in _pasta(raiz).glob("*/__init__.py")}
+    travados = {*_FACHADAS.values(), *(pacote for pacote, _ in _FACHADAS_COM_FRAME.values())}
+
+    assert componentes - travados == sem_fachada
 
 
 _FACHADA_SEMEADA = """

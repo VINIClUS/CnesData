@@ -192,7 +192,7 @@ da AWS não foi verificado aqui. A operação está em
 | Início no worker | `apps/data_processor/src/data_processor/orchestration/coordinator_dispatch_start.py`, `_start_and_bind` |
 | Avanço da run | `apps/data_processor/src/data_processor/orchestration/coordinator.py`, `PipelineCoordinator` |
 | Semáforo e `reconcile` | `packages/cnes_domain/src/cnes_domain/orchestration/dispatch_admission.py`, `EnvironmentAdmission` |
-| Dispatch no DynamoDB | `packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_dispatch.py`, `DynamoDBDispatch` |
+| Dispatch no DynamoDB | `packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_dispatch.py`, `DynamoDBDispatch` |
 | Units | `apps/data_processor/src/data_processor/orchestration/unit_worker.py`, `UnitWorker` |
 | Publicação | `apps/data_processor/src/data_processor/orchestration/publisher.py`, `DatasetPublisher` |
 | Entrega da outbox | `packages/cnes_domain/src/cnes_domain/outbox/dispatcher.py`, `dispatch_once` |

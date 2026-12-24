@@ -58,7 +58,7 @@ from packages.cnes_infra.tests.aws_backend import (
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
     from cnes_infra.object_store.s3 import S3ObjectStore
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"

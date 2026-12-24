@@ -31,14 +31,14 @@ from cnes_domain.environment_gate.gate import (
 )
 from cnes_domain.environment_gate.ports import EnvironmentGatePort
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.control_plane.dynamodb_environment_gate import (
+from cnes_infra.control_plane.dynamodb_keys import item_key
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_environment_gate import (
     OUTBOX_CURSOR_KEY,
     attempts_key,
     fence_key,
     semaphore_key,
 )
-from cnes_infra.control_plane.dynamodb_keys import item_key
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import _TABLE_NAME, _create_table
 
 NOW = datetime(2026, 10, 11, 12, tzinfo=UTC)

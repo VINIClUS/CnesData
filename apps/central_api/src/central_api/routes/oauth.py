@@ -13,9 +13,9 @@ from cnes_domain.kernel import TenantId, set_tenant_id
 from cnes_infra.auth import (
     DeviceAuthorizationRequest,
     DeviceAuthorizationResponse,
+    OAuthError,
     TokenResponse,
 )
-from cnes_infra.auth.errors import OAuthError
 
 logger = logging.getLogger(__name__)
 

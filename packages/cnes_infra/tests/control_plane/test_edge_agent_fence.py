@@ -14,7 +14,7 @@ from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing.keys import EDGE_AGENT_SCOPE
 from cnes_infra.control_plane.dynamodb_keys import entity_key, idempotency_key, item_key
-from cnes_infra.control_plane.edge_registration import EntitlementFence, NewEdgeAgent
+from cnes_infra.control_plane_store.edge_registration import EntitlementFence, NewEdgeAgent
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_items_support import capacity_of
 from packages.cnes_infra.tests.billing.quota_support import (

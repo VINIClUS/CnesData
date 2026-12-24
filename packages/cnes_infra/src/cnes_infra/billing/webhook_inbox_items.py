@@ -12,7 +12,7 @@ from cnes_infra.billing.keys import (
     stripe_event_key,
     stripe_recovery_due_sort_key,
 )
-from cnes_infra.control_plane.dynamodb_codec import Item
+from cnes_infra.control_plane import Item
 
 if TYPE_CHECKING:
     from collections.abc import Set as AbstractSet

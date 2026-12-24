@@ -24,10 +24,12 @@ from cnes_domain.environment_gate import (
     reopen_fence,
     require_environment,
 )
-from cnes_infra.control_plane.dynamodb_host import DynamoDBHost
-from cnes_infra.control_plane.dynamodb_keys import item_key, timestamp
-from cnes_infra.control_plane.dynamodb_promotion_snapshot import close_transaction, decode_fence
-from cnes_infra.control_plane.dynamodb_transaction import transaction_conflict
+from cnes_infra.control_plane import item_key, timestamp, transaction_conflict
+from cnes_infra.control_plane_store.dynamodb_host import DynamoDBHost
+from cnes_infra.control_plane_store.dynamodb_promotion_snapshot import (
+    close_transaction,
+    decode_fence,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -41,7 +43,7 @@ if TYPE_CHECKING:
         RenewUnitPermit,
         ReopenPromotionFence,
     )
-    from cnes_infra.control_plane.dynamodb_codec import Action, Item
+    from cnes_infra.control_plane import Action, Item
 
 OUTBOX_CURSOR_KEY: Final = ("OUTBOX#CURSOR", "CURSOR")
 _PERIOD = re.compile(r"^[0-9]{4}-(0[1-9]|1[0-2])$")

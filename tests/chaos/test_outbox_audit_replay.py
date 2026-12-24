@@ -21,7 +21,7 @@ from data_processor.orchestration.publisher import DatasetPublisher, PublishRequ
 from scripts.memory_object_store import InMemoryObjectStore
 
 if TYPE_CHECKING:
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 pytestmark = [pytest.mark.chaos]
 

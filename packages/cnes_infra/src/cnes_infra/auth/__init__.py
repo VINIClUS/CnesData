@@ -1,23 +1,19 @@
 """cnes_infra.auth — OAuth Device Flow + mTLS cert provisioning."""
 
-from cnes_infra.auth.access_tokens import AccessToken, AccessTokenStore
+from cnes_infra.auth.access_tokens import AccessTokenStore
 from cnes_infra.auth.ca import CertAuthority
-from cnes_infra.auth.device_codes import (
-    DeviceAuthorization,
-    DeviceCodeStatus,
-    DeviceCodeStore,
-)
+from cnes_infra.auth.device_codes import DeviceCodeStore
+from cnes_infra.auth.dynamodb_certificates import DynamoDBCertificateRegister
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
+from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
 from cnes_infra.auth.errors import OAuthError
 from cnes_infra.auth.jwt import TokenInvalid
 from cnes_infra.auth.models import (
-    CertProvisionRequest,
     CertProvisionResponse,
     CertRotateRequest,
     CertRotateResponse,
     DeviceAuthorizationRequest,
     DeviceAuthorizationResponse,
-    TokenError,
     TokenResponse,
 )
 from cnes_infra.auth.oidc import OidcPrincipal, OidcVerifier
@@ -29,24 +25,21 @@ from cnes_infra.auth.peer_cert import (
     verify_peer_cert,
 )
 
-__all__ = [
-    "AccessToken",
+__all__ = (
     "AccessTokenStore",
     "CertAuthority",
-    "CertProvisionRequest",
     "CertProvisionResponse",
     "CertRotateRequest",
     "CertRotateResponse",
-    "DeviceAuthorization",
     "DeviceAuthorizationRequest",
     "DeviceAuthorizationResponse",
-    "DeviceCodeStatus",
     "DeviceCodeStore",
+    "DynamoDBCertificateRegister",
     "DynamoDBMembershipCandidates",
+    "DynamoDBRefreshTokenStore",
     "OAuthError",
     "OidcPrincipal",
     "OidcVerifier",
-    "TokenError",
     "TokenInvalid",
     "TokenResponse",
     "extract_peer_cert",
@@ -54,4 +47,4 @@ __all__ = [
     "read_machine_id",
     "read_tenant_id",
     "verify_peer_cert",
-]
+)

@@ -12,8 +12,8 @@ from cnes_domain.billing.execution import RunExecutionBindingCommand
 from cnes_domain.billing.execution_policy import apply_execution_binding
 from cnes_domain.control_plane import DispatchState, RunDispatch
 from cnes_domain.runtime import BillingMode
-from cnes_infra.control_plane.dynamodb_billing_fences import DynamoBillingFencesMixin
-from cnes_infra.control_plane.dynamodb_codec import Action, Item, decode_model
+from cnes_infra.control_plane import Action, Item, decode_model
+from cnes_infra.control_plane_store.dynamodb_billing_fences import DynamoBillingFencesMixin
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -42,7 +42,6 @@ class ClaimDeferred(Enum):
     BIND_PENDING = "bind_pending"
 
 
-# billing.keys imports control_plane.dynamodb_keys: billing imports stay lazy (cycle).
 class DynamoBillingMixin(DynamoBillingFencesMixin):
     def _quota(self) -> QuotaLedger:
         from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger

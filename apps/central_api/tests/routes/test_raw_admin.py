@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from central_api.routes import raw_admin
 from cnes_infra import config
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
 

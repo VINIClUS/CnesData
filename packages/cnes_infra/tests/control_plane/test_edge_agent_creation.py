@@ -16,9 +16,9 @@ from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing.keys import EDGE_AGENT_SCOPE
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key
-from cnes_infra.control_plane.edge_registration import EdgeAgentCreation, NewEdgeAgent
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.edge_registration import EdgeAgentCreation, NewEdgeAgent
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import _create_table
 
 NOW = datetime(2026, 9, 26, tzinfo=UTC)

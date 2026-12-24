@@ -22,7 +22,7 @@ from cnes_infra.aws.runtime import (
     create_aws_clients,
 )
 from cnes_infra.aws.settings import AwsRuntimeConfigurationError, AwsRuntimeSettings
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.object_store.s3 import S3ObjectStore
 from packages.cnes_infra.tests.aws.production_values import (
     PRODUCTION_STATE_MACHINE_ARN,

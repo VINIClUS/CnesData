@@ -8,7 +8,7 @@ from typing import NamedTuple, cast
 
 import pytest
 
-from cnes_infra.control_plane.dynamodb_inventory import CONTROL_PLANE_INVENTORY
+from cnes_infra.control_plane_store.dynamodb_inventory import CONTROL_PLANE_INVENTORY
 from tests.production.infra import _root_native_identities as roots
 from tests.production.infra._root_native_observation import NativeRootReport, observe_root_result
 from tests.production.infra.conftest import (

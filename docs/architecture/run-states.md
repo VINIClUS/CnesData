@@ -7,7 +7,7 @@ saber se um modelo formal cobre a sua mudança. O fluxo completo está em [run-s
 As tabelas de transição de run e unit ficam em
 `packages/cnes_domain/src/cnes_domain/control_plane/transitions.py`. O dispatch não tem tabela: as
 guardas ficam nas escritas, em `dynamodb_dispatch.py` e `dynamodb_dispatch_start.py`, dentro de
-`packages/cnes_infra/src/cnes_infra/control_plane`.
+`packages/cnes_infra/src/cnes_infra/control_plane_store`.
 
 ## Run
 
@@ -145,7 +145,7 @@ e o TLC estão descritos em
 | `DeliveryIsFinal` | A marca de entrega não muda | `mark_outbox_delivered` | `Outbox` |
 
 As guardas de lease e fence estão em
-`packages/cnes_infra/src/cnes_infra/control_plane/_claim_actions.py` e `dynamodb_claims.py`.
+`packages/cnes_infra/src/cnes_infra/control_plane_store/_claim_actions.py` e `dynamodb_claims.py`.
 
 O `tests/formal/test_tla_conformance.py` compara as tabelas de transição de job, run e unit do
 código com as de `RunLifecycle.tla`. Outros dois testes noturnos exercitam o adapter do DynamoDB,

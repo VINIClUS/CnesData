@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from cnes_infra.control_plane.dynamodb_inventory import CONTROL_PLANE_INVENTORY
+from cnes_infra.control_plane_store.dynamodb_inventory import CONTROL_PLANE_INVENTORY
 from tests.production.infra._aws_mock_defaults import MOCK_AWS_PROVIDERS
 from tests.production.infra._processing_native import _native_result
 from tests.production.infra._step_functions_iam_contracts import (

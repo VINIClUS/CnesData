@@ -2,8 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from cnes_infra.control_plane.dynamodb_codec import query_pages
-from cnes_infra.control_plane.dynamodb_keys import key_component
+from cnes_infra.control_plane import key_component, query_pages
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient
