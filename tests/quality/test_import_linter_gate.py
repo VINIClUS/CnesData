@@ -223,9 +223,9 @@ def test_import_que_pula_a_fachada_falha(tmp_path: Path, atalho: str) -> None:
 @pytest.mark.parametrize(
     ("secao", "chave", "valor"),
     [
-        ("dominio-sem-infra", "ignore_imports", "cnes_domain.tenant -> boto3"),
-        ("dominio-sem-infra", "ignored_imports", "cnes_domain.tenant -> boto3"),
-        ("dominio-sem-infra", "allowed_imports", "cnes_domain.tenant -> boto3"),
+        ("dominio-sem-infra", "ignore_imports", "cnes_domain.kernel -> boto3"),
+        ("dominio-sem-infra", "ignored_imports", "cnes_domain.kernel -> boto3"),
+        ("dominio-sem-infra", "allowed_imports", "cnes_domain.kernel -> boto3"),
         ("dominio-sem-infra", "as_packages", "False"),
         ("dominio-sem-infra", "allow_indirect_imports", "True"),
         ("camadas", "ignore_imports", "cnes_domain -> central_api"),

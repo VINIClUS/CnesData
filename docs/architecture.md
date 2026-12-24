@@ -125,7 +125,7 @@ tenant no billing (após conferir o dono da conta) e a ativação do agente (ap�
   (`central_api/http/agent_auth.py`) a lê e chama `set_tenant_id()`.
 - **Registro do agente:** o tenant vem da autorização feita pelo usuário no device flow.
 
-`cnes_domain.kernel.tenant.set_tenant_id()` grava um `ContextVar`, por requisição. Dependência síncrona
+`cnes_domain.kernel.set_tenant_id()` grava um `ContextVar`, por requisição. Dependência síncrona
 do FastAPI roda em outra thread, e o valor gravado nela não chega ao endpoint. Para usá-lo lá,
 defina-o em código `async`; as rotas do agente usam `identity.tenant_id`, que a dependência devolve.
 

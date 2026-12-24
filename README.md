@@ -5,7 +5,7 @@ publicos de saude municipal, com isolamento por tenant.
 
 O piloto atual e Presidente Epitacio/SP. O tenant vem so da credencial (Bearer
 com membership ou certificado mTLS do agente) e e fixado por `ContextVar`
-(`cnes_domain.tenant.set_tenant_id()`).
+(`cnes_domain.kernel.set_tenant_id()`).
 
 O dashboard e usado por usuarios do municipio com acesso (membership) nos papeis
 `gestor` e `viewer`. Eles veem os dados do proprio municipio.

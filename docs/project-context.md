@@ -14,7 +14,7 @@ processing and audit services.
 Pilot municipality: Presidente Epitacio/SP (`tenant_id=354130`, CNPJ
 `55.293.427/0001-17`). The architecture is multi-municipality by design:
 the tenant comes only from the credential (Bearer + membership, or the agent
-mTLS certificate) and is scoped with `cnes_domain.kernel.tenant.set_tenant_id()`.
+mTLS certificate) and is scoped with `cnes_domain.kernel.set_tenant_id()`.
 
 Current repository scope:
 
