@@ -130,10 +130,10 @@ semáforo e pergunta ao Step Functions o que aconteceu com aquela execução:
 | Não existe, mas o semáforo tem a referência dela | Nada; o semáforo continua ocupado |
 | Não existe, dispatch `STARTING` | Nada; o semáforo continua ocupado ([#811](https://github.com/VINIClUS/CnesData/issues/811)) |
 
-Há uma exceção que vale para qualquer resposta. Se a run já reservou outra geração, o dispatch
-gravado nela não é mais o do dono do semáforo. O `reconcile` então não completa o bind, não renova,
-não cancela e não libera. O semáforo continua ocupado, sem saída automática, e bloqueia todos os
-tenants. Isso pode ocorrer quando a liquidação falha e a run segue para a geração seguinte.
+Há uma exceção que vale para qualquer resposta. Se a run abre uma geração nova com o
+semáforo ainda na anterior (por exemplo, 2 e 1), todos os tenants ficam bloqueados, sem saída
+automática. O motivo é que o dispatch gravado na run já não é o do dono do semáforo. Assim, o
+`reconcile` não completa o bind, não renova, não cancela e não libera. Isso pode ocorrer quando a liquidação falha e a run segue para a geração seguinte.
 
 Limites do `reconcile`:
 

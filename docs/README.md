@@ -54,6 +54,8 @@ As regras de código e de contribuição estão no [CLAUDE.md da raiz](../CLAUDE
 | O que quebra se eu mudar este módulo? | [coupling.md](architecture/coupling.md) e [coupling-table.md](architecture/coupling-table.md) |
 | Que processos dividem o mesmo item ou prefixo? | [runtime-coupling.md](architecture/runtime-coupling.md) |
 | Um gate falhou. E agora? | [quality.md](quality.md) e [static-gates.md](quality/static-gates.md) |
+| Quais regras sigo ao criar um port (interface do domínio que um adapter implementa)? | [coupling.md](architecture/coupling.md#cnes_domainports-a-fronteira-saudável) |
+| Onde estão os modelos TLA+? | [formal-and-contracts.md](quality/formal-and-contracts.md#modelos-tla-do-control-plane) |
 | Quando uso contrato, prova formal, mutação ou fuzz? | [formal-and-contracts.md](quality/formal-and-contracts.md) |
 | Por que meu PR está bloqueado? | [governance.md](quality/governance.md) |
 | Como meço desempenho? | [perf-testing.md](perf-testing.md) |

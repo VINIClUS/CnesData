@@ -61,10 +61,10 @@ versão de schema. Disso saem quatro consequências:
 3. Validação mais rígida pode recusar item antigo que era válido quando foi gravado.
 4. A escrita condicional compara o texto do `payload` (`put_action`, `check_action`). Quase
    sempre o texto comparado é o que acabou de ser lido. Entre as exceções conhecidas,
-   `DynamoDBControlPlane._cancel_unit_action` recodifica a unit em vez de usar o texto lido.
-   Com um campo novo em `RunUnit`, o texto recodificado de uma unit antiga fica diferente
-   do gravado, e o cancelamento do run falha por conflito. O mesmo padrão existe em
-   `DynamoRevocationStore.save_revocation_progress`, para o progresso de revogação.
+   `DynamoDBControlPlane._cancel_unit_action` gera o JSON da unit de novo em vez de usar o texto
+   lido. Se o JSON novo difere do gravado, o DynamoDB recusa a escrita. Com um campo novo em
+   `RunUnit`, é o que ocorre com uma unit antiga: o cancelamento do run falha por conflito. O mesmo
+   padrão existe em `DynamoRevocationStore.save_revocation_progress`, no progresso de revogação.
 
 Um item ilegível pode afetar mais do que ele mesmo. `read_outbox_page` decodifica a página de
 eventos inteira, e um evento inválido derruba a leitura da página.

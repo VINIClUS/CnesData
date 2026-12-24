@@ -76,6 +76,6 @@ chronyc tracking
 
 | Sintoma | Causa | Ação |
 |---|---|---|
-| `CLOCK_FATAL.txt` presente | Skew > 60min | `w32tm /resync /force`, reiniciar dumpagent |
-| `ntp_skew` com `level=error` no log | Skew 5-60min | `w32tm /resync /force` |
+| `CLOCK_FATAL.txt` presente | Skew de 60 min ou mais | `w32tm /resync /force`, reiniciar dumpagent |
+| Linha `"msg":"ntp_skew"` com `"level":"error"` no log JSON (a chave `level` sai duas vezes; a outra é `"level":"INFO"`) | Skew de 5 min a menos de 60 min | `w32tm /resync /force` |
 | NTP resync falha | Firewall bloqueia UDP 123 | Liberar porta 123 para NTP server |

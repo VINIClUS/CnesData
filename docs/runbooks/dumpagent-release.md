@@ -24,7 +24,7 @@ git push origin dumpagent-go-v0.1.0
 |---|---|
 | Resolve | Valida a tag e o canal; o commit da tag precisa ser ancestral de `origin/main`. Cria um worktree da tag em `out/src` e faz `git lfs pull` (fixtures DBF dos testes Go). |
 | Preflight R2 | `head-object` de `release.json` e do zip no prefixo de destino precisa dar 404. Qualquer outro erro bloqueia. |
-| Gate Go | No worktree da tag, com o toolchain fixado (abaixo): tidy, drift do OpenAPI, `golangci-lint run`, fronteiras de import (`GOOS=windows golangci-lint run --enable-only depguard` e `golangci-lint fmt --diff`, só quando o `.golangci.yml` da tag declara as regras; tag anterior a elas loga `gate_go_lint_skipped reason=tree_without_rules`), `go vet`, `go test -race` (só ele com `CGO_ENABLED=1`) com cobertura ≥ 65% no conjunto filtrado. A integração Firebird no Windows continua no `dump-agent-go.yml` de PR. |
+| Gate Go | No worktree da tag, com o toolchain fixado (abaixo): tidy, drift do OpenAPI, `golangci-lint run`, fronteiras de import (`GOOS=windows golangci-lint run --enable-only depguard` e `golangci-lint fmt --diff`, só quando o `.golangci.yml` da tag declara as regras; tag anterior a elas loga `gate_go_lint_skipped reason=tree_without_rules`), `go vet`, `go test -race` (só ele com `CGO_ENABLED=1`) com cobertura ≥ 65% no conjunto filtrado. A integração Firebird no Windows não roda aqui; ela fica no `dump-agent-go.yml`, desativado em 2026-12-23. |
 | Build | Mesmo toolchain fixado. `CGO_ENABLED=0 GOOS=windows GOARCH=amd64 -trimpath`, zip só com o exe, sha256 e `release.json` validado contra `docs/contracts/dumpagent-update-manifest.schema.json`. |
 | GitHub draft | Release em draft (`--prerelease` no canal `rc`, notas geradas) com os 3 assets. Release já publicado é recusado. |
 | R2 objects | Zip, sha256 e `release.json` imutáveis (`max-age=31536000, immutable`). |
@@ -211,17 +211,25 @@ manifesto, então máquina já instalada continua na versão ruim: nela, reinsta
 anterior ([dumpagent-rollback.md](dumpagent-rollback.md#voltar-para-a-versão-go-anterior)). A
 tabela de lá diz quais versões ainda falam com o servidor.
 
-Não requer rebuild. Reescrever o manifesto do canal para apontar para a versão anterior:
+Não requer rebuild. Reescrever o manifesto do canal para apontar para a versão anterior. `PREVIOUS`
+deve ser do mesmo canal (o `release.json` leva o campo `channel`), salvo a limpeza manual de um `rc`
+obsoleto para o último `stable`.
+
+Em 2026-12-23 nenhum canal tem destino bom: no `stable`, `v0.1.0` e `v0.1.1` não têm cliente raw;
+no `rc`, a `v0.1.3-rc.1` tem o defeito da #764. Se a versão corrente falhar, publique uma nova. O
+`stable` aponta hoje para a `v0.1.2`, que não serve para instalação nova (ver
+[tabela](dumpagent-rollback.md#escolha-a-versão)).
 
 ```bash
 BUCKET=cnesdata-releases
 ENDPOINT=https://<account>.r2.cloudflarestorage.com
 PREVIOUS=<versão anterior>   # com o v
+CHANNEL=<stable ou rc>   # canal que aponta para a versão ruim
 # --metadata-directive REPLACE is required: aws s3 cp defaults to COPY for an
 # S3-to-S3 copy, which would silently keep the source's 1-year immutable
 # header and defeat the 60s propagation this rollback depends on.
 aws s3 cp "s3://$BUCKET/dumpagent/$PREVIOUS/release.json" \
-  "s3://$BUCKET/dumpagent/stable/latest.json" \
+  "s3://$BUCKET/dumpagent/$CHANNEL/latest.json" \
   --metadata-directive REPLACE \
   --cache-control 'public, max-age=60, must-revalidate' \
   --content-type application/json \
@@ -233,8 +241,8 @@ Python, nem em crash loop: o servidor não aceita mais o protocolo dele.
 
 ## Fora de escopo (deste PR)
 
-- Cliente Go de update check / self-update (`internal/updater`) — consome este contrato,
-  mas não existe ainda. O que este runbook cobre é só a distribuição.
+- Cliente Go de update check / self-update (`internal/updater`) — vai consumir este
+  contrato. Ainda não existe: é trabalho em andamento. Este runbook cobre só a distribuição.
 - Assinatura de código (Authenticode) — binários seguem não-assinados; whitelist de AV
   por município continua necessária (ver `dumpagent-install-windows.md`).
 - Endpoint de update no `central_api` / pin de versão por tenant.

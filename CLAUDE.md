@@ -18,8 +18,8 @@ Multi-municipality ready: tenant only from the Bearer/mTLS credential, scoped by
 `set_tenant_id()`. API and AWS infra promoted by Jenkins since 2026-12-16; no agent installed
 as of 2026-12-17 (#280).
 
-Active sources: CNES (Firebird local + DATASUS raw nacional), SIHD hospitalar,
-BPA-Mag, SIA. Roadmap: Esus PEC, HR PIS→CPF cross-walking.
+Active sources: CNES Firebird local, SIHD hospitalar, BPA-Mag, SIA. CNES nacional (DATASUS raw):
+code ready, ingestion not wired. Roadmap: Esus PEC, HR PIS→CPF cross-walking.
 </project_context>
 
 <project_architecture>
@@ -186,12 +186,13 @@ FIREBIRD_DLL, etc): ver `apps/<app>/CLAUDE.md`.
   `data_processor` não tocam Firebird diretamente. `scripts/` mantém
   utilitários Python de introspecção/fixture (`fb156_setup.py`,
   `introspect_bpa_gdb.py`), não ingestion em produção.
-- Tenant: sempre `cnes_domain.tenant.set_tenant_id()` a partir da credencial, antes de
-  qualquer acesso ao control plane ou ao object store do tenant.
-- Quality gates: 3 suites em `tests/{property,chaos,negative}/`.
-  Markers: `race`, `chaos`, `chaos_infra`, `negative`.
-  Violações aplicam label `needs-*-review` (informativo — nenhuma regra de
-  ruleset bloqueia merge por causa dele; ver `docs/quality/governance.md`).
+- Tenant: rota de API com escopo de tenant chama `cnes_domain.tenant.set_tenant_id()` a partir da
+  credencial, antes do control plane ou object store. `/billing` autoriza conta e tenant no próprio
+  contexto; workers passam `tenant_id` explícito. Tenant nunca vem só de header, corpo ou path; exceção
+  (enqueue admin) no ADR 0008.
+- Quality gates: 3 suites em `tests/{property,chaos,negative}/`. Markers: `race`, `chaos`,
+  `chaos_infra`, `negative`. Violações aplicam label `needs-*-review` (informativo, não bloqueia
+  merge; ver `docs/quality/governance.md`).
 - Per-app coverage/test gates (ex.: Go coverage 65%): ver `apps/<app>/CLAUDE.md`.
 - Nenhum runner self-hosted: todo job do GitHub Actions roda em runner
   hospedado, sem credencial de SSH ou de deploy; nunca use `runs-on: self-hosted`.

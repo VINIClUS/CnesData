@@ -7,6 +7,9 @@ O piloto atual e Presidente Epitacio/SP. O tenant vem so da credencial (Bearer
 com membership ou certificado mTLS do agente) e e fixado por `ContextVar`
 (`cnes_domain.tenant.set_tenant_id()`).
 
+O dashboard e usado por usuarios do municipio com acesso (membership) nos papeis
+`gestor` e `viewer`. Eles veem os dados do proprio municipio.
+
 ## Arquitetura Atual
 
 O repositorio e um monorepo com pacotes compartilhados e apps implantaveis. O
@@ -38,7 +41,7 @@ Fluxo operacional:
 | Fonte | Edge | Downstream |
 |---|---|---|
 | CNES local | Firebird municipal via `dump_agent_go` | Serving CNES |
-| CNES nacional | Contrato raw DATASUS (`normalize_cnes_nacional`) | Serving CNES |
+| CNES nacional | Contrato raw DATASUS (`normalize_cnes_nacional`); codigo pronto, ingestao ainda nao ligada | Serving CNES |
 | SIHD | Base hospitalar local | Serving hospitalar |
 | BPA-Mag | Firebird 1.5 `BPAMAG.GDB` | Producao ambulatorial |
 | SIA | Arquivos DBF DATASUS | Producao ambulatorial e dimensoes |

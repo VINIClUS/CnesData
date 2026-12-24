@@ -29,9 +29,9 @@ in PR #50).
 
 ## Coverage gate
 
-65% minimum on the filtered set, enforced by
-`.github/workflows/dump-agent-go.yml` → `lint-test-linux` → Coverage gate
-step.
+65% minimum on the filtered set, enforced by the Jenkins release (`deploy/ci/dumpagent.sh`).
+The `dump-agent-go.yml` workflow is disabled (`disabled_manually`, checked 2026-12-23), and the PR
+check (`scripts/ci_go_gate.sh`) does not measure coverage.
 
 Local reproduction:
 

@@ -87,8 +87,8 @@ cnesdata-releases/
     ├── v0.1.0/
     │   ├── release.json                       # manifesto imutável desta versão
     │   └── windows-amd64/
-    │       ├── dumpagent-v0.1.0.zip
-    │       └── dumpagent-v0.1.0.zip.sha256
+    │       ├── dumpagent-v0.1.0-windows-amd64.zip
+    │       └── dumpagent-v0.1.0-windows-amd64.zip.sha256
     ├── stable/
     │   └── latest.json                        # canal stable — releases sem sufixo rc
     ├── rc/

@@ -9,14 +9,14 @@
 | Item | Estado | Evidência |
 |---|---|---|
 | CNES local via Firebird | Ativo | `dump_agent_go/internal/extractor` + `pipeline/normalize_cnes_local.py` |
-| CNES nacional via contrato raw DATASUS | Ativo | `data_processor/pipeline/normalize_cnes_nacional.py` + `reconcile_cnes` |
+| CNES nacional via contrato raw DATASUS | Código pronto; ingestão não ligada | `data_processor/pipeline/normalize_cnes_nacional.py` + `reconcile_cnes`; `NationalIngestionService` sem chamador de produção |
 | SIHD hospitalar | Ativo | `dump_agent_go/internal/extractor` + `data_processor/sources/sihd/` |
 | BPA (Boletim Produção Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractBPA` + `data_processor/sources/bpa/` |
 | SIA (Sistema Info Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractSIA` + `data_processor/sources/sia/` |
 | Runtime `aws` (MIG-014) | Código concluído; perfil `local` aposentado | DynamoDB/S3/Step Functions/Cognito; sem banco relacional, BigQuery, Keycloak ou SQLite/filesystem |
 | Multi-tenant (tenant da credencial + memberships) | Pronto, piloto Presidente Epitácio/SP | `cnes_domain.tenant` + `central_api.middleware` + `auth/aws_oidc.py` |
 | Perf test pipeline (5 tiers) | Parcial | Só `tests/perf/micro/` tem testes; `stress/`, `soak/` e `spike/` têm só o harness, `macro/` está vazio e nenhum workflow roda `tests/perf` ([guia](perf-testing.md)) |
-| CI com gates triplos (Python packages 100% branch, apps 90% line; Go agent 65% filtered) | Pronto | `.github/workflows/ci.yml` + `.github/workflows/dump-agent-go.yml` |
+| CI com gates triplos (Python packages 100% branch, apps 90% line; Go agent 65% filtered) | Python pronto; Go 65% fora do PR | `ci.yml` (no Go: lint, vet, build e testes, sem cobertura); 65% no release do Jenkins (`deploy/ci/dumpagent.sh`); `dump-agent-go.yml` desativado |
 | Web dashboard | Ativo | `apps/web_dashboard/` (Bun+React+OIDC), `/activate` (device flow), páginas de serving pointer-only, acesso por memberships (`docs/runbooks/dashboard-membership-grant.md`) |
 | Edge agent zero-trust | Ativo | `dumpagent register`, mTLS default, `/provision/cert/rotate`, DPAPI secrets |
 | Edge agent resiliência | Ativo | bbolt outbox, jittered backoff, `dumpagent diagnose`; circuit breaker nas chamadas raw ao `central_api` |

@@ -142,8 +142,10 @@ stateDiagram-v2
    libera a reserva e fecha o dispatch antes de cancelar as units restantes e levar a run a
    `CANCELED`.
 
-O progresso fica gravado por conta. Se o processo cair, `revoke-pending` continua da fase em que
-parou.
+O progresso fica gravado por conta. A revogação por administrador funciona em qualquer modo
+`stripe`. Se o processo cair em `enforce`, `revoke-pending` continua da fase em que parou. Em `off`
+ou `shadow` ele não retoma nada: é preciso repetir a chamada da API, que retoma o progresso
+incompleto.
 
 Na revogação por administrador, o snapshot e o progresso são gravados em passos separados. Se o
 processo cair entre os dois, `revoke-pending` não tem o que retomar, e é preciso repetir a chamada
