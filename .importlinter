@@ -78,6 +78,16 @@ ancestors =
     cnes_infra.billing
 depth = 0
 
+[importlinter:contract:fachada-contratos]
+name = cnes_contracts so pela fachada, exceto manifests
+type = protected
+protected_modules =
+    cnes_contracts.dims
+    cnes_contracts.export
+    cnes_contracts.fatos
+allowed_importers =
+    cnes_contracts
+
 [importlinter:contract:fachada-dominio-auth]
 name = cnes_domain.auth so pela fachada
 type = protected

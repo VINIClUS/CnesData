@@ -70,10 +70,9 @@ nova: nenhum `Protocol` foi criado nesta reorganização.
   `tests/quality/test_product_frames_isolados.py`.
 - **`cnes_contracts.manifests`**: precisa ser um namespace, sem `__init__.py`; ver
   `tests/production/infra/test_processing_origins.py`. Os quatro módulos dele são a API pública.
+  O resto de `cnes_contracts` só abre pela fachada, por contrato.
 - **`cnes_infra.config` e `telemetry`**: ficam na raiz do pacote. Os scripts de `deploy/` leem
   `config` por esse caminho.
-- **Raiz de `cnes_contracts`**: tem fachada, mas não contrato. O adapter da SIA importa `fatos`
-  direto.
 - **`cnes_domain.processing`**: sem fachada. Hoje nenhum código de produção o importa.
 
 ## Componentes com D acima de 0,71
