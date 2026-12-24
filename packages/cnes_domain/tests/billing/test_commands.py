@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing import commands as cmd
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core import commands as cmd
+from cnes_domain.billing.core.models import (
     BillingAccount,
     BillingAccountStatus,
     BillingAccountTenantLink,

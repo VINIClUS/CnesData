@@ -6,9 +6,9 @@ import json
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from cnes_domain.billing.inbox import ReservationRecoveryResult
-from cnes_domain.billing.models import CapacityKind
-from cnes_domain.billing.revocation_models import CancelRunUnitsCommand
+from cnes_domain.billing.core.models import CapacityKind
+from cnes_domain.billing.inbox.events import ReservationRecoveryResult
+from cnes_domain.billing.revocation.models import CancelRunUnitsCommand
 from cnes_domain.control_plane.commands import (
     BindRunDispatch,
     ClaimRunUnit,
@@ -16,8 +16,8 @@ from cnes_domain.control_plane.commands import (
     ReserveRunDispatch,
 )
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunState
-from cnes_infra.billing._dynamodb_quota_items import encode_run_billing_state
-from cnes_infra.billing.keys import TENANT_CAPACITY_SCOPE, capacity_usage_key
+from cnes_infra.billing.core.keys import TENANT_CAPACITY_SCOPE, capacity_usage_key
+from cnes_infra.billing.quota._dynamodb_quota_items import encode_run_billing_state
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key, run_entity_key
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, TENANT, make_capacity_command

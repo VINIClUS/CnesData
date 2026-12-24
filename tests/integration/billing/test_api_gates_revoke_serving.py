@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from cnes_domain.billing.models import SubscriptionStatus
+from cnes_domain.billing.core.models import SubscriptionStatus
 from cnes_domain.control_plane.entities import Membership
 from cnes_domain.kernel.types import TenantId
 from packages.cnes_infra.tests.billing.billing_factories import NOW

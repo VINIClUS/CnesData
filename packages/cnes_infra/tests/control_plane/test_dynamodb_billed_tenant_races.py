@@ -5,15 +5,15 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.commands import ConsumeCapacityCommand
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.commands import ConsumeCapacityCommand
+from cnes_domain.billing.core.errors import (
     BillingTenantConflict,
     EntitlementDenied,
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_domain.billing.models import ReservationStatus
-from cnes_infra.billing.settings import BillingSettings
+from cnes_domain.billing.core.models import ReservationStatus
+from cnes_infra.billing.core.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key
 from cnes_infra.control_plane_store.billed_tenant import TENANT_SCOPE
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane

@@ -61,6 +61,15 @@ _FACHADAS = {
     "fachada-infra-object-store": "cnes_infra.object_store",
     "fachada-infra-observability": "cnes_infra.observability",
     "fachada-infra-public-leads": "cnes_infra.public_leads",
+    "fachada-dominio-billing-core": "cnes_domain.billing.core",
+    "fachada-dominio-billing-inbox": "cnes_domain.billing.inbox",
+    "fachada-dominio-billing-revocation": "cnes_domain.billing.revocation",
+    "fachada-infra-billing-core": "cnes_infra.billing.core",
+    "fachada-infra-billing-quota": "cnes_infra.billing.quota",
+    "fachada-infra-billing-catalog": "cnes_infra.billing.catalog",
+    "fachada-infra-billing-revocation": "cnes_infra.billing.revocation",
+    "fachada-infra-billing-stripe": "cnes_infra.billing.stripe",
+    "fachada-infra-billing-wiring": "cnes_infra.billing.wiring",
 }
 _ORQUESTRACAO = "cnes_domain.orchestration"
 # Contrato -> pacote com um módulo que os frames isolados importam direto, fora da fachada.
@@ -219,7 +228,9 @@ def test_frame_so_abre_para_a_fachada_e_para_os_frames(contrato_id: str, fachada
     ("raiz", "sem_fachada"),
     [
         ("cnes_domain", {"cnes_domain.billing", "cnes_domain.processing"}),
+        ("cnes_domain.billing", set()),
         ("cnes_infra", {"cnes_infra.billing"}),
+        ("cnes_infra.billing", set()),
     ],
 )
 def test_todo_componente_tem_fachada_travada(raiz: str, sem_fachada: set[str]) -> None:

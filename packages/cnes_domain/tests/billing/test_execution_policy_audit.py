@@ -4,8 +4,8 @@ import logging
 
 import pytest
 
-from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
-from cnes_domain.billing.execution_policy import (
+from cnes_domain.billing.core.errors import BillingDependencyError, PermanentBillingError
+from cnes_domain.billing.core.execution_policy import (
     BillingExecutionDependencies,
     BillingExecutionStarted,
 )

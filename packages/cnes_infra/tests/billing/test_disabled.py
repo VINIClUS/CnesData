@@ -5,7 +5,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from cnes_domain.billing.commands import (
+from cnes_domain.billing.core.claims import InboxClaim
+from cnes_domain.billing.core.commands import (
     AnalyticsRequest,
     CapacityReservationCommand,
     ConsumeCapacityCommand,
@@ -17,9 +18,8 @@ from cnes_domain.billing.commands import (
     ReserveRunCommand,
     SnapshotWrite,
 )
-from cnes_domain.billing.errors import BillingDisabledError
-from cnes_domain.billing.inbox import InboxClaim
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.errors import BillingDisabledError
+from cnes_domain.billing.core.models import (
     CapacityKind,
     QuotaLimits,
     ReadConsistency,
@@ -27,11 +27,11 @@ from cnes_domain.billing.models import (
     ReservationStatus,
     SubscriptionStatus,
 )
-from cnes_domain.billing.ports import EntitlementProjectionPort, QuotaReservationPort
+from cnes_domain.billing.core.ports import EntitlementProjectionPort, QuotaReservationPort
 from cnes_domain.control_plane.entities import RunDependency
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing import disabled
-from cnes_infra.billing.disabled import (
+from cnes_infra.billing.wiring import disabled
+from cnes_infra.billing.wiring.disabled import (
     DisabledEntitlementProjection,
     DisabledQuotaReservations,
     disabled_snapshot,

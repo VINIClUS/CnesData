@@ -19,8 +19,8 @@ from central_api.routes.billing import (
     router,
 )
 from central_api.routes.raw_jobs import get_control_plane
-from cnes_domain.billing.commands import HostedSession, PendingCheckout, StripeCustomer
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.commands import HostedSession, PendingCheckout, StripeCustomer
+from cnes_domain.billing.core.models import (
     BillingAccount,
     BillingAccountStatus,
     BillingAccountTenantLink,
@@ -29,12 +29,12 @@ from cnes_domain.billing.models import (
     QuotaLimits,
     SubscriptionStatus,
 )
-from cnes_domain.billing.ports import (
+from cnes_domain.billing.core.ports import (
     BillingAuditPort,
     BillingCatalogPort,
     EntitlementProjectionPort,
-    StripeGatewayPort,
 )
+from cnes_domain.billing.inbox.ports import StripeGatewayPort
 from cnes_domain.control_plane.entities import Membership
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.control_plane import ControlPlanePort

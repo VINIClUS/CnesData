@@ -141,7 +141,7 @@ def _stripe_env(monkeypatch) -> None:
 
 
 def _storage():
-    from cnes_infra.billing import BillingStorage
+    from cnes_infra.billing.stripe.composition import BillingStorage
 
     return BillingStorage(Mock(name="dynamodb"), TABLE)
 
@@ -260,7 +260,7 @@ def test_aws_stripe_nao_vaza_segredos_em_estado_logs_ou_runtime(
 
 
 def test_aws_stripe_sem_billing_storage_falha_o_startup(monkeypatch) -> None:
-    from cnes_infra.billing import BillingConfigurationError
+    from cnes_infra.billing.core.settings import BillingConfigurationError
 
     _stripe_env(monkeypatch)
     session = _session_spy({API_ARN: SECRET_API, WEBHOOK_ARN: SECRET_WEBHOOK})
@@ -307,18 +307,18 @@ ENQUEUE_BODY = {"tenant_id": AWS_TENANT, "agent_id": "agent-1", "competencia": "
 
 
 def _components_patch(**replacements):
-    from cnes_infra.billing import build_stripe_billing as real
+    from cnes_infra.billing.stripe.composition import build_stripe_billing as real
 
     def _build(*args, **kwargs):
         return dataclasses.replace(real(*args, **kwargs), **replacements)
 
-    return patch("cnes_infra.billing.build_stripe_billing", side_effect=_build)
+    return patch("cnes_infra.billing.stripe.composition.build_stripe_billing", side_effect=_build)
 
 
 def _owned_catalog() -> Mock:
     from datetime import UTC, datetime
 
-    from cnes_domain.billing.models import BillingAccount, BillingAccountStatus
+    from cnes_domain.billing.core.models import BillingAccount, BillingAccountStatus
 
     moment = datetime(2026, 9, 1, tzinfo=UTC)
     catalog = Mock(name="catalog")
@@ -388,7 +388,7 @@ def test_aws_stripe_status_alcanca_projecao_com_catalogo_e_projecao_compostos(
 
 
 def test_aws_stripe_webhook_assinado_e_aceito_no_inbox(monkeypatch) -> None:
-    from cnes_domain.billing.inbox import InboxAcceptResult, InboxDisposition
+    from cnes_domain.billing.inbox.events import InboxAcceptResult, InboxDisposition
 
     inbox = Mock(name="inbox")
     inbox.accept.return_value = InboxAcceptResult("evt_1", InboxDisposition.ACCEPTED)

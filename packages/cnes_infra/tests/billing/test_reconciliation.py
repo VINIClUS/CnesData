@@ -8,19 +8,20 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_domain.billing.inbox import ReconciliationRequest
-from cnes_domain.billing.models import SubscriptionStatus
-from cnes_domain.billing.revocation import (
+from cnes_domain.billing.core.models import SubscriptionStatus
+from cnes_domain.billing.inbox.events import ReconciliationRequest
+from cnes_domain.billing.revocation.service import (
     ImmediateRevocationService,
     RevocationDependencies,
 )
-from cnes_infra.billing.dynamodb_items import deterministic_id
-from cnes_infra.billing.reconciliation import (
+from cnes_infra.billing.core.dynamodb_items import deterministic_id
+from cnes_infra.billing.core.reconciliation_cursor import DynamoReconciliationCursor
+from cnes_infra.billing.stripe.reconciliation import (
     COMPARED_FIELDS,
     CORRECTED_EVENT,
     DRIFT_EVENT,
@@ -29,7 +30,6 @@ from cnes_infra.billing.reconciliation import (
     AccessLossEnforcerPort,
     ReconciliationCursorPort,
 )
-from cnes_infra.billing.reconciliation_cursor import DynamoReconciliationCursor
 from packages.cnes_infra.tests.billing.billing_factories import NOW, make_snapshot
 from packages.cnes_infra.tests.billing.reconciliation_support import (
     Env,

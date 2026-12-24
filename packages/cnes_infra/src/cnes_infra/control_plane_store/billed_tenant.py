@@ -5,14 +5,14 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from cnes_domain.billing.errors import PermanentBillingError
-from cnes_domain.billing.models import BILLING_ADMIN_ROLE, BillingAuditEvent
+from cnes_domain.billing.core import BILLING_ADMIN_ROLE, BillingAuditEvent, PermanentBillingError
 from cnes_domain.control_plane import IdempotencyRecord, Membership
+from cnes_infra.billing.core import TENANT_CAPACITY_SCOPE, deterministic_id, request_hash
 
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from cnes_domain.billing.commands import CreateBilledTenantCommand
+    from cnes_domain.billing.core import CreateBilledTenantCommand
     from cnes_domain.kernel import TenantId
 
 TENANT_SCOPE = "tenant.create_billed"
@@ -36,8 +36,6 @@ def billed_tenant_digest(command: CreateBilledTenantCommand) -> str:
     Args: command: Comando de criação de tenant faturado.
     Returns: SHA-256 hexadecimal do pedido canônico.
     """
-    from cnes_infra.billing.dynamodb_items import request_hash
-
     link = command.link
     identity = {
         "tenant_id": command.tenant.tenant_id,
@@ -72,8 +70,6 @@ def tenant_created_event(command: CreateBilledTenantCommand) -> BillingAuditEven
     Args: command: Comando de criação de tenant faturado.
     Returns: Evento `tenant.created` agregado à conta de billing.
     """
-    from cnes_infra.billing.dynamodb_items import deterministic_id
-
     tenant_id = command.tenant.tenant_id
     return BillingAuditEvent(
         event_id=deterministic_id("tenant.created", tenant_id),
@@ -92,8 +88,6 @@ def capacity_marker(command: CreateBilledTenantCommand, now: datetime) -> Idempo
     Args: command: Comando de criação; now: Instante da gravação.
     Returns: Registro por reservation id, prova de consumo da recuperação de reservas.
     """
-    from cnes_infra.billing.keys import TENANT_CAPACITY_SCOPE
-
     return IdempotencyRecord(
         tenant_id=command.tenant.tenant_id,
         scope=TENANT_CAPACITY_SCOPE,

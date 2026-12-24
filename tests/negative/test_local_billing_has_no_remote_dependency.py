@@ -8,21 +8,24 @@ from unittest.mock import patch
 
 import pytest
 
-from cnes_domain.billing.commands import CreateRunRequest, GateRequest, ReserveRunCommand
-from cnes_domain.billing.gate import (
+from cnes_domain.billing.core.commands import CreateRunRequest, GateRequest, ReserveRunCommand
+from cnes_domain.billing.core.gate import (
     EntitlementGate,
     EntitlementGateDependencies,
     RunReservationSettings,
 )
-from cnes_domain.billing.models import ReadConsistency
-from cnes_domain.billing.policy import EntitlementPolicy
+from cnes_domain.billing.core.models import ReadConsistency
+from cnes_domain.billing.core.policy import EntitlementPolicy
 from cnes_domain.control_plane.entities import RunDependency
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing.disabled import DisabledEntitlementProjection, DisabledQuotaReservations
+from cnes_infra.billing.wiring.disabled import (
+    DisabledEntitlementProjection,
+    DisabledQuotaReservations,
+)
 
 if TYPE_CHECKING:
-    from cnes_domain.billing.models import EntitlementSnapshot
+    from cnes_domain.billing.core.models import EntitlementSnapshot
 
 _NOW = datetime(2026, 9, 1, 12, tzinfo=UTC)
 _REMOTE_MODULES = ("stripe", "boto3", "botocore")
@@ -102,7 +105,7 @@ def test_gate_local_disabled_autoriza_run_sem_rede(monkeypatch: pytest.MonkeyPat
 @pytest.mark.negative
 def test_import_do_modo_disabled_nao_carrega_sdk_remoto() -> None:
     probe = (
-        "import sys, cnes_infra.billing.disabled; "
+        "import sys, cnes_infra.billing.wiring.disabled; "
         f"print(','.join(m for m in {_REMOTE_MODULES!r} if m in sys.modules))"
     )
     loaded = subprocess.run(  # noqa: S603

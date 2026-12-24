@@ -9,10 +9,10 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
-from cnes_domain.billing.models import CapacityKind
-from cnes_infra.billing.dynamodb_quota_counters import DynamoCapacityCounters
-from cnes_infra.billing.keys import capacity_usage_key
+from cnes_domain.billing.core.errors import BillingDependencyError, PermanentBillingError
+from cnes_domain.billing.core.models import CapacityKind
+from cnes_infra.billing.core.keys import capacity_usage_key
+from cnes_infra.billing.quota.dynamodb_quota_counters import DynamoCapacityCounters
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from packages.cnes_infra.tests.billing.billing_factories import TABLE_NAME, create_table
 from packages.cnes_infra.tests.billing.shadow_support import seed_capacity

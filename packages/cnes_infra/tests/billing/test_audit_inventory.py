@@ -7,8 +7,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 SCANNED_GLOBS = (
-    "packages/cnes_domain/src/cnes_domain/billing/*.py",
-    "packages/cnes_infra/src/cnes_infra/billing/*.py",
+    "packages/cnes_domain/src/cnes_domain/billing/**/*.py",
+    "packages/cnes_infra/src/cnes_infra/billing/**/*.py",
     "packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_billing.py",
     "apps/central_api/src/central_api/routes/billing.py",
     "apps/central_api/src/central_api/services/serving_entitlement.py",

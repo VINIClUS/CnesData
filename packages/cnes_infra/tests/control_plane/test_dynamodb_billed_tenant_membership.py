@@ -6,15 +6,15 @@ from typing import Any
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     BillingTenantConflict,
     IdempotencyConflict,
 )
-from cnes_domain.billing.models import ReservationStatus
+from cnes_domain.billing.core.models import ReservationStatus
 from cnes_domain.control_plane.entities import Membership
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
-from cnes_infra.billing.settings import BillingSettings
+from cnes_infra.billing.core.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_keys import key_component, membership_key
 from cnes_infra.control_plane_store.billed_tenant import creator_membership
 from cnes_infra.control_plane_store.dynamodb_tenants import membership_item

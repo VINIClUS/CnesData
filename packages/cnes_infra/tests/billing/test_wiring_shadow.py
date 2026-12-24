@@ -6,27 +6,20 @@ from unittest.mock import Mock
 
 import pytest
 
-from cnes_domain.billing.models import (
-    BillingEnforcementMode,
-    CapacityKind,
-    EntitlementAction,
-)
-from cnes_domain.billing.shadow import (
+from cnes_domain.billing.core.models import BillingEnforcementMode, CapacityKind, EntitlementAction
+from cnes_domain.billing.core.shadow import (
     NULL_SHADOW_OBSERVER,
     ShadowEntitlementObserver,
     ShadowObservation,
     shadow_bucket_id,
 )
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing import (
-    LOCAL_BILLING_SETTINGS,
-    BillingSettings,
-    build_billing_enforcement,
-)
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_items import deterministic_id
-from cnes_infra.billing.dynamodb_quota_counters import DynamoCapacityCounters
-from cnes_infra.billing.keys import capacity_usage_key
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.core.dynamodb_items import deterministic_id
+from cnes_infra.billing.core.keys import capacity_usage_key
+from cnes_infra.billing.core.settings import LOCAL_BILLING_SETTINGS, BillingSettings
+from cnes_infra.billing.quota.dynamodb_quota_counters import DynamoCapacityCounters
+from cnes_infra.billing.wiring.enforcement import build_billing_enforcement
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
     TABLE_NAME,

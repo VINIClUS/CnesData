@@ -12,14 +12,14 @@ import pytest
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
-from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingError
-from cnes_domain.billing.models import BillingEnforcementMode, ReservationStatus
+from cnes_domain.billing.core.errors import PermanentBillingError, RetryableBillingError
+from cnes_domain.billing.core.models import BillingEnforcementMode, ReservationStatus
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunState, RunUnitState
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing import dynamodb_revocation_units as revocation_units
-from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
-from cnes_infra.billing.keys import run_billing_key
-from cnes_infra.billing.settings import BillingSettings
+from cnes_infra.billing.core.keys import run_billing_key
+from cnes_infra.billing.core.settings import BillingSettings
+from cnes_infra.billing.revocation import dynamodb_revocation_units as revocation_units
+from cnes_infra.billing.revocation.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.control_plane.dynamodb_keys import dispatch_key, item_key, run_entity_key
 from cnes_infra.control_plane_store import dynamodb_adapter
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane

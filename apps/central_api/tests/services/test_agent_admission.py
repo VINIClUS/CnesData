@@ -13,8 +13,8 @@ from central_api.services.billing_gates import (
     BillingAccountMissing,
     TenantAccountResolver,
 )
-from cnes_domain.billing.errors import EntitlementDenied, QuotaExceeded, RetryableBillingError
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.errors import EntitlementDenied, QuotaExceeded, RetryableBillingError
+from cnes_domain.billing.core.models import (
     AccessLevel,
     CapacityKind,
     CapacityReservation,
@@ -31,8 +31,8 @@ from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.control_plane_store.edge_registration import EdgeAgentCreation, EntitlementFence
 
 if TYPE_CHECKING:
-    from cnes_domain.billing.gate import EntitlementGate
-    from cnes_domain.billing.ports import QuotaReservationPort
+    from cnes_domain.billing.core.gate import EntitlementGate
+    from cnes_domain.billing.core.ports import QuotaReservationPort
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 FINGERPRINT = sha256(b"certificate").hexdigest()

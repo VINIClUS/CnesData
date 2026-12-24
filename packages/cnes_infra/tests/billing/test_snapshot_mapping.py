@@ -3,9 +3,9 @@
 from datetime import timedelta
 from typing import Any
 
-from cnes_domain.billing.commands import StripeBillingState
-from cnes_domain.billing.models import SubscriptionStatus
-from cnes_infra.billing.snapshot_mapping import (
+from cnes_domain.billing.core.commands import StripeBillingState
+from cnes_domain.billing.core.models import SubscriptionStatus
+from cnes_infra.billing.stripe.snapshot_mapping import (
     COMPARED_FIELDS,
     STRIPE_SNAPSHOT_VALIDITY_MARGIN_HOURS,
     SnapshotMappingInput,

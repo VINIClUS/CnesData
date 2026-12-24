@@ -6,13 +6,13 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from cnes_domain.billing.errors import PermanentBillingError
+from cnes_domain.billing.core.errors import PermanentBillingError
 from cnes_domain.control_plane.entities import Run, RunDependency
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.control_plane.queries import RawIdentity, WaitingRunsForDependencyQuery
-from cnes_infra.billing.dynamodb_quota import RUN_FIXED_ACTIONS
+from cnes_infra.billing.quota.dynamodb_quota import RUN_FIXED_ACTIONS
 from cnes_infra.control_plane.dynamodb_run_codec import run_dependency_actions
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME, create_table

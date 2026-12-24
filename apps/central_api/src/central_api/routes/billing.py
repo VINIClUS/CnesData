@@ -31,36 +31,32 @@ from central_api.routes.billing_schemas import (
     PortalCreate,
 )
 from central_api.routes.raw_jobs import get_control_plane
-from cnes_domain.billing.commands import (
-    CheckoutCommand,
-    CreateBillingAccountCommand,
-    HostedSession,
-    PortalCommand,
-    TransferOwnerCommand,
-)
-from cnes_domain.billing.errors import BillingTenantConflict
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core import (
     BILLING_ADMIN_ROLE,
     BillingAccount,
     BillingAccountStatus,
     BillingAccountTenantLink,
     BillingAuditEvent,
-    PlanVersion,
-    ReadConsistency,
-    SubscriptionStatus,
-)
-from cnes_domain.billing.ports import (
     BillingAuditPort,
     BillingCatalogPort,
+    BillingTenantConflict,
+    CheckoutCommand,
     ClockPort,
+    CreateBillingAccountCommand,
     EntitlementProjectionPort,
-    StripeGatewayPort,
+    HostedSession,
+    PlanVersion,
+    PortalCommand,
+    ReadConsistency,
+    SubscriptionStatus,
+    TransferOwnerCommand,
 )
+from cnes_domain.billing.inbox import StripeGatewayPort
 from cnes_domain.kernel import TenantId
 from cnes_domain.ports import ControlPlanePort
 from cnes_domain.runtime import BillingMode
 from cnes_infra.auth import OidcPrincipal
-from cnes_infra.billing.disabled import LOCAL_UNMETERED_PLAN_VERSION_ID
+from cnes_infra.billing.wiring import LOCAL_UNMETERED_PLAN_VERSION_ID
 
 logger = logging.getLogger(__name__)
 

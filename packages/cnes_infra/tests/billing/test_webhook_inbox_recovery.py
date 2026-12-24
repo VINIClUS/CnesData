@@ -6,11 +6,11 @@ from typing import Any
 import pytest
 from botocore.exceptions import EndpointConnectionError
 
-from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
-from cnes_domain.billing.inbox import InboxProcessingState, InboxRecoveryRecord
-from cnes_infra.billing.keys import STRIPE_RECOVERY_DUE_PARTITION, stripe_event_key
-from cnes_infra.billing.webhook_inbox import WebhookInbox
-from cnes_infra.billing.webhook_inbox_items import (
+from cnes_domain.billing.core.errors import BillingDependencyError, PermanentBillingError
+from cnes_domain.billing.inbox.events import InboxProcessingState, InboxRecoveryRecord
+from cnes_infra.billing.core.keys import STRIPE_RECOVERY_DUE_PARTITION, stripe_event_key
+from cnes_infra.billing.stripe.webhook_inbox import WebhookInbox
+from cnes_infra.billing.stripe.webhook_inbox_items import (
     STRIPE_PROCESSING_LEASE_SECONDS,
     retry_delay_seconds,
 )

@@ -9,33 +9,33 @@ from typing import Any, cast
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.commands import ConsumeCapacityCommand, ReleaseCapacityCommand
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.commands import ConsumeCapacityCommand, ReleaseCapacityCommand
+from cnes_domain.billing.core.errors import (
     EntitlementDenied,
     IdempotencyConflict,
     PermanentBillingError,
     QuotaExceeded,
     RetryableBillingError,
 )
-from cnes_domain.billing.models import CapacityKind, ReservationStatus, SubscriptionStatus
-from cnes_infra.billing._dynamodb_quota_items import (
+from cnes_domain.billing.core.models import CapacityKind, ReservationStatus, SubscriptionStatus
+from cnes_infra.billing.core.dynamodb_items import deterministic_id, outbox_item
+from cnes_infra.billing.core.keys import (
+    capacity_reservation_key,
+    capacity_usage_key,
+    entitlement_snapshot_key,
+)
+from cnes_infra.billing.quota._dynamodb_quota_items import (
     CAPACITY_SCOPE,
     encode_capacity_reservation,
     quota_event,
     usage_counter,
 )
-from cnes_infra.billing.dynamodb_items import deterministic_id, outbox_item
-from cnes_infra.billing.dynamodb_quota_capacity import (
+from cnes_infra.billing.quota.dynamodb_quota_capacity import (
     CAPACITY_RESERVATION_TTL,
     CapacityReservations,
     CapacityTransition,
 )
-from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
-from cnes_infra.billing.keys import (
-    capacity_reservation_key,
-    capacity_usage_key,
-    entitlement_snapshot_key,
-)
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.control_plane.dynamodb_codec import absent_check_action
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME, make_snapshot
 from packages.cnes_infra.tests.billing.quota_support import (

@@ -15,8 +15,8 @@ from apps.data_processor.tests.orchestration.test_coordinator import (
     _full_manifests,
     _processor,
 )
-from cnes_domain.billing.commands import AuthorizedRunCommand
-from cnes_domain.billing.models import BillingEnforcementMode, RunAuthorization
+from cnes_domain.billing.core.commands import AuthorizedRunCommand
+from cnes_domain.billing.core.models import BillingEnforcementMode, RunAuthorization
 from cnes_domain.control_plane.commands import ClaimRunUnit, PutRunUnits, TransitionRun
 from cnes_domain.control_plane.entities import OutboxEvent, Run, RunDependency, RunDispatch
 from cnes_domain.control_plane.enums import RunState
@@ -29,8 +29,8 @@ from cnes_domain.execution.ports import (
 )
 from cnes_domain.orchestration.planner import PlanRequest, RunPlan, plan_run
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing.settings import BillingSettings
-from cnes_infra.billing.wiring import (
+from cnes_infra.billing.core.settings import BillingSettings
+from cnes_infra.billing.wiring.enforcement import (
     BillingGateResources,
     build_entitlement_gate,
     build_execution_callbacks,

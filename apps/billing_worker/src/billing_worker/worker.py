@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Protocol
 
+from cnes_domain.billing.core import BillingMetricsPort, ClockPort
 from cnes_domain.billing.inbox import (
     ReconciliationRequest,
     ReconciliationResult,
@@ -11,9 +12,8 @@ from cnes_domain.billing.inbox import (
     ReservationRecoveryRequest,
     ReservationRecoveryResult,
 )
-from cnes_domain.billing.ports import BillingMetricsPort, ClockPort
-from cnes_infra.billing.metrics import BillingMetricName, billing_metric
-from cnes_infra.billing.revocation_sweep import RevocationSweepResult
+from cnes_infra.billing.core import BillingMetricName, billing_metric
+from cnes_infra.billing.revocation import RevocationSweepResult
 
 
 class RecoveryRunner(Protocol):

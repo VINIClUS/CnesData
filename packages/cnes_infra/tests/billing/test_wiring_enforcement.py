@@ -5,22 +5,24 @@ from unittest.mock import Mock
 
 import pytest
 
-from cnes_domain.billing.gate import EntitlementGate
-from cnes_domain.billing.models import BillingEnforcementMode
+from cnes_domain.billing.core.gate import EntitlementGate
+from cnes_domain.billing.core.models import BillingEnforcementMode
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing import (
+from cnes_infra.billing.core.settings import (
     LOCAL_BILLING_SETTINGS,
     BillingConfigurationError,
+    BillingSettings,
+)
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
+from cnes_infra.billing.wiring import enforcement as wiring
+from cnes_infra.billing.wiring.disabled import DisabledQuotaReservations
+from cnes_infra.billing.wiring.enforcement import (
     BillingEnforcement,
     BillingGateResources,
-    BillingSettings,
+    ShadowEntitlementGate,
     build_billing_enforcement,
     build_entitlement_gate,
-    wiring,
 )
-from cnes_infra.billing.disabled import DisabledQuotaReservations
-from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
-from cnes_infra.billing.wiring import ShadowEntitlementGate
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import quota_env
 

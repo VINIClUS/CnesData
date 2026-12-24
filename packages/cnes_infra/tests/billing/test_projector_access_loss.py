@@ -4,11 +4,11 @@ import logging
 from datetime import timedelta
 from typing import Any
 
-from cnes_domain.billing.errors import RetryableBillingError
-from cnes_domain.billing.models import SubscriptionStatus
-from cnes_domain.billing.revocation import RevocationResult
-from cnes_infra.billing.dynamodb_items import encode_snapshot
-from cnes_infra.billing.projector import PROJECTION_ACTOR_ID
+from cnes_domain.billing.core.errors import RetryableBillingError
+from cnes_domain.billing.core.models import SubscriptionStatus
+from cnes_domain.billing.revocation.service import RevocationResult
+from cnes_infra.billing.core.dynamodb_items import encode_snapshot
+from cnes_infra.billing.stripe.projector import PROJECTION_ACTOR_ID
 from packages.cnes_infra.tests.billing.billing_factories import TABLE_NAME, make_snapshot
 from packages.cnes_infra.tests.billing.test_projector import (
     ACCOUNT_ID,

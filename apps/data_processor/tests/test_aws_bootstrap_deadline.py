@@ -365,7 +365,7 @@ def native():
     app = load_app()
     import data_processor.deadline as deadline
     from cnes_infra.aws.processor_settings import AwsRecoverySettings, AwsUnitSettings
-    from cnes_infra.billing.settings import BillingSettings
+    from cnes_infra.billing.core.settings import BillingSettings
     from data_processor.aws_composition import AwsExecutionPolicy
     from data_processor.aws_composition import AwsRecoveryRuntime, AwsUnitRuntime
     from data_processor.aws_entrypoint import select_aws_invocation

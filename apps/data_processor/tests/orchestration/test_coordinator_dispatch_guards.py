@@ -38,7 +38,7 @@ from apps.data_processor.tests.orchestration.test_coordinator_environment_gate i
     gate,
     store,
 )
-from cnes_domain.billing.errors import EntitlementDenied
+from cnes_domain.billing.core.errors import EntitlementDenied
 from cnes_domain.control_plane.commands import FinalizeRunCancellation, FinishRunDispatch
 from cnes_domain.control_plane.entities import OutboxEvent
 from cnes_domain.control_plane.enums import DispatchOutcome, RunState, RunUnitState

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from apps.data_processor.tests.orchestration.test_coordinator import _processor
-from cnes_domain.billing.errors import EntitlementDenied, PermanentBillingError
+from cnes_domain.billing.core.errors import EntitlementDenied, PermanentBillingError
 from cnes_domain.control_plane.commands import BindRunDispatch, ReserveRunDispatch
 from cnes_domain.control_plane.entities import RunDispatch
 from cnes_domain.control_plane.enums import DispatchState
@@ -36,7 +36,7 @@ from tests.integration.billing._execution_stack import (
 )
 
 if TYPE_CHECKING:
-    from cnes_domain.billing.execution import RunExecutionPermit
+    from cnes_domain.billing.core.execution import RunExecutionPermit
 
 DYNAMO_DISABLED = Case("dynamodb-disabled", stripe=False)
 DYNAMO_STRIPE = Case("dynamodb-stripe", stripe=True)

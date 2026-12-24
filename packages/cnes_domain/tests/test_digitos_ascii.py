@@ -6,7 +6,7 @@ from re import Pattern
 import pytest
 from pydantic import ValidationError
 
-from cnes_domain.billing.validation import require_competencia
+from cnes_domain.billing.core.validation import require_competencia
 from cnes_domain.control_plane.entities import DatasetVersion
 from cnes_domain.kernel.tenant import InvalidTenantError, validate_tenant_id
 from cnes_domain.runtime.config import RE_CNPJ_14, RE_COD_MUN_6, RE_IBGE7, validar_formato

@@ -7,14 +7,14 @@ from typing import cast
 
 import pytest
 
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.models import (
     CapacityKind,
     EntitlementAction,
     EntitlementSnapshot,
     ReadConsistency,
     SubscriptionStatus,
 )
-from cnes_domain.billing.shadow import (
+from cnes_domain.billing.core.shadow import (
     BILLING_ACCOUNT_MISSING,
     NULL_SHADOW_OBSERVER,
     SHADOW_DENIED_EVENT,

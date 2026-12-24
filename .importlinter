@@ -75,6 +75,7 @@ name = Componentes de cnes_infra sem ciclo, contando import de tipo
 type = acyclic_siblings
 ancestors =
     cnes_infra
+    cnes_infra.billing
 depth = 0
 
 [importlinter:contract:fachada-dominio-auth]
@@ -297,3 +298,75 @@ allowed_importers =
     cnes_infra.aws.mode_canary_dispatch
     cnes_infra.aws.mode_canary_frames
     cnes_infra.aws.mode_canary_unit_observe
+
+[importlinter:contract:fachada-dominio-billing-core]
+name = cnes_domain.billing.core so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.billing.core.*
+allowed_importers =
+    cnes_domain.billing.core
+
+[importlinter:contract:fachada-dominio-billing-inbox]
+name = cnes_domain.billing.inbox so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.billing.inbox.*
+allowed_importers =
+    cnes_domain.billing.inbox
+
+[importlinter:contract:fachada-dominio-billing-revocation]
+name = cnes_domain.billing.revocation so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.billing.revocation.*
+allowed_importers =
+    cnes_domain.billing.revocation
+
+[importlinter:contract:fachada-infra-billing-core]
+name = cnes_infra.billing.core so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.core.*
+allowed_importers =
+    cnes_infra.billing.core
+
+[importlinter:contract:fachada-infra-billing-quota]
+name = cnes_infra.billing.quota so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.quota.*
+allowed_importers =
+    cnes_infra.billing.quota
+
+[importlinter:contract:fachada-infra-billing-catalog]
+name = cnes_infra.billing.catalog so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.catalog.*
+allowed_importers =
+    cnes_infra.billing.catalog
+
+[importlinter:contract:fachada-infra-billing-revocation]
+name = cnes_infra.billing.revocation so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.revocation.*
+allowed_importers =
+    cnes_infra.billing.revocation
+
+[importlinter:contract:fachada-infra-billing-stripe]
+name = cnes_infra.billing.stripe so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.stripe.*
+allowed_importers =
+    cnes_infra.billing.stripe
+
+[importlinter:contract:fachada-infra-billing-wiring]
+name = cnes_infra.billing.wiring so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.wiring.*
+allowed_importers =
+    cnes_infra.billing.wiring

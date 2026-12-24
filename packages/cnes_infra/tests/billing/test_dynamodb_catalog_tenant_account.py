@@ -4,13 +4,13 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
-from cnes_domain.billing.models import BillingAccountTenantLink, ReadConsistency
-from cnes_domain.billing.ports import BillingCatalogPort
+from cnes_domain.billing.core.errors import BillingDependencyError, PermanentBillingError
+from cnes_domain.billing.core.models import BillingAccountTenantLink, ReadConsistency
+from cnes_domain.billing.core.ports import BillingCatalogPort
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing.dynamodb_catalog_tenants import DynamoTenantAccountMixin
-from cnes_infra.billing.dynamodb_items import encode_tenant_account
-from cnes_infra.billing.keys import account_tenant_key
+from cnes_infra.billing.catalog.dynamodb_catalog_tenants import DynamoTenantAccountMixin
+from cnes_infra.billing.core.dynamodb_items import encode_tenant_account
+from cnes_infra.billing.core.keys import account_tenant_key
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from packages.cnes_infra.tests.billing.billing_factories import (
     TABLE_NAME,

@@ -2,7 +2,7 @@
 
 import pytest
 
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     BillingDisabledError,
     BillingError,

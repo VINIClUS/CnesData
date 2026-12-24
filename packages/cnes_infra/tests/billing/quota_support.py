@@ -9,19 +9,19 @@ from typing import Any
 import boto3
 from moto import mock_aws
 
-from cnes_domain.billing.commands import (
+from cnes_domain.billing.core.commands import (
     AnalyticsRequest,
     CapacityReservationCommand,
     CreateRunRequest,
     ReserveAnalyticsCommand,
     ReserveRunCommand,
 )
-from cnes_domain.billing.models import CapacityKind, EntitlementSnapshot, QuotaLimits
+from cnes_domain.billing.core.models import CapacityKind, EntitlementSnapshot, QuotaLimits
 from cnes_domain.control_plane.entities import RunDependency
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing.dynamodb_items import encode_snapshot
-from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
-from cnes_infra.billing.keys import capacity_usage_key
+from cnes_infra.billing.core.dynamodb_items import encode_snapshot
+from cnes_infra.billing.core.keys import capacity_usage_key
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,

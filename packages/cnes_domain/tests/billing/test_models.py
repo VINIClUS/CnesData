@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.models import (
     LOCAL_UNMETERED_PLAN_KEY,
     AccessLevel,
     AnalyticsAuthorization,

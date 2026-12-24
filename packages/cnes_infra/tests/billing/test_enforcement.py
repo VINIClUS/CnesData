@@ -5,17 +5,17 @@ from unittest.mock import Mock
 
 import pytest
 
-from cnes_domain.billing.models import BillingEnforcementMode, SubscriptionStatus
-from cnes_domain.billing.revocation import RevocationResult
+from cnes_domain.billing.core.models import BillingEnforcementMode, SubscriptionStatus
+from cnes_domain.billing.revocation.service import RevocationResult
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing.dynamodb_items import deterministic_id
-from cnes_infra.billing.enforcement import (
+from cnes_infra.billing.core.dynamodb_items import deterministic_id
+from cnes_infra.billing.core.settings import BillingSettings
+from cnes_infra.billing.stripe.enforcement import (
     SHADOW_ACCESS_LOSS_EVENT,
     AccessLossEnforcerPort,
     ShadowAccessLossEnforcer,
     select_access_loss_enforcer,
 )
-from cnes_infra.billing.settings import BillingSettings
 from packages.cnes_infra.tests.billing.billing_factories import NOW, make_snapshot
 
 

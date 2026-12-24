@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from cnes_infra.billing import keys
+from cnes_infra.billing.core import keys
 from cnes_infra.control_plane.dynamodb_keys import key_component, timestamp
 
 EXPIRES = datetime(2026, 9, 30, 12, 0, tzinfo=UTC)

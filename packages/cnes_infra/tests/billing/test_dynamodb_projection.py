@@ -9,20 +9,20 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from cnes_domain.billing.commands import SnapshotWrite
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.claims import InboxClaim
+from cnes_domain.billing.core.commands import SnapshotWrite
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     PermanentBillingError,
     RetryableBillingError,
     StaleInboxClaim,
 )
-from cnes_domain.billing.inbox import InboxClaim
-from cnes_domain.billing.models import ReadConsistency
-from cnes_domain.billing.ports import EntitlementProjectionPort
+from cnes_domain.billing.core.models import ReadConsistency
+from cnes_domain.billing.core.ports import EntitlementProjectionPort
 from cnes_domain.outbox.dispatcher import dispatch_once
-from cnes_infra.billing.dynamodb_items import utc_attribute
-from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.keys import (
+from cnes_infra.billing.catalog.dynamodb_projection import DynamoEntitlementProjection
+from cnes_infra.billing.core.dynamodb_items import utc_attribute
+from cnes_infra.billing.core.keys import (
     BILLING_AUDIT_TENANT_ID,
     entitlement_snapshot_key,
     stripe_event_key,

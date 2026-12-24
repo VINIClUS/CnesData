@@ -7,32 +7,37 @@ from enum import Enum
 from time import sleep
 from typing import TYPE_CHECKING, cast
 
-from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingError
-from cnes_domain.billing.execution import RunExecutionBindingCommand
-from cnes_domain.billing.execution_policy import apply_execution_binding
+from cnes_domain.billing.core import (
+    PermanentBillingError,
+    RetryableBillingError,
+    RunExecutionBindingCommand,
+    apply_execution_binding,
+)
 from cnes_domain.control_plane import DispatchState, RunDispatch
 from cnes_domain.runtime import BillingMode
+from cnes_infra.billing.core import get_item, run_billing_key, transact
+from cnes_infra.billing.quota import QuotaLedger, stored_companion
+from cnes_infra.billing.revocation import DynamoRevocationStore
 from cnes_infra.control_plane import Action, Item, decode_model
 from cnes_infra.control_plane_store.dynamodb_billing_fences import DynamoBillingFencesMixin
 
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from cnes_domain.billing.commands import (
+    from cnes_domain.billing.core import (
         AuthorizedRunCommand,
         ConsumeReservationCommand,
+        QuotaReservation,
         ReleaseReservationCommand,
         ReserveRunCommand,
+        RunAuthorization,
+        RunBillingState,
     )
-    from cnes_domain.billing.execution import RunBillingState
-    from cnes_domain.billing.models import QuotaReservation, RunAuthorization
     from cnes_domain.billing.revocation import RevocableRunPage, RevokeRunCommand
     from cnes_domain.control_plane import ClaimRunUnit, OutboxEvent, Run, RunUnit
     from cnes_domain.kernel import TenantId
     from cnes_domain.ports import ControlPlanePort
-    from cnes_infra.billing.dynamodb_quota_actions import StoredCompanion
-    from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
-    from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
+    from cnes_infra.billing.quota import StoredCompanion
 
 _BIND_ATTEMPTS = 2
 CLAIM_BIND_BACKOFF_SECONDS = (0.5, 1.0, 2.0)
@@ -44,8 +49,6 @@ class ClaimDeferred(Enum):
 
 class DynamoBillingMixin(DynamoBillingFencesMixin):
     def _quota(self) -> QuotaLedger:
-        from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
-
         return QuotaLedger(self._client, self._table_name, self._clock)
 
     def reserve_and_create_run(self, command: ReserveRunCommand) -> RunAuthorization:
@@ -73,9 +76,6 @@ class DynamoBillingMixin(DynamoBillingFencesMixin):
         return _stored(self._billing_item(tenant_id, run_id))
 
     def _billing_item(self, tenant_id: TenantId, run_id: str) -> Item | None:
-        from cnes_infra.billing.dynamodb_items import get_item
-        from cnes_infra.billing.keys import run_billing_key
-
         key = run_billing_key(tenant_id, run_id)
         return get_item(self._client, self._table_name, key, True)
 
@@ -89,8 +89,6 @@ class DynamoBillingMixin(DynamoBillingFencesMixin):
 
         Raises: PermanentBillingError, RetryableBillingError: run_execution_contended.
         """
-        from cnes_infra.billing.dynamodb_items import transact
-
         for _ in range(_BIND_ATTEMPTS):
             companion = self._companion(command.tenant_id, command.run_id)
             state = None if companion is None else companion.state
@@ -116,8 +114,6 @@ class DynamoBillingMixin(DynamoBillingFencesMixin):
         return None if result is ClaimDeferred.BIND_PENDING else result
 
     def _claim_billing_checks(self, dispatch_item: Item) -> list[Action] | ClaimDeferred | None:
-        from cnes_infra.billing.keys import run_billing_key
-
         dispatch = decode_model(dispatch_item, RunDispatch)
         companion = _stored(self._get_item(run_billing_key(dispatch.tenant_id, dispatch.run_id)))
         if self._billing.mode is not BillingMode.STRIPE:
@@ -162,15 +158,11 @@ class DynamoBillingMixin(DynamoBillingFencesMixin):
         return self._revocation_store().request_run_revocation(command, event)
 
     def _revocation_store(self) -> DynamoRevocationStore:
-        from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
-
         plane = cast("ControlPlanePort", self)
         return DynamoRevocationStore(self._client, self._table_name, plane, self._clock)
 
 
 def _stored(item: Item | None) -> StoredCompanion | None:
-    from cnes_infra.billing.dynamodb_quota_actions import stored_companion
-
     return None if item is None else stored_companion(item)
 
 

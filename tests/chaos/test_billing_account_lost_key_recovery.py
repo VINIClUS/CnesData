@@ -33,8 +33,8 @@ from central_api.routes.billing import (
 )
 from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.auth.oidc import OidcPrincipal
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.stripe_gateway import StripeClientProtocol, StripeGateway
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.stripe.stripe_gateway import StripeClientProtocol, StripeGateway
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
     TABLE_NAME,

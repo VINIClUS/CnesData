@@ -6,19 +6,23 @@ from datetime import UTC, datetime
 from typing import Any, cast
 
 from billing_worker.worker import BillingWorker, WorkerJobs
-from cnes_domain.billing.ports import BillingMetricsPort
+from cnes_domain.billing.core import BillingMetricsPort
 from cnes_domain.runtime import BillingMode
-from cnes_infra.billing.composition import (
+from cnes_infra.billing.core import (
+    BillingConfigurationError,
+    BillingSettings,
+    build_billing_metrics,
+)
+from cnes_infra.billing.stripe import (
+    AccessLossEnforcerPort,
     BillingStorage,
     StripeBillingComponents,
     StripeRuntimeSettings,
     build_secret_provider,
     build_stripe_billing,
     build_webhook_recovery,
+    select_access_loss_enforcer,
 )
-from cnes_infra.billing.enforcement import AccessLossEnforcerPort, select_access_loss_enforcer
-from cnes_infra.billing.metrics import build_billing_metrics
-from cnes_infra.billing.settings import BillingConfigurationError, BillingSettings
 
 SessionFactory = Callable[[str], Any]
 
@@ -62,7 +66,7 @@ def _revocation_service(runtime: _Runtime, components: StripeBillingComponents) 
         ImmediateRevocationService,
         RevocationDependencies,
     )
-    from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
+    from cnes_infra.billing.revocation import DynamoRevocationStore
     from cnes_infra.control_plane_store import DynamoDBControlPlane
     from cnes_infra.executor import StepFunctionsExecutor
 
@@ -83,7 +87,7 @@ def _revocation_service(runtime: _Runtime, components: StripeBillingComponents) 
 def _enforcer(
     billing: BillingSettings, runtime: _Runtime, components: StripeBillingComponents
 ) -> AccessLossEnforcerPort | None:
-    from cnes_infra.billing.enforcement import ShadowAccessLossEnforcer
+    from cnes_infra.billing.stripe import ShadowAccessLossEnforcer
 
     return select_access_loss_enforcer(
         billing,
@@ -93,7 +97,7 @@ def _enforcer(
 
 
 def _recovery(runtime: _Runtime, parts: _Parts) -> Any:
-    from cnes_infra.billing.projector import ProjectorDependencies
+    from cnes_infra.billing.stripe import ProjectorDependencies
 
     c = parts.components
     dependencies = ProjectorDependencies(
@@ -109,8 +113,11 @@ def _recovery(runtime: _Runtime, parts: _Parts) -> Any:
 
 
 def _reconciler(runtime: _Runtime, parts: _Parts) -> Any:
-    from cnes_infra.billing.reconciliation import BillingReconciler, ReconciliationDependencies
-    from cnes_infra.billing.reconciliation_cursor import DynamoReconciliationCursor
+    from cnes_infra.billing.core import DynamoReconciliationCursor
+    from cnes_infra.billing.stripe import (
+        BillingReconciler,
+        ReconciliationDependencies,
+    )
 
     c, storage = parts.components, runtime.storage
     cursor = DynamoReconciliationCursor(storage.client, storage.table_name, _utc_now)
@@ -129,9 +136,11 @@ def _reconciler(runtime: _Runtime, parts: _Parts) -> Any:
 
 
 def _revocations(runtime: _Runtime, parts: _Parts) -> Any:
-    from cnes_infra.billing.keys import revocation_sweep_cursor_key
-    from cnes_infra.billing.reconciliation_cursor import DynamoReconciliationCursor
-    from cnes_infra.billing.revocation_sweep import RevocationSweep, RevocationSweepDependencies
+    from cnes_infra.billing.core import DynamoReconciliationCursor, revocation_sweep_cursor_key
+    from cnes_infra.billing.revocation import (
+        RevocationSweep,
+        RevocationSweepDependencies,
+    )
 
     if parts.enforcer is None:
         return None
@@ -154,7 +163,7 @@ def _revocations(runtime: _Runtime, parts: _Parts) -> Any:
 
 
 def _jobs(runtime: _Runtime, parts: _Parts) -> WorkerJobs:
-    from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
+    from cnes_infra.billing.quota import QuotaLedger
 
     storage = runtime.storage
     return WorkerJobs(

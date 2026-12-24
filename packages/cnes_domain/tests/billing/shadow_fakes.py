@@ -5,7 +5,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.models import (
     BillingAccountTenantLink,
     BillingAuditEvent,
     BillingMetric,
@@ -16,7 +16,7 @@ from cnes_domain.billing.models import (
     ReadConsistency,
     SubscriptionStatus,
 )
-from cnes_domain.billing.shadow import (
+from cnes_domain.billing.core.shadow import (
     ShadowEntitlementObserver,
     ShadowObservation,
     ShadowObserverDependencies,
@@ -26,7 +26,7 @@ from cnes_domain.kernel.types import TenantId
 NOW = datetime(2026, 9, 15, 12, 30, tzinfo=UTC)
 ACCOUNT = "ba-1"
 TENANT = TenantId("354130")
-LOGGER = "cnes_domain.billing.shadow"
+LOGGER = "cnes_domain.billing.core.shadow"
 _S = SubscriptionStatus
 QUOTAS = QuotaLimits(
     max_tenants=3,

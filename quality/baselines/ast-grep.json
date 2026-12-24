@@ -18,7 +18,7 @@
     "packages/cnes_infra/src/cnes_infra/auth/dynamodb_refresh_codec.py::tenant-key-outside-helper::refresh_key": 1,
     "packages/cnes_infra/src/cnes_infra/auth/dynamodb_refresh_tokens.py::tenant-key-outside-helper::DynamoDBRefreshTokenStore._agent_candidates": 1,
     "packages/cnes_infra/src/cnes_infra/auth/jwt.py::no-direct-clock::_JwksCache._fresh_keys": 1,
-    "packages/cnes_infra/src/cnes_infra/billing/keys.py::tenant-key-outside-helper::account_tenant_key": 1,
+    "packages/cnes_infra/src/cnes_infra/billing/core/keys.py::tenant-key-outside-helper::account_tenant_key": 1,
     "packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_tenants.py::tenant-key-outside-helper::membership_item": 1,
     "scripts/baseline_matrix.py::no-direct-clock::write_report": 1,
     "scripts/compare_cnes_data_plane_cli.py::no-direct-clock::_build_report": 1,

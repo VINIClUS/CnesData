@@ -20,9 +20,9 @@ from apps.central_api.tests.services.test_serving_entitlement import (
 )
 from central_api.services.billing_gates import ApiBillingGates
 from central_api.services.serving_access import ServingUnavailable
-from cnes_domain.billing.errors import BillingDependencyError
-from cnes_domain.billing.models import EntitlementAction, SubscriptionStatus
-from cnes_domain.billing.shadow import (
+from cnes_domain.billing.core.errors import BillingDependencyError
+from cnes_domain.billing.core.models import EntitlementAction, SubscriptionStatus
+from cnes_domain.billing.core.shadow import (
     ShadowEntitlementObserver,
     ShadowObservation,
     ShadowObserverDependencies,

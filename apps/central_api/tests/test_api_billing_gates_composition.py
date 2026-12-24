@@ -17,15 +17,16 @@ from central_api.composition import (
 from central_api.services.serving_access import LocalServingAccess
 from central_api.services.serving_entitlement import EntitledServingAccess
 from central_api.serving import S3SignedServingAccess
-from cnes_domain.billing.models import BillingEnforcementMode
-from cnes_domain.billing.shadow import NULL_SHADOW_OBSERVER, ShadowEntitlementObserver
+from cnes_domain.billing.core.models import BillingEnforcementMode
+from cnes_domain.billing.core.shadow import NULL_SHADOW_OBSERVER, ShadowEntitlementObserver
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.aws import AwsRuntimeSettings
 from cnes_infra.aws.runtime import AwsProcessorCore
-from cnes_infra.billing import BillingGateResources, BillingSettings
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.core.settings import BillingSettings
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
+from cnes_infra.billing.wiring.enforcement import BillingGateResources
 
 if TYPE_CHECKING:
     from cnes_infra.aws.runtime import AwsClients

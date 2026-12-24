@@ -2,9 +2,9 @@
 
 from typing import Any, cast
 
-from cnes_domain.billing.shadow import SHADOW_DENIED_EVENT
+from cnes_domain.billing.core.shadow import SHADOW_DENIED_EVENT
 from cnes_domain.control_plane.entities import OutboxEvent
-from cnes_infra.billing.keys import capacity_usage_key
+from cnes_infra.billing.core.keys import capacity_usage_key
 from cnes_infra.control_plane.dynamodb_codec import decode_model
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from packages.cnes_infra.tests.billing.billing_factories import TABLE_NAME

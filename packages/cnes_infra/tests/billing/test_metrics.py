@@ -9,9 +9,9 @@ from typing import Any, cast
 
 import pytest
 
-from cnes_domain.billing.models import BillingMetric, SubscriptionStatus
-from cnes_domain.billing.ports import BillingMetricsPort
-from cnes_infra.billing.metrics import (
+from cnes_domain.billing.core.models import BillingMetric, SubscriptionStatus
+from cnes_domain.billing.core.ports import BillingMetricsPort
+from cnes_infra.billing.core.metrics import (
     ALLOWED_DIMENSIONS,
     BILLING_METRICS_NAMESPACE,
     METRIC_UNITS,
@@ -25,7 +25,7 @@ from cnes_infra.observability.json_logging import configure_json_stdout
 
 from .billing_factories import NOW
 
-LOGGER_NAME = "cnes_infra.billing.metrics"
+LOGGER_NAME = "cnes_infra.billing.core.metrics"
 
 
 @pytest.fixture

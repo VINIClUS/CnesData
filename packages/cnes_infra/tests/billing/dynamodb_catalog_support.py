@@ -9,11 +9,11 @@ import boto3
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from cnes_domain.billing.commands import AttachStripeCustomerCommand, TransferOwnerCommand
+from cnes_domain.billing.core.commands import AttachStripeCustomerCommand, TransferOwnerCommand
 from cnes_domain.control_plane.entities import IdempotencyRecord
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog, idempotency_digest
-from cnes_infra.billing.dynamodb_items import idempotency_item
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog, idempotency_digest
+from cnes_infra.billing.core.dynamodb_items import idempotency_item
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,

@@ -26,7 +26,7 @@ from central_api.services.run_planning import (
     RunPlanningDependencies,
     RunPlanningService,
 )
-from cnes_domain.billing.errors import EntitlementDenied
+from cnes_domain.billing.core.errors import EntitlementDenied
 from cnes_domain.control_plane.commands import ClaimRunUnit
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunState
 from cnes_domain.control_plane.errors import FenceRejected

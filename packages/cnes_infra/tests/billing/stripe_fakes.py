@@ -5,8 +5,8 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from cnes_domain.billing.models import PlanVersion, QuotaLimits
-from cnes_infra.billing.stripe_gateway import StripeGateway, StripeGatewayConfig
+from cnes_domain.billing.core.models import PlanVersion, QuotaLimits
+from cnes_infra.billing.stripe.stripe_gateway import StripeGateway, StripeGatewayConfig
 
 ORIGIN = "https://app.example.test"
 SUCCESS_URL = f"{ORIGIN}/billing/success?session_id={{CHECKOUT_SESSION_ID}}"

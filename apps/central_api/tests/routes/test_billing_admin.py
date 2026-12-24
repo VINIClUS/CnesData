@@ -19,13 +19,13 @@ from central_api.routes.billing_admin import (
     get_revocation_service,
     router,
 )
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     BillingDisabledError,
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_domain.billing.revocation_models import (
+from cnes_domain.billing.revocation.models import (
     REASON_CODE_PATTERN,
     ImmediateRevocationCommand,
     RevocationResult,

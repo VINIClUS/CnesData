@@ -34,7 +34,7 @@ from cnes_domain.environment_gate.gate import AcquireUnitPermit, BindUnitPermit,
 from cnes_domain.execution.ports import StartRunExecution
 from cnes_domain.orchestration.planner import logical_wave_id
 from cnes_infra.aws.processor_settings import AwsRecoverySettings
-from cnes_infra.billing.settings import BillingSettings
+from cnes_infra.billing.core.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_keys import item_key, run_entity_key
 from cnes_infra.executor.step_functions import ProcessorExecutionUnavailable, StepFunctionsExecutor
 from data_processor.aws_composition import AwsExecutionPolicy, build_aws_recovery_runtime

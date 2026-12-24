@@ -12,16 +12,17 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from cnes_domain.billing.commands import StripeBillingState, StripeStateRequest
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.commands import StripeBillingState, StripeStateRequest
+from cnes_domain.billing.core.errors import (
     PermanentBillingError,
     RetryableBillingError,
     StaleInboxClaim,
 )
-from cnes_domain.billing.inbox import InboxProcessingState, StripeEvent
-from cnes_domain.billing.models import ReadConsistency, SubscriptionStatus
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_items import (
+from cnes_domain.billing.core.models import ReadConsistency, SubscriptionStatus
+from cnes_domain.billing.inbox.events import InboxProcessingState, StripeEvent
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.catalog.dynamodb_projection import DynamoEntitlementProjection
+from cnes_infra.billing.core.dynamodb_items import (
     deterministic_id,
     encode_account,
     encode_customer_map,
@@ -29,13 +30,12 @@ from cnes_infra.billing.dynamodb_items import (
     encode_price_map,
     encode_snapshot,
 )
-from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.projector import (
+from cnes_infra.billing.stripe.projector import (
     STRIPE_PROJECTION_CAS_RETRIES,
     ProjectorDependencies,
     StripeEventProjector,
 )
-from cnes_infra.billing.webhook_inbox import WebhookInbox
+from cnes_infra.billing.stripe.webhook_inbox import WebhookInbox
 from cnes_infra.control_plane.dynamodb_keys import outbox_key
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,

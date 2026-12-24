@@ -12,8 +12,8 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from cnes_domain.billing.errors import QuotaExceeded, RetryableBillingError
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.errors import QuotaExceeded, RetryableBillingError
+from cnes_domain.billing.core.models import (
     AnalyticsAuthorization,
     BillingEnforcementMode,
     CapacityKind,
@@ -21,10 +21,10 @@ from cnes_domain.billing.models import (
     RunAuthorization,
 )
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
-from cnes_infra.billing.keys import pending_capacity_key
-from cnes_infra.billing.settings import BillingSettings
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.core.keys import pending_capacity_key
+from cnes_infra.billing.core.settings import BillingSettings
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,

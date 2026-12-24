@@ -7,16 +7,18 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from cnes_domain.billing.commands import (
+    from cnes_domain.billing.core import (
         AuthorizedRunCommand,
         ConsumeReservationCommand,
         CreateBilledTenantCommand,
+        QuotaReservation,
         ReleaseReservationCommand,
         ReserveRunCommand,
+        RunAuthorization,
+        RunBillingState,
+        RunExecutionBindingCommand,
     )
-    from cnes_domain.billing.execution import RunBillingState, RunExecutionBindingCommand
-    from cnes_domain.billing.models import QuotaReservation, RunAuthorization
-    from cnes_domain.billing.revocation_models import RevocableRunPage, RevokeRunCommand
+    from cnes_domain.billing.revocation import RevocableRunPage, RevokeRunCommand
     from cnes_domain.control_plane import (
         Agent,
         AgentRawManifestChainQuery,
