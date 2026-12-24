@@ -130,22 +130,28 @@ Separar esses casos em duas gravações abriria uma janela com run sem cota, ou 
 A revogação de billing cancela runs e precisa do adapter, no sentido contrário. Por isso
 `DynamoRevocationStore` recebe o control plane pronto, em vez de importá-lo.
 
-## `cnes_infra.billing`: por que depende de tanto
+## `cnes_infra.billing`: seis componentes
 
-O pacote junta trabalhos diferentes, e cada um puxa uma dependência:
+Até 2026-12-24 era um pacote só, com 41 módulos. O corte segue o que muda junto:
 
-- **Cota e capacidade** gravam junto com run, tenant e agente. Puxam entidades e codec do
-  control plane.
-- **Catálogo e projeção** guardam conta, plano e direito de uso na mesma tabela, com a mesma
-  outbox e a mesma idempotência. Puxam chaves e codec.
-- **Webhook, recuperação e reconciliação** traduzem a Stripe para o domínio. Puxam
-  `cnes_domain.billing`.
-- **Revogação** cancela runs em andamento. Puxa comandos e estados; o adapter chega pronto.
+| Componente | O que faz | Usa |
+|---|---|---|
+| `core` | chaves, codec, settings, métricas, auditoria e o cursor da reconciliação | só o kit `control_plane` |
+| `quota` | cota e capacidade, gravadas junto com run, tenant e agente | `core` |
+| `catalog` | conta, plano e direito de uso na mesma tabela | `core`, `quota` |
+| `revocation` | cancela runs em andamento; o control plane chega pronto | `core`, `quota` |
+| `stripe` | webhook, recuperação, reconciliação e a montagem da Stripe | `core`, `catalog` |
+| `wiring` | montagem do gate de cobrança, cache e modo desligado | `core`, `quota`, `catalog` |
 
-A dependência de `cnes_domain.billing` é a saudável: adapter olhando para o domínio. Um I alto
-aqui é esperado. O que pesa é a dependência lateral, de um adapter para outro, porque nenhuma
-interface a protege. O `.importlinter` proíbe ciclo entre os pacotes de `cnes_infra`, inclusive por
-import só de tipo, e exige que um use o outro pela fachada.
+O `data_processor` usa `core` e `wiring`, e por isso não carrega os módulos de `stripe`.
+
+`core` é estável e concreto (D alto) porque descreve o formato gravado: os outros cinco dependem
+das mesmas chaves e do mesmo codec. Uma interface ali não teria segunda implementação.
+
+A dependência de `cnes_domain.billing` é a saudável: adapter olhando para o domínio. O que pesa é
+a dependência lateral, de um adapter para outro, porque nenhuma interface a protege. O
+`.importlinter` proíbe ciclo entre esses pacotes, inclusive por import só de tipo, e exige que um
+use o outro pela fachada.
 
 ## `cnes_domain.ports`: a fronteira saudável
 

@@ -31,7 +31,7 @@ indiretamente por esses apps. Quem depende do quê:
   importam direto. Regras em [ADR 0009](../../docs/adr/0009-componentes-e-fachadas.md)
 - **Nada aqui pode importar de `cnes_infra`, `boto3`, `httpx`, `fdb`**
 - Ports são Protocols (PEP 544), não ABCs — `@runtime_checkable` só onde há
-  `isinstance` (ex.: `billing/ports.py`)
+  `isinstance` (ex.: `billing/core/ports.py`)
 - Funções de processing recebem/retornam `polars.DataFrame`
 - 100% branch coverage é gate de CI para este pacote
 - `_LAZY_ATTRS` em `cnes_infra.config` não tem equivalente aqui — domínio
@@ -71,10 +71,11 @@ indiretamente por esses apps. Quem depende do quê:
 | `kernel/` | O que todos usam: `TenantId`, validadores de chave, ContextVar do tenant, competência |
 | `runtime/` | Perfil e modo de billing (`profiles.py`), `validar_formato` (`config.py`), `tracer` OTel |
 | `auth/`, `public_leads/` | Certificados e refresh token; captação pública: regras, erros e ports |
-| `billing/models.py`, `commands.py`, `execution.py` | Domínio de billing imutável (snapshot, quotas, companion `RunBillingState`) |
-| `billing/policy.py`, `gate.py` | `EntitlementPolicy(mode)` + `EntitlementGate` (leitura forte, nega com `EntitlementDenied`) |
-| `billing/shadow.py` | `ShadowEntitlementObserver`: negação hipotética de shadow vira audit; nunca levanta |
-| `billing/execution_policy.py` | `BillingConcurrencyPolicy`, `BillingExecutionStarted`, `apply_execution_binding` (CAS do companion) |
+| `billing/core/models.py`, `commands.py`, `execution.py` | Domínio de billing imutável (snapshot, quotas, companion `RunBillingState`) |
+| `billing/core/policy.py`, `gate.py` | `EntitlementPolicy(mode)` + `EntitlementGate` (leitura forte, nega com `EntitlementDenied`) |
+| `billing/core/shadow.py` | `ShadowEntitlementObserver`: negação hipotética de shadow vira audit; nunca levanta |
+| `billing/inbox/`, `billing/revocation/` | Webhooks e recuperação Stripe, com seus ports; revogação de runs |
+| `billing/core/execution_policy.py` | `BillingConcurrencyPolicy`, `BillingExecutionStarted`, `apply_execution_binding` (CAS do companion) |
 
 ## Gotchas
 
