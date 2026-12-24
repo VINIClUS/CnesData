@@ -2,9 +2,9 @@
 
 import pytest
 
-from cnes_domain.billing.models import BillingEnforcementMode
-from cnes_domain.profiles import BillingMode
-from cnes_infra.billing.settings import (
+from cnes_domain.billing.core.models import BillingEnforcementMode
+from cnes_domain.runtime.profiles import BillingMode
+from cnes_infra.billing.settings.settings import (
     LOCAL_BILLING_SETTINGS,
     BillingConfigurationError,
     BillingSettings,

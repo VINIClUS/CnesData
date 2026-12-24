@@ -9,7 +9,7 @@ import pytest
 
 from central_api.services.serving_access import ServingUnavailable
 from central_api.serving.aws_signed import ServingKeyForbidden
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from tests.integration.aws._harness import publish_version, seed_membership, serving_request
 
 if TYPE_CHECKING:

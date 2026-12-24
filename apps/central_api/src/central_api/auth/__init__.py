@@ -2,4 +2,8 @@
 
 from central_api.auth.aws_oidc import AuthorizedTenant, MembershipAuthorizer, TenantAccessDenied
 
-__all__ = ("AuthorizedTenant", "MembershipAuthorizer", "TenantAccessDenied")
+__all__ = (
+    "AuthorizedTenant",
+    "MembershipAuthorizer",
+    "TenantAccessDenied",
+)

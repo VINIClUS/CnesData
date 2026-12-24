@@ -13,7 +13,7 @@ from cnes_domain.control_plane.commands import (
 )
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict, LeaseLost
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.contracts.clock import (
     MutableClock,
     _claim_unit_command,

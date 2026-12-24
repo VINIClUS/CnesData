@@ -9,7 +9,7 @@ from fastapi import HTTPException
 
 from central_api.activation import aws_activation_gate
 from central_api.auth.aws_oidc import TenantAccessDenied
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 
 def _request(principal: object = None) -> Any:

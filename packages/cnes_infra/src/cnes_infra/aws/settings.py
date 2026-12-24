@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import NamedTuple, Self
 from urllib.parse import urlsplit
 
-from cnes_domain.profiles import RuntimeProfile
+from cnes_domain.runtime import RuntimeProfile
 
 _POLICY_FLAGS = {"true": True, "false": False}
 _DEFAULT_ENVIRONMENT = "default"

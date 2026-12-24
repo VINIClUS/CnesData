@@ -11,17 +11,17 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from cnes_domain.billing import BillingConcurrencyPolicy
-from cnes_domain.control_plane.environment_gate import PermitHolder
+from cnes_domain.billing.core.execution_policy import BillingConcurrencyPolicy
+from cnes_domain.environment_gate.gate import PermitHolder
+from cnes_domain.environment_gate.ports import UNGATED_ADMISSION
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
 from cnes_domain.orchestration.mode_canary import ModeCanaryBinding
-from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
-from cnes_domain.types import TenantId
 from cnes_infra.aws import AwsRuntimeConfigurationError
 from cnes_infra.aws.mode_canary import ModeCanaryContext
 from cnes_infra.aws.processor_settings import AwsRecoverySettings, AwsUnitSettings
-from cnes_infra.billing import BillingSettings
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.billing.settings.settings import BillingSettings
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.executor.step_functions import (
     IncompatibleStateMachine,
     StepFunctionsExecutionProbe,

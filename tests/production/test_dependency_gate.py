@@ -22,15 +22,15 @@ from cnes_domain.control_plane.outbox import (
     next_outbox_cursor,
     validate_outbox_advance,
 )
-from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
-from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
-from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig
-from cnes_domain.types import TenantId
+from cnes_domain.environment_gate.ports import UNGATED_ADMISSION
+from cnes_domain.execution.ports import ExecutionCallbacks, ExecutionPolicyConfig
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.outbox.dispatcher import DispatchResult, dispatch_once
 from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
-from cnes_infra.aws import AwsClients, AwsRuntimeSettings, build_aws_runtime
-from cnes_infra.aws.runtime import AwsProcessorCore
-from cnes_infra.billing import LOCAL_BILLING_SETTINGS
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.aws import AwsClients, AwsRuntimeSettings
+from cnes_infra.aws.runtime import AwsProcessorCore, build_aws_runtime
+from cnes_infra.billing.settings.settings import LOCAL_BILLING_SETTINGS
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.executor.step_functions import StepFunctionsExecutor, validate_state_machine
 from data_processor.orchestration.coordinator import (
     CoordinatorDependencies,
@@ -44,10 +44,10 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from central_api.services.billing_gates import ApiBillingGates
-    from cnes_domain.ports.audit import AuditSinkPort
+    from cnes_domain.execution.ports import ProcessorExecutorPort
+    from cnes_domain.outbox.sink import AuditSinkPort
     from cnes_domain.ports.control_plane import ControlPlanePort
     from cnes_domain.ports.object_store import ObjectStorePort
-    from cnes_domain.ports.processing import ProcessorExecutorPort
     from data_processor.orchestration.publisher import DatasetPublisher
 
 NOW = datetime(2026, 10, 10, 12, tzinfo=UTC)

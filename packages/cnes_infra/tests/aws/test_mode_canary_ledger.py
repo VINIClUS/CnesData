@@ -14,9 +14,9 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from cnes_domain.control_plane.environment_gate import PermitHolder
+from cnes_domain.environment_gate.gate import PermitHolder
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.mode_canary import ModeCanaryBinding, SyntheticContextRequired
-from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary import (
     GENESIS_LEDGER_SHA256,
     ModeCanaryContext,

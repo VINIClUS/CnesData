@@ -11,15 +11,15 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from cnes_domain.auth.certificates import CertificateKey, CertificateRecord
+from cnes_domain.auth.refresh_tokens import RefreshTokenContext, RefreshTokenInput
 from cnes_domain.control_plane.entities import Membership, Tenant
-from cnes_domain.refresh_tokens import RefreshTokenContext, RefreshTokenInput
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.dynamodb_certificates import DynamoDBCertificateRegister
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import decode_model, query_partition
 from cnes_infra.control_plane.dynamodb_keys import MEMBERSHIP, tenant_partition
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.revocation_support import create_named_table
 
 pytestmark = pytest.mark.dynamodb_local

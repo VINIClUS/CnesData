@@ -19,15 +19,15 @@ from apps.central_api.tests.services.test_run_planning import (
     _service,
     _stored_dispatch,
 )
-from cnes_domain.billing.errors import EntitlementDenied
+from cnes_domain.billing.core.errors import EntitlementDenied
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
-from cnes_domain.ports.processing import ExecutionPermit
+from cnes_domain.execution.ports import ExecutionPermit
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 _READY_UNITS = 2
 

@@ -12,19 +12,19 @@ import pytest
 from botocore.exceptions import ClientError, EndpointConnectionError
 from moto import mock_aws
 
-from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
-from cnes_domain.billing.validation import FrozenMapping
+from cnes_domain.billing.core.errors import BillingDependencyError, PermanentBillingError
+from cnes_domain.billing.core.validation import FrozenMapping
 from cnes_domain.control_plane.entities import IdempotencyRecord
-from cnes_domain.types import TenantId
-from cnes_infra.billing import dynamodb_items as items
-from cnes_infra.billing.keys import (
+from cnes_domain.kernel.types import TenantId
+from cnes_infra.billing.core import dynamodb_items as items
+from cnes_infra.billing.core.keys import (
     BILLING_AUDIT_TENANT_ID,
     billing_account_key,
     entitlement_snapshot_key,
     plan_version_key,
 )
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import timestamp
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
     TABLE_NAME,

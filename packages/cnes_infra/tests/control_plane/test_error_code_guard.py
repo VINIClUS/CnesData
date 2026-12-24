@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 
 ERROR_NAMES = {"Conflict", "InvalidTransition", "LeaseLost", "FenceRejected", "NotFound"}
-ERROR_MODULES = {"cnes_domain", "cnes_domain.control_plane.errors"}
+ERROR_PACKAGE = "cnes_domain.control_plane"
+ERROR_MODULES = {ERROR_PACKAGE, f"{ERROR_PACKAGE}.errors"}
 ROOT = Path(__file__).resolve().parents[4]
 
 
@@ -37,16 +38,14 @@ def _qualified_constructors(prefix: str) -> set[str]:
 
 def _from_import_constructors(node: ast.ImportFrom, package: str) -> set[str]:
     module = _import_module(node, package)
-    if module in ERROR_MODULES:
-        return {alias.asname or alias.name for alias in node.names if alias.name in ERROR_NAMES}
-    if module == "cnes_domain.control_plane":
-        return {
-            name
-            for alias in node.names
-            if alias.name == "errors"
-            for name in _qualified_constructors(alias.asname or alias.name)
-        }
-    return set()
+    names: set[str] = set()
+    for alias in node.names:
+        local = alias.asname or alias.name
+        if module in ERROR_MODULES and alias.name in ERROR_NAMES:
+            names.add(local)
+        elif f"{module}.{alias.name}" in ERROR_MODULES:
+            names |= _qualified_constructors(local)
+    return names
 
 
 def _import_constructors(node: ast.Import) -> set[str]:
@@ -90,7 +89,10 @@ def _literal_error_calls(source: str, path: Path | None = None) -> list[tuple[in
     [
         'from cnes_domain.control_plane.errors import Conflict\nConflict("new_code")',
         'from cnes_domain.control_plane.errors import Conflict as C\nC("new_code")',
-        'from cnes_domain import NotFound\nNotFound("new_code")',
+        'from cnes_domain.control_plane import NotFound\nNotFound("new_code")',
+        'from cnes_domain.control_plane import Conflict as C\nC("new_code")',
+        'from cnes_domain import control_plane\ncontrol_plane.Conflict("new_code")',
+        'import cnes_domain.control_plane as cp\ncp.LeaseLost("new_code")',
         'import cnes_domain.control_plane.errors as e\ne.LeaseLost("new_code")',
         'from cnes_domain.control_plane import errors as e\ne.FenceRejected("new_code")',
         "import cnes_domain.control_plane.errors\n"
@@ -107,7 +109,7 @@ def test_guarda_detecta_literal_em_construtores_importados(source: str) -> None:
         ("control_plane/check.py", 'from .errors import Conflict\nConflict("new_code")'),
         ("control_plane/__init__.py", 'from .errors import Conflict as C\nC("new_code")'),
         ("control_plane/check.py", 'from . import errors as e\ne.LeaseLost("new_code")'),
-        ("control_plane/check.py", 'from .. import NotFound\nNotFound("new_code")'),
+        ("control_plane/check.py", 'from . import NotFound\nNotFound("new_code")'),
         (
             "ports/check.py",
             "from ..control_plane.errors import InvalidTransition\n"
@@ -147,6 +149,7 @@ def test_plano_de_controle_nao_introduz_codigos_literais_nos_construtores() -> N
     roots = (
         ROOT / "packages/cnes_domain/src",
         ROOT / "packages/cnes_infra/src/cnes_infra/control_plane",
+        ROOT / "packages/cnes_infra/src/cnes_infra/control_plane_store",
         ROOT / "packages/cnes_infra/tests/control_plane",
         ROOT / "packages/cnes_infra/tests/contracts",
     )

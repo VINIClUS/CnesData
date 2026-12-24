@@ -14,7 +14,7 @@ from cnes_domain.control_plane.transitions import transition_run_unit
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel.types import TenantId
     from packages.cnes_infra.tests.contracts.clock import MutableClock
 
 _LIVE_DISPATCH = {DispatchState.RESERVED, DispatchState.STARTING, DispatchState.STARTED}

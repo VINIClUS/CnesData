@@ -6,7 +6,7 @@ from datetime import date
 
 import polars as pl
 
-from data_processor.adapters.bpa_adapter import (
+from data_processor.sources.bpa.bpa_adapter import (
     RAW_SCHEMA,
     canonicalize,
     prepare_raw,

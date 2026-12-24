@@ -11,12 +11,9 @@ import boto3
 from moto import mock_aws
 
 from billing_worker.worker import BillingWorker, WorkerJobs
-from cnes_domain.billing.inbox import InboxProcessingState, RecoveryRequest
-from cnes_domain.billing.models import ReservationStatus, SubscriptionStatus
-from cnes_domain.billing.revocation import (
-    ImmediateRevocationCommand,
-    RevocationPhase,
-)
+from cnes_domain.billing.core.models import ReservationStatus, SubscriptionStatus
+from cnes_domain.billing.inbox.events import InboxProcessingState, RecoveryRequest
+from cnes_domain.billing.revocation.service import ImmediateRevocationCommand, RevocationPhase
 from cnes_domain.control_plane.enums import RunState
 from packages.cnes_infra.tests.billing.billing_factories import NOW
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT

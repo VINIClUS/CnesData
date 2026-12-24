@@ -83,10 +83,13 @@ DOC_GLOBS: tuple[str, ...] = (
     "packages/*/CLAUDE.md",
     "packages/*/README.md",
     "docs/architecture.md",
+    "docs/architecture/**/*.md",
     "docs/development.md",
     "docs/roadmap.md",
     "docs/production-readiness.md",
     "docs/perf-testing.md",
+    "docs/quality.md",
+    "docs/quality/**/*.md",
     "docs/runbooks/**/*.md",
 )
 CODE_GLOBS = RUNTIME_GLOBS + MANIFEST_GLOBS + CONFIG_GLOBS

@@ -15,13 +15,13 @@ from unittest.mock import Mock
 import pytest
 
 from cnes_contracts.manifests.outputs import OutputManifest
-from cnes_domain.billing.errors import PublishDenied
+from cnes_domain.billing.core.errors import PublishDenied
 from cnes_domain.control_plane.commands import PublicationPermit
 from cnes_domain.control_plane.entities import ManifestRef, Run, RunDependency, RunUnit
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.object_store import ObjectStat
-from cnes_domain.types import TenantId
 from data_processor.orchestration.attempt_store import attempt_object_key, unit_attempt_prefix
 from data_processor.orchestration.publisher import DatasetPublisher, PublishRequest
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from contextlib import AbstractContextManager as ContextManager
     from typing import BinaryIO
 
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 _TENANT = TenantId("354130")
 _RUN_ID = "run-a"

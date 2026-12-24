@@ -16,7 +16,8 @@ Parquet e confirma o manifesto pelo outbox; panic recovery sandboxed.
 ## Layout
 
 - `cmd/dumpagent/` — entrypoint + subcommands (`run`, `register`,
-  `discover`, `set-secret`, `diagnose`, `audit verify`)
+  `discover`, `set-secret`, `diagnose`, `audit verify`, `install`, `uninstall [--purge]`,
+  `version`; `service` é interno, chamado pelo SCM do Windows)
 - `internal/obs/` — SafeRun, SafeGo, WithBackoff, classify, slog, Event Log
 - `internal/platform/` — Win32/POSIX boundary (build tags)
 - `internal/fbdriver/` — DSN builder sobre `database/sql`
@@ -33,6 +34,9 @@ Parquet e confirma o manifesto pelo outbox; panic recovery sandboxed.
 - `internal/apiclient/` — gerado via oapi-codegen
 - `internal/worker/` — JobExecutor (raw + delta), RawDrainer, Consumer/JobAPIClient
   (interface sem implementação de produção desde o MIG-014)
+
+Visão geral do agente:
+[edge-and-contracts.md](../../docs/architecture/edge-and-contracts.md).
 
 ## Build
 
@@ -59,7 +63,15 @@ check / self-update no agente ainda não existe (roadmap `Next`).
 
 - `make test` — unit (mocks). `make test-e2e` — smoke com stub API + FB fake.
 - Coverage gate: 65% on filtered set (excludes `generated.go`, `cmd/`,
-  `internal/service/`, `*_windows.go`). Reproduce:
+  `internal/service/`, `*_windows.go`).
+- Quem aplica o piso de 65% é o release do Jenkins (`deploy/ci/dumpagent.sh`). O gate Go do
+  `ci.yml` (`scripts/ci_go_gate.sh gate`: lint, vet, build Windows, testes) não mede cobertura.
+- `.github/workflows/sonar.yml` (check `sonar`, passo "Go coverage") coleta cobertura Go no PR,
+  sem aplicar o piso de 65%.
+- `.github/workflows/dump-agent-go.yml` está desativado (`disabled_manually`, 2026-12-23). Os
+  labels e a agenda noturna abaixo só valem se ele for religado; ver
+  `docs/quality/governance.md#workflows-python-além-do-ciyml`.
+- Reproduce:
   ```bash
   go test -race -count=1 -coverprofile=coverage.out ./...
   grep -v -E "internal/apiclient/generated\.go|cmd/|internal/service/|_windows\.go:" \
@@ -86,7 +98,7 @@ check / self-update no agente ainda não existe (roadmap `Next`).
 - Encoding WIN1252 sujo em bancos CNES legados → UTF-8 sanitize obrigatório
   antes de serializar Parquet (ver `internal/extractor/sanitize.go`).
 - Clock drift: NTP pré-flight em boot (ver `internal/platform/ntp_check.go`).
-  Skew > 60min → exit(1).
+  Skew de 60 min ou mais → exit(1).
 - Panic recovery: TODO spawn de goroutine passa por `SafeGo`/`SafeRun`. Nunca
   `go func()...()` direto em código de produção.
 - **Protocolo raw é o único** (MIG-014): o cliente legado `/api/v1/jobs`,

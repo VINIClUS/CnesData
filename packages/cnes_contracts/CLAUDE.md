@@ -2,11 +2,10 @@
 
 ## Executive Summary
 
-Single source of truth for domain contracts: pydantic v2 models for the
-canonical dims/fatos and for the raw → normalize → reconcile → materialize
-manifests (raw, output, run, serving). JSON Schema exported to
-`docs/contracts/schemas/` for consumption by non-Python agents
-(oapi-codegen Go). Zero infra dependency — pure types.
+Single source of truth for domain contracts: pydantic v2 models for the canonical dims/fatos and for
+the raw → normalize → reconcile → materialize manifests (raw, output, run, serving). JSON Schema
+exported to `docs/contracts/schemas/` (`scripts/gen_contracts.py`) for non-Python consumers; the Go
+agent client is generated from `docs/contracts/openapi.json`. Zero infra dependency — pure types.
 
 ## Module Map
 

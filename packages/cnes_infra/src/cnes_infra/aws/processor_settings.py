@@ -17,8 +17,8 @@ from cnes_infra.aws.settings import (
     _subnet_ids,  # pyright: ignore[reportPrivateUsage]
     production_policy_enabled,
 )
-from cnes_infra.executor.step_functions import (
-    _require_unqualified_state_machine_arn,  # pyright: ignore[reportPrivateUsage]
+from cnes_infra.executor import (
+    require_unqualified_state_machine_arn,
 )
 
 PRODUCTION_PROCESSOR_MAX_CONCURRENCY: Final = 1
@@ -45,7 +45,7 @@ _AUDIT_RETENTION_DAYS = 365
 def _state_machine_arn(values: Mapping[str, str]) -> str:
     value = _required(values, "AWS_STATE_MACHINE_ARN")
     try:
-        _require_unqualified_state_machine_arn(value)
+        require_unqualified_state_machine_arn(value)
     except ValueError as error:
         raise AwsRuntimeConfigurationError(str(error)) from error
     if value.split(":", 3)[2:3] != ["states"]:

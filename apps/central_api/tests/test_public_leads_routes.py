@@ -9,9 +9,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from slowapi.errors import RateLimitExceeded
 
-from central_api.ratelimit import limiter, rate_limit_handler
+from central_api.http.ratelimit import limiter, rate_limit_handler
 from central_api.routes import public_leads
-from cnes_domain.public_leads import PublicLeadInput, PublicLeadUnavailable
+from cnes_domain.public_leads.leads import PublicLeadInput, PublicLeadUnavailable
 from cnes_infra import config
 
 if TYPE_CHECKING:

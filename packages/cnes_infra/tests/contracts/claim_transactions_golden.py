@@ -55,7 +55,7 @@ def scenarios() -> dict[str, Scenario]:
 
 def record(scenario: Scenario) -> list[dict[str, Any]]:
     """Returns: Escritas enviadas ao DynamoDB pelo cenário, em ordem."""
-    with patch("cnes_infra.control_plane.dynamodb_claims.sleep"), moto_subject() as subject:
+    with patch("cnes_infra.control_plane_store.dynamodb_claims.sleep"), moto_subject() as subject:
         scenario(*subject)
         return subject[2].client.writes
 

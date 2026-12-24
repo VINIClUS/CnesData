@@ -1,5 +1,12 @@
 # #385 — amendment v5: IAM literal, routing e preflight nativo
 
+> **Histórico, parcialmente superado (documento de 2026-10-31).** A lista exata de revisões em
+> `ecs:RunTask` deu lugar à família `processor-unit:*` (ver o
+> [runbook de inputs](../../runbooks/opentofu-prod-inputs.md)).
+> Ainda vale: a execução só pode iniciar tasks do processor. No resto, onde o texto divergir do IaC,
+> vale o IaC; ver também o [contrato Phase A](2026-11-07-phase-a-contract-amendment.md).
+> Documento atual: `infra/opentofu/modules/processing/step_functions.tf`.
+
 **Status:** contrato de escopo aceito pelo controller para o Slice 3. Esta atualização é
 somente documental; implementação requer despacho separado. Não executa testes, cloud ou deploy.
 

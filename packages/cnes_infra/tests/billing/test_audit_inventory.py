@@ -7,9 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 SCANNED_GLOBS = (
-    "packages/cnes_domain/src/cnes_domain/billing/*.py",
-    "packages/cnes_infra/src/cnes_infra/billing/*.py",
-    "packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_billing.py",
+    "packages/cnes_domain/src/cnes_domain/billing/**/*.py",
+    "packages/cnes_infra/src/cnes_infra/billing/**/*.py",
+    "packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_billing.py",
     "apps/central_api/src/central_api/routes/billing.py",
     "apps/central_api/src/central_api/services/serving_entitlement.py",
 )
@@ -32,7 +32,7 @@ AUDIT_EVENT_INVENTORY: Mapping[str, str] = {
     "quota.reserved": "dynamodb_quota/dynamodb_quota_capacity: reserva",
     "quota.consumed": "dynamodb_quota_settlement/capacity: consumo",
     "quota.released": "dynamodb_quota_settlement/capacity: liberação",
-    "run.authorized": "control_plane/dynamodb_billing: autorização de Run",
+    "run.authorized": "control_plane_store/dynamodb_billing: autorização de Run",
     "entitlement.revoked": "revocation: revogação administrativa",
     "run.cancel_requested": "revocation: cancelamento solicitado ao executor",
     "run.canceled": "revocation/dynamodb_revocation_units: Run cancelado",

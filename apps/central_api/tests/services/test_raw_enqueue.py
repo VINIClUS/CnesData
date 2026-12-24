@@ -9,14 +9,14 @@ from pydantic import ValidationError
 from central_api.services.raw_enqueue import RawEnqueueRequest, RawEnqueueService
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from cnes_domain.control_plane.entities import Job
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 NOW = datetime(2026, 9, 26, tzinfo=UTC)
 

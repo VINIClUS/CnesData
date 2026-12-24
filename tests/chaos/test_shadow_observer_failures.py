@@ -2,7 +2,7 @@
 
 import pytest
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 pytest.importorskip("moto")
 
@@ -15,9 +15,9 @@ from typing import Any
 from botocore.exceptions import ClientError
 
 from central_api.composition import api_billing_gates
-from cnes_domain.billing.models import BillingEnforcementMode, SubscriptionStatus
+from cnes_domain.billing.core.models import BillingEnforcementMode, SubscriptionStatus
 from cnes_domain.control_plane.entities import Membership
-from cnes_infra.billing.wiring import BillingGateResources
+from cnes_infra.billing.wiring.enforcement import BillingGateResources
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import TENANT
 from packages.cnes_infra.tests.billing.shadow_support import shadow_events

@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.errors import EntitlementDenied
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.errors import EntitlementDenied
+from cnes_domain.billing.core.models import (
     AccessLevel,
     EntitlementAction,
     EntitlementDecision,

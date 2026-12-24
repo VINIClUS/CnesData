@@ -9,7 +9,7 @@ from uuid import uuid4
 from botocore.client import BaseClient
 from botocore.exceptions import ClientError
 
-from cnes_domain.refresh_tokens import (
+from cnes_domain.auth import (
     RefreshTokenConflict,
     RefreshTokenContext,
     RefreshTokenInput,
@@ -30,7 +30,7 @@ from cnes_infra.auth.dynamodb_refresh_codec import (
     refresh_key,
     require,
 )
-from cnes_infra.control_plane.dynamodb_keys import key_component
+from cnes_infra.control_plane import key_component
 
 type WirePair = tuple[Item, Item]
 _GUARDED_FIELDS = (

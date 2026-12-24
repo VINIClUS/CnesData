@@ -6,12 +6,9 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.errors import (
-    IdempotencyConflict,
-    PermanentBillingError,
-)
-from cnes_domain.billing.execution import RunBillingState
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.errors import IdempotencyConflict, PermanentBillingError
+from cnes_domain.billing.core.execution import RunBillingState
+from cnes_domain.billing.core.models import (
     AnalyticsAuthorization,
     CapacityKind,
     CapacityReservation,
@@ -23,11 +20,8 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.control_plane.entities import IdempotencyRecord
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
-from cnes_infra.billing import _dynamodb_quota_items as codec
-from cnes_infra.billing._dynamodb_quota_items import (
-    SnapshotExpectation,
-    UsageGuard,
-)
+from cnes_infra.billing.quota import _dynamodb_quota_items as codec
+from cnes_infra.billing.quota._dynamodb_quota_items import SnapshotExpectation, UsageGuard
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, HASH_A, HASH_B, TENANT
 

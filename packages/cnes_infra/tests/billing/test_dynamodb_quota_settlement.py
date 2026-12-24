@@ -7,20 +7,17 @@ from typing import Any
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.commands import ConsumeReservationCommand, ReleaseReservationCommand
-from cnes_domain.billing.errors import (
-    BillingDependencyError,
-    RetryableBillingError,
-)
-from cnes_domain.billing.models import QuotaReservation, ReservationKind, ReservationStatus
-from cnes_infra.billing._dynamodb_quota_items import decode_reservation, encode_reservation
-from cnes_infra.billing.dynamodb_items import transact
-from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
-from cnes_infra.billing.dynamodb_quota_settlement import (
+from cnes_domain.billing.core.commands import ConsumeReservationCommand, ReleaseReservationCommand
+from cnes_domain.billing.core.errors import BillingDependencyError, RetryableBillingError
+from cnes_domain.billing.core.models import QuotaReservation, ReservationKind, ReservationStatus
+from cnes_infra.billing.core.dynamodb_items import transact
+from cnes_infra.billing.core.keys import reservation_key, usage_key
+from cnes_infra.billing.quota._dynamodb_quota_items import decode_reservation, encode_reservation
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
+from cnes_infra.billing.quota.dynamodb_quota_settlement import (
     ReservationSettlement,
     ReservationTransition,
 )
-from cnes_infra.billing.keys import reservation_key, usage_key
 from cnes_infra.control_plane.dynamodb_codec import absent_check_action
 from packages.cnes_infra.tests.billing.billing_factories import TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import (

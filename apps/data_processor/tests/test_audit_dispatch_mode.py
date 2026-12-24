@@ -12,9 +12,9 @@ from unittest.mock import Mock, patch
 import pytest
 from moto import mock_aws
 
-from cnes_domain.billing.models import BillingAuditEvent
+from cnes_domain.billing.core.models import BillingAuditEvent
 from cnes_domain.control_plane.entities import OutboxEvent
-from cnes_infra.billing.dynamodb_items import audit_outbox_event
+from cnes_infra.billing.core.dynamodb_items import audit_outbox_event
 from packages.cnes_infra.tests.contracts.clock import _NOW
 from packages.cnes_infra.tests.control_plane.outbox_cursor_support import OutboxHarness, evento
 

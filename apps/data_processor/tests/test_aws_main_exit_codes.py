@@ -13,7 +13,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from cnes_infra.aws.settings import AwsRuntimeConfigurationError
-from cnes_infra.billing.settings import BillingConfigurationError
+from cnes_infra.billing.settings.settings import BillingConfigurationError
 from cnes_infra.executor.step_functions import (
     IncompatibleStateMachine,
     ProcessorExecutionUnavailable,

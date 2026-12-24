@@ -9,15 +9,15 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     ImmutablePlanConflict,
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_items import encode_price_map
-from cnes_infra.billing.keys import plan_version_key, stripe_price_key
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.core.dynamodb_items import encode_price_map
+from cnes_infra.billing.core.keys import plan_version_key, stripe_price_key
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,

@@ -5,14 +5,14 @@ from typing import Any, cast
 
 import pytest
 
-from cnes_domain.billing.errors import RetryableBillingError
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.errors import RetryableBillingError
+from cnes_domain.billing.core.models import (
     BillingAuditEvent,
     EntitlementSnapshot,
     ReadConsistency,
     SubscriptionStatus,
 )
-from cnes_domain.billing.revocation import (
+from cnes_domain.billing.revocation.service import (
     RevocationPhase,
     RevocationProgress,
     RevocationResult,

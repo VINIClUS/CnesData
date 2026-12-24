@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from cnes_domain.validators import InvalidCPFError, validate_cpf
+from cnes_domain.kernel.validators import InvalidCPFError, validate_cpf
 
 
 @pytest.mark.negative

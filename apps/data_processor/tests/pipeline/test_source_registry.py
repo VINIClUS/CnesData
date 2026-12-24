@@ -8,7 +8,7 @@ import pytest
 
 from cnes_contracts.manifests.raw import SourceType
 from cnes_domain.control_plane.entities import RunDependency
-from cnes_domain.orchestration.source_catalog import (
+from cnes_domain.source_catalog.catalog import (
     PipelineDefinition,
     PipelineLayout,
     SourceCatalog,

@@ -7,6 +7,7 @@ from typing import Any, cast
 import pytest
 from pydantic import ValidationError
 
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.models.api import (
     AcquireJobRequest,
     AcquireJobResponse,
@@ -16,7 +17,6 @@ from cnes_domain.models.api import (
     HeartbeatResponse,
     JobStatusResponse,
 )
-from cnes_domain.types import TenantId
 
 _NOW = datetime(2025, 1, 15, 12, 0, 0, tzinfo=None)  # noqa: DTZ001
 _UUID = uuid.uuid4()

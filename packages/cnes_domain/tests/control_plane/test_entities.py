@@ -30,7 +30,7 @@ from cnes_domain.control_plane.enums import (
     RunState,
     RunUnitState,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 RAW_KEY = "raw/354130/CNES_LOCAL/2026-07/snapshot-1/manifest.json"

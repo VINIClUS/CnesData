@@ -19,7 +19,7 @@ from botocore.exceptions import (
 )
 from botocore.stub import Stubber
 
-from cnes_domain.ports.environment_gate import (
+from cnes_domain.environment_gate.ports import (
     ExecutionObservation,
     ExecutionPresence,
     ExecutionProbePort,
@@ -266,7 +266,8 @@ def test_claim_valido_envia_payload_original_sem_a_prova():
 
 def test_modulos_originais_reexportam_os_mesmos_objetos_sem_pydantic():
     from cnes_domain.control_plane import dispatch_identity, entities
-    from cnes_domain.ports import execution_status, processing
+    from cnes_domain.execution import ports as processing
+    from cnes_domain.execution import status as execution_status
     from cnes_infra.control_plane import dynamodb_codec, dynamodb_transaction
     from cnes_infra.executor import step_functions, step_functions_probe
 

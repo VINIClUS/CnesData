@@ -7,7 +7,7 @@ from cnes_domain.contracts.columns import (
     SCHEMA_ESTABELECIMENTO,
     SCHEMA_PROFISSIONAL,
 )
-from data_processor.adapters.cnes_local_adapter import CnesLocalAdapter
+from data_processor.sources.cnes.cnes_local_adapter import CnesLocalAdapter
 
 
 def _raw_profissionais() -> pl.DataFrame:

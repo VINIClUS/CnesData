@@ -11,21 +11,21 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from central_api.services.serving_access import ServingUnavailable
-from central_api.serving.aws_signed import (
+from central_api.services import ServingUnavailable
+from central_api.serving import (
     ServingKeyForbidden,
     ServingSigningUnavailable,
     SignedServingRequest,
 )
-from cnes_domain.orchestration.source_catalog import build_source_catalog
-from cnes_domain.ports.serving import ServingRequest
+from cnes_domain.ports import ServingRequest
+from cnes_domain.source_catalog import build_source_catalog
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
-    from central_api.serving.aws_signed import S3SignedServingAccess
-    from cnes_domain.types import TenantId
+    from central_api.serving import S3SignedServingAccess
+    from cnes_domain.kernel import TenantId
 
 router = APIRouter(prefix="/api/v1/dashboard/serving", tags=["dashboard-serving"])
 

@@ -1,17 +1,5 @@
 {
   "tool": "fitness-cycles",
   "kind": "violations",
-  "entries": {
-    "apps/central_api/src/central_api/routes::component-cycle::central_api": 1,
-    "apps/central_api/src/central_api::component-cycle::central_api.routes": 1,
-    "packages/cnes_domain/src/cnes_domain/control_plane::component-cycle::cnes_domain": 1,
-    "packages/cnes_domain/src/cnes_domain/control_plane::component-cycle::cnes_domain.ports": 1,
-    "packages/cnes_domain/src/cnes_domain/orchestration/source_definitions::component-cycle::cnes_domain.orchestration": 1,
-    "packages/cnes_domain/src/cnes_domain/orchestration::component-cycle::cnes_domain.orchestration.source_definitions": 1,
-    "packages/cnes_domain/src/cnes_domain/ports::component-cycle::cnes_domain": 1,
-    "packages/cnes_domain/src/cnes_domain/ports::component-cycle::cnes_domain.control_plane": 1,
-    "packages/cnes_domain/src/cnes_domain::component-cycle::cnes_domain.ports": 1,
-    "packages/cnes_infra/src/cnes_infra/billing::component-cycle::cnes_infra.control_plane": 1,
-    "packages/cnes_infra/src/cnes_infra/control_plane::component-cycle::cnes_infra.billing": 1
-  }
+  "entries": {}
 }

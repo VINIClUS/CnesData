@@ -8,10 +8,10 @@ import pytest
 from botocore.exceptions import ClientError, EndpointConnectionError
 from moto import mock_aws
 
-from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
-from cnes_infra.billing.dynamodb_items import utc_attribute
-from cnes_infra.billing.keys import stripe_reconciliation_cursor_key
-from cnes_infra.billing.reconciliation_cursor import (
+from cnes_domain.billing.core.errors import BillingDependencyError, PermanentBillingError
+from cnes_infra.billing.core.dynamodb_items import utc_attribute
+from cnes_infra.billing.core.keys import stripe_reconciliation_cursor_key
+from cnes_infra.billing.core.reconciliation_cursor import (
     EMPTY_RECONCILIATION_CURSOR,
     RECONCILIATION_CURSOR_ENTITY,
     DynamoReconciliationCursor,

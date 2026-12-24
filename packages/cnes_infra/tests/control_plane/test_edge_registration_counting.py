@@ -10,15 +10,15 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from cnes_domain.billing.models import BillingEnforcementMode
+from cnes_domain.billing.core.models import BillingEnforcementMode
 from cnes_domain.control_plane.entities import Agent
 from cnes_domain.control_plane.enums import AgentState
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.keys import capacity_usage_key, pending_capacity_key
-from cnes_infra.billing.settings import BillingSettings
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.runtime.profiles import BillingMode
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.core.keys import capacity_usage_key, pending_capacity_key
+from cnes_infra.billing.settings.settings import BillingSettings
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
     TABLE_NAME,

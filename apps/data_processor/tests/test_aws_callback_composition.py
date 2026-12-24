@@ -29,27 +29,24 @@ from apps.data_processor.tests.test_aws_unit_composition import (
     _seed_graph,
     _seed_output,
 )
-from cnes_domain.billing import BillingConcurrencyPolicy, RunExecutionPermit
-from cnes_domain.billing.commands import SnapshotWrite
-from cnes_domain.billing.errors import EntitlementDenied
-from cnes_domain.billing.execution import RunExecutionBindingCommand
-from cnes_domain.billing.models import ReadConsistency, SubscriptionStatus
+from cnes_domain.billing.core.commands import SnapshotWrite
+from cnes_domain.billing.core.errors import EntitlementDenied
+from cnes_domain.billing.core.execution import RunExecutionBindingCommand, RunExecutionPermit
+from cnes_domain.billing.core.execution_policy import BillingConcurrencyPolicy
+from cnes_domain.billing.core.models import ReadConsistency, SubscriptionStatus
 from cnes_domain.control_plane.commands import ReserveRunDispatch, TransitionRun
-from cnes_domain.control_plane.dispatch_start import (
-    DispatchStartClaim,
-    StartAdmission,
-    claim_dispatch_start,
-)
+from cnes_domain.control_plane.dispatch_start import DispatchStartClaim
 from cnes_domain.control_plane.entities import RunDispatch
 from cnes_domain.control_plane.enums import DispatchState, RunState
-from cnes_domain.control_plane.environment_gate import AcquireUnitPermit, BindUnitPermit
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode, LeaseLost
+from cnes_domain.environment_gate.gate import AcquireUnitPermit, BindUnitPermit
+from cnes_domain.environment_gate.ports import UnitAdmission
+from cnes_domain.execution.ports import ExecutionPermit, StartRunExecution
 from cnes_domain.orchestration.dispatch_admission import dispatch_holder
-from cnes_domain.ports.environment_gate import UnitAdmission
-from cnes_domain.ports.processing import ExecutionPermit, StartRunExecution
+from cnes_domain.orchestration.dispatch_start import StartAdmission, claim_dispatch_start
 from cnes_infra.aws.processor_settings import AwsRecoverySettings, AwsUnitSettings
-from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.settings import BillingSettings
+from cnes_infra.billing.catalog.dynamodb_projection import DynamoEntitlementProjection
+from cnes_infra.billing.settings.settings import BillingSettings
 from data_processor.aws_composition import (
     AwsExecutionPolicy,
     build_aws_recovery_runtime,

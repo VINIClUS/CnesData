@@ -92,13 +92,15 @@ Cada rollback automático tem 15 min. Se o console não mostrar `dashboard_rollb
 do `rollback` da API, rode os caminhos 2 e 3 à mão.
 
 Uma falha só na `tag` não desfaz nada: a release está no ar. Crie a tag à mão, com o próximo
-número do dia, no `commit` do `release.json` arquivado pelo build (`out/release/release.json`),
-nunca no HEAD do `main`. Num rollback por `RELEASE_TREE` o HEAD tem a tree ruim, e uma tag nele
-faria o caminho 1 reimplantar a release ruim depois. É o mesmo alvo do passo `tag`:
+número do dia, no `commit` do `release.json` arquivado pelo build (`out/release/release.json`).
+Ele serve na promoção e no rollback. Num rollback por `RELEASE_TREE`, nunca use o HEAD do `main`:
+o HEAD tem a tree ruim, e uma tag nele faria o caminho 1 reimplantar a release ruim depois. No
+rollback, é o mesmo alvo do passo `tag`. Na promoção normal, o passo usa o HEAD, de mesma tree.
 
 ```bash
 git ls-remote --tags origin 'refs/tags/prod/*' \
   | uv run --locked --no-dev --package cnes-infra python -m deploy.release next-tag
 COMMIT="$(jq -r .commit release.json)"
+git fetch origin
 git tag <tag> "$COMMIT" && git push origin "refs/tags/<tag>"
 ```

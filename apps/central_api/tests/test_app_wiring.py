@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import pytest
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -211,7 +211,7 @@ def _aws_client(monkeypatch, signed=None):
     from fastapi import Request
     from fastapi.testclient import TestClient
 
-    from cnes_domain.tenant import get_tenant_id
+    from cnes_domain.kernel.tenant import get_tenant_id
 
     _aws_env(monkeypatch)
     app = _make_app()
@@ -326,7 +326,7 @@ def test_aws_serving_entrega_envelope_com_principal_e_tenant_autorizados(monkeyp
     from datetime import UTC, datetime
     from unittest.mock import Mock
 
-    from central_api.serving import S3SignedServingAccess, SignedServingGrant
+    from central_api.serving.aws_signed import S3SignedServingAccess, SignedServingGrant
 
     signed = Mock(spec=S3SignedServingAccess)
     signed.grant.return_value = SignedServingGrant(

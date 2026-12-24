@@ -35,7 +35,7 @@ from datetime import UTC, datetime
 import boto3
 
 from cnes_domain.control_plane.entities import Membership
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store import DynamoDBControlPlane
 
 now = datetime.now(UTC)
 control = DynamoDBControlPlane(boto3.client("dynamodb"), "<tabela>", lambda: now)

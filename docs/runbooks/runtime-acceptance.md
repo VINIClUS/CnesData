@@ -79,6 +79,10 @@ remova `--remove-orphans` para obter verde.
 
 ## Evidência e limites
 
+> **Registro datado (marcado em 2026-12-23).** Esta seção relata execuções passadas do gate
+> (#377); contagens, SHAs e ruleset são daquelas execuções e não foram conferidos ao vivo.
+> Para o que vale hoje, use as seções acima e `.github/workflows/production-runtime.yml`.
+
 A execução oficial candidata foi feita na branch `codex/prod-012-runtime-acceptance`,
 no SHA `7c382d44f07afdff7680eaae5ce09f9342d66ce4`, com base
 `709394c09969001fa41df5d885f10c9e821b06c9`. O workflow dedicado terminou com

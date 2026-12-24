@@ -24,7 +24,6 @@ var nonDBEnvAllowlist = map[string]bool{
 	"TENANT_ID":               true,
 	"COD_MUN_IBGE":            true,
 	"DUMP_MAX_JITTER_SECONDS": true,
-	"FIREBIRD_DLL":            true,
 }
 
 var prefixedDBVarPattern = regexp.MustCompile(`^(CNES|SIHD|BPA)_DB_(HOST|PORT|PATH|USER|CHARSET)$`)

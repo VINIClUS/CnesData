@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from cnes_domain.control_plane.commands import ClaimRunUnit
+from cnes_domain.control_plane import ClaimRunUnit
 
 if TYPE_CHECKING:
-    from cnes_domain.control_plane.entities import RunUnit
-    from cnes_domain.ports.processing import RunUnitMessage
+    from cnes_domain.control_plane import RunUnit
+    from cnes_domain.execution import RunUnitMessage
     from data_processor.orchestration.unit_worker import UnitWorker
 
 

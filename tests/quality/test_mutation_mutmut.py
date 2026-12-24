@@ -49,7 +49,7 @@ def _touch(root: Path, relative: str, text: str = "") -> Path:
 
 def _repo(tmp_path: Path) -> Path:
     repo = tmp_path / "repo"
-    _touch(repo, f"{_DOMAIN}/competencia.py", "def f():\n    return 1\n")
+    _touch(repo, f"{_DOMAIN}/kernel/competencia.py", "def f():\n    return 1\n")
     _touch(repo, f"{_DOMAIN}/billing/__init__.py", "def g():\n    return 2\n")
     _touch(repo, f"{_DOMAIN}/control_plane/entities.py")
     _touch(repo, f"{_PIPELINE}/pipeline/delta_reconstruction.py")
@@ -62,16 +62,16 @@ def _results(*rows: tuple[str, str]) -> str:
 
 def test_score_do_modulo_conta_killed_e_timeout_sobre_total_sem_skipped(tmp_path: Path) -> None:
     results = _results(
-        ("cnes_domain.competencia.x_f__mutmut_1", "killed"),
-        ("cnes_domain.competencia.x_f__mutmut_2", "timeout"),
-        ("cnes_domain.competencia.x_f__mutmut_3", "survived"),
-        ("cnes_domain.competencia.x_f__mutmut_4", "no tests"),
-        ("cnes_domain.competencia.x_f__mutmut_5", "skipped"),
+        ("cnes_domain.kernel.competencia.x_f__mutmut_1", "killed"),
+        ("cnes_domain.kernel.competencia.x_f__mutmut_2", "timeout"),
+        ("cnes_domain.kernel.competencia.x_f__mutmut_3", "survived"),
+        ("cnes_domain.kernel.competencia.x_f__mutmut_4", "no tests"),
+        ("cnes_domain.kernel.competencia.x_f__mutmut_5", "skipped"),
     )
 
     lines = score_lines(results, SHARDS["cnes_domain"], _repo(tmp_path))
 
-    assert lines == [f"{_DOMAIN}/competencia.py::mutmut::cnes_domain.competencia 50"]
+    assert lines == [f"{_DOMAIN}/kernel/competencia.py::mutmut::cnes_domain.kernel.competencia 50"]
 
 
 def test_chave_usa_init_do_pacote_e_modulo_de_metodo_de_classe(tmp_path: Path) -> None:
@@ -92,13 +92,13 @@ def test_chave_usa_init_do_pacote_e_modulo_de_metodo_de_classe(tmp_path: Path) -
 
 def test_ignora_mutantes_de_outro_shard_mesmo_nao_checados(tmp_path: Path) -> None:
     results = _results(
-        ("cnes_domain.competencia.x_f__mutmut_1", "killed"),
+        ("cnes_domain.kernel.competencia.x_f__mutmut_1", "killed"),
         ("data_processor.pipeline.delta_reconstruction.x_h__mutmut_1", "not checked"),
     )
 
     lines = score_lines(results, SHARDS["cnes_domain"], _repo(tmp_path))
 
-    assert lines == [f"{_DOMAIN}/competencia.py::mutmut::cnes_domain.competencia 100"]
+    assert lines == [f"{_DOMAIN}/kernel/competencia.py::mutmut::cnes_domain.kernel.competencia 100"]
 
 
 @pytest.mark.parametrize("status", ["not checked", "check was interrupted by user", "segfault"])
@@ -110,7 +110,7 @@ def test_recusa_execucao_incompleta_no_shard(tmp_path: Path, status: str) -> Non
 
 
 def test_recusa_status_desconhecido(tmp_path: Path) -> None:
-    results = _results(("cnes_domain.competencia.x_f__mutmut_1", "vivo"))
+    results = _results(("cnes_domain.kernel.competencia.x_f__mutmut_1", "vivo"))
 
     with pytest.raises(MutmutError, match="mutmut_status_unknown"):
         score_lines(results, SHARDS["cnes_domain"], _repo(tmp_path))
@@ -126,7 +126,7 @@ def test_repassa_da_baseline_so_as_chaves_dos_shards_que_nao_rodaram() -> None:
         "tool": "mutmut",
         "kind": "scores",
         "entries": {
-            f"{_DOMAIN}/competencia.py::mutmut::cnes_domain.competencia": 80.5,
+            f"{_DOMAIN}/kernel/competencia.py::mutmut::cnes_domain.kernel.competencia": 80.5,
             f"{_PIPELINE}/pipeline/x.py::mutmut::data_processor.pipeline.x": 70,
         },
     }
@@ -159,7 +159,9 @@ def test_stage_copia_pacotes_para_src_e_os_arquivos_do_also_copy(tmp_path: Path)
 
     build_stage(repo, stage)
 
-    assert (stage / "src/cnes_domain/competencia.py").read_text() == "def f():\n    return 1\n"
+    assert (
+        stage / "src/cnes_domain/kernel/competencia.py"
+    ).read_text() == "def f():\n    return 1\n"
     assert (stage / "src/data_processor/pipeline/delta_reconstruction.py").is_file()
     assert (stage / "packages/cnes_domain/tests/test_competencia.py").is_file()
     assert (stage / "docs/fixtures/data-plane/a.json").is_file()
@@ -239,13 +241,14 @@ def test_cli_scores_le_resultados_da_entrada_padrao(
     repo = _repo(tmp_path)
     monkeypatch.chdir(repo)
     monkeypatch.setattr(
-        "sys.stdin", io.StringIO(_results(("cnes_domain.competencia.x_f__mutmut_1", "killed")))
+        "sys.stdin",
+        io.StringIO(_results(("cnes_domain.kernel.competencia.x_f__mutmut_1", "killed"))),
     )
 
     assert main(["scores", "--shard", "cnes_domain"]) == 0
     assert (
         capsys.readouterr().out
-        == f"{_DOMAIN}/competencia.py::mutmut::cnes_domain.competencia 100\n"
+        == f"{_DOMAIN}/kernel/competencia.py::mutmut::cnes_domain.kernel.competencia 100\n"
     )
 
 

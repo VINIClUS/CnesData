@@ -38,13 +38,13 @@ from apps.data_processor.tests.orchestration.test_coordinator_environment_gate i
     gate,
     store,
 )
-from cnes_domain.billing.errors import EntitlementDenied
+from cnes_domain.billing.core.errors import EntitlementDenied
 from cnes_domain.control_plane.commands import FinalizeRunCancellation, FinishRunDispatch
 from cnes_domain.control_plane.entities import OutboxEvent
 from cnes_domain.control_plane.enums import DispatchOutcome, RunState, RunUnitState
-from cnes_domain.control_plane.environment_gate import ClosePromotionFence
-from cnes_domain.ports.environment_gate import DeferralReason, DispatchDeferred, UnitAdmission
-from cnes_domain.ports.processing import (
+from cnes_domain.environment_gate.gate import ClosePromotionFence
+from cnes_domain.environment_gate.ports import DeferralReason, DispatchDeferred, UnitAdmission
+from cnes_domain.execution.ports import (
     CancelRunExecution,
     ExecutionCallbacks,
     ExecutionPermit,
@@ -73,11 +73,11 @@ if TYPE_CHECKING:
         _StepFunctions,
     )
     from cnes_domain.control_plane.entities import Run, RunDispatch, RunUnit
-    from cnes_domain.control_plane.environment_gate import PermitHolder
-    from cnes_domain.ports.environment_gate import ExecutionObservation
-    from cnes_domain.ports.processing import ConcurrencyPolicy
-    from cnes_domain.types import TenantId
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_domain.environment_gate.gate import PermitHolder
+    from cnes_domain.environment_gate.ports import ExecutionObservation
+    from cnes_domain.execution.ports import ConcurrencyPolicy
+    from cnes_domain.kernel.types import TenantId
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 __all__ = ["adapter", "clock", "coordinator", "executor", "gate", "store"]
 _PERMIT_HELD = DispatchDeferred(DeferralReason.PERMIT_HELD)

@@ -7,14 +7,14 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from data_processor.orchestration.coordinator import RecoveryFailed
+from data_processor.orchestration import RecoveryFailed
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
-    from cnes_domain.ports.control_plane import ControlPlanePort
-    from data_processor.orchestration.coordinator import CoordinatorResult, PipelineCoordinator
+    from cnes_domain.ports import ControlPlanePort
+    from data_processor.orchestration import CoordinatorResult, PipelineCoordinator
 
 logger = logging.getLogger(__name__)
 

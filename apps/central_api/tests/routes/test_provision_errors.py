@@ -13,12 +13,12 @@ from fastapi.testclient import TestClient
 from central_api.app import _oauth_error_handler
 from central_api.routes import provision
 from cnes_domain.auth.certificates import CertificateConflict, CertificateStoreUnavailable
-from cnes_domain.refresh_tokens import (
+from cnes_domain.auth.refresh_tokens import (
     RefreshTokenConflict,
     RefreshTokenInvalid,
     RefreshTokenUnavailable,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth import AccessTokenStore, CertAuthority
 from cnes_infra.auth.errors import OAuthError
 

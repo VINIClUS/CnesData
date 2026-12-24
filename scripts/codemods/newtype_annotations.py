@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAP = {"tenant_id": "TenantId"}
-DEFAULT_MODULE = "cnes_domain.types"
+DEFAULT_MODULE = "cnes_domain.kernel.types"
 _SKIPPED_DIRS = frozenset({".venv", "node_modules", "__pycache__"})
 _EXCLUDED_ROOTS = (("packages", "cnes_contracts"),)
 

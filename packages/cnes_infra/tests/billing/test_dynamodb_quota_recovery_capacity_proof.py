@@ -1,9 +1,9 @@
 """Testes da prova de consumo na recuperação de reservas de capacidade."""
 
-from cnes_domain.billing.models import CapacityKind, ReservationStatus
+from cnes_domain.billing.core.models import CapacityKind, ReservationStatus
 from cnes_domain.control_plane.entities import Agent, Tenant
 from cnes_domain.control_plane.enums import AgentState
-from cnes_infra.billing.dynamodb_items import encode_link
+from cnes_infra.billing.core.dynamodb_items import encode_link
 from packages.cnes_infra.tests.billing.billing_factories import TABLE_NAME, make_link
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,

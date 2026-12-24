@@ -10,12 +10,7 @@ from typing import cast
 
 from dotenv import load_dotenv
 
-from cnes_domain.config import (
-    _RE_CNPJ_14,  # pyright: ignore[reportPrivateUsage]
-    _RE_COD_MUN_6,  # pyright: ignore[reportPrivateUsage]
-    _RE_IBGE7,  # pyright: ignore[reportPrivateUsage]
-    validar_formato,
-)
+from cnes_domain.runtime import RE_CNPJ_14, RE_COD_MUN_6, RE_IBGE7, validar_formato
 
 
 def _find_project_root() -> Path:
@@ -235,17 +230,17 @@ _LAZY_ATTRS: dict[str, Callable[[], object]] = {
     "COD_MUN_IBGE": lambda: validar_formato(
         "COD_MUN_IBGE",
         _exigir("COD_MUN_IBGE"),
-        _RE_COD_MUN_6,
+        RE_COD_MUN_6,
     ),
     "ID_MUNICIPIO_IBGE7": lambda: validar_formato(
         "ID_MUNICIPIO_IBGE7",
         _exigir("ID_MUNICIPIO_IBGE7"),
-        _RE_IBGE7,
+        RE_IBGE7,
     ),
     "CNPJ_MANTENEDORA": lambda: validar_formato(
         "CNPJ_MANTENEDORA",
         _exigir("CNPJ_MANTENEDORA"),
-        _RE_CNPJ_14,
+        RE_CNPJ_14,
     ),
 }
 

@@ -7,24 +7,24 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.errors import PermanentBillingError
-from cnes_domain.billing.models import CapacityKind, ReservationStatus
-from cnes_domain.types import TenantId
-from cnes_infra.billing._dynamodb_quota_items import (
+from cnes_domain.billing.core.errors import PermanentBillingError
+from cnes_domain.billing.core.models import CapacityKind, ReservationStatus
+from cnes_domain.kernel.types import TenantId
+from cnes_infra.billing.core.keys import entitlement_snapshot_key
+from cnes_infra.billing.quota._dynamodb_quota_items import (
     decode_capacity_reservation,
     decode_run_billing_state,
     encode_capacity_reservation,
     encode_run_billing_state,
     encode_run_lookup,
 )
-from cnes_infra.billing.dynamodb_quota_actions import (
+from cnes_infra.billing.quota.dynamodb_quota_actions import (
     CapacityClaim,
     claim_capacity_actions,
     entitlement_guard,
     run_of_lookup,
     stored_companion,
 )
-from cnes_infra.billing.keys import entitlement_snapshot_key
 from cnes_infra.control_plane.dynamodb_codec import payload
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, TENANT

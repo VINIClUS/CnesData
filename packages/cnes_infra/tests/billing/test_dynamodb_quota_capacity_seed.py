@@ -4,9 +4,9 @@ import logging
 
 import pytest
 
-from cnes_domain.billing.errors import EntitlementDenied, QuotaExceeded
-from cnes_domain.billing.models import CapacityKind, RunAuthorization
-from cnes_infra.billing.keys import capacity_usage_key, usage_key
+from cnes_domain.billing.core.errors import EntitlementDenied, QuotaExceeded
+from cnes_domain.billing.core.models import CapacityKind, RunAuthorization
+from cnes_infra.billing.core.keys import capacity_usage_key, usage_key
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from packages.cnes_infra.tests.billing.billing_factories import TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import (

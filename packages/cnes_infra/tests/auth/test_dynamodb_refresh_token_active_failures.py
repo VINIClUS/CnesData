@@ -10,12 +10,12 @@ from uuid import UUID
 import pytest
 from botocore.exceptions import ClientError, EndpointConnectionError
 
-from cnes_domain.refresh_tokens import (
+from cnes_domain.auth.refresh_tokens import (
     RefreshTokenContext,
     RefreshTokenInvalid,
     RefreshTokenUnavailable,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from packages.cnes_infra.tests.auth.dynamodb_refresh_cas_support import keys, pair
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
     AGENT,

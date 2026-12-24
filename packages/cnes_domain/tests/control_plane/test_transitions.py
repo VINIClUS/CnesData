@@ -23,7 +23,7 @@ from cnes_domain.control_plane.transitions import (
     transition_run,
     transition_run_unit,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 
@@ -278,10 +278,10 @@ def test_degradacao_rejeita_contexto_invalido(
 
 
 def test_modulos_do_dominio_nao_importam_infra_ou_frameworks() -> None:
-    root = Path(__file__).parents[2] / "src/cnes_domain/control_plane"
+    root = Path(__file__).parents[2] / "src/cnes_domain"
     forbidden = {"boto3", "fastapi", "sqlalchemy", "cnes_infra"}
     imported: set[str] = set()
-    for path in root.glob("*.py"):
+    for path in root.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):

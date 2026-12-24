@@ -8,10 +8,10 @@ from uuid import uuid4
 
 import pytest
 
-from cnes_domain.billing.errors import BillingDisabledError
-from cnes_domain.billing.execution import RunExecutionBindingCommand
-from cnes_domain.billing.models import ReadConsistency, ReservationStatus, SubscriptionStatus
-from cnes_domain.billing.revocation import (
+from cnes_domain.billing.core.errors import BillingDisabledError
+from cnes_domain.billing.core.execution import RunExecutionBindingCommand
+from cnes_domain.billing.core.models import ReadConsistency, ReservationStatus, SubscriptionStatus
+from cnes_domain.billing.revocation.service import (
     ImmediateRevocationCommand,
     ImmediateRevocationService,
     RevocationDependencies,
@@ -27,10 +27,10 @@ from cnes_domain.control_plane.enums import (
     RunState,
     RunUnitState,
 )
-from cnes_domain.ports.processing import CancelRunExecution
-from cnes_infra.billing.audit_outbox import DynamoBillingAudit
-from cnes_infra.billing.disabled import DisabledEntitlementProjection
-from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
+from cnes_domain.execution.ports import CancelRunExecution
+from cnes_infra.billing.catalog.dynamodb_projection import DynamoEntitlementProjection
+from cnes_infra.billing.core.audit_outbox import DynamoBillingAudit
+from cnes_infra.billing.disabled.adapters import DisabledEntitlementProjection
 from cnes_infra.control_plane.dynamodb_keys import dispatch_key
 from packages.cnes_infra.tests.billing.billing_factories import NOW
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, TENANT

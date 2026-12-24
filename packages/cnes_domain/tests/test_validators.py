@@ -1,10 +1,10 @@
-"""Branch coverage for cnes_domain.validators."""
+"""Branch coverage for cnes_domain.kernel.validators."""
 
 from __future__ import annotations
 
 import pytest
 
-from cnes_domain.validators import (
+from cnes_domain.kernel.validators import (
     InvalidCNSError,
     InvalidCompetenciaError,
     InvalidCPFError,

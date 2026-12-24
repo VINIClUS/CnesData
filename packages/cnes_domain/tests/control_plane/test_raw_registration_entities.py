@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from cnes_domain.control_plane.commands import FailJob
 from cnes_domain.control_plane.entities import Job, RawResyncState
 from cnes_domain.control_plane.enums import JobState
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 HASH = "a" * 64

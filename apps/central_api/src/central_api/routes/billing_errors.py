@@ -6,7 +6,7 @@ from contextlib import contextmanager
 
 from fastapi import HTTPException
 
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core import (
     BillingDependencyError,
     BillingError,
     BillingTenantConflict,

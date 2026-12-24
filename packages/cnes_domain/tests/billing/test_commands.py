@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing import commands as cmd
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core import commands as cmd
+from cnes_domain.billing.core.models import (
     BillingAccount,
     BillingAccountStatus,
     BillingAccountTenantLink,
@@ -20,7 +20,7 @@ from cnes_domain.billing.models import (
     SubscriptionStatus,
 )
 from cnes_domain.control_plane.entities import RunDependency, Tenant
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 _NOW = datetime(2026, 9, 1, 12, tzinfo=UTC)
 _LATER = datetime(2026, 10, 1, 12, tzinfo=UTC)

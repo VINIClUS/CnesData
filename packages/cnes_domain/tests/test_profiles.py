@@ -3,12 +3,7 @@ from typing import Any, cast
 import pytest
 from pydantic import ValidationError
 
-from cnes_domain.profiles import (
-    BillingMode,
-    ProfileSettings,
-    RuntimeProfile,
-    parse_profile,
-)
+from cnes_domain.runtime.profiles import BillingMode, ProfileSettings, RuntimeProfile, parse_profile
 
 
 def test_aplica_defaults_no_profile_aws() -> None:

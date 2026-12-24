@@ -1,5 +1,11 @@
 # CnesData — Stripe Billing, Entitlements e Revogação
 
+> **Histórico, parcialmente superado (documento de 2026-08-16).** O perfil local citado aqui não
+> existe mais; sem cota e sem Stripe é hoje `BILLING_MODE=disabled`, o padrão.
+> Ainda vale: cópia do entitlement no DynamoDB, inbox de webhooks aplicada por worker e revogação
+> com fencing. Nenhuma rota cria reserva de run; ver o documento atual.
+> Documento atual: [fluxo de billing](../../architecture/billing-flow.md).
+
 **Status:** aprovado para planejamento
 
 **Data:** 2026-08-16

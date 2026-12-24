@@ -6,7 +6,7 @@ from uuid import uuid4
 import polars as pl
 import pytest
 
-from data_processor.adapters.sia_adapter import (
+from data_processor.sources.sia.sia_adapter import (
     canonicalize_bpi,
     map_apa_to_fato,
     map_bpi_to_fato,

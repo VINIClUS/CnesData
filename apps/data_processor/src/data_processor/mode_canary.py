@@ -6,23 +6,23 @@ import json
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Final, cast
 
-from cnes_domain.orchestration.mode_canary import (
+from cnes_domain.orchestration import (
     ModeCanaryBinding,
     SyntheticContextRequired,
     is_mode_canary_namespace,
 )
-from cnes_infra.aws.mode_canary import canonical_text, start_effect_id
-from cnes_infra.control_plane.dynamodb_keys import run_partition
+from cnes_infra.aws import canonical_text, start_effect_id
+from cnes_infra.control_plane import run_partition
 from data_processor.deadline import shorten_active_deadline
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
-    from cnes_domain.control_plane.environment_gate import PermitHolder
-    from cnes_domain.ports.object_store import ObjectStorePort
-    from cnes_domain.ports.processing import StartRunExecution
-    from cnes_infra.aws.mode_canary import ModeCanaryContext
+    from cnes_domain.environment_gate import PermitHolder
+    from cnes_domain.execution import StartRunExecution
+    from cnes_domain.ports import ObjectStorePort
+    from cnes_infra.aws import ModeCanaryContext
 
 _BINDING_FIELDS: Final = frozenset(
     {

@@ -1,10 +1,10 @@
 id: tenant-id-outside-constructor
 valid:
   - tenant = parse_tenant_id(raw)
-  - from cnes_domain.types import TenantId
+  - from cnes_domain.kernel.types import TenantId
   - |
     if TYPE_CHECKING:
-        from cnes_domain.types import TenantId
+        from cnes_domain.kernel.types import TenantId
   - |
     def carrega(tenant_id: TenantId, outro: "TenantId") -> list[TenantId]:
         return [tenant_id]
@@ -18,18 +18,18 @@ valid:
   - |
     MAPA = {"tenant_id": "TenantId"}
   - logger.info("TenantId inválido tenant=%s", raw)
-  - add_needed_import(context, "cnes_domain.types", "TenantId")
+  - add_needed_import(context, "cnes_domain.kernel.types", "TenantId")
   - texto = cast("str", raw)
   - erro = TenantIdError("tenant_invalid")
   - outro = cast("TenantIdLike", raw)
 invalid:
   - tenant = TenantId("354130")
   - tenant = types.TenantId(raw)
-  - from cnes_domain.types import TenantId as T
+  - from cnes_domain.kernel.types import TenantId as T
   - Alias = TenantId
   - tenant = cast(TenantId, raw)
   - tenant = cast("TenantId", raw)
-  - tenant = cast('cnes_domain.types.TenantId', raw)
+  - tenant = cast('cnes_domain.kernel.types.TenantId', raw)
   - tenant = c("TenantId", raw)
   - tenant = cast("TenantId | None", raw)
   - tenant = cast("Optional[TenantId]", raw)

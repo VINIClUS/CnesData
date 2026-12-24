@@ -26,7 +26,8 @@ from apps.data_processor.tests.orchestration.test_coordinator import (
 )
 from cnes_domain.control_plane.commands import ClaimRunUnit
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunState
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.control_plane.errors import FenceRejected
+from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
     AcquisitionStatus,
     BindUnitPermit,
@@ -35,21 +36,20 @@ from cnes_domain.control_plane.environment_gate import (
     ReleaseUnitPermit,
     UnitPermit,
 )
-from cnes_domain.control_plane.errors import FenceRejected
-from cnes_domain.orchestration.dispatch_admission import (
-    ABSENCE_PROOF_GRACE_SECONDS,
-    AdmissionDependencies,
-    EnvironmentAdmission,
-    UnitPermitLost,
-)
-from cnes_domain.ports.environment_gate import (
+from cnes_domain.environment_gate.ports import (
     DeferralReason,
     DispatchDeferred,
     ExecutionObservation,
     ExecutionPresence,
     UnitAdmission,
 )
-from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig, ExecutionStatus
+from cnes_domain.execution.ports import ExecutionCallbacks, ExecutionPolicyConfig, ExecutionStatus
+from cnes_domain.orchestration.dispatch_admission import (
+    ABSENCE_PROOF_GRACE_SECONDS,
+    AdmissionDependencies,
+    EnvironmentAdmission,
+    UnitPermitLost,
+)
 from data_processor.orchestration.coordinator import (
     CoordinatorDependencies,
     CoordinatorResult,
@@ -69,8 +69,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
     from cnes_domain.control_plane.entities import Run, RunDispatch
-    from cnes_domain.ports.processing import CancelRunExecution, StartRunExecution
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_domain.execution.ports import CancelRunExecution, StartRunExecution
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 _ENVIRONMENT = "prod"
 _LEASE_SECONDS = 3600

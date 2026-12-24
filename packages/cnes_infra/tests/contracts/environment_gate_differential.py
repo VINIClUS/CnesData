@@ -7,7 +7,7 @@ from datetime import timedelta
 from random import Random
 from typing import TYPE_CHECKING, Any, Final
 
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
     BindUnitPermit,
     ClosePromotionFence,
@@ -18,9 +18,9 @@ from cnes_domain.control_plane.environment_gate import (
     ReopenPromotionFence,
     UnitPermit,
 )
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.control_plane.dynamodb_environment_gate import fence_key, semaphore_key
 from cnes_infra.control_plane.dynamodb_keys import item_key
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_environment_gate import fence_key, semaphore_key
 from packages.cnes_infra.tests.contracts.environment_gate_contract import (
     CANARY,
     ENV,

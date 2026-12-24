@@ -14,7 +14,7 @@ from cnes_domain.auth.certificates import (
     CertificateRecord,
     CertificateRegisterPort,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.dynamodb_certificates import DynamoDBCertificateRegister
 
 _TABLE = "certificate-identity"

@@ -7,12 +7,12 @@ from dataclasses import dataclass
 from io import BytesIO
 from typing import TYPE_CHECKING, Final, cast
 
-from data_processor.orchestration.attempt_store import AttemptObjectStore
+from data_processor.orchestration import AttemptObjectStore
 
 if TYPE_CHECKING:
     from typing import BinaryIO
 
-    from cnes_domain.ports.object_store import ObjectStat
+    from cnes_domain.ports import ObjectStat
 
 PII_DENY_LIST: Final[frozenset[str]] = frozenset(
     {

@@ -15,28 +15,28 @@ from apps.data_processor.tests.orchestration.test_coordinator import (
     _full_manifests,
     _processor,
 )
-from cnes_domain.billing.commands import AuthorizedRunCommand
-from cnes_domain.billing.models import BillingEnforcementMode, RunAuthorization
+from cnes_domain.billing.core.commands import AuthorizedRunCommand
+from cnes_domain.billing.core.models import BillingEnforcementMode, RunAuthorization
 from cnes_domain.control_plane.commands import ClaimRunUnit, PutRunUnits, TransitionRun
 from cnes_domain.control_plane.entities import OutboxEvent, Run, RunDependency, RunDispatch
 from cnes_domain.control_plane.enums import RunState
-from cnes_domain.orchestration.planner import PlanRequest, RunPlan, plan_run
-from cnes_domain.ports.processing import (
+from cnes_domain.execution.ports import (
     ExecutionCallbacks,
     ExecutionPermit,
     ExecutionPolicyConfig,
     ExecutionStatus,
     StartRunExecution,
 )
-from cnes_domain.profiles import BillingMode
-from cnes_infra.billing.settings import BillingSettings
-from cnes_infra.billing.wiring import (
+from cnes_domain.orchestration.planner import PlanRequest, RunPlan, plan_run
+from cnes_domain.runtime.profiles import BillingMode
+from cnes_infra.billing.settings.settings import BillingSettings
+from cnes_infra.billing.wiring.enforcement import (
     BillingGateResources,
     build_entitlement_gate,
     build_execution_callbacks,
 )
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import outbox_key
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from data_processor.orchestration.coordinator import CoordinatorDependencies, PipelineCoordinator
 from data_processor.orchestration.publisher import DatasetPublisher
 from data_processor.orchestration.unit_worker import UnitWorker, UnitWorkerDependencies

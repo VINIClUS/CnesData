@@ -17,6 +17,10 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 ## Functionalities
 
 - `GET /api/v1/system/health` — healthcheck sem banco; `db_connected: true` fixo (smoke do deploy)
+- `GET /health/ready` — prontidão, fora do OpenAPI e sem auth: consulta o STS (sucesso vale 60 s);
+  `200 ready` ou `503 not_ready`
+- `/api/v1/edge/*` — claim e heartbeat de jobs raw, upload do objeto e registro do manifesto
+  (mTLS, `require_edge_agent`)
 - `POST /api/v1/admin/raw-jobs/enqueue` — cria até dez jobs raw idempotentes por competência
 - `GET /api/v1/agents/whoami` — identidade do cert mTLS (`require_agent_cert`); smoke do `register`
 - AuthMiddleware (OIDC, só `PROFILE=aws`) — Bearer + `X-Tenant-Id` em /api/v1/dashboard/*
@@ -55,7 +59,7 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 - `POST /api/v1/public/leads` — captação pública do formulário de contato (sem auth).
   Persiste via `PublicLeadStore` (DynamoDB `PUBLIC_LEADS`), `202`,
   `422` payload inválido, `429` + `Retry-After` acima de `LEADS_RATE_LIMIT` (slowapi, chave =
-  `client_ip()` em `ratelimit.py`: só confia em `X-Forwarded-For` quando o peer do socket
+  `client_ip()` em `http/ratelimit.py`: só confia em `X-Forwarded-For` quando o peer do socket
   está em `TRUSTED_PROXY_CIDRS`; caso contrário usa sempre o IP do socket — ver Gotchas),
   `503 leads_unavailable` se o armazenamento falhar.
 - CORS explícito: `CORS_ALLOWED_ORIGINS` (lista separada por vírgula; `*` é ignorado).
@@ -86,8 +90,9 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 
 ## Requirements
 
-**Runtime deps (apps/central_api/pyproject.toml):** `fastapi`, `uvicorn`,
-`cnes_domain`, `cnes_infra` (adapters aws, `auth`, `billing`, `telemetry`).
+**Runtime deps (apps/central_api/pyproject.toml):** `cnes-infra[national]` (traz `cnes_domain` e
+os adapters aws, `auth`, `billing`, `telemetry`), `fastapi`, `uvicorn`, `httpx`, `slowapi`,
+`python-multipart`.
 
 **Env vars:**
 
@@ -97,18 +102,26 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 | `/run/config/config.json` | não (bundle da promoção) | Objeto JSON de strings aplicado ao env antes do `.env` (`cnes_infra.config.carregar_config_json`); recusa conflito com o env e chaves de credencial/endpoint (inclusive `AWS_CONFIG_FILE`/`AWS_SHARED_CREDENTIALS_FILE`) |
 | `AWS_CONFIG_FILE` | sim (target `production`) | `/etc/cnesdata/aws-config` da imagem (0444): `[default]` só com `credential_process = /usr/bin/timeout 5 /usr/local/bin/cnesdata-aws-credentials /run/credentials/aws-credentials.json`. O leitor (`docker/aws_credentials.py`, stdlib, `-IS`) valida o JSON v1 que o host publica (Roles Anywhere no host) e falha fechado com `credentials_json=<código> path=`; o botocore renova na janela advisory sem restart. O compose do host não tem `environment` (bind de diretório `:ro` em `/run/credentials`) |
 | `AWS_SHARED_CREDENTIALS_FILE`, `AWS_EC2_METADATA_DISABLED` | sim (target `production`) | `/dev/null` e `true`, da imagem. O `production-entrypoint` exige os cinco settings (com `PROFILE=aws` e `AWS_PRODUCTION_POLICY=true`), sai com 2 e `key=value` para chave estática, perfil, web identity, provider de container, `AWS_CREDENTIAL_FILE` ou `BOTO_CONFIG`, e roda o leitor como preflight (stdout descartado) antes do `exec` do uvicorn |
-| `API_HOST` | opcional | Default `0.0.0.0` |
-| `API_PORT` | opcional | Default `8000` |
+| `AWS_REGION`, `AWS_CONTROL_PLANE_TABLE`, `AWS_DATA_BUCKET`, `AWS_AUDIT_BUCKET`, `AWS_STATE_MACHINE_ARN`, `AWS_PROCESSOR_CONTAINER_NAME`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, `AWS_AUDIT_RETENTION_DAYS` | sim | `AwsRuntimeSettings.from_mapping`. Com `AWS_PRODUCTION_POLICY=true` também é exigida `OIDC_DOMAIN` (sem a política, é recusada), que não está no `.env.example`; demais opcionais e política de produção em `.env.example` |
+| `API_HOST`, `API_PORT` | não | Lidas por `cnes_infra.config`, mas a API não as usa: host e porta vêm do `uvicorn` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | opcional | Tracing (se OTel SDK instalado) |
 | `BILLING_MODE` | não | `disabled` (default) \| `stripe` (só `PROFILE=aws`); demais `BILLING_*`/`STRIPE_*`: `.env.example` |
-| `ADMIN_TOKEN` | opcional | `X-Admin-Token` das rotas admin (`deps.require_admin_token`); vazio = 503 `admin_disabled` |
+| `ADMIN_TOKEN` | opcional | `X-Admin-Token` das rotas admin (`http/admin_auth.py`); vazio = 503 `admin_disabled` |
 | `RAW_BACKEND`, `RAW_AWS_*` | proibidas | Sob `PROFILE=aws` falham no boot (`raw_backend=forbidden`) |
 | `AUTH_CA_CERT_PATH`, `AUTH_CA_KEY_PATH` | não | PEM da CA raiz; ausentes → provisionamento 503 |
-| `AUTH_DEVICE_VERIFICATION_URI` | sim (no boot) | Public URL of dashboard /activate page |
+| `AUTH_DEVICE_VERIFICATION_URI` | não (no boot) | URL pública de `/activate`; vazia, o device flow a devolve vazia |
 | `AUTH_DEVICE_CODE_TTL` | não | seconds; device_code TTL (default 600) |
 | `AUTH_ACCESS_TOKEN_TTL` | não | seconds; access_token TTL (default 300) |
 | `AUTH_CERT_TTL_DAYS` | não | leaf cert validity (default 90) |
 | `TRUSTED_PROXY_CIDRS` | não | CIDRs separados por vírgula confiáveis para `X-Forwarded-For` no rate limiter; default vazio = nunca confia em XFF |
+
+## Rodar localmente
+
+Não há execução local completa (ver `docs/development.md`). O desenvolvimento roda pelos testes:
+`uv run pytest apps/central_api`. O processo sobe com
+`uv run uvicorn central_api.app:create_app --factory`, mas só com as variáveis acima e recursos
+AWS acessíveis; o boot já valida a state machine no Step Functions. O boot contra os emuladores
+não foi verificado.
 
 ## Module Map
 
@@ -119,6 +132,11 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 | `src/central_api/agent_runtime.py`, `activation.py` | Stores de agente/leads por perfil; gate de ativação |
 | `src/central_api/middleware.py` | `AuthMiddleware` (OIDC + gate de tenant) |
 | `src/central_api/routes/health.py` | `/api/v1/system/health` — sem banco |
+| `src/central_api/routes/readiness.py` | `/health/ready` — STS |
+| `src/central_api/routes/raw_jobs.py`, `raw_manifests.py` | Rotas `/api/v1/edge/*` (jobs, objeto raw, manifesto) |
+| `src/central_api/routes/raw_admin.py` | Enfileiramento admin de jobs raw |
+| `src/central_api/services/` | Casos de uso: ingestão e upload raw, planejamento de runs, admissão de agente, gates de serving e billing |
+| `src/central_api/http/` | O que as rotas dividem: identidade mTLS (`agent_auth.py`), token admin, rate limit, respostas OpenAPI e 422 |
 | `src/central_api/routes/dashboard.py` | `/api/v1/dashboard/auth/me`, `/memberships` |
 | `src/central_api/routes/serving.py` | `/api/v1/dashboard/serving/{dataset}/{doc}` — leitura pointer-only (envelope 200 com URL assinada) |
 | `src/central_api/routes/oauth.py` | device flow na raiz + `activation_router` em `/api/v1` |
@@ -128,8 +146,8 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 
 ## Gotchas
 
-- **Rota pública `/api/v1/public/*`** é isenta em `AuthMiddleware`; nunca use `Depends(require_auth)`
-  nela nem exponha dados de tenant. O limiter compartilhado vive em `central_api/ratelimit.py`.
+- **Rota pública `/api/v1/public/*`** é isenta em `AuthMiddleware`; nunca exija autenticação
+  nela nem exponha dados de tenant. O limiter compartilhado vive em `central_api/http/ratelimit.py`.
 - **`TRUSTED_PROXY_CIDRS` vazio (default) faz o rate limiter ignorar `X-Forwarded-For` por
   completo** e usar sempre o IP do socket. Só popule com os CIDRs reais do proxy (Caddy/nginx)
   — nunca com `0.0.0.0/0` ou similar, senão qualquer chamador pode forjar XFF e contornar o
@@ -142,10 +160,14 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
   só a origem do dashboard (compose de produção). Preflight de origem desconhecida → 400.
 
 - **Tenant vem só de credencial (#260):** `X-Tenant-Id` sozinho não define
-  tenant. `require_tenant_header` (async, Bearer + membership) ou o cert mTLS
-  (`require_agent_cert`) chamam `set_tenant_id()`. Dependência que define
-  tenant precisa ser `async` — dep sync roda no threadpool e o ContextVar não
-  chega ao endpoint.
+  tenant. No dashboard, `AuthMiddleware._authorize_tenant` exige Bearer + membership antes de
+  chamar `set_tenant_id()`. Nos agentes, `require_agent_cert` e `edge_identity_from_cert`
+  (`http/agent_auth.py`) usam o tenant do cert mTLS. Ativação e provisionamento chamam
+  `set_tenant_id()` na própria rota. Os dois helpers mTLS são `def` síncronos: rodam no
+  threadpool e o ContextVar não chega ao endpoint, por isso as rotas usam `identity.tenant_id`.
+  Dependência nova que precise propagar o tenant tem de ser `async`. Ver
+  [ADR 0008](../../docs/adr/0008-tenant-so-pela-credencial.md) e
+  [edge-and-contracts.md](../../docs/architecture/edge-and-contracts.md).
 - **Prova de adoção da credencial é contrato com o host (#473):** em produção o lifespan chama
   `configure_json_stdout("central-api")` antes de tudo e recusa subir sem `custom-process`
   renovável. Eventos JSON do logger `cnes_infra.aws.credentials`: `aws_credentials_refreshed

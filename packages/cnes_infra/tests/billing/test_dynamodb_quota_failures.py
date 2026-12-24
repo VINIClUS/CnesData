@@ -8,22 +8,22 @@ from typing import Any
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.commands import (
+from cnes_domain.billing.core.commands import (
     ConsumeReservationCommand,
     ReleaseCapacityCommand,
     ReleaseReservationCommand,
 )
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     EntitlementDenied,
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_domain.billing.inbox import ReservationRecoveryRequest
-from cnes_domain.billing.models import ReservationStatus, SubscriptionStatus
-from cnes_infra.billing import _dynamodb_quota_items as codec
-from cnes_infra.billing._dynamodb_quota_items import IDEMPOTENCY_TTL
-from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
-from cnes_infra.billing.keys import capacity_reservation_key
+from cnes_domain.billing.core.models import ReservationStatus, SubscriptionStatus
+from cnes_domain.billing.inbox.events import ReservationRecoveryRequest
+from cnes_infra.billing.core.keys import capacity_reservation_key
+from cnes_infra.billing.quota import _dynamodb_quota_items as codec
+from cnes_infra.billing.quota._dynamodb_quota_items import IDEMPOTENCY_TTL
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.control_plane.dynamodb_codec import item_key
 from cnes_infra.control_plane.dynamodb_keys import run_entity_key
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME

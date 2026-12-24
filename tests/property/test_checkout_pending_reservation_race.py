@@ -10,9 +10,9 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from cnes_domain.billing.commands import PendingCheckout, ReservePendingCheckoutCommand
-from cnes_domain.billing.errors import PermanentBillingError
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
+from cnes_domain.billing.core.commands import PendingCheckout, ReservePendingCheckoutCommand
+from cnes_domain.billing.core.errors import PermanentBillingError
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME, create_table
 
 pytestmark = pytest.mark.race

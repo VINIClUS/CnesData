@@ -14,14 +14,14 @@ import pytest
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_domain.control_plane.entities import ManifestRef, OutboxEvent, Run, RunDependency, RunUnit
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
-from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.outbox.dispatcher import DispatchResult, dispatch_once
 from data_processor.orchestration.attempt_store import attempt_object_key, unit_attempt_prefix
 from data_processor.orchestration.publisher import DatasetPublisher, PublishRequest
 from scripts.memory_object_store import InMemoryObjectStore
 
 if TYPE_CHECKING:
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 pytestmark = [pytest.mark.chaos]
 

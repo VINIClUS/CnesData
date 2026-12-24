@@ -17,8 +17,8 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from cnes_domain.ports.processing import RunUnitMessage
-from cnes_domain.types import TenantId
+from cnes_domain.execution.ports import RunUnitMessage
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.aws.settings import AwsRuntimeConfigurationError
 from data_processor.aws_composition import AwsRecoveryRuntime, AwsUnitRuntime
 
@@ -365,7 +365,7 @@ def native():
     app = load_app()
     import data_processor.deadline as deadline
     from cnes_infra.aws.processor_settings import AwsRecoverySettings, AwsUnitSettings
-    from cnes_infra.billing.settings import BillingSettings
+    from cnes_infra.billing.settings.settings import BillingSettings
     from data_processor.aws_composition import AwsExecutionPolicy
     from data_processor.aws_composition import AwsRecoveryRuntime, AwsUnitRuntime
     from data_processor.aws_entrypoint import select_aws_invocation

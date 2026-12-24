@@ -15,10 +15,10 @@ import pytest
 from cnes_contracts.manifests.processing import NormalizeRequest
 from cnes_contracts.manifests.raw import RawManifest, SnapshotMode, SourceType
 from cnes_contracts.manifests.validation import manifest_sha256
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.object_store import ObjectStat
-from cnes_domain.types import TenantId
-from data_processor.pipeline.normalize_cnes_local import normalize_cnes_local
-from data_processor.pipeline.normalize_cnes_nacional import (
+from data_processor.sources.cnes.normalize_local import normalize_cnes_local
+from data_processor.sources.cnes.normalize_nacional import (
     _NORMALIZED_COLUMNS,
     _SCHEMA_VERSION,
     normalize_cnes_nacional,

@@ -1,5 +1,10 @@
 # Aceite final do cutover (MIG-015)
 
+> **Registro de aceite de 2026-12 (marcado em 2026-12-23).** Matriz da #281, escopo de
+> 2026-12-17, arquivada em parte em 2026-12-19. Ainda valem o runner, o catálogo reduzido e
+> o job `acceptance-matrix`. Release atual: [release.md](release.md) e
+> [deploy](../architecture.md#deploy-target).
+
 Matriz final de aceitação da #281, com evidência hasheada e imutável. Vale o escopo do
 comentário "Scope amendment — 2026-12-17": só o perfil `aws`, casos "local" mapeados para
 equivalentes AWS, Stripe como `SKIP_NOT_RELEASED` enquanto `BILLING_MODE=disabled` e `GAP`

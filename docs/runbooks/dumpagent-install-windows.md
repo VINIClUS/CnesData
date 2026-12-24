@@ -1,25 +1,40 @@
 # dumpagent — Instalação Windows (MVP1 manual)
 
+Este runbook instala à mão o dumpagent, que lê os bancos do município e os envia à API central. Leia
+antes de instalar, registrar ou remover o agente numa máquina Windows.
+
+Ensaio em Windows real (2026-09-20, ver `docs/edge-agent-audit-2026-09-20.md`): `install --config`,
+início do serviço, `uninstall` e `--purge`, com build anterior ao protocolo raw (envio em
+`/api/v1/edge/*`). Registro, boot com certificado e envio raw não constam do ensaio.
+
 ## Pré-requisitos
 
-- Windows 10/11 ou Windows Server 2016+
-- Privilégios de administrador na máquina
-- Relógio sincronizado (NTP < 1min skew) — ver `edge-ntp-setup.md`
-- Acesso de rede HTTPS ao `central_api` (o raw sobe por `/api/v1/edge/*`)
-- `fbclient.dll` 64-bit presente (caso driver CGO — verificar com Spec 0)
+- Windows 10/11 ou Windows Server 2016+, com privilégios de administrador
+- Relógio sincronizado por NTP (protocolo de hora), diferença < 1min: ver `edge-ntp-setup.md`
+- Acesso de rede HTTPS à API central (`central_api`)
+- Servidor Firebird em host e porta (padrão `localhost:3050`), acessado pelo protocolo de rede
+- Usuário do dashboard com acesso (membership, o vínculo do usuário ao município) para aprovar o
+  registro: ver [concessão de acesso](dashboard-membership-grant.md)
 
 ## Arquivos entregues
 
-- `dumpagent-v<versão>-windows-amd64.zip` — contém `dumpagent.exe`
+`dumpagent-<versão>-windows-amd64.zip` contém `dumpagent.exe`. O download é pelo domínio público
+(`releases.cnesdata.com.br`), sem credencial. O manifesto (JSON com versão, URL e hash) está
+descrito em `dumpagent-release.md`. O agente ainda não se atualiza sozinho (trabalho em andamento).
 
-Distribuição pelo domínio público do R2 (`releases.cnesdata.com.br`) — sem
-credencial. A versão corrente do canal `stable` está em `dumpagent/stable/latest.json`;
-para uma versão específica, usar `dumpagent/<versão>/`. Ver `dumpagent-release.md` para o
-contrato do manifesto.
+> **Atenção: hoje baixe pelo canal `rc`, não pelo `stable`.** Canal é um ponteiro para a versão
+> corrente. Em 2026-12-23, `stable` aponta para `v0.1.2` e `rc` para `v0.1.3-rc.2`. A `v0.1.2` não
+> funciona numa instalação nova: sem `AGENT_RAW_MODE=true` usa o protocolo legado, que o servidor
+> não aceita mais; com ele, grava CNES_LOCAL (base CNES do município) quase todo nulo (#764). A
+> `v0.1.3-rc.2` é pré-release e é a única publicada que fala só raw e tem o conserto. Volte a
+> `stable` quando ele apontar para uma versão com o conserto. Ver [Escolha a
+> versão](dumpagent-rollback.md#escolha-a-versão).
 
 ```powershell
 $base = "https://releases.cnesdata.com.br/dumpagent"
-$manifest = Invoke-RestMethod "$base/stable/latest.json"
+$channel = "rc"
+$manifest = Invoke-RestMethod "$base/$channel/latest.json"
+$manifest.version   # confira antes de seguir
 $art = $manifest.artifacts.'windows-amd64'
 Invoke-WebRequest -Uri $art.url -OutFile "dumpagent-$($manifest.version)-windows-amd64.zip"
 ```
@@ -31,37 +46,26 @@ $hash = (Get-FileHash ".\dumpagent-$($manifest.version)-windows-amd64.zip" -Algo
 if ($hash.ToLower() -ne $art.sha256) { throw "sha256_mismatch expected=$($art.sha256) got=$hash" }
 ```
 
-Se o R2 estiver inacessível, `$art.fallback_url` aponta para o mesmo `.zip` como asset do
-GitHub Release — mesmo SHA256, verificação idêntica.
+Sem o domínio público, use `$art.fallback_url`: mesmo `.zip` no GitHub Release, mesmo SHA256.
 
 ## Extração + posicionamento
 
 ```powershell
-Expand-Archive -Path ".\dumpagent-$($manifest.version)-windows-amd64.zip" `
-  -DestinationPath "C:\Program Files\CnesAgent"
+Expand-Archive -Path ".\dumpagent-$($manifest.version)-windows-amd64.zip" -DestinationPath "C:\Program Files\CnesAgent"
 ```
 
 ## Configuração
 
-Criar `C:\Program Files\CnesAgent\config.env`. **As chaves de banco usam o
-prefixo da fonte** (`CNES_`/`SIHD_`/`BPA_`) — `resolveFB` em
-`cmd/dumpagent/path_config.go` não lê `DB_HOST`/`DB_USER`/etc sem prefixo; um
-agente configurado com os nomes sem prefixo sobe com `DB_PATH` vazio e senha
-`masterkey` padrão (achado H6, ver `docs/edge-agent-audit-2026-09-20.md`).
-**Nunca coloque a senha aqui** — `config.env` vira uma chave de registro
-(`Environment` do serviço), legível por qualquer usuário autenticado na
-máquina (ACL padrão de `HKLM\SYSTEM\...\Services`). Use
-`dumpagent set-secret cnes` para a senha (armazenamento DPAPI).
+Crie `C:\Program Files\CnesAgent\config.env`:
 
-Competência, fonte e subtipo vêm do job raw reivindicado em
-`/api/v1/edge/jobs/next`; `COMPETENCIA_YYYYMM`, `INTENT` e `TIPO_EXTRACAO` eram
-do protocolo legado (removido no MIG-014) e não são mais lidos.
-`COD_MUN_IBGE` é o código IBGE de 6 dígitos anexado ao manifest de upload —
-default `TENANT_ID` quando omitido, só precisa divergir onde o tenant não for
-o próprio código IBGE:
+- As chaves de banco usam o prefixo da fonte (`CNES_`/`SIHD_`/`BPA_`). Nomes sem prefixo são
+  ignorados (`resolveFB` em `cmd/dumpagent/path_config.go`).
+- **Nunca coloque a senha aqui.** O arquivo vira um valor de registro legível por qualquer usuário
+  autenticado na máquina. Use `set-secret` (abaixo).
+- `COD_MUN_IBGE` é o código IBGE de 6 dígitos; se omitido, vale `TENANT_ID` (o município).
 
 ```env
-CENTRAL_API_URL=https://api.cnesdata.gov.br
+CENTRAL_API_URL=https://api.cnesdata.com.br
 TENANT_ID=354130
 COD_MUN_IBGE=354130
 CNES_DB_HOST=localhost
@@ -70,96 +74,99 @@ CNES_DB_PATH=C:\Programa CNES\database\CNES.GDB
 CNES_DB_USER=SYSDBA
 CNES_DB_CHARSET=WIN1252
 DUMP_MAX_JITTER_SECONDS=1800
-FIREBIRD_DLL=C:\Programa CNES\fbclient.dll
 ```
 
-Não configurar a extração SIHD no piloto por enquanto. A investigação da
-#297 confirmou que o SIHD2 faz attach local após adicionar temporariamente um
-usuário no serviço Firebird; o Edge ainda não autentica sem essa alteração,
-que está fora do escopo permitido. Ver
-`docs/data-dictionary-sihd-hospital.md#informações-de-conexão`.
+SIHD fica fora do piloto (#297): `docs/data-dictionary-sihd-hospital.md#informações-de-conexão`.
 
 ## Senha do Firebird
 
-Antes ou depois do install, como Administrator:
+Como Administrator, antes ou depois do install:
 
 ```powershell
 cd "C:\Program Files\CnesAgent"
 .\dumpagent.exe set-secret cnes
 ```
 
-Prompt interativo (não ecoa); armazena `secrets/cnes.dpapi` sob a raiz de
-estado do agente (`%ProgramData%\CnesAgent`, machine-wide — ver H5 no
-findings).
+O prompt não ecoa. A senha é cifrada pelo Windows (DPAPI), para a máquina toda, em
+`%ProgramData%\CnesAgent\secrets\cnes.dpapi`. Ao trocá-la com o serviço rodando, reinicie-o.
+
+## Registro do agente
+
+**Não ensaiado em Windows real.**
+
+O registro emite o certificado de cliente mTLS (TLS em que os dois lados se identificam), usado em
+toda chamada. Sem ele o boot termina com `mtls_init_fatal`. No PowerShell Administrator, na pasta do
+agente:
+
+```powershell
+.\dumpagent.exe register --tenant-id 354130 --base-url https://api.cnesdata.com.br
+```
+
+1. O comando imprime `user_code`, `verification_uri`, `complete_uri` e `expires_at` e espera.
+2. Uma pessoa logada no dashboard, com acesso ao município, abre a `verification_uri` (página
+   `/activate`), digita o código, escolhe o município e aprova.
+3. O código dura 10 min por padrão (`AUTH_DEVICE_CODE_TTL`). Se expirar, o comando sai com código 6:
+   rode de novo.
+
+O município do certificado é o escolhido em `/activate`; escolha o mesmo de `TENANT_ID`.
+`--tenant-id` é obrigatório, mas o código atual não o usa para mais nada. Em produção não passe
+`--ca-pin` (CA pública).
+
+Sucesso: `mtls_ok status=200` e depois `registered cert_path=... expires_at=...`. O comando sai com
+0 mesmo quando o teste final falha (`mtls_check_failed`): não inicie o serviço. O certificado já foi
+salvo; corrija a causa (rede, URL, recusa da API) e rode o registro com `--force`.
+
+Certificado, chave e token de renovação ficam em `%ProgramData%\CnesAgent\auth`. Reinstalar sem
+`--purge` os mantém. Se já houver certificado, o comando responde `already_registered (use
+--force)`; para trocá-lo, use `--force` e reinicie o serviço se estiver rodando (o certificado é
+carregado no boot). Se o município mudar, corrija também `TENANT_ID` e `COD_MUN_IBGE` no
+`config.env` e reinstale o serviço (ver Troubleshooting).
 
 ## Instalação como Serviço
-
-Abrir PowerShell como Administrator:
 
 ```powershell
 cd "C:\Program Files\CnesAgent"
 .\dumpagent.exe install --config "C:\Program Files\CnesAgent\config.env"
 ```
 
-`--config` escreve as chaves não-secretas do arquivo no valor de registro
-`Environment` do próprio serviço (`HKLM\SYSTEM\CurrentControlSet\Services\
-CnesDumpAgent`), que o SCM injeta no processo ao iniciar. Chaves com nome
-sugerindo segredo (`PASSWORD`, `SECRET`, `TOKEN`, `APIKEY`) são rejeitadas
-com um aviso — use `set-secret` para essas.
-
-Output esperado: `installed service=CnesDumpAgent exe=C:\...\dumpagent.exe`
-
-Verificar:
-
-```powershell
-Get-Service CnesDumpAgent
-```
+Rode como Administrator. Esperado: `installed service=CnesDumpAgent exe=C:\...\dumpagent.exe`.
+`--config` copia as chaves para o valor de registro `Environment` do serviço. Chaves com cara de
+segredo (`PASSWORD`, `SECRET`, `TOKEN`, `APIKEY`) são rejeitadas com aviso.
 
 ## Iniciar
 
 ```powershell
 Start-Service CnesDumpAgent
-```
-
-Aguardar 30s e verificar logs (raiz de estado é **machine-wide**, não
-`%LOCALAPPDATA%` — mesma para o serviço e para qualquer sessão admin):
-
-```powershell
 Get-Content "$env:ProgramData\CnesAgent\logs\dumpagent.log" -Tail 30
 ```
 
-Procurar por: `boot version=v0.1.0 mode=run` + `machine_id_resolved` + `worker_started`.
+Aguarde 30 s antes de ler o log. Ele é JSON, um evento por linha, com o nome em `"msg"`. Ordem do
+boot: `boot` (com `"version"` igual à instalada), `machine_id_resolved`, `mtls_init_ok`,
+`rotator_started`, `run_flags`, `ntp_skew` (ou `ntp_unreachable`) e `startup_jitter`.
+`boot` e `machine_id_resolved` saem antes da checagem do certificado: não provam saúde.
+`mtls_init_ok` só prova que o certificado local carregou. `startup_jitter` indica que o boot chegou
+à espera: certificado carregado, trava de instância única obtida e relógio não reprovado (o boot
+segue com `ntp_unreachable` ou skew `error`). A espera aleatória vai até `DUMP_MAX_JITTER_SECONDS`.
+Depois dela saem `config_override` e `password_source` (ou `password_default_active`, senha padrão
+em uso); daí em diante, fila vazia não gera evento. `raw_claim_failed` indica que a API recusou ou
+não respondeu.
 
 ## Desinstalação
 
-`dumpagent.exe uninstall` para o serviço se estiver rodando, remove o
-registro do SCM e desregistra a fonte de eventlog — nessa ordem. É
-idempotente (rodar duas vezes não é erro). **Por padrão preserva o estado**
-(certs, secrets, fila, delta store, audit log) — mesmo comportamento que o
-runbook de rollback espera ao copiar `logs/*` depois do uninstall
-(`docs/runbooks/dumpagent-rollback.md`, passo 8).
-
 ```powershell
 .\dumpagent.exe uninstall
-Remove-Item "C:\Program Files\CnesAgent" -Recurse -Force
+Set-Location C:\; Remove-Item "C:\Program Files\CnesAgent" -Recurse -Force
 ```
 
-Não é necessário `Stop-Service` manual antes — o comando já para o serviço
-se necessário.
+`uninstall` para o serviço e remove o registro dele e a fonte do log de eventos; pode rodar de novo
+sem erro. **Preserva o estado** (certificado, senhas, fila, delta store e audit log), que o
+`dumpagent-rollback.md` (passo 8) copia depois.
 
 ### Descomissionamento completo (residual zero)
 
-Para remover também o estado do agente (ex.: trocando de município/tenant,
-ou desativando o posto), use `--purge`:
-
-```powershell
-.\dumpagent.exe uninstall --purge
-Remove-Item "C:\Program Files\CnesAgent" -Recurse -Force
-```
-
-`--purge` remove a raiz de estado inteira (`%ProgramData%\CnesAgent`):
-certs, secrets DPAPI, fila (`queue/outbox.db`), delta store, audit log,
-`machine_id`, `config.yaml`, `CLOCK_FATAL.txt` se presente.
+Para zerar a máquina (desativar o posto ou mudar de município do zero), o primeiro comando vira
+`.\dumpagent.exe uninstall --purge`. Ele apaga toda a raiz de estado (`%ProgramData%\CnesAgent`),
+inclusive certificado e senhas. Para reinstalar, repita `set-secret` e `register`.
 
 ### Checklist de verificação pós-desinstalação
 
@@ -170,23 +177,24 @@ Get-Process dumpagent -ErrorAction SilentlyContinue        # espera: nada
 Test-Path "$env:ProgramData\CnesAgent"                      # False só após --purge
 ```
 
-Se `Get-Service` ainda retornar o serviço com `Status=Running` mesmo após
-`uninstall` reportar sucesso, o processo não foi parado a tempo — pare-o
-manualmente (`Stop-Process`) e reexecute `uninstall` (idempotente).
+Se o serviço seguir `Running`, pare o processo (`Stop-Process`) e rode `uninstall` de novo.
 
 ## Troubleshooting
 
 | Sintoma | Causa provável | Ação |
 |---|---|---|
-| `already_running lock=dumpagent` | Outra instância rodando | `Get-Process dumpagent*` + kill |
-| `CLOCK_FATAL.txt` aparece | Skew > 60min | `w32tm /resync` + restart service |
-| `firebird_open` erro | `CNES_DB_PATH` errado (nome sem prefixo é ignorado) ou fbclient.dll ausente | Verificar config.env usa `CNES_DB_*` + `Test-Path` |
-| Logs vazios, service parado | Config.env malformado | Executar `dumpagent.exe run` em foreground para ver erro |
-| AV bloqueia exe | Whitelist necessária | Ver seção "AV whitelist" abaixo |
+| `mtls_init_fatal` | Sem certificado, ou ilegível | Ver [Registro do agente](#registro-do-agente) |
+| `lock_failed` com err `create_mutex: ...` | Outra instância rodando | `Get-Process dumpagent*` + kill |
+| `CLOCK_FATAL.txt` em `%ProgramData%\CnesAgent` | Skew (diferença de relógio) de 60 min ou mais | `w32tm /resync` + restart do serviço |
+| `raw_source_failed` com source `CNES_LOCAL` (a conexão só abre no primeiro job) | `CNES_DB_PATH` errado (nome sem prefixo é ignorado), Firebird parado ou senha errada | Conferir Firebird e `config.env` (abaixo); senha: `set-secret cnes` e `Restart-Service CnesDumpAgent` |
+| `raw_run_init` com `env_required var=TENANT_ID` | `TENANT_ID` ausente; linhas sem `=` são ignoradas | Corrigir `config.env` e reinstalar o serviço (abaixo) |
+| AV bloqueia o exe | Whitelist necessária | Ver "AV whitelist" |
+
+O `config.env` só é lido no `install`. Depois de corrigi-lo, rode `uninstall` (sem `--purge` e sem
+apagar a pasta), `install --config` e `Start-Service`. Rodar `dumpagent.exe run` não ajuda a
+diagnosticá-lo: não lê o arquivo e grava no mesmo log, não no console.
 
 ## AV whitelist
 
-Alguns antivírus municipais tratam executáveis Go não-assinados como suspeitos.
-Whitelist path `C:\Program Files\CnesAgent\dumpagent.exe` no AV do município.
-Binary signing fica para uma release futura — ver "Fora de escopo" em
-`dumpagent-release.md`.
+Antivírus municipais podem suspeitar de Go não assinado: libere
+`C:\Program Files\CnesAgent\dumpagent.exe` (assinatura: "Fora de escopo" em `dumpagent-release.md`).

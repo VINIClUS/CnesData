@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 if TYPE_CHECKING:
     from collections.abc import Callable

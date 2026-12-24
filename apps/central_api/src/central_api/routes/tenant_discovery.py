@@ -5,9 +5,8 @@ import logging
 from fastapi import HTTPException, Request
 from pydantic import BaseModel, field_validator
 
-from cnes_domain.types import TenantId
-from cnes_domain.validators import require_key_component
-from cnes_infra.auth.oidc import OidcPrincipal
+from cnes_domain.kernel import TenantId, require_key_component
+from cnes_infra.auth import OidcPrincipal
 
 logger = logging.getLogger(__name__)
 

@@ -2,8 +2,8 @@
 
 from typing import cast
 
-from cnes_domain.tenant import get_tenant_id, set_tenant_id
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.tenant import get_tenant_id, set_tenant_id
+from cnes_domain.kernel.types import TenantId
 
 
 class TestSetGetTenantId:
@@ -17,7 +17,7 @@ class TestSetGetTenantId:
         ctx = contextvars.copy_context()
 
         def _get_sem_set():
-            from cnes_domain.tenant import tenant_id_ctx
+            from cnes_domain.kernel.tenant import tenant_id_ctx
 
             tenant_id_ctx.set(cast("TenantId", None))
             try:
@@ -35,7 +35,7 @@ class TestSetGetTenantId:
         ctx = contextvars.copy_context()
 
         def _run():
-            from cnes_domain import tenant as t
+            from cnes_domain.kernel import tenant as t
 
             var = t.tenant_id_ctx
             var.set(TenantId("__cleared__"))
@@ -51,14 +51,14 @@ class TestSetGetTenantId:
 
 class TestValidateTenantId:
     def test_valid_6_digitos_nao_raise(self):
-        from cnes_domain.tenant import validate_tenant_id
+        from cnes_domain.kernel.tenant import validate_tenant_id
 
         validate_tenant_id("354130")
 
     def test_rejeita_nao_string(self):
         import pytest
 
-        from cnes_domain.tenant import InvalidTenantError, validate_tenant_id
+        from cnes_domain.kernel.tenant import InvalidTenantError, validate_tenant_id
 
         with pytest.raises(InvalidTenantError):
             validate_tenant_id(354130)  # type: ignore[arg-type]
@@ -66,7 +66,7 @@ class TestValidateTenantId:
     def test_rejeita_tamanho_errado(self):
         import pytest
 
-        from cnes_domain.tenant import InvalidTenantError, validate_tenant_id
+        from cnes_domain.kernel.tenant import InvalidTenantError, validate_tenant_id
 
         with pytest.raises(InvalidTenantError):
             validate_tenant_id("123")
@@ -76,7 +76,7 @@ class TestValidateTenantId:
     def test_rejeita_nao_digito(self):
         import pytest
 
-        from cnes_domain.tenant import InvalidTenantError, validate_tenant_id
+        from cnes_domain.kernel.tenant import InvalidTenantError, validate_tenant_id
 
         with pytest.raises(InvalidTenantError):
             validate_tenant_id("abcdef")
@@ -90,7 +90,7 @@ class TestGetTenantIdLookupError:
         errors: list[Exception] = []
 
         def _run():
-            import cnes_domain.tenant as m
+            import cnes_domain.kernel.tenant as m
 
             fresh_var = contextvars.ContextVar("fresh_tenant")
             original = m.tenant_id_ctx

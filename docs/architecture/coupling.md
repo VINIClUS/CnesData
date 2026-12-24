@@ -1,0 +1,194 @@
+# Acoplamento entre componentes
+
+Este documento explica como ler a [tabela de acoplamento](coupling-table.md) e o que ela diz
+sobre quatro componentes: por que mudar um deles custa caro e como mudar com segurança. Leia
+antes de alterar `cnes_domain.control_plane`, de criar um port ou de tentar separar cobrança
+de control plane. O mapa de todos está em [components.md](components.md). O que os imports não
+mostram está em [acoplamento em runtime](runtime-coupling.md).
+
+## Como ler Ca, Ce, I, A e D
+
+Um **componente** é um pacote Python (diretório com `__init__.py`, ou um namespace declarado).
+O pacote pai e cada subpacote são componentes diferentes.
+
+- **Ca** (acoplamento aferente): quantos módulos de fora importam o componente. Responde
+  "quem eu posso quebrar se mudar isto?".
+- **Ce** (acoplamento eferente): quantos módulos do componente importam algo de fora. Responde
+  "quantos dos meus módulos sentem a mudança dos outros?".
+- **I** (instabilidade): Ce/(Ca+Ce). Perto de 0, muita gente depende dele e ele depende de
+  pouco. Perto de 1, ele depende de muito e quase ninguém depende dele. Um traço quer dizer
+  que não há import entre ele e outro componente.
+- **A** (abstração): `Protocol` e ABC sobre o total de unidades públicas (essas, mais classes com
+  comportamento e funções). Tipo de dado sem método público não conta.
+- **D** (distância da sequência principal): |A + I - 1|. Perto de 1 com I baixo, é estável e
+  concreto: caro de mudar. É informativo, sem gate: ver o
+  [ADR 0009](../adr/0009-componentes-e-fachadas.md).
+
+I não é nota de qualidade. Um ponto de entrada, como um worker, fica perto de 1. Um domínio fica
+perto de 0. Os dois estão certos. O sinal ruim é a combinação de muito uso com mudança frequente,
+ou um componente de I baixo que importa outro de I alto.
+
+A tabela tem limites:
+
+- Conta módulos, não chamadas: um import e vinte imports do mesmo módulo valem igual.
+- Conta import dentro de função e ignora import só de `TYPE_CHECKING`.
+- Não conta o `__init__` que reexporta o próprio subpacote.
+- Não vê dois processos que leem o mesmo item do DynamoDB.
+- É uma foto do commit indicado no topo dela. Nenhum gate a compara com o código atual, para
+  que um import novo não derrube PR de feature. O que é bloqueado é ciclo novo: ver
+  [fitness de arquitetura](../quality.md#fitness-de-arquitetura).
+
+## `cnes_domain.control_plane`: mudança cara
+
+É o vocabulário do sistema: entidades, estados, comandos, consultas, erros e IDs. Quase tudo o
+usa, e ele usa pouco. É uma posição correta, mas concreta: os outros módulos dependem das
+classes, não de uma interface. Por isso trocar um campo aparece em muitos lugares.
+
+O que tratar como estável:
+
+- **`entities.py`**: os campos e as validações. As entidades herdam de `ControlPlaneModel`
+  (pydantic, imutável, com tipos estritos e `extra="forbid"`, que recusa campo desconhecido).
+- **`enums.py`**: os valores são gravados como texto.
+- **`ids.py`**: `job_id` e `unit_id` são hash dos campos de identidade.
+- **`transitions.py`**: as mudanças de estado permitidas.
+
+### Por que `entities.py` é também um formato de banco
+
+`encode_model`, em `cnes_infra/control_plane/dynamodb_codec.py`, grava a entidade inteira como
+JSON no atributo `payload`. `decode_model` lê esse JSON e valida de novo. O item não guarda
+versão de schema. Disso saem quatro consequências:
+
+1. Campo novo obrigatório torna ilegível todo item já gravado.
+2. Campo novo com default lê o item antigo, mas passa a ser gravado sempre, até quando vale
+   `None`. O código anterior recusa esse item, porque o campo é desconhecido para ele. API e
+   processor leem os mesmos itens, então basta um deles estar numa versão anterior. Um
+   rollback também cai nesse caso.
+3. Validação mais rígida pode recusar item antigo que era válido quando foi gravado.
+4. A escrita condicional compara o texto do `payload` (`put_action`, `check_action`). Quase
+   sempre o texto comparado é o que acabou de ser lido. Entre as exceções conhecidas,
+   `DynamoDBControlPlane._cancel_unit_action` gera o JSON da unit de novo em vez de usar o texto
+   lido. Se o JSON novo difere do gravado, o DynamoDB recusa a escrita. Com um campo novo em
+   `RunUnit`, é o que ocorre com uma unit antiga: o cancelamento do run falha por conflito. O mesmo
+   padrão existe em `DynamoRevocationStore.save_revocation_progress`, no progresso de revogação.
+
+Um item ilegível pode afetar mais do que ele mesmo. `read_outbox_page` decodifica a página de
+eventos inteira, e um evento inválido derruba a leitura da página.
+
+### Como evoluir com segurança
+
+**Acrescentar campo.** Dê um default que represente "item antigo". Depois separe em duas
+entregas: na primeira, todos os leitores aceitam o campo e ninguém o grava; na segunda, a
+gravação começa. Só o default não basta para a primeira, pelo motivo 2: a gravação precisa omitir
+o campo enquanto ele não for usado. Mudar `encode_model` não cobre tudo: há código que serializa
+a entidade por conta própria, como `dynamodb_revocation_units.py` (`RunUnit`) e
+`aws/mode_canary_dispatch.py` (`RunDispatch`). Procure todos antes. Não volte a uma versão
+anterior à primeira entrega depois que a segunda gravar itens. Em `RunUnit`, corrija antes o
+cancelamento descrito no motivo 4. Teste com um `payload` antigo literal, não com um objeto
+criado pela classe nova.
+
+**Renomear ou remover campo.** Trate como campo novo mais migração: ler os dois formatos,
+gravar o novo, regravar os itens antigos e só então apagar o nome antigo. Remover direto
+quebra a leitura, porque o campo que sobrou no item vira desconhecido.
+
+**Acrescentar valor de enum.** Leitor antigo recusa valor que não conhece. Publique os leitores
+primeiro. Revise as tabelas de `transitions.py` e os conjuntos de estados fora do domínio, como
+`RECOVERABLE_RUN_STATES` em `dynamodb_run_codec.py`, que decide o que a recuperação encontra.
+
+**Mudar campo que entra em ID ou chave.** Não é evolução, é identidade nova. `job_id`,
+`unit_id` e as chaves de `dynamodb_keys.py` precisam dar o mesmo resultado numa repetição. Se o
+cálculo muda, a repetição não reconhece o que já existe e cria outro. O `dispatch_id`, que é
+também o nome da execução na Step Functions, é um caso à parte: com um dispatch ainda ativo,
+`_dispatch_replay` (`dynamodb_dispatch.py`) devolve o gravado sem recalcular o ID.
+
+Há no repo um modelo mais tolerante. O gate de ambiente e o fence de promoção gravam cada campo
+num atributo próprio e tratam a falta dos opcionais (`decode_fence` em
+`dynamodb_promotion_snapshot.py`). Eles aceitam item antigo e ignoram atributo desconhecido.
+
+## `cnes_infra.control_plane` e `cnes_infra.control_plane_store`
+
+Até 2026-12-24 era um pacote só, e ele e `cnes_infra.billing` se importavam. Agora são dois:
+
+- **`control_plane`** é o kit neutro do DynamoDB: chaves, codec, transação e o codec do run. Não
+  importa outro componente da infra. Mudar `dynamodb_codec.py` ou `dynamodb_keys.py` é mudar
+  também cobrança e autenticação.
+- **`control_plane_store`** é o adapter do `ControlPlanePort`, com dispatch, claims, publicação,
+  gate de ambiente e cota de execução. Importam-no a montagem dos apps, a de `cnes_infra.aws` e a
+  admissão de agente.
+
+O sentido permitido é um só: `control_plane_store` -> `billing` -> `control_plane`.
+
+`control_plane_store` depende de `billing` porque alguns dados são gravados juntos, numa só
+transação do DynamoDB:
+
+- criar o run e reservar a cota (`dynamodb_quota.py`);
+- criar tenant ou agente e ocupar a capacidade do plano (`dynamodb_tenants.py`,
+  `edge_registration.py`);
+- publicar o dataset e consumir a reserva (transação em `dynamodb_publication.py`;
+  `dynamodb_billing_fences.py` só monta as ações).
+
+Separar esses casos em duas gravações abriria uma janela com run sem cota, ou cota sem run.
+
+A revogação de billing cancela runs e precisa do adapter, no sentido contrário. Por isso
+`DynamoRevocationStore` recebe o control plane pronto, em vez de importá-lo.
+
+## `cnes_infra.billing`: oito componentes
+
+Até 2026-12-24 era um pacote só, com 41 módulos. O corte segue o que muda junto:
+
+| Componente | O que faz | Usa |
+|---|---|---|
+| `settings` | modo e limites de billing | nada da infra |
+| `disabled` | adapters do modo desligado, sem rede nem SDK | nada da infra |
+| `core` | chaves, codec, métricas, auditoria e o cursor da reconciliação | só o kit `control_plane` |
+| `quota` | cota e capacidade, gravadas junto com run, tenant e agente | `core` |
+| `catalog` | conta, plano e direito de uso na mesma tabela | `core`, `quota` |
+| `revocation` | cancela runs em andamento; o control plane chega pronto | `core`, `quota` |
+| `stripe` | webhook, recuperação e reconciliação | `core`, `catalog`, `settings` |
+| `wiring` | montagem do gate de cobrança e da Stripe, por modo, e o cache | todos, menos `revocation` |
+
+`wiring` importa `core`, `quota`, `catalog` e `stripe` só dentro das funções. Com billing desligado,
+nenhum SDK remoto é carregado; dois testes conferem isso em processo limpo.
+
+`core` é estável e concreto (D alto) porque descreve o formato gravado: os outros dependem
+das mesmas chaves e do mesmo codec. Uma interface ali não teria segunda implementação.
+
+A dependência de `cnes_domain.billing` é a saudável: adapter olhando para o domínio. O que pesa é
+a dependência lateral, de um adapter para outro, porque nenhuma interface a protege. O
+`.importlinter` proíbe ciclo entre esses pacotes, inclusive por import só de tipo, e exige que um
+use o outro pela fachada.
+
+## `cnes_domain.ports`: a fronteira saudável
+
+Um **port** é a interface que o domínio pede e a infra implementa. É usado pelos dois apps
+principais e depende só do domínio. Trocar o adapter não deve mudar quem usa o port.
+
+Regras que o código pratica ao criar um port:
+
+1. **É um `Protocol`**, não classe abstrata. O adapter não herda dele. Use
+   `@runtime_checkable` só onde houver `isinstance`; hoje vários ports têm o decorador sem
+   esse uso.
+2. **Fala a língua do domínio.** Recebe e devolve entidades, comandos e consultas. Nada de
+   boto3, polars ou HTTP na assinatura. O `.importlinter` proíbe boto3 e HTTP em todo o
+   `cnes_domain`; polars nenhum gate proíbe.
+3. **Tenant explícito** no argumento ou dentro do comando, nunca lido de contexto global.
+   Ficam sem ele as operações que atravessam tenants (`list_recoverable_runs`, a outbox), as
+   feitas por conta ou por referência de execução, as do gate que agem sobre o ambiente (como o
+   fence), o `PublicLeadStore` e o object store, que recebe a chave pronta.
+4. **Síncrono.**
+5. **Pequeno.** `AuditSinkPort` tem um método e `ObjectStorePort`, cinco. `ControlPlanePort` é
+   a maior exceção, não o modelo: junta jobs, runs, cobrança, publicação e outbox.
+6. **Dados de apoio imutáveis**, como `ObjectStat`, ao lado do port. Comandos e entidades do
+   control plane ficam no pacote deles.
+7. **Erros de domínio fora de `ports/`**, como `Conflict` em `control_plane/errors.py`.
+8. **Um contrato de teste comum** para as implementações, em
+   `packages/cnes_infra/tests/contracts/`. Control plane, object store, auditoria e gate de
+   ambiente têm; executor e serving não têm um ali.
+
+`repository.py` e `storage.py` são legado: usam `dict[str, Any]` e não recebem tenant. Não os
+use como modelo.
+
+### O ciclo que havia dentro do domínio
+
+`cnes_domain`, `ports` e `control_plane` formavam um ciclo até 2026-12-24. As funções que iniciam
+o dispatch foram para `orchestration/dispatch_start.py`, e a entrega da outbox para
+`cnes_domain.outbox`. `control_plane` guarda só o `DispatchStartClaim`, que é parte da entidade.

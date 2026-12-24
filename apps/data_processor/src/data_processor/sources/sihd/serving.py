@@ -8,7 +8,7 @@ import polars as pl
 
 from cnes_contracts.manifests.outputs import OutputManifest, ServingDocument
 from cnes_contracts.manifests.processing import MaterializeResult
-from data_processor.pipeline.materialize_cnes import render_serving_document
+from data_processor.pipeline import render_serving_document
 from data_processor.sources.sihd.contract import (
     SERVING_SCHEMA_VERSION,
     SIHD_DEFINITION,
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from cnes_contracts.manifests.outputs import JsonValue
     from cnes_contracts.manifests.processing import MaterializeRequest
-    from cnes_domain.ports.object_store import ObjectStat, ObjectStorePort
+    from cnes_domain.ports import ObjectStat, ObjectStorePort
 
 type Row = dict[str, object]
 

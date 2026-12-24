@@ -8,24 +8,24 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from cnes_domain.billing.inbox import RecoveryRequest
-from cnes_domain.profiles import BillingMode
-from cnes_infra.billing.audit_outbox import DynamoBillingAudit
-from cnes_infra.billing.composition import (
+from cnes_domain.billing.inbox.events import RecoveryRequest
+from cnes_domain.runtime.profiles import BillingMode
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.catalog.dynamodb_projection import DynamoEntitlementProjection
+from cnes_infra.billing.core.audit_outbox import DynamoBillingAudit
+from cnes_infra.billing.settings.settings import BillingConfigurationError
+from cnes_infra.billing.stripe.projector import ProjectorDependencies
+from cnes_infra.billing.stripe.secrets_manager import SecretsManagerSecretProvider
+from cnes_infra.billing.stripe.stripe_gateway import StripeGateway
+from cnes_infra.billing.stripe.webhook_inbox import WebhookInbox
+from cnes_infra.billing.stripe.webhook_verifier import StripeWebhookVerifier
+from cnes_infra.billing.wiring.composition import (
     BillingStorage,
     StripeRuntimeSettings,
     build_secret_provider,
     build_stripe_billing,
     build_webhook_recovery,
 )
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.projector import ProjectorDependencies
-from cnes_infra.billing.secrets_manager import SecretsManagerSecretProvider
-from cnes_infra.billing.settings import BillingConfigurationError
-from cnes_infra.billing.stripe_gateway import StripeGateway
-from cnes_infra.billing.webhook_inbox import WebhookInbox
-from cnes_infra.billing.webhook_verifier import StripeWebhookVerifier
 
 ORIGIN = "https://app.example.test"
 KEY_ARN = "arn:aws:secretsmanager:sa-east-1:1:secret:key"
@@ -209,7 +209,7 @@ def test_segredos_nao_aparecem_em_repr_nem_em_logs(caplog) -> None:
 
 def test_importar_composition_nao_carrega_sdk_remoto() -> None:
     code = (
-        "import sys, cnes_infra.billing.composition; "
+        "import sys, cnes_infra.billing.wiring.composition; "
         "print([m for m in ('stripe','boto3','botocore') if m in sys.modules])"
     )
     result = subprocess.run(  # noqa: S603

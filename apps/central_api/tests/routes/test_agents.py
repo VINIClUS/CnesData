@@ -7,10 +7,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from central_api.agent_auth import AgentCertIdentity, require_agent_cert
 from central_api.app import _oauth_error_handler
+from central_api.http.agent_auth import AgentCertIdentity, require_agent_cert
 from central_api.routes import agents
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.errors import OAuthError
 
 if TYPE_CHECKING:

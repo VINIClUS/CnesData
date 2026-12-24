@@ -8,26 +8,23 @@ from typing import Any, cast
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_domain.billing.revocation import (
+from cnes_domain.billing.revocation.service import (
     RevocationPhase,
     RevocationProgress,
     RevocationStorePort,
 )
 from cnes_domain.control_plane.enums import RunState
-from cnes_infra.billing.dynamodb_items import canonical_json
-from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
-from cnes_infra.billing.keys import (
-    revocation_progress_key,
-    run_billing_key,
-    run_lookup_key,
-)
+from cnes_infra.billing.core.dynamodb_items import canonical_json
+from cnes_infra.billing.core.keys import revocation_progress_key, run_billing_key, run_lookup_key
+from cnes_infra.billing.revocation.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.control_plane.dynamodb_keys import item_key, run_entity_key
 from cnes_infra.control_plane.dynamodb_run_codec import run_item
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, NOW, TENANT
 from packages.cnes_infra.tests.billing.revocation_support import (
@@ -70,7 +67,9 @@ class FailingQueryClient:
 
 
 def failing_store(env: RevEnv) -> DynamoRevocationStore:
-    return DynamoRevocationStore(FailingQueryClient(env.client), env.table, env.clock.now)
+    client = FailingQueryClient(env.client)
+    plane = DynamoDBControlPlane(client, env.table, env.clock.now)
+    return DynamoRevocationStore(client, env.table, plane, env.clock.now)
 
 
 def listed_ids(env: RevEnv, limit: int = 10, cursor: str | None = None) -> list[str]:

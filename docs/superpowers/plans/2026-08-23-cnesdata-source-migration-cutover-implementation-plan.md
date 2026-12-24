@@ -1,5 +1,11 @@
 # CnesData Source Migration and Cutover Implementation Plan
 
+> **Histórico (documento de 2026-08-23).** Plano de migração e corte. O legado saiu do runtime no
+> MIG-014 (2026-12-06, ver [prontidão](../../production-readiness.md)).
+> Ainda vale: SIHD, BPA e SIA têm processadores próprios em
+> `apps/data_processor/src/data_processor/sources`.
+> Documento atual: [arquitetura](../../architecture.md) e [roadmap](../../roadmap.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Migrate SIHD, BPA, and SIA to the immutable Parquet data plane, prove historical

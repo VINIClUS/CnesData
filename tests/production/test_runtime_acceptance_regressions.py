@@ -24,8 +24,8 @@ _CLIENT, _ME, _LEADS = _WEB + "client.ts", _WEB + "hooks/useMe.ts", _WEB + "mark
 _RAW, _GENERATED = _INFRA + "aws/raw_aws_runtime.py", _WEB + "generated.ts"
 _CLONES = {_RAW: _INFRA + "aws/runtime.py", _GENERATED: _CLIENT}
 _FAMILIES = {
-    "control_plane_vazio": _INFRA + "control_plane/dynamodb*.py",
-    "billing_vazio": _INFRA + "billing/*dynamodb*.py",
+    "control_plane_vazio": _INFRA + "control_plane*/dynamodb*.py",
+    "billing_vazio": _INFRA + "billing/**/*dynamodb*.py",
     "auth_vazio": _INFRA + "auth/dynamodb*.py",
     "leads_vazio": _INFRA + "public_leads/dynamodb*.py",
     "executor_ausente": _EXECUTOR,
@@ -82,14 +82,14 @@ _MUTANTS = {
     ),
     "chave_control_plane": (
         "key",
-        _INFRA + "control_plane/dynamodb_adapter.py",
+        _INFRA + "control_plane_store/dynamodb_adapter.py",
         _ASSIGN,
         _with_key(_PROVIDER),
         _PROVIDER,
     ),
     "chave_billing": (
         "key",
-        _INFRA + "billing/dynamodb_quota.py",
+        _INFRA + "billing/quota/dynamodb_quota.py",
         _ASSIGN,
         _with_key(_PROVIDER),
         _PROVIDER,

@@ -16,7 +16,7 @@ from cnes_domain.control_plane.enums import (
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.control_plane.transitions import transition_run
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from packages.cnes_infra.tests.contracts.claims_memory import MemoryClaims
 from packages.cnes_infra.tests.contracts.clock import MutableClock, _HarnessState
 from packages.cnes_infra.tests.contracts.control_plane_contract import (

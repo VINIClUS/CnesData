@@ -10,16 +10,16 @@ from botocore.exceptions import ClientError, EndpointConnectionError
 
 from central_api.composition import build_runtime
 from central_api.services.serving_access import ServingUnavailable
-from cnes_domain.billing.errors import BillingDependencyError
+from cnes_domain.billing.core.errors import BillingDependencyError
 from cnes_domain.control_plane.enums import DispatchState, RunStage, RunState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
+from cnes_domain.outbox.dispatcher import DispatchResult, dispatch_once
 from cnes_infra.aws.processor_settings import (
     AwsAuditDispatchSettings,
     AwsRecoverySettings,
     AwsUnitSettings,
 )
-from cnes_infra.billing import BillingSettings
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.executor.step_functions import (
     IncompatibleStateMachine,
     ProcessorExecutionUnavailable,

@@ -8,14 +8,22 @@ from typing import Any, cast
 
 import pytest
 
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     EntitlementDenied,
     IdempotencyConflict,
     PermanentBillingError,
     QuotaExceeded,
 )
-from cnes_domain.billing.models import ReservationKind, ReservationStatus, SubscriptionStatus
-from cnes_infra.billing._dynamodb_quota_items import (
+from cnes_domain.billing.core.models import ReservationKind, ReservationStatus, SubscriptionStatus
+from cnes_infra.billing.core.dynamodb_items import decode_idempotency_record, deterministic_id
+from cnes_infra.billing.core.keys import (
+    entitlement_snapshot_key,
+    reservation_key,
+    run_billing_key,
+    run_lookup_key,
+    usage_key,
+)
+from cnes_infra.billing.quota._dynamodb_quota_items import (
     ANALYTICS_SCOPE,
     RUN_SCOPE,
     decode_analytics_result,
@@ -24,14 +32,6 @@ from cnes_infra.billing._dynamodb_quota_items import (
     decode_run_result,
     scan_attributes,
     usage_counter,
-)
-from cnes_infra.billing.dynamodb_items import decode_idempotency_record, deterministic_id
-from cnes_infra.billing.keys import (
-    entitlement_snapshot_key,
-    reservation_key,
-    run_billing_key,
-    run_lookup_key,
-    usage_key,
 )
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key, item_key, outbox_key
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME

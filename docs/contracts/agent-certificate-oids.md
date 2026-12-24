@@ -4,6 +4,9 @@ Contrato das extensões X.509 que a CA do `central_api` grava no certificado fol
 `dump_agent_go` e que o `central_api` lê para ligar a requisição mTLS a um tenant e a um
 agente. A fonte única no código é `packages/cnes_infra/src/cnes_infra/auth/cert_extensions.py`,
 usada pela emissão (`auth/ca.py`) e pela leitura (`auth/peer_cert.py`). Origem: issue #60.
+Leia antes de criar um OID, mudar a emissão ou a leitura do certificado, ou tratar um agente
+com certificado antigo. Visão geral em
+[edge-and-contracts.md](../architecture/edge-and-contracts.md).
 
 ## Atribuição
 
@@ -75,5 +78,8 @@ openssl asn1parse -in cert.pem | grep -A2 "1.3.6.1.4.1.67386.1"
 
 ## Fora deste contrato
 
-A atribuição do PEN remove só o bloqueio da #60. Emitir certificados de agente em
-produção continua dependendo da promoção AWS e do plano delivery (`docs/roadmap.md`).
+A atribuição do PEN removeu só o bloqueio da #60. A primeira promoção de produção pelo Jenkins
+foi em 2026-12-16 (`docs/runbooks/release.md`). Para emitir certificados, o `central_api`
+precisa da CA configurada (`AUTH_CA_CERT_PATH` e `AUTH_CA_KEY_PATH`); sem ela, o provisionamento
+responde `503 cert_authority_unavailable`. Segundo o registro da #280, em 2026-12-17 a API de
+produção tinha a CA e nenhum agente estava instalado.

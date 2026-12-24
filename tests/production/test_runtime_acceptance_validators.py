@@ -31,7 +31,7 @@ ACTIVATE = "apps/web_dashboard/src/api/hooks/useActivate.ts"
 APP, OAUTH = _API + "app.py", _API + "routes/oauth.py"
 SERVE, MIDDLEWARE = _API + "routes/serving.py", _API + "middleware.py"
 EXECUTOR, SETTINGS = _INFRA + "executor/step_functions.py", _INFRA + "aws/settings.py"
-CLIENTS, DYNAMO = _INFRA + "aws/runtime.py", _INFRA + "control_plane/dynamodb_publication.py"
+CLIENTS, DYNAMO = _INFRA + "aws/runtime.py", _INFRA + "control_plane_store/dynamodb_publication.py"
 ADMIT = "packages/cnes_domain/src/cnes_domain/orchestration/dispatch_admission.py"
 NETWORK, SIGNED = "infra/opentofu/modules/network/main.tf", _API + "serving/aws_signed.py"
 NEW = _INFRA + "control_plane/dynamodb_runtime377_probe.py"
@@ -64,8 +64,8 @@ _GLOBS = (
     _API + "**/*.py",
     "infra/opentofu/env/prod/**/*.tf",
     "infra/opentofu/modules/**/*.tf",
-    _INFRA + "control_plane/dynamodb*.py",
-    _INFRA + "billing/*dynamodb*.py",
+    _INFRA + "control_plane*/dynamodb*.py",
+    _INFRA + "billing/**/*dynamodb*.py",
     _INFRA + "auth/dynamodb*.py",
     _INFRA + "public_leads/dynamodb*.py",
     _INFRA + "aws/**/*.py",
@@ -83,8 +83,8 @@ _FILES = (
     ADMIT,
     _API + "auth/aws_oidc.py",
     _API + "raw_aws_runtime.py",
-    _INFRA + "control_plane/dynamodb_execution_quota.py",
-    "packages/cnes_domain/src/cnes_domain/control_plane/execution_quota.py",
+    _INFRA + "control_plane_store/dynamodb_execution_quota.py",
+    "packages/cnes_domain/src/cnes_domain/environment_gate/execution_quota.py",
     _API + "services/run_planning.py",
     "apps/data_processor/src/data_processor/orchestration/coordinator.py",
 )
@@ -256,8 +256,8 @@ _INVENTORY = [
     pytest.param((2, _API + "**/*.py"), id="vazio_logs_api"),
     pytest.param((5, "infra/opentofu/env/prod/**/*.tf"), id="vazio_prod_tf"),
     pytest.param((5, "infra/opentofu/modules/**/*.tf"), id="vazio_modules_tf"),
-    pytest.param((7, _INFRA + "control_plane/dynamodb*.py"), id="vazio_adapters_control"),
-    pytest.param((7, _INFRA + "billing/*dynamodb*.py"), id="vazio_adapters_billing"),
+    pytest.param((7, _INFRA + "control_plane*/dynamodb*.py"), id="vazio_adapters_control"),
+    pytest.param((7, _INFRA + "billing/**/*dynamodb*.py"), id="vazio_adapters_billing"),
     pytest.param((7, _INFRA + "auth/dynamodb*.py"), id="vazio_adapters_auth"),
     pytest.param((7, _INFRA + "public_leads/dynamodb*.py"), id="vazio_adapters_leads"),
     pytest.param((7, _INFRA + "aws/**/*.py"), id="vazio_aws"),

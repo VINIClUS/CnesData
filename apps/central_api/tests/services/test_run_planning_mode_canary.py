@@ -8,9 +8,9 @@ from unittest.mock import MagicMock
 import pytest
 
 from central_api.services.run_planning import RunPlanningDependencies, RunPlanningService
+from cnes_domain.execution.ports import ExecutionCallbacks, ExecutionPolicyConfig
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.mode_canary import SyntheticContextRequired
-from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig
-from cnes_domain.types import TenantId
 
 _CANARY = "prod-canary-0123456789abcdef0123456789abcdef"
 

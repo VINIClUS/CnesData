@@ -23,7 +23,8 @@ from apps.data_processor.tests.pipeline.test_stage_processor import (
     _run,
 )
 from cnes_domain.control_plane.enums import RunStage
-from cnes_domain.orchestration.source_catalog import SourceCatalog, build_source_catalog
+from cnes_domain.source_catalog.catalog import SourceCatalog
+from cnes_domain.source_catalog.registry import build_source_catalog
 from data_processor.orchestration.attempt_store import AttemptObjectStore
 from data_processor.pipeline.source_registry import SourcePipeline, SourceRegistry
 from data_processor.pipeline.stage_processor import StageProcessor

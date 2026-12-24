@@ -1,5 +1,11 @@
 # CnesData — Redesign Execution and Parallel Worktree Design
 
+> **Histórico (documento de 2026-08-23).** Plano de execução do redesenho. O perfil `local` com
+> SQLite, listado aqui como restrição, foi aposentado; o caminho legado saiu no MIG-014.
+> Ainda vale: Parquet e versões publicadas imutáveis, leitura do dashboard por JSON de serving e
+> os estágios `NORMALIZE`, `RECONCILE` e `MATERIALIZE`.
+> Documento atual: [arquitetura](../../architecture.md) e [roadmap](../../roadmap.md).
+
 **Status:** approved execution design; detailed implementation plans prepared for PR review
 
 **Date:** 2026-08-23

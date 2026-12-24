@@ -10,9 +10,9 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from cnes_domain.control_plane.environment_gate import ClosePromotionFence
+from cnes_domain.environment_gate.gate import ClosePromotionFence
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.mode_canary import ModeCanaryBinding, SyntheticContextRequired
-from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary_dispatch import (
     StartPermit,
     UnitStart,
@@ -30,8 +30,8 @@ from cnes_infra.aws.mode_canary_dispatch import (
     unit_dispatch,
 )
 from cnes_infra.aws.settings import _PRODUCTION_LEASE_SECONDS
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import run_partition, tenant_partition
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.aws.mode_canary_native import (
     NativeCase,
     native_start,

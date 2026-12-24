@@ -15,8 +15,8 @@ import polars as pl
 
 from cnes_contracts.manifests.processing import NormalizeRequest, ReconcileRequest
 from cnes_contracts.manifests.raw import RawManifest, SourceType
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.object_store import ObjectStat
-from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from contextlib import AbstractContextManager as ContextManager

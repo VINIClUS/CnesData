@@ -8,58 +8,54 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import TYPE_CHECKING, Final, cast
 
-from cnes_domain.control_plane.commands import (
+from cnes_domain.control_plane import (
     BindRunDispatch,
     CancelReservedRunDispatch,
-    FinishRunDispatch,
-)
-from cnes_domain.control_plane.dispatch_start import (
+    DispatchOutcome,
     DispatchStartClaim,
-    bind_started_dispatch,
+    DispatchState,
+    FinishRunDispatch,
     request_sha256,
 )
-from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.environment_gate import (
     AcquireUnitPermit,
     AcquisitionStatus,
+    AttemptStatus,
     BindUnitPermit,
+    ConsumeExecutionAttempt,
+    DeferralReason,
+    DispatchDeferred,
+    ExecutionObservation,
+    ExecutionPresence,
     FenceState,
     PermitHolder,
     ReanchorUnitPermit,
     ReleaseUnitPermit,
     RenewUnitPermit,
+    UnitAdmission,
+    execution_period,
     require_environment,
 )
-from cnes_domain.control_plane.execution_quota import (
-    AttemptStatus,
-    ConsumeExecutionAttempt,
-    execution_period,
-)
+from cnes_domain.orchestration.dispatch_start import bind_started_dispatch
 from cnes_domain.orchestration.mode_canary import (
     SyntheticContextRequired,
     is_mode_canary_namespace,
-)
-from cnes_domain.ports.environment_gate import (
-    DeferralReason,
-    DispatchDeferred,
-    ExecutionObservation,
-    ExecutionPresence,
-    UnitAdmission,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
     from datetime import datetime
 
-    from cnes_domain.control_plane.entities import RunDispatch, RunUnit
-    from cnes_domain.control_plane.environment_gate import PermitAcquisition, UnitPermit
-    from cnes_domain.orchestration.mode_canary import ModeCanaryAdmissionProvider
-    from cnes_domain.ports.control_plane import ControlPlanePort
-    from cnes_domain.ports.environment_gate import (
+    from cnes_domain.control_plane import RunDispatch, RunUnit
+    from cnes_domain.environment_gate import (
         DispatchAdmissionPort,
         EnvironmentGatePort,
         ExecutionProbePort,
+        PermitAcquisition,
+        UnitPermit,
     )
+    from cnes_domain.orchestration.mode_canary import ModeCanaryAdmissionProvider
+    from cnes_domain.ports import ControlPlanePort
 
 ABSENCE_PROOF_GRACE_SECONDS: Final = 900
 # A younger permit may belong to a start still in flight: its absence proves nothing yet.

@@ -16,7 +16,7 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 from moto import mock_aws
 
-from cnes_domain.control_plane.environment_gate import PermitHolder
+from cnes_domain.environment_gate.gate import PermitHolder
 from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_infra.aws.mode_canary import ModeCanaryContext
 from cnes_infra.aws.mode_canary_dispatch import (
@@ -33,7 +33,6 @@ from cnes_infra.aws.mode_canary_dispatch import (
     unit_dispatch,
 )
 from cnes_infra.aws.mode_canary_frames import dispatch_effect
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import (
     dispatch_key,
     item_key,
@@ -41,6 +40,7 @@ from cnes_infra.control_plane.dynamodb_keys import (
     timestamp,
     unit_key,
 )
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.executor.step_functions_probe import StepFunctionsExecutionProbe, execution_arn
 from packages.cnes_infra.tests.aws.mode_canary_native import (
     MACHINE,

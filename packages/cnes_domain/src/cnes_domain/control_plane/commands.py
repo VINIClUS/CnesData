@@ -31,8 +31,10 @@ from cnes_domain.control_plane.enums import (
     RunState,
     RunUnitState,
 )
-from cnes_domain.types import TenantId  # noqa: TC001
-from cnes_domain.validators import require_non_blank
+from cnes_domain.kernel import (
+    TenantId,
+    require_non_blank,
+)
 
 
 def _require_positive(value: int) -> int:

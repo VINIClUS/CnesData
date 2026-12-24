@@ -1,5 +1,11 @@
 # Static web composition — authoritative continuation amendment
 
+> **Histórico, parcialmente superado (documento de 2026-10-31).** O ownership mudou em
+> [2026-11-07](2026-11-07-prod-delivery-external-ownership-amendment.md) e houve
+> [fechamento em 2026-11-05](2026-11-05-prod-infra-closure-amendment.md).
+> Ainda vale: frontend em S3 privado atrás do CloudFront (`infra/opentofu/modules/static-web`).
+> Documento atual: [arquitetura](../../architecture.md#deploy-target).
+
 Status: controller-adopted; integration pending. This amends issue #382,
 not a new roadmap, tracker, deployment permission or independent specification.
 

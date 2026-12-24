@@ -11,7 +11,6 @@ import polars as pl
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import NormalizeResult
 from cnes_contracts.manifests.validation import manifest_sha256
-from data_processor.adapters.sia_adapter import canonicalize_apa, canonicalize_bpi
 from data_processor.sources.sia.contract import (
     QualityCheck,
     provenance_metadata,
@@ -23,11 +22,12 @@ from data_processor.sources.sia.contract import (
     write_verified,
 )
 from data_processor.sources.sia.reference_data import REFERENCE_SUBTYPES, normalize_reference
+from data_processor.sources.sia.sia_adapter import canonicalize_apa, canonicalize_bpi
 
 if TYPE_CHECKING:
     from cnes_contracts.manifests.processing import NormalizeRequest
     from cnes_contracts.manifests.raw import RawManifest
-    from cnes_domain.ports.object_store import ObjectStorePort
+    from cnes_domain.ports import ObjectStorePort
 
 logger = logging.getLogger(__name__)
 

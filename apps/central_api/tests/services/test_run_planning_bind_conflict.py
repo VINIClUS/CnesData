@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     )
     from cnes_domain.control_plane.commands import BindRunDispatch
     from cnes_domain.control_plane.entities import RunDispatch
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 __all__ = ["adapter", "clock", "executor", "store"]
 

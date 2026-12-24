@@ -20,21 +20,18 @@ from cnes_contracts.manifests.outputs import RunManifest
 from cnes_contracts.manifests.raw import RawManifest, SourceType
 from cnes_domain.control_plane.entities import RawManifestRecord, Run, RunUnit, Tenant
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
-from cnes_domain.orchestration.planner import PlanRequest, RawManifestRef, plan_run
-from cnes_domain.orchestration.source_catalog import build_source_catalog
-from cnes_domain.ports.processing import (
+from cnes_domain.execution.ports import (
     CancelRunExecution,
     ExecutionPolicyConfig,
     ExecutionStatus,
     RunUnitMessage,
     StartRunExecution,
 )
-from cnes_domain.types import TenantId
-from cnes_infra.billing import (
-    LOCAL_BILLING_SETTINGS,
-    BillingGateResources,
-    build_execution_callbacks,
-)
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.orchestration.planner import PlanRequest, RawManifestRef, plan_run
+from cnes_domain.source_catalog.registry import build_source_catalog
+from cnes_infra.billing.settings.settings import LOCAL_BILLING_SETTINGS
+from cnes_infra.billing.wiring.enforcement import BillingGateResources, build_execution_callbacks
 from data_processor.orchestration.coordinator import (
     CoordinatorDependencies,
     PipelineCoordinator,
@@ -58,7 +55,7 @@ from packages.cnes_infra.tests.aws_backend import (
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
     from cnes_infra.object_store.s3 import S3ObjectStore
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"

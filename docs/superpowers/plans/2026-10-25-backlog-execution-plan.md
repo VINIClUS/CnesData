@@ -1,5 +1,10 @@
 # CnesData audited backlog execution plan
 
+> **Histórico, parcialmente superado (documento de 2026-10-25).** As partes sobre SQLite e sobre
+> preservar o legado não valem mais: ambos saíram do runtime.
+> Serve só como registro da execução do backlog; o roadmap ainda o cita.
+> Documento atual: [roadmap](../../roadmap.md).
+
 > For agentic workers: use subagent-driven development, tests before implementation,
 > independent test-utility review, then independent code and behavior review.
 

@@ -32,7 +32,8 @@ FORBIDDEN_MODULES: tuple[str, ...] = (
     "cnes_contracts.protocols",
     "data_processor.cdc_merger",
     "data_processor.processor",
-    "data_processor.adapters.cnes_nacional_adapter",
+    "data_processor.adapters",
+    "data_processor.sources.cnes.cnes_nacional_adapter",
 )
 SCRUBBED_PREFIXES: tuple[str, ...] = (
     "DB_URL",
