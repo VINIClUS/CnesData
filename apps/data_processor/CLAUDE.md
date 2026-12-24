@@ -32,7 +32,7 @@ do perfil (DynamoDB).
   best-effort e não pode atrasar o fallback. Sucesso e erro normal desarmam o timer.
 - Confere o SHA-256 da entrada em BPA (`sources/bpa/contract.py`) e SIA
   (`sources/sia/contract.py`). CNES local, CNES nacional e SIHD leem o objeto direto do store
-- CNES nacional pelo contrato raw DATASUS (`pipeline/normalize_cnes_nacional.py`)
+- CNES nacional pelo contrato raw DATASUS (`sources/cnes/normalize_nacional.py`)
 
 ## Objectives
 

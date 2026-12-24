@@ -107,7 +107,7 @@ Três pontos que o código deixa menos óbvios:
   cada 30 minutos, com `scheduler_recovery_task_definition_arn` definido. No apply de 2026-12-14 ele
   estava nulo ([runbook](runbooks/opentofu-prod-inputs.md)); sem agenda, o run para depois da
   primeira wave. A última unit publica o resultado ela mesma.
-- **CNES nacional.** O contrato raw do DATASUS existe (`pipeline/normalize_cnes_nacional.py`) e é
+- **CNES nacional.** O contrato raw do DATASUS existe (`sources/cnes/normalize_nacional.py`) e é
   reconciliado com o local em `reconcile_cnes`. O serviço que o ingere, `NationalIngestionService`,
   ainda não tem chamador de produção neste repositório.
 
