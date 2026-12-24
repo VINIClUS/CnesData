@@ -32,7 +32,7 @@ AUDIT_EVENT_INVENTORY: Mapping[str, str] = {
     "quota.reserved": "dynamodb_quota/dynamodb_quota_capacity: reserva",
     "quota.consumed": "dynamodb_quota_settlement/capacity: consumo",
     "quota.released": "dynamodb_quota_settlement/capacity: liberação",
-    "run.authorized": "control_plane/dynamodb_billing: autorização de Run",
+    "run.authorized": "control_plane_store/dynamodb_billing: autorização de Run",
     "entitlement.revoked": "revocation: revogação administrativa",
     "run.cancel_requested": "revocation: cancelamento solicitado ao executor",
     "run.canceled": "revocation/dynamodb_revocation_units: Run cancelado",

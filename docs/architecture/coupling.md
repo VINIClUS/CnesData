@@ -112,7 +112,8 @@ Até 2026-12-24 era um pacote só, e ele e `cnes_infra.billing` se importavam. A
   importa outro componente da infra. Mudar `dynamodb_codec.py` ou `dynamodb_keys.py` é mudar
   também cobrança e autenticação.
 - **`control_plane_store`** é o adapter do `ControlPlanePort`, com dispatch, claims, publicação,
-  gate de ambiente e cota de execução. Só a montagem dos apps e a admissão de agente o importam.
+  gate de ambiente e cota de execução. Importam-no a montagem dos apps, a de `cnes_infra.aws` e a
+  admissão de agente.
 
 O sentido permitido é um só: `control_plane_store` -> `billing` -> `control_plane`.
 
