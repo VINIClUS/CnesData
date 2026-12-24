@@ -28,7 +28,7 @@ desça se o nível anterior não der conta.
 Um comentário de review que aparece duas vezes vira regra no menor nível possível.
 
 Regra do tooling: ferramenta madura + ratchet; nada de reimplementar ruff ou Sonar. Foram
-removidos os checks AST de parâmetros e aninhamento, o ratchet `complexity`, a distância da
+removidos os checks AST de parâmetros e aninhamento, o ratchet `complexity`, o gate de distância da
 sequência principal, o relatório de fitness (Go, hotspots) e o ratchet noturno do gremlins;
 recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam com o SonarQube Cloud.
 

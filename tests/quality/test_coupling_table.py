@@ -1,4 +1,4 @@
-"""Tabela de acoplamento (Ca, Ce, I) por componente."""
+"""Tabela de acoplamento (Ca, Ce, I, A, D) por componente."""
 
 from __future__ import annotations
 
@@ -7,7 +7,15 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts.quality.fitness.coupling_table import Coupling, coupling_rows
+import pytest
+
+from scripts.quality.fitness.abstractness import Units
+from scripts.quality.fitness.coupling_table import (
+    Coupling,
+    coupling_rows,
+    distance,
+    table_row,
+)
 from scripts.quality.fitness.metrics import Graph
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -37,9 +45,19 @@ def test_init_que_reexporta_o_proprio_subpacote_nao_conta() -> None:
 
 
 def test_instabilidade_e_ce_sobre_o_total_e_indefinida_sem_acoplamento() -> None:
-    assert Coupling(ca=2, ce=1).instability == "0.33"
-    assert Coupling(ca=0, ce=3).instability == "1.00"
-    assert Coupling(ca=0, ce=0).instability == "-"
+    assert Coupling(ca=2, ce=1).instability == pytest.approx(1 / 3)
+    assert Coupling(ca=0, ce=3).instability == pytest.approx(1)
+    assert Coupling(ca=0, ce=0).instability is None
+
+
+def test_distancia_e_o_desvio_da_sequencia_principal() -> None:
+    assert distance(Coupling(ca=3, ce=1), Units(abstract=1, concrete=3)) == pytest.approx(0.5)
+    assert distance(Coupling(ca=0, ce=0), Units(concrete=1)) is None
+    assert distance(Coupling(ca=1, ce=0), Units()) is None
+
+
+def test_linha_mostra_traco_no_que_e_indefinido() -> None:
+    assert table_row("a", Coupling(ca=1, ce=0), Units()) == "| `a` | 1 | 0 | 0.00 | - | - |\n"
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -74,7 +92,7 @@ def _repo(tmp_path: Path) -> Path:
     for package in ("", "/a", "/b"):
         _write(repo / f"{_PKG}{package}/__init__.py", "")
     _write(repo / f"{_PKG}/a/x.py", "from qltcpl.b.y import Y\n\nX = Y\n")
-    _write(repo / f"{_PKG}/b/y.py", "Y = 1\n")
+    _write(repo / f"{_PKG}/b/y.py", "Y = 1\n\n\ndef f() -> int:\n    return Y\n")
     _git(repo, "init", "-q")
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "codigo")
@@ -93,7 +111,8 @@ def test_tabela_nao_muda_com_commit_que_nao_toca_o_codigo(tmp_path: Path) -> Non
 
     assert first.returncode == 0, first.stderr
     assert f"`{source}`" in first.stdout
-    assert "| `qltcpl.a` | 0 | 1 | 1.00 |\n| `qltcpl.b` | 1 | 0 | 0.00 |\n" in first.stdout
+    assert "| `qltcpl.a` | 0 | 1 | 1.00 | - | - |\n" in first.stdout
+    assert "| `qltcpl.b` | 1 | 0 | 0.00 | 0.00 | 1.00 |\n" in first.stdout
     assert second.stdout == first.stdout
 
 

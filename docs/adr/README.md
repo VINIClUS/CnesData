@@ -45,3 +45,4 @@ pode ser feita no próprio arquivo.
 | [0006](0006-monolito-modular-monorepo.md) | Monorepo com núcleo modular compartilhado | Aceita | 2026-04-13 (monorepo); 2026-12-19 (fronteiras) | inferido |
 | [0007](0007-jenkins-na-entrega.md) | Jenkins na entrega, CI no GitHub Actions | Aceita | 2026-12-14 | inferido |
 | [0008](0008-tenant-so-pela-credencial.md) | Tenant só pela credencial | Aceita | 2026-08-16 | registrado |
+| [0009](0009-componentes-e-fachadas.md) | Componentes sem ciclo, com fachada | Aceita | 2026-12-24 | registrado |
