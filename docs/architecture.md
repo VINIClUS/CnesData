@@ -10,7 +10,7 @@ estado ao vivo da AWS ou da VPS.
 |---|---|
 | Agente de borda, BPA/SIA, rotas da API, fixtures | [edge-and-contracts.md](architecture/edge-and-contracts.md) |
 | Estados da run, falhas e recuperação | [run-states.md](architecture/run-states.md) e [run-saga.md](architecture/run-saga.md) |
-| Billing, acoplamento e decisões | [billing-flow.md](architecture/billing-flow.md), [coupling.md](architecture/coupling.md), [runtime-coupling.md](architecture/runtime-coupling.md) e [ADRs](adr/README.md) |
+| Billing, acoplamento e decisões | [billing-flow.md](architecture/billing-flow.md), [components.md](architecture/components.md), [coupling.md](architecture/coupling.md), [runtime-coupling.md](architecture/runtime-coupling.md) e [ADRs](adr/README.md) |
 | Testes, gates e proteção de branch | [quality.md](quality.md) e [governance.md](quality/governance.md) |
 | Índice da documentação, prioridades e história | [README.md](README.md), [roadmap.md](roadmap.md) e [project-context.md](project-context.md) |
 

@@ -168,8 +168,8 @@ código: remover legado é proposta para o dono. Regras completas em
 
 ## Fitness de arquitetura
 
-Import novo que fecha um ciclo entre componentes Python reprova o gate (`checks.d/33`); os ciclos
-antigos só podem encolher. O que é componente, como tratar namespace e o formato da chave estão em
+Import novo que fecha um ciclo entre componentes Python reprova o gate (`checks.d/33`); a
+baseline está vazia. O que é componente, como tratar namespace e o formato da chave estão em
 [static-gates.md](quality/static-gates.md#fitness-de-arquitetura).
 
 ## Testes de comportamento

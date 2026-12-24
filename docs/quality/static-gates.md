@@ -64,4 +64,4 @@ Gate de ciclos de import entre componentes, em `scripts/quality/fitness/`.
   - Aresta nova que fecha ciclo falha.
   - Um import a mais ao longo de uma aresta que já está num ciclo não muda a chave, então não
     trava PR de feature.
-  - Os ciclos legados só encolhem.
+  - A baseline está vazia desde 2026-12-24: qualquer ciclo novo falha.

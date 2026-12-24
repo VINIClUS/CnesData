@@ -5,8 +5,8 @@ um pacote. Leia antes de criar um subpacote, mover um módulo ou criar um `Proto
 
 ## Status e data
 
-Aceita em 2026-12-24. Entra em vigor aos poucos: cada PR da reorganização traz os contratos dos
-componentes que ele toca.
+Aceita em 2026-12-24. Em vigor em todos os componentes, com as exceções listadas no
+[mapa de componentes](../architecture/components.md#exceções-à-fachada).
 
 ## Contexto
 
@@ -30,7 +30,7 @@ igual a Ce, sem contar a composição dos apps, era 0,71.
 5. **`Protocol` só onde há variação real**: um adapter que se troca ou se simula em teste.
 6. **D orienta, não reprova.** 0,71 é a referência para componentes estáveis. Acima dela, ou o
    componente é dividido por coesão, ou o motivo fica em
-   [coupling.md](../architecture/coupling.md).
+   [components.md](../architecture/components.md#componentes-com-d-acima-de-071).
 
 ## Motivo
 
@@ -54,6 +54,7 @@ número é criar interface sem uso, o que piora o código. O gate de D já exist
 
 ## Fontes
 
+- [Mapa de componentes](../architecture/components.md)
 - [Tabela de acoplamento](../architecture/coupling-table.md) e
   [como lê-la](../architecture/coupling.md)
 - [Regras do gate de ciclos](../quality/static-gates.md#fitness-de-arquitetura)

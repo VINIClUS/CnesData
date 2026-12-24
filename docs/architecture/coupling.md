@@ -3,8 +3,8 @@
 Este documento explica como ler a [tabela de acoplamento](coupling-table.md) e o que ela diz
 sobre quatro componentes: por que mudar um deles custa caro e como mudar com segurança. Leia
 antes de alterar `cnes_domain.control_plane`, de criar um port ou de tentar separar cobrança
-de control plane. O que os imports não mostram está em
-[acoplamento em runtime](runtime-coupling.md).
+de control plane. O mapa de todos está em [components.md](components.md). O que os imports não
+mostram está em [acoplamento em runtime](runtime-coupling.md).
 
 ## Como ler Ca, Ce, I, A e D
 

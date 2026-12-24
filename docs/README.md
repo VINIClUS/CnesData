@@ -51,6 +51,7 @@ As regras de código e de contribuição estão no [CLAUDE.md da raiz](../CLAUDE
 | Pergunta | Onde está a resposta |
 |---|---|
 | Como preparo o ambiente e rodo os testes? | [development.md](development.md) |
+| Em que componente entra um módulo novo? | [components.md](architecture/components.md) |
 | O que quebra se eu mudar este módulo? | [coupling.md](architecture/coupling.md) e [coupling-table.md](architecture/coupling-table.md) |
 | Que processos dividem o mesmo item ou prefixo? | [runtime-coupling.md](architecture/runtime-coupling.md) |
 | Um gate falhou. E agora? | [quality.md](quality.md) e [static-gates.md](quality/static-gates.md) |
