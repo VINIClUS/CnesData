@@ -103,7 +103,8 @@ as ordens de execução de um cenário pequeno. Os modelos ficam em `formal/cont
 ## Mutação e fuzz de API
 
 - `nightly.d/30-mutmut.sh`: score por módulo de `cnes_domain` e dos módulos de transformação de
-  `data_processor/pipeline` e `data_processor/sources/cnes` e `data_processor/sources/cnes`, score = (killed + timeout) / (total - skipped).
+  `data_processor/pipeline` e `data_processor/sources/cnes`,
+  score = (killed + timeout) / (total - skipped).
   Mutante recusado pela checagem de tipos conta como morto. Roda num stage com
   cada pacote em `src/<pkg>`, porque o install editável faria os testes importarem o código
   original. Antes do score, um mutante semeado à mão no canário de cada shard precisa morrer.

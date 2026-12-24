@@ -43,7 +43,7 @@ Routing table for agents; the reader's index is `docs/README.md`. Load on demand
 - **Índice por pergunta, com o status de specs e runbooks:** `docs/README.md`
 - **Architecture, glossário, deploy:** `docs/architecture.md`; em `docs/architecture/`:
   `edge-and-contracts.md` (agente, rotas), `run-saga.md` (falha e recovery), `run-states.md`,
-  `billing-flow.md`, `coupling.md` (imports), `runtime-coupling.md` (itens compartilhados)
+  `billing-flow.md`, `components.md` (mapa), `coupling.md`, `runtime-coupling.md`
 - **Decisões (por que é assim):** `docs/adr/README.md`
 - **Contratos versionados:** `docs/contracts/`
 - **Roadmap (fonte única de prioridades):** `docs/roadmap.md`

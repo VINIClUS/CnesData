@@ -10,7 +10,7 @@ estado ao vivo da AWS ou da VPS.
 |---|---|
 | Agente de borda, BPA/SIA, rotas da API, fixtures | [edge-and-contracts.md](architecture/edge-and-contracts.md) |
 | Estados da run, falhas e recuperação | [run-states.md](architecture/run-states.md) e [run-saga.md](architecture/run-saga.md) |
-| Billing, acoplamento e decisões | [billing-flow.md](architecture/billing-flow.md), [coupling.md](architecture/coupling.md), [runtime-coupling.md](architecture/runtime-coupling.md) e [ADRs](adr/README.md) |
+| Billing, acoplamento e decisões | [billing-flow.md](architecture/billing-flow.md), [components.md](architecture/components.md), [coupling.md](architecture/coupling.md), [runtime-coupling.md](architecture/runtime-coupling.md) e [ADRs](adr/README.md) |
 | Testes, gates e proteção de branch | [quality.md](quality.md) e [governance.md](quality/governance.md) |
 | Índice da documentação, prioridades e história | [README.md](README.md), [roadmap.md](roadmap.md) e [project-context.md](project-context.md) |
 
@@ -107,7 +107,7 @@ Três pontos que o código deixa menos óbvios:
   cada 30 minutos, com `scheduler_recovery_task_definition_arn` definido. No apply de 2026-12-14 ele
   estava nulo ([runbook](runbooks/opentofu-prod-inputs.md)); sem agenda, o run para depois da
   primeira wave. A última unit publica o resultado ela mesma.
-- **CNES nacional.** O contrato raw do DATASUS existe (`pipeline/normalize_cnes_nacional.py`) e é
+- **CNES nacional.** O contrato raw do DATASUS existe (`sources/cnes/normalize_nacional.py`) e é
   reconciliado com o local em `reconcile_cnes`. O serviço que o ingere, `NationalIngestionService`,
   ainda não tem chamador de produção neste repositório.
 
