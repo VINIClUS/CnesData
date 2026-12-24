@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Protocol
 
 import polars as pl
 
-from cnes_contracts.fatos import ProducaoAmbulatorial
+from cnes_contracts import ProducaoAmbulatorial
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping

@@ -112,6 +112,7 @@ _CHAVES_POR_SECAO = {
         for nome in (*_FACHADAS, *_FACHADAS_COM_FRAME, *_CONTRATOS_DE_FRAME)
     },
     f"{_PREFIXO_CONTRATO}rotas-so-na-composicao": _CHAVES_DE_FACHADA,
+    f"{_PREFIXO_CONTRATO}fachada-contratos": _CHAVES_DE_FACHADA,
 }
 _LINT_IMPORTS = Path(sys.executable).parent / "lint-imports"
 _CONFIG = """
@@ -267,6 +268,15 @@ def test_todo_componente_tem_fachada_travada(raiz: str, sem_fachada: set[str]) -
     travados = {*_FACHADAS.values(), *(pacote for pacote, _ in _FACHADAS_COM_FRAME.values())}
 
     assert componentes - travados == sem_fachada
+
+
+def test_raiz_de_cnes_contracts_so_abre_pela_fachada() -> None:
+    contrato = _contrato(_config_real(), "fachada-contratos")
+    modulos = {p.stem for p in _pasta("cnes_contracts").glob("*.py")} - {"__init__"}
+
+    assert contrato["type"] == "protected"
+    assert set(_lista(contrato["protected_modules"])) == {f"cnes_contracts.{m}" for m in modulos}
+    assert _lista(contrato["allowed_importers"]) == ["cnes_contracts"]
 
 
 _FACHADA_SEMEADA = """
