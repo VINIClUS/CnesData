@@ -2,21 +2,21 @@
 
 import pytest
 
-from cnes_domain.config import _RE_CNPJ_14, _RE_COD_MUN_6, exigir_inteiro, validar_formato
+from cnes_domain.runtime.config import RE_CNPJ_14, RE_COD_MUN_6, exigir_inteiro, validar_formato
 
 
 class TestValidarFormato:
     def test_valor_valido_retorna_valor(self):
-        resultado = validar_formato("COD_MUN_IBGE", "354130", _RE_COD_MUN_6)
+        resultado = validar_formato("COD_MUN_IBGE", "354130", RE_COD_MUN_6)
         assert resultado == "354130"
 
     def test_valor_invalido_levanta_os_error(self):
         with pytest.raises(OSError, match="formato_invalido"):
-            validar_formato("CNPJ", "123", _RE_CNPJ_14)
+            validar_formato("CNPJ", "123", RE_CNPJ_14)
 
     def test_mensagem_contem_variavel_e_valor(self):
         with pytest.raises(OSError) as exc_info:
-            validar_formato("VAR_X", "abc", _RE_COD_MUN_6)
+            validar_formato("VAR_X", "abc", RE_COD_MUN_6)
         msg = str(exc_info.value)
         assert "VAR_X" in msg
         assert "abc" in msg

@@ -7,7 +7,7 @@ from typing import Any, cast
 
 from billing_worker.worker import BillingWorker, WorkerJobs
 from cnes_domain.billing.ports import BillingMetricsPort
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime import BillingMode
 from cnes_infra.billing.composition import (
     BillingStorage,
     StripeBillingComponents,

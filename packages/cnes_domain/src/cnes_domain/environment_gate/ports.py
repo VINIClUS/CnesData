@@ -6,12 +6,13 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, Protocol, runtime_checkable
 
-from cnes_domain.control_plane.environment_gate import require_environment
+from cnes_domain.environment_gate.gate import require_environment
 
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from cnes_domain.control_plane.environment_gate import (
+    from cnes_domain.environment_gate.execution_quota import AttemptOutcome, ConsumeExecutionAttempt
+    from cnes_domain.environment_gate.gate import (
         AcquireUnitPermit,
         BindUnitPermit,
         ClosePromotionFence,
@@ -22,10 +23,6 @@ if TYPE_CHECKING:
         ReleaseUnitPermit,
         RenewUnitPermit,
         ReopenPromotionFence,
-    )
-    from cnes_domain.control_plane.execution_quota import (
-        AttemptOutcome,
-        ConsumeExecutionAttempt,
     )
 
 

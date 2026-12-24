@@ -24,7 +24,7 @@ Exemplo pronto: `scripts/codemods/newtype_annotations.py`.
 ```bash
 uv run python -m scripts.codemods.newtype_annotations --check packages/cnes_domain/src
 uv run python -m scripts.codemods.newtype_annotations \
-  --map tenant_id=TenantId --module cnes_domain.types packages/cnes_domain/src
+  --map tenant_id=TenantId --module cnes_domain.kernel.types packages/cnes_domain/src
 ```
 
 - `--check` não escreve e sai com 1 se há arquivo pendente. Rode sempre como `-m`.

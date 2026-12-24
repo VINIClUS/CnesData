@@ -46,10 +46,9 @@ from cnes_domain.billing.models import (
     ReservationStatus,
 )
 from cnes_domain.billing.shadow import ShadowObservation
-from cnes_domain.control_plane.entities import Tenant
-from cnes_domain.ports.control_plane import ControlPlanePort
-from cnes_domain.types import TenantId
-from cnes_domain.validators import require_key_component
+from cnes_domain.control_plane import Tenant
+from cnes_domain.kernel import TenantId, require_key_component
+from cnes_domain.ports import ControlPlanePort
 
 logger = logging.getLogger(__name__)
 

@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.mode_canary import SyntheticContextRequired
-from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary_dispatch import UnitDispatch, UnitStart, step_reads
 from cnes_infra.aws.mode_canary_unit_observe import (
     describe_tasks_request,

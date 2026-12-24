@@ -47,7 +47,7 @@ texto afirma isso. Não achamos comparação registrada entre manter e retirar o
 
 ### Boas
 
-- `RuntimeProfile`, em [profiles.py](../../packages/cnes_domain/src/cnes_domain/profiles.py),
+- `RuntimeProfile`, em [profiles.py](../../packages/cnes_domain/src/cnes_domain/runtime/profiles.py),
   tem um único valor.
 - A API recusa subir sem o perfil: `lifespan`, em
   [deps.py](../../apps/central_api/src/central_api/deps.py), levanta `code=profile_required`.

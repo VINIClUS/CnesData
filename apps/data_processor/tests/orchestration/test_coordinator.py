@@ -28,6 +28,15 @@ from cnes_domain.control_plane.enums import (
     RunUnitState,
 )
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode, FenceRejected
+from cnes_domain.execution.ports import (
+    CancelRunExecution,
+    ExecutionCallbacks,
+    ExecutionPermit,
+    ExecutionPolicyConfig,
+    ExecutionStatus,
+    StartRunExecution,
+)
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.planner import (
     PlanRequest,
     RawManifestRef,
@@ -37,15 +46,6 @@ from cnes_domain.orchestration.planner import (
     ready_units,
 )
 from cnes_domain.ports.object_store import ObjectStat
-from cnes_domain.ports.processing import (
-    CancelRunExecution,
-    ExecutionCallbacks,
-    ExecutionPermit,
-    ExecutionPolicyConfig,
-    ExecutionStatus,
-    StartRunExecution,
-)
-from cnes_domain.types import TenantId
 from data_processor.orchestration.coordinator import (
     CoordinatorDependencies,
     CoordinatorResult,

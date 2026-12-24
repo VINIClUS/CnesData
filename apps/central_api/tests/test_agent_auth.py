@@ -19,9 +19,9 @@ from central_api.http.agent_auth import (
 )
 from central_api.schemas.raw_api import EdgeIdentity
 from cnes_domain.auth.certificates import CertificateKey, CertificateStoreUnavailable
-from cnes_domain.refresh_tokens import RefreshTokenInvalid, RefreshTokenUnavailable
-from cnes_domain.tenant import get_tenant_id
-from cnes_domain.types import TenantId
+from cnes_domain.auth.refresh_tokens import RefreshTokenInvalid, RefreshTokenUnavailable
+from cnes_domain.kernel.tenant import get_tenant_id
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth import CertAuthority
 from cnes_infra.auth.errors import OAuthError
 

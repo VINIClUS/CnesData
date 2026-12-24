@@ -84,7 +84,7 @@ _FILES = (
     _API + "auth/aws_oidc.py",
     _API + "raw_aws_runtime.py",
     _INFRA + "control_plane/dynamodb_execution_quota.py",
-    "packages/cnes_domain/src/cnes_domain/control_plane/execution_quota.py",
+    "packages/cnes_domain/src/cnes_domain/environment_gate/execution_quota.py",
     _API + "services/run_planning.py",
     "apps/data_processor/src/data_processor/orchestration/coordinator.py",
 )

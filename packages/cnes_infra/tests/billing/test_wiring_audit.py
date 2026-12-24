@@ -8,7 +8,7 @@ from unittest.mock import Mock
 import pytest
 
 from cnes_domain.billing.errors import EntitlementDenied
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing import (
     LOCAL_BILLING_SETTINGS,
     build_billing_enforcement,

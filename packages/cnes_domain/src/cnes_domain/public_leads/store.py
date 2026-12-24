@@ -3,7 +3,7 @@
 from typing import Protocol
 from uuid import UUID
 
-from cnes_domain.public_leads import PublicLead, PublicLeadInput
+from cnes_domain.public_leads.leads import PublicLead, PublicLeadInput
 
 
 class PublicLeadStore(Protocol):

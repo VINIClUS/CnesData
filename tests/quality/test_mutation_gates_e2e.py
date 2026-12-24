@@ -45,7 +45,7 @@ esac
 """
 _DOMAIN = SHARDS["cnes_domain"]
 _PIPELINE = SHARDS["data_processor"]
-_MUTMUT_KEY = f"{_DOMAIN.repo_root}/competencia.py::mutmut::cnes_domain.competencia"
+_MUTMUT_KEY = f"{_DOMAIN.repo_root}/kernel/competencia.py::mutmut::cnes_domain.kernel.competencia"
 _OTHER_SHARD_KEY = f"{_PIPELINE.repo_root}/pipeline/x.py::mutmut::data_processor.pipeline.x"
 _NIGHTLY = _ROOT / ".github/workflows/quality-nightly.yml"
 _PYPROJECT = '[tool.mutmut]\nsource_paths = ["src/cnes_domain", "src/data_processor"]\n'
@@ -102,7 +102,9 @@ def _baseline(repo: Path, tool: str, entries: dict[str, float]) -> None:
 
 def _mutmut_results(tmp_path: Path, killed: int, survived: int) -> None:
     statuses = ["killed"] * killed + ["survived"] * survived + ["skipped"]
-    rows = (f"    cnes_domain.competencia.x_f__mutmut_{n}: {s}\n" for n, s in enumerate(statuses))
+    rows = (
+        f"    cnes_domain.kernel.competencia.x_f__mutmut_{n}: {s}\n" for n, s in enumerate(statuses)
+    )
     _write(tmp_path / "results.txt", "".join(rows))
 
 
@@ -167,7 +169,9 @@ def test_mutmut_nao_gera_score_se_o_mutante_semeado_sobrevive(tmp_path: Path) ->
 def test_mutmut_recusa_execucao_incompleta(tmp_path: Path) -> None:
     repo, env = _repo(tmp_path)
     _baseline(repo, "mutmut", {_MUTMUT_KEY: 50, _OTHER_SHARD_KEY: 80})
-    _write(tmp_path / "results.txt", "    cnes_domain.competencia.x_f__mutmut_1: not checked\n")
+    _write(
+        tmp_path / "results.txt", "    cnes_domain.kernel.competencia.x_f__mutmut_1: not checked\n"
+    )
 
     rc, output = _run(repo, env, "30-mutmut")
 

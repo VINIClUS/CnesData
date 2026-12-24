@@ -14,17 +14,17 @@ from cnes_domain.billing.execution import (
 )
 from cnes_domain.billing.models import BillingAuditEvent
 from cnes_domain.billing.validation import require_id
-from cnes_domain.control_plane.enums import DispatchState
-from cnes_domain.ports.processing import ExecutionPermit
-from cnes_domain.profiles import BillingMode
+from cnes_domain.control_plane import DispatchState
+from cnes_domain.execution import ExecutionPermit
+from cnes_domain.runtime import BillingMode
 
 if TYPE_CHECKING:
     from datetime import datetime
 
     from cnes_domain.billing.ports import BillingAuditPort, ClockPort
-    from cnes_domain.control_plane.entities import Run, RunDispatch
-    from cnes_domain.ports.processing import StartRunExecution
-    from cnes_domain.types import TenantId
+    from cnes_domain.control_plane import Run, RunDispatch
+    from cnes_domain.execution import StartRunExecution
+    from cnes_domain.kernel import TenantId
 
 logger = logging.getLogger(__name__)
 

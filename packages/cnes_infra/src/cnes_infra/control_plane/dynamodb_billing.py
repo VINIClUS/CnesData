@@ -10,9 +10,8 @@ from typing import TYPE_CHECKING, cast
 from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingError
 from cnes_domain.billing.execution import RunExecutionBindingCommand
 from cnes_domain.billing.execution_policy import apply_execution_binding
-from cnes_domain.control_plane.entities import RunDispatch
-from cnes_domain.control_plane.enums import DispatchState
-from cnes_domain.profiles import BillingMode
+from cnes_domain.control_plane import DispatchState, RunDispatch
+from cnes_domain.runtime import BillingMode
 from cnes_infra.control_plane.dynamodb_billing_fences import DynamoBillingFencesMixin
 from cnes_infra.control_plane.dynamodb_codec import Action, Item, decode_model
 
@@ -28,10 +27,9 @@ if TYPE_CHECKING:
     from cnes_domain.billing.execution import RunBillingState
     from cnes_domain.billing.models import QuotaReservation, RunAuthorization
     from cnes_domain.billing.revocation import RevocableRunPage, RevokeRunCommand
-    from cnes_domain.control_plane.commands import ClaimRunUnit
-    from cnes_domain.control_plane.entities import OutboxEvent, Run, RunUnit
-    from cnes_domain.ports.control_plane import ControlPlanePort
-    from cnes_domain.types import TenantId
+    from cnes_domain.control_plane import ClaimRunUnit, OutboxEvent, Run, RunUnit
+    from cnes_domain.kernel import TenantId
+    from cnes_domain.ports import ControlPlanePort
     from cnes_infra.billing.dynamodb_quota_actions import StoredCompanion
     from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
     from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore

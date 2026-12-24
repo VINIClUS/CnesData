@@ -17,9 +17,8 @@ from cnes_domain.billing.models import (
     ReservationKind,
     ReservationStatus,
 )
-from cnes_domain.control_plane.entities import Run
-from cnes_domain.control_plane.enums import RunState
-from cnes_domain.types import TenantId, parse_tenant_id
+from cnes_domain.control_plane import Run, RunState
+from cnes_domain.kernel import TenantId, parse_tenant_id
 from cnes_infra.billing._dynamodb_quota_items import (
     CAPACITY_RESERVATION_ENTITY,
     RESERVATION_ENTITY,

@@ -34,7 +34,7 @@ from cnes_domain.control_plane.transitions import (
     transition_run,
     transition_run_unit,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 # _HarnessState is the contract harness in-memory control plane (docs/quality.md); it has no
 # public alias yet, so this suite depends on that name.

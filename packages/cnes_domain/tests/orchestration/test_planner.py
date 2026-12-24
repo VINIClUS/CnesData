@@ -15,6 +15,7 @@ from cnes_domain.control_plane.enums import (
     RunState,
     RunUnitState,
 )
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.planner import (
     PlanRequest,
     RawManifestRef,
@@ -24,7 +25,6 @@ from cnes_domain.orchestration.planner import (
     plan_run,
     ready_units,
 )
-from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 TENANT = TenantId("354130")
@@ -471,13 +471,9 @@ def test_modulos_de_orchestration_nao_importam_infra_ou_frameworks() -> None:
 
 
 def test_planner_nao_hardcoda_nomes_de_dataset_cnes() -> None:
-    # source_catalog.py e frozen por design (CND-060) para conter a definicao
-    # CNES; a genericidade protegida aqui e a do DAG em planner.py/fan_in.py.
     root = Path(__file__).parents[2] / "src/cnes_domain/orchestration"
     forbidden = ("CNES_LOCAL", "CNES_NACIONAL", "SIHD", "BPA", "SIA")
     for path in root.glob("*.py"):
-        if path.name == "source_catalog.py":
-            continue
         content = path.read_text(encoding="utf-8")
         for name in forbidden:
             assert name not in content

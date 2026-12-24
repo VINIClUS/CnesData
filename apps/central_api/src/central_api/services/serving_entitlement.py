@@ -23,9 +23,9 @@ if TYPE_CHECKING:
 
     from central_api.services.billing_gates import ApiBillingGates
     from cnes_domain.billing.models import EntitlementDecision
-    from cnes_domain.control_plane.entities import DatasetVersion
-    from cnes_domain.ports.serving import ServingAccessPort, ServingGrant, ServingRequest
-    from cnes_domain.types import TenantId
+    from cnes_domain.control_plane import DatasetVersion
+    from cnes_domain.kernel import TenantId
+    from cnes_domain.ports import ServingAccessPort, ServingGrant, ServingRequest
 
 logger = logging.getLogger(__name__)
 

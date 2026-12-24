@@ -5,7 +5,7 @@ from typing import Any
 
 import polars as pl
 
-from cnes_domain.tenant import get_tenant_id
+from cnes_domain.kernel import get_tenant_id
 
 
 def _nan_to_none(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:

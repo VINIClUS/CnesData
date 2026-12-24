@@ -56,9 +56,9 @@ from cnes_domain.billing.ports import (
     EntitlementProjectionPort,
     StripeGatewayPort,
 )
-from cnes_domain.ports.control_plane import ControlPlanePort
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
+from cnes_domain.kernel import TenantId
+from cnes_domain.ports import ControlPlanePort
+from cnes_domain.runtime import BillingMode
 from cnes_infra.auth.oidc import OidcPrincipal
 from cnes_infra.billing.disabled import LOCAL_UNMETERED_PLAN_VERSION_ID
 

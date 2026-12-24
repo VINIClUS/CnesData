@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
 
 MEMBERSHIP = "MEMBERSHIP"
 

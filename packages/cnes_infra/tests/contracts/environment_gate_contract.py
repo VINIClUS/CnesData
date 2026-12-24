@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
     AcquisitionStatus,
     BindUnitPermit,
@@ -20,8 +20,8 @@ from cnes_domain.control_plane.environment_gate import (
     ReopenPromotionFence,
     UnitPermit,
 )
-from cnes_domain.ports.environment_gate import EnvironmentGatePort
-from cnes_domain.types import TenantId
+from cnes_domain.environment_gate.ports import EnvironmentGatePort
+from cnes_domain.kernel.types import TenantId
 
 if TYPE_CHECKING:
     from collections.abc import Callable

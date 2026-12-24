@@ -17,7 +17,9 @@ if TYPE_CHECKING:
     from cnes_domain.billing.execution import RunBillingState, RunExecutionBindingCommand
     from cnes_domain.billing.models import QuotaReservation, RunAuthorization
     from cnes_domain.billing.revocation_models import RevocableRunPage, RevokeRunCommand
-    from cnes_domain.control_plane.commands import (
+    from cnes_domain.control_plane import (
+        Agent,
+        AgentRawManifestChainQuery,
         BeginIdempotency,
         BindRunDispatch,
         CancelJob,
@@ -27,42 +29,37 @@ if TYPE_CHECKING:
         ClaimRunUnit,
         CommitRunUnit,
         CompleteJob,
+        DatasetPointer,
+        DatasetVersion,
         FailJob,
         FailRunUnit,
         FinalizeRunCancellation,
         FinishRunDispatch,
         IdempotencyOutcome,
-        PublishDataset,
-        PutRunUnits,
-        RenewJobLease,
-        ReserveRunDispatch,
-        TransitionRun,
-    )
-    from cnes_domain.control_plane.entities import (
-        Agent,
-        DatasetPointer,
-        DatasetVersion,
         Job,
+        LatestSucceededJobQuery,
         ManifestRef,
         Membership,
+        OutboxCursor,
         OutboxEvent,
+        OutboxPage,
+        PublishDataset,
+        PutRunUnits,
+        RawManifestByIdQuery,
+        RawManifestChainQuery,
         RawManifestRecord,
         RawResyncState,
+        RawResyncStateQuery,
+        RenewJobLease,
+        ReserveRunDispatch,
         Run,
         RunDispatch,
         RunUnit,
         Tenant,
-    )
-    from cnes_domain.control_plane.outbox import OutboxCursor, OutboxPage
-    from cnes_domain.control_plane.queries import (
-        AgentRawManifestChainQuery,
-        LatestSucceededJobQuery,
-        RawManifestByIdQuery,
-        RawManifestChainQuery,
-        RawResyncStateQuery,
+        TransitionRun,
         WaitingRunsForDependencyQuery,
     )
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
 
 
 @runtime_checkable

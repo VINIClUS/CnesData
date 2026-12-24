@@ -6,9 +6,9 @@ import pytest
 
 from cnes_domain.control_plane.entities import Run, RunDependency
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.fan_in import decide_fan_in
 from cnes_domain.orchestration.planner import PlanRequest, RawManifestRef, RunPlan, plan_run
-from cnes_domain.types import TenantId
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 TENANT = TenantId("354130")

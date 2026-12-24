@@ -5,10 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
+from cnes_domain.control_plane import RunStage, RunState, RunUnitState
 
 if TYPE_CHECKING:
-    from cnes_domain.control_plane.entities import RunUnit
+    from cnes_domain.control_plane import RunUnit
     from cnes_domain.orchestration.planner import RunPlan
 
 

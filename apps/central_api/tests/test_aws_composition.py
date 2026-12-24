@@ -25,10 +25,10 @@ from central_api.composition import (
 from central_api.services.raw_ingestion import RawIngestionService
 from central_api.services.run_planning import RunPlanningService
 from central_api.serving import S3SignedServingAccess
+from cnes_domain.environment_gate.ports import UNGATED_ADMISSION
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
-from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
 from cnes_domain.source_catalog.catalog import SourceCatalog
-from cnes_domain.types import TenantId
 from cnes_infra.auth import OidcVerifier
 from cnes_infra.aws import AwsClients, AwsRuntimeConfigurationError, AwsRuntimeSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane

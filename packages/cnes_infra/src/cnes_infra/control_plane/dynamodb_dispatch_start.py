@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from cnes_domain.control_plane.entities import RunDispatch
-from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
-from cnes_domain.control_plane.errors import Conflict
+from cnes_domain.control_plane import Conflict, DispatchOutcome, DispatchState, RunDispatch
 from cnes_infra.control_plane.dynamodb_codec import decode_model, payload, put_action
 from cnes_infra.control_plane.dynamodb_environment_gate import fence_key, semaphore_key
 from cnes_infra.control_plane.dynamodb_keys import dispatch_key, item_key
@@ -15,7 +13,7 @@ from cnes_infra.control_plane.dynamodb_keys import dispatch_key, item_key
 # ruff: noqa: SLF001
 # pyright: reportPrivateUsage=false
 if TYPE_CHECKING:
-    from cnes_domain.control_plane.commands import CancelReservedRunDispatch, ClaimRunDispatchStart
+    from cnes_domain.control_plane import CancelReservedRunDispatch, ClaimRunDispatchStart
     from cnes_infra.control_plane.dynamodb_dispatch import DynamoDBDispatch
 
 

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol, Self, cast
 
 from cnes_domain.billing.inbox import RecoveryRequest
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime import BillingMode
 from cnes_infra.billing.settings import BillingConfigurationError
 from cnes_infra.billing.stripe_gateway import StripeGateway, StripeGatewayConfig
 

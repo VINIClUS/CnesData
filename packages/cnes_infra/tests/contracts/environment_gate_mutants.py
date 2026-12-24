@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Final
 
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.environment_gate.gate import (
     AcquisitionStatus,
     FenceState,
     PermitAcquisition,

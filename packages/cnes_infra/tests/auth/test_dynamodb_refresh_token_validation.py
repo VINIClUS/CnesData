@@ -13,13 +13,13 @@ from botocore.awsrequest import AWSResponse
 from botocore.config import Config
 from botocore.exceptions import ClientError, EndpointConnectionError
 
-from cnes_domain.refresh_tokens import (
+from cnes_domain.auth.refresh_tokens import (
     RefreshTokenContext,
     RefreshTokenInvalid,
     RefreshTokenMutation,
     RefreshTokenUnavailable,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
     AGENT,
     CANARY,
@@ -371,7 +371,7 @@ def test_oraculo_de_chaves_e_fixture_wire_sao_literais_e_coerentes() -> None:
 
 
 def test_bindings_e_guarda_offline_sao_do_target(offline_process: list[str]) -> None:
-    import cnes_domain.refresh_tokens as domain_module
+    import cnes_domain.auth.refresh_tokens as domain_module
     import cnes_infra.auth.dynamodb_refresh_tokens as infra_module
 
     root = Path(__file__).resolve().parents[4]

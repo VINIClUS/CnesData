@@ -17,8 +17,8 @@ import pytest
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import ReconcileRequest, ReconcileResult
 from cnes_contracts.manifests.raw import SourceType
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.object_store import ObjectStat
-from cnes_domain.types import TenantId
 from data_processor.adapters.bpa_adapter import NORMALIZED_SCHEMA, QUALITY_SCHEMA
 from data_processor.sources.bpa.contract import PROVENANCE_SCHEMA
 from data_processor.sources.bpa.reconcile import reconcile_bpa

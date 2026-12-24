@@ -30,8 +30,8 @@ from cnes_domain.billing.revocation_models import (
     ImmediateRevocationCommand,
     RevocationResult,
 )
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.runtime.profiles import BillingMode
 
 from .billing_fakes import HEADERS, NOW, PRINCIPAL, Env, make_account, make_link
 

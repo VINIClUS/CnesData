@@ -42,7 +42,7 @@ from central_api.routes import (
     stripe_webhook,
     tenants,
 )
-from cnes_domain.profiles import RuntimeProfile
+from cnes_domain.runtime import RuntimeProfile
 from cnes_infra import config
 from cnes_infra.auth.errors import OAuthError
 from cnes_infra.aws.settings import production_policy_enabled

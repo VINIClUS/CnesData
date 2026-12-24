@@ -4,8 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, field_validator
 
 from central_api.http.agent_auth import AgentCertIdentity, require_agent_cert
-from cnes_domain.types import TenantId
-from cnes_domain.validators import require_key_component
+from cnes_domain.kernel import TenantId, require_key_component
 
 router = APIRouter(tags=["agents"])
 

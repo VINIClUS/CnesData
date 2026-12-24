@@ -14,7 +14,7 @@ from cnes_domain.control_plane.commands import (
 from cnes_domain.control_plane.enums import AgentState, RunState
 from cnes_domain.control_plane.errors import Conflict, LeaseLost, NotFound
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import encode_marker, execute_transaction
 from cnes_infra.control_plane.dynamodb_keys import (

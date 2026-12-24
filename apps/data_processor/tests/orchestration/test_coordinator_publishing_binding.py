@@ -36,8 +36,8 @@ from apps.data_processor.tests.orchestration.test_coordinator_late_binding impor
 from cnes_domain.control_plane.commands import FinishRunDispatch, ReserveRunDispatch
 from cnes_domain.control_plane.enums import DispatchOutcome, RunState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
+from cnes_domain.execution.ports import ExecutionStatus
 from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
-from cnes_domain.ports.processing import ExecutionStatus
 from data_processor.orchestration.coordinator import PipelineCoordinator
 from data_processor.orchestration.unit_worker import (
     UnitWorker,
@@ -48,7 +48,7 @@ from data_processor.orchestration.unit_worker import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from cnes_domain.ports.processing import StartRunExecution
+    from cnes_domain.execution.ports import StartRunExecution
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
     from data_processor.orchestration.coordinator import CoordinatorResult
     from data_processor.orchestration.publisher import PublishRequest, PublishResult

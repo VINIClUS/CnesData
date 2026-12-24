@@ -14,8 +14,8 @@ from cnes_domain.billing.models import (
     CapacityKind,
 )
 from cnes_domain.control_plane.entities import Membership, Tenant
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_quota_counters import DynamoCapacityCounters
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger

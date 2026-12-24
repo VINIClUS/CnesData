@@ -366,7 +366,7 @@ def _contains_hours(node: ast.AST) -> bool:
 def task_hours_start_violations(root: Path) -> tuple[SourceViolation, ...]:
     relatives = (
         "packages/cnes_domain/src/cnes_domain/orchestration/dispatch_admission.py",
-        "packages/cnes_domain/src/cnes_domain/control_plane/execution_quota.py",
+        "packages/cnes_domain/src/cnes_domain/environment_gate/execution_quota.py",
         _INFRA + "control_plane/dynamodb_execution_quota.py",
         _API + "services/run_planning.py",
         "apps/data_processor/src/data_processor/orchestration/coordinator.py",

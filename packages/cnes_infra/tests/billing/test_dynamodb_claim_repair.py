@@ -11,7 +11,7 @@ from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingEr
 from cnes_domain.billing.models import BillingEnforcementMode
 from cnes_domain.control_plane.commands import BindRunDispatch, ClaimRunUnit
 from cnes_domain.control_plane.enums import RunStage, RunUnitState
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane

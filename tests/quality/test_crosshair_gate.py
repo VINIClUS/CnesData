@@ -68,10 +68,10 @@ _FAKE_PYTEST = """#!/usr/bin/env bash
 echo "HYPOTHESIS_PROFILE=$HYPOTHESIS_PROFILE $*" >>"$FAKE_PYTEST_TRACE"
 exit "${FAKE_PYTEST_RC:-0}"
 """
-_COMPETENCIA = "cnes_domain.validators.require_competencia"
-_KEY = "packages/cnes_domain/src/cnes_domain/validators.py::crosshair::require_competencia"
-_SEXTO = "cnes_domain.competencia.sexto_dia_util"
-_SEXTO_KEY = "packages/cnes_domain/src/cnes_domain/competencia.py::crosshair::sexto_dia_util"
+_COMPETENCIA = "cnes_domain.kernel.validators.require_competencia"
+_KEY = "packages/cnes_domain/src/cnes_domain/kernel/validators.py::crosshair::require_competencia"
+_SEXTO = "cnes_domain.kernel.competencia.sexto_dia_util"
+_SEXTO_KEY = "packages/cnes_domain/src/cnes_domain/kernel/competencia.py::crosshair::sexto_dia_util"
 # Real CrossHair output for a function wrapped by lru_cache: no file before ":0:".
 _LRU_COUNTEREXAMPLE = (
     ':0: error: "def _depois_do_quinto(ano: int, mes: int, result: date) -> bool:" yields false'
@@ -260,7 +260,7 @@ def test_property_tests_do_gate_existem() -> None:
 
 
 def test_contraexemplo_vira_uma_ocorrencia_da_chave_do_alvo() -> None:
-    target = Target("cnes_domain.validators", "require_competencia", _KEY.split("::", 1)[0])
+    target = Target("cnes_domain.kernel.validators", "require_competencia", _KEY.split("::", 1)[0])
     output = (
         "/x/validators.py:9: error: false when calling f('a')\n"
         "/x/validators.py:12: error: ValueError: x when calling f('b')\n"
@@ -302,7 +302,7 @@ def test_listagem_recusa_alvo_fora_do_repo(tmp_path: Path) -> None:
     ("found", "message"),
     [
         (TARGETS - {_COMPETENCIA}, f"crosshair_target_unchecked targets={_COMPETENCIA}"),
-        (TARGETS | {"cnes_domain.validators.extra"}, "crosshair_target_unlisted"),
+        (TARGETS | {"cnes_domain.kernel.validators.extra"}, "crosshair_target_unlisted"),
         ((TARGETS | RUNTIME_ONLY) - {_COMPETENCIA}, "crosshair_target_unchecked"),
     ],
 )
@@ -322,9 +322,9 @@ def test_contrato_so_de_runtime_analisavel_nao_conta_como_fora_da_lista() -> Non
 def test_alvo_do_nightly_nao_pode_ser_so_de_runtime() -> None:
     assert not TARGETS & RUNTIME_ONLY
     assert {
-        "cnes_domain.competencia.janela_valida",
-        "cnes_domain.validators.validate_cpf",
-        "cnes_domain.validators.validate_cns",
+        "cnes_domain.kernel.competencia.janela_valida",
+        "cnes_domain.kernel.validators.validate_cpf",
+        "cnes_domain.kernel.validators.validate_cns",
         "cnes_domain.control_plane.dispatch_identity.require_dispatch_id",
         "cnes_domain.control_plane.ids.run_dependency_key",
     } == RUNTIME_ONLY

@@ -6,9 +6,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from cnes_domain.execution.ports import ExecutionCallbacks, ExecutionPolicyConfig
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.mode_canary import ModeCanaryBinding, SyntheticContextRequired
-from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig
-from cnes_domain.types import TenantId
 from data_processor.orchestration.coordinator import CoordinatorDependencies, PipelineCoordinator
 
 _TENANT = TenantId("prod-canary-0123456789abcdef0123456789abcdef")

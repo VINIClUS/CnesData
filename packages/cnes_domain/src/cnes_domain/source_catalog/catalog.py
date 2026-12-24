@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from cnes_domain.control_plane.entities import RunDependency
+    from cnes_domain.control_plane import RunDependency
 
 _SAFE_LEAF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -145,37 +145,10 @@ class SourceCatalog:
         return self._definitions
 
 
-def build_source_catalog() -> SourceCatalog:
-    from cnes_domain.control_plane.entities import RunDependency
-    from cnes_domain.source_catalog.bpa import BPA_DEFINITION
-    from cnes_domain.source_catalog.sia import SIA_DEFINITION
-    from cnes_domain.source_catalog.sihd import SIHD_DEFINITION
-
-    cnes = PipelineDefinition(
-        pipeline_id="cnes",
-        source_types=("CNES_LOCAL", "CNES_NACIONAL"),
-        dependencies=(
-            RunDependency(source_type="CNES_LOCAL", file_subtype="CNES_VINCULO", required=True),
-            RunDependency(source_type="CNES_NACIONAL", file_subtype="CNES_VINCULO", required=False),
-        ),
-        layout=PipelineLayout(
-            normalized=(
-                SubtypeLayout("CNES_LOCAL", "CNES_VINCULO", ("cnes_local.parquet",)),
-                SubtypeLayout("CNES_NACIONAL", "CNES_VINCULO", ("cnes_nacional.parquet",)),
-            ),
-            reconciliation_filename="cnes.parquet",
-            divergence_filename="cnes_divergences.parquet",
-            serving_documents=("overview",),
-        ),
-    )
-    return SourceCatalog((cnes, SIHD_DEFINITION, BPA_DEFINITION, SIA_DEFINITION))
-
-
 __all__ = [
     "CatalogConflict",
     "PipelineDefinition",
     "PipelineLayout",
     "SourceCatalog",
     "SubtypeLayout",
-    "build_source_catalog",
 ]

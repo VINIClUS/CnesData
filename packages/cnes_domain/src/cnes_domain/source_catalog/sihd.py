@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cnes_domain.control_plane.entities import RunDependency
+from cnes_domain.control_plane import RunDependency
 from cnes_domain.source_catalog.catalog import PipelineDefinition, PipelineLayout, SubtypeLayout
 
 SIHD_DEPENDENCIES = (

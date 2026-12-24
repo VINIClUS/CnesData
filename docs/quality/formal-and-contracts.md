@@ -136,7 +136,7 @@ as ordens de execução de um cenário pequeno. Os modelos ficam em `formal/cont
 
 - `packages/cnes_infra/tests/contracts/environment_gate_contract.py`: um catálogo de cenários do
   permit e do fence contra três adapters. São eles as transições puras de
-  `cnes_domain/control_plane/environment_gate.py`, o adapter DynamoDB e as requests do product
+  `cnes_domain/environment_gate/gate.py`, o adapter DynamoDB e as requests do product
   frame `aws/mode_canary_dispatch.py`, os dois últimos sob moto.
 - Campo do estado observado fora da comparação precisa estar em `EVIDENCE_FIELDS`.
 - Cada caso tem um mutante em `environment_gate_mutants.py` que só ele mata. Um caso novo

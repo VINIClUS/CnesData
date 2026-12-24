@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, cast
 
 from botocore.config import Config
 
-from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
-from cnes_domain.ports.environment_gate import UNGATED_ADMISSION, EnvironmentGatePort
+from cnes_domain.environment_gate import UNGATED_ADMISSION, EnvironmentGatePort
+from cnes_domain.orchestration import AdmissionDependencies, EnvironmentAdmission
 from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
 from cnes_infra.aws.settings import AwsRuntimeConfigurationError
 from cnes_infra.billing.settings import LOCAL_BILLING_SETTINGS, BillingSettings
@@ -23,11 +23,10 @@ if TYPE_CHECKING:
     from boto3.session import Session
     from botocore.client import BaseClient
 
-    from cnes_domain.orchestration.mode_canary import ModeCanaryAdmissionProvider
-    from cnes_domain.ports.audit import AuditSinkPort
-    from cnes_domain.ports.control_plane import ControlPlanePort
-    from cnes_domain.ports.environment_gate import DispatchAdmissionPort
-    from cnes_domain.ports.object_store import ObjectStorePort
+    from cnes_domain.environment_gate import DispatchAdmissionPort
+    from cnes_domain.orchestration import ModeCanaryAdmissionProvider
+    from cnes_domain.outbox import AuditSinkPort
+    from cnes_domain.ports import ControlPlanePort, ObjectStorePort
     from cnes_infra.aws.processor_settings import AwsUnitSettings
     from cnes_infra.aws.settings import AwsRuntimeSettings
 

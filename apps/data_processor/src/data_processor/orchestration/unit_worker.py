@@ -9,9 +9,14 @@ from io import BytesIO
 from typing import TYPE_CHECKING
 
 from cnes_contracts.manifests.validation import manifest_sha256
-from cnes_domain.control_plane.commands import CommitRunUnit, FailRunUnit
-from cnes_domain.control_plane.entities import ManifestRef, OutboxEvent
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode, LeaseLost
+from cnes_domain.control_plane import (
+    CommitRunUnit,
+    ControlPlaneErrorCode,
+    FailRunUnit,
+    LeaseLost,
+    ManifestRef,
+    OutboxEvent,
+)
 from data_processor.orchestration.attempt_store import (
     AttemptObjectStore,
     attempt_object_key,
@@ -23,10 +28,8 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from cnes_contracts.manifests.outputs import OutputManifest
-    from cnes_domain.control_plane.commands import ClaimRunUnit
-    from cnes_domain.control_plane.entities import RunUnit
-    from cnes_domain.ports.control_plane import ControlPlanePort
-    from cnes_domain.ports.object_store import ObjectStorePort
+    from cnes_domain.control_plane import ClaimRunUnit, RunUnit
+    from cnes_domain.ports import ControlPlanePort, ObjectStorePort
 
 logger = logging.getLogger(__name__)
 

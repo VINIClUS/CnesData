@@ -16,8 +16,8 @@ import botocore
 import pytest
 from moto import mock_aws
 
-from cnes_domain.refresh_tokens import RefreshTokenInput, RefreshTokenRecord
-from cnes_domain.types import TenantId
+from cnes_domain.auth.refresh_tokens import RefreshTokenInput, RefreshTokenRecord
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
 
 if TYPE_CHECKING:

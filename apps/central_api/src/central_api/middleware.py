@@ -9,7 +9,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from central_api.auth.aws_oidc import TenantAccessDenied
-from cnes_domain.tenant import set_tenant_id
+from cnes_domain.kernel import set_tenant_id
 from cnes_infra.auth.jwt import TokenInvalid
 
 if TYPE_CHECKING:

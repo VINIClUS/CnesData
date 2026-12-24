@@ -7,7 +7,7 @@ import pytest
 
 from cnes_domain.billing.gate import EntitlementGate
 from cnes_domain.billing.models import BillingEnforcementMode
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing import (
     LOCAL_BILLING_SETTINGS,
     BillingConfigurationError,

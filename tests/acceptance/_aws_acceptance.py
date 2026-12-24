@@ -19,8 +19,8 @@ from cnes_contracts.manifests.raw import RawManifest
 from cnes_domain.control_plane.commands import ClaimJob
 from cnes_domain.control_plane.entities import Agent, Job, OutboxEvent, Run
 from cnes_domain.control_plane.enums import AgentState, JobState, RunState
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.serving import ServingRequest
-from cnes_domain.types import TenantId
 from cnes_infra.aws.processor_settings import AwsRecoverySettings, AwsUnitSettings
 from cnes_infra.billing import BillingSettings
 from data_processor.aws_composition import (

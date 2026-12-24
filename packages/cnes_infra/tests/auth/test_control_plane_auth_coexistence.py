@@ -11,9 +11,9 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from cnes_domain.auth.certificates import CertificateKey, CertificateRecord
+from cnes_domain.auth.refresh_tokens import RefreshTokenContext, RefreshTokenInput
 from cnes_domain.control_plane.entities import Membership, Tenant
-from cnes_domain.refresh_tokens import RefreshTokenContext, RefreshTokenInput
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.dynamodb_certificates import DynamoDBCertificateRegister
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore

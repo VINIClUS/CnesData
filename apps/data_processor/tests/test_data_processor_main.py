@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 _NOW = datetime(2026, 9, 27, 12, tzinfo=UTC)
 
@@ -58,7 +58,7 @@ def _control_plane_com_run_falho():
 
 
 def _runtime_com_run_falho():
-    from cnes_domain.ports.processing import (
+    from cnes_domain.execution.ports import (
         ExecutionCallbacks,
         ExecutionPolicyConfig,
         ProcessorExecutorPort,

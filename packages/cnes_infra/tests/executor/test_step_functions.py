@@ -15,13 +15,13 @@ from botocore import UNSIGNED
 from botocore.config import Config
 from botocore.stub import Stubber
 
-from cnes_domain.ports.processing import (
+from cnes_domain.execution.ports import (
     CancelRunExecution,
     ExecutionStatus,
     ProcessorExecutorPort,
     StartRunExecution,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.executor.step_functions import (
     IncompatibleStateMachine,
     ProcessorExecutionUnavailable,

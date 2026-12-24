@@ -16,7 +16,7 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 from moto import mock_aws
 
-from cnes_domain.control_plane.environment_gate import PermitHolder
+from cnes_domain.environment_gate.gate import PermitHolder
 from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_infra.aws.mode_canary import ModeCanaryContext
 from cnes_infra.aws.mode_canary_dispatch import (

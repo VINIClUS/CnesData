@@ -4,7 +4,7 @@ import logging
 from typing import Any
 
 from cnes_domain.billing.models import CapacityKind
-from cnes_domain.types import TenantId
+from cnes_domain.kernel import TenantId
 from cnes_infra.billing._dynamodb_quota_items import (
     CAPACITY_COUNTERS,
     USAGE_ENTITY,

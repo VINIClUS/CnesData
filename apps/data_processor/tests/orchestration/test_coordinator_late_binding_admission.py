@@ -22,8 +22,8 @@ from apps.data_processor.tests.orchestration.test_coordinator_environment_gate i
 from cnes_domain.control_plane.commands import BindRunDispatch
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.control_plane.errors import Conflict
+from cnes_domain.execution.ports import CancelRunExecution
 from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
-from cnes_domain.ports.processing import CancelRunExecution
 from data_processor.orchestration.coordinator import PipelineCoordinator
 
 if TYPE_CHECKING:

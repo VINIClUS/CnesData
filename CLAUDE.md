@@ -185,7 +185,7 @@ aqui). Per-app env vars (`PROFILE`, etc): ver `apps/<app>/CLAUDE.md`.
   `data_processor` não tocam Firebird diretamente. `scripts/` mantém
   utilitários Python de introspecção/fixture (`fb156_setup.py`,
   `introspect_bpa_gdb.py`), não ingestion em produção.
-- Tenant: rota de API com escopo de tenant chama `cnes_domain.tenant.set_tenant_id()` após verificar
+- Tenant: rota de API com escopo de tenant chama `cnes_domain.kernel.set_tenant_id()` após verificar
   o certificado ou token (e a membership, no OIDC), antes de acessar dados do tenant (control plane
   ou object store). `/billing` autoriza no próprio contexto; workers passam `tenant_id` explícito.
   Tenant só da credencial; exceções no ADR 0008.

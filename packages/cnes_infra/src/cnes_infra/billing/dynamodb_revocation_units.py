@@ -12,19 +12,23 @@ from cnes_domain.billing.revocation import (
     CancelRunUnitsCommand,
     CancelRunUnitsResult,
 )
-from cnes_domain.control_plane.commands import FinalizeRunCancellation, FinishRunDispatch
-from cnes_domain.control_plane.entities import OutboxEvent, Run, RunDispatch, RunUnit
-from cnes_domain.control_plane.enums import (
+from cnes_domain.control_plane import (
+    Conflict,
     DispatchOutcome,
     DispatchState,
+    FinalizeRunCancellation,
+    FinishRunDispatch,
+    OutboxEvent,
+    Run,
+    RunDispatch,
     RunState,
+    RunUnit,
     RunUnitState,
+    transition_run_unit,
 )
-from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_domain.control_plane.transitions import transition_run_unit
-from cnes_domain.ports.control_plane import ControlPlanePort
-from cnes_domain.types import TenantId
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.kernel import TenantId
+from cnes_domain.ports import ControlPlanePort
 from cnes_infra.billing.dynamodb_items import get_item, transact
 from cnes_infra.billing.dynamodb_quota_actions import StoredCompanion, stored_companion
 from cnes_infra.billing.keys import Key, run_billing_key

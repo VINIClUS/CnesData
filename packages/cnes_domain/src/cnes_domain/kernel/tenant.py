@@ -3,7 +3,7 @@
 from contextvars import ContextVar
 from typing import cast
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 tenant_id_ctx: ContextVar[TenantId] = ContextVar("tenant_id")
 

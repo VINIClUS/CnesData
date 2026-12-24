@@ -23,7 +23,7 @@ from cnes_domain.billing.shadow import (
     linked_billing_account,
     shadow_bucket_id,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from packages.cnes_domain.tests.billing.shadow_fakes import (
     ACCOUNT,
     LOGGER,

@@ -19,7 +19,7 @@ from cnes_domain.billing.revocation import (
     RevocationPhase,
     RevocationSettings,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
 from cnes_infra.billing.keys import (

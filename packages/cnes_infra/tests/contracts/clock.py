@@ -35,7 +35,7 @@ from cnes_domain.control_plane.queries import (
     RawManifestChainQuery,
 )
 from cnes_domain.control_plane.transitions import transition_run
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from packages.cnes_infra.tests.contracts.outbox_memory import MemoryOutbox
 
 _NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)

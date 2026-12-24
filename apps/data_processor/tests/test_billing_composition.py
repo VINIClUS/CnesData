@@ -13,7 +13,7 @@ from cnes_domain.billing import (
     BillingConcurrencyPolicy,
 )
 from cnes_domain.billing.publication import BillingPublicationPolicy
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.aws.processor_settings import AwsRecoverySettings
 from cnes_infra.billing import BillingConfigurationError, BillingSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane

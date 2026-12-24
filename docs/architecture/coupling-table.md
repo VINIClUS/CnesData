@@ -4,7 +4,7 @@ Arquivo gerado: não edite à mão. Ele lista quantos módulos dependem de cada 
 de quantos módulos próprios partem dependências. Leia junto com
 [a interpretação](coupling.md), que explica as colunas.
 
-- Commit de origem (o último que mudou o código medido): `2f8d35b16f7428f826579a61f9c71c2dbaba8d2b`
+- Commit de origem (o último que mudou o código medido): `17a343a9233e328e02b35c0328b595e5259608ea`
 - Data do commit: 2026-12-24
 - Para regenerar, com o código já commitado:
 
@@ -25,17 +25,22 @@ uv run python -m scripts.quality.fitness.coupling_table > docs/architecture/coup
 | `central_api.serving` | 2 | 0 | 0.00 | 0.00 | 1.00 |
 | `cnes_contracts` | 5 | 1 | 0.17 | 0.00 | 0.83 |
 | `cnes_contracts.manifests` | 22 | 0 | 0.00 | 0.00 | 1.00 |
-| `cnes_domain` | 71 | 0 | 0.00 | 0.04 | 0.96 |
-| `cnes_domain.auth` | 3 | 0 | 0.00 | 0.50 | 0.50 |
+| `cnes_domain` | 0 | 0 | - | - | - |
+| `cnes_domain.auth` | 5 | 1 | 0.17 | 0.29 | 0.55 |
 | `cnes_domain.billing` | 61 | 10 | 0.14 | 0.33 | 0.53 |
 | `cnes_domain.contracts` | 2 | 0 | 0.00 | - | - |
-| `cnes_domain.control_plane` | 69 | 4 | 0.05 | 0.00 | 0.95 |
+| `cnes_domain.control_plane` | 66 | 4 | 0.06 | 0.00 | 0.94 |
+| `cnes_domain.environment_gate` | 12 | 1 | 0.08 | 0.18 | 0.75 |
+| `cnes_domain.execution` | 13 | 1 | 0.07 | 1.00 | 0.07 |
+| `cnes_domain.kernel` | 49 | 0 | 0.00 | 0.00 | 1.00 |
 | `cnes_domain.models` | 1 | 1 | 0.50 | - | - |
 | `cnes_domain.orchestration` | 11 | 4 | 0.27 | 0.04 | 0.69 |
-| `cnes_domain.outbox` | 1 | 1 | 0.50 | 0.00 | 0.50 |
+| `cnes_domain.outbox` | 1 | 1 | 0.50 | 0.50 | 0.00 |
 | `cnes_domain.pipeline` | 2 | 0 | 0.00 | 0.00 | 1.00 |
-| `cnes_domain.ports` | 28 | 6 | 0.18 | 0.82 | 0.01 |
+| `cnes_domain.ports` | 12 | 1 | 0.08 | 0.73 | 0.19 |
 | `cnes_domain.processing` | 0 | 1 | 1.00 | 0.00 | 0.00 |
+| `cnes_domain.public_leads` | 2 | 0 | 0.00 | 0.33 | 0.67 |
+| `cnes_domain.runtime` | 22 | 0 | 0.00 | 0.25 | 0.75 |
 | `cnes_domain.source_catalog` | 6 | 4 | 0.40 | 0.00 | 0.60 |
 | `cnes_infra` | 5 | 1 | 0.17 | 0.00 | 0.83 |
 | `cnes_infra.audit` | 2 | 1 | 0.33 | 0.00 | 0.67 |

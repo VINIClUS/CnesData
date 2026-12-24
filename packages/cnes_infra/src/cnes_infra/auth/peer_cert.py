@@ -15,7 +15,7 @@ from cryptography import x509
 from cryptography.exceptions import InvalidSignature
 from cryptography.x509.oid import NameOID
 
-from cnes_domain.types import TenantId, parse_tenant_id
+from cnes_domain.kernel import TenantId, parse_tenant_id
 from cnes_infra.auth.cert_extensions import (
     AGENT_ID_OID,
     TENANT_ID_OID,

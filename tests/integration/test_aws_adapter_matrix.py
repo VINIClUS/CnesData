@@ -15,8 +15,8 @@ from botocore.config import Config
 from cnes_domain.control_plane.entities import Job, OutboxEvent
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.errors import Conflict
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.outbox.dispatcher import DispatchResult, dispatch_once
-from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.control_plane.outbox import OutboxCursor, OutboxPage

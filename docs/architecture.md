@@ -53,7 +53,7 @@ flowchart LR
 | `apps/billing_worker` | CLI dos ciclos de billing do Stripe |
 | `packages/` | contratos (`cnes_contracts`), domínio (`cnes_domain`) e adapters (`cnes_infra`) |
 
-Só existe um perfil de execução, `PROFILE=aws` (`cnes_domain.profiles`): DynamoDB, S3, Step
+Só existe um perfil de execução, `PROFILE=aws` (`cnes_domain.runtime.profiles`): DynamoDB, S3, Step
 Functions com ECS Fargate, e Cognito. O perfil `local` (SQLite e disco) foi aposentado. Desde o
 MIG-014 (#280) também não há banco relacional, migrations, BigQuery nem Keycloak no runtime.
 As regras de auditoria ficam em um serviço externo, fora deste repositório.
@@ -125,7 +125,7 @@ tenant no billing (após conferir o dono da conta) e a ativação do agente (ap�
   (`central_api/http/agent_auth.py`) a lê e chama `set_tenant_id()`.
 - **Registro do agente:** o tenant vem da autorização feita pelo usuário no device flow.
 
-`cnes_domain.tenant.set_tenant_id()` grava um `ContextVar`, por requisição. Dependência síncrona
+`cnes_domain.kernel.set_tenant_id()` grava um `ContextVar`, por requisição. Dependência síncrona
 do FastAPI roda em outra thread, e o valor gravado nela não chega ao endpoint. Para usá-lo lá,
 defina-o em código `async`; as rotas do agente usam `identity.tenant_id`, que a dependência devolve.
 

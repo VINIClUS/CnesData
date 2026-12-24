@@ -5,23 +5,25 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
-from cnes_domain.control_plane.commands import (
+from cnes_domain.control_plane import (
     BindRunDispatch,
     ClaimRunDispatchStart,
+    Conflict,
+    ControlPlaneErrorCode,
+    DispatchOutcome,
+    DispatchStartClaim,
     FinishRunDispatch,
+    request_sha256,
 )
-from cnes_domain.control_plane.dispatch_start import DispatchStartClaim, request_sha256
-from cnes_domain.control_plane.enums import DispatchOutcome
-from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
-from cnes_domain.ports.environment_gate import DeferralReason, DispatchDeferred
+from cnes_domain.environment_gate import DeferralReason, DispatchDeferred
 
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from cnes_domain.control_plane.entities import RunDispatch
-    from cnes_domain.ports.control_plane import ControlPlanePort
-    from cnes_domain.ports.environment_gate import UnitAdmission
-    from cnes_domain.ports.processing import ProcessorExecutorPort, StartRunExecution
+    from cnes_domain.control_plane import RunDispatch
+    from cnes_domain.environment_gate import UnitAdmission
+    from cnes_domain.execution import ProcessorExecutorPort, StartRunExecution
+    from cnes_domain.ports import ControlPlanePort
 
 _BIND_ATTEMPTS = 5
 

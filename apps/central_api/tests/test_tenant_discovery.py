@@ -20,7 +20,7 @@ from central_api.auth.aws_oidc import MembershipAuthorizer
 from central_api.middleware import AuthMiddleware
 from central_api.routes import dashboard
 from cnes_domain.control_plane.entities import Membership, Tenant
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.auth.oidc import OidcPrincipal, OidcVerifier
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane

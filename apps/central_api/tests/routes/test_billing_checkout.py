@@ -27,7 +27,7 @@ from cnes_domain.billing.errors import (
 )
 from cnes_domain.billing.models import BillingAccountStatus, SubscriptionStatus
 from cnes_domain.billing.ports import BillingCatalogPort
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 
 from .billing_fakes import (
     HEADERS,

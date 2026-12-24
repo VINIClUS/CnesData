@@ -9,8 +9,8 @@ from cnes_domain.source_catalog.catalog import (
     PipelineLayout,
     SourceCatalog,
     SubtypeLayout,
-    build_source_catalog,
 )
+from cnes_domain.source_catalog.registry import build_source_catalog
 
 
 def test_dependencias_bpa_exigem_bpa_c_e_bpa_i() -> None:

@@ -41,18 +41,19 @@ from cnes_domain.billing.errors import (
     QuotaExceeded,
     RetryableBillingError,
 )
-from cnes_domain.control_plane.commands import ClaimJob, RenewJobLease
-from cnes_domain.control_plane.errors import (
+from cnes_domain.control_plane import (
+    ClaimJob,
     Conflict,
     ControlPlaneErrorCode,
     FenceRejected,
     LeaseLost,
     NotFound,
+    RenewJobLease,
 )
-from cnes_domain.ports.control_plane import ControlPlanePort  # noqa: TC001
+from cnes_domain.ports import ControlPlanePort  # noqa: TC001
 
 if TYPE_CHECKING:
-    from cnes_domain.control_plane.entities import Job
+    from cnes_domain.control_plane import Job
 
 EDGE_JOB_LEASE_SECONDS = 300
 logger = logging.getLogger(__name__)

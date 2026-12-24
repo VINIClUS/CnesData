@@ -26,8 +26,12 @@ from cnes_domain.control_plane.enums import (
     RunState,
     RunUnitState,
 )
-from cnes_domain.types import TenantId  # noqa: TC001
-from cnes_domain.validators import require_competencia, require_key_component, require_non_blank
+from cnes_domain.kernel import (
+    TenantId,
+    require_competencia,
+    require_key_component,
+    require_non_blank,
+)
 
 type JsonValue = bool | int | float | str | list[JsonValue] | dict[str, JsonValue] | None
 type UtcDatetime = datetime

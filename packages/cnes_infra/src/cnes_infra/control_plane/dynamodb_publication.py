@@ -7,23 +7,24 @@ from typing import TYPE_CHECKING, Any
 
 from botocore.exceptions import ClientError
 
-from cnes_domain.control_plane.commands import (
+from cnes_domain.control_plane import (
     BeginIdempotency,
-    IdempotencyOutcome,
-    PublishDataset,
-)
-from cnes_domain.control_plane.entities import (
+    Conflict,
     DatasetPointer,
     DatasetVersion,
+    IdempotencyOutcome,
     IdempotencyRecord,
+    NotFound,
+    OutboxCursor,
     OutboxEvent,
+    OutboxPage,
+    PublishDataset,
     Run,
+    RunState,
+    next_outbox_cursor,
+    transition_run,
 )
-from cnes_domain.control_plane.enums import RunState
-from cnes_domain.control_plane.errors import Conflict, NotFound
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_domain.control_plane.outbox import OutboxCursor, OutboxPage, next_outbox_cursor
-from cnes_domain.control_plane.transitions import transition_run
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_infra.control_plane.dynamodb_codec import (
     Action,
     Item,
@@ -48,7 +49,7 @@ from cnes_infra.control_plane.dynamodb_outbox_cursor import DynamoOutboxCursor
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
 
 
 class DynamoDBPublication(DynamoDBHost):

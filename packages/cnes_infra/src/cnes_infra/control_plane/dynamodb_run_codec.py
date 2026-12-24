@@ -1,9 +1,7 @@
 """Canonical DynamoDB encoding of Run items and dependency markers."""
 
-from cnes_domain.control_plane.entities import Run
-from cnes_domain.control_plane.enums import RunState
-from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.control_plane import Conflict, Run, RunState
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_infra.control_plane.dynamodb_codec import (
     Action,
     Item,

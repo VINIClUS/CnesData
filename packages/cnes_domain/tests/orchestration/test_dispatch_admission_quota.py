@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.environment_gate.execution_quota import execution_period
+from cnes_domain.environment_gate.gate import (
     AcquisitionStatus,
     PermitAcquisition,
     ReanchorUnitPermit,
 )
-from cnes_domain.control_plane.execution_quota import execution_period
-from cnes_domain.ports.environment_gate import (
+from cnes_domain.environment_gate.ports import (
     DeferralReason,
     DispatchDeferred,
     ExecutionPresence,
@@ -40,8 +40,8 @@ from packages.cnes_domain.tests.orchestration.test_dispatch_admission import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from cnes_domain.control_plane.environment_gate import AcquireUnitPermit
-    from cnes_domain.control_plane.execution_quota import AttemptOutcome, ConsumeExecutionAttempt
+    from cnes_domain.environment_gate.execution_quota import AttemptOutcome, ConsumeExecutionAttempt
+    from cnes_domain.environment_gate.gate import AcquireUnitPermit
 
 __all__ = ["gate", "probe"]
 PERIOD = execution_period(NOW)

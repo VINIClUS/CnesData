@@ -31,12 +31,12 @@ from cnes_contracts.manifests.processing import (
 from cnes_contracts.manifests.raw import RawManifest, SnapshotMode, SourceType
 from cnes_domain.control_plane.entities import ManifestRef, Run, RunUnit
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.object_store import ObjectStat
 from cnes_domain.source_catalog.bpa import BPA_DEPENDENCIES, BPA_LAYOUT
-from cnes_domain.source_catalog.catalog import build_source_catalog
+from cnes_domain.source_catalog.registry import build_source_catalog
 from cnes_domain.source_catalog.sia import SIA_DEPENDENCIES, SIA_LAYOUT
 from cnes_domain.source_catalog.sihd import SIHD_DEPENDENCIES, SIHD_LAYOUT
-from cnes_domain.types import TenantId
 from data_processor.orchestration.attempt_store import AttemptObjectStore
 from data_processor.pipeline.source_registry import SourcePipeline, SourceRegistry
 from data_processor.pipeline.stage_processor import StageProcessor

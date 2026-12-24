@@ -9,14 +9,14 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.control_plane.environment_gate import PermitHolder
+from cnes_domain.environment_gate.gate import PermitHolder
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.mode_canary import (
     ModeCanaryBinding,
     ModeCanaryControl,
     ModeCanaryRecord,
     SyntheticContextRequired,
 )
-from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary_frames import (
     CEILINGS,
     COUNTERS,

@@ -7,8 +7,8 @@ from uuid import UUID
 
 import pytest
 
-from cnes_domain import public_leads as domain
-from cnes_domain.ports import public_leads as ports
+from cnes_domain.public_leads import leads as domain
+from cnes_domain.public_leads import store as ports
 
 PublicLead = domain.PublicLead
 PublicLeadInput = domain.PublicLeadInput

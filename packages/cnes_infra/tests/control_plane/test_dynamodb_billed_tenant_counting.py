@@ -9,7 +9,7 @@ import pytest
 from cnes_domain.billing.errors import RetryableBillingError
 from cnes_domain.billing.inbox import ReservationRecoveryRequest
 from cnes_domain.billing.models import BillingEnforcementMode, CapacityKind
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.dynamodb_quota_counters import (
     PENDING_CAPACITY_ENTITY,
     DynamoCapacityCounters,

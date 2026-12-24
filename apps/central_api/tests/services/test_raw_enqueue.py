@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from central_api.services.raw_enqueue import RawEnqueueRequest, RawEnqueueService
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
 if TYPE_CHECKING:

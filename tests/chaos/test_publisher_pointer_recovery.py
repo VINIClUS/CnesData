@@ -10,7 +10,7 @@ from typing import cast
 
 import pytest
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from scripts.memory_object_store import InMemoryObjectStore
 
 _TENANT = TenantId("354130")

@@ -110,5 +110,5 @@ Sobre alternativas, há só o seguinte registrado:
 [coord]: ../../apps/data_processor/src/data_processor/orchestration/coordinator.py
 [bind]: ../../apps/data_processor/src/data_processor/orchestration/coordinator_dispatch_start.py
 [rec]: ../../apps/data_processor/src/data_processor/recovery.py
-[quota]: ../../packages/cnes_domain/src/cnes_domain/control_plane/execution_quota.py
+[quota]: ../../packages/cnes_domain/src/cnes_domain/environment_gate/execution_quota.py
 [sched]: ../../infra/opentofu/modules/schedulers/main.tf

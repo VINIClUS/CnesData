@@ -17,26 +17,32 @@ from central_api.services.delta_policy import (
     _DeltaContext,  # pyright: ignore[reportPrivateUsage]
 )
 from cnes_contracts import RawManifest, SnapshotMode, manifest_sha256
-from cnes_domain.control_plane.commands import CompleteJob, FailJob
-from cnes_domain.control_plane.entities import Job, ManifestRef, OutboxEvent, RawManifestRecord
-from cnes_domain.control_plane.enums import JobState
-from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost, NotFound
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_domain.control_plane.queries import (
+from cnes_domain.control_plane import (
     AgentRawManifestChainQuery,
+    CompleteJob,
+    Conflict,
+    FailJob,
+    FenceRejected,
+    Job,
+    JobState,
     LatestSucceededJobQuery,
+    LeaseLost,
+    ManifestRef,
+    NotFound,
+    OutboxEvent,
     RawIdentity,
     RawManifestByIdQuery,
+    RawManifestRecord,
     RawResyncStateQuery,
 )
-from cnes_domain.types import TenantId, parse_tenant_id
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.kernel import TenantId, parse_tenant_id
 
 if TYPE_CHECKING:
     from typing import Protocol
 
-    from cnes_domain.control_plane.entities import JsonValue
-    from cnes_domain.ports.control_plane import ControlPlanePort, TypedRawQueryPort
-    from cnes_domain.ports.object_store import ObjectStorePort
+    from cnes_domain.control_plane import JsonValue
+    from cnes_domain.ports import ControlPlanePort, ObjectStorePort, TypedRawQueryPort
 
     class _ControlPlane(ControlPlanePort, TypedRawQueryPort, Protocol):
         pass

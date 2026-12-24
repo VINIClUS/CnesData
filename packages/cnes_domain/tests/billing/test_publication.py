@@ -29,8 +29,8 @@ from cnes_domain.billing.publication import (
 from cnes_domain.control_plane.commands import PublicationPermit
 from cnes_domain.control_plane.entities import Run, RunDependency
 from cnes_domain.control_plane.enums import DispatchState, RunState
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.runtime.profiles import BillingMode
 
 NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)
 LATER = datetime(2026, 9, 30, 13, tzinfo=UTC)

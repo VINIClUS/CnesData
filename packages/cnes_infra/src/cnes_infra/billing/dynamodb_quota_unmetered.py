@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingError
-from cnes_domain.control_plane.entities import OutboxEvent
+from cnes_domain.control_plane import OutboxEvent
 from cnes_infra.billing._dynamodb_quota_items import (
     RUN_SCOPE,
     ReplayQuery,
@@ -34,8 +34,8 @@ if TYPE_CHECKING:
     from cnes_domain.billing.commands import AuthorizedRunCommand
     from cnes_domain.billing.execution import RunBillingState
     from cnes_domain.billing.ports import ClockPort
-    from cnes_domain.control_plane.entities import IdempotencyRecord, Run
-    from cnes_domain.types import TenantId
+    from cnes_domain.control_plane import IdempotencyRecord, Run
+    from cnes_domain.kernel import TenantId
     from cnes_infra.control_plane.dynamodb_codec import Action, Item
 
     type StoredRun = Callable[[TenantId, str], Run | None]

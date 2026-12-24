@@ -21,7 +21,7 @@ from apps.central_api.tests.services.test_run_planning import (
 )
 from cnes_domain.billing.errors import EntitlementDenied
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
-from cnes_domain.ports.processing import ExecutionPermit
+from cnes_domain.execution.ports import ExecutionPermit
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
 if TYPE_CHECKING:

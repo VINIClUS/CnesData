@@ -10,20 +10,20 @@ from cnes_domain.control_plane.dispatch_start import DispatchStartClaim, request
 from cnes_domain.control_plane.entities import RunDispatch
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
+from cnes_domain.environment_gate.ports import DeferralReason, DispatchDeferred, UnitAdmission
+from cnes_domain.execution.ports import StartRunExecution
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.dispatch_start import (
     StartAdmission,
     bind_started_dispatch,
     claim_dispatch_start,
     execute_dispatch_start,
 )
-from cnes_domain.ports.environment_gate import DeferralReason, DispatchDeferred, UnitAdmission
-from cnes_domain.ports.processing import StartRunExecution
-from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.control_plane.commands import BindRunDispatch
+    from cnes_domain.execution.ports import ProcessorExecutorPort
     from cnes_domain.ports.control_plane import ControlPlanePort
-    from cnes_domain.ports.processing import ProcessorExecutorPort
 
 NOW = datetime(2026, 11, 9, 12, tzinfo=UTC)
 

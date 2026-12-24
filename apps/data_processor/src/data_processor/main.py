@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING
 
 from boto3.session import Session
 
-from cnes_domain.control_plane.environment_gate import PermitHolder
-from cnes_domain.orchestration.mode_canary import is_mode_canary_namespace
+from cnes_domain.environment_gate import PermitHolder
+from cnes_domain.orchestration import is_mode_canary_namespace
 from cnes_infra.aws.processor_settings import (
     AwsAuditDispatchSettings,
     AwsRecoverySettings,

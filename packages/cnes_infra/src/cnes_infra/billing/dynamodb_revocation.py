@@ -25,11 +25,9 @@ from cnes_domain.billing.revocation import (
     RevocationProgress,
     RevokeRunCommand,
 )
-from cnes_domain.control_plane.entities import OutboxEvent, Run, RunDispatch
-from cnes_domain.control_plane.enums import RunState
-from cnes_domain.control_plane.transitions import transition_run
-from cnes_domain.ports.control_plane import ControlPlanePort
-from cnes_domain.types import TenantId
+from cnes_domain.control_plane import OutboxEvent, Run, RunDispatch, RunState, transition_run
+from cnes_domain.kernel import TenantId
+from cnes_domain.ports import ControlPlanePort
 from cnes_infra.billing.dynamodb_items import (
     UNAVAILABLE_CODE,
     canonical_json,

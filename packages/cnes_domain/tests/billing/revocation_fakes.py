@@ -33,8 +33,8 @@ from cnes_domain.billing.revocation import (
 from cnes_domain.control_plane.entities import OutboxEvent, Run, RunDependency, RunDispatch
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.control_plane.transitions import transition_run
-from cnes_domain.ports.processing import CancelRunExecution
-from cnes_domain.types import TenantId
+from cnes_domain.execution.ports import CancelRunExecution
+from cnes_domain.kernel.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.billing.ports import EntitlementProjectionPort

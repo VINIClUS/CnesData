@@ -17,7 +17,7 @@ from cnes_domain.billing.shadow import (
     ShadowObservation,
     shadow_bucket_id,
 )
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing import (
     LOCAL_BILLING_SETTINGS,
     BillingSettings,

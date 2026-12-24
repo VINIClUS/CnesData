@@ -17,7 +17,7 @@ from cnes_domain.billing.revocation import FailDeniedPublicationCommand, RevokeR
 from cnes_domain.control_plane.commands import PublicationPermit, PublishDataset, TransitionRun
 from cnes_domain.control_plane.entities import DatasetVersion, OutboxEvent, Tenant
 from cnes_domain.control_plane.enums import RunState
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing.keys import capacity_usage_key
 from cnes_infra.control_plane.dynamodb_keys import run_entity_key
 from cnes_infra.control_plane.edge_registration import EntitlementFence, NewEdgeAgent

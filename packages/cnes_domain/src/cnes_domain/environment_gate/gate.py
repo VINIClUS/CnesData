@@ -8,10 +8,10 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING, TypeGuard
 
-from cnes_domain.control_plane.enums import DispatchState
+from cnes_domain.control_plane import DispatchState
 
 if TYPE_CHECKING:
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
 
 _ENVIRONMENT = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 _DISPATCH_ID = re.compile(r"^[0-9a-f]{16}$")

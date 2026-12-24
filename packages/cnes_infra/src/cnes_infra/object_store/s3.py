@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from botocore.exceptions import ClientError
 
-from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.control_plane import Conflict
+from cnes_domain.ports import ObjectStat
 from cnes_infra.object_store._common import require_digest, stream_with_digest, validate_key
 
 if TYPE_CHECKING:

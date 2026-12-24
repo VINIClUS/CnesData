@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.control_plane.dynamodb_keys import tenant_partition
 from tests.production.infra._processing_native import _native_result
 from tests.production.infra._step_functions_iam_contracts import (

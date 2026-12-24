@@ -12,7 +12,7 @@ from scripts.codemods.newtype_annotations import CodemodConfig, main, transform_
 if TYPE_CHECKING:
     from pathlib import Path
 
-_IMPORT = "from cnes_domain.types import TenantId"
+_IMPORT = "from cnes_domain.kernel.types import TenantId"
 _CONFIG = CodemodConfig(mapping={"tenant_id": "TenantId"})
 _WRAP = CodemodConfig(mapping={"tenant_id": "TenantId"}, wrap_literals=True)
 
@@ -111,7 +111,7 @@ def test_codemod_e_idempotente() -> None:
 def test_mapa_configuravel_aceita_outros_tipos() -> None:
     config = CodemodConfig(mapping={"cnes": "CnesCode", "tenant_id": "TenantId"})
     out = transform_source("def f(cnes: str, tenant_id: str) -> None: ...\n", config)
-    assert "from cnes_domain.types import CnesCode, TenantId" in out
+    assert "from cnes_domain.kernel.types import CnesCode, TenantId" in out
     assert "def f(cnes: CnesCode, tenant_id: TenantId)" in out
 
 

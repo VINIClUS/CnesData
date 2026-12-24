@@ -3,6 +3,8 @@
 import polars as pl
 import pytest
 
+from cnes_domain.kernel.tenant import set_tenant_id
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.processing.row_mapper import (
     _nan_to_none,
     extrair_fonte,
@@ -10,8 +12,6 @@ from cnes_domain.processing.row_mapper import (
     mapear_profissionais,
     mapear_vinculos,
 )
-from cnes_domain.tenant import set_tenant_id
-from cnes_domain.types import TenantId
 
 
 @pytest.fixture(autouse=True)

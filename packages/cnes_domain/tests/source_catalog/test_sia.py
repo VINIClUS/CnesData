@@ -3,12 +3,8 @@
 from __future__ import annotations
 
 from cnes_domain.control_plane.entities import RunDependency
-from cnes_domain.source_catalog.catalog import (
-    PipelineLayout,
-    SourceCatalog,
-    SubtypeLayout,
-    build_source_catalog,
-)
+from cnes_domain.source_catalog.catalog import PipelineLayout, SourceCatalog, SubtypeLayout
+from cnes_domain.source_catalog.registry import build_source_catalog
 from cnes_domain.source_catalog.sia import SIA_DEFINITION, SIA_DEPENDENCIES, SIA_LAYOUT
 
 _SUBTYPES = ("SIA_APA", "SIA_BPI", "SIA_BPIHST", "DIM_SIGTAP", "DIM_MUNICIPIO")

@@ -13,7 +13,7 @@ from cnes_domain.billing.models import (
     ReservationStatus,
 )
 from cnes_domain.control_plane.entities import Membership
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.auth.oidc import OidcPrincipal
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
