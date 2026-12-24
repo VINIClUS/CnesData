@@ -72,18 +72,19 @@ do perfil (DynamoDB).
 | `src/data_processor/aws_composition.py` | Factories AWS separadas de unidade e recuperação |
 | `src/data_processor/processor_wiring.py` | Registry de fontes e política de publicação compartilhados |
 | `src/data_processor/deadline.py` | Watchdog daemon com saída dura dentro do orçamento |
-| `src/data_processor/adapters/cnes_local_adapter.py` | Parquet CNES raw → DataFrame canônico |
-| `src/data_processor/adapters/sihd_local_adapter.py` | Parquet SIHD/AIH → canônico |
-| `src/data_processor/adapters/bpa_adapter.py` | Transformações Polars puras do raw `S_PRD` (sem lookup SQL) |
-| `src/data_processor/adapters/sia_adapter.py` | `canonicalize_apa` / `canonicalize_bpi` + `map_*_to_fato` legado |
-| `src/data_processor/adapters/sia_dim_sync.py` | `build_reference_sigtap` / `build_reference_municipio` (Polars puro, sem SQL) |
+| `src/data_processor/sources/cnes/cnes_local_adapter.py` | Parquet CNES raw → DataFrame canônico |
+| `src/data_processor/sources/sihd/sihd_local_adapter.py` | Parquet SIHD/AIH → canônico |
+| `src/data_processor/sources/bpa/bpa_adapter.py` | Transformações Polars puras do raw `S_PRD` (sem lookup SQL) |
+| `src/data_processor/sources/sia/sia_adapter.py` | `canonicalize_apa` / `canonicalize_bpi` + `map_*_to_fato` legado |
+| `src/data_processor/sources/sia/sia_dim_sync.py` | `build_reference_sigtap` / `build_reference_municipio` (Polars puro, sem SQL) |
 | `src/data_processor/sources/sia/` | `normalize_sia` / `reconcile_sia` / `materialize_sia` — plugin Parquet SIA_LOCAL |
 | `src/data_processor/integrity_check.py` | `verify_parquet` — SHA-256 de arquivo local; sem chamador em `src` |
-| `src/data_processor/pipeline/normalize_cnes_local.py` | `normalize_cnes_local` — reconstrói FULL+DELTA |
-| `src/data_processor/pipeline/normalize_cnes_nacional.py` | `normalize_cnes_nacional` — raw FULL único |
-| `src/data_processor/pipeline/reconcile_cnes.py` | `reconcile_cnes` — precedência LOCAL/NACIONAL |
-| `src/data_processor/pipeline/materialize_cnes.py` | `materialize_cnes` — serving JSON agregado |
+| `src/data_processor/sources/cnes/normalize_local.py` | `normalize_cnes_local` — reconstrói FULL+DELTA |
+| `src/data_processor/sources/cnes/normalize_nacional.py` | `normalize_cnes_nacional` — raw FULL único |
+| `src/data_processor/sources/cnes/reconcile.py` | `reconcile_cnes` — precedência LOCAL/NACIONAL |
+| `src/data_processor/sources/cnes/serving.py` | `materialize_cnes` — serving JSON agregado |
 | `src/data_processor/pipeline/delta_reconstruction.py` | `reconstruct_from_deltas` — CDC por natural key |
+| `src/data_processor/pipeline/serving_document.py` | `render_serving_document` — JSON canônico, comum às fontes |
 | `src/data_processor/sources/bpa/` | Plugin BPA: `normalize_bpa`, `reconcile_bpa`, `materialize_bpa` |
 | `src/data_processor/sources/sihd/contract.py` | Layout, colunas, domínios |
 | `src/data_processor/pipeline/serving_pii.py` | Pós-condição de PII no `put` de todo serving |

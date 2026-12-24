@@ -12,8 +12,8 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
-from central_api.auth.aws_oidc import AuthorizedTenant, TenantAccessDenied
-from central_api.http.openapi_responses import STRING_OR_VALIDATION_422
+from central_api.auth import AuthorizedTenant, TenantAccessDenied
+from central_api.http import STRING_OR_VALIDATION_422
 from central_api.routes.billing_checkout import (
     get_checkout_reservation_ttl,
     pending_checkout,

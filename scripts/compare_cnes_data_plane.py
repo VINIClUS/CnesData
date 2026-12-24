@@ -22,10 +22,10 @@ from cnes_contracts.manifests.processing import (
     ReconcileRequest,
 )
 from cnes_contracts.manifests.raw import RawManifest, SnapshotMode, SourceType
-from data_processor.pipeline.materialize_cnes import materialize_cnes
-from data_processor.pipeline.normalize_cnes_local import normalize_cnes_local
-from data_processor.pipeline.normalize_cnes_nacional import normalize_cnes_nacional
-from data_processor.pipeline.reconcile_cnes import reconcile_cnes
+from data_processor.sources.cnes.normalize_local import normalize_cnes_local
+from data_processor.sources.cnes.normalize_nacional import normalize_cnes_nacional
+from data_processor.sources.cnes.reconcile import reconcile_cnes
+from data_processor.sources.cnes.serving import materialize_cnes
 from scripts.verify_data_plane_fixtures import (
     GOLD_COLUMNS,
     GOLD_FILE,

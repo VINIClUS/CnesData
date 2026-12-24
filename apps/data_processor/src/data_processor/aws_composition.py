@@ -30,15 +30,16 @@ from data_processor.mode_canary import (
     fault_object_store,
     load_unit_binding,
 )
-from data_processor.orchestration.coordinator import CoordinatorDependencies, PipelineCoordinator
-from data_processor.orchestration.publisher import DatasetPublisher
-from data_processor.orchestration.unit_handler import RunUnitCommandHandler
-from data_processor.orchestration.unit_worker import (
+from data_processor.orchestration import (
+    CoordinatorDependencies,
+    DatasetPublisher,
+    PipelineCoordinator,
+    RunUnitCommandHandler,
     UnitWorker,
     UnitWorkerDependencies,
     UnitWorkerPolicy,
 )
-from data_processor.pipeline.stage_processor import StageProcessor
+from data_processor.pipeline import StageProcessor
 from data_processor.processor_wiring import build_publication_policy, build_source_registry
 from data_processor.recovery import ProcessorRecovery
 

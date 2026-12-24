@@ -326,7 +326,7 @@ def test_aws_serving_entrega_envelope_com_principal_e_tenant_autorizados(monkeyp
     from datetime import UTC, datetime
     from unittest.mock import Mock
 
-    from central_api.serving import S3SignedServingAccess, SignedServingGrant
+    from central_api.serving.aws_signed import S3SignedServingAccess, SignedServingGrant
 
     signed = Mock(spec=S3SignedServingAccess)
     signed.grant.return_value = SignedServingGrant(

@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
-    from central_api.schemas.raw_api import EdgeIdentity
+    from central_api.schemas import EdgeIdentity
     from central_api.services.billing_gates import ApiBillingGates
     from cnes_domain.billing.core import EntitlementDecision
     from cnes_domain.control_plane import Agent

@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import polars as pl
 
-from data_processor.adapters.sia_dim_sync import build_reference_municipio, build_reference_sigtap
 from data_processor.sources.sia.contract import (
     QualityCheck,
     SiaContractError,
     split_quality,
     with_source_row,
+)
+from data_processor.sources.sia.sia_dim_sync import (
+    build_reference_municipio,
+    build_reference_sigtap,
 )
 
 REFERENCE_SUBTYPES = frozenset({"DIM_SIGTAP", "DIM_MUNICIPIO"})

@@ -9,9 +9,12 @@ from typing import cast
 import polars as pl
 import pytest
 
-from data_processor.adapters.sia_adapter import canonicalize_apa, canonicalize_bpi
-from data_processor.adapters.sia_dim_sync import build_reference_municipio, build_reference_sigtap
 from data_processor.sources.sia.normalize import normalize_sia
+from data_processor.sources.sia.sia_adapter import canonicalize_apa, canonicalize_bpi
+from data_processor.sources.sia.sia_dim_sync import (
+    build_reference_municipio,
+    build_reference_sigtap,
+)
 
 from .conftest import SUBTYPES, SiaHarness
 

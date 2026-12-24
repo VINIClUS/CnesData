@@ -386,3 +386,103 @@ protected_modules =
     cnes_infra.billing.disabled.*
 allowed_importers =
     cnes_infra.billing.disabled
+
+[importlinter:contract:fachada-api-auth]
+name = central_api.auth so pela fachada
+type = protected
+protected_modules =
+    central_api.auth.*
+allowed_importers =
+    central_api.auth
+
+[importlinter:contract:fachada-api-http]
+name = central_api.http so pela fachada
+type = protected
+protected_modules =
+    central_api.http.*
+allowed_importers =
+    central_api.http
+
+[importlinter:contract:fachada-api-schemas]
+name = central_api.schemas so pela fachada
+type = protected
+protected_modules =
+    central_api.schemas.*
+allowed_importers =
+    central_api.schemas
+
+[importlinter:contract:fachada-api-services]
+name = central_api.services so pela fachada
+type = protected
+protected_modules =
+    central_api.services.*
+allowed_importers =
+    central_api.services
+
+[importlinter:contract:fachada-api-serving]
+name = central_api.serving so pela fachada
+type = protected
+protected_modules =
+    central_api.serving.*
+allowed_importers =
+    central_api.serving
+
+[importlinter:contract:rotas-so-na-composicao]
+name = central_api.routes so na composicao da API
+type = protected
+protected_modules =
+    central_api.routes.*
+allowed_importers =
+    central_api.routes
+    central_api.activation
+    central_api.app
+    central_api.billing_deps
+    central_api.deps
+
+[importlinter:contract:fachada-processor-orchestration]
+name = data_processor.orchestration so pela fachada
+type = protected
+protected_modules =
+    data_processor.orchestration.*
+allowed_importers =
+    data_processor.orchestration
+
+[importlinter:contract:fachada-processor-pipeline]
+name = data_processor.pipeline so pela fachada
+type = protected
+protected_modules =
+    data_processor.pipeline.*
+allowed_importers =
+    data_processor.pipeline
+
+[importlinter:contract:fachada-processor-sources-bpa]
+name = data_processor.sources.bpa so pela fachada
+type = protected
+protected_modules =
+    data_processor.sources.bpa.*
+allowed_importers =
+    data_processor.sources.bpa
+
+[importlinter:contract:fachada-processor-sources-cnes]
+name = data_processor.sources.cnes so pela fachada
+type = protected
+protected_modules =
+    data_processor.sources.cnes.*
+allowed_importers =
+    data_processor.sources.cnes
+
+[importlinter:contract:fachada-processor-sources-sia]
+name = data_processor.sources.sia so pela fachada
+type = protected
+protected_modules =
+    data_processor.sources.sia.*
+allowed_importers =
+    data_processor.sources.sia
+
+[importlinter:contract:fachada-processor-sources-sihd]
+name = data_processor.sources.sihd so pela fachada
+type = protected
+protected_modules =
+    data_processor.sources.sihd.*
+allowed_importers =
+    data_processor.sources.sihd

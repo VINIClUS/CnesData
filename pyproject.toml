@@ -87,10 +87,11 @@ source_paths = ["src/cnes_domain", "src/data_processor"]
 only_mutate = [
     "src/cnes_domain/*",
     "src/data_processor/pipeline/delta_reconstruction.py",
-    "src/data_processor/pipeline/materialize_cnes.py",
-    "src/data_processor/pipeline/normalize_cnes_local.py",
-    "src/data_processor/pipeline/normalize_cnes_nacional.py",
-    "src/data_processor/pipeline/reconcile_cnes.py",
+    "src/data_processor/sources/cnes/serving.py",
+    "src/data_processor/sources/cnes/normalize_local.py",
+    "src/data_processor/sources/cnes/normalize_nacional.py",
+    "src/data_processor/sources/cnes/reconcile.py",
+    "src/data_processor/pipeline/serving_document.py",
     "src/data_processor/pipeline/source_registry.py",
 ]
 also_copy = [

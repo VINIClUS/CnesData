@@ -6,12 +6,12 @@ from typing import TYPE_CHECKING
 
 from fastapi import HTTPException
 
-from central_api.auth.aws_oidc import TenantAccessDenied
+from central_api.auth import TenantAccessDenied
 
 if TYPE_CHECKING:
     from starlette.requests import Request
 
-    from central_api.auth.aws_oidc import MembershipAuthorizer
+    from central_api.auth import MembershipAuthorizer
     from central_api.routes.oauth import ActivationGate
     from cnes_domain.kernel import TenantId
 

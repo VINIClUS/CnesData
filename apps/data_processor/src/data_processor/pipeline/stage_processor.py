@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane import ManifestRef, Run, RunUnit
     from cnes_domain.ports import ControlPlanePort, ObjectStorePort
     from cnes_domain.source_catalog import PipelineLayout, SubtypeLayout
-    from data_processor.orchestration.attempt_store import AttemptObjectStore
+    from data_processor.orchestration import AttemptObjectStore
     from data_processor.pipeline.source_registry import SourcePipeline, SourceRegistry
 
 

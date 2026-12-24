@@ -17,7 +17,7 @@ from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import ReconcileRequest
 from cnes_contracts.manifests.raw import SourceType
 from cnes_domain.kernel.types import TenantId
-from data_processor.pipeline.reconcile_cnes import _divergence_rows, _rows_by_key, reconcile_cnes
+from data_processor.sources.cnes.reconcile import _divergence_rows, _rows_by_key, reconcile_cnes
 
 if TYPE_CHECKING:
     from contextlib import AbstractContextManager as ContextManager

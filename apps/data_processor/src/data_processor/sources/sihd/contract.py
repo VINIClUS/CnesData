@@ -7,7 +7,7 @@ from typing import Final
 import polars as pl
 
 from cnes_domain.source_catalog import SIHD_DEFINITION, SIHD_DEPENDENCIES, SIHD_LAYOUT
-from data_processor.pipeline.serving_pii import PII_DENY_LIST
+from data_processor.pipeline import PII_DENY_LIST
 
 SUBTYPE_INTERNACAO: Final = "SIHD_INTERNACAO"
 SUBTYPE_PROC_AIH: Final = "SIHD_PROC_AIH"

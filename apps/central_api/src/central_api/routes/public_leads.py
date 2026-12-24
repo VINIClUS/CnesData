@@ -6,7 +6,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, StrictBool
 
-from central_api.http.ratelimit import limiter
+from central_api.http import limiter
 from cnes_domain.public_leads import PublicLeadInput, PublicLeadUnavailable
 from cnes_infra import config
 

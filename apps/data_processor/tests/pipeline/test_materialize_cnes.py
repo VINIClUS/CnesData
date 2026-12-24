@@ -18,8 +18,8 @@ from inline_snapshot import snapshot
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import MaterializeRequest
 from cnes_domain.kernel.types import TenantId
-from data_processor.pipeline.materialize_cnes import materialize_cnes
-from data_processor.pipeline.reconcile_cnes import _DIVERGENCE_SCHEMA
+from data_processor.sources.cnes.reconcile import _DIVERGENCE_SCHEMA
+from data_processor.sources.cnes.serving import materialize_cnes
 from scripts.verify_data_plane_fixtures import (
     CNS_PATTERN,
     CPF_PATTERN,

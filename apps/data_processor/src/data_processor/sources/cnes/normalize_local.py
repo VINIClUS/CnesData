@@ -10,8 +10,8 @@ import polars as pl
 
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import NormalizeResult
-from data_processor.adapters.cnes_local_adapter import MAP_PROFISSIONAL_RAW, normalizar_nfkd
-from data_processor.pipeline.delta_reconstruction import reconstruct_from_deltas
+from data_processor.pipeline import reconstruct_from_deltas
+from data_processor.sources.cnes.cnes_local_adapter import MAP_PROFISSIONAL_RAW, normalizar_nfkd
 
 if TYPE_CHECKING:
     from cnes_contracts.manifests.processing import NormalizeRequest

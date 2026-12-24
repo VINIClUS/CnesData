@@ -10,8 +10,7 @@ from typing import TYPE_CHECKING
 import polars as pl
 import pytest
 
-from data_processor.adapters import sia_dim_sync
-from data_processor.sources.sia import reference_data
+from data_processor.sources.sia import reference_data, sia_dim_sync
 from data_processor.sources.sia.contract import SiaContractError
 from data_processor.sources.sia.reference_data import normalize_reference
 

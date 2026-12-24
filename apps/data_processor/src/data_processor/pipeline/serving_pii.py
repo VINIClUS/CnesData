@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from io import BytesIO
 from typing import TYPE_CHECKING, Final, cast
 
-from data_processor.orchestration.attempt_store import AttemptObjectStore
+from data_processor.orchestration import AttemptObjectStore
 
 if TYPE_CHECKING:
     from typing import BinaryIO

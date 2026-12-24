@@ -14,7 +14,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from central_api.http.agent_auth import agent_store_unavailable, require_cert_authority
+from central_api.http import agent_store_unavailable, require_cert_authority
 from cnes_domain.auth import (
     CertificateConflict,
     CertificateRecord,
