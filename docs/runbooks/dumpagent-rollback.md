@@ -1,15 +1,75 @@
-# dumpagent Rollback — Go → Python
+# dumpagent — Rollback
 
-> **Obsoleto desde o MIG-014 (#280):** o servidor só aceita o protocolo raw
-> (`/api/v1/edge/*`) e o agente Python falava o protocolo legado, que saiu do servidor. O
-> rollback viável é o kill switch do manifesto em `dumpagent-release.md`. Os passos de
-> preservação de estado (6 e 8) seguem válidos para coleta de evidência.
+> **A volta ao agente Python está obsoleta desde o MIG-014 (#280, 2026-12-06).** O servidor só
+> aceita o protocolo raw (`/api/v1/edge/*`), e o agente Python falava o protocolo legado. Não
+> execute os passos 3 a 6. O passo 8 segue válido para coleta de evidência; não use `--purge` no
+> passo 2.
 
-> Se o problema é uma versão ruim do binário Go (não uma falha estrutural do runtime Go
-> em si), o rollback mais rápido é reescrever o manifesto de update para a versão
-> anterior — sem rebuild, propaga em até 60s. Ver "Rollback — kill switch operacional"
-> em `dumpagent-release.md`. Este runbook cobre o caso mais grave: downgrade completo
-> para o agente Python.
+> **Máquina com versão ruim do agente Go:** reinstale à mão a versão Go anterior, como na seção
+> abaixo. O agente ainda não lê o manifesto de update, então o kill switch de
+> [dumpagent-release.md](dumpagent-release.md#rollback--kill-switch-operacional) não muda nada em
+> máquina já instalada: só troca a versão que o canal oferece a quem baixa por ele.
+
+## Voltar para a versão Go anterior
+
+**Não ensaiado.** Os comandos vêm de [dumpagent-install-windows.md](dumpagent-install-windows.md) e
+do código do agente. Nenhum registro no repositório mostra este downgrade feito numa máquina real,
+nem uma versão antiga abrindo a fila e o delta store gravados por uma mais nova.
+
+### Escolha a versão
+
+Situação das versões publicadas em 2026-12-23, segundo o código de cada tag:
+
+| Versão | Serve de destino? |
+|---|---|
+| `v0.1.0`, `v0.1.1` | Não: não têm o cliente do protocolo raw |
+| `v0.1.2` | Só com `AGENT_RAW_MODE=true` no `config.env`; sem isso usa o protocolo legado. Não serve para CNES_LOCAL: tem o mesmo extrator da `v0.1.3-rc.1` |
+| `v0.1.3-rc.1` | Fala raw, mas não serve para CNES_LOCAL: grava o raw quase todo nulo (#764) |
+| `v0.1.3-rc.2` | Fala raw e tem o conserto da #764 |
+
+Se nenhuma versão anterior servir, pare o serviço (`Stop-Service CnesDumpAgent`) e publique uma
+versão nova com a correção pelo job do Jenkins ([dumpagent-release.md](dumpagent-release.md)).
+Versão já publicada não é refeita: o job recusa a mesma tag.
+
+### Troque o binário
+
+No PowerShell como Administrador. Baixe e confira antes de remover o serviço:
+
+```powershell
+$version = "<versão escolhida>"   # com o v, ex.: v0.1.3-rc.2
+$manifest = Invoke-RestMethod "https://releases.cnesdata.com.br/dumpagent/$version/release.json"
+$art = $manifest.artifacts.'windows-amd64'
+$zip = "$env:TEMP\dumpagent-$version-windows-amd64.zip"
+Invoke-WebRequest -Uri $art.url -OutFile $zip
+$hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+if ($hash.ToLower() -ne $art.sha256) { throw "sha256_mismatch expected=$($art.sha256) got=$hash" }
+```
+
+Remova o serviço sem `--purge`, para manter certificado, senhas, fila e logs. Guarde o binário
+ruim e instale o anterior com o mesmo `config.env`:
+
+```powershell
+cd "C:\Program Files\CnesAgent"
+.\dumpagent.exe uninstall
+Get-Service CnesDumpAgent -ErrorAction SilentlyContinue   # não deve listar nada
+Move-Item .\dumpagent.exe ".\dumpagent-ruim-$(Get-Date -Format 'yyyyMMdd-HHmm').exe"
+Expand-Archive -Path $zip -DestinationPath .
+.\dumpagent.exe version                                    # deve mostrar a versão escolhida
+.\dumpagent.exe install --config "C:\Program Files\CnesAgent\config.env"
+Start-Service CnesDumpAgent
+Get-Content "$env:ProgramData\CnesAgent\logs\dumpagent.log" -Tail 30
+```
+
+Se um comando falhar, pare antes do seguinte. No log, procure o evento `boot` com a versão
+escolhida e, depois, `machine_id_resolved`. O primeiro job pode demorar até
+`DUMP_MAX_JITTER_SECONDS`.
+
+Se houver CNES_LOCAL, enfileire um FULL da competência corrente, não um DELTA: a forma da
+identidade no delta store muda entre versões. Antes, espere todo DELTA `PENDING` ou `LEASED` dela
+ficar terminal (passos 2 e 3 da seção sobre a #764 em
+[dumpagent-release.md](dumpagent-release.md)).
+
+O resto desta página é o procedimento antigo, de Go para Python.
 
 ## Quando executar
 

@@ -122,7 +122,9 @@ antes e esperam o cursor recomeçar.
 
 Uma **invariante** é uma regra que precisa valer em qualquer ordem de eventos. Os modelos TLA+ em
 `formal/control_plane` exploram essas ordens em uma versão pequena do protocolo. Eles não executam o
-código Python. Um **job**, na tabela, é um pedido de extração feito a um agente do edge.
+código Python. Um **job**, na tabela, é um pedido de extração feito a um agente do edge. Os modelos
+e o TLC estão descritos em
+[modelos TLA+ do control plane](../quality/formal-and-contracts.md#modelos-tla-do-control-plane).
 
 | Invariante | Em palavras | Guarda no código | Modelo |
 |---|---|---|---|

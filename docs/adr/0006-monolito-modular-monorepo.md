@@ -106,3 +106,4 @@ são posteriores à criação do workspace.
   [#746](https://github.com/VINIClUS/CnesData/pull/746)
 - [.importlinter](../../.importlinter) e [pyproject.toml](../../pyproject.toml)
 - [project-context.md](../project-context.md)
+- [Acoplamento entre componentes](../architecture/coupling.md)

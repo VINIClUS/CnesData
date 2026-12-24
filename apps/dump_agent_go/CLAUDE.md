@@ -16,7 +16,8 @@ Parquet e confirma o manifesto pelo outbox; panic recovery sandboxed.
 ## Layout
 
 - `cmd/dumpagent/` — entrypoint + subcommands (`run`, `register`,
-  `discover`, `set-secret`, `diagnose`, `audit verify`)
+  `discover`, `set-secret`, `diagnose`, `audit verify`, `install`, `uninstall [--purge]`,
+  `version`; `service` é interno, chamado pelo SCM do Windows)
 - `internal/obs/` — SafeRun, SafeGo, WithBackoff, classify, slog, Event Log
 - `internal/platform/` — Win32/POSIX boundary (build tags)
 - `internal/fbdriver/` — DSN builder sobre `database/sql`
@@ -33,6 +34,9 @@ Parquet e confirma o manifesto pelo outbox; panic recovery sandboxed.
 - `internal/apiclient/` — gerado via oapi-codegen
 - `internal/worker/` — JobExecutor (raw + delta), RawDrainer, Consumer/JobAPIClient
   (interface sem implementação de produção desde o MIG-014)
+
+Visão geral do agente:
+[edge-and-contracts.md](../../docs/architecture/edge-and-contracts.md).
 
 ## Build
 

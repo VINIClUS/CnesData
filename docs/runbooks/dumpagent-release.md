@@ -97,8 +97,9 @@ automaticamente pelo job.
 A rc.1 gravou o raw CNES_LOCAL (`CNES_VINCULO`) com nomes de coluna Firebird. O raw saiu
 nulo, exceto `SEXO` e `CNES`, e o delta store do agente confirmou a identidade colapsada
 `(null, CNES, null, null, null)`. A primeira release com o conserto (#765) não muda
-`MIN_SUPPORTED_VERSION` nem força FULL no upgrade, porque os agentes `v0.1.2` não têm o
-caminho raw CNES. O que segue vale só para agentes que rodaram a rc.1 com CNES_LOCAL.
+`MIN_SUPPORTED_VERSION` nem força FULL no upgrade, porque os agentes `v0.1.2` só têm o
+caminho raw CNES com `AGENT_RAW_MODE=true`. Com ela, a `v0.1.2` tem o mesmo defeito. O que segue
+vale para agentes que rodaram CNES_LOCAL na rc.1 ou nesse modo da `v0.1.2`.
 
 O extrator CNES lê o estado **corrente** do CNES.GDB. O SQL só filtra `CODMUNGEST`, e a
 competência do job só rotula o store e o manifest. Por isso:
@@ -163,9 +164,8 @@ normalize seguinte reaplica a cadeia por esse delta e é recusado até um FULL a
 Só builds de desenvolvimento são afetados: os feitos de um commit que contém o `b2e2daf1`
 (#765) e não contém o `714db1c5` (squash do PR #773). O `agent_version` deles é `dev` (build
 sem `-X main.Version`) ou `v0.1.2-<n>-g<sha>` (`make build`, via `git describe`). Os agentes
-`v0.1.2` não têm o
-caminho raw CNES, os da `v0.1.3-rc.1` já refazem o FULL pela seção anterior, e nenhuma tag
-`dumpagent-go-*` contém o `b2e2daf1`.
+`v0.1.2` com `AGENT_RAW_MODE=true` e os da `v0.1.3-rc.1` já refazem o FULL pela
+seção anterior, e nenhuma tag `dumpagent-go-*` contém o `b2e2daf1`.
 
 Se o sintoma aparecer na competência corrente, seguir os passos 2 a 4 da seção anterior. Numa
 competência passada, vale a regra da rc.1 na seção anterior: não se reextrai nem se enfileira
@@ -206,15 +206,21 @@ podem já ter baixado o binário anterior.
 
 ## Rollback — kill switch operacional
 
+O kill switch só muda a versão que o canal oferece a quem baixa por ele. O agente ainda não lê o
+manifesto, então máquina já instalada continua na versão ruim: nela, reinstale à mão a versão Go
+anterior ([dumpagent-rollback.md](dumpagent-rollback.md#voltar-para-a-versão-go-anterior)). A
+tabela de lá diz quais versões ainda falam com o servidor.
+
 Não requer rebuild. Reescrever o manifesto do canal para apontar para a versão anterior:
 
 ```bash
 BUCKET=cnesdata-releases
 ENDPOINT=https://<account>.r2.cloudflarestorage.com
+PREVIOUS=<versão anterior>   # com o v
 # --metadata-directive REPLACE is required: aws s3 cp defaults to COPY for an
 # S3-to-S3 copy, which would silently keep the source's 1-year immutable
 # header and defeat the 60s propagation this rollback depends on.
-aws s3 cp "s3://$BUCKET/dumpagent/v0.1.0/release.json" \
+aws s3 cp "s3://$BUCKET/dumpagent/$PREVIOUS/release.json" \
   "s3://$BUCKET/dumpagent/stable/latest.json" \
   --metadata-directive REPLACE \
   --cache-control 'public, max-age=60, must-revalidate' \
@@ -222,10 +228,8 @@ aws s3 cp "s3://$BUCKET/dumpagent/v0.1.0/release.json" \
   --endpoint-url "$ENDPOINT"
 ```
 
-Propaga em até 60s (TTL do manifesto do canal). Para rollback de Go para Python (crash
-loop, corrupção de dados), ver `dumpagent-rollback.md` — esse caminho reinstala o agente
-Python e é o recurso de último caso; a reescrita de manifesto acima é preferível sempre
-que o binário Go em si não for o problema.
+O canal passa a oferecer a versão anterior em até 60s (TTL do manifesto). Não volte ao agente
+Python, nem em crash loop: o servidor não aceita mais o protocolo dele.
 
 ## Fora de escopo (deste PR)
 

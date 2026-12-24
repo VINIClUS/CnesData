@@ -91,6 +91,6 @@ leitura nossa: a issue não a menciona. Não achamos comparação do Jenkins com
 - PRs [#692](https://github.com/VINIClUS/CnesData/pull/692),
   [#706](https://github.com/VINIClUS/CnesData/pull/706) e
   [#711](https://github.com/VINIClUS/CnesData/pull/711).
-- [Arquitetura, alvo de deploy](../architecture.md).
+- [Arquitetura, alvo de deploy](../architecture.md#deploy-target).
 - [Runbook de release](../runbooks/release.md) e
   [runbook de rollback](../runbooks/rollback.md).

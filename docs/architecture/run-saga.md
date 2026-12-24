@@ -56,7 +56,8 @@ sequenceDiagram
 O coordenador do diagrama é um papel, não um processo. A `central_api` inicia a primeira wave quando
 um manifest aceito completa as entradas de uma run em espera. O `recover-once` do `data_processor`
 inicia as seguintes. A task da última unit publica, por `after_persist`. Se não for a última, ela
-encontra a própria execução ainda rodando e não abre outra wave.
+encontra a própria execução ainda rodando e, em geral, não abre outra wave (ver a exceção em
+[limitações conhecidas](#limitações-conhecidas)).
 
 ## Dois permits diferentes
 
@@ -172,6 +173,9 @@ da AWS não foi verificado aqui. A operação está em
   automática. Bloqueia todos os tenants (ver [acima](#quando-a-compensação-falha)).
 - Um evento da outbox que não decodifica trava a entrega: a mesma página é lida a cada ciclo. Não
   saem os eventos dela, os seguintes nem os que falharam antes e esperam o cursor recomeçar.
+- Fora da política de produção, um dispatch sem `start_claim` e com lease vencido deixa de contar
+  como ativo (`get_active_run_dispatch`). Aí `after_persist` pode iniciar outra wave, se nenhuma
+  unit da run tiver lease vivo (ver [quem chama quem](runtime-coupling.md#quem-chama-quem)).
 - [#812](https://github.com/VINIClUS/CnesData/issues/812): se a publicação falha depois de gravar o
   manifest da run, a retomada falha com `object=immutable`, porque o manifest leva a hora da
   tentativa.

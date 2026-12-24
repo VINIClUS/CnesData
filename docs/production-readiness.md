@@ -9,13 +9,19 @@ o stack dev da VPS foi aposentado e o `Deploy develop` deixou de existir.
 
 Desde 2026-12-16 a API de produção na VPS e a infra AWS são promovidas pelo Jenkins a partir
 do `main`, que já tem o cutover (primeira tag `prod/2026-12-16.1`; ver
-`docs/runbooks/release.md`). Os contêineres legados da VPS e o passo final do #280 saem na
-Fase 6 do #691.
+`docs/runbooks/release.md`). Segundo o registro da #280, os contêineres legados da VPS e o passo
+final de prod saíram em 2026-12-17, na Fase 6 do #691.
 
 As seções abaixo são evidência histórica dos SHAs citados. Comandos com
 a URL do banco, Postgres ou o marker `postgres` não se aplicam ao código atual.
 
 ## Execution baseline — 2026-10-25
+
+> **Histórico (2026-12-23).** Vale para Execution baseline, Tested dependency head, Integrated
+> dependency lineage, Hosted evidence e Local evidence. Em CI collection boundary e Runtime
+> acceptance gate (#377), o workflow descrito existe, mas runs, contagens, ruleset e estado das
+> issues são datados: ver [governança](quality/governance.md) e [roadmap](roadmap.md).
+> Atual: [deploy](architecture.md#deploy-target) e [release](runbooks/release.md).
 
 Backlog execution starts from integrated `develop` at
 `f87d42bdb56ff10e755c67d7ad26b46528889379`. The plan is

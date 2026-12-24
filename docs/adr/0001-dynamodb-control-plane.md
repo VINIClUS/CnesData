@@ -70,6 +70,7 @@ issues ou PRs. A inferência vem de duas evidências:
 - [Chaves][keys], [leitura de candidatos][codec] e [transações][tx].
 - [Módulo OpenTofu do control plane](../../infra/opentofu/modules/control-plane/main.tf).
 - [Compose de desenvolvimento](../../docker-compose.yml).
+- [Itens compartilhados no DynamoDB](../architecture/runtime-coupling.md#itens-compartilhados-no-dynamodb).
 
 [plano]: ../superpowers/specs/2026-08-16-parquet-data-plane-orchestration-design.md
 [ops]: ../superpowers/specs/2026-08-29-cnesdata-production-operations-design.md

@@ -14,8 +14,8 @@
 | BPA (Boletim Produção Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractBPA` + `data_processor/sources/bpa/` |
 | SIA (Sistema Info Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractSIA` + `data_processor/sources/sia/` |
 | Runtime `aws` (MIG-014) | Código concluído; perfil `local` aposentado | DynamoDB/S3/Step Functions/Cognito; sem banco relacional, BigQuery, Keycloak ou SQLite/filesystem |
-| Multi-tenant (tenant da credencial + memberships) | Pronto, piloto PE/SP | `cnes_domain.tenant` + `central_api.middleware` + `auth/aws_oidc.py` |
-| Perf test pipeline (5 tiers) | Pronto | `tests/perf/{micro,macro,stress,soak,spike}/` + nightly workflow |
+| Multi-tenant (tenant da credencial + memberships) | Pronto, piloto Presidente Epitácio/SP | `cnes_domain.tenant` + `central_api.middleware` + `auth/aws_oidc.py` |
+| Perf test pipeline (5 tiers) | Parcial | Só `tests/perf/micro/` tem testes; `stress/`, `soak/` e `spike/` têm só o harness, `macro/` está vazio e nenhum workflow roda `tests/perf` ([guia](perf-testing.md)) |
 | CI com gates triplos (Python packages 100% branch, apps 90% line; Go agent 65% filtered) | Pronto | `.github/workflows/ci.yml` + `.github/workflows/dump-agent-go.yml` |
 | Web dashboard | Ativo | `apps/web_dashboard/` (Bun+React+OIDC), `/activate` (device flow), páginas de serving pointer-only, acesso por memberships (`docs/runbooks/dashboard-membership-grant.md`) |
 | Edge agent zero-trust | Ativo | `dumpagent register`, mTLS default, `/provision/cert/rotate`, DPAPI secrets |
@@ -23,20 +23,22 @@
 | Delta + integridade | Ativo | `_op` delta Parquet, `delta.db`, SHA-256 no manifest raw; HMAC audit JSONL do ciclo raw |
 | Distribuição do edge agent (GitHub Releases + R2) | Ativo | `Jenkinsfile.dumpagent`, `deploy/ci/dumpagent.sh`, `docs/contracts/dumpagent-update-manifest.schema.json`, `docs/runbooks/dumpagent-release.md` |
 
-## Next (backlog ativo, atualizado em 2026-12-06)
+## Next (backlog ativo, atualizado em 2026-12-23)
 
 Ordem de execução e auditorias em
-`docs/superpowers/plans/2026-10-25-backlog-execution-plan.md`. O runtime AWS já
-está integrado; infraestrutura parcial em código não significa promoção AWS concluída.
+`docs/superpowers/plans/2026-10-25-backlog-execution-plan.md`. A primeira promoção de
+produção pelo Jenkins foi em 2026-12-16 ([readiness](production-readiness.md)). Estados das issues
+conferidos no GitHub em 2026-12-23. As pendências pós-cutover estão na #725; há também os bugs
+abertos #810, #811 e #812.
 
 | Item | Prioridade | Bloqueio / Pré-req |
 |---|---|---|
-| Corrida entre execução e bind do dispatch (#413) | Alta | [^b413] |
+| Corrida entre execução e bind do dispatch (#413, concluída) | Implementado | [^b413] |
 | Evidências MIG-012/013 (#278/#279, concluídas) | Aceitas | [^bmig] |
-| Identidade e descoberta AWS (#398/#381/#410) | Alta | [^bidentidade] |
-| Outbox e workers isolados (#374/#375) | Alta | [^bworkers] |
-| Promoção AWS pelo Jenkins (#691) | Em produção desde 2026-12-16; Fases 5 e 6 abertas | [^binfra] |
-| Cutover final (#280/#281) | Código e API de prod concluídos; legado da VPS na Fase 6 do #691 | [^bcutover] |
+| Identidade e descoberta AWS (#398/#381/#410, concluídas) | Implementado | [^bidentidade] |
+| Outbox e workers isolados (#374/#375, concluídas) | Implementado | [^bworkers] |
+| Promoção AWS pelo Jenkins (#691, concluída) | Em produção desde 2026-12-16 | [^binfra] |
+| Cutover final (#280/#281, concluídas) | Concluído, incluindo o legado da VPS | [^bcutover] |
 | PEN IANA dos certificados (#60, concluída) | Implementado | [^bpen] |
 | Rules service externo | Média | Repo separado; consome os documentos de serving |
 | HR PIS->CPF cross-walking | Média | Reativar/reescrever fluxo em monorepo |
@@ -46,33 +48,34 @@ está integrado; infraestrutura parcial em código não significa promoção AWS
 | Billing e entitlements (#95, concluída) | Implementado | [^bbilling] |
 | Perfil AWS (#94, concluída) | Implementado | [^baws] |
 | PII em logs (CPF/nome/PIS em WARNING) | Baixa | `transformer.py` já loga só contagens e `hr_client.py` saiu no MIG-014; falta auditar os demais logs |
-| Update check + self-update no edge agent | Média | Contrato de manifesto já publicado (distribuição acima); falta `internal/updater` no dumpagent, fix do bug `AGENT_VERSION` sempre `dev` (`internal/apiclient/adapter.go`), e assinatura de código para AV estrito |
+| Update check + self-update no edge agent | Média | Contrato de manifesto já publicado (distribuição acima); falta `internal/updater` no dumpagent e assinatura de código para AV estrito |
 | Rebase de trabalho ativo | Em execução | [^brebase] |
 
-[^b413]: Regressão determinística, auditoria dos testes e correção antes de avançar o runtime
+[^b413]: Regressão determinística e correção; issue fechada em 2026-10-25
 
 [^bmig]: Listagem não root de 2026-10-25 publicada e auditada; write-fence/snapshots atestados, sem
     antecipar remoção do legado
 
-[^bidentidade]: Capability checks reais; Cognito Essentials/managed login v2; memberships e sessão
-    sem tenant selecionado
+[^bidentidade]: Escopo: capability checks reais; Cognito Essentials/managed login v2; memberships e
+    sessão sem tenant selecionado
 
-[^bworkers]: Cursor/CAS antes de separar unit/recovery/audit; gate de runtime #377
+[^bworkers]: Escopo: cursor/CAS e entrypoints separados de unit/recovery/audit; gate de runtime
+    #377, também concluído
 
 [^binfra]: Build por tree no `develop`, release por tree no `main` e promote com aprovação no
     Jenkins (`docs/runbooks/release.md`); primeira promoção e ensaio de rollback em 2026-12-16.
     Custos até USD 8/produto e freeze na previsão agregada USD 15
 
 [^bcutover]: MIG-014 removeu o PostgreSQL e suas migrations, o storage legado de objetos, BigQuery e
-    Keycloak do código, do CI, do compose local e do stack dev da VPS (aposentado em 2026-12-06; `dev.*`, `api.dev.*` e
-    `storage.dev.*` respondem 410). O cutover está no `main`, e a API de prod é promovida pelo
-    Jenkins desde 2026-12-16. Os contêineres legados da VPS e o passo final do #280 saem na Fase 6
-    do #691
+    Keycloak do código, do CI, do compose local e do stack dev da VPS (aposentado em 2026-12-06;
+    `dev.*`, `api.dev.*` e `storage.dev.*` respondem 410). O cutover está no `main`, e a API de prod
+    é promovida pelo Jenkins desde 2026-12-16. Segundo o registro da #280, os contêineres legados da
+    VPS e o passo final de prod saíram em 2026-12-17 (Fase 6 do #691)
 
 [^bpen]: PEN 67386 nos OIDs dos certificados de agente, contrato em
     `docs/contracts/agent-certificate-oids.md`. Certificados 99999 deixam de valer no deploy;
-    cada agente se registra de novo pelo procedimento do contrato. A emissão em produção segue
-    presa à promoção AWS
+    cada agente se registra de novo pelo procedimento do contrato. Segundo o registro da #280, em
+    2026-12-17 a API de prod passou a ter a CA dos agentes e não havia agente instalado
 
 [^bbilling]: Manter `BILLING_MODE=disabled` neste rollout; ativação comercial exige seus próprios
     pré-requisitos

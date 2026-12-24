@@ -1,7 +1,7 @@
 # ADR 0005: Transactional outbox
 
 Este registro explica como os eventos de auditoria saem do DynamoDB e chegam ao S3 sem se
-perder. Leia antes de criar uma mudança de estado que precise de auditoria, ou de mexer no despacho.
+perder. Leia antes de criar uma mudança de estado que precise de auditoria, ou de mexer na entrega.
 
 ## Status e data
 
@@ -85,7 +85,7 @@ citada em Fontes, põe entre os não objetivos a entrega exatamente uma vez quan
   que aguardavam nova tentativa esperam correção manual. Não procuramos um caminho de produção
   que grave um registro assim.
 - Cada execução trata só uma página de até 100 eventos.
-- O despacho periódico precisa de um agendamento. Segundo o IaC
+- A entrega periódica precisa de um agendamento. Segundo o IaC
   (infraestrutura como código), o
   [módulo de schedulers](../../infra/opentofu/modules/schedulers/main.tf) cria um a cada 30
   minutos, mas só quando recebe o ARN (identificador AWS) da tarefa. O padrão é nulo.
@@ -107,3 +107,5 @@ citada em Fontes, põe entre os não objetivos a entrega exatamente uma vez quan
   [PR #136](https://github.com/VINIClUS/CnesData/pull/136) e
   [issue #374](https://github.com/VINIClUS/CnesData/issues/374)
 - [ADR 0001: DynamoDB como control plane](0001-dynamodb-control-plane.md)
+- [Entrega da outbox na saga](../architecture/run-saga.md#passo-a-passo) e
+  [estados da outbox](../architecture/run-states.md#outbox)
