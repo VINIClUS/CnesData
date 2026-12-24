@@ -258,7 +258,7 @@ def test_municipio_valida():
     m = Municipio(
         sk_municipio=1,
         ibge6="354130",
-        ibge7="3541308",
+        ibge7="3541307",
         nome="Presidente Epitácio",
         uf="SP",
         populacao_estimada=45000,
@@ -272,7 +272,7 @@ def test_municipio_rejeita_ibge6_invalido():
         Municipio(
             sk_municipio=1,
             ibge6="ABC",
-            ibge7="3541308",
+            ibge7="3541307",
             nome="X",
             uf="SP",
         )
@@ -283,7 +283,7 @@ def test_municipio_rejeita_uf_invalida():
         Municipio(
             sk_municipio=1,
             ibge6="354130",
-            ibge7="3541308",
+            ibge7="3541307",
             nome="X",
             uf="sp",
         )
@@ -294,7 +294,7 @@ def test_municipio_rejeita_populacao_negativa():
         Municipio(
             sk_municipio=1,
             ibge6="354130",
-            ibge7="3541308",
+            ibge7="3541307",
             nome="X",
             uf="SP",
             populacao_estimada=-1,
