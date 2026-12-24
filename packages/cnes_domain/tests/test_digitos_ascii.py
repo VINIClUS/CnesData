@@ -27,7 +27,7 @@ def test_rejeita_competencia_de_billing_com_digito_nao_ascii() -> None:
 
 @pytest.mark.parametrize(
     ("padrao", "valor"),
-    [(_RE_COD_MUN_6, "354130"), (_RE_IBGE7, "3541308"), (_RE_CNPJ_14, "55293427000117")],
+    [(_RE_COD_MUN_6, "354130"), (_RE_IBGE7, "3541307"), (_RE_CNPJ_14, "55293427000117")],
 )
 def test_rejeita_configuracao_com_digito_nao_ascii(padrao: Pattern[str], valor: str) -> None:
     with pytest.raises(OSError, match="formato_invalido"):

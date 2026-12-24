@@ -154,7 +154,7 @@ COD_MUN_IBGE=354130 ID_MUNICIPIO_IBGE7=3541307 CNPJ_MANTENEDORA=55293427000117 \
 ```
 
 O comando usa o código real de Presidente Epitácio (`3541307`), também presente em
-`.env.example`. O workflow de runtime usa a fixture sintética `3541308`.
+`.env.example`. Na época, o workflow de runtime usava `3541308`, já corrigido.
 
 Green results:
 

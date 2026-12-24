@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ RECONCILED_PATHS = (
     "docs/project-context.md",
     "docs/roadmap.md",
 )
+_IBGE7_SETTING = re.compile(r'ID_MUNICIPIO_IBGE7: "?(\d+)')
 
 
 def _has_conflict_marker(content: str) -> bool:
@@ -59,3 +61,14 @@ def test_preserva_identificadores_do_municipio(expected_setting: str) -> None:
     content = (REPOSITORY_ROOT / ".env.example").read_text(encoding="utf-8")
 
     assert expected_setting in content.splitlines()
+
+
+def test_workflows_usam_o_codigo_ibge7_do_municipio() -> None:
+    workflows = (REPOSITORY_ROOT / ".github/workflows").glob("*.yml")
+    codes = {
+        code
+        for workflow in workflows
+        for code in _IBGE7_SETTING.findall(workflow.read_text(encoding="utf-8"))
+    }
+
+    assert codes == {"3541307"}
