@@ -1,5 +1,11 @@
 # CnesData Production Operations Design
 
+> **Histórico, parcialmente superado (documento de 2026-08-29).** A entrega descrita aqui passou ao
+> Jenkins ([ADR 0007](../../adr/0007-jenkins-na-entrega.md)).
+> Ainda vale: a §6 (backup e recuperação) segue citada por runbooks, como o
+> [de restauração trimestral](../../runbooks/quarterly-restore.md), e o PITR de 35 dias está no IaC.
+> Documento atual: [release](../../runbooks/release.md) e [rollback](../../runbooks/rollback.md).
+
 **Date:** 2026-08-29  
 **Status:** Draft for repository review; architecture approved in design discussion  
 **Repository:** `VINIClUS/CnesData`  

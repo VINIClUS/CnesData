@@ -47,6 +47,13 @@ _KEY_NAMES = {
 }
 _AWS_ENV_NAMES = {"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"}
 _LOG_LEVELS = {"debug", "error", "exception", "info", "warning", "critical"}
+_ADAPTERS = (
+    _INFRA + "control_plane*/dynamodb*.py",
+    _INFRA + "billing/**/*dynamodb*.py",
+    _INFRA + "auth/dynamodb*.py",
+    _INFRA + "public_leads/dynamodb*.py",
+    _INFRA + "aws/**/*.py",
+)
 
 
 def _text(root: Path, relative: str, python: bool = False) -> str:
@@ -264,14 +271,7 @@ def _key_node(node: ast.AST) -> bool:
 
 
 def static_aws_key_violations(root: Path) -> tuple[SourceViolation, ...]:
-    patterns = (
-        _INFRA + "aws/**/*.py",
-        _INFRA + "control_plane/dynamodb*.py",
-        _INFRA + "billing/*dynamodb*.py",
-        _INFRA + "auth/dynamodb*.py",
-        _INFRA + "public_leads/dynamodb*.py",
-    )
-    paths = [path for pattern in patterns for path in _files(root, pattern)]
+    paths = [path for pattern in _ADAPTERS for path in _files(root, pattern)]
     paths += _files(root, _INFRA + "executor/step_functions*.py")
     paths += [root / (_API + "auth/aws_oidc.py")] + _files(root, _API + "serving/**/*.py")
     paths += _files(root, "apps/data_processor/src/data_processor/aws_*.py")
@@ -291,14 +291,7 @@ def static_aws_key_violations(root: Path) -> tuple[SourceViolation, ...]:
 
 
 def adapter_scan_violations(root: Path) -> tuple[SourceViolation, ...]:
-    patterns = (
-        _INFRA + "control_plane/dynamodb*.py",
-        _INFRA + "billing/*dynamodb*.py",
-        _INFRA + "auth/dynamodb*.py",
-        _INFRA + "public_leads/dynamodb*.py",
-        _INFRA + "aws/**/*.py",
-    )
-    paths = [path for pattern in patterns for path in _files(root, pattern)]
+    paths = [path for pattern in _ADAPTERS for path in _files(root, pattern)]
     paths += _files(root, _INFRA + "executor/step_functions*.py")
     findings: list[SourceViolation] = []
     for path in sorted(set(paths)):
@@ -366,8 +359,8 @@ def _contains_hours(node: ast.AST) -> bool:
 def task_hours_start_violations(root: Path) -> tuple[SourceViolation, ...]:
     relatives = (
         "packages/cnes_domain/src/cnes_domain/orchestration/dispatch_admission.py",
-        "packages/cnes_domain/src/cnes_domain/control_plane/execution_quota.py",
-        _INFRA + "control_plane/dynamodb_execution_quota.py",
+        "packages/cnes_domain/src/cnes_domain/environment_gate/execution_quota.py",
+        _INFRA + "control_plane_store/dynamodb_execution_quota.py",
         _API + "services/run_planning.py",
         "apps/data_processor/src/data_processor/orchestration/coordinator.py",
         _INFRA + "executor/step_functions.py",
@@ -487,3 +480,12 @@ def test_varredura_de_scan_cobre_executor_e_probe(monkeypatch: pytest.MonkeyPatc
     seen, findings = _scanned(monkeypatch, adapter_scan_violations)
     assert {_EXECUTOR, _PROBE} - seen == set()
     assert findings == ()
+
+
+def test_varredura_alcanca_todo_adapter_dynamodb_da_infra() -> None:
+    root = Path(__file__).resolve().parents[2]
+    adapters = set((root / _INFRA).rglob("*dynamodb*.py"))
+    varridos = {path for pattern in _ADAPTERS for path in _files(root, pattern)}
+
+    assert adapters
+    assert adapters - varridos == set()

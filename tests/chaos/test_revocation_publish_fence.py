@@ -8,8 +8,8 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from cnes_domain.billing.errors import PublishDenied
-from cnes_domain.billing.models import ReservationStatus
+from cnes_domain.billing.core.errors import PublishDenied
+from cnes_domain.billing.core.models import ReservationStatus
 from cnes_domain.control_plane.entities import Run
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.control_plane.errors import Conflict

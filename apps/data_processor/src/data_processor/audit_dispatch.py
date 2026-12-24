@@ -9,18 +9,16 @@ from contextlib import suppress
 from datetime import timedelta
 from typing import TYPE_CHECKING, cast
 
-from cnes_domain.orchestration.mode_canary import is_mode_canary_namespace
-from cnes_domain.outbox_dispatcher import dispatch_once
+from cnes_domain.orchestration import is_mode_canary_namespace
+from cnes_domain.outbox import dispatch_once
 
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from cnes_domain.control_plane.entities import OutboxEvent
-    from cnes_domain.control_plane.outbox import OutboxCursor, OutboxPage
-    from cnes_domain.orchestration.mode_canary import AuditObserveLocator
-    from cnes_domain.outbox_dispatcher import DispatchResult
-    from cnes_domain.ports.audit import AuditSinkPort
-    from cnes_domain.ports.control_plane import ControlPlanePort
+    from cnes_domain.control_plane import OutboxCursor, OutboxEvent, OutboxPage
+    from cnes_domain.orchestration import AuditObserveLocator
+    from cnes_domain.outbox import AuditSinkPort, DispatchResult
+    from cnes_domain.ports import ControlPlanePort
     from data_processor.aws_composition import AwsAuditRuntime
 
 logger = logging.getLogger(__name__)

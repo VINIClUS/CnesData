@@ -10,9 +10,9 @@ from typing import Any
 import boto3
 from moto import mock_aws
 
-from cnes_domain.billing.execution import RunBillingState, RunExecutionBindingCommand
-from cnes_domain.billing.models import QuotaReservation, ReservationStatus
-from cnes_domain.billing.revocation import (
+from cnes_domain.billing.core.execution import RunBillingState, RunExecutionBindingCommand
+from cnes_domain.billing.core.models import QuotaReservation, ReservationStatus
+from cnes_domain.billing.revocation.service import (
     CancelRunUnitsCommand,
     CancelRunUnitsResult,
     RevokeRunCommand,
@@ -40,11 +40,10 @@ from cnes_domain.control_plane.enums import (
     RunState,
     RunUnitState,
 )
-from cnes_infra.billing.dynamodb_items import encode_snapshot
-from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
-from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
-from cnes_infra.billing.keys import reservation_key, run_lookup_key, usage_key
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.billing.core.dynamodb_items import encode_snapshot
+from cnes_infra.billing.core.keys import reservation_key, run_lookup_key, usage_key
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
+from cnes_infra.billing.revocation.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.control_plane.dynamodb_codec import encode_model
 from cnes_infra.control_plane.dynamodb_keys import (
     dispatch_key,
@@ -54,6 +53,7 @@ from cnes_infra.control_plane.dynamodb_keys import (
     unit_key,
 )
 from cnes_infra.control_plane.dynamodb_run_codec import run_item
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME, create_table
 from packages.cnes_infra.tests.billing.quota_items_support import reservation_of
 from packages.cnes_infra.tests.billing.quota_support import (
@@ -88,15 +88,9 @@ def build_env(client: Any, table: str) -> RevEnv:
     client.put_item(TableName=table, Item=encode_snapshot(make_quota_snapshot()))
     clock = MutableClock(NOW)
     spy = SpyClient(client)
-    return RevEnv(
-        client=client,
-        spy=spy,
-        clock=clock,
-        table=table,
-        store=DynamoRevocationStore(spy, table, clock.now),
-        plane=DynamoDBControlPlane(spy, table, clock.now),
-        quota=QuotaLedger(spy, table, clock.now),
-    )
+    plane = DynamoDBControlPlane(spy, table, clock.now)
+    store = DynamoRevocationStore(spy, table, plane, clock.now)
+    return RevEnv(client, spy, clock, table, store, plane, QuotaLedger(spy, table, clock.now))
 
 
 @contextmanager

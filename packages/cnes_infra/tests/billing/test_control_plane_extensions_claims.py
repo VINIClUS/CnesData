@@ -8,7 +8,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from cnes_domain.billing.models import BillingEnforcementMode
+from cnes_domain.billing.core.models import BillingEnforcementMode
 from cnes_domain.control_plane.commands import (
     BindRunDispatch,
     ClaimRunUnit,
@@ -18,13 +18,16 @@ from cnes_domain.control_plane.commands import (
 )
 from cnes_domain.control_plane.entities import ManifestRef, OutboxEvent, RunDispatch, RunUnit
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.aws.runtime import AwsClients, build_aws_runtime
-from cnes_infra.billing.keys import run_billing_key
-from cnes_infra.billing.settings import BillingSettings
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.control_plane.dynamodb_billing import CLAIM_BIND_BACKOFF_SECONDS, ClaimDeferred
+from cnes_infra.billing.core.keys import run_billing_key
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_keys import item_key
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_billing import (
+    CLAIM_BIND_BACKOFF_SECONDS,
+    ClaimDeferred,
+)
 from packages.cnes_infra.tests.aws.test_runtime import _LOCKED, _settings
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_items_support import put_companion
@@ -60,7 +63,7 @@ class SleepRecorder:
 @pytest.fixture(autouse=True)
 def sleeper(monkeypatch: pytest.MonkeyPatch) -> SleepRecorder:
     recorder = SleepRecorder()
-    monkeypatch.setattr("cnes_infra.control_plane.dynamodb_billing.sleep", recorder)
+    monkeypatch.setattr("cnes_infra.control_plane_store.dynamodb_billing.sleep", recorder)
     return recorder
 
 

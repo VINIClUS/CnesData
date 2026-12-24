@@ -4,8 +4,8 @@ from typing import Any, cast
 
 import pytest
 
-from cnes_domain.billing.errors import EntitlementDenied, PublishDenied
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.errors import EntitlementDenied, PublishDenied
+from cnes_domain.billing.core.models import (
     AccessLevel,
     BillingEnforcementMode,
     EntitlementAction,
@@ -13,7 +13,7 @@ from cnes_domain.billing.models import (
     RunAuthorization,
     SubscriptionStatus,
 )
-from cnes_domain.billing.revocation import (
+from cnes_domain.billing.revocation.service import (
     ImmediateRevocationCommand,
     ImmediateRevocationService,
     RevocationDependencies,
@@ -24,10 +24,10 @@ from cnes_domain.control_plane.commands import CommitRunUnit
 from cnes_domain.control_plane.entities import ManifestRef, RunDispatch, RunUnit
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost
-from cnes_domain.ports.processing import CancelRunExecution, ProcessorExecutorPort
-from cnes_domain.profiles import BillingMode
-from cnes_infra.billing.settings import BillingSettings
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_domain.execution.ports import CancelRunExecution, ProcessorExecutorPort
+from cnes_domain.runtime.profiles import BillingMode
+from cnes_infra.billing.settings.settings import BillingSettings
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, TENANT
 from packages.cnes_infra.tests.billing.revocation_support import (
     RUN_ID,

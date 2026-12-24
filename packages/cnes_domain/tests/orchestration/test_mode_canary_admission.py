@@ -7,7 +7,14 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from cnes_domain.control_plane.environment_gate import PermitHolder
+from cnes_domain.environment_gate.gate import PermitHolder
+from cnes_domain.environment_gate.ports import (
+    DeferralReason,
+    DispatchDeferred,
+    ExecutionPresence,
+    UnitAdmission,
+)
+from cnes_domain.kernel.types import TenantId, parse_tenant_id
 from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_domain.orchestration.mode_canary import (
     ModeCanaryBinding,
@@ -19,13 +26,6 @@ from cnes_domain.orchestration.mode_canary import (
     require_context,
     require_normal_tenant,
 )
-from cnes_domain.ports.environment_gate import (
-    DeferralReason,
-    DispatchDeferred,
-    ExecutionPresence,
-    UnitAdmission,
-)
-from cnes_domain.types import TenantId, parse_tenant_id
 from packages.cnes_domain.tests.orchestration.test_dispatch_admission import (
     ENV,
     GRACE,

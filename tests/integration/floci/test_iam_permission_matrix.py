@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import pytest
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.control_plane.dynamodb_keys import outbox_key, unit_key
 from tests.integration.floci._dynamodb import create_canonical_table, delete_table
 from tests.integration.floci._floci import ADMIN, http_client, outcome, unique_name

@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from cnes_domain.validators import InvalidCompetenciaError, validate_competencia
+from cnes_domain.kernel.validators import InvalidCompetenciaError, validate_competencia
 
 
 @pytest.mark.negative

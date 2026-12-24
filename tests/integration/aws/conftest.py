@@ -24,7 +24,7 @@ from central_api import composition as api_composition
 from central_api import deps as api_deps
 from central_api.composition import build_runtime
 from cnes_infra.aws.processor_settings import AwsRecoverySettings, AwsUnitSettings
-from cnes_infra.billing import BillingSettings
+from cnes_infra.billing.settings.settings import BillingSettings
 from data_processor.aws_composition import (
     AwsExecutionPolicy,
     build_aws_recovery_runtime,

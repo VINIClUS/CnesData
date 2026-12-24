@@ -14,7 +14,7 @@ from cnes_domain.control_plane.entities import Agent, Job, RawManifestRecord
 from cnes_domain.control_plane.enums import AgentState, JobState
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.ingestion import DatasusCnesRequest
 
 if TYPE_CHECKING:

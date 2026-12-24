@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
 
 
 @dataclass(frozen=True)

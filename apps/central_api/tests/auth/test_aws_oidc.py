@@ -8,7 +8,7 @@ from botocore.exceptions import ClientError
 
 from central_api.auth.aws_oidc import AuthorizedTenant, MembershipAuthorizer, TenantAccessDenied
 from cnes_domain.control_plane.entities import Membership
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.oidc import OidcPrincipal
 
 _ISSUER = "https://idp.example.test"

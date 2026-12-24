@@ -5,12 +5,9 @@ from datetime import datetime
 
 import pytest
 
-from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
-from cnes_domain.billing.models import (
-    EntitlementAction,
-    SubscriptionStatus,
-)
-from cnes_domain.billing.shadow import (
+from cnes_domain.billing.core.errors import BillingDependencyError, PermanentBillingError
+from cnes_domain.billing.core.models import EntitlementAction, SubscriptionStatus
+from cnes_domain.billing.core.shadow import (
     BILLING_ACCOUNT_MISSING,
     CapacityCounterReader,
     ShadowCatalogReader,

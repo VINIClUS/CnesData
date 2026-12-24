@@ -8,12 +8,11 @@ from typing import TYPE_CHECKING, Any, cast
 
 from botocore.exceptions import ClientError
 
-from cnes_domain.control_plane.dispatch_start import claim_matches
-from cnes_domain.ports.processing import ExecutionStatus, StartRunExecution
+from cnes_domain.control_plane import claim_matches
+from cnes_domain.execution import ExecutionStatus, StartRunExecution
 from cnes_infra.executor.step_functions_probe import (
     ProcessorExecutionUnavailable,
     StepFunctionsExecutionProbe,
-    require_unqualified_state_machine_arn,
 )
 from cnes_infra.executor.step_functions_probe import error_code as _error_code
 from cnes_infra.executor.step_functions_probe import execution_arn as _execution_arn
@@ -25,7 +24,7 @@ from cnes_infra.executor.step_functions_probe import (
 if TYPE_CHECKING:
     from botocore.client import BaseClient
 
-    from cnes_domain.ports.processing import CancelRunExecution
+    from cnes_domain.execution import CancelRunExecution
     from cnes_infra.executor.step_functions_probe import (
         StepFunctionsClient as _StepFunctionsClient,
     )
@@ -341,9 +340,6 @@ class StepFunctionsExecutor:
             raise ProcessorExecutionUnavailable("execution_name_conflict")
         return execution_ref
 
-
-# processor_settings importa o nome privado original.
-_require_unqualified_state_machine_arn = require_unqualified_state_machine_arn
 
 __all__ = [
     "IncompatibleStateMachine",

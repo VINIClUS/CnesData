@@ -8,13 +8,13 @@ from hashlib import sha256
 from io import BytesIO
 from typing import TYPE_CHECKING, cast
 
-from cnes_infra.object_store.s3 import S3ObjectStore, S3PutOptions, S3Retention
+from cnes_infra.object_store import S3ObjectStore, S3PutOptions, S3Retention
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient
     from types_boto3_s3.client import S3Client
 
-    from cnes_domain.control_plane.entities import OutboxEvent
+    from cnes_domain.control_plane import OutboxEvent
 
 
 def _safe_component(value: str) -> str:

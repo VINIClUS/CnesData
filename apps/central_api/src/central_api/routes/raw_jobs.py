@@ -10,18 +10,19 @@ from typing import TYPE_CHECKING, Annotated, cast
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 
-from central_api.openapi_responses import detail_errors
-from central_api.schemas.raw_api import (
+from central_api.http import detail_errors, validation_error
+from central_api.schemas import (
     EdgeIdentity,
     EdgeJobResponse,
     HeartbeatRequest,
     HeartbeatResponse,
     RawUploadResponse,
 )
-from central_api.services.agent_admission import AgentAdmission, EdgeAgentRegistry
-from central_api.services.billing_gates import BillingAccountMissing
-from central_api.services.raw_ingestion import RawIngestionService  # noqa: TC001
-from central_api.services.raw_upload import (
+from central_api.services import (
+    AgentAdmission,
+    BillingAccountMissing,
+    EdgeAgentRegistry,
+    RawIngestionService,
     RawUploadConflict,
     RawUploadEmpty,
     RawUploadError,
@@ -32,8 +33,7 @@ from central_api.services.raw_upload import (
     RawUploadService,
     RawUploadTooLarge,
 )
-from central_api.validation_errors import validation_error
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core import (
     BillingError,
     EntitlementDenied,
     IdempotencyConflict,
@@ -41,18 +41,19 @@ from cnes_domain.billing.errors import (
     QuotaExceeded,
     RetryableBillingError,
 )
-from cnes_domain.control_plane.commands import ClaimJob, RenewJobLease
-from cnes_domain.control_plane.errors import (
+from cnes_domain.control_plane import (
+    ClaimJob,
     Conflict,
     ControlPlaneErrorCode,
     FenceRejected,
     LeaseLost,
     NotFound,
+    RenewJobLease,
 )
-from cnes_domain.ports.control_plane import ControlPlanePort  # noqa: TC001
+from cnes_domain.ports import ControlPlanePort  # noqa: TC001
 
 if TYPE_CHECKING:
-    from cnes_domain.control_plane.entities import Job
+    from cnes_domain.control_plane import Job
 
 EDGE_JOB_LEASE_SECONDS = 300
 logger = logging.getLogger(__name__)

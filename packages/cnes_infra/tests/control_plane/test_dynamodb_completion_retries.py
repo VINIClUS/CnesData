@@ -14,8 +14,8 @@ from cnes_domain.control_plane.queries import (
     RawIdentity,
     RawManifestChainQuery,
 )
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import item_key, run_entity_key
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.contracts.clock import (
     _NOW,
     _TENANT,

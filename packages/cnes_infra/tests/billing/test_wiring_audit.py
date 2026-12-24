@@ -7,16 +7,16 @@ from unittest.mock import Mock
 
 import pytest
 
-from cnes_domain.billing.errors import EntitlementDenied
-from cnes_domain.profiles import BillingMode
-from cnes_infra.billing import (
-    LOCAL_BILLING_SETTINGS,
+from cnes_domain.billing.core.errors import EntitlementDenied
+from cnes_domain.runtime.profiles import BillingMode
+from cnes_infra.billing.core.audit_outbox import BestEffortBillingAudit
+from cnes_infra.billing.core.dynamodb_items import deterministic_id
+from cnes_infra.billing.settings.settings import LOCAL_BILLING_SETTINGS
+from cnes_infra.billing.wiring.enforcement import (
     build_billing_enforcement,
     build_entitlement_gate,
     build_execution_callbacks,
 )
-from cnes_infra.billing.audit_outbox import BestEffortBillingAudit
-from cnes_infra.billing.dynamodb_items import deterministic_id
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import (
     make_run_request,

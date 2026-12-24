@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mutation score (mutmut) per module of cnes_domain and data_processor/pipeline cannot drop by
+# Mutation score (mutmut) per module of the paths in [tool.mutmut] only_mutate cannot drop by
 # more than 1 point; any edit to a module changes its mutant count and moves the score a little.
 # mutmut names mutants by the path under its run dir and only puts mutants/{.,src,source} on
 # sys.path, so each shard runs in a stage with the package copied to src/<pkg>; from the repo

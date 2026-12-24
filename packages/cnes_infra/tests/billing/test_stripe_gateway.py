@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.commands import (
+from cnes_domain.billing.core.commands import (
     CheckoutCommand,
     CreateStripeCustomerCommand,
     HostedSession,
@@ -15,10 +15,10 @@ from cnes_domain.billing.commands import (
     StripeCustomer,
     StripeStateRequest,
 )
-from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingError
-from cnes_domain.billing.inbox import StripeEventListRequest
-from cnes_domain.billing.ports import StripeGatewayPort
-from cnes_infra.billing.stripe_gateway import (
+from cnes_domain.billing.core.errors import PermanentBillingError, RetryableBillingError
+from cnes_domain.billing.inbox.events import StripeEventListRequest
+from cnes_domain.billing.inbox.ports import StripeGatewayPort
+from cnes_infra.billing.stripe.stripe_gateway import (
     StripeGateway,
     StripeGatewayConfig,
     StripeMappingError,

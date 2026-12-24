@@ -6,15 +6,10 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
-from cnes_domain.control_plane.commands import FinalizeRunCancellation, TransitionRun
-from cnes_domain.control_plane.entities import OutboxEvent
-from cnes_domain.control_plane.enums import RunState
-from cnes_domain.orchestration.dispatch_admission import settle_run_dispatches
-from cnes_domain.orchestration.fan_in import decide_fan_in
-from cnes_domain.orchestration.mode_canary import require_context
-from cnes_domain.orchestration.planner import RunPlan
-from cnes_domain.ports.environment_gate import UNGATED_ADMISSION, DeferralReason, DispatchDeferred
-from cnes_domain.ports.processing import CancelRunExecution, ExecutionPermit
+from cnes_domain.control_plane import FinalizeRunCancellation, OutboxEvent, RunState, TransitionRun
+from cnes_domain.environment_gate import UNGATED_ADMISSION, DeferralReason, DispatchDeferred
+from cnes_domain.execution import CancelRunExecution, ExecutionPermit
+from cnes_domain.orchestration import RunPlan, decide_fan_in, require_context, settle_run_dispatches
 from data_processor.orchestration.coordinator_dispatch_start import (
     _dispatch_protocol,
 )
@@ -24,15 +19,15 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
-    from cnes_domain.control_plane.entities import Run, RunDispatch, RunUnit
-    from cnes_domain.orchestration.mode_canary import ModeCanaryBinding
-    from cnes_domain.ports.control_plane import ControlPlanePort
-    from cnes_domain.ports.processing import (
+    from cnes_domain.control_plane import Run, RunDispatch, RunUnit
+    from cnes_domain.execution import (
         ExecutionPolicyConfig,
         ProcessorExecutorPort,
         StartRunExecution,
     )
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
+    from cnes_domain.orchestration import ModeCanaryBinding
+    from cnes_domain.ports import ControlPlanePort
     from data_processor.orchestration.publisher import DatasetPublisher
 
 _TERMINAL_RUN_STATES = frozenset(

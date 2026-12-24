@@ -15,19 +15,19 @@ from central_api.routes.billing_checkout import (
     pending_checkout,
     reservation_expiry,
 )
-from cnes_domain.billing.commands import (
+from cnes_domain.billing.core.commands import (
     PendingCheckout,
     ReleasePendingCheckoutCommand,
     ReservePendingCheckoutCommand,
 )
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_domain.billing.models import BillingAccountStatus, SubscriptionStatus
-from cnes_domain.billing.ports import BillingCatalogPort
-from cnes_domain.profiles import BillingMode
+from cnes_domain.billing.core.models import BillingAccountStatus, SubscriptionStatus
+from cnes_domain.billing.core.ports import BillingCatalogPort
+from cnes_domain.runtime.profiles import BillingMode
 
 from .billing_fakes import (
     HEADERS,

@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from cnes_domain.billing.errors import PublishDenied
-from cnes_domain.billing.execution import PublicationGuard
-from cnes_domain.billing.models import ReservationStatus
+from cnes_domain.billing.core.errors import PublishDenied
+from cnes_domain.billing.core.execution import PublicationGuard
+from cnes_domain.billing.core.models import ReservationStatus
 from cnes_domain.control_plane.enums import RunState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost
 from tests.integration.billing._enforcement_stack import (
@@ -61,7 +61,7 @@ def stripe(tmp_path: Path) -> Iterator[Stack]:
 @pytest.fixture(autouse=True)
 def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     delays: list[float] = []
-    monkeypatch.setattr("cnes_infra.control_plane.dynamodb_billing.sleep", delays.append)
+    monkeypatch.setattr("cnes_infra.control_plane_store.dynamodb_billing.sleep", delays.append)
     return delays
 
 

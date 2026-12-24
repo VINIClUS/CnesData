@@ -1,5 +1,12 @@
 # CnesData — Data Plane Parquet e Orquestração — V2
 
+> **Histórico, parcialmente superado (documento de 2026-08-16).** O perfil local e o SQLite não
+> existem mais ([ADR 0004](../../adr/0004-fim-do-perfil-local.md)). O texto omite o estado de unit
+> `SUCCEEDED_DEGRADED` (`packages/cnes_domain/src/cnes_domain/control_plane/enums.py`).
+> Ainda vale: leases com fencing, outbox transacional e publicação atômica por ponteiro.
+> Documento atual: [arquitetura](../../architecture.md) e
+> [estados da run](../../architecture/run-states.md).
+
 **Status:** aprovado para planejamento
 
 **Versão:** V2

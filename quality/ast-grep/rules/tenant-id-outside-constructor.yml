@@ -1,9 +1,9 @@
 id: tenant-id-outside-constructor
 language: python
 severity: warning
-message: TenantId usado como valor fora de cnes_domain/types.py; na fronteira use `parse_tenant_id(raw)`
+message: TenantId usado como valor fora de cnes_domain/kernel/types.py; na fronteira use `parse_tenant_id(raw)`
 note: |
-  TenantId só nasce em cnes_domain/types.py (isento por caminho), cujo `parse_tenant_id` valida
+  TenantId só nasce em cnes_domain/kernel/types.py (isento por caminho), cujo `parse_tenant_id` valida
   o tenant como componente de chave. Fora dele, o nome só pode aparecer em anotação, import
   simples ou alias de tipo por subscript/união (`X = tuple[TenantId, str]`). Casa:
   - o nome como valor: chamada, `<módulo>.TenantId`, `Alias = TenantId`, argumento de chamada
@@ -63,4 +63,4 @@ rule:
 ignores:
   - "**/tests/**"
   - "**/conftest.py"
-  - packages/cnes_domain/src/cnes_domain/types.py
+  - packages/cnes_domain/src/cnes_domain/kernel/types.py

@@ -15,10 +15,11 @@ scope for this repo.
 
 Pilot: Presidente Epitácio/SP (IBGE 354130, CNPJ 55.293.427/0001-17).
 Multi-municipality ready: tenant only from the Bearer/mTLS credential, scoped by
-`set_tenant_id()`. Not yet in production.
+`set_tenant_id()`. API and AWS infra promoted by Jenkins since 2026-12-16; no agent installed
+as of 2026-12-17 (#280).
 
-Active sources: CNES (Firebird local + DATASUS raw nacional), SIHD hospitalar,
-BPA-Mag, SIA. Roadmap: Esus PEC, HR PIS→CPF cross-walking.
+Active sources: CNES Firebird local, SIHD hospitalar, BPA-Mag, SIA. CNES nacional (DATASUS raw):
+code ready, ingestion not wired. Roadmap: Esus PEC, HR PIS→CPF cross-walking.
 </project_context>
 
 <project_architecture>
@@ -37,29 +38,33 @@ Monorepo uv workspace. 3 shared packages + 5 apps.
 </project_architecture>
 
 <resources>
-Single routing table for all docs — README.md and AGENTS.md point here,
-don't fork it. Load on demand, never eagerly.
+Routing table for agents; the reader's index is `docs/README.md`. Load on demand, never eagerly.
 
-- **Architecture, flows, deploy, contracts:** `docs/architecture.md`
+- **Índice por pergunta, com o status de specs e runbooks:** `docs/README.md`
+- **Architecture, glossário, deploy:** `docs/architecture.md`; em `docs/architecture/`:
+  `edge-and-contracts.md` (agente, rotas), `run-saga.md` (falha e recovery), `run-states.md`,
+  `billing-flow.md`, `components.md` (mapa), `coupling.md`, `runtime-coupling.md`
+- **Decisões (por que é assim):** `docs/adr/README.md`
+- **Contratos versionados:** `docs/contracts/`
 - **Roadmap (fonte única de prioridades):** `docs/roadmap.md`
 - **Local setup + CI-equivalent commands:** `docs/development.md`
 - **Data dictionaries (CONSULTAR antes de escrever SQL/mocks):**
   - `docs/data-dictionary-firebird-bigquery.md` — CNES Firebird local (CNES.GDB)
   - `docs/data-dictionary-cnes.md` — tabelas e domínios CNES (DATASUS)
   - `docs/data-dictionary-sihd-hospital.md` — SIHD / AIH
-  - `docs/data-dictionary-bpa.md` — BPA-Mag (status: preliminar)
+  - `docs/data-dictionary-bpa.md` — BPA-Mag (GDB real e layout de exportação)
   - `docs/data-dictionary-sia.md` — SIA (DBF, gerado por script)
   - `docs/data-dictionary-datasus-pf.md` — DATASUS CNES PF
 - **Per-app/package docs:** `apps/<app>/CLAUDE.md`,
   `packages/<pkg>/CLAUDE.md` — abrir ao editar dentro daquele diretório.
 - **Perf tests:** `docs/perf-testing.md` — só o tier micro tem testes.
-- **Qualidade (escada de verificação, ratchet, checks.d):** `docs/quality.md`
+- **Qualidade (escada de verificação, ratchet, checks.d):** `docs/quality.md`; em
+  `docs/quality/`: `governance.md` (branch, Sonar, Trivy) e `formal-and-contracts.md` (provas)
 - **Runbooks operacionais:** `docs/runbooks/`
 - **Narrativa histórica:** `docs/project-context.md`
-- **Planos e specs (força-adicionados apesar do .gitignore; docs/wip/ é
-  local-only, docs/superpowers/ é versionado e pode ser autoritativo — ex.:
-  Phase 3 contract se declara autoridade para CND-030…034):** `docs/wip/`,
-  `docs/superpowers/`
+- **Planos e specs:** `docs/superpowers/` (no .gitignore; versionado com `git add -f`). Alguns
+  ainda são autoridade (ex.: contrato raw da Phase 3); os superados têm aviso no topo,
+  menos o plano de infra de 2026-08-31, imutável. `docs/wip/` é local-only.
 </resources>
 
 <engineering_and_quality_rules>
@@ -153,7 +158,7 @@ Go agent tests + `central_api` local run: ver `apps/dump_agent_go/CLAUDE.md` e
 |---|---|---|
 | `packages/cnes_contracts/` | library | Canonical pydantic contracts + Protocols + JSON Schema export |
 | `packages/cnes_domain/` | library | Ports, models, pipeline, processing — domain core |
-| `packages/cnes_infra/` | library | Adapters local/aws, auth, billing, telemetry |
+| `packages/cnes_infra/` | library | Adapters AWS (DynamoDB, S3, Step Functions), auth, billing, telemetry |
 | `apps/central_api/` | FastAPI | Edge raw jobs, dashboard/serving API, device flow, mTLS, billing |
 | `apps/data_processor/` | worker | Raw → normalize/reconcile/materialize → serving (CNES/SIHD/BPA/SIA) |
 | `apps/dump_agent_go/` | edge agent | Go edge extractor (CNES FB + SIHD + BPA GDB + SIA DBF) |
@@ -164,9 +169,8 @@ Go agent tests + `central_api` local run: ver `apps/dump_agent_go/CLAUDE.md` e
 
 ## Environment
 
-Variáveis mínimas para qualquer pytest: `.env.example` (fonte única — não
-duplicar valores aqui). Per-app env vars (`PROFILE`, CENTRAL_API_URL, TENANT_ID,
-FIREBIRD_DLL, etc): ver `apps/<app>/CLAUDE.md`.
+Variáveis mínimas para qualquer pytest: `.env.example` (fonte única — não duplicar valores
+aqui). Per-app env vars (`PROFILE`, etc): ver `apps/<app>/CLAUDE.md`.
 
 ## Global conventions
 
@@ -181,12 +185,13 @@ FIREBIRD_DLL, etc): ver `apps/<app>/CLAUDE.md`.
   `data_processor` não tocam Firebird diretamente. `scripts/` mantém
   utilitários Python de introspecção/fixture (`fb156_setup.py`,
   `introspect_bpa_gdb.py`), não ingestion em produção.
-- Tenant: sempre `cnes_domain.tenant.set_tenant_id()` a partir da credencial, antes de
-  qualquer acesso ao control plane ou ao object store do tenant.
-- Quality gates: 3 suites em `tests/{property,chaos,negative}/`.
-  Markers: `race`, `chaos`, `chaos_infra`, `negative`.
-  Violações aplicam label `needs-*-review` (informativo — nenhuma regra de
-  ruleset bloqueia merge por causa dele; ver `docs/architecture.md`).
+- Tenant: rota de API com escopo de tenant chama `cnes_domain.kernel.set_tenant_id()` após verificar
+  o certificado ou token (e a membership, no OIDC), antes de acessar dados do tenant (control plane
+  ou object store). `/billing` autoriza no próprio contexto; workers passam `tenant_id` explícito.
+  Tenant só da credencial; exceções no ADR 0008.
+- Quality gates: 3 suites em `tests/{property,chaos,negative}/`. Markers: `race`, `chaos`,
+  `chaos_infra`, `negative`. Violações aplicam label `needs-*-review` (informativo, não bloqueia
+  merge; ver `docs/quality/governance.md`).
 - Per-app coverage/test gates (ex.: Go coverage 65%): ver `apps/<app>/CLAUDE.md`.
 - Nenhum runner self-hosted: todo job do GitHub Actions roda em runner
   hospedado, sem credencial de SSH ou de deploy; nunca use `runs-on: self-hosted`.

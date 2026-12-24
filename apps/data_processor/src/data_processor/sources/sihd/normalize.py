@@ -13,8 +13,7 @@ import polars as pl
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import NormalizeResult
 from cnes_contracts.manifests.raw import SourceType
-from data_processor.adapters.sihd_local_adapter import MAP_INTERNACAO_RAW, MAP_PROC_AIH_RAW
-from data_processor.pipeline.delta_reconstruction import reconstruct_from_deltas
+from data_processor.pipeline import reconstruct_from_deltas
 from data_processor.sources.sihd.contract import (
     DATE_FORMAT,
     INTERNACAO_DOMAINS,
@@ -32,11 +31,12 @@ from data_processor.sources.sihd.contract import (
     SUBTYPE_INTERNACAO,
     SUBTYPE_PROC_AIH,
 )
+from data_processor.sources.sihd.sihd_local_adapter import MAP_INTERNACAO_RAW, MAP_PROC_AIH_RAW
 
 if TYPE_CHECKING:
     from cnes_contracts.manifests.processing import NormalizeRequest
     from cnes_contracts.manifests.raw import RawManifest
-    from cnes_domain.ports.object_store import ObjectStat, ObjectStorePort
+    from cnes_domain.ports import ObjectStat, ObjectStorePort
 
 type Check = tuple[str, pl.Expr, str]
 

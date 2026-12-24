@@ -17,6 +17,8 @@ from scripts.quality.fitness.python import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from scripts.quality.fitness.metrics import Graph
+
 _EXIT_CONFIG = 2
 _SRC = "src"
 _INIT = "__init__"
@@ -64,8 +66,10 @@ def _namespaces(paths: Sequence[str]) -> dict[str, str]:
     return {module_name(f"{directory}/{_INIT}.py")[0]: directory for directory in declared}
 
 
-def cycle_keys(paths: Sequence[str]) -> list[str]:
-    """Returns: uma chave `componente::component-cycle::importado` por aresta em ciclo."""
+def repo_graph(paths: Sequence[str]) -> tuple[Graph, dict[str, str]]:
+    """Returns: grafo dos módulos em `paths` e o diretório de cada componente.
+    Raises: NamespacePackageError com diretório de `src` fora do grafo.
+    """
     namespaces = _namespaces(paths)
     named = {path: module_name(path) for path in paths}
     path_of = {
@@ -74,7 +78,12 @@ def cycle_keys(paths: Sequence[str]) -> list[str]:
     roots = {name for name in path_of if "." not in name} | namespaces.keys()
     path_of |= namespaces
     _import_roots(paths)
-    graph = load_graph(sorted(roots), frozenset(path_of))
+    return load_graph(sorted(roots), frozenset(path_of)), path_of
+
+
+def cycle_keys(paths: Sequence[str]) -> list[str]:
+    """Returns: uma chave `componente::component-cycle::importado` por aresta em ciclo."""
+    graph, path_of = repo_graph(paths)
     return [
         f"{path_of[source]}::component-cycle::{target}" for source, target in cycle_edges(graph)
     ]

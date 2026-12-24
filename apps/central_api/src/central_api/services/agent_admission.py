@@ -7,30 +7,30 @@ from hashlib import sha256
 from typing import TYPE_CHECKING, Protocol
 from uuid import uuid4
 
-from cnes_domain.billing.commands import (
+from cnes_domain.billing.core import (
+    CapacityKind,
     CapacityReservationCommand,
     ConsumeCapacityCommand,
+    EntitlementAction,
     GateRequest,
     ReleaseCapacityCommand,
+    RetryableBillingError,
+    ShadowObservation,
 )
-from cnes_domain.billing.errors import RetryableBillingError
-from cnes_domain.billing.models import CapacityKind, EntitlementAction
-from cnes_domain.billing.shadow import ShadowObservation
-from cnes_domain.control_plane.enums import AgentState
-from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_infra.control_plane.edge_registration import EntitlementFence, NewEdgeAgent
+from cnes_domain.control_plane import AgentState, Conflict
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
+from cnes_infra.control_plane_store import EntitlementFence, NewEdgeAgent
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
-    from central_api.schemas.raw_api import EdgeIdentity
+    from central_api.schemas import EdgeIdentity
     from central_api.services.billing_gates import ApiBillingGates
-    from cnes_domain.billing.models import EntitlementDecision
-    from cnes_domain.control_plane.entities import Agent
-    from cnes_domain.types import TenantId
-    from cnes_infra.control_plane.edge_registration import EdgeAgentCreation
+    from cnes_domain.billing.core import EntitlementDecision
+    from cnes_domain.control_plane import Agent
+    from cnes_domain.kernel import TenantId
+    from cnes_infra.control_plane_store import EdgeAgentCreation
 
 
 class EdgeAgentRegistry(Protocol):

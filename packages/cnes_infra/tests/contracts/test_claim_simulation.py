@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.control_plane.errors import LeaseLost
-from cnes_infra.control_plane import dynamodb_claims
+from cnes_infra.control_plane_store import dynamodb_claims
 from packages.cnes_infra.tests.contracts.claim_simulation import (
     dynamodb_client,
     explore,

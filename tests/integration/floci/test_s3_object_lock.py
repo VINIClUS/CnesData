@@ -13,7 +13,7 @@ from botocore.exceptions import ClientError
 
 from cnes_domain.control_plane.entities import OutboxEvent
 from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.audit import S3ObjectLockAuditSink
 from tests.integration.floci._floci import outcome, unique_name
 from tests.integration.floci._iam import create_user, delete_user, statement

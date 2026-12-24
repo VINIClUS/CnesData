@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from cnes_domain.control_plane.enums import RunState
-from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
+from cnes_domain.outbox.dispatcher import DispatchResult, dispatch_once
 from cnes_infra.aws.processor_settings import AwsAuditDispatchSettings
 from data_processor.aws_composition import build_aws_audit_runtime
 from tests.acceptance._aws_acceptance import build_aws_runtime, drive_waves, read_serving

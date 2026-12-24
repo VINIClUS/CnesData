@@ -21,18 +21,18 @@ if TYPE_CHECKING:
 logger = logging.getLogger("crosshair_adapter")
 
 MODULES = (
-    "cnes_domain.competencia",
-    "cnes_domain.validators",
+    "cnes_domain.kernel.competencia",
+    "cnes_domain.kernel.validators",
     "cnes_domain.control_plane.ids",
     "cnes_domain.control_plane.transitions",
     "cnes_domain.control_plane.dispatch_identity",
 )
 TARGETS = frozenset(
     {
-        "cnes_domain.competencia.quinto_dia_util",
-        "cnes_domain.competencia.sexto_dia_util",
-        "cnes_domain.validators.validate_competencia",
-        "cnes_domain.validators.require_competencia",
+        "cnes_domain.kernel.competencia.quinto_dia_util",
+        "cnes_domain.kernel.competencia.sexto_dia_util",
+        "cnes_domain.kernel.validators.validate_competencia",
+        "cnes_domain.kernel.validators.require_competencia",
         "cnes_domain.control_plane.transitions._legal_job_edge",
         "cnes_domain.control_plane.transitions._legal_run_edge",
         "cnes_domain.control_plane.transitions._legal_unit_edge",
@@ -41,9 +41,9 @@ TARGETS = frozenset(
 # CrossHair missed their seeded bugs within the nightly budget; the contracts only act at runtime.
 RUNTIME_ONLY = frozenset(
     {
-        "cnes_domain.competencia.janela_valida",
-        "cnes_domain.validators.validate_cpf",
-        "cnes_domain.validators.validate_cns",
+        "cnes_domain.kernel.competencia.janela_valida",
+        "cnes_domain.kernel.validators.validate_cpf",
+        "cnes_domain.kernel.validators.validate_cns",
         "cnes_domain.control_plane.dispatch_identity.require_dispatch_id",
         "cnes_domain.control_plane.ids.run_dependency_key",
     }

@@ -10,10 +10,10 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 from slowapi.errors import RateLimitExceeded
 
-from central_api.ratelimit import rate_limit_handler
+from central_api.http.ratelimit import rate_limit_handler
 from central_api.routes import oauth
-from cnes_domain.tenant import tenant_id_ctx
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.tenant import tenant_id_ctx
+from cnes_domain.kernel.types import TenantId
 
 if TYPE_CHECKING:
     from starlette.types import ExceptionHandler

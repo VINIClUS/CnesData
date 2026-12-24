@@ -6,7 +6,7 @@ from typing import Any, cast
 
 import pytest
 
-from cnes_domain.billing.models import ReservationStatus
+from cnes_domain.billing.core.models import ReservationStatus
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, TENANT
 from packages.cnes_infra.tests.billing.revocation_support import (
@@ -115,7 +115,7 @@ def test_revogacao_cancela_executor_de_dispatch_started_com_lease_expirado(env: 
 def test_revogacao_preserva_claim_e_permit_ate_reconciliacao_nativa(env, bound):
     from cnes_domain.control_plane.commands import BindRunDispatch, ClaimRunDispatchStart
     from cnes_domain.control_plane.dispatch_start import DispatchStartClaim
-    from cnes_domain.control_plane.environment_gate import AcquireUnitPermit, PermitHolder
+    from cnes_domain.environment_gate.gate import AcquireUnitPermit, PermitHolder
     from packages.cnes_infra.tests.billing.revocation_support import bind_command, reserve_wave
 
     create_run(env)
@@ -169,7 +169,7 @@ def test_revogacao_preserva_claim_e_permit_ate_reconciliacao_nativa(env, bound):
 def test_billing_seguido_de_ausencia_retem_permit_ate_terminal_real(env, bound):
     from botocore.exceptions import ClientError
 
-    from cnes_domain.control_plane.environment_gate import ClosePromotionFence
+    from cnes_domain.environment_gate.gate import ClosePromotionFence
     from cnes_domain.orchestration.dispatch_admission import (
         AdmissionDependencies,
         EnvironmentAdmission,
@@ -178,7 +178,7 @@ def test_billing_seguido_de_ausencia_retem_permit_ate_terminal_real(env, bound):
 
     test_revogacao_preserva_claim_e_permit_ate_reconciliacao_nativa(env, bound)
     if bound:
-        from cnes_domain.control_plane.environment_gate import BindUnitPermit
+        from cnes_domain.environment_gate.gate import BindUnitPermit
 
         current = env.plane.observe_environment_gate("prod").permit
         dispatch = env.plane.get_run_dispatch(TENANT, RUN_ID)

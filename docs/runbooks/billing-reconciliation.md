@@ -302,7 +302,7 @@ dimensão ou unidade fora do contrato é descartada com log `billing_metric_reje
 | `ShadowEntitlementDenials` | Count | Observador de shadow dos gates de API, por `Reason` (negação hipotética auditada) |
 | `ShadowObserverFailures` | Count | Observador de shadow: dependência falhou (DynamoDB, timeout, erro inesperado); nunca vira audit |
 
-O sink é `CloudWatchBillingMetrics` (`cnes_infra.billing.metrics`), com `Environment` de
+O sink é `CloudWatchBillingMetrics` (`cnes_infra.billing.core.metrics`), com `Environment` de
 `BILLING_METRICS_ENVIRONMENT`; sem a variável as métricas são descartadas. O sink escreve no
 stdout por um logger próprio (`cnes_infra.billing.metrics.emf`, sem propagação) com o formatter
 JSON, então o documento EMF sai numa linha JSON qualquer que seja a configuração de logging do
@@ -353,7 +353,7 @@ dataset, motivo e hora (id determinístico); negações repetidas na mesma hora 
 
 Com `BILLING_MODE=stripe` e `BILLING_ENFORCEMENT_MODE=shadow`, a decisão real dos gates de API
 continua sem medição (`execution_mode=disabled`) e um observador de domínio
-(`cnes_domain.billing.shadow`) avalia, depois que a decisão real permitiu, o que o `enforce`
+(`cnes_domain.billing.core.shadow`) avalia, depois que a decisão real permitiu, o que o `enforce`
 decidiria, na mesma ordem: conta (explícita ou link reverso com leitura forte), snapshot com
 leitura forte, `EntitlementPolicy(stripe)`, capacidade (`BILLING#<conta>/CAPACITY`,
 `agent_count`/`tenant_count`) e retenção do serving `read_only`. Cada negação hipotética vira

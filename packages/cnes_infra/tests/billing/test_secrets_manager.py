@@ -7,8 +7,8 @@ from typing import Any, cast
 import pytest
 from botocore.exceptions import ClientError, EndpointConnectionError
 
-from cnes_domain.billing.ports import SecretProviderPort
-from cnes_infra.billing.secrets_manager import (
+from cnes_domain.billing.core.ports import SecretProviderPort
+from cnes_infra.billing.stripe.secrets_manager import (
     SecretProviderError,
     SecretsManagerSecretProvider,
 )

@@ -38,9 +38,9 @@ from cnes_domain.control_plane.commands import (
 )
 from cnes_domain.control_plane.entities import ManifestRef, OutboxEvent, RunDependency, RunUnit
 from cnes_domain.control_plane.enums import DispatchOutcome, RunStage, RunState, RunUnitState
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.object_store.s3 import S3ObjectStore
 from data_processor.orchestration.unit_worker import UnitWorker
 from data_processor.pipeline.source_registry import SourceRegistry

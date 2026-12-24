@@ -6,13 +6,13 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.execution import (
+from cnes_domain.billing.core.execution import (
     PublicationGuard,
     RunBillingState,
     RunExecutionBindingCommand,
     RunExecutionPermit,
 )
-from cnes_domain.billing.models import RunAuthorization
+from cnes_domain.billing.core.models import RunAuthorization
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
 
 _NOW = datetime(2026, 9, 1, 12, tzinfo=UTC)

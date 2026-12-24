@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.refresh_tokens import RefreshTokenInvalid
+from cnes_domain.auth.refresh_tokens import RefreshTokenInvalid
 from packages.cnes_infra.tests.auth.dynamodb_refresh_cas_support import (
     FIXTURE,
     MAX,

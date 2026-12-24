@@ -6,8 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 from slowapi.errors import RateLimitExceeded
 
-from central_api.ratelimit import rate_limit_handler
-from cnes_domain.types import TenantId
+from central_api.http.ratelimit import rate_limit_handler
+from cnes_domain.kernel.types import TenantId
 
 
 def _make_app():
@@ -97,7 +97,7 @@ class TestAdminTokenGuard:
 
 class TestTenantHeader:
     def test_header_x_tenant_id_sozinho_nao_define_tenant(self, app):
-        from cnes_domain.tenant import tenant_id_ctx
+        from cnes_domain.kernel.tenant import tenant_id_ctx
 
         @app.get("/__tenant_probe")
         def probe() -> dict:

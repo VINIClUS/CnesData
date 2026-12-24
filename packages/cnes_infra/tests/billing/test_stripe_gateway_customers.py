@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from cnes_domain.billing.commands import CreateStripeCustomerCommand, StripeCustomer
-from cnes_domain.billing.errors import RetryableBillingError
-from cnes_infra.billing.stripe_gateway import StripeMappingError
+from cnes_domain.billing.core.commands import CreateStripeCustomerCommand, StripeCustomer
+from cnes_domain.billing.core.errors import RetryableBillingError
+from cnes_infra.billing.stripe.stripe_gateway import StripeMappingError
 from packages.cnes_infra.tests.billing.stripe_fakes import make_customer, make_gateway, page
 
 QUERY = "metadata['billing_account_id']:'ba_01'"

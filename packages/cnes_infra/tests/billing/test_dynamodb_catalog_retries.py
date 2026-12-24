@@ -6,12 +6,12 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.errors import BillingTenantConflict, PermanentBillingError
-from cnes_domain.billing.models import BillingAccountStatus
-from cnes_domain.types import TenantId
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_items import encode_account, encode_customer_map
-from cnes_infra.billing.keys import account_tenant_key
+from cnes_domain.billing.core.errors import BillingTenantConflict, PermanentBillingError
+from cnes_domain.billing.core.models import BillingAccountStatus
+from cnes_domain.kernel.types import TenantId
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.core.dynamodb_items import encode_account, encode_customer_map
+from cnes_infra.billing.core.keys import account_tenant_key
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key, item_key
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,

@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 from starlette.requests import Request
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.ca import CertAuthority
 from cnes_infra.auth.cert_extensions import (
     AGENT_ID_OID,

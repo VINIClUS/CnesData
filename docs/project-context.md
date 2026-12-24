@@ -1,6 +1,6 @@
 # CnesData — Project Context
 
-> Living document. Last updated: 2026-12-06.
+> Living document. Last updated: 2026-12-23.
 > Audience: developers, operators, and future AI sessions that need the
 > project shape without rediscovering the whole repository.
 
@@ -14,7 +14,7 @@ processing and audit services.
 Pilot municipality: Presidente Epitacio/SP (`tenant_id=354130`, CNPJ
 `55.293.427/0001-17`). The architecture is multi-municipality by design:
 the tenant comes only from the credential (Bearer + membership, or the agent
-mTLS certificate) and is scoped with `cnes_domain.tenant.set_tenant_id()`.
+mTLS certificate) and is scoped with `cnes_domain.kernel.set_tenant_id()`.
 
 Current repository scope:
 
@@ -63,8 +63,10 @@ Functions, Cognito); the former `local` profile (SQLite + filesystem) was retire
    moves the serving pointer `current`.
 4. The dashboard reads only the current serving document.
 
-See `docs/architecture.md` for the more detailed system model, route map, job
-state, and deploy target.
+See `docs/architecture.md` for the more detailed system model and deploy target.
+Run states are in `docs/architecture/run-states.md`, the run saga in
+`docs/architecture/run-saga.md`, and the route map in `docs/architecture/edge-and-contracts.md`.
+The reasons behind the main choices are in the [decision records](adr/README.md).
 
 ## Source Contracts
 
@@ -119,7 +121,7 @@ Important historical discoveries still matter:
 | Central API | FastAPI; Cognito OIDC |
 | Control plane | DynamoDB |
 | Object storage | S3 |
-| Processing | in-process loop (local) or Step Functions + ECS Fargate (aws) |
+| Processing | Step Functions + ECS Fargate |
 | Edge runtime | Windows Service target, Linux supported for dev/CI |
 | Observability | stdlib structured logs; optional OTel |
 | Generated contracts | OpenAPI + JSON Schema under `docs/contracts/` |

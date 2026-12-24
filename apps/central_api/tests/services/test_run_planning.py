@@ -22,16 +22,16 @@ from cnes_domain.control_plane.entities import (
 )
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunState
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode, FenceRejected
-from cnes_domain.orchestration.source_catalog import build_source_catalog
-from cnes_domain.ports.object_store import ObjectStat
-from cnes_domain.ports.processing import (
+from cnes_domain.execution.ports import (
     CancelRunExecution,
     ExecutionCallbacks,
     ExecutionPolicyConfig,
     ExecutionStatus,
     StartRunExecution,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.ports.object_store import ObjectStat
+from cnes_domain.source_catalog.registry import build_source_catalog
 from data_processor.orchestration.coordinator import allow_execution, noop_execution_started
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane, seed_raw_manifest
 
@@ -41,7 +41,7 @@ if TYPE_CHECKING:
     from typing import BinaryIO
 
     from cnes_domain.control_plane.commands import BindRunDispatch
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 _TENANT = TenantId("354130")
 _RUN_ID = "run-a"

@@ -4,8 +4,8 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, cast
 
-from cnes_domain.billing.commands import SnapshotWrite, StripeBillingState, StripeStateRequest
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.commands import SnapshotWrite, StripeBillingState, StripeStateRequest
+from cnes_domain.billing.core.models import (
     BillingAccount,
     BillingAccountPage,
     BillingAuditEvent,
@@ -15,9 +15,9 @@ from cnes_domain.billing.models import (
     ReadConsistency,
     SubscriptionStatus,
 )
-from cnes_domain.billing.revocation import RevocationResult
-from cnes_infra.billing.reconciliation import BillingReconciler, ReconciliationDependencies
-from cnes_infra.billing.reconciliation_cursor import ReconciliationCursor
+from cnes_domain.billing.revocation.service import RevocationResult
+from cnes_infra.billing.core.reconciliation_cursor import ReconciliationCursor
+from cnes_infra.billing.stripe.reconciliation import BillingReconciler, ReconciliationDependencies
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
     make_account,
@@ -27,11 +27,8 @@ from packages.cnes_infra.tests.billing.billing_factories import (
 from packages.cnes_infra.tests.contracts.clock import MutableClock
 
 if TYPE_CHECKING:
-    from cnes_domain.billing.ports import (
-        BillingCatalogPort,
-        EntitlementProjectionPort,
-        StripeGatewayPort,
-    )
+    from cnes_domain.billing.core.ports import BillingCatalogPort, EntitlementProjectionPort
+    from cnes_domain.billing.inbox.ports import StripeGatewayPort
 
 PRICE = "price_monthly"
 FEATURES = frozenset({"create_run", "serving_access"})

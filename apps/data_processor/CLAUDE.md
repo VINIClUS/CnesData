@@ -30,8 +30,9 @@ do perfil (DynamoDB).
   recovery usa 3600. O watchdog agenda o timer
   principal em `D-0.1`, o fallback em `0.1` e encerra com exit 3; o evento de expiração é
   best-effort e não pode atrasar o fallback. Sucesso e erro normal desarmam o timer.
-- `integrity_check.verify_parquet` para SHA-256 quando esperado
-- CNES nacional pelo contrato raw DATASUS (`pipeline/normalize_cnes_nacional.py`)
+- Confere o SHA-256 da entrada em BPA (`sources/bpa/contract.py`) e SIA
+  (`sources/sia/contract.py`). CNES local, CNES nacional e SIHD leem o objeto direto do store
+- CNES nacional pelo contrato raw DATASUS (`sources/cnes/normalize_nacional.py`)
 
 ## Objectives
 
@@ -44,14 +45,14 @@ do perfil (DynamoDB).
 - **Não faz extract** — só consome metadata/artefatos já produzidos
 - **Não aplica regras de auditoria** — publica serving; regras rodam em
   serviço externo
-- **Não tem UI** — é daemon puro, monitorado via logs + OTel
+- **Não tem UI** — cada execução roda um modo e termina; monitorado via logs + OTel
 - **Não conecta ao Firebird** — totalmente desacoplado das fontes
 - **Não orquestra jobs** — só executa; `central_api` decide prioridade/fila
 
 ## Requirements
 
-**Runtime deps (apps/data_processor/pyproject.toml):** `polars`, `httpx`,
-`boto3` (via `cnes_infra`), `cnes_domain`, `cnes_infra`.
+**Runtime deps (apps/data_processor/pyproject.toml):** só `cnes-infra[etl]`; `cnes_domain`,
+`cnes_contracts`, `polars` e `boto3` chegam por ela.
 
 **Env vars:**
 
@@ -71,18 +72,19 @@ do perfil (DynamoDB).
 | `src/data_processor/aws_composition.py` | Factories AWS separadas de unidade e recuperação |
 | `src/data_processor/processor_wiring.py` | Registry de fontes e política de publicação compartilhados |
 | `src/data_processor/deadline.py` | Watchdog daemon com saída dura dentro do orçamento |
-| `src/data_processor/adapters/cnes_local_adapter.py` | Parquet CNES raw → DataFrame canônico |
-| `src/data_processor/adapters/sihd_local_adapter.py` | Parquet SIHD/AIH → canônico |
-| `src/data_processor/adapters/bpa_adapter.py` | Transformações Polars puras do raw `S_PRD` (sem lookup SQL) |
-| `src/data_processor/adapters/sia_adapter.py` | `canonicalize_apa` / `canonicalize_bpi` + `map_*_to_fato` legado |
-| `src/data_processor/adapters/sia_dim_sync.py` | `build_reference_sigtap` / `build_reference_municipio` (Polars puro, sem SQL) |
+| `src/data_processor/sources/cnes/cnes_local_adapter.py` | Parquet CNES raw → DataFrame canônico |
+| `src/data_processor/sources/sihd/sihd_local_adapter.py` | Parquet SIHD/AIH → canônico |
+| `src/data_processor/sources/bpa/bpa_adapter.py` | Transformações Polars puras do raw `S_PRD` (sem lookup SQL) |
+| `src/data_processor/sources/sia/sia_adapter.py` | `canonicalize_apa` / `canonicalize_bpi` + `map_*_to_fato` legado |
+| `src/data_processor/sources/sia/sia_dim_sync.py` | `build_reference_sigtap` / `build_reference_municipio` (Polars puro, sem SQL) |
 | `src/data_processor/sources/sia/` | `normalize_sia` / `reconcile_sia` / `materialize_sia` — plugin Parquet SIA_LOCAL |
-| `src/data_processor/integrity_check.py` | `verify_parquet` — SHA-256 sobre Parquet baixado |
-| `src/data_processor/pipeline/normalize_cnes_local.py` | `normalize_cnes_local` — reconstrói FULL+DELTA |
-| `src/data_processor/pipeline/normalize_cnes_nacional.py` | `normalize_cnes_nacional` — raw FULL único |
-| `src/data_processor/pipeline/reconcile_cnes.py` | `reconcile_cnes` — precedência LOCAL/NACIONAL |
-| `src/data_processor/pipeline/materialize_cnes.py` | `materialize_cnes` — serving JSON agregado |
+| `src/data_processor/integrity_check.py` | `verify_parquet` — SHA-256 de arquivo local; sem chamador em `src` |
+| `src/data_processor/sources/cnes/normalize_local.py` | `normalize_cnes_local` — reconstrói FULL+DELTA |
+| `src/data_processor/sources/cnes/normalize_nacional.py` | `normalize_cnes_nacional` — raw FULL único |
+| `src/data_processor/sources/cnes/reconcile.py` | `reconcile_cnes` — precedência LOCAL/NACIONAL |
+| `src/data_processor/sources/cnes/serving.py` | `materialize_cnes` — serving JSON agregado |
 | `src/data_processor/pipeline/delta_reconstruction.py` | `reconstruct_from_deltas` — CDC por natural key |
+| `src/data_processor/pipeline/serving_document.py` | `render_serving_document` — JSON canônico, comum às fontes |
 | `src/data_processor/sources/bpa/` | Plugin BPA: `normalize_bpa`, `reconcile_bpa`, `materialize_bpa` |
 | `src/data_processor/sources/sihd/contract.py` | Layout, colunas, domínios |
 | `src/data_processor/pipeline/serving_pii.py` | Pós-condição de PII no `put` de todo serving |
@@ -99,22 +101,16 @@ do perfil (DynamoDB).
   O `os._exit(3)` não executa `finally`, `atexit` nem flush de telemetria; a
   observabilidade de `processor_deadline_exceeded` é best-effort.
 
-- **CircuitBreaker é sync + async, APIs separadas:** use `.call()` para
-  função síncrona, `.call_async()` para coroutine. Misturar dispara
-  `TypeError` explícito (evita falha silenciosa que motivou o fix original).
 - **Sem perfil legado:** `PROFILE` ausente, `legacy` ou `vps` não sobe worker
   nenhum. Um container sem `PROFILE` reinicia em loop se o compose o mantiver
   (`restart`), então remova o serviço junto.
-- **Streaming download gzip:** parquet baixado chunk a chunk via httpx
-  stream para evitar OOM em arquivos grandes. Marcado `# pragma: no cover`
-  nos fallbacks de tempfile.
-- **Delta é o único formato de entrada** (sem flag, sem snapshot legado):
-  a reconstrução usa `_op ∈ {I,U,D}` por natural key, alinhada com
-  `delta/profiles.go` do edge agent. `_op` ausente →
-  `ValueError("missing_op_column")`.
-- **`verify_and_route_delta`** encadeia `verify_parquet` (SHA-256, pula se
-  `expected_sha256 None`) → `pl.read_parquet` → `route_delta`; mismatch
-  propaga `IntegrityError` e falha o job.
+- **Leitura da entrada:** `ObjectStorePort.open` (S3 `get_object`). BPA e SIA leem o objeto
+  inteiro em memória, conferem o SHA-256 e descompactam gzip.
+- **Delta (CDC) no CNES local, BPA e SIHD:** base FULL mais deltas com `_op ∈ {I,U,D}`, aplicados
+  por natural key (`delta_reconstruction.reconstruct_from_deltas`), alinhado com
+  `delta/profiles.go` do Edge. CNES nacional e SIA são só FULL, e o Edge hoje só envia FULL fora
+  do CNES. `_op` ausente ou inválido em BPA e SIHD → `invalid_cdc_op`; identidade repetida no
+  CNES local → `delta_identity_repeated`.
 - **BPA raw é `S_PRD`, não `BPA_*_LINHAS`:** o GDB real tem uma tabela única
   separada pelo Edge em `PRD_ORG='BPI'`→BPA_I e resto→BPA_C (origem ≠ `BPA`
   vira `origem_divergente`); introspecção em
@@ -140,5 +136,7 @@ do perfil (DynamoDB).
   datas `AAAAMMDD` em texto); `quantidade` = `*_qt_p`, valor APAC = `prd_vl_a`.
   O Parquet do Edge em `tests/fixtures/sia/edge_golden/` é o contrato
   verificado pelos dois lados; ver `docs/data-dictionary-sia.md`.
+
+Ciclo da run: [run-saga.md](../../docs/architecture/run-saga.md).
 
 Histórico de fases (T12/T13, P2, P3): `CHANGELOG.md`.

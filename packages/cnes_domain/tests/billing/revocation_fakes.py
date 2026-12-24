@@ -4,9 +4,9 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
-from cnes_domain.billing.errors import BillingDisabledError, RetryableBillingError
-from cnes_domain.billing.execution import RunBillingState
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.errors import BillingDisabledError, RetryableBillingError
+from cnes_domain.billing.core.execution import RunBillingState
+from cnes_domain.billing.core.models import (
     BillingAuditEvent,
     EntitlementSnapshot,
     QuotaLimits,
@@ -14,7 +14,7 @@ from cnes_domain.billing.models import (
     RunAuthorization,
     SubscriptionStatus,
 )
-from cnes_domain.billing.revocation import (
+from cnes_domain.billing.revocation.service import (
     PUBLICATION_DENIABLE_RUN_STATES,
     REVOCABLE_RUN_STATES,
     CancelRunUnitsCommand,
@@ -33,11 +33,11 @@ from cnes_domain.billing.revocation import (
 from cnes_domain.control_plane.entities import OutboxEvent, Run, RunDependency, RunDispatch
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.control_plane.transitions import transition_run
-from cnes_domain.ports.processing import CancelRunExecution
-from cnes_domain.types import TenantId
+from cnes_domain.execution.ports import CancelRunExecution
+from cnes_domain.kernel.types import TenantId
 
 if TYPE_CHECKING:
-    from cnes_domain.billing.ports import EntitlementProjectionPort
+    from cnes_domain.billing.core.ports import EntitlementProjectionPort
 
 NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)
 LATER = datetime(2026, 10, 30, 12, tzinfo=UTC)

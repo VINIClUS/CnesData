@@ -1,5 +1,11 @@
 # dumpagent Cutover — Python → Go
 
+> **Histórico (2026-12-23).** `/api/v1/agents/status` e `apps/dump_agent` não existem mais.
+> Do checklist, ainda valem o relógio ([edge-ntp-setup.md](edge-ntp-setup.md)), o SHA256 e a
+> liberação no antivírus.
+> Atual: [dumpagent-release.md](dumpagent-release.md) e
+> [dumpagent-install-windows.md](dumpagent-install-windows.md).
+
 ## Visão Geral
 
 Processo em 4 fases. Cada fase deve ser concluída e validada antes da próxima.

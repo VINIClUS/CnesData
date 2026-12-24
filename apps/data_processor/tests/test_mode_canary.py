@@ -19,14 +19,14 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from cnes_domain.control_plane.environment_gate import PermitHolder
+from cnes_domain.environment_gate.gate import PermitHolder
+from cnes_domain.execution.ports import StartRunExecution
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.mode_canary import (
     AuditObserveLocator,
     ModeCanaryBinding,
     SyntheticContextRequired,
 )
-from cnes_domain.ports.processing import StartRunExecution
-from cnes_domain.types import TenantId
 from cnes_infra.control_plane.dynamodb_keys import run_partition
 from data_processor.audit_dispatch import run_audit_dispatch_once
 from data_processor.aws_composition import AwsAuditRuntime

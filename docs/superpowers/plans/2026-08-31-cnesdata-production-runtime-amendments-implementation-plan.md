@@ -1,5 +1,11 @@
 # CnesData Production Runtime Amendments Implementation Plan
 
+> **Histórico (documento de 2026-08-31).** Plano das emendas de runtime para produção.
+> Ainda vale: o dashboard busca o serving por URL assinada, em uma segunda requisição, e o
+> processor tem os modos `recover-once` e `dispatch-outbox-once`.
+> Documento atual: [arquitetura](../../architecture.md) e
+> [saga da run](../../architecture/run-saga.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
                            (recommended) or superpowers:executing-plans to implement this plan
                            task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

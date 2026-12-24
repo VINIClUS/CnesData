@@ -11,21 +11,26 @@ from typing import TYPE_CHECKING, Protocol
 
 from central_api.services.billing_gates import BillingAccountMissing
 from central_api.services.serving_access import ServingUnavailable
-from cnes_domain.billing.commands import GateRequest
-from cnes_domain.billing.errors import BillingError, EntitlementDenied
-from cnes_domain.billing.models import AccessLevel, BillingAuditEvent, EntitlementAction
-from cnes_domain.billing.shadow import ShadowObservation
-from cnes_infra.billing.dynamodb_items import deterministic_id
+from cnes_domain.billing.core import (
+    AccessLevel,
+    BillingAuditEvent,
+    BillingError,
+    EntitlementAction,
+    EntitlementDenied,
+    GateRequest,
+    ShadowObservation,
+)
+from cnes_infra.billing.core import deterministic_id
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
     from central_api.services.billing_gates import ApiBillingGates
-    from cnes_domain.billing.models import EntitlementDecision
-    from cnes_domain.control_plane.entities import DatasetVersion
-    from cnes_domain.ports.serving import ServingAccessPort, ServingGrant, ServingRequest
-    from cnes_domain.types import TenantId
+    from cnes_domain.billing.core import EntitlementDecision
+    from cnes_domain.control_plane import DatasetVersion
+    from cnes_domain.kernel import TenantId
+    from cnes_domain.ports import ServingAccessPort, ServingGrant, ServingRequest
 
 logger = logging.getLogger(__name__)
 

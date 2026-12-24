@@ -5,7 +5,7 @@ import pytest
 
 from central_api.services.raw_ingestion import _valid_chain
 from cnes_contracts import RawManifest, SnapshotMode, SourceType, manifest_sha256
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 
 def _manifest(mode: SnapshotMode = SnapshotMode.FULL) -> RawManifest:

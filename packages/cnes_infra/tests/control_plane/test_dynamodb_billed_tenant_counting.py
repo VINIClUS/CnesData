@@ -6,17 +6,20 @@ from datetime import timedelta
 
 import pytest
 
-from cnes_domain.billing.errors import RetryableBillingError
-from cnes_domain.billing.inbox import ReservationRecoveryRequest
-from cnes_domain.billing.models import BillingEnforcementMode, CapacityKind
-from cnes_domain.profiles import BillingMode
-from cnes_infra.billing.dynamodb_quota_counters import (
+from cnes_domain.billing.core.errors import RetryableBillingError
+from cnes_domain.billing.core.models import BillingEnforcementMode, CapacityKind
+from cnes_domain.billing.inbox.events import ReservationRecoveryRequest
+from cnes_domain.runtime.profiles import BillingMode
+from cnes_infra.billing.core.keys import (
+    TENANT_CAPACITY_SCOPE,
+    capacity_usage_key,
+    pending_capacity_key,
+)
+from cnes_infra.billing.quota.dynamodb_quota_counters import (
     PENDING_CAPACITY_ENTITY,
     DynamoCapacityCounters,
 )
-from cnes_infra.billing.keys import capacity_usage_key, pending_capacity_key
-from cnes_infra.billing.settings import BillingSettings
-from cnes_infra.control_plane.billed_tenant import TENANT_CAPACITY_SCOPE
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key
 from packages.cnes_infra.tests.billing.billing_factories import TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT

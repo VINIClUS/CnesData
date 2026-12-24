@@ -7,19 +7,18 @@ from typing import TYPE_CHECKING, cast
 
 from botocore.config import Config
 
-from cnes_domain.ports.processing import ExecutionPolicyConfig
-from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
-from cnes_infra.aws.mode_canary import ModeCanaryContext
-from cnes_infra.aws.runtime import (
+from cnes_domain.execution import ExecutionPolicyConfig
+from cnes_infra.audit import S3ObjectLockAuditSink
+from cnes_infra.aws import (
+    AwsRuntimeConfigurationError,
+    ModeCanaryContext,
     build_aws_processor_core,
     build_dispatch_admission,
     create_aws_clients,
 )
-from cnes_infra.aws.settings import AwsRuntimeConfigurationError
-from cnes_infra.billing import build_execution_callbacks
-from cnes_infra.billing.wiring import BillingGateResources
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.executor.step_functions import (
+from cnes_infra.billing.wiring import BillingGateResources, build_execution_callbacks
+from cnes_infra.control_plane_store import DynamoDBControlPlane
+from cnes_infra.executor import (
     ProductionNetworkPolicy,
     StepFunctionsExecutor,
     validate_production_state_machine,
@@ -31,15 +30,16 @@ from data_processor.mode_canary import (
     fault_object_store,
     load_unit_binding,
 )
-from data_processor.orchestration.coordinator import CoordinatorDependencies, PipelineCoordinator
-from data_processor.orchestration.publisher import DatasetPublisher
-from data_processor.orchestration.unit_handler import RunUnitCommandHandler
-from data_processor.orchestration.unit_worker import (
+from data_processor.orchestration import (
+    CoordinatorDependencies,
+    DatasetPublisher,
+    PipelineCoordinator,
+    RunUnitCommandHandler,
     UnitWorker,
     UnitWorkerDependencies,
     UnitWorkerPolicy,
 )
-from data_processor.pipeline.stage_processor import StageProcessor
+from data_processor.pipeline import StageProcessor
 from data_processor.processor_wiring import build_publication_policy, build_source_registry
 from data_processor.recovery import ProcessorRecovery
 
@@ -47,19 +47,18 @@ if TYPE_CHECKING:
     from boto3.session import Session
     from botocore.client import BaseClient
 
-    from cnes_domain.billing.ports import ClockPort
-    from cnes_domain.control_plane.environment_gate import PermitHolder
-    from cnes_domain.orchestration.mode_canary import ModeCanaryBinding
-    from cnes_domain.ports.audit import AuditSinkPort
-    from cnes_domain.ports.control_plane import ControlPlanePort
-    from cnes_domain.ports.object_store import ObjectStorePort
-    from cnes_domain.ports.processing import ExecutionStarted, ProcessorExecutorPort
-    from cnes_infra.aws.processor_settings import (
+    from cnes_domain.billing.core import ClockPort
+    from cnes_domain.environment_gate import PermitHolder
+    from cnes_domain.execution import ExecutionStarted, ProcessorExecutorPort
+    from cnes_domain.orchestration import ModeCanaryBinding
+    from cnes_domain.outbox import AuditSinkPort
+    from cnes_domain.ports import ControlPlanePort, ObjectStorePort
+    from cnes_infra.aws import (
         AwsAuditDispatchSettings,
+        AwsClients,
         AwsRecoverySettings,
         AwsUnitSettings,
     )
-    from cnes_infra.aws.runtime import AwsClients
     from cnes_infra.billing.settings import BillingSettings
 
 

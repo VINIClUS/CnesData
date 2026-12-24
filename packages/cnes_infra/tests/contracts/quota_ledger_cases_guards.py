@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     EntitlementDenied,
     IdempotencyConflict,
     PermanentBillingError,
     PublishDenied,
 )
-from cnes_domain.billing.models import SubscriptionStatus
+from cnes_domain.billing.core.models import SubscriptionStatus
 from packages.cnes_infra.tests.billing.billing_factories import NOW
 from packages.cnes_infra.tests.billing.quota_support import (
     HASH_B,

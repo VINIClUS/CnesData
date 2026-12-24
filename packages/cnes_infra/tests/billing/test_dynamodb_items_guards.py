@@ -7,8 +7,8 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from cnes_domain.billing.errors import PermanentBillingError
-from cnes_infra.billing import dynamodb_items as items
+from cnes_domain.billing.core.errors import PermanentBillingError
+from cnes_infra.billing.core import dynamodb_items as items
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
     TABLE_NAME,

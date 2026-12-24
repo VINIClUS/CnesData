@@ -15,8 +15,8 @@ from botocore.config import Config
 from cnes_domain.control_plane.entities import Job, OutboxEvent
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.outbox.dispatcher import DispatchResult, dispatch_once
 
 if TYPE_CHECKING:
     from cnes_domain.control_plane.outbox import OutboxCursor, OutboxPage
@@ -129,7 +129,7 @@ def _publish_object(store: Any) -> Any:
 @pytest.mark.s3_integration
 def test_replay_integrado_preserva_objetos_e_evidencia_de_retencao() -> None:
     from cnes_infra.audit import S3ObjectLockAuditSink
-    from cnes_infra.control_plane import DynamoDBControlPlane
+    from cnes_infra.control_plane_store import DynamoDBControlPlane
     from cnes_infra.object_store import S3ObjectStore
 
     dynamodb = _client("dynamodb", os.getenv("DYNAMODB_ENDPOINT", "http://127.0.0.1:18000"))

@@ -5,11 +5,11 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.commands import CreateBillingAccountCommand
-from cnes_domain.billing.errors import IdempotencyConflict, PermanentBillingError
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_items import decode_idempotency_record, encode_account
-from cnes_infra.billing.keys import BILLING_AUDIT_TENANT_ID, capacity_usage_key
+from cnes_domain.billing.core.commands import CreateBillingAccountCommand
+from cnes_domain.billing.core.errors import IdempotencyConflict, PermanentBillingError
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.core.dynamodb_items import decode_idempotency_record, encode_account
+from cnes_infra.billing.core.keys import BILLING_AUDIT_TENANT_ID, capacity_usage_key
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key
 from packages.cnes_infra.tests.billing.billing_factories import (
     TABLE_NAME,

@@ -44,10 +44,10 @@ from central_api.composition import AwsApiServices, build_runtime
 from central_api.services.raw_ingestion import RawIngestionService
 from central_api.services.run_planning import RunPlanningService
 from central_api.serving import S3SignedServingAccess
-from cnes_domain import outbox_dispatcher
 from cnes_domain.control_plane.entities import Membership
-from cnes_domain.orchestration.source_catalog import SourceCatalog
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_domain.outbox import dispatcher as outbox_dispatcher
+from cnes_domain.source_catalog.catalog import SourceCatalog
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.executor.step_functions import StepFunctionsExecutor
 from cnes_infra.object_store import S3ObjectStore
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (

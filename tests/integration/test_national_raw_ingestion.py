@@ -18,7 +18,7 @@ from central_api.services.raw_ingestion import RawIngestionService
 from cnes_contracts import SnapshotMode, SourceType
 from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.queries import RawIdentity, RawManifestChainQuery
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.ingestion import DatasusCnesRawAdapter, DatasusCnesRequest
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane, open_s3_store
 

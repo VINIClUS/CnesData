@@ -6,10 +6,10 @@ from typing import Any
 import pytest
 from botocore.exceptions import EndpointConnectionError
 
-from cnes_domain.billing.commands import ConsumeReservationCommand
-from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
-from cnes_domain.billing.inbox import ReservationRecoveryRequest
-from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
+from cnes_domain.billing.core.commands import ConsumeReservationCommand
+from cnes_domain.billing.core.errors import BillingDependencyError, PermanentBillingError
+from cnes_domain.billing.inbox.events import ReservationRecoveryRequest
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
 from packages.cnes_infra.tests.billing.billing_factories import TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import (
     make_capacity_command,

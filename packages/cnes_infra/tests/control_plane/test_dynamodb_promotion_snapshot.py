@@ -9,7 +9,8 @@ from moto import mock_aws
 
 from cnes_domain.control_plane.commands import BindRunDispatch, ClaimRunDispatchStart
 from cnes_domain.control_plane.dispatch_start import DispatchStartClaim
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.control_plane.errors import Conflict
+from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
     BindUnitPermit,
     ClosePromotionFence,
@@ -17,10 +18,9 @@ from cnes_domain.control_plane.environment_gate import (
     ReleaseUnitPermit,
     ReopenPromotionFence,
 )
-from cnes_domain.control_plane.errors import Conflict
+from cnes_domain.environment_gate.ports import ExecutionObservation, ExecutionPresence
 from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
-from cnes_domain.ports.environment_gate import ExecutionObservation, ExecutionPresence
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.contracts.clock import MutableClock, _prepare_unit
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import _TABLE_NAME, _create_table
 from packages.cnes_infra.tests.control_plane.test_environment_gate import ScriptedClient
@@ -135,8 +135,8 @@ def test_terminal_libera_permit(ddb):
 @pytest.mark.parametrize("caller", ["api", "processor"])
 def test_caller_nativo_nao_envia_apos_close(ddb, caller):
     from central_api.services.run_planning import _start_and_bind as api_start
+    from cnes_domain.execution.ports import ExecutionCallbacks, ExecutionPolicyConfig
     from cnes_domain.orchestration.planner import RunPlan, logical_wave_id
-    from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig
     from cnes_infra.executor.step_functions import StepFunctionsExecutor
     from data_processor.orchestration.coordinator import allow_execution, noop_execution_started
     from data_processor.orchestration.coordinator_dispatch_start import (
@@ -322,8 +322,8 @@ def test_reopen_retenta_conflito_sem_abrir_promocao_errada(ddb, persistent):
 
 
 def test_reopen_nao_sobrescreve_fence_legado_sem_versao(ddb):
-    from cnes_infra.control_plane.dynamodb_environment_gate import fence_key
     from cnes_infra.control_plane.dynamodb_keys import item_key
+    from cnes_infra.control_plane_store.dynamodb_environment_gate import fence_key
 
     adapter, client = ddb
     adapter.close_promotion_fence(ClosePromotionFence("prod", "release-a", NOW))

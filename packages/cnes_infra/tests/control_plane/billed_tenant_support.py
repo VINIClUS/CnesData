@@ -9,28 +9,24 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from cnes_domain.billing.commands import CreateBilledTenantCommand
-from cnes_domain.billing.models import (
-    CapacityKind,
-)
+from cnes_domain.billing.core.commands import CreateBilledTenantCommand
+from cnes_domain.billing.core.models import CapacityKind
 from cnes_domain.control_plane.entities import Membership, Tenant
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_quota_counters import DynamoCapacityCounters
-from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
-from cnes_infra.billing.keys import (
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.runtime.profiles import BillingMode
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.core.keys import (
     account_tenant_key,
     capacity_reservation_key,
     tenant_account_key,
     tenant_entity_key,
 )
-from cnes_infra.billing.settings import BillingEnforcementMode, BillingSettings
-from cnes_infra.control_plane.billed_tenant import (
-    TENANT_SCOPE,
-)
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.billing.quota.dynamodb_quota_counters import DynamoCapacityCounters
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
+from cnes_infra.billing.settings.settings import BillingEnforcementMode, BillingSettings
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key
+from cnes_infra.control_plane_store.billed_tenant import TENANT_SCOPE
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
     TABLE_NAME,

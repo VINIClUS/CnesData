@@ -12,7 +12,7 @@ import pytest
 from botocore.exceptions import ClientError, EndpointConnectionError
 from moto import mock_aws
 
-from cnes_domain import public_leads as domain
+from cnes_domain.public_leads import leads as domain
 from cnes_infra.public_leads import dynamodb as dynamodb_module
 
 PublicLead = domain.PublicLead

@@ -84,7 +84,7 @@ SOURCES = {
     "processor_recovery_completed": "apps/data_processor/src/data_processor/recovery.py",
     "processor_entrypoint_failed": "apps/data_processor/src/data_processor/main.py",
     "dispatch_deferred": "packages/cnes_domain/src/cnes_domain/orchestration/dispatch_admission.py",
-    "monthly_attempts_exhausted": "packages/cnes_domain/src/cnes_domain/ports/environment_gate.py",
+    "monthly_attempts_exhausted": "packages/cnes_domain/src/cnes_domain/environment_gate/ports.py",
     "reconcile_failed": "apps/data_processor/src/data_processor/recovery.py",
 }
 

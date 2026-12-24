@@ -9,18 +9,18 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
 from cnes_domain.control_plane.commands import PutRunUnits, ReserveRunDispatch
-from cnes_domain.control_plane.dispatch_start import (
-    DispatchStartClaim,
-    StartAdmission,
-    claim_dispatch_start,
-    execute_dispatch_start,
-    request_sha256,
-)
+from cnes_domain.control_plane.dispatch_start import DispatchStartClaim, request_sha256
 from cnes_domain.control_plane.enums import RunStage, RunState
+from cnes_domain.environment_gate.ports import UnitAdmission
 from cnes_domain.orchestration.dispatch_admission import (
     AdmissionDependencies,
     EnvironmentAdmission,
     dispatch_holder,
+)
+from cnes_domain.orchestration.dispatch_start import (
+    StartAdmission,
+    claim_dispatch_start,
+    execute_dispatch_start,
 )
 from cnes_domain.orchestration.planner import (
     RunPlan,
@@ -28,10 +28,9 @@ from cnes_domain.orchestration.planner import (
     logical_wave_id,
     ready_units,
 )
-from cnes_domain.ports.environment_gate import UnitAdmission
 from cnes_infra.aws.processor_settings import PRODUCTION_PROCESSOR_MAX_CONCURRENCY
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import item_key, run_entity_key, unit_key
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.executor.step_functions import StepFunctionsExecutor
 from packages.cnes_infra.tests.contracts.clock import _run, _unit
 
@@ -39,8 +38,8 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from cnes_domain.control_plane.entities import RunDispatch
-    from cnes_domain.control_plane.environment_gate import PermitHolder
-    from cnes_domain.types import TenantId
+    from cnes_domain.environment_gate.gate import PermitHolder
+    from cnes_domain.kernel.types import TenantId
 
 MACHINE = "arn:aws:states:us-east-2:111122223333:stateMachine:cnesdata-prod"
 STEPS = ("reserve", "admit", "claim", "bind", "confirm")

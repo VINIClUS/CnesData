@@ -1,5 +1,11 @@
 # CnesData Data Plane Foundation and Local Profile Implementation Plan
 
+> **Histórico (documento de 2026-08-23).** Plano do perfil local com SQLite, depois aposentado
+> ([ADR 0004](../../adr/0004-fim-do-perfil-local.md)). Não siga os passos.
+> Serve só como registro das decisões da época. Na ingestão raw, a autoridade é o
+> [contrato da Phase 3](../specs/2026-09-06-cnesdata-phase3-raw-ingestion-contract.md).
+> Documento atual: [arquitetura](../../architecture.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build the local-first CNES vertical slice from immutable raw Parquet through SQLite-backed orchestration, deterministic reconciliation, atomic dataset publication, authorized serving JSON, and the React dashboard without any local runtime dependency on PostgreSQL, MinIO, Keycloak, BigQuery, or AWS.

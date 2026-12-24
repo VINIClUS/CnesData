@@ -22,8 +22,8 @@ from cnes_domain.control_plane.queries import (
     RawResyncStateQuery,
     WaitingRunsForDependencyQuery,
 )
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.control_plane import ControlPlanePort, TypedRawQueryPort
-from cnes_domain.types import TenantId
 
 
 class _TypedQueries:
@@ -193,33 +193,20 @@ def test_consulta_raw_existe_so_na_porta_tipada(legacy: str, typed: str) -> None
 
 
 @pytest.mark.parametrize(
-    "name",
+    "consulta",
     [
-        "LatestSucceededJobQuery",
-        "RawIdentity",
-        "RawManifestChainQuery",
-        "WaitingRunsForDependencyQuery",
+        LatestSucceededJobQuery,
+        RawIdentity,
+        RawManifestChainQuery,
+        WaitingRunsForDependencyQuery,
     ],
 )
-def test_consultas_raw_sao_exportadas_pelo_dominio(name: str) -> None:
-    expected = getattr(control_plane, name)
-
-    assert getattr(cnes_domain, name) is expected
-
-
-@pytest.mark.parametrize(
-    "name",
-    [
-        "LatestSucceededJobQuery",
-        "RawIdentity",
-        "RawManifestChainQuery",
-        "WaitingRunsForDependencyQuery",
-    ],
-)
-def test_consultas_raw_sao_exportadas_pelas_portas(name: str) -> None:
-    assert getattr(ports, name) is getattr(control_plane, name)
+def test_consultas_raw_sao_exportadas_so_pela_fachada_do_control_plane(consulta: type) -> None:
+    assert getattr(control_plane, consulta.__name__) is consulta
+    assert not hasattr(ports, consulta.__name__)
+    assert not hasattr(cnes_domain, consulta.__name__)
 
 
-def test_porta_tipadas_e_exportada_pelo_dominio() -> None:
-    assert cnes_domain.TypedRawQueryPort is TypedRawQueryPort
+def test_porta_tipada_e_exportada_so_pela_fachada_das_portas() -> None:
     assert ports.TypedRawQueryPort is TypedRawQueryPort
+    assert not hasattr(cnes_domain, "TypedRawQueryPort")

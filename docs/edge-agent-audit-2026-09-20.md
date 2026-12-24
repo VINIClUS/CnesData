@@ -1,5 +1,10 @@
 # dumpagent edge audit — siha (192.168.1.80) — findings log
 
+> **Histórico (2026-12-23).** Registro da auditoria de 2026-09-20 no host siha; rotas e
+> arquivos citados podem não existir mais. Ainda vale como origem dos itens H citados no
+> código e nos runbooks. Atual:
+> [edge e contratos](architecture/edge-and-contracts.md).
+
 Session: 2026-09-20. Durable scratch copy; canonical copy goes into the PR.
 
 ## Confirmed by direct source reading (H1-H9) — see plan file for details

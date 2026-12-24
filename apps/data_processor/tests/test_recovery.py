@@ -11,14 +11,14 @@ import pytest
 
 from cnes_domain.control_plane.entities import Run, RunDependency, RunDispatch
 from cnes_domain.control_plane.enums import DispatchState, RunState
-from cnes_domain.ports.control_plane import ControlPlanePort
-from cnes_domain.ports.environment_gate import DispatchAdmissionPort
-from cnes_domain.ports.processing import (
+from cnes_domain.environment_gate.ports import DispatchAdmissionPort
+from cnes_domain.execution.ports import (
     ExecutionCallbacks,
     ExecutionPolicyConfig,
     ProcessorExecutorPort,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.ports.control_plane import ControlPlanePort
 from cnes_infra.executor.step_functions import ProcessorExecutionUnavailable
 from cnes_infra.observability import JsonLogFormatter
 from data_processor.orchestration.coordinator import (

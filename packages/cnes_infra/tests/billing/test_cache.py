@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-from cnes_infra.billing.cache import (
+from cnes_infra.billing.wiring.cache import (
     MAX_CACHE_TTL_SECONDS,
     CacheKey,
     EntitlementChange,

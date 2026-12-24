@@ -8,9 +8,9 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from cnes_domain.orchestration.mode_canary import AuditObserveLocator, ModeCanaryBinding
-from cnes_domain.ports.processing import RunUnitMessage
-from cnes_domain.types import TenantId, parse_tenant_id
+from cnes_domain.execution import RunUnitMessage
+from cnes_domain.kernel import TenantId, parse_tenant_id
+from cnes_domain.orchestration import AuditObserveLocator, ModeCanaryBinding
 from data_processor.aws_composition import AwsAuditRuntime, AwsRecoveryRuntime, AwsUnitRuntime
 
 if TYPE_CHECKING:

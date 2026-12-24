@@ -1,0 +1,45 @@
+"""Fachada de cnes_domain.billing.inbox."""
+
+from cnes_domain.billing.inbox.events import (
+    STRIPE_EVENT_PAGE_LIMIT,
+    InboxAcceptResult,
+    InboxDisposition,
+    InboxProcessingState,
+    InboxRecoveryRecord,
+    ProjectionResult,
+    ReconciliationRequest,
+    ReconciliationResult,
+    RecoveryRequest,
+    RecoveryResult,
+    ReservationRecoveryRequest,
+    ReservationRecoveryResult,
+    StripeEvent,
+    StripeEventListRequest,
+    StripeEventPage,
+    StripeRecoveryCursor,
+    require_cursor_successor,
+)
+from cnes_domain.billing.inbox.ports import RecoveryCursorPort, StripeGatewayPort, WebhookInboxPort
+
+__all__ = (
+    "STRIPE_EVENT_PAGE_LIMIT",
+    "InboxAcceptResult",
+    "InboxDisposition",
+    "InboxProcessingState",
+    "InboxRecoveryRecord",
+    "ProjectionResult",
+    "ReconciliationRequest",
+    "ReconciliationResult",
+    "RecoveryCursorPort",
+    "RecoveryRequest",
+    "RecoveryResult",
+    "ReservationRecoveryRequest",
+    "ReservationRecoveryResult",
+    "StripeEvent",
+    "StripeEventListRequest",
+    "StripeEventPage",
+    "StripeGatewayPort",
+    "StripeRecoveryCursor",
+    "WebhookInboxPort",
+    "require_cursor_successor",
+)

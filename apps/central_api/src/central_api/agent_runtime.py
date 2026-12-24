@@ -11,9 +11,13 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from cnes_infra import config
-from cnes_infra.auth import AccessTokenStore, CertAuthority, DeviceCodeStore
-from cnes_infra.auth.dynamodb_certificates import DynamoDBCertificateRegister
-from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
+from cnes_infra.auth import (
+    AccessTokenStore,
+    CertAuthority,
+    DeviceCodeStore,
+    DynamoDBCertificateRegister,
+    DynamoDBRefreshTokenStore,
+)
 from cnes_infra.public_leads import DynamoDBPublicLeadStore
 
 if TYPE_CHECKING:
@@ -22,9 +26,8 @@ if TYPE_CHECKING:
     from botocore.client import BaseClient
     from fastapi import FastAPI
 
-    from cnes_domain.auth.certificates import CertificateRegisterPort
-    from cnes_domain.ports.public_leads import PublicLeadStore
-    from cnes_domain.ports.refresh_tokens import RefreshTokenStore
+    from cnes_domain.auth import CertificateRegisterPort, RefreshTokenStore
+    from cnes_domain.public_leads import PublicLeadStore
 
 logger = logging.getLogger(__name__)
 

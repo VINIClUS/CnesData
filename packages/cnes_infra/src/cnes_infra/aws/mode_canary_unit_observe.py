@@ -12,7 +12,7 @@ from cnes_infra.control_plane.dynamodb_keys import item_key, unit_key
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
 
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
 
 DESCRIBE_TASKS_LIMIT: Final = 100
 OUTPUT_FIELDS: Final = ("unit_id", "attempt", "dispatch_id", "state", "output_manifests")

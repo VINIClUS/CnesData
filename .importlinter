@@ -63,3 +63,426 @@ forbidden_modules =
     central_api
     data_processor
     billing_worker
+
+[importlinter:contract:dominio-sem-ciclo]
+name = Componentes de cnes_domain sem ciclo, contando import de tipo
+type = acyclic_siblings
+ancestors =
+    cnes_domain
+
+[importlinter:contract:infra-sem-ciclo]
+name = Componentes de cnes_infra sem ciclo, contando import de tipo
+type = acyclic_siblings
+ancestors =
+    cnes_infra
+    cnes_infra.billing
+depth = 0
+
+[importlinter:contract:fachada-dominio-auth]
+name = cnes_domain.auth so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.auth.*
+allowed_importers =
+    cnes_domain.auth
+
+[importlinter:contract:fachada-dominio-contracts]
+name = cnes_domain.contracts so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.contracts.*
+allowed_importers =
+    cnes_domain.contracts
+
+[importlinter:contract:fachada-dominio-control-plane]
+name = cnes_domain.control_plane so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.control_plane.*
+allowed_importers =
+    cnes_domain.control_plane
+
+[importlinter:contract:fachada-dominio-environment-gate]
+name = cnes_domain.environment_gate so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.environment_gate.*
+allowed_importers =
+    cnes_domain.environment_gate
+
+[importlinter:contract:fachada-dominio-execution]
+name = cnes_domain.execution so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.execution.*
+allowed_importers =
+    cnes_domain.execution
+
+[importlinter:contract:fachada-dominio-kernel]
+name = cnes_domain.kernel so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.kernel.*
+allowed_importers =
+    cnes_domain.kernel
+
+[importlinter:contract:fachada-dominio-models]
+name = cnes_domain.models so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.models.*
+allowed_importers =
+    cnes_domain.models
+
+[importlinter:contract:fachada-dominio-outbox]
+name = cnes_domain.outbox so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.outbox.*
+allowed_importers =
+    cnes_domain.outbox
+
+[importlinter:contract:fachada-dominio-pipeline]
+name = cnes_domain.pipeline so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.pipeline.*
+allowed_importers =
+    cnes_domain.pipeline
+
+[importlinter:contract:fachada-dominio-ports]
+name = cnes_domain.ports so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.ports.*
+allowed_importers =
+    cnes_domain.ports
+
+[importlinter:contract:fachada-dominio-public-leads]
+name = cnes_domain.public_leads so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.public_leads.*
+allowed_importers =
+    cnes_domain.public_leads
+
+[importlinter:contract:fachada-dominio-runtime]
+name = cnes_domain.runtime so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.runtime.*
+allowed_importers =
+    cnes_domain.runtime
+
+[importlinter:contract:fachada-dominio-source-catalog]
+name = cnes_domain.source_catalog so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.source_catalog.*
+allowed_importers =
+    cnes_domain.source_catalog
+
+[importlinter:contract:fachada-dominio-orchestration]
+name = cnes_domain.orchestration so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.orchestration.dispatch_admission
+    cnes_domain.orchestration.dispatch_start
+    cnes_domain.orchestration.fan_in
+    cnes_domain.orchestration.planner
+    cnes_domain.orchestration.processor_retention
+    cnes_domain.orchestration.static_release
+allowed_importers =
+    cnes_domain.orchestration
+
+[importlinter:contract:frame-mode-canary]
+name = cnes_domain.orchestration.mode_canary so pela fachada e pelos frames isolados
+type = protected
+protected_modules =
+    cnes_domain.orchestration.mode_canary
+allowed_importers =
+    cnes_domain.orchestration
+    cnes_infra.aws.mode_canary_dispatch
+    cnes_infra.aws.mode_canary_frames
+    cnes_infra.aws.mode_canary_unit_observe
+
+[importlinter:contract:fachada-infra-audit]
+name = cnes_infra.audit so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.audit.*
+allowed_importers =
+    cnes_infra.audit
+
+[importlinter:contract:fachada-infra-auth]
+name = cnes_infra.auth so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.auth.*
+allowed_importers =
+    cnes_infra.auth
+
+[importlinter:contract:fachada-infra-aws]
+name = cnes_infra.aws so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.aws.*
+allowed_importers =
+    cnes_infra.aws
+
+[importlinter:contract:fachada-infra-control-plane-store]
+name = cnes_infra.control_plane_store so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.control_plane_store.*
+allowed_importers =
+    cnes_infra.control_plane_store
+
+[importlinter:contract:fachada-infra-executor]
+name = cnes_infra.executor so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.executor.*
+allowed_importers =
+    cnes_infra.executor
+
+[importlinter:contract:fachada-infra-ingestion]
+name = cnes_infra.ingestion so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.ingestion.*
+allowed_importers =
+    cnes_infra.ingestion
+
+[importlinter:contract:fachada-infra-object-store]
+name = cnes_infra.object_store so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.object_store.*
+allowed_importers =
+    cnes_infra.object_store
+
+[importlinter:contract:fachada-infra-observability]
+name = cnes_infra.observability so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.observability.*
+allowed_importers =
+    cnes_infra.observability
+
+[importlinter:contract:fachada-infra-public-leads]
+name = cnes_infra.public_leads so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.public_leads.*
+allowed_importers =
+    cnes_infra.public_leads
+
+[importlinter:contract:fachada-infra-control-plane]
+name = cnes_infra.control_plane so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.control_plane.dynamodb_codec
+    cnes_infra.control_plane.dynamodb_run_codec
+    cnes_infra.control_plane.dynamodb_transaction
+allowed_importers =
+    cnes_infra.control_plane
+
+[importlinter:contract:frame-dynamodb-keys]
+name = cnes_infra.control_plane.dynamodb_keys so pela fachada e pelos frames isolados
+type = protected
+protected_modules =
+    cnes_infra.control_plane.dynamodb_keys
+allowed_importers =
+    cnes_infra.control_plane
+    cnes_infra.aws.mode_canary_dispatch
+    cnes_infra.aws.mode_canary_frames
+    cnes_infra.aws.mode_canary_unit_observe
+
+[importlinter:contract:fachada-dominio-billing-core]
+name = cnes_domain.billing.core so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.billing.core.*
+allowed_importers =
+    cnes_domain.billing.core
+
+[importlinter:contract:fachada-dominio-billing-inbox]
+name = cnes_domain.billing.inbox so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.billing.inbox.*
+allowed_importers =
+    cnes_domain.billing.inbox
+
+[importlinter:contract:fachada-dominio-billing-revocation]
+name = cnes_domain.billing.revocation so pela fachada
+type = protected
+protected_modules =
+    cnes_domain.billing.revocation.*
+allowed_importers =
+    cnes_domain.billing.revocation
+
+[importlinter:contract:fachada-infra-billing-core]
+name = cnes_infra.billing.core so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.core.*
+allowed_importers =
+    cnes_infra.billing.core
+
+[importlinter:contract:fachada-infra-billing-quota]
+name = cnes_infra.billing.quota so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.quota.*
+allowed_importers =
+    cnes_infra.billing.quota
+
+[importlinter:contract:fachada-infra-billing-catalog]
+name = cnes_infra.billing.catalog so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.catalog.*
+allowed_importers =
+    cnes_infra.billing.catalog
+
+[importlinter:contract:fachada-infra-billing-revocation]
+name = cnes_infra.billing.revocation so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.revocation.*
+allowed_importers =
+    cnes_infra.billing.revocation
+
+[importlinter:contract:fachada-infra-billing-stripe]
+name = cnes_infra.billing.stripe so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.stripe.*
+allowed_importers =
+    cnes_infra.billing.stripe
+
+[importlinter:contract:fachada-infra-billing-wiring]
+name = cnes_infra.billing.wiring so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.wiring.*
+allowed_importers =
+    cnes_infra.billing.wiring
+
+[importlinter:contract:fachada-infra-billing-settings]
+name = cnes_infra.billing.settings so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.settings.*
+allowed_importers =
+    cnes_infra.billing.settings
+
+[importlinter:contract:fachada-infra-billing-disabled]
+name = cnes_infra.billing.disabled so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.disabled.*
+allowed_importers =
+    cnes_infra.billing.disabled
+
+[importlinter:contract:fachada-api-auth]
+name = central_api.auth so pela fachada
+type = protected
+protected_modules =
+    central_api.auth.*
+allowed_importers =
+    central_api.auth
+
+[importlinter:contract:fachada-api-http]
+name = central_api.http so pela fachada
+type = protected
+protected_modules =
+    central_api.http.*
+allowed_importers =
+    central_api.http
+
+[importlinter:contract:fachada-api-schemas]
+name = central_api.schemas so pela fachada
+type = protected
+protected_modules =
+    central_api.schemas.*
+allowed_importers =
+    central_api.schemas
+
+[importlinter:contract:fachada-api-services]
+name = central_api.services so pela fachada
+type = protected
+protected_modules =
+    central_api.services.*
+allowed_importers =
+    central_api.services
+
+[importlinter:contract:fachada-api-serving]
+name = central_api.serving so pela fachada
+type = protected
+protected_modules =
+    central_api.serving.*
+allowed_importers =
+    central_api.serving
+
+[importlinter:contract:rotas-so-na-composicao]
+name = central_api.routes so na composicao da API
+type = protected
+protected_modules =
+    central_api.routes.*
+allowed_importers =
+    central_api.routes
+    central_api.activation
+    central_api.app
+    central_api.billing_deps
+    central_api.deps
+
+[importlinter:contract:fachada-processor-orchestration]
+name = data_processor.orchestration so pela fachada
+type = protected
+protected_modules =
+    data_processor.orchestration.*
+allowed_importers =
+    data_processor.orchestration
+
+[importlinter:contract:fachada-processor-pipeline]
+name = data_processor.pipeline so pela fachada
+type = protected
+protected_modules =
+    data_processor.pipeline.*
+allowed_importers =
+    data_processor.pipeline
+
+[importlinter:contract:fachada-processor-sources-bpa]
+name = data_processor.sources.bpa so pela fachada
+type = protected
+protected_modules =
+    data_processor.sources.bpa.*
+allowed_importers =
+    data_processor.sources.bpa
+
+[importlinter:contract:fachada-processor-sources-cnes]
+name = data_processor.sources.cnes so pela fachada
+type = protected
+protected_modules =
+    data_processor.sources.cnes.*
+allowed_importers =
+    data_processor.sources.cnes
+
+[importlinter:contract:fachada-processor-sources-sia]
+name = data_processor.sources.sia so pela fachada
+type = protected
+protected_modules =
+    data_processor.sources.sia.*
+allowed_importers =
+    data_processor.sources.sia
+
+[importlinter:contract:fachada-processor-sources-sihd]
+name = data_processor.sources.sihd so pela fachada
+type = protected
+protected_modules =
+    data_processor.sources.sihd.*
+allowed_importers =
+    data_processor.sources.sihd

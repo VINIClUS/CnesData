@@ -7,24 +7,24 @@ from pathlib import Path
 import pytest
 
 from central_api.auth.aws_oidc import MembershipAuthorizer
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.models import (
     BillingEnforcementMode,
     ReadConsistency,
     ReservationStatus,
 )
 from cnes_domain.control_plane.entities import Membership
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.auth.oidc import OidcPrincipal
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.keys import (
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.core.keys import (
     account_tenant_key,
     capacity_usage_key,
     tenant_account_key,
     tenant_entity_key,
 )
-from cnes_infra.control_plane.billed_tenant import TENANT_SCOPE
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key, membership_key
+from cnes_infra.control_plane_store.billed_tenant import TENANT_SCOPE
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, TENANT
 from tests.integration.billing._api_gates_stack import (

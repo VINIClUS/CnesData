@@ -2,7 +2,7 @@
 
 import pytest
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 pytest.importorskip("moto")
 
@@ -12,28 +12,21 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Any
 
-from cnes_domain.billing.commands import StripeBillingState, StripeStateRequest
-from cnes_domain.billing.errors import RetryableBillingError
-from cnes_domain.billing.inbox import ReconciliationRequest, ReconciliationResult
-from cnes_domain.billing.models import (
-    EntitlementSnapshot,
-    ReadConsistency,
-    SubscriptionStatus,
-)
-from cnes_domain.billing.revocation import RevocationPhase, RevocationSettings
+from cnes_domain.billing.core.commands import StripeBillingState, StripeStateRequest
+from cnes_domain.billing.core.errors import RetryableBillingError
+from cnes_domain.billing.core.models import EntitlementSnapshot, ReadConsistency, SubscriptionStatus
+from cnes_domain.billing.inbox.events import ReconciliationRequest, ReconciliationResult
+from cnes_domain.billing.revocation.service import RevocationPhase, RevocationSettings
 from cnes_domain.control_plane.enums import RunState
-from cnes_infra.billing.audit_outbox import DynamoBillingAudit
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_items import encode_snapshot
-from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.reconciliation import (
-    BillingReconciler,
-    ReconciliationDependencies,
-)
-from cnes_infra.billing.reconciliation_cursor import (
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.catalog.dynamodb_projection import DynamoEntitlementProjection
+from cnes_infra.billing.core.audit_outbox import DynamoBillingAudit
+from cnes_infra.billing.core.dynamodb_items import encode_snapshot
+from cnes_infra.billing.core.reconciliation_cursor import (
     DynamoReconciliationCursor,
     ReconciliationCursor,
 )
+from cnes_infra.billing.stripe.reconciliation import BillingReconciler, ReconciliationDependencies
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
     make_create_command,

@@ -1,5 +1,12 @@
 # PROD-DELIVERY: ownership e pré-requisitos externos
 
+> **Histórico, parcialmente superado (documento de 2026-11-07).** A entrega passou ao Jenkins
+> ([ADR 0007](../../adr/0007-jenkins-na-entrega.md)); os gates e a sequência daqui não a descrevem.
+> Ainda vale: os recursos do produto ficam em `infra/opentofu`, e a troca de cor da API é feita
+> no host, fora deste repositório.
+> Documento atual: [release](../../runbooks/release.md) e
+> [arquitetura](../../architecture.md#deploy-target).
+
 Status: decisões aprovadas pelo dono em 2026-11-07; integração sujeita à auditoria do controller.
 Escopo: EPIC #465, tracker #93 e PROD-DELIVERY-001…012 (#466–#477).
 

@@ -40,7 +40,7 @@ from cnes_domain.control_plane.ids import (
     run_dependency_key,
     unit_id,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 HASH = "a" * 64

@@ -1,5 +1,12 @@
 # Amendment de contrato Phase A — entrega de produção
 
+> **Histórico, parcialmente superado (documento de 2026-11-07).** A entrega passou ao Jenkins
+> ([ADR 0007](../../adr/0007-jenkins-na-entrega.md)): a promoção assina um bundle com cosign, e o
+> [R4](../../runbooks/opentofu-prod-inputs.md#remoção-do-iam-do-delivery-antigo-r4)
+> tirou do código as roles de canary e fence.
+> Ainda vale: a imagem do processor é identificada por digest, não por tag.
+> Documento atual: [release](../../runbooks/release.md).
+
 **Status:** contrato documental aprovado pelo controller em 2026-11-07.
 **Base:** `develop@db4ebd7883de3fcd352bb01c6ade21304cabc5a1` (verde, imutável para o
 despacho desta alteração). **Escopo:** contrato e auditoria documental; não executa

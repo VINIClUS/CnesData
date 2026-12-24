@@ -5,9 +5,9 @@ from datetime import UTC, datetime
 from re import fullmatch
 from typing import Any, Literal, cast
 
-from cnes_domain.refresh_tokens import RefreshTokenRecord, validate_refresh_token
-from cnes_domain.types import parse_tenant_id
-from cnes_infra.control_plane.dynamodb_keys import key_component
+from cnes_domain.auth import RefreshTokenRecord, validate_refresh_token
+from cnes_domain.kernel import parse_tenant_id
+from cnes_infra.control_plane import key_component
 
 type Projection = Literal["DIGEST", "AGENT"]
 type Item = dict[str, dict[str, str | bool]]

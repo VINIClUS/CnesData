@@ -20,20 +20,20 @@ from central_api.routes.billing import (
     get_stripe_gateway,
     router,
 )
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     BillingTenantConflict,
     IdempotencyConflict,
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.models import (
     BillingAccountStatus,
     ReadConsistency,
     SubscriptionStatus,
 )
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.runtime.profiles import BillingMode
 
 from .billing_fakes import (
     CLIENT_KEY,

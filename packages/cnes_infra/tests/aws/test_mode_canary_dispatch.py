@@ -13,10 +13,10 @@ from moto import mock_aws
 from cnes_domain.control_plane.dispatch_start import DispatchStartClaim, request_sha256
 from cnes_domain.control_plane.entities import RunDispatch, RunUnit
 from cnes_domain.control_plane.enums import DispatchState, RunUnitState
+from cnes_domain.execution.ports import StartRunExecution
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.mode_canary import ModeCanaryBinding, SyntheticContextRequired
 from cnes_domain.orchestration.planner import RunPlan, logical_wave_id, ready_units
-from cnes_domain.ports.processing import StartRunExecution
-from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary_dispatch import (
     DISPATCH_ENTITY,
     PRODUCTION_MAX_CONCURRENCY,
@@ -28,7 +28,7 @@ from cnes_infra.aws.mode_canary_dispatch import (
     unit_dispatch,
 )
 from cnes_infra.aws.processor_settings import PRODUCTION_PROCESSOR_MAX_CONCURRENCY
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.executor.step_functions import StepFunctionsExecutor
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
     _TABLE_NAME,

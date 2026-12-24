@@ -2,13 +2,13 @@
 
 import pytest
 
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDisabledError,
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_domain.billing.models import ReadConsistency, SubscriptionStatus
-from cnes_domain.billing.revocation import (
+from cnes_domain.billing.core.models import ReadConsistency, SubscriptionStatus
+from cnes_domain.billing.revocation.service import (
     CancelRunUnitsCommand,
     CancelRunUnitsResult,
     RevocationPhase,

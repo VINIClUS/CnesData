@@ -39,7 +39,7 @@ def test_settings_rejeitam_bucket_com_barra_antes_de_dependencias(
         (importlib.import_module("boto3.session"), "Session"),
         (importlib.import_module("boto3"), "client"),
         (importlib.import_module("botocore.client").BaseClient, "_make_api_call"),
-        (importlib.import_module("cnes_infra.billing.composition"), "build_secret_provider"),
+        (importlib.import_module("cnes_infra.billing.wiring.composition"), "build_secret_provider"),
     )
     spies = [Mock(side_effect=AssertionError("settings=dependency_forbidden")) for _ in boundaries]
     for (module, name), spy in zip(boundaries, spies, strict=True):
@@ -112,7 +112,7 @@ def test_settings_rejeitam_configuracao_invalida_antes_de_dependencias(
         (importlib.import_module("boto3.session"), "Session"),
         (importlib.import_module("boto3"), "client"),
         (importlib.import_module("botocore.client").BaseClient, "_make_api_call"),
-        (importlib.import_module("cnes_infra.billing.composition"), "build_secret_provider"),
+        (importlib.import_module("cnes_infra.billing.wiring.composition"), "build_secret_provider"),
     )
     spies = [Mock(side_effect=AssertionError("settings=dependency_forbidden")) for _ in boundaries]
     for (module, name), spy in zip(boundaries, spies, strict=True):

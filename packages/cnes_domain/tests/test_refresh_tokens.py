@@ -4,14 +4,14 @@ from datetime import UTC, datetime
 
 import pytest
 
-from cnes_domain.refresh_tokens import (
+from cnes_domain.auth.refresh_tokens import (
     RefreshTokenContext,
     RefreshTokenInput,
     RefreshTokenInvalid,
     validate_refresh_token,
     validate_refresh_token_context,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 _AGENT = "22222222-2222-4222-8222-222222222222"
 _NOW = datetime(2026, 1, 2, tzinfo=UTC)

@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
     BindUnitPermit,
     PermitHolder,
@@ -17,7 +17,7 @@ from cnes_domain.control_plane.environment_gate import (
     reanchor_permit,
     release_permit,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 NOW = datetime(2026, 10, 11, 12, tzinfo=UTC)
 LATER = NOW + timedelta(minutes=20)

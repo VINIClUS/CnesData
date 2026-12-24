@@ -6,7 +6,7 @@ from datetime import timedelta
 import pytest
 from cryptography import x509
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.ca import CertAuthority
 from cnes_infra.auth.errors import OAuthError
 from cnes_infra.auth.peer_cert import verify_peer_cert

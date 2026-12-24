@@ -11,16 +11,16 @@ from typing import TYPE_CHECKING
 
 from boto3.session import Session
 
-from cnes_domain.control_plane.environment_gate import PermitHolder
-from cnes_domain.orchestration.mode_canary import is_mode_canary_namespace
-from cnes_infra.aws.processor_settings import (
+from cnes_domain.environment_gate import PermitHolder
+from cnes_domain.orchestration import is_mode_canary_namespace
+from cnes_infra.aws import (
     AwsAuditDispatchSettings,
     AwsRecoverySettings,
+    AwsRuntimeConfigurationError,
     AwsUnitSettings,
 )
-from cnes_infra.aws.settings import AwsRuntimeConfigurationError
 from cnes_infra.billing.settings import BillingConfigurationError, BillingSettings
-from cnes_infra.executor.step_functions import IncompatibleStateMachine
+from cnes_infra.executor import IncompatibleStateMachine
 from cnes_infra.observability import configure_json_stdout
 from cnes_infra.telemetry import init_telemetry
 from data_processor.aws_composition import (
@@ -39,7 +39,7 @@ from data_processor.aws_entrypoint import (
 )
 from data_processor.deadline import DeadlinePolicy, processor_deadline
 from data_processor.mode_canary import enforce_mode_canary
-from data_processor.orchestration.coordinator import noop_execution_started
+from data_processor.orchestration import noop_execution_started
 
 if TYPE_CHECKING:
     from data_processor.aws_composition import AwsModeRuntime

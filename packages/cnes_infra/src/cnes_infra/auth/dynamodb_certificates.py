@@ -6,23 +6,24 @@ from typing import TYPE_CHECKING, cast
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from cnes_domain.auth.certificates import (
+from cnes_domain.auth import (
     CertificateConflict,
     CertificateRecord,
     CertificateStoreUnavailable,
     validate_certificate_instant_utc,
 )
-from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.types import parse_tenant_id
-from cnes_infra.control_plane.dynamodb_codec import (
+from cnes_domain.control_plane import Conflict
+from cnes_domain.kernel import parse_tenant_id
+from cnes_infra.control_plane import (
     Item,
+    certificate_key,
     decode_model,
     encode_model,
     execute_transaction,
+    item_key,
     payload,
     put_action,
 )
-from cnes_infra.control_plane.dynamodb_keys import certificate_key, item_key
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -30,7 +31,7 @@ if TYPE_CHECKING:
     from botocore.client import BaseClient
     from types_boto3_dynamodb.client import DynamoDBClient
 
-    from cnes_domain.auth.certificates import CertificateKey
+    from cnes_domain.auth import CertificateKey
 
 
 class DynamoDBCertificateRegister:

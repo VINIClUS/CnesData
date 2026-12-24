@@ -1,11 +1,18 @@
 # Persistência de refresh DynamoDB — criação, validação e CAS
 
-`DynamoDBRefreshTokenStore` oferece `create`, `import_hashed`, `validate`,
-`mark_used`, `revoke` e `has_active_for_agent`, com conformidade completa com
-`RefreshTokenStore`. Recebe um cliente de baixo nível já composto, o nome da tabela e
-uma fábrica de segredo. O cliente pertence ao chamador: o adapter não cria
-sessões, configura retentativas ou fecha o cliente. Não há wiring, migração,
-cutover ou migração de dados ativos.
+Contrato do `DynamoDBRefreshTokenStore`
+(`packages/cnes_infra/src/cnes_infra/auth/dynamodb_refresh_tokens.py`), o adapter que guarda no
+DynamoDB os refresh tokens dos agentes. O token é o segredo emitido junto do certificado; sem um
+token ativo, o agente é recusado. Leia antes de mudar o adapter, o formato dos itens ou o
+provisionamento. Visão geral em [edge-and-contracts.md](../architecture/edge-and-contracts.md). O
+adapter oferece `create`, `import_hashed`, `validate`, `mark_used`, `revoke` e
+`has_active_for_agent`, com conformidade completa com `RefreshTokenStore`. Recebe um cliente de
+baixo nível já composto, o nome da tabela e uma fábrica de segredo. O cliente pertence ao chamador:
+o adapter não cria sessões, configura retentativas ou fecha o cliente.
+
+O `central_api` compõe o store em `aws_agent_stores` (`agent_runtime.py`). Pelo código, ele usa só
+`create` (`routes/provision.py`) e `has_active_for_agent` (`agent_auth.py`). `import_hashed`,
+`validate`, `mark_used` e `revoke` não têm chamador nos apps.
 
 ## Duas projeções BASE
 
@@ -40,21 +47,18 @@ concordância entre identidade embutida, chaves e discriminadores.
 | `version` | `N`, inteiro decimal de 0 a 9223372036854775807 |
 | `expires_at` | `N`, teto inteiro dos segundos epoch de `token_expires_at` |
 
-O cálculo de TTL usa dias, segundos e microssegundos inteiros. Um prazo com
-fração não é arredondado para o segundo anterior; um prazo em segundo exato
-mantém esse segundo. Datas anteriores ao epoch são representáveis, sem promessa
-de coleta pelo serviço. `expires_at` é o atributo TTL existente da tabela;
-`token_expires_at` preserva o prazo preciso do domínio.
+O cálculo de TTL usa dias, segundos e microssegundos inteiros. Um prazo com fração não é arredondado
+para o segundo anterior; um prazo em segundo exato mantém esse segundo. Datas anteriores ao epoch
+são representáveis, sem promessa de coleta pelo serviço. `expires_at` é o atributo TTL existente da
+tabela; `token_expires_at` preserva o prazo preciso do domínio.
 
-Leitura aceita as grafias UTC compatíveis com `datetime.fromisoformat`, incluindo
-`Z` e separador espaço, sem reescrever itens. A igualdade entre projeções compara
-os nove valores decodificados, não a grafia dos timestamps. `last_used_at` deve
-estar entre emissão e expiração, inclusive; `revoked_at` deve ser igual ou
-posterior à emissão e pode ultrapassar a expiração.
-
-Entrada inválida mantém `RefreshTokenInvalid`. Uma versão não negativa válida
-no domínio, mas superior ao limite do storage, produz `RefreshTokenUnavailable`
-antes do SDK. Versões persistidas fora do limite também são indisponibilidade.
+Leitura aceita as grafias UTC compatíveis com `datetime.fromisoformat`, incluindo `Z` e separador
+espaço, sem reescrever itens. A igualdade entre projeções compara os nove valores decodificados, não
+a grafia dos timestamps. `last_used_at` deve estar entre emissão e expiração, inclusive;
+`revoked_at` deve ser igual ou posterior à emissão e pode ultrapassar a expiração. Entrada inválida
+mantém `RefreshTokenInvalid`. Uma versão não negativa válida no domínio, mas superior ao limite do
+storage, produz `RefreshTokenUnavailable` antes do SDK. Versões persistidas fora do limite também
+são indisponibilidade.
 
 ## Criação e importação
 
@@ -63,21 +67,18 @@ vez, calcula o digest localmente e grava versão zero e timestamps opcionais
 nulos. `import_hashed` preserva os nove valores, inclusive registros inativos,
 sem chamar a fábrica. Plaintext não integra atributos nem requisições ao SDK.
 
-Uma chamada `TransactWriteItems` grava dois `Put`, na ordem DIGEST e AGENT.
-Cada um usa `attribute_not_exists(pk) AND attribute_not_exists(sk)`. Um item
-corrompido existente também impede sobrescrita. Cada invocação pública recebe
-um `ClientRequestToken` UUID novo; eventuais retentativas internas pertencem ao
-cliente emprestado e preservam a mesma requisição. Não há retentativa no adapter,
-compensação, reparo ou geração de outro segredo após incerteza.
+Uma chamada `TransactWriteItems` grava dois `Put`, na ordem DIGEST e AGENT. Cada um usa
+`attribute_not_exists(pk) AND attribute_not_exists(sk)`. Um item corrompido existente também impede
+sobrescrita. Cada invocação pública recebe um `ClientRequestToken` UUID novo; eventuais retentativas
+internas pertencem ao cliente emprestado e preservam a mesma requisição. Não há retentativa no
+adapter, compensação, reparo ou geração de outro segredo após incerteza.
 
-Reimportar uma identidade ocupada não é sucesso idempotente. Somente
-`TransactionCanceledException` com dois motivos ordenados, limitados a `None`
-e `ConditionalCheckFailed`, com pelo menos uma falha condicional, permite
-investigar colisão. O adapter descobre DIGEST com leitura forte, inspeciona o
-endereço AGENT solicitado também com leitura forte e confirma o par real do
-agente descoberto por snapshot atômico. Só a ocupação coerente permite
-`RefreshTokenConflict`; órfãos, corrupção, leituras falhas, motivos ambíguos ou
-mistos e falhas de serviço continuam `RefreshTokenUnavailable`.
+Reimportar uma identidade ocupada não é sucesso idempotente. Somente `TransactionCanceledException`
+com dois motivos ordenados, limitados a `None` e `ConditionalCheckFailed`, com pelo menos uma falha
+condicional, permite investigar colisão. O adapter descobre DIGEST com leitura forte, inspeciona o
+endereço AGENT solicitado também com leitura forte e confirma o par real do agente descoberto por
+snapshot atômico. Só a ocupação coerente permite `RefreshTokenConflict`; órfãos, corrupção, leituras
+falhas, motivos ambíguos ou mistos e falhas de serviço continuam `RefreshTokenUnavailable`.
 
 Respostas precisam ser mapas com `ResponseMetadata`, HTTPStatusCode inteiro
 200 e RequestId string não vazia. Uma resposta perdida ou malformada pode
@@ -86,23 +87,20 @@ pode posteriormente observar esse par, sem recuperar o segredo pelo storage.
 
 ## Validação e snapshot
 
-`validate` valida o contexto, calcula o digest e busca DIGEST com
-`ConsistentRead=True`. Ausência é somente a omissão de `Item` em envelope de
-sucesso válido. Se presente, o registro completo deve ser válido e corresponder
-à chave solicitada antes de derivar o endereço do agente.
+`validate` valida o contexto, calcula o digest e busca DIGEST com `ConsistentRead=True`. Ausência é
+somente a omissão de `Item` em envelope de sucesso válido. Se presente, o registro completo deve ser
+válido e corresponder à chave solicitada antes de derivar o endereço do agente.
 
-Em seguida, `TransactGetItems` lê DIGEST e AGENT, nessa ordem, em um único
-snapshot BASE. O resultado precisa ter duas posições. Posições nulas ou vazias
-após descoberta presente, par parcial, campos inválidos, identidade alterada ou
-registros discordantes produzem indisponibilidade. Mesmo o desaparecimento de
-ambos os itens nessa janela não é tratado como ausência. A decisão usa o
+Em seguida, `TransactGetItems` lê DIGEST e AGENT, nessa ordem, em um único snapshot BASE. O
+resultado precisa ter duas posições. Posições nulas ou vazias após descoberta presente, par parcial,
+campos inválidos, identidade alterada ou registros discordantes produzem indisponibilidade. Mesmo o
+desaparecimento de ambos os itens nessa janela não é tratado como ausência. A decisão usa o
 snapshot; o registro preliminar não autoriza acesso.
 
-Só um par íntegro, não revogado e com `issued_at <= now < token_expires_at`
-retorna o registro. Os demais pares íntegros retornam `None`. Corrupção precede
-inatividade, inclusive para registros expirados, revogados ou de emissão futura.
-Não há limpeza na leitura. Uma revogação pode ocorrer depois do snapshot:
-validar não concede um lease.
+Só um par íntegro, não revogado e com `issued_at <= now < token_expires_at` retorna o registro. Os
+demais pares íntegros retornam `None`. Corrupção precede inatividade, inclusive para registros
+expirados, revogados ou de emissão futura. Não há limpeza na leitura. Uma revogação pode ocorrer
+depois do snapshot: validar não concede um lease.
 
 ## Existência de refresh ativo por agente
 
@@ -138,76 +136,65 @@ segredo, retentativa ou alteração do cliente durante a consulta.
 
 ## Uso e revogação por CAS
 
-`mark_used` e `revoke` validam segredo e `RefreshTokenMutation` antes do SDK, sem
-chamar a fábrica. O segredo é opaco, inclusive whitespace. A descoberta DIGEST
-é forte e precede o mesmo snapshot atômico completo de DIGEST e AGENT usado na
-validação. DIGEST ausente retorna `False`; descoberta presente seguida de par
-parcial ou inválido produz indisponibilidade, inclusive para versão stale ou
+`mark_used` e `revoke` validam segredo e `RefreshTokenMutation` antes do SDK, sem chamar a fábrica.
+O segredo é opaco, inclusive whitespace. A descoberta DIGEST é forte e precede o mesmo snapshot
+atômico completo de DIGEST e AGENT usado na validação. DIGEST ausente retorna `False`; descoberta
+presente seguida de par parcial ou inválido produz indisponibilidade, inclusive para versão stale ou
 registro inativo. Não há busca de um endereço AGENT desconhecido nem limpeza.
 
 Só um par íntegro com versão igual a `expected_version`, não revogado e com
-`issued_at <= mutation.now < token_expires_at` é elegível. Uso também exige
-`last_used_at` nulo ou `mutation.now >= last_used_at`. Revogação pode anteceder
-um uso anterior dentro do intervalo de validade. A comparação usa datetimes e
-precisão de microssegundos, sem relógio do sistema. Pares íntegros inelegíveis
-retornam `False`, inclusive quando a versão do chamador excede o máximo do
-storage. Uma versão persistida máxima elegível produz indisponibilidade antes
-da escrita; versões persistidas inválidas falham antes das guardas.
+`issued_at <= mutation.now < token_expires_at` é elegível. Uso também exige `last_used_at` nulo ou
+`mutation.now >= last_used_at`. Revogação pode anteceder um uso anterior dentro da validade. A
+comparação usa datetimes e precisão de microssegundos, sem relógio do sistema. Pares íntegros
+inelegíveis retornam `False`, inclusive quando a versão do chamador excede o máximo do storage. Uma
+versão persistida máxima elegível produz indisponibilidade antes da escrita; versões persistidas
+inválidas falham antes das guardas.
 
-Uma única transação contém dois `Update`, DIGEST e AGENT nessa ordem. Cada
-condição compara todos os atributos conhecidos não chave com os AttributeValues
-brutos daquela projeção: discriminadores, identidade, fingerprint, timestamps,
-versão e TTL, incluindo `NULL` explícito. Isso é igualdade tipada do DynamoDB;
-não é uma garantia de representação física contra escritores externos. Somente
-o timestamp escolhido (`last_used_at` ou `revoked_at`) e `version + 1` mudam.
-O novo timestamp usa UTC com seis casas e `+00:00`. Grafias dos demais timestamps,
-TTL e atributos desconhecidos são preservados. Não há substituição integral,
-reparo, compensação, fallback ou retentativa no adapter.
+Uma única transação contém dois `Update`, DIGEST e AGENT nessa ordem. Cada condição compara todos os
+atributos conhecidos não chave com os AttributeValues brutos daquela projeção: discriminadores,
+identidade, fingerprint, timestamps, versão e TTL, incluindo `NULL` explícito. Isso é igualdade
+tipada do DynamoDB; não é uma garantia de representação física contra escritores externos. Somente o
+timestamp escolhido (`last_used_at` ou `revoked_at`) e `version + 1` mudam. O novo timestamp usa UTC
+com seis casas e `+00:00`. Grafias dos demais timestamps, TTL e atributos desconhecidos são
+preservados. Não há substituição integral, reparo, compensação, fallback ou retentativa no adapter.
 
-Somente envelope HTTP200 válido com RequestId não vazio confirma `True`. Apenas
-um `TransactionCanceledException` com dois motivos ordenados limitados a `None`
-e `ConditionalCheckFailed`, com pelo menos uma falha, permite nova leitura
-atômica do par nos endereços originais. Ela permite `False` somente para par
-válido e coerente, valores imutáveis idênticos e versão estritamente maior que
-a versão esperada. Os imutáveis são digest, tenant, agente, fingerprint, emissão
-e expiração decodificados. Isso classifica o estado observado, sem identificar
-o escritor ou provar uma cadeia histórica completa de mutações.
+Somente envelope HTTP200 válido com RequestId não vazio confirma `True`. Apenas um
+`TransactionCanceledException` com dois motivos ordenados limitados a `None` e
+`ConditionalCheckFailed`, com pelo menos uma falha, permite nova leitura atômica do par nos
+endereços originais. Ela permite `False` somente para par válido e coerente, valores imutáveis
+idênticos e versão estritamente maior que a versão esperada. Os imutáveis são digest, tenant,
+agente, fingerprint, emissão e expiração decodificados. Isso classifica o estado observado, sem
+identificar o escritor ou provar uma cadeia histórica completa de mutações.
 
-Versão igual ou menor, imutáveis alterados, par parcial, corrupção ou releitura
-falha continuam indisponibilidade. Conflitos de serviço, capacidade e motivos
-mistos ou malformados também são indisponibilidade, sem releitura classificadora.
-Uma resposta perdida ou malformada após commit permanece indisponibilidade,
-mesmo que o par resultante exista. Uma chamada pública independente posterior
-com versão antiga pode retornar `False` por seu próprio snapshot válido; isso
-não atribui o commit anterior. Cada escrita usa um novo UUID ClientRequestToken,
-sem reutilização entre chamadas ou geração de outro segredo após incerteza.
+Versão igual ou menor, imutáveis alterados, par parcial, corrupção ou releitura falha continuam
+indisponibilidade. Conflitos de serviço, capacidade e motivos mistos ou malformados também são
+indisponibilidade, sem releitura classificadora. Uma resposta perdida ou malformada após commit
+permanece indisponibilidade, mesmo que o par resultante exista. Uma chamada pública independente
+posterior com versão antiga pode retornar `False` por seu próprio snapshot válido; isso não atribui
+o commit anterior. Cada escrita usa um novo UUID ClientRequestToken, sem reutilização entre chamadas
+ou geração de outro segredo após incerteza.
 
 ## Integridade, privacidade e limites
 
-TTL é coleta assíncrona e não determina autorização. A exclusão de AGENT antes
-de DIGEST causa indisponibilidade; sem DIGEST, a descoberta retorna `None`.
-Duas projeções sujeitas a TTL não permitem descobrir um órfão histórico em um
-endereço de outro agente desconhecido. O adapter evita criar pares parciais
-pela transação e falha fechado para inconsistências encontradas; não garante
+TTL é coleta assíncrona e não determina autorização. A exclusão de AGENT antes de DIGEST causa
+indisponibilidade; sem DIGEST, a descoberta retorna `None`. Duas projeções sujeitas a TTL não
+permitem descobrir um órfão histórico em um endereço de outro agente desconhecido. O adapter evita
+criar pares parciais pela transação e falha fechado para inconsistências encontradas; não garante
 ausência universal de órfãos nem unicidade de digest por toda a vida do sistema.
 
-Erros públicos usam somente `operation=insert_refresh`,
-`operation=validate_refresh`, `operation=has_active_refresh`, `operation=mutate_refresh` ou
-`operation=create_secret`, com encadeamento
-suprimido. Plaintext, fingerprint e conteúdo de registros não aparecem nos
-erros públicos, repr, traceback formatado ou diagnósticos emitidos pelo produto,
-inclusive chamadas ao logger raiz e encaminhamento de erros do SDK. O adapter
-não emite logs. Fingerprint e campos de domínio são obrigatórios nos payloads
-SDK dos dois itens; plaintext permanece ausente de requisições e persistência.
+Erros públicos usam somente `operation=insert_refresh`, `operation=validate_refresh`,
+`operation=has_active_refresh`, `operation=mutate_refresh` ou `operation=create_secret`, com
+encadeamento suprimido. Plaintext, fingerprint e conteúdo de registros não aparecem nos erros
+públicos, repr, traceback formatado ou diagnósticos emitidos pelo produto, inclusive chamadas ao
+logger raiz e encaminhamento de erros do SDK. O adapter não emite logs. Fingerprint e campos de
+domínio são obrigatórios nos payloads SDK dos dois itens; plaintext permanece ausente de requisições
+e persistência.
 
-A garantia cobre as superfícies controladas pelo produto. O cliente emprestado
-pode emitir seus próprios dumps de protocolo e payload quando logging DEBUG do
-SDK estiver habilitado. Esta fatia não garante segredo em todos os logs do
-processo e não altera cliente, handlers, filtros, níveis ou eventos globais.
-Uma política de diagnóstico em runtime exige desenho e verificação separados.
+A garantia cobre as superfícies controladas pelo produto. O cliente emprestado pode emitir seus
+próprios dumps de protocolo e payload quando logging DEBUG do SDK estiver habilitado. Esta fatia não
+garante segredo em todos os logs do processo e não altera cliente, handlers, filtros, níveis ou
+eventos globais. Uma política de diagnóstico em runtime exige desenho e verificação separados.
 
-Moto oferece evidência em memória dos itens, condições e interleavings determinísticos
-do CAS. Não certifica ordenação ou conflitos reais da AWS, coleta TTL, durabilidade,
-reinício, isolamento de serviço ou reutilização de segredos em produção.
-Faltam wiring e migração; esta fatia não autoriza cutover
-ou migração de dados ativos. #280 permanece aberto.
+Moto oferece evidência em memória dos itens, condições e interleavings determinísticos do CAS. Não
+certifica ordenação ou conflitos reais da AWS, coleta TTL, durabilidade, reinício, isolamento de
+serviço ou reutilização de segredos em produção. Este contrato não autoriza migrar dados ativos.

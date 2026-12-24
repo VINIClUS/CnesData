@@ -12,18 +12,18 @@ import pytest
 from cnes_domain.control_plane.dispatch_start import DispatchStartClaim
 from cnes_domain.control_plane.entities import RunDispatch
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
-from cnes_domain.control_plane.execution_quota import execution_period
-from cnes_domain.orchestration.dispatch_admission import (
-    AdmissionDependencies,
-    EnvironmentAdmission,
-    dispatch_holder,
-)
-from cnes_domain.ports.environment_gate import (
+from cnes_domain.environment_gate.execution_quota import execution_period
+from cnes_domain.environment_gate.ports import (
     DeferralReason,
     DispatchDeferred,
     ExecutionObservation,
     ExecutionPresence,
     UnitAdmission,
+)
+from cnes_domain.orchestration.dispatch_admission import (
+    AdmissionDependencies,
+    EnvironmentAdmission,
+    dispatch_holder,
 )
 from packages.cnes_domain.tests.orchestration.test_dispatch_admission import (
     ENV,
@@ -43,9 +43,9 @@ if TYPE_CHECKING:
         CancelReservedRunDispatch,
         FinishRunDispatch,
     )
-    from cnes_domain.control_plane.environment_gate import AcquireUnitPermit, ReleaseUnitPermit
+    from cnes_domain.environment_gate.gate import AcquireUnitPermit, ReleaseUnitPermit
+    from cnes_domain.kernel.types import TenantId
     from cnes_domain.ports.control_plane import ControlPlanePort
-    from cnes_domain.types import TenantId
 
 HASH = "a" * 64
 

@@ -9,11 +9,8 @@ from typing import Any, cast
 import pytest
 from pydantic import ValidationError
 
-from cnes_domain.ports.audit import AuditSinkPort
-from cnes_domain.ports.control_plane import ControlPlanePort
-from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
-from cnes_domain.ports.object_store import ObjectStat, ObjectStorePort
-from cnes_domain.ports.processing import (
+from cnes_domain.environment_gate.ports import UNGATED_ADMISSION
+from cnes_domain.execution.ports import (
     CancelRunExecution,
     ConcurrencyPolicy,
     ExecutionCallbacks,
@@ -25,6 +22,9 @@ from cnes_domain.ports.processing import (
     RunUnitMessage,
     StartRunExecution,
 )
+from cnes_domain.outbox.sink import AuditSinkPort
+from cnes_domain.ports.control_plane import ControlPlanePort
+from cnes_domain.ports.object_store import ObjectStat, ObjectStorePort
 from cnes_domain.ports.repository import (
     EquipeRepository,
     EstabelecimentoRepository,

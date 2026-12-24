@@ -13,14 +13,14 @@ from central_api.routes.serving import (
     signed_serving_delivery,
 )
 from central_api.services.serving_access import ServingUnavailable
-from central_api.serving import (
+from central_api.serving.aws_signed import (
     ServingKeyForbidden,
     ServingSigningUnavailable,
     SignedServingGrant,
     SignedServingRequest,
 )
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.serving import ServingRequest
-from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from central_api.serving.aws_signed import S3SignedServingAccess

@@ -10,22 +10,18 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.claims import InboxClaim
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     PermanentBillingError,
     StaleInboxClaim,
 )
-from cnes_domain.billing.inbox import (
-    InboxAcceptResult,
-    InboxClaim,
-    InboxDisposition,
-    StripeEvent,
-)
-from cnes_domain.billing.models import ReadConsistency
-from cnes_domain.billing.ports import WebhookInboxPort
-from cnes_infra.billing.keys import STRIPE_RECOVERY_DUE_PARTITION, stripe_event_key
-from cnes_infra.billing.webhook_inbox import WebhookInbox
-from cnes_infra.billing.webhook_inbox_items import (
+from cnes_domain.billing.core.models import ReadConsistency
+from cnes_domain.billing.inbox.events import InboxAcceptResult, InboxDisposition, StripeEvent
+from cnes_domain.billing.inbox.ports import WebhookInboxPort
+from cnes_infra.billing.core.keys import STRIPE_RECOVERY_DUE_PARTITION, stripe_event_key
+from cnes_infra.billing.stripe.webhook_inbox import WebhookInbox
+from cnes_infra.billing.stripe.webhook_inbox_items import (
     STRIPE_INBOX_RETRY_MAX_SECONDS,
     STRIPE_PROCESSING_LEASE_SECONDS,
     STRIPE_WEBHOOK_EVENT_TYPES,

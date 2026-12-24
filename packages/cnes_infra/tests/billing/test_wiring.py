@@ -12,31 +12,34 @@ from uuid import UUID
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.errors import EntitlementDenied
-from cnes_domain.billing.execution_policy import BillingConcurrencyPolicy, BillingExecutionStarted
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.errors import EntitlementDenied
+from cnes_domain.billing.core.execution_policy import (
+    BillingConcurrencyPolicy,
+    BillingExecutionStarted,
+)
+from cnes_domain.billing.core.models import (
     BillingEnforcementMode,
     EntitlementAction,
     SubscriptionStatus,
 )
-from cnes_domain.billing.shadow import ShadowObservation
+from cnes_domain.billing.core.shadow import ShadowObservation
 from cnes_domain.control_plane.entities import Run, RunDependency, RunDispatch
 from cnes_domain.control_plane.enums import DispatchState, RunState
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
-from cnes_infra.billing import (
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.runtime.profiles import BillingMode
+from cnes_infra.billing.settings.settings import (
     LOCAL_BILLING_SETTINGS,
     BillingConfigurationError,
-    BillingGateResources,
     BillingSettings,
-    build_entitlement_gate,
-    build_execution_callbacks,
 )
-from cnes_infra.billing.cache import LocalEntitlementCache
-from cnes_infra.billing.wiring import (
+from cnes_infra.billing.wiring.cache import LocalEntitlementCache
+from cnes_infra.billing.wiring.enforcement import (
     RESERVATION_TTL,
+    BillingGateResources,
     ChainedExecutionStarted,
     ShadowEntitlementGate,
+    build_entitlement_gate,
+    build_execution_callbacks,
 )
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME, make_snapshot
 from packages.cnes_infra.tests.billing.quota_support import (
@@ -51,7 +54,7 @@ from packages.cnes_infra.tests.billing.shadow_support import shadow_events, shad
 OFF = BillingEnforcementMode.OFF
 SHADOW = BillingEnforcementMode.SHADOW
 ENFORCE = BillingEnforcementMode.ENFORCE
-SHADOW_LOGGER = "cnes_domain.billing.shadow"
+SHADOW_LOGGER = "cnes_domain.billing.core.shadow"
 
 
 def _clock() -> datetime:

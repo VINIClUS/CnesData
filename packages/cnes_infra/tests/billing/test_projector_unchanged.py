@@ -5,8 +5,8 @@ from datetime import timedelta
 
 import pytest
 
-from cnes_domain.billing.errors import RetryableBillingError
-from cnes_domain.billing.inbox import InboxProcessingState
+from cnes_domain.billing.core.errors import RetryableBillingError
+from cnes_domain.billing.inbox.events import InboxProcessingState
 from packages.cnes_infra.tests.billing.test_projector import (
     PRICE_V2,
     STRONG,
@@ -46,7 +46,7 @@ def test_evento_repetido_sem_mudanca_mantem_versao_e_conclui_inbox():
 
 def test_evento_sem_mudanca_registra_log_de_projecao_inalterada(caplog):
     with projector_env() as env:
-        with caplog.at_level(logging.INFO, logger="cnes_infra.billing.projector"):
+        with caplog.at_level(logging.INFO, logger="cnes_infra.billing.stripe.projector"):
             _process_two(env)
     assert "stripe_projection_unchanged event_id=evt_02 version=1" in caplog.text
 

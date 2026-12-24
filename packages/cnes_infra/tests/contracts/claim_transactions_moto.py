@@ -10,8 +10,8 @@ import boto3
 from botocore.exceptions import ClientError, ReadTimeoutError
 from moto import mock_aws
 
-from cnes_domain.control_plane.environment_gate import PermitHolder, UnitPermit
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_domain.environment_gate.gate import PermitHolder, UnitPermit
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.contracts.clock import _NOW, MutableClock
 from packages.cnes_infra.tests.contracts.environment_gate_moto import semaphore_item
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (

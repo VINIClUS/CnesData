@@ -5,7 +5,10 @@ publicos de saude municipal, com isolamento por tenant.
 
 O piloto atual e Presidente Epitacio/SP. O tenant vem so da credencial (Bearer
 com membership ou certificado mTLS do agente) e e fixado por `ContextVar`
-(`cnes_domain.tenant.set_tenant_id()`).
+(`cnes_domain.kernel.set_tenant_id()`).
+
+O dashboard e usado por usuarios do municipio com acesso (membership) nos papeis
+`gestor` e `viewer`. Eles veem os dados do proprio municipio.
 
 ## Arquitetura Atual
 
@@ -17,7 +20,7 @@ Cognito); o perfil `local` (SQLite + filesystem) foi aposentado.
 |---|---|---|
 | `packages/cnes_contracts/` | Biblioteca | Contratos Pydantic, Protocols e JSON Schema |
 | `packages/cnes_domain/` | Biblioteca | Ports, modelos, pipeline primitives, tenant context |
-| `packages/cnes_infra/` | Biblioteca | Adapters local/aws, auth, billing, ingestion clients, telemetry |
+| `packages/cnes_infra/` | Biblioteca | Adapters AWS, auth, billing, ingestion clients, telemetry |
 | `apps/dump_agent_go/` | Edge agent | Extrai CNES, SIHD, BPA e SIA no ambiente municipal |
 | `apps/central_api/` | FastAPI | Jobs raw do edge, dashboard/serving, device flow e provisionamento |
 | `apps/data_processor/` | Worker | Normaliza, reconcilia e materializa documentos de serving |
@@ -28,7 +31,7 @@ Fluxo operacional:
 
 1. `dump_agent_go` descobre fontes locais, extrai dados e gera Parquet raw.
 2. O agente envia manifest raw e artefatos via `central_api` (`/api/v1/edge/*`).
-3. Artefatos ficam no object store do perfil (S3 ou filesystem) com SHA-256.
+3. Artefatos ficam no object store (S3) com SHA-256.
 4. `data_processor` executa normalize, reconcile e materialize por fonte.
 5. O dashboard le o documento de serving apontado por `current`.
 6. Regras de auditoria rodam fora deste repo.
@@ -38,20 +41,22 @@ Fluxo operacional:
 | Fonte | Edge | Downstream |
 |---|---|---|
 | CNES local | Firebird municipal via `dump_agent_go` | Serving CNES |
-| CNES nacional | Contrato raw DATASUS (`normalize_cnes_nacional`) | Serving CNES |
+| CNES nacional | Contrato raw DATASUS (`normalize_cnes_nacional`); codigo pronto, ingestao ainda nao ligada | Serving CNES |
 | SIHD | Base hospitalar local | Serving hospitalar |
 | BPA-Mag | Firebird 1.5 `BPAMAG.GDB` | Producao ambulatorial |
 | SIA | Arquivos DBF DATASUS | Producao ambulatorial e dimensoes |
 
 ## API
 
-Com o `central_api` em execucao:
+Nao ha fluxo documentado para subir o `central_api` localmente. Para consultar a API sem
+servidor, use o OpenAPI versionado. Segundo o codigo, o app serve tambem as rotas padrao do
+FastAPI (porta padrao 8000):
 
-| Recurso | URL |
+| Recurso | Caminho |
 |---|---|
-| Swagger UI | `http://localhost:8000/docs` |
-| ReDoc | `http://localhost:8000/redoc` |
-| OpenAPI runtime | `http://localhost:8000/openapi.json` |
+| Swagger UI | `/docs` |
+| ReDoc | `/redoc` |
+| OpenAPI runtime | `/openapi.json` |
 | OpenAPI versionado (verificado no CI) | `docs/contracts/openapi.json` |
 
 Regenerar o contrato versionado:
@@ -74,7 +79,7 @@ Pre-requisitos:
 Instalar as dependencias e criar a configuracao local:
 
 ```bash
-uv sync
+uv sync --locked --all-packages
 cp .env.example .env
 ```
 
@@ -103,12 +108,15 @@ Dashboard:
 ```bash
 cd apps/web_dashboard
 bun install
+bun run codegen
 bun run typecheck
 bun run test
 bun run build
 ```
 
 ## Documentacao
+
+Indice da documentacao: [docs/README.md](docs/README.md).
 
 Tabela de roteamento de docs (arquitetura, dicionarios de dados, perf,
 runbooks): secao `<resources>` em `CLAUDE.md`. Nao duplicada aqui para as

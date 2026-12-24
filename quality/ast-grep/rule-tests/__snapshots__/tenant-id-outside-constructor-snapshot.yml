@@ -30,16 +30,16 @@ snapshots:
       style: primary
       start: 37
       end: 45
-  from cnes_domain.types import TenantId as T:
+  from cnes_domain.kernel.types import TenantId as T:
     labels:
     - source: TenantId as T
       style: primary
-      start: 30
-      end: 43
+      start: 37
+      end: 50
     - source: TenantId
       style: secondary
-      start: 30
-      end: 38
+      start: 37
+      end: 45
   tenant = TenantId("354130"):
     labels:
     - source: TenantId
@@ -92,16 +92,16 @@ snapshots:
       style: secondary
       start: 13
       end: 30
-  "tenant = cast('cnes_domain.types.TenantId', raw)":
+  "tenant = cast('cnes_domain.kernel.types.TenantId', raw)":
     labels:
-    - source: "'cnes_domain.types.TenantId'"
+    - source: "'cnes_domain.kernel.types.TenantId'"
       style: primary
       start: 14
-      end: 42
-    - source: ('cnes_domain.types.TenantId', raw)
+      end: 49
+    - source: ('cnes_domain.kernel.types.TenantId', raw)
       style: secondary
       start: 13
-      end: 48
+      end: 55
   "tenant = cast(TenantId | None, raw)":
     labels:
     - source: TenantId

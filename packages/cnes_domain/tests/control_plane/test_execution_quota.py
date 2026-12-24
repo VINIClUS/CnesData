@@ -7,7 +7,7 @@ from typing import Any, cast
 
 import pytest
 
-from cnes_domain.control_plane.execution_quota import (
+from cnes_domain.environment_gate.execution_quota import (
     MONTHLY_ATTEMPT_LIMIT,
     AttemptOutcome,
     AttemptStatus,

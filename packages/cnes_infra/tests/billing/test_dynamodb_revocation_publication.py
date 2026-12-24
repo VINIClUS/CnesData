@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.errors import RetryableBillingError
-from cnes_domain.billing.models import ReservationStatus
-from cnes_domain.billing.revocation import FailDeniedPublicationCommand
+from cnes_domain.billing.core.errors import RetryableBillingError
+from cnes_domain.billing.core.models import ReservationStatus
+from cnes_domain.billing.revocation.service import FailDeniedPublicationCommand
 from cnes_domain.control_plane.enums import RunState
 from cnes_infra.control_plane.dynamodb_run_codec import run_item
 from packages.cnes_infra.tests.billing.quota_items_support import put_companion, put_reservation

@@ -8,8 +8,10 @@ from typing import Any
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from cnes_contracts import RawManifest
-from cnes_domain.types import TenantId  # noqa: TC001
-from cnes_domain.validators import require_key_component
+from cnes_domain.kernel import (
+    TenantId,
+    require_key_component,
+)
 
 
 class _FrozenSchema(BaseModel):

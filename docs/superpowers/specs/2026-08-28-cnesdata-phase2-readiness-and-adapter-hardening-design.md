@@ -1,5 +1,12 @@
 # CnesData Phase 2 Readiness and Adapter Hardening Design
 
+> **Histórico (documento de 2026-08-28).** Os adapters SQLite, de disco e o sink de auditoria local
+> descritos aqui saíram com o perfil local ([ADR 0004](../../adr/0004-fim-do-perfil-local.md)).
+> Ainda valem: a escrita imutável no S3 com `IfNoneMatch` e o alerta de que emulador não prova a
+> retenção do Object Lock.
+> Documento atual: [arquitetura](../../architecture.md) e
+> [ADR 0005, outbox](../../adr/0005-transactional-outbox.md).
+
 **Status:** Ready for review  
 **Date:** 2026-08-28  
 **Tracker:** [#93](https://github.com/VINIClUS/CnesData/issues/93)  

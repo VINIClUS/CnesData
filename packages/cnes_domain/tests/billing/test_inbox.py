@@ -5,10 +5,10 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from cnes_domain.billing.inbox import (
+from cnes_domain.billing.core.claims import InboxClaim
+from cnes_domain.billing.inbox.events import (
     STRIPE_EVENT_PAGE_LIMIT,
     InboxAcceptResult,
-    InboxClaim,
     InboxDisposition,
     InboxProcessingState,
     InboxRecoveryRecord,

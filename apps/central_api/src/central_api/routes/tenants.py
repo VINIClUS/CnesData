@@ -10,6 +10,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from central_api.http import validation_error
 from central_api.routes.billing import (
     BillingContext,
     _scoped_key,  # pyright: ignore[reportPrivateUsage]
@@ -19,37 +20,31 @@ from central_api.routes.billing import (
 )
 from central_api.routes.billing_errors import mapped_errors
 from central_api.routes.raw_jobs import get_control_plane
-from central_api.services.billing_gates import ApiBillingGates
-from central_api.validation_errors import validation_error
-from cnes_domain.billing.commands import (
-    CapacityReservationCommand,
-    CreateBilledTenantCommand,
-    GateRequest,
-    ReleaseCapacityCommand,
-)
-from cnes_domain.billing.errors import (
-    BillingError,
-    BillingTenantConflict,
-    EntitlementDenied,
-    IdempotencyConflict,
-    PermanentBillingError,
-    QuotaExceeded,
-)
-from cnes_domain.billing.models import (
+from central_api.services import ApiBillingGates
+from cnes_domain.billing.core import (
     BillingAccount,
     BillingAccountStatus,
     BillingAccountTenantLink,
+    BillingError,
+    BillingTenantConflict,
     CapacityKind,
     CapacityReservation,
+    CapacityReservationCommand,
+    CreateBilledTenantCommand,
     EntitlementAction,
+    EntitlementDenied,
+    GateRequest,
+    IdempotencyConflict,
+    PermanentBillingError,
+    QuotaExceeded,
     ReadConsistency,
+    ReleaseCapacityCommand,
     ReservationStatus,
+    ShadowObservation,
 )
-from cnes_domain.billing.shadow import ShadowObservation
-from cnes_domain.control_plane.entities import Tenant
-from cnes_domain.ports.control_plane import ControlPlanePort
-from cnes_domain.types import TenantId
-from cnes_domain.validators import require_key_component
+from cnes_domain.control_plane import Tenant
+from cnes_domain.kernel import TenantId, require_key_component
+from cnes_domain.ports import ControlPlanePort
 
 logger = logging.getLogger(__name__)
 

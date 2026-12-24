@@ -6,16 +6,19 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_domain.billing.inbox import ReconciliationRequest
-from cnes_domain.billing.revocation import RevocationResult
-from cnes_infra.billing.keys import revocation_sweep_cursor_key, stripe_reconciliation_cursor_key
-from cnes_infra.billing.reconciliation_cursor import DynamoReconciliationCursor
-from cnes_infra.billing.revocation_sweep import (
+from cnes_domain.billing.inbox.events import ReconciliationRequest
+from cnes_domain.billing.revocation.service import RevocationResult
+from cnes_infra.billing.core.keys import (
+    revocation_sweep_cursor_key,
+    stripe_reconciliation_cursor_key,
+)
+from cnes_infra.billing.core.reconciliation_cursor import DynamoReconciliationCursor
+from cnes_infra.billing.revocation.revocation_sweep import (
     REVOCATION_SWEEP_ACTOR_ID,
     PendingRevocationPort,
     RevocationSweep,

@@ -11,7 +11,7 @@ from scripts.codemods.pyright_literal_sites import LiteralSite, sites_from_pyrig
 if TYPE_CHECKING:
     from pathlib import Path
 
-_MODULE = "cnes_domain.types"
+_MODULE = "cnes_domain.kernel.types"
 
 
 def _diag(file: str, span: tuple[int, int, int], message: str) -> dict[str, Any]:
@@ -72,7 +72,7 @@ def test_envolve_literal_posicional_default_e_concatenado() -> None:
         LiteralSite(3, 6, 3, 23, "TenantId"),
     ]
     out = wrap_sites(source, sites, _MODULE)
-    assert out.startswith("from cnes_domain.types import TenantId\n")
+    assert out.startswith("from cnes_domain.kernel.types import TenantId\n")
     assert 'x = f(TenantId("354130"), "outro")' in out
     assert 'tenant_id: TenantId = TenantId("354130")' in out
     assert 'y = f(TenantId("prod-" + "z" * 2))' in out

@@ -34,6 +34,8 @@ um ciclo limitado e termina; a repetição é responsabilidade do scheduler.
 - Exit codes: 0 ciclo concluído; 1 falha retryable (`BillingError`,
   `SecretProviderError` retryable); 2 entrada ou configuração inválida.
 
+Fluxo completo: [billing-flow.md](../../docs/architecture/billing-flow.md).
+
 ## Cadência (agendamento é IaC, fora deste app)
 
 - `inbox --limit 100`: a cada 1 min. O backoff do inbox vai de 30 s a 1 h e o

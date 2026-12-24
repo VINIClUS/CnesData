@@ -12,7 +12,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from cnes_domain.control_plane.outbox import OutboxCursor, OutboxPage
-from cnes_domain.outbox_dispatcher import dispatch_once
+from cnes_domain.outbox.dispatcher import dispatch_once
 from cnes_domain.ports.control_plane import ControlPlanePort
 from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
 from packages.cnes_infra.tests.contracts.audit_sink_contract import audit_event, canonical_body

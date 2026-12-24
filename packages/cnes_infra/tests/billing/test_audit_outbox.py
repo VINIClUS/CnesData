@@ -10,14 +10,14 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from cnes_domain.billing.errors import BillingDependencyError
-from cnes_domain.billing.ports import BillingAuditPort
+from cnes_domain.billing.core.errors import BillingDependencyError
+from cnes_domain.billing.core.ports import BillingAuditPort
 from cnes_domain.control_plane.entities import OutboxEvent
-from cnes_infra.billing.audit_outbox import BestEffortBillingAudit, DynamoBillingAudit
-from cnes_infra.billing.keys import BILLING_AUDIT_TENANT_ID
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.billing.core.audit_outbox import BestEffortBillingAudit, DynamoBillingAudit
+from cnes_infra.billing.core.keys import BILLING_AUDIT_TENANT_ID
 from cnes_infra.control_plane.dynamodb_codec import decode_model
 from cnes_infra.control_plane.dynamodb_keys import item_key, outbox_key
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
     TABLE_NAME,
@@ -93,7 +93,7 @@ def test_append_repetido_registra_duplicata_sem_atributos(
     adapter = DynamoBillingAudit(client, TABLE_NAME)
     adapter.append(make_audit("checkout:cs_4"))
 
-    with caplog.at_level(logging.INFO, logger="cnes_infra.billing.audit_outbox"):
+    with caplog.at_level(logging.INFO, logger="cnes_infra.billing.core.audit_outbox"):
         adapter.append(make_audit("checkout:cs_4"))
 
     assert "billing_audit_duplicate event_id=checkout:cs_4" in caplog.text

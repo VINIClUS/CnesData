@@ -9,14 +9,14 @@ import polars as pl
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import NormalizeResult
 from cnes_contracts.manifests.raw import SourceType
-from data_processor.adapters.bpa_adapter import (
+from data_processor.pipeline import reconstruct_from_deltas
+from data_processor.sources.bpa.bpa_adapter import (
     RAW_ROW_KEY,
     canonicalize,
     prepare_raw,
     quality_issues,
     with_record_ids,
 )
-from data_processor.pipeline.delta_reconstruction import reconstruct_from_deltas
 from data_processor.sources.bpa.contract import (
     BPA_LAYOUT,
     PROVENANCE_SCHEMA,
@@ -33,8 +33,8 @@ if TYPE_CHECKING:
 
     from cnes_contracts.manifests.processing import NormalizeRequest
     from cnes_contracts.manifests.raw import RawManifest
-    from cnes_domain.orchestration.source_catalog import SubtypeLayout
-    from cnes_domain.ports.object_store import ObjectStorePort
+    from cnes_domain.ports import ObjectStorePort
+    from cnes_domain.source_catalog import SubtypeLayout
 
     type _CastSchema = Mapping[ColumnNameOrSelector | PolarsDataType, PolarsDataType]
 

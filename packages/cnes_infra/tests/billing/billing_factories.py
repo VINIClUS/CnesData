@@ -4,11 +4,8 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from cnes_domain.billing.commands import (
-    CreateBillingAccountCommand,
-    SnapshotWrite,
-)
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.commands import CreateBillingAccountCommand, SnapshotWrite
+from cnes_domain.billing.core.models import (
     BillingAccount,
     BillingAccountStatus,
     BillingAccountTenantLink,
@@ -19,8 +16,8 @@ from cnes_domain.billing.models import (
     SubscriptionStatus,
 )
 from cnes_domain.control_plane.entities import Tenant
-from cnes_domain.types import TenantId
-from cnes_infra.billing.keys import tenant_entity_key
+from cnes_domain.kernel.types import TenantId
+from cnes_infra.billing.core.keys import tenant_entity_key
 from cnes_infra.control_plane.dynamodb_codec import encode_model
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
     _TABLE_NAME,

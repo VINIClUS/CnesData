@@ -1,5 +1,11 @@
 # Fechamento de PROD-INFRA-005 e PROD-INFRA-007
 
+> **Histórico, parcialmente superado (documento de 2026-11-05).** Parte foi revista pelo
+> [amendment de 2026-11-07](2026-11-07-prod-delivery-external-ownership-amendment.md), e a entrega
+> passou ao Jenkins ([ADR 0007](../../adr/0007-jenkins-na-entrega.md)).
+> Ainda vale: o ensaio `fargate-write` existe no harness `tests/integration/aws_capability`.
+> Documento atual: [arquitetura](../../architecture.md#deploy-target).
+
 Status: adotado pelo dono em 2026-11-05. Emenda #382 e #384. Não abre tracker, roadmap ou permissão
 de deploy. As demais obrigações dos amendments de 2026-10-31 continuam valendo, salvo o que está
 transferido abaixo.

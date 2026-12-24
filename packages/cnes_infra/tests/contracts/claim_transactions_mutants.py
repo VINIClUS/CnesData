@@ -21,7 +21,7 @@ from cnes_domain.control_plane.enums import JobState
 from cnes_domain.control_plane.enums import RunUnitState as UnitState
 from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_infra.control_plane import dynamodb_claims
+from cnes_infra.control_plane_store import dynamodb_claims
 from packages.cnes_infra.tests.contracts.claims_memory import MemoryClaims
 
 if TYPE_CHECKING:
