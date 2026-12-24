@@ -4,7 +4,7 @@ Arquivo gerado: não edite à mão. Ele lista quantos módulos dependem de cada 
 de quantos módulos próprios partem dependências. Leia junto com
 [a interpretação](coupling.md), que explica as colunas.
 
-- Commit de origem (o último que mudou o código medido): `ee6958ef1b7bfed52bafabf109f7030d5e66a964`
+- Commit de origem (o último que mudou o código medido): `e60bec80a1a03d80d4d6b907439c38f52dccb61b`
 - Data do commit: 2026-12-24
 - Para regenerar, com o código já commitado:
 
@@ -51,11 +51,13 @@ uv run python -m scripts.quality.fitness.coupling_table > docs/architecture/coup
 | `cnes_infra.aws` | 6 | 7 | 0.54 | 0.02 | 0.44 |
 | `cnes_infra.billing` | 0 | 0 | - | - | - |
 | `cnes_infra.billing.catalog` | 5 | 6 | 0.55 | 0.00 | 0.45 |
-| `cnes_infra.billing.core` | 43 | 6 | 0.12 | 0.00 | 0.88 |
+| `cnes_infra.billing.core` | 38 | 5 | 0.12 | 0.00 | 0.88 |
+| `cnes_infra.billing.disabled` | 2 | 1 | 0.33 | 0.00 | 0.67 |
 | `cnes_infra.billing.quota` | 10 | 9 | 0.47 | 0.00 | 0.53 |
 | `cnes_infra.billing.revocation` | 4 | 4 | 0.50 | 0.22 | 0.28 |
-| `cnes_infra.billing.stripe` | 4 | 11 | 0.73 | 0.21 | 0.05 |
-| `cnes_infra.billing.wiring` | 4 | 3 | 0.43 | 0.00 | 0.57 |
+| `cnes_infra.billing.settings` | 10 | 1 | 0.09 | 0.00 | 0.91 |
+| `cnes_infra.billing.stripe` | 3 | 10 | 0.77 | 0.21 | 0.02 |
+| `cnes_infra.billing.wiring` | 5 | 3 | 0.38 | 0.08 | 0.54 |
 | `cnes_infra.control_plane` | 43 | 3 | 0.07 | 0.00 | 0.93 |
 | `cnes_infra.control_plane_store` | 6 | 16 | 0.73 | 0.00 | 0.27 |
 | `cnes_infra.executor` | 6 | 2 | 0.25 | 0.00 | 0.75 |
