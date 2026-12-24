@@ -25,7 +25,7 @@ from cnes_infra.observability.json_logging import configure_json_stdout
 
 from .billing_factories import NOW
 
-LOGGER_NAME = "cnes_infra.billing.core.metrics"
+LOGGER_NAME = "cnes_infra.billing.metrics"
 
 
 @pytest.fixture

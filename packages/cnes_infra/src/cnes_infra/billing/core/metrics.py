@@ -13,7 +13,7 @@ from cnes_domain.billing.core import BillingMetric, BillingMetricsPort, Subscrip
 from cnes_infra.observability import JsonLogFormatter
 
 BILLING_METRICS_NAMESPACE = "CnesData/Billing"
-EMF_LOGGER_NAME = "cnes_infra.billing.core.metrics.emf"
+EMF_LOGGER_NAME = "cnes_infra.billing.metrics.emf"
 ALLOWED_DIMENSIONS = frozenset({"Environment", "EventType", "Reason", "SubscriptionStatus"})
 
 _ENVIRONMENT = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
@@ -98,7 +98,7 @@ class CloudWatchBillingMetrics:
         if _ENVIRONMENT.match(environment) is None:
             raise ValueError("reason=environment_invalid")
         self._environment = environment
-        self._logger = logger or logging.getLogger("cnes_infra.billing.core.metrics")
+        self._logger = logger or logging.getLogger("cnes_infra.billing.metrics")
 
     def emit(self, metric: BillingMetric) -> None:
         """Emite a métrica como EMF; métricas inválidas são descartadas com aviso."""
