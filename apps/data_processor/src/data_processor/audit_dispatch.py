@@ -10,7 +10,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, cast
 
 from cnes_domain.orchestration.mode_canary import is_mode_canary_namespace
-from cnes_domain.outbox_dispatcher import dispatch_once
+from cnes_domain.outbox.dispatcher import dispatch_once
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane.entities import OutboxEvent
     from cnes_domain.control_plane.outbox import OutboxCursor, OutboxPage
     from cnes_domain.orchestration.mode_canary import AuditObserveLocator
-    from cnes_domain.outbox_dispatcher import DispatchResult
+    from cnes_domain.outbox.dispatcher import DispatchResult
     from cnes_domain.ports.audit import AuditSinkPort
     from cnes_domain.ports.control_plane import ControlPlanePort
     from data_processor.aws_composition import AwsAuditRuntime

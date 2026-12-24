@@ -23,7 +23,8 @@ igual a Ce, sem contar a composição dos apps, era 0,71.
    fachada. Exceção: entrypoints e composição de `central_api`, `data_processor` e `billing_worker`.
 2. **Componente é um assunto.** O que muda junto fica junto. O que é gravado na mesma transação do
    DynamoDB pode cruzar componentes, mas em um sentido só.
-3. **Zero ciclos**, contando import tardio e import só de tipo.
+3. **Zero ciclos.** O gate `checks.d/33` conta import tardio, mas não import só de tipo. Os de tipo
+   ficam a cargo dos contratos do `.importlinter`, que os enxerga.
 4. **Quem é de fora importa a fachada**, o `__init__` do componente. O import-linter garante.
    A fachada exporta só o que tem uso externo.
 5. **`Protocol` só onde há variação real**: um adapter que se troca ou se simula em teste.
@@ -33,8 +34,9 @@ igual a Ce, sem contar a composição dos apps, era 0,71.
 
 ## Motivo
 
-O dono pediu essas regras em 2026-12-24. D não vira gate porque o jeito fácil de melhorar o número
-é criar interface sem uso, o que piora o código. O gate de D já existiu e foi retirado em 2026-12-21.
+O dono pediu essas regras em 2026-12-24. D não vira gate porque o jeito fácil de melhorar o
+número é criar interface sem uso, o que piora o código. O gate de D já existiu e foi retirado em
+2026-12-21.
 
 ## Consequências
 

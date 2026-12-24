@@ -23,11 +23,11 @@ from cnes_domain.control_plane.enums import (
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.control_plane.transitions import transition_run_unit
+from cnes_domain.ports.control_plane import ControlPlanePort
 from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import get_item, transact
 from cnes_infra.billing.dynamodb_quota_actions import StoredCompanion, stored_companion
 from cnes_infra.billing.keys import Key, run_billing_key
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import (
     Item,
     check_action,
@@ -112,7 +112,7 @@ class RunCancellation:
     """Cancela as unidades de um Run fenceado e liquida reserva e dispatch."""
 
     def __init__(
-        self, client: Any, table_name: str, plane: DynamoDBControlPlane, clock: ClockPort
+        self, client: Any, table_name: str, plane: ControlPlanePort, clock: ClockPort
     ) -> None:
         self._client = client
         self._table = table_name

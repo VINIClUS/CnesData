@@ -26,7 +26,7 @@ from apps.central_api.tests.routes.test_pointer_only_cutover import (
     _publishing_run,
     _stage_objects,
 )
-from central_api.ratelimit import limiter
+from central_api.http.ratelimit import limiter
 from cnes_contracts import RawManifest, SnapshotMode, SourceType, manifest_sha256
 from cnes_domain.control_plane.entities import Membership, Tenant
 from cnes_domain.types import TenantId

@@ -5,9 +5,9 @@ from datetime import timedelta
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.control_plane.dispatch_start import bind_started_dispatch
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.control_plane.errors import Conflict
+from cnes_domain.orchestration.dispatch_start import bind_started_dispatch
 from packages.cnes_infra.tests.contracts.clock import (
     MutableClock,
     _claim_unit_command,

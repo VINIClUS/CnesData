@@ -6,11 +6,7 @@ from typing import Final
 
 import polars as pl
 
-from cnes_domain.orchestration.source_definitions.sihd import (
-    SIHD_DEFINITION,
-    SIHD_DEPENDENCIES,
-    SIHD_LAYOUT,
-)
+from cnes_domain.source_catalog.sihd import SIHD_DEFINITION, SIHD_DEPENDENCIES, SIHD_LAYOUT
 from data_processor.pipeline.serving_pii import PII_DENY_LIST
 
 SUBTYPE_INTERNACAO: Final = "SIHD_INTERNACAO"

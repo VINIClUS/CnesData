@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from cnes_domain.billing.revocation import RevocableRunPage, RevokeRunCommand
     from cnes_domain.control_plane.commands import ClaimRunUnit
     from cnes_domain.control_plane.entities import OutboxEvent, Run, RunUnit
+    from cnes_domain.ports.control_plane import ControlPlanePort
     from cnes_domain.types import TenantId
     from cnes_infra.billing.dynamodb_quota_actions import StoredCompanion
     from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
@@ -166,7 +167,8 @@ class DynamoBillingMixin(DynamoBillingFencesMixin):
     def _revocation_store(self) -> DynamoRevocationStore:
         from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 
-        return DynamoRevocationStore(self._client, self._table_name, self._clock)
+        plane = cast("ControlPlanePort", self)
+        return DynamoRevocationStore(self._client, self._table_name, plane, self._clock)
 
 
 def _stored(item: Item | None) -> StoredCompanion | None:

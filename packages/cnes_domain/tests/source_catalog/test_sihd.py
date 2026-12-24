@@ -6,17 +6,13 @@ import subprocess
 import sys
 
 from cnes_domain.control_plane.entities import RunDependency
-from cnes_domain.orchestration.source_catalog import (
+from cnes_domain.source_catalog.catalog import (
     PipelineLayout,
     SourceCatalog,
     SubtypeLayout,
     build_source_catalog,
 )
-from cnes_domain.orchestration.source_definitions.sihd import (
-    SIHD_DEFINITION,
-    SIHD_DEPENDENCIES,
-    SIHD_LAYOUT,
-)
+from cnes_domain.source_catalog.sihd import SIHD_DEFINITION, SIHD_DEPENDENCIES, SIHD_LAYOUT
 
 
 def test_dependencias_sihd_exigem_internacao_e_procedimento() -> None:
@@ -70,10 +66,8 @@ def test_catalogo_aceita_sihd_isolado_e_junto_com_cnes() -> None:
 
 def test_importa_definicao_sem_ciclo_em_qualquer_ordem() -> None:
     orders = (
-        "import cnes_domain.control_plane.entities\n"
-        "import cnes_domain.orchestration.source_definitions.sihd",
-        "import cnes_domain.orchestration.source_definitions.sihd\n"
-        "import cnes_domain.control_plane.entities",
+        "import cnes_domain.control_plane.entities\nimport cnes_domain.source_catalog.sihd",
+        "import cnes_domain.source_catalog.sihd\nimport cnes_domain.control_plane.entities",
     )
     for code in orders:
         result = subprocess.run(  # noqa: S603

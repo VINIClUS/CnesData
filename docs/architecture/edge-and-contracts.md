@@ -118,7 +118,7 @@ vivem na memória do processo da API. Certificados emitidos e refresh tokens fic
 **Como o mTLS é verificado.** Segundo o código, o proxy (Caddy) prova a posse da chave e
 sobrescreve `X-SSL-Client-Cert`. O `central_api` só confia nesse header se ele vier de
 `TRUSTED_PROXY_CIDRS`, e revalida cadeia, serial ativo e refresh token
-(`apps/central_api/src/central_api/agent_auth.py`). O Caddyfile não está neste repositório; a
+(`apps/central_api/src/central_api/http/agent_auth.py`). O Caddyfile não está neste repositório; a
 configuração esperada é `client_auth verify_if_given`. Tenant e agente vêm das extensões
 `1.3.6.1.4.1.67386.1.{1,2}` (PEN IANA 67386), em DER UTF8String; ver
 [agent-certificate-oids.md](../contracts/agent-certificate-oids.md). O isolamento por tenant está em

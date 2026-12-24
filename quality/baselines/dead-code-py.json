@@ -46,7 +46,7 @@
     "packages/cnes_domain/src/cnes_domain/models/extraction.py::unused-class::ExtractionParams": 1,
     "packages/cnes_domain/src/cnes_domain/observability.py::unused-variable::tracer": 1,
     "packages/cnes_domain/src/cnes_domain/orchestration/processor_retention.py::unused-function::plan_processor_retention": 1,
-    "packages/cnes_domain/src/cnes_domain/orchestration/source_catalog.py::unused-method::SourceCatalog.for_source": 1,
+    "packages/cnes_domain/src/cnes_domain/source_catalog/catalog.py::unused-method::SourceCatalog.for_source": 1,
     "packages/cnes_domain/src/cnes_domain/pipeline/circuit_breaker.py::unused-method::CircuitBreaker.call_async": 1,
     "packages/cnes_domain/src/cnes_domain/pipeline/circuit_breaker.py::unused-property::CircuitBreaker.is_open": 1,
     "packages/cnes_domain/src/cnes_domain/ports/repository.py::unused-class::EquipeRepository": 1,

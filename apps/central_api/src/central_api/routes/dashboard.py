@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Request
 
-from central_api.openapi_responses import detail_errors
+from central_api.http.openapi_responses import detail_errors
 from central_api.routes.tenant_discovery import AwsMeResponse, memberships, require_principal
 
 router = APIRouter(tags=["dashboard"])

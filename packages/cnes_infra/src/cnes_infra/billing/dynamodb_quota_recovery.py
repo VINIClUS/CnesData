@@ -41,11 +41,12 @@ from cnes_infra.billing.dynamodb_quota_settlement import (
     ReservationTransition,
 )
 from cnes_infra.billing.keys import (
+    EDGE_AGENT_SCOPE,
     QUOTA_RESERVATION_DUE_INDEX,
     QUOTA_RESERVATION_DUE_PARTITION,
+    TENANT_CAPACITY_SCOPE,
     Key,
 )
-from cnes_infra.control_plane.billed_tenant import TENANT_CAPACITY_SCOPE
 from cnes_infra.control_plane.dynamodb_codec import (
     Item,
     absent_check_action,
@@ -55,7 +56,6 @@ from cnes_infra.control_plane.dynamodb_codec import (
     put_action,
 )
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key, run_entity_key
-from cnes_infra.control_plane.edge_registration import EDGE_AGENT_SCOPE
 
 _CURSOR_CODE = "invalid_recovery_cursor"
 RESERVATION_LEASE_RENEWAL = timedelta(minutes=15)

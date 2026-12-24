@@ -60,7 +60,7 @@ Header, corpo ou path sozinhos não definem o tenant.
   membership (`aws_activation_gate`, em
   [`activation.py`](../../apps/central_api/src/central_api/activation.py)).
 - `require_agent_cert` e `edge_identity_from_cert`
-  ([`agent_auth.py`](../../apps/central_api/src/central_api/agent_auth.py)) derivam a
+  ([`agent_auth.py`](../../apps/central_api/src/central_api/http/agent_auth.py)) derivam a
   identidade do certificado verificado.
 - Os dados são separados por tenant: partição `TENANT#...` no DynamoDB (`tenant_partition`) e
   objetos em `raw/<tenant>/...` (`_data_key`, em `services/raw_ingestion.py`).

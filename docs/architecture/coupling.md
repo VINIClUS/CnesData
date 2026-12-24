@@ -21,7 +21,8 @@ O pacote pai e cada subpacote são componentes diferentes.
 - **A** (abstração): `Protocol` e ABC sobre o total de unidades públicas (essas, mais classes com
   comportamento e funções). Tipo de dado sem método público não conta.
 - **D** (distância da sequência principal): |A + I - 1|. Perto de 1 com I baixo, é estável e
-  concreto: caro de mudar. É informativo, sem gate ([ADR 0009](../adr/0009-componentes-e-fachadas.md)).
+  concreto: caro de mudar. É informativo, sem gate: ver o
+  [ADR 0009](../adr/0009-componentes-e-fachadas.md).
 
 I não é nota de qualidade. Um ponto de entrada, como um worker, fica perto de 1. Um domínio fica
 perto de 0. Os dois estão certos. O sinal ruim é a combinação de muito uso com mudança frequente,
@@ -122,10 +123,8 @@ negócio.
 | Sentido | O que é importado | Cortar é |
 |---|---|---|
 | billing para control_plane | `dynamodb_codec`, `dynamodb_keys` (a maior parte) | fácil: funções sem regra de cobrança, cabem num pacote neutro |
-| billing para control_plane | `TENANT_CAPACITY_SCOPE`, `EDGE_AGENT_SCOPE` em `dynamodb_quota_recovery.py` | fácil: constantes |
 | billing para control_plane | `dynamodb_run_codec` (cota e revogação) | difícil: o item do run entra na transação da cobrança |
-| billing para control_plane | `DynamoDBControlPlane` em `dynamodb_revocation*.py` | médio: `DynamoRevocationStore` cria o adapter; poderia recebê-lo pronto |
-| control_plane para billing | `DynamoRevocationStore` em `dynamodb_billing.py` | médio: é o par da linha acima; poderia vir da montagem |
+| control_plane para billing | `DynamoRevocationStore` em `dynamodb_billing.py` | médio: o store já recebe o control plane pronto; poderia vir da montagem |
 | control_plane para billing | `settings` em `dynamodb_adapter.py` | fácil: só configuração |
 | control_plane para billing | `billing.keys` e as funções de `dynamodb_items` | médio: movíveis, mas usadas nas transações abaixo |
 | control_plane para billing | `dynamodb_quota_actions`, `dynamodb_quota_counters`, `QuotaLedger` | difícil: regra de cota dentro da transação |
@@ -191,10 +190,8 @@ Regras que o código pratica ao criar um port:
 `repository.py` e `storage.py` são legado: usam `dict[str, Any]` e não recebem tenant. Não os
 use como modelo.
 
-### O ciclo dentro do domínio
+### O ciclo que havia dentro do domínio
 
-`cnes_domain`, `cnes_domain.ports` e `cnes_domain.control_plane` também formam um ciclo.
-`ports` importa consultas e regras de `control_plane`, o que é natural. A volta vem de
-`dispatch_start.py`, que importa tipos de `ports/environment_gate.py` dentro de uma função. A
-raiz entra porque `outbox_dispatcher.py` mora nela e usa dois ports. Os dois pontos são de
-endereço, sem transação no meio, então são mais fáceis de cortar que o ciclo de cobrança.
+`cnes_domain`, `ports` e `control_plane` formavam um ciclo até 2026-12-24. As funções que iniciam
+o dispatch foram para `orchestration/dispatch_start.py`, e a entrega da outbox para
+`cnes_domain.outbox`. `control_plane` guarda só o `DispatchStartClaim`, que é parte da entidade.

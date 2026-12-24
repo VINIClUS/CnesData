@@ -3,11 +3,7 @@
 from __future__ import annotations
 
 from cnes_domain.control_plane.entities import RunDependency
-from cnes_domain.orchestration.source_catalog import (
-    PipelineDefinition,
-    PipelineLayout,
-    SubtypeLayout,
-)
+from cnes_domain.source_catalog.catalog import PipelineDefinition, PipelineLayout, SubtypeLayout
 
 SIHD_DEPENDENCIES = (
     RunDependency(source_type="SIHD", file_subtype="SIHD_INTERNACAO", required=True),

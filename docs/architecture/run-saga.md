@@ -195,4 +195,4 @@ da AWS não foi verificado aqui. A operação está em
 | Dispatch no DynamoDB | `packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_dispatch.py`, `DynamoDBDispatch` |
 | Units | `apps/data_processor/src/data_processor/orchestration/unit_worker.py`, `UnitWorker` |
 | Publicação | `apps/data_processor/src/data_processor/orchestration/publisher.py`, `DatasetPublisher` |
-| Entrega da outbox | `packages/cnes_domain/src/cnes_domain/outbox_dispatcher.py`, `dispatch_once` |
+| Entrega da outbox | `packages/cnes_domain/src/cnes_domain/outbox/dispatcher.py`, `dispatch_once` |

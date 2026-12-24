@@ -147,9 +147,9 @@ class SourceCatalog:
 
 def build_source_catalog() -> SourceCatalog:
     from cnes_domain.control_plane.entities import RunDependency
-    from cnes_domain.orchestration.source_definitions.bpa import BPA_DEFINITION
-    from cnes_domain.orchestration.source_definitions.sia import SIA_DEFINITION
-    from cnes_domain.orchestration.source_definitions.sihd import SIHD_DEFINITION
+    from cnes_domain.source_catalog.bpa import BPA_DEFINITION
+    from cnes_domain.source_catalog.sia import SIA_DEFINITION
+    from cnes_domain.source_catalog.sihd import SIHD_DEFINITION
 
     cnes = PipelineDefinition(
         pipeline_id="cnes",

@@ -3,8 +3,8 @@
   "kind": "violations",
   "entries": {
     "apps/central_api/docker/aws_credentials.py::no-direct-clock::main": 1,
-    "apps/central_api/src/central_api/agent_auth.py::no-direct-clock::_require_active": 1,
-    "apps/central_api/src/central_api/agent_auth.py::no-direct-clock::_verified_cert": 1,
+    "apps/central_api/src/central_api/http/agent_auth.py::no-direct-clock::_require_active": 1,
+    "apps/central_api/src/central_api/http/agent_auth.py::no-direct-clock::_verified_cert": 1,
     "apps/central_api/src/central_api/routes/health.py::no-direct-clock::health_check": 1,
     "apps/central_api/src/central_api/routes/provision.py::no-direct-clock::provision_cert": 1,
     "apps/central_api/src/central_api/routes/stripe_webhook.py::no-direct-clock::_emit_accepted": 1,

@@ -275,15 +275,10 @@ class ClockRuntime:
         resources = BillingGateResources(now, DEPLOYMENT_LIMIT, client, table)
         self.gate = build_entitlement_gate(mode, resources)
         self.audit = DynamoBillingAudit(client, table)
-        self.env = RevEnv(
-            client=client,
-            spy=SpyClient(client),
-            clock=self.clock,
-            table=table,
-            store=DynamoRevocationStore(client, table, now),
-            plane=DynamoDBControlPlane(client, table, now),
-            quota=QuotaLedger(client, table, now),
-        )
+        plane = DynamoDBControlPlane(client, table, now)
+        store = DynamoRevocationStore(client, table, plane, now)
+        quota = QuotaLedger(client, table, now)
+        self.env = RevEnv(client, SpyClient(client), self.clock, table, store, plane, quota)
         self.plan = make_plan(
             PLAN_VERSION_ID,
             stripe_price_ids=(self.config.price_id,),

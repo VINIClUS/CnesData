@@ -16,7 +16,7 @@ from moto import mock_aws
 from cnes_domain.control_plane.commands import CancelJob, ReserveRunDispatch
 from cnes_domain.control_plane.entities import OutboxEvent
 from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.outbox_dispatcher import dispatch_once
+from cnes_domain.outbox.dispatcher import dispatch_once
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import decode_model
 from packages.cnes_infra.tests.contracts import clock as fx

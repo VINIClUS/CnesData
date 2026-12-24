@@ -7,19 +7,17 @@ import logging
 import os
 from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
-from hmac import compare_digest
 from typing import TYPE_CHECKING, cast
 
 import httpx
 from boto3.session import Session
-from fastapi import Header, HTTPException
+from fastapi import HTTPException
 from starlette.requests import Request  # noqa: TC002 - needed at runtime by FastAPI
 
 from central_api.activation import aws_activation_gate
 from central_api.agent_runtime import aws_agent_stores, install_agent_auth
 from central_api.billing_deps import install_billing
 from central_api.composition import build_runtime
-from cnes_infra import config
 from cnes_infra.auth.oidc import OidcVerifier
 from cnes_infra.aws import (
     AwsRuntimeConfigurationError,
@@ -46,16 +44,6 @@ logger = logging.getLogger(__name__)
 _OIDC_HTTP_TIMEOUT_SECONDS = 5.0
 
 
-def require_admin_token(x_admin_token: str | None = Header(None)) -> None:
-    if not config.ADMIN_TOKEN:
-        raise HTTPException(status_code=503, detail="admin_disabled")
-    if not compare_digest(
-        (x_admin_token or "").encode(),
-        config.ADMIN_TOKEN.encode(),
-    ):
-        raise HTTPException(status_code=401, detail="admin_token_required")
-
-
 def _requested_profile() -> str:
     return os.environ.get("PROFILE", "").strip().lower()
 
@@ -77,8 +65,8 @@ def _install_edge_overrides(app: FastAPI) -> None:
 
 
 def _install_edge_identity(app: FastAPI) -> None:
-    from central_api.agent_auth import edge_identity_from_cert
-    from central_api.ratelimit import trusted_proxy_configured
+    from central_api.http.agent_auth import edge_identity_from_cert
+    from central_api.http.ratelimit import trusted_proxy_configured
     from central_api.routes.raw_jobs import get_edge_identity
 
     if not trusted_proxy_configured():

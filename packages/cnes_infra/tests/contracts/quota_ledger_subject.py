@@ -188,7 +188,12 @@ class QuotaSubject:
 
     @property
     def store(self) -> DynamoRevocationStore:
-        return DynamoRevocationStore(self.wire, TABLE_NAME, self.clock.now)
+        return DynamoRevocationStore(
+            self.wire,
+            TABLE_NAME,
+            DynamoDBControlPlane(self.wire, TABLE_NAME, self.clock.now),
+            self.clock.now,
+        )
 
     @property
     def capacity(self) -> DynamoCapacityCounters:

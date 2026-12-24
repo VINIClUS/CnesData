@@ -12,11 +12,7 @@ from typing import TYPE_CHECKING
 import polars as pl
 
 from cnes_contracts.manifests.raw import SourceType
-from cnes_domain.orchestration.source_definitions.sia import (
-    SIA_DEFINITION,
-    SIA_DEPENDENCIES,
-    SIA_LAYOUT,
-)
+from cnes_domain.source_catalog.sia import SIA_DEFINITION, SIA_DEPENDENCIES, SIA_LAYOUT
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

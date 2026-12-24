@@ -23,6 +23,7 @@ from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
 from cnes_infra.billing.keys import (
+    EDGE_AGENT_SCOPE,
     capacity_reservation_key,
     capacity_usage_key,
     revocation_sweep_cursor_key,
@@ -31,7 +32,6 @@ from cnes_infra.billing.reconciliation_cursor import DynamoReconciliationCursor
 from cnes_infra.billing.revocation_sweep import RevocationSweep, RevocationSweepDependencies
 from cnes_infra.control_plane.dynamodb_codec import item_key
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key
-from cnes_infra.control_plane.edge_registration import EDGE_AGENT_SCOPE
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
     make_create_command,

@@ -3,11 +3,7 @@
 from __future__ import annotations
 
 from cnes_domain.control_plane.entities import RunDependency
-from cnes_domain.orchestration.source_catalog import (
-    PipelineDefinition,
-    PipelineLayout,
-    SubtypeLayout,
-)
+from cnes_domain.source_catalog.catalog import PipelineDefinition, PipelineLayout, SubtypeLayout
 
 SIA_DEPENDENCIES = (
     RunDependency(source_type="SIA_LOCAL", file_subtype="SIA_APA", required=True),

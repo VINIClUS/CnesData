@@ -12,7 +12,7 @@ from cnes_domain.control_plane.outbox import (
     next_outbox_cursor,
     validate_outbox_advance,
 )
-from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
+from cnes_domain.outbox.dispatcher import DispatchResult, dispatch_once
 from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:

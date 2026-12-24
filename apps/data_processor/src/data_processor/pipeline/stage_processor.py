@@ -19,9 +19,9 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from cnes_domain.control_plane.entities import ManifestRef, Run, RunUnit
-    from cnes_domain.orchestration.source_catalog import PipelineLayout, SubtypeLayout
     from cnes_domain.ports.control_plane import ControlPlanePort
     from cnes_domain.ports.object_store import ObjectStorePort
+    from cnes_domain.source_catalog.catalog import PipelineLayout, SubtypeLayout
     from data_processor.orchestration.attempt_store import AttemptObjectStore
     from data_processor.pipeline.source_registry import SourcePipeline, SourceRegistry
 

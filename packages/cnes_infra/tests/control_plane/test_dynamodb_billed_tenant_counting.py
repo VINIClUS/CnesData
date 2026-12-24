@@ -14,9 +14,8 @@ from cnes_infra.billing.dynamodb_quota_counters import (
     PENDING_CAPACITY_ENTITY,
     DynamoCapacityCounters,
 )
-from cnes_infra.billing.keys import capacity_usage_key, pending_capacity_key
+from cnes_infra.billing.keys import TENANT_CAPACITY_SCOPE, capacity_usage_key, pending_capacity_key
 from cnes_infra.billing.settings import BillingSettings
-from cnes_infra.control_plane.billed_tenant import TENANT_CAPACITY_SCOPE
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key
 from packages.cnes_infra.tests.billing.billing_factories import TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT
