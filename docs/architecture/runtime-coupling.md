@@ -55,13 +55,13 @@ flowchart LR
 
 Seis comportamentos que não são óbvios:
 
-- **Gravar a unit não inicia a próxima wave.** `after_persist` (em `aws_composition.py`) roda
-  dentro da tarefa `runTask.sync`. Como a execução ainda está `RUNNING`, `_settle_started` devolve
-  o dispatch atual e nada novo é iniciado. O que `after_persist` faz é publicar o dataset, falhar
-  o run ou finalizar um cancelamento pedido. A próxima wave começa quando a recuperação encontra a
-  execução anterior terminada. Exceção, fora da política de produção: um dispatch sem
-  `start_claim` e com lease vencido deixa de contar como ativo (`get_active_run_dispatch`), e aí
-  `after_persist` pode iniciar outra wave, se nenhuma unit da run tiver lease vivo.
+- **Gravar a unit não inicia a próxima wave.** Ela só começa quando a recuperação encontra a
+  execução anterior terminada. Isso porque `after_persist` (em `aws_composition.py`) roda dentro da
+  tarefa `runTask.sync`: a execução ainda está `RUNNING`, e `_settle_started` devolve o dispatch
+  atual sem iniciar outro. O que `after_persist` faz é publicar o dataset, falhar o run ou finalizar
+  um cancelamento pedido. Exceção, fora da política de produção: um dispatch sem `start_claim` e
+  com lease vencido deixa de contar como ativo (`get_active_run_dispatch`), e aí `after_persist`
+  pode iniciar outra wave, se nenhuma unit da run tiver lease vivo.
 - **A falha ao iniciar não volta para o agente.** `_launch_accepted` registra o erro e segue; o
   manifesto continua aceito. A recuperação do processor retoma runs em `PROCESSING`,
   `PUBLISHING` e `CANCEL_REQUESTED`, mas não em `WAITING_INPUTS`. Um run que falhe ainda nesse

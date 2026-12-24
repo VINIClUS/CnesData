@@ -152,8 +152,8 @@ build falhar antes do checkout, o polling para de ver o SCM: dispare o próximo 
    - sempre restaura os entrypoints do dashboard a partir de `out/dashboard-previous.json`
      (`dashboard_rollback=skipped` quando a publicação nem começou);
    - cada rollback roda em `catchError`: a falha de um não impede o outro, e o build termina
-     com falha. Uma falha só no `tag` não desfaz o release: crie a tag `prod/*` à mão no
-     `commit` do `release.json` arquivado, nunca no HEAD do `main` (ver
+     com falha. Uma falha só no `tag` não desfaz o release: crie a tag `prod/*` à mão no `commit`
+     do `release.json` arquivado (num rollback por `RELEASE_TREE`, nunca no HEAD do `main`; ver
      [rollback.md](rollback.md#falha-no-meio-da-promoção)).
    - Os timeouts são por passo e nunca contam a espera pelo executor do `linux-prod`, pelo
      `cnesdata-production` ou pelo `vps-ci-slot`:

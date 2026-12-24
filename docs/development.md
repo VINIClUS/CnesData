@@ -15,11 +15,12 @@ um PR. O que cada gate (verificação que reprova a mudança) garante está em
 | Frontend runtime | Bun 1.3 |
 | AWS emulators | DynamoDB Local, LocalStack and Floci via Docker Compose |
 
-Instale as dependências com o comando abaixo. O extra `national` compila código nativo; os
-pré-requisitos (Rust e compilador C) estão no [README](../README.md#desenvolvimento-local).
+Instale as dependências e crie o `.env` (sem ele, testes de configuração falham). O extra `national`
+compila código nativo; requer Rust e compilador C ([README](../README.md#desenvolvimento-local)).
 
 ```bash
 uv sync --locked --all-packages
+cp .env.example .env
 ```
 
 Para os arquivos de fixture do Firebird, rode:
@@ -65,10 +66,9 @@ uv run python scripts/gen_contracts.py
 O CI (`scripts/ci_python_gate.sh`) falha se `docs/contracts/openapi.json` ou
 `docs/contracts/schemas/` divergirem do que esses scripts geram.
 
-O cliente TypeScript do dashboard, `apps/web_dashboard/src/api/generated.ts`, é ignorado pelo
-git. O CI só o regenera a partir do OpenAPI: o `git diff --exit-code` do workflow
-`web-dashboard.yml` nunca falha para ele. Para gerar localmente, use `bun run codegen` (ver
-[Web Dashboard](#web-dashboard)).
+O cliente TypeScript do dashboard, `apps/web_dashboard/src/api/generated.ts`, é ignorado pelo git.
+O CI só o regenera a partir do OpenAPI: o `git diff --exit-code` de `web-dashboard.yml` nunca falha
+para ele. Para gerar localmente, use `bun run codegen` (ver [Web Dashboard](#web-dashboard)).
 
 ## Python Verification
 

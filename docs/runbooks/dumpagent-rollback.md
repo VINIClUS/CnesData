@@ -22,6 +22,7 @@ Situação das versões publicadas em 2026-12-23, segundo o código de cada tag:
 
 | Versão | Serve de destino? |
 |---|---|
+| `v0.0.1-rc.3` | Não: não tem o cliente do protocolo raw. Só existe no GitHub Release; o download pelo domínio público dá 404 |
 | `v0.1.0`, `v0.1.1` | Não: não têm o cliente do protocolo raw |
 | `v0.1.2` | Só com `AGENT_RAW_MODE=true` no `config.env`; sem isso usa o protocolo legado. Não serve para CNES_LOCAL: tem o mesmo extrator da `v0.1.3-rc.1` |
 | `v0.1.3-rc.1` | Fala raw, mas não serve para CNES_LOCAL: grava o raw quase todo nulo (#764) |
@@ -60,8 +61,12 @@ Start-Service CnesDumpAgent
 Get-Content "$env:ProgramData\CnesAgent\logs\dumpagent.log" -Tail 30
 ```
 
-Se um comando falhar, pare antes do seguinte. No log, procure o evento `boot` com a versão
-escolhida e, depois, `machine_id_resolved`. O primeiro job pode demorar até
+Se um comando falhar, pare antes do seguinte. O log é JSON e o nome do evento está em `"msg"`.
+Procure `boot` com a versão escolhida e `machine_id_resolved`. Os dois saem antes da checagem do
+certificado, então procure também `mtls_init_ok` (certificado carregado) e `startup_jitter` (chegou
+à espera: certificado carregado, trava obtida e relógio não reprovado). `mtls_init_fatal` indica que
+o certificado não carregou: ver [Registro do
+agente](dumpagent-install-windows.md#registro-do-agente). O primeiro job pode demorar até
 `DUMP_MAX_JITTER_SECONDS`.
 
 Se houver CNES_LOCAL, enfileire um FULL da competência corrente, não um DELTA: a forma da
