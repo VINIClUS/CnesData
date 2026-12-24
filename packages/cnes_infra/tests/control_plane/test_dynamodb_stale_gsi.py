@@ -26,7 +26,7 @@ from cnes_domain.control_plane.queries import (
     RawManifestChainQuery,
     WaitingRunsForDependencyQuery,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.control_plane._claim_actions import job_item
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import encode_marker

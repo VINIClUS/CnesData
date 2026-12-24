@@ -25,6 +25,10 @@ indiretamente por esses apps. Quem depende do quê:
 
 ## Conventions
 
+- **Fora do componente, importe a fachada** (`from cnes_domain.kernel import TenantId`), nunca o
+  módulo. O `.importlinter` reprova o atalho. A fachada exporta só o que tem uso externo. A raiz
+  `cnes_domain` não exporta nada. Exceção: `orchestration/mode_canary.py`, que os frames isolados
+  importam direto. Regras em [ADR 0009](../../docs/adr/0009-componentes-e-fachadas.md)
 - **Nada aqui pode importar de `cnes_infra`, `boto3`, `httpx`, `fdb`**
 - Ports são Protocols (PEP 544), não ABCs — `@runtime_checkable` só onde há
   `isinstance` (ex.: `billing/ports.py`)
@@ -56,17 +60,17 @@ indiretamente por esses apps. Quem depende do quê:
 | `pipeline/circuit_breaker.py` | Thread-safe CB com `call()` + `call_async()` |
 | `ports/control_plane.py` | `ControlPlanePort` + `TypedRawQueryPort` |
 | `ports/object_store.py` | `ObjectStorePort` + `ObjectStat` |
-| `ports/serving.py`, `processing.py` | `ServingAccessPort`; `ProcessorExecutorPort` e mensagens de run |
+| `ports/serving.py` | `ServingAccessPort` |
+| `execution/` | `ProcessorExecutorPort`, mensagens de run e `ExecutionStatus` (`status.py`, sem pydantic) |
+| `environment_gate/` | Fence, semáforo e quota mensal: regras (`gate.py`, `execution_quota.py`) e ports |
 | `ports/repository.py` | Repositories de ingestão (estabelecimento, profissional, equipe) |
 | `ports/storage.py` | `UnitOfWorkPort`, storage ports e `Null*` |
-| `ports/execution_status.py` | `ExecutionStatus`, sem pydantic (reexportado por `ports/processing.py`, #473) |
 | `control_plane/dispatch_identity.py` | `require_dispatch_id` e `request_json_sha256`, sem pydantic (#473) |
 | `processing/transformer.py` | Pipeline CPF (strip_chars → replace_all \D → pad_start → RQ-002), flag CH zero |
 | `processing/row_mapper.py` | DataFrame → row dicts (`mapear_estabelecimentos`, `mapear_profissionais`, `mapear_vinculos`, `extrair_fonte`) |
-| `competencia.py` | YYYY-MM parsing + range |
-| `tenant.py` | ContextVar + `set_tenant_id` / `get_tenant_id` |
-| `observability.py` | `tracer` no-op ou wrapper OTel |
-| `config.py` | `validar_formato` (regex) + `_exigir` / `_exigir_inteiro` (usados por `cnes_infra`) |
+| `kernel/` | O que todos usam: `TenantId`, validadores de chave, ContextVar do tenant, competência |
+| `runtime/` | Perfil e modo de billing (`profiles.py`), `validar_formato` (`config.py`), `tracer` OTel |
+| `auth/`, `public_leads/` | Certificados e refresh token; captação pública: regras, erros e ports |
 | `billing/models.py`, `commands.py`, `execution.py` | Domínio de billing imutável (snapshot, quotas, companion `RunBillingState`) |
 | `billing/policy.py`, `gate.py` | `EntitlementPolicy(mode)` + `EntitlementGate` (leitura forte, nega com `EntitlementDenied`) |
 | `billing/shadow.py` | `ShadowEntitlementObserver`: negação hipotética de shadow vira audit; nunca levanta |

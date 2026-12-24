@@ -26,8 +26,8 @@ from cnes_domain.billing.models import (
     ReadConsistency,
 )
 from cnes_domain.billing.ports import ClockPort
-from cnes_domain.control_plane.entities import IdempotencyRecord
-from cnes_domain.types import TenantId
+from cnes_domain.control_plane import IdempotencyRecord
+from cnes_domain.kernel import TenantId
 from cnes_infra.billing.dynamodb_catalog_checkout import DynamoPendingCheckoutMixin
 from cnes_infra.billing.dynamodb_catalog_plans import DynamoPlanCatalogMixin
 from cnes_infra.billing.dynamodb_catalog_replays import DynamoLateReplayMixin

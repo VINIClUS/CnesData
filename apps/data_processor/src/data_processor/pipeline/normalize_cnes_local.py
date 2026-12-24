@@ -16,7 +16,7 @@ from data_processor.pipeline.delta_reconstruction import reconstruct_from_deltas
 if TYPE_CHECKING:
     from cnes_contracts.manifests.processing import NormalizeRequest
     from cnes_contracts.manifests.raw import RawManifest
-    from cnes_domain.ports.object_store import ObjectStorePort
+    from cnes_domain.ports import ObjectStorePort
 
 _SOURCE_COLUMNS = (
     "CPF",

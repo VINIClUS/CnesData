@@ -7,14 +7,14 @@ from typing import TYPE_CHECKING, Any, Final, Protocol, cast
 
 from botocore.exceptions import ClientError
 
-from cnes_domain.orchestration.mode_canary import (
+from cnes_domain.kernel import TenantId, parse_tenant_id
+from cnes_domain.orchestration import (
     ModeCanaryBinding,
     ModeCanaryControl,
     ModeCanaryGrant,
     ModeCanaryRecord,
     is_canonical_mode_canary_tenant,
 )
-from cnes_domain.types import TenantId, parse_tenant_id
 from cnes_infra.aws.mode_canary_frames import (
     ATTEMPTS,
     CONTROL_ENTITY,
@@ -50,9 +50,9 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from datetime import datetime
 
-    from cnes_domain.control_plane.environment_gate import PermitHolder
-    from cnes_domain.orchestration.mode_canary import SyntheticEffectTicket
-    from cnes_domain.ports.processing import StartRunExecution
+    from cnes_domain.environment_gate import PermitHolder
+    from cnes_domain.execution import StartRunExecution
+    from cnes_domain.orchestration import SyntheticEffectTicket
 
 _SEAL_ATTEMPTS: Final = 64
 

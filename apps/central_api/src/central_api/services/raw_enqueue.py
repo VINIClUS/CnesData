@@ -9,17 +9,14 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from cnes_domain.control_plane.commands import BeginIdempotency
-from cnes_domain.control_plane.entities import Job, OutboxEvent
-from cnes_domain.control_plane.enums import JobState
-from cnes_domain.types import TenantId, parse_tenant_id
-from cnes_domain.validators import require_competencia
+from cnes_domain.control_plane import BeginIdempotency, Job, JobState, OutboxEvent
+from cnes_domain.kernel import TenantId, parse_tenant_id, require_competencia
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
-    from cnes_domain.ports.control_plane import ControlPlanePort
+    from cnes_domain.ports import ControlPlanePort
 
 type RawSource = Literal["CNES_LOCAL", "SIHD", "BPA_MAG", "SIA_LOCAL"]
 

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from re import DOTALL, fullmatch
 from typing import Final, cast
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel import TenantId
 
 _UUID: Final = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 _TENANT: Final = r"[a-z0-9][a-z0-9_-]{0,62}"

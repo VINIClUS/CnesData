@@ -29,7 +29,8 @@ from central_api.services.run_planning import (
 from cnes_domain.billing.errors import EntitlementDenied
 from cnes_domain.control_plane.commands import ClaimRunUnit
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunState
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.control_plane.errors import FenceRejected
+from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
     AcquisitionStatus,
     BindUnitPermit,
@@ -37,20 +38,19 @@ from cnes_domain.control_plane.environment_gate import (
     PermitHolder,
     UnitPermit,
 )
-from cnes_domain.control_plane.errors import FenceRejected
-from cnes_domain.orchestration.dispatch_admission import (
-    ABSENCE_PROOF_GRACE_SECONDS,
-    AdmissionDependencies,
-    EnvironmentAdmission,
-)
-from cnes_domain.ports.environment_gate import (
+from cnes_domain.environment_gate.ports import (
     DeferralReason,
     DispatchDeferred,
     ExecutionObservation,
     ExecutionPresence,
 )
-from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig, ExecutionStatus
-from cnes_domain.source_catalog.catalog import build_source_catalog
+from cnes_domain.execution.ports import ExecutionCallbacks, ExecutionPolicyConfig, ExecutionStatus
+from cnes_domain.orchestration.dispatch_admission import (
+    ABSENCE_PROOF_GRACE_SECONDS,
+    AdmissionDependencies,
+    EnvironmentAdmission,
+)
+from cnes_domain.source_catalog.registry import build_source_catalog
 from data_processor.orchestration.coordinator import allow_execution, noop_execution_started
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 
@@ -58,7 +58,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from cnes_domain.control_plane.entities import Run, RunDispatch
-    from cnes_domain.ports.processing import (
+    from cnes_domain.execution.ports import (
         CancelRunExecution,
         ExecutionPermit,
         ExecutionStarted,

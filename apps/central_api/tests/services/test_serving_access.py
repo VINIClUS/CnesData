@@ -11,9 +11,9 @@ from central_api.services.serving_access import LocalServingAccess, ServingUnava
 from cnes_contracts.manifests.outputs import OutputManifest, RunManifest
 from cnes_contracts.manifests.raw import SourceType
 from cnes_domain.control_plane.entities import DatasetPointer, DatasetVersion, Membership
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.object_store import ObjectStat
 from cnes_domain.ports.serving import ServingAccessPort, ServingRequest
-from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.ports.control_plane import ControlPlanePort

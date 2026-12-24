@@ -27,8 +27,8 @@ from cnes_domain.billing.ports import (
     ClockPort,
     EntitlementProjectionPort,
 )
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
+from cnes_domain.kernel import TenantId
+from cnes_domain.runtime import BillingMode
 
 logger = logging.getLogger(__name__)
 

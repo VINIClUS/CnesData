@@ -28,8 +28,8 @@ from cnes_domain.billing.validation import (
     require_unique_ids,
     require_utc,
 )
-from cnes_domain.control_plane.entities import RunDependency, Tenant
-from cnes_domain.types import TenantId
+from cnes_domain.control_plane import RunDependency, Tenant
+from cnes_domain.kernel import TenantId
 
 
 def _check_dependencies(dependencies: tuple[RunDependency, ...]) -> None:

@@ -8,8 +8,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from cnes_domain.ports.processing import RunUnitMessage
-from cnes_domain.types import TenantId
+from cnes_domain.execution.ports import RunUnitMessage
+from cnes_domain.kernel.types import TenantId
 from data_processor.aws_composition import AwsRecoveryRuntime, AwsUnitRuntime
 from data_processor.aws_entrypoint import (
     AwsInvocation,

@@ -11,7 +11,13 @@ from uuid import uuid4
 
 import pytest
 
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.environment_gate.execution_quota import (
+    AttemptOutcome,
+    AttemptStatus,
+    ConsumeExecutionAttempt,
+    execution_period,
+)
+from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
     AcquisitionStatus,
     ClosePromotionFence,
@@ -22,21 +28,15 @@ from cnes_domain.control_plane.environment_gate import (
     ReleaseUnitPermit,
     UnitPermit,
 )
-from cnes_domain.control_plane.execution_quota import (
-    AttemptOutcome,
-    AttemptStatus,
-    ConsumeExecutionAttempt,
-    execution_period,
-)
-from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
-from cnes_domain.ports.environment_gate import (
+from cnes_domain.environment_gate.ports import (
     DeferralReason,
     DispatchDeferred,
     ExecutionObservation,
     ExecutionPresence,
     UnitAdmission,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_environment_gate import attempts_key
 from cnes_infra.control_plane.dynamodb_keys import item_key

@@ -10,13 +10,13 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.environment_gate.gate import (
     EnvironmentGateState,
     PermitHolder,
     PromotionFence,
     UnitPermit,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.aws.mode_canary_dispatch import start_request_sha256
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.contracts.environment_gate_contract import (

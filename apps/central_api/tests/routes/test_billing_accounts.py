@@ -13,7 +13,7 @@ from cnes_domain.billing.errors import (
     PermanentBillingError,
 )
 from cnes_domain.billing.models import ReadConsistency
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 from .billing_fakes import (
     HEADERS,

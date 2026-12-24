@@ -15,12 +15,12 @@ from typing import TYPE_CHECKING, Never, Protocol, cast
 from datasus_dbc import decompress
 from dbfread import DBF, FieldParser
 
-from cnes_domain.pipeline.circuit_breaker import CircuitBreaker, CircuitBreakerAberto
+from cnes_domain.pipeline import CircuitBreaker, CircuitBreakerAberto
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping
 
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
 
 _HOST = "ftp.datasus.gov.br"
 _ROOT = "/dissemin/publicos/CNES/200508_/Dados/PF"

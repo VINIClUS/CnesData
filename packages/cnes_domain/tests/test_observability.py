@@ -1,4 +1,4 @@
-from cnes_domain.observability import tracer
+from cnes_domain.runtime.observability import tracer
 
 
 def test_tracer_nao_none():

@@ -5,15 +5,15 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
-from cnes_domain.control_plane.entities import (
+from cnes_domain.control_plane import (
     Job,
     ManifestRef,
+    RawManifestByIdQuery,
     RawManifestRecord,
     RawResyncState,
     Run,
+    RunState,
 )
-from cnes_domain.control_plane.enums import RunState
-from cnes_domain.control_plane.queries import RawManifestByIdQuery
 from cnes_infra.control_plane.dynamodb_codec import (
     CandidateQuery,
     ancestry_prefix,
@@ -32,7 +32,7 @@ from cnes_infra.control_plane.dynamodb_keys import (
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
-    from cnes_domain.control_plane.queries import (
+    from cnes_domain.control_plane import (
         AgentRawManifestChainQuery,
         LatestSucceededJobQuery,
         RawManifestChainQuery,

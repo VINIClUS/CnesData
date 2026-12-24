@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -288,7 +288,7 @@ def test_create_aws_clients_mantem_assinatura() -> None:
 def test_install_billing_disabled_nao_toca_secrets_manager(monkeypatch) -> None:
     from central_api import billing_deps
     from central_api.routes import billing, stripe_webhook
-    from cnes_domain.profiles import BillingMode
+    from cnes_domain.runtime.profiles import BillingMode
 
     monkeypatch.setenv("PROFILE", "aws")
     monkeypatch.setenv("BILLING_MODE", "disabled")

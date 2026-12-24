@@ -31,17 +31,17 @@ from cnes_domain.control_plane.enums import (
     RunUnitState,
 )
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
+from cnes_domain.execution.ports import ExecutionStatus
 from cnes_domain.orchestration.dispatch_admission import (
     AdmissionDependencies,
     EnvironmentAdmission,
     UnitPermitLost,
 )
-from cnes_domain.ports.processing import ExecutionStatus
 from data_processor.orchestration.coordinator import PipelineCoordinator
 
 if TYPE_CHECKING:
-    from cnes_domain.ports.environment_gate import ExecutionObservation
-    from cnes_domain.ports.processing import StartRunExecution
+    from cnes_domain.environment_gate.ports import ExecutionObservation
+    from cnes_domain.execution.ports import StartRunExecution
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
 __all__ = ["adapter", "clock", "executor", "gate", "race", "store"]

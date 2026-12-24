@@ -16,8 +16,8 @@ from central_api.schemas.raw_api import EdgeIdentity
 from central_api.services.billing_gates import ApiBillingGates, TenantAccountResolver
 from cnes_domain.billing.commands import GateRequest
 from cnes_domain.billing.revocation import ImmediateRevocationService
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing import BillingStorage
 from cnes_infra.billing.metrics import CloudWatchBillingMetrics, DiscardBillingMetrics
 

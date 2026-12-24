@@ -9,10 +9,8 @@ from typing import TYPE_CHECKING
 
 from botocore.exceptions import ClientError
 
-from cnes_domain.control_plane.entities import Agent, IdempotencyRecord
-from cnes_domain.control_plane.enums import AgentState
-from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.control_plane import Agent, AgentState, Conflict, IdempotencyRecord
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_infra.control_plane.dynamodb_codec import (
     Item,
     decode_model,
@@ -27,7 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
     from cnes_infra.billing.settings import BillingSettings
     from cnes_infra.control_plane.dynamodb_codec import Action
 
@@ -140,7 +138,7 @@ class DynamoEdgeRegistrationMixin:
 
     def _unmetered_agent_actions(self, tenant_id: TenantId) -> tuple[Action, ...]:
         from cnes_domain.billing.models import CapacityKind
-        from cnes_domain.profiles import BillingMode
+        from cnes_domain.runtime import BillingMode
         from cnes_infra.billing.dynamodb_items import decode_tenant_account
         from cnes_infra.billing.dynamodb_quota_counters import (
             capacity_seeded,

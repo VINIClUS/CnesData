@@ -7,7 +7,7 @@ import pytest
 from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
 from cnes_domain.billing.models import BillingAccountTenantLink, ReadConsistency
 from cnes_domain.billing.ports import BillingCatalogPort
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing.dynamodb_catalog_tenants import DynamoTenantAccountMixin
 from cnes_infra.billing.dynamodb_items import encode_tenant_account
 from cnes_infra.billing.keys import account_tenant_key

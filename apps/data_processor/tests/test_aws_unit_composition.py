@@ -44,13 +44,9 @@ from cnes_domain.control_plane.commands import (
 )
 from cnes_domain.control_plane.entities import ManifestRef, OutboxEvent, Run, RunDispatch, RunUnit
 from cnes_domain.control_plane.enums import DispatchOutcome, RunStage, RunState, RunUnitState
-from cnes_domain.control_plane.environment_gate import (
-    AcquireUnitPermit,
-    BindUnitPermit,
-    PermitHolder,
-)
-from cnes_domain.ports.processing import RunUnitMessage
-from cnes_domain.types import TenantId
+from cnes_domain.environment_gate.gate import AcquireUnitPermit, BindUnitPermit, PermitHolder
+from cnes_domain.execution.ports import RunUnitMessage
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from packages.cnes_infra.tests.billing.billing_factories import make_snapshot

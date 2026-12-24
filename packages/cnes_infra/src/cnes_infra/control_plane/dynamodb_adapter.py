@@ -6,25 +6,27 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel
 
-from cnes_domain.control_plane.entities import (
+from cnes_domain.control_plane import (
     Agent,
+    AgentState,
+    Conflict,
     Job,
+    JobState,
     Membership,
+    NotFound,
     OutboxEvent,
     RawManifestRecord,
     Run,
+    RunState,
     RunUnit,
+    RunUnitState,
     Tenant,
-)
-from cnes_domain.control_plane.enums import AgentState, JobState, RunState, RunUnitState
-from cnes_domain.control_plane.errors import Conflict, NotFound
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_domain.control_plane.transitions import (
     transition_job,
     transition_run,
     transition_run_unit,
 )
-from cnes_domain.orchestration.mode_canary import is_mode_canary_namespace
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.orchestration import is_mode_canary_namespace
 from cnes_infra.billing.settings import LOCAL_BILLING_SETTINGS, BillingSettings
 from cnes_infra.control_plane._claim_actions import (
     job_is_claimable,
@@ -77,7 +79,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
-    from cnes_domain.control_plane.commands import (
+    from cnes_domain.control_plane import (
         CancelJob,
         ClaimJob,
         ClaimRunUnit,
@@ -90,7 +92,7 @@ if TYPE_CHECKING:
         RenewJobLease,
         TransitionRun,
     )
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
     from cnes_infra.control_plane.dynamodb_billing import ClaimDeferred
 
 _NONTERMINAL_UNITS = {RunUnitState.PENDING, RunUnitState.LEASED, RunUnitState.FAILED_RETRYABLE}

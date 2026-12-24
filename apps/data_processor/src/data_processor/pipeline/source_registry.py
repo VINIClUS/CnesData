@@ -14,12 +14,12 @@ from cnes_contracts.manifests.processing import (
     ReconcileRequest,
     ReconcileResult,
 )
-from cnes_domain.ports.object_store import ObjectStorePort
+from cnes_domain.ports import ObjectStorePort
 
 if TYPE_CHECKING:
     from cnes_contracts.manifests.raw import SourceType
-    from cnes_domain.control_plane.entities import RunDependency
-    from cnes_domain.source_catalog.catalog import PipelineDefinition, PipelineLayout, SourceCatalog
+    from cnes_domain.control_plane import RunDependency
+    from cnes_domain.source_catalog import PipelineDefinition, PipelineLayout, SourceCatalog
 
 type NormalizeStage = Callable[[NormalizeRequest, ObjectStorePort], NormalizeResult]
 type ReconcileStage = Callable[[ReconcileRequest, ObjectStorePort], ReconcileResult]

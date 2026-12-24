@@ -7,9 +7,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from cnes_domain.control_plane.entities import ManifestRef, RawManifestRecord
-from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.control_plane import Conflict, ManifestRef, RawManifestRecord
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_infra.control_plane.dynamodb_keys import item_key, key_component, raw_partition, timestamp
 from cnes_infra.control_plane.dynamodb_transaction import Action, Item, execute_transaction
 

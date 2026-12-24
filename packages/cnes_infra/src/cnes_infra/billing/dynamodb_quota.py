@@ -26,9 +26,8 @@ from cnes_domain.billing.models import (
     RunAuthorization,
 )
 from cnes_domain.billing.ports import ClockPort
-from cnes_domain.control_plane.entities import IdempotencyRecord, Run
-from cnes_domain.control_plane.enums import RunState
-from cnes_domain.types import TenantId
+from cnes_domain.control_plane import IdempotencyRecord, Run, RunState
+from cnes_domain.kernel import TenantId
 from cnes_infra.billing._dynamodb_quota_items import (
     ANALYTICS_SCOPE,
     CONSUMED_RUNS,

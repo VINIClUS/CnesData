@@ -19,8 +19,8 @@ from central_api.services.serving_entitlement import EntitledServingAccess
 from central_api.serving import S3SignedServingAccess
 from cnes_domain.billing.models import BillingEnforcementMode
 from cnes_domain.billing.shadow import NULL_SHADOW_OBSERVER, ShadowEntitlementObserver
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.aws import AwsRuntimeSettings
 from cnes_infra.aws.runtime import AwsProcessorCore
 from cnes_infra.billing import BillingGateResources, BillingSettings

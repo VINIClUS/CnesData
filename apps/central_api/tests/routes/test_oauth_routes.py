@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth import AccessTokenStore, DeviceCodeStore
 from cnes_infra.auth.errors import OAuthError
 

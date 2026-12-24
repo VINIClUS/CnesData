@@ -8,13 +8,13 @@ from typing import Any, cast
 import pytest
 from botocore.exceptions import ClientError, ReadTimeoutError
 
-from cnes_domain.refresh_tokens import (
+from cnes_domain.auth.refresh_tokens import (
     RefreshTokenConflict,
     RefreshTokenContext,
     RefreshTokenInvalid,
     RefreshTokenUnavailable,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
     AGENT,
     CANARY,

@@ -20,8 +20,8 @@ from cnes_domain.control_plane.commands import PublicationPermit
 from cnes_domain.control_plane.entities import ManifestRef, Run, RunDependency, RunUnit
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.object_store import ObjectStat
-from cnes_domain.types import TenantId
 from data_processor.orchestration.attempt_store import attempt_object_key, unit_attempt_prefix
 from data_processor.orchestration.publisher import DatasetPublisher, PublishRequest
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane

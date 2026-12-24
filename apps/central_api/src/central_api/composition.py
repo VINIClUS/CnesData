@@ -16,9 +16,9 @@ from central_api.services.run_planning import RunPlanningDependencies, RunPlanni
 from central_api.services.serving_access import LocalServingAccess
 from central_api.services.serving_entitlement import EntitledServingAccess
 from central_api.serving.aws_signed import S3SignedServingAccess, SignedServingSettings
-from cnes_domain.ports.processing import ExecutionPolicyConfig
-from cnes_domain.profiles import RuntimeProfile
-from cnes_domain.source_catalog.catalog import build_source_catalog
+from cnes_domain.execution import ExecutionPolicyConfig
+from cnes_domain.runtime import RuntimeProfile
+from cnes_domain.source_catalog import build_source_catalog
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.aws import (
     AwsRuntimeConfigurationError,
@@ -46,16 +46,15 @@ if TYPE_CHECKING:
 
     from boto3.session import Session
 
-    from cnes_domain.control_plane.entities import RawManifestRecord, Run
-    from cnes_domain.ports.control_plane import ControlPlanePort, TypedRawQueryPort
-    from cnes_domain.ports.object_store import ObjectStorePort
-    from cnes_domain.ports.processing import (
+    from cnes_domain.control_plane import RawManifestRecord, Run
+    from cnes_domain.execution import (
         ExecutionPermit,
         ExecutionStarted,
         ProcessorExecutorPort,
         StartRunExecution,
     )
-    from cnes_domain.source_catalog.catalog import SourceCatalog
+    from cnes_domain.ports import ControlPlanePort, ObjectStorePort, TypedRawQueryPort
+    from cnes_domain.source_catalog import SourceCatalog
     from cnes_infra.aws import AwsClients
     from cnes_infra.aws.runtime import AwsProcessorCore
 

@@ -9,16 +9,23 @@ from typing import TYPE_CHECKING, Final
 
 from botocore.exceptions import ClientError, ConnectionClosedError, ReadTimeoutError
 
-from cnes_domain.control_plane.entities import Agent, Job, Run, RunDispatch, RunUnit
-from cnes_domain.control_plane.enums import (
+from cnes_domain.control_plane import (
+    Agent,
     AgentState,
+    Conflict,
+    Job,
     JobState,
+    LeaseLost,
+    NotFound,
+    Run,
+    RunDispatch,
     RunState,
+    RunUnit,
     RunUnitState,
+    transition_job,
+    transition_run_unit,
 )
-from cnes_domain.control_plane.errors import Conflict, LeaseLost, NotFound
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_domain.control_plane.transitions import transition_job, transition_run_unit
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_infra.control_plane._claim_actions import (
     accepted_resync_actions,
     commit_request_token,
@@ -58,17 +65,18 @@ if TYPE_CHECKING:
 
     from pydantic import BaseModel
 
-    from cnes_domain.control_plane.commands import (
+    from cnes_domain.control_plane import (
         ClaimJob,
         ClaimRunUnit,
         CommitRunUnit,
         CompleteJob,
         FailJob,
         FailRunUnit,
+        OutboxEvent,
+        RawManifestRecord,
         RenewJobLease,
     )
-    from cnes_domain.control_plane.entities import OutboxEvent, RawManifestRecord
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
     from cnes_infra.control_plane.dynamodb_billing import ClaimDeferred
     from cnes_infra.control_plane.dynamodb_codec import Action, Item
 

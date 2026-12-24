@@ -11,8 +11,8 @@ from cnes_domain.billing.shadow import (
     TenantAccountReader,
     linked_billing_account,
 )
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
+from cnes_domain.kernel import TenantId
+from cnes_domain.runtime import BillingMode
 
 
 class BillingAccountMissing(Exception):

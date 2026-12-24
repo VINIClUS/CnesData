@@ -21,7 +21,7 @@ from cnes_domain.billing.errors import RetryableBillingError
 from cnes_domain.billing.inbox import InboxProcessingState, RecoveryRequest
 from cnes_domain.billing.policy import EntitlementPolicy
 from cnes_domain.control_plane.entities import OutboxEvent
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing import dynamodb_items as items
 from cnes_infra.billing.audit_outbox import DynamoBillingAudit
 from cnes_infra.billing.composition import BillingStorage, build_webhook_recovery

@@ -51,7 +51,7 @@ from cnes_domain.billing.models import (
     SubscriptionStatus,
 )
 from cnes_domain.control_plane.entities import RunDependency
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_items import (
     encode_account,

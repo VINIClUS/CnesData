@@ -15,7 +15,7 @@ from moto import mock_aws
 from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
 from cnes_domain.billing.validation import FrozenMapping
 from cnes_domain.control_plane.entities import IdempotencyRecord
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing import dynamodb_items as items
 from cnes_infra.billing.keys import (
     BILLING_AUDIT_TENANT_ID,

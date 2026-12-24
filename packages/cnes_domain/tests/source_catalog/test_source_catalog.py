@@ -15,8 +15,8 @@ from cnes_domain.source_catalog.catalog import (
     PipelineLayout,
     SourceCatalog,
     SubtypeLayout,
-    build_source_catalog,
 )
+from cnes_domain.source_catalog.registry import build_source_catalog
 from cnes_domain.source_catalog.sia import SIA_DEFINITION
 from cnes_domain.source_catalog.sihd import SIHD_DEFINITION
 

@@ -18,7 +18,7 @@ from cnes_domain.billing.commands import (
 )
 from cnes_domain.billing.models import CapacityKind, EntitlementSnapshot, QuotaLimits
 from cnes_domain.control_plane.entities import RunDependency
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing.dynamodb_items import encode_snapshot
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import capacity_usage_key

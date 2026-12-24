@@ -17,8 +17,8 @@ from cnes_domain.billing.gate import (
 from cnes_domain.billing.models import ReadConsistency
 from cnes_domain.billing.policy import EntitlementPolicy
 from cnes_domain.control_plane.entities import RunDependency
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.disabled import DisabledEntitlementProjection, DisabledQuotaReservations
 
 if TYPE_CHECKING:

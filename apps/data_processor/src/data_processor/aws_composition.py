@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, cast
 
 from botocore.config import Config
 
-from cnes_domain.ports.processing import ExecutionPolicyConfig
+from cnes_domain.execution import ExecutionPolicyConfig
 from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
 from cnes_infra.aws.mode_canary import ModeCanaryContext
 from cnes_infra.aws.runtime import (
@@ -48,12 +48,11 @@ if TYPE_CHECKING:
     from botocore.client import BaseClient
 
     from cnes_domain.billing.ports import ClockPort
-    from cnes_domain.control_plane.environment_gate import PermitHolder
-    from cnes_domain.orchestration.mode_canary import ModeCanaryBinding
-    from cnes_domain.ports.audit import AuditSinkPort
-    from cnes_domain.ports.control_plane import ControlPlanePort
-    from cnes_domain.ports.object_store import ObjectStorePort
-    from cnes_domain.ports.processing import ExecutionStarted, ProcessorExecutorPort
+    from cnes_domain.environment_gate import PermitHolder
+    from cnes_domain.execution import ExecutionStarted, ProcessorExecutorPort
+    from cnes_domain.orchestration import ModeCanaryBinding
+    from cnes_domain.outbox import AuditSinkPort
+    from cnes_domain.ports import ControlPlanePort, ObjectStorePort
     from cnes_infra.aws.processor_settings import (
         AwsAuditDispatchSettings,
         AwsRecoverySettings,

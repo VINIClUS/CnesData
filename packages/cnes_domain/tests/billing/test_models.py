@@ -32,7 +32,7 @@ from cnes_domain.billing.models import (
     RunAuthorization,
     SubscriptionStatus,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 _NOW = datetime(2026, 9, 1, 12, tzinfo=UTC)
 _NAIVE = _NOW.replace(tzinfo=None)

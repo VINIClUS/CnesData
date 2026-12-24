@@ -27,7 +27,7 @@ from cnes_domain.billing.models import RunAuthorization
 from cnes_domain.control_plane.entities import Run
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.ports.control_plane import ControlPlanePort
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.dynamodb_quota_actions import stored_companion
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane

@@ -43,8 +43,8 @@ from cnes_domain.control_plane.enums import (
     RunUnitState,
 )
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
+from cnes_domain.execution.ports import CancelRunExecution, ExecutionPermit, ExecutionStatus
 from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
-from cnes_domain.ports.processing import CancelRunExecution, ExecutionPermit, ExecutionStatus
 from data_processor.orchestration.coordinator import PipelineCoordinator
 from data_processor.orchestration.unit_worker import (
     UnitWorker,
@@ -63,7 +63,7 @@ if TYPE_CHECKING:
         _StepFunctions,
     )
     from cnes_domain.control_plane.entities import Run
-    from cnes_domain.ports.processing import StartRunExecution
+    from cnes_domain.execution.ports import StartRunExecution
     from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
 __all__ = ["adapter", "clock", "executor", "gate", "store"]

@@ -10,14 +10,16 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
-from cnes_domain.ports.execution_status import ExecutionStatus
-from cnes_domain.types import TenantId  # noqa: TC001
-from cnes_domain.validators import require_key_component
+from cnes_domain.environment_gate import UNGATED_ADMISSION
+from cnes_domain.execution.status import ExecutionStatus
+from cnes_domain.kernel import (
+    TenantId,
+    require_key_component,
+)
 
 if TYPE_CHECKING:
-    from cnes_domain.control_plane.entities import Run, RunDispatch
-    from cnes_domain.ports.environment_gate import DispatchAdmissionPort
+    from cnes_domain.control_plane import Run, RunDispatch
+    from cnes_domain.environment_gate import DispatchAdmissionPort
 
 _LOWER_HEX_16 = re.compile(r"^[0-9a-f]{16}$")
 

@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter
 
-from cnes_domain.models.api import HealthResponse
+from cnes_domain.models import HealthResponse
 
 router = APIRouter(tags=["sistema"])
 

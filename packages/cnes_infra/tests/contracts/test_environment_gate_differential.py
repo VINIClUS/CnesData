@@ -9,7 +9,7 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
     BindUnitPermit,
     ClosePromotionFence,

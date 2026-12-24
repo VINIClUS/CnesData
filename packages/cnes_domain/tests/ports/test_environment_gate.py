@@ -8,7 +8,7 @@ from typing import Any, cast
 
 import pytest
 
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
     AcquisitionStatus,
     BindUnitPermit,
@@ -34,7 +34,7 @@ from cnes_domain.control_plane.environment_gate import (
     reopen_fence,
     require_environment,
 )
-from cnes_domain.ports.environment_gate import (
+from cnes_domain.environment_gate.ports import (
     UNGATED_ADMISSION,
     DeferralReason,
     DispatchAdmissionPort,
@@ -45,7 +45,7 @@ from cnes_domain.ports.environment_gate import (
     ExecutionProbePort,
     UnitAdmission,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 NOW = datetime(2026, 10, 11, 12, tzinfo=UTC)
 LATER = NOW + timedelta(minutes=20)

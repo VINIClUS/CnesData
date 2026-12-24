@@ -25,10 +25,9 @@ from cnes_domain.billing.models import (
     SubscriptionStatus,
 )
 from cnes_domain.billing.validation import require_utc
-from cnes_domain.control_plane.entities import IdempotencyRecord, OutboxEvent
-from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_domain.types import TenantId
+from cnes_domain.control_plane import Conflict, IdempotencyRecord, OutboxEvent
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.kernel import TenantId
 from cnes_infra.billing.keys import (
     BILLING_ACCOUNT_LIST_PREFIX,
     BILLING_AUDIT_TENANT_ID,

@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from typing import cast
 
-from cnes_domain.types import TenantId, parse_tenant_id
+from cnes_domain.kernel import TenantId, parse_tenant_id
 from cnes_infra.control_plane.dynamodb_keys import (
     entity_key,
     key_component,

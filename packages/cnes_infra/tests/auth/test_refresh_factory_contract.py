@@ -9,13 +9,13 @@ from typing import TYPE_CHECKING, Any, cast
 import boto3
 from moto import mock_aws
 
-from cnes_domain.ports.refresh_tokens import RefreshTokenStore
-from cnes_domain.refresh_tokens import (
+from cnes_domain.auth.refresh_store import RefreshTokenStore
+from cnes_domain.auth.refresh_tokens import (
     RefreshTokenInput,
     RefreshTokenMutation,
     RefreshTokenUnavailable,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
 
 if TYPE_CHECKING:

@@ -11,8 +11,8 @@ import boto3
 import botocore.session
 import pytest
 
-from cnes_domain.refresh_tokens import RefreshTokenContext
-from cnes_domain.types import TenantId
+from cnes_domain.auth.refresh_tokens import RefreshTokenContext
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.dynamodb_refresh_tokens import DynamoDBRefreshTokenStore
 from packages.cnes_infra.tests.auth.dynamodb_refresh_cas_support import (
     USE,
@@ -38,7 +38,7 @@ from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
 )
 
 if TYPE_CHECKING:
-    from cnes_domain.ports.refresh_tokens import RefreshTokenStore
+    from cnes_domain.auth.refresh_store import RefreshTokenStore
 
 pytest_plugins = ("packages.cnes_infra.tests.auth.dynamodb_refresh_support",)
 TABLE = "refresh-tokens"

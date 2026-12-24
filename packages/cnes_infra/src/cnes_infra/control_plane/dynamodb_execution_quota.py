@@ -7,13 +7,9 @@ from typing import TYPE_CHECKING, Any, Final, cast
 
 from botocore.exceptions import ClientError
 
-from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_domain.control_plane.execution_quota import (
-    AttemptOutcome,
-    AttemptStatus,
-    decide_attempt,
-)
+from cnes_domain.control_plane import Conflict
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.environment_gate import AttemptOutcome, AttemptStatus, decide_attempt
 from cnes_infra.control_plane.dynamodb_environment_gate import attempts_key
 from cnes_infra.control_plane.dynamodb_host import DynamoDBHost
 from cnes_infra.control_plane.dynamodb_keys import item_key
@@ -21,7 +17,7 @@ from cnes_infra.control_plane.dynamodb_keys import item_key
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from cnes_domain.control_plane.execution_quota import ConsumeExecutionAttempt
+    from cnes_domain.environment_gate import ConsumeExecutionAttempt
     from cnes_infra.control_plane.dynamodb_codec import Item
 
 _ENTITY: Final = "EXECUTIONATTEMPTS"

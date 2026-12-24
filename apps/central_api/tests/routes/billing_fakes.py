@@ -36,9 +36,9 @@ from cnes_domain.billing.ports import (
     StripeGatewayPort,
 )
 from cnes_domain.control_plane.entities import Membership
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.control_plane import ControlPlanePort
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.auth.oidc import OidcPrincipal
 
 NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)

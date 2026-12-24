@@ -21,8 +21,8 @@ from cnes_infra.control_plane.dynamodb_keys import (
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
+    from cnes_domain.kernel import TenantId
     from cnes_domain.orchestration.mode_canary import ModeCanaryBinding
-    from cnes_domain.types import TenantId
 
 DISPATCH_ENTITY: Final = "RUNDISPATCH"
 FIRST_GENERATION: Final = 1

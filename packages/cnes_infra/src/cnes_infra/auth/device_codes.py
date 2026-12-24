@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Literal
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
 
 _USER_CODE_ALPHABET = string.ascii_uppercase + string.digits
 _USER_CODE_LEN = 8

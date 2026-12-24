@@ -37,7 +37,7 @@ from cnes_domain.billing.revocation import (
     RevocationSettings,
 )
 from cnes_domain.control_plane.entities import DatasetPointer, DatasetVersion
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.oidc import OidcPrincipal
 from cnes_infra.billing.audit_outbox import DynamoBillingAudit
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog

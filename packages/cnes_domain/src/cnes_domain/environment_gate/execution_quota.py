@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final
 
-from cnes_domain.control_plane.environment_gate import require_environment
+from cnes_domain.environment_gate.gate import require_environment
 
 if TYPE_CHECKING:
     from collections.abc import Set

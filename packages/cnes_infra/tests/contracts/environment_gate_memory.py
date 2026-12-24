@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.environment_gate.execution_quota import AttemptStatus, decide_attempt
+from cnes_domain.environment_gate.gate import (
     AcquisitionStatus,
     EnvironmentGateState,
     PermitAcquisition,
@@ -18,10 +19,10 @@ from cnes_domain.control_plane.environment_gate import (
     renew_permit,
     reopen_fence,
 )
-from cnes_domain.control_plane.execution_quota import AttemptStatus, decide_attempt
 
 if TYPE_CHECKING:
-    from cnes_domain.control_plane.environment_gate import (
+    from cnes_domain.environment_gate.execution_quota import AttemptOutcome, ConsumeExecutionAttempt
+    from cnes_domain.environment_gate.gate import (
         AcquireUnitPermit,
         BindUnitPermit,
         ClosePromotionFence,
@@ -31,10 +32,6 @@ if TYPE_CHECKING:
         RenewUnitPermit,
         ReopenPromotionFence,
         UnitPermit,
-    )
-    from cnes_domain.control_plane.execution_quota import (
-        AttemptOutcome,
-        ConsumeExecutionAttempt,
     )
 
 

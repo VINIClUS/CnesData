@@ -20,8 +20,8 @@ from cnes_domain.billing.shadow import (
     ShadowObservation,
     ShadowObserverDependencies,
 )
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.runtime.profiles import BillingMode
 
 TENANT = TenantId("354130")
 

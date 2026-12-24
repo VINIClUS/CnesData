@@ -11,9 +11,9 @@ import boto3
 import pytest
 from botocore.exceptions import ClientError
 
+from cnes_domain.environment_gate.ports import UNGATED_ADMISSION, ExecutionPresence
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
-from cnes_domain.ports.environment_gate import UNGATED_ADMISSION, ExecutionPresence
-from cnes_domain.types import TenantId
 from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
 from cnes_infra.aws.runtime import (
     AwsClients,

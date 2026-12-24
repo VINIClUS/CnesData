@@ -14,7 +14,7 @@
 | BPA (Boletim Produção Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractBPA` + `data_processor/sources/bpa/` |
 | SIA (Sistema Info Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractSIA` + `data_processor/sources/sia/` |
 | Runtime `aws` (MIG-014) | Código concluído; perfil `local` aposentado | DynamoDB/S3/Step Functions/Cognito; sem banco relacional, BigQuery, Keycloak ou SQLite/filesystem |
-| Multi-tenant (tenant da credencial + memberships) | Pronto, piloto Presidente Epitácio/SP | `cnes_domain.tenant` + `central_api.middleware` + `auth/aws_oidc.py` |
+| Multi-tenant (tenant da credencial + memberships) | Pronto, piloto Presidente Epitácio/SP | `cnes_domain.kernel.tenant` + `central_api.middleware` + `auth/aws_oidc.py` |
 | Perf test pipeline (5 tiers) | Parcial | Só `tests/perf/micro/` tem testes; `stress/`, `soak/` e `spike/` têm só o harness, `macro/` está vazio e nenhum workflow roda `tests/perf` ([guia](perf-testing.md)) |
 | CI com gates triplos (Python packages 100% branch, apps 90% line; Go agent 65% filtered) | Python pronto; Go 65% fora do PR | `ci.yml` (no Go: lint, vet, build e testes, sem cobertura); 65% no release do Jenkins (`deploy/ci/dumpagent.sh`); `dump-agent-go.yml` desativado |
 | Web dashboard | Ativo | `apps/web_dashboard/` (Bun+React+OIDC), `/activate` (device flow), páginas de serving pointer-only, acesso por memberships (`docs/runbooks/dashboard-membership-grant.md`) |

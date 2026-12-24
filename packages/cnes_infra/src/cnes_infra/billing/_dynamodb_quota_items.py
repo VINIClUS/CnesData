@@ -19,9 +19,8 @@ from cnes_domain.billing.models import (
     RunAuthorization,
     SubscriptionStatus,
 )
-from cnes_domain.control_plane.entities import IdempotencyRecord, OutboxEvent
-from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
-from cnes_domain.types import TenantId, parse_tenant_id
+from cnes_domain.control_plane import DispatchOutcome, DispatchState, IdempotencyRecord, OutboxEvent
+from cnes_domain.kernel import TenantId, parse_tenant_id
 from cnes_infra.billing.dynamodb_items import (
     IDEMPOTENCY_ENTITY,
     canonical_json,

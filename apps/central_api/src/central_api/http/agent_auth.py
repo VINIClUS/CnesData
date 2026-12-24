@@ -12,13 +12,14 @@ from fastapi import Request  # noqa: TC002
 
 from central_api.http.ratelimit import is_trusted_proxy_peer
 from central_api.schemas.raw_api import EdgeIdentity
-from cnes_domain.auth.certificates import CertificateKey, CertificateStoreUnavailable
-from cnes_domain.refresh_tokens import (
+from cnes_domain.auth import (
+    CertificateKey,
+    CertificateStoreUnavailable,
     RefreshTokenContext,
     RefreshTokenInvalid,
     RefreshTokenUnavailable,
 )
-from cnes_domain.tenant import set_tenant_id
+from cnes_domain.kernel import set_tenant_id
 from cnes_infra.auth import (
     CertAuthority,
     extract_peer_cert,
@@ -30,7 +31,7 @@ from cnes_infra.auth import (
 from cnes_infra.auth.errors import OAuthError
 
 if TYPE_CHECKING:
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
 
 
 @dataclass(frozen=True, slots=True)

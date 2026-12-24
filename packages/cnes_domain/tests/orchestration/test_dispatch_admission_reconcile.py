@@ -9,12 +9,8 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
-from cnes_domain.control_plane.environment_gate import (
-    BindUnitPermit,
-    ClosePromotionFence,
-    PermitHolder,
-)
-from cnes_domain.ports.environment_gate import (
+from cnes_domain.environment_gate.gate import BindUnitPermit, ClosePromotionFence, PermitHolder
+from cnes_domain.environment_gate.ports import (
     DeferralReason,
     DispatchDeferred,
     ExecutionObservation,

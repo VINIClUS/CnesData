@@ -19,7 +19,7 @@ from cnes_domain.billing.models import (
     SubscriptionStatus,
 )
 from cnes_domain.control_plane.entities import Tenant
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing.keys import tenant_entity_key
 from cnes_infra.control_plane.dynamodb_codec import encode_model
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (

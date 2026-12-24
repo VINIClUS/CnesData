@@ -13,7 +13,7 @@ from central_api.services.run_authorization import RunAuthorizationService
 from cnes_domain.billing import (
     BillingConcurrencyPolicy,
 )
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.aws import AwsRuntimeSettings
 from cnes_infra.billing import BillingConfigurationError
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane

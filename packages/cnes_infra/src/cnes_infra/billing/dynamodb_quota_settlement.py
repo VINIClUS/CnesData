@@ -13,7 +13,7 @@ from cnes_domain.billing.errors import (
     RetryableBillingError,
 )
 from cnes_domain.billing.models import QuotaReservation, ReservationStatus
-from cnes_domain.types import TenantId
+from cnes_domain.kernel import TenantId
 from cnes_infra.billing._dynamodb_quota_items import (
     CONSUMED_RUNS,
     decode_reservation,

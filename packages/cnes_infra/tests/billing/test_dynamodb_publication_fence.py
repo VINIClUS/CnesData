@@ -18,7 +18,7 @@ from cnes_domain.control_plane.commands import PublicationPermit, PublishDataset
 from cnes_domain.control_plane.entities import DatasetPointer, DatasetVersion
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.dynamodb_items import encode_snapshot
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import run_billing_key

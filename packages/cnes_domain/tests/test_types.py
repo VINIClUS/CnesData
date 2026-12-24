@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from cnes_domain.types import parse_tenant_id
+from cnes_domain.kernel.types import parse_tenant_id
 
 _CANARY_TENANT = "prod-canary-" + "0123456789abcdef" * 2
 _KEY_TEXT = st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789_-", min_size=1)

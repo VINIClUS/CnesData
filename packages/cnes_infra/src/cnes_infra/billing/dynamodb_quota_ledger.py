@@ -28,7 +28,7 @@ from cnes_infra.billing.dynamodb_quota_settlement import ReservationSettlement
 from cnes_infra.billing.dynamodb_quota_unmetered import UnmeteredRuns
 
 if TYPE_CHECKING:
-    from cnes_domain.control_plane.entities import Run
+    from cnes_domain.control_plane import Run
     from cnes_infra.billing.dynamodb_quota_unmetered import StoredRun
     from cnes_infra.control_plane.dynamodb_codec import Action
 

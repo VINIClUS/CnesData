@@ -11,7 +11,7 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.billing.ports import BillingAuditPort, ClockPort
 from cnes_domain.billing.revocation import RevocationResult
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime import BillingMode
 from cnes_infra.billing.dynamodb_items import deterministic_id
 from cnes_infra.billing.settings import BillingSettings
 

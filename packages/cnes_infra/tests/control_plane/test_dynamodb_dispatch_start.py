@@ -3,8 +3,8 @@
 import pytest
 
 from cnes_domain.control_plane.enums import DispatchState, RunState
-from cnes_domain.control_plane.environment_gate import ReleaseUnitPermit
 from cnes_domain.control_plane.errors import Conflict
+from cnes_domain.environment_gate.gate import ReleaseUnitPermit
 from cnes_infra.control_plane.dynamodb_environment_gate import semaphore_key
 from cnes_infra.control_plane.dynamodb_keys import item_key, unit_key
 from packages.cnes_infra.tests.control_plane.test_dispatch_start_claims import _bind, _cancel

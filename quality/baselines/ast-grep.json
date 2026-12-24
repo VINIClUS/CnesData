@@ -12,7 +12,7 @@
     "deploy/dashboard/publish.py::no-direct-clock::main": 1,
     "deploy/dumpagent/release.py::no-direct-clock::_manifest": 1,
     "deploy/release.py::no-direct-clock::_run": 2,
-    "packages/cnes_domain/src/cnes_domain/competencia.py::no-direct-clock::periodo_atual": 1,
+    "packages/cnes_domain/src/cnes_domain/kernel/competencia.py::no-direct-clock::periodo_atual": 1,
     "packages/cnes_infra/src/cnes_infra/auth/ca.py::no-direct-clock::CertAuthority.issue_cert": 1,
     "packages/cnes_infra/src/cnes_infra/auth/dynamodb_memberships.py::tenant-key-outside-helper::<module>": 1,
     "packages/cnes_infra/src/cnes_infra/auth/dynamodb_refresh_codec.py::tenant-key-outside-helper::refresh_key": 1,

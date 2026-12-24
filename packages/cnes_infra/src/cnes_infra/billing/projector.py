@@ -30,7 +30,7 @@ from cnes_domain.billing.ports import (
     StripeGatewayPort,
     WebhookInboxPort,
 )
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime import BillingMode
 from cnes_infra.billing.dynamodb_items import deterministic_id
 from cnes_infra.billing.enforcement import AccessLossEnforcerPort
 from cnes_infra.billing.metrics import BillingMetricName, billing_metric

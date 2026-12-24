@@ -7,12 +7,12 @@ from typing import TYPE_CHECKING, Any
 
 from botocore.exceptions import ClientError
 
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.environment_gate.gate import (
     AcquisitionStatus,
     PermitAcquisition,
     decide_acquisition,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.aws.mode_canary_dispatch import (
     FIRST_GENERATION,
     StartPermit,
@@ -29,7 +29,8 @@ from cnes_infra.control_plane.dynamodb_keys import item_key, timestamp
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from cnes_domain.control_plane.environment_gate import (
+    from cnes_domain.environment_gate.execution_quota import AttemptOutcome, ConsumeExecutionAttempt
+    from cnes_domain.environment_gate.gate import (
         AcquireUnitPermit,
         BindUnitPermit,
         ClosePromotionFence,
@@ -40,10 +41,6 @@ if TYPE_CHECKING:
         RenewUnitPermit,
         ReopenPromotionFence,
         UnitPermit,
-    )
-    from cnes_domain.control_plane.execution_quota import (
-        AttemptOutcome,
-        ConsumeExecutionAttempt,
     )
 
 FRAME_ENVIRONMENT = "prod"

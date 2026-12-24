@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from botocore.exceptions import ClientError
 
-from cnes_domain.control_plane.dispatch_identity import request_json_sha256, require_dispatch_id
-from cnes_domain.ports.environment_gate import ExecutionObservation, ExecutionPresence
-from cnes_domain.ports.execution_status import ExecutionStatus
+from cnes_domain.control_plane import request_json_sha256, require_dispatch_id
+from cnes_domain.environment_gate import ExecutionObservation, ExecutionPresence
+from cnes_domain.execution import ExecutionStatus
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient

@@ -11,17 +11,16 @@ from cnes_contracts.manifests.processing import (
     ReconcileRequest,
 )
 from cnes_contracts.manifests.raw import RawManifest, SourceType
-from cnes_domain.control_plane.enums import RunStage, RunUnitState
+from cnes_domain.control_plane import RunStage, RunUnitState
 from data_processor.pipeline.serving_pii import ServingAttemptStore
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
-    from cnes_domain.control_plane.entities import ManifestRef, Run, RunUnit
-    from cnes_domain.ports.control_plane import ControlPlanePort
-    from cnes_domain.ports.object_store import ObjectStorePort
-    from cnes_domain.source_catalog.catalog import PipelineLayout, SubtypeLayout
+    from cnes_domain.control_plane import ManifestRef, Run, RunUnit
+    from cnes_domain.ports import ControlPlanePort, ObjectStorePort
+    from cnes_domain.source_catalog import PipelineLayout, SubtypeLayout
     from data_processor.orchestration.attempt_store import AttemptObjectStore
     from data_processor.pipeline.source_registry import SourcePipeline, SourceRegistry
 

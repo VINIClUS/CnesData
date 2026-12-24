@@ -9,7 +9,7 @@ from cnes_domain.billing.models import (
     BillingAccountTenantLink,
     ReadConsistency,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel import TenantId
 from cnes_infra.billing.dynamodb_items import (
     decode_tenant_account,
     get_item,

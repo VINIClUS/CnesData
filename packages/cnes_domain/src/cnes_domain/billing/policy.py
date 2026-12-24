@@ -11,7 +11,7 @@ from cnes_domain.billing.models import (
     EntitlementSnapshot,
     SubscriptionStatus,
 )
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime import BillingMode
 
 WILDCARD_FEATURE = "*"
 CRITICAL_ACTIONS = frozenset(

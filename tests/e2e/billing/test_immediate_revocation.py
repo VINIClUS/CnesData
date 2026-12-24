@@ -24,8 +24,8 @@ from cnes_domain.control_plane.commands import CommitRunUnit
 from cnes_domain.control_plane.entities import ManifestRef, RunDispatch, RunUnit
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost
-from cnes_domain.ports.processing import CancelRunExecution, ProcessorExecutorPort
-from cnes_domain.profiles import BillingMode
+from cnes_domain.execution.ports import CancelRunExecution, ProcessorExecutorPort
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, TENANT

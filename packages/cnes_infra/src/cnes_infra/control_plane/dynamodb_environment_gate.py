@@ -9,7 +9,9 @@ from typing import TYPE_CHECKING, Any, Final, cast
 
 from botocore.exceptions import ClientError
 
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.control_plane import Conflict
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.environment_gate import (
     AcquisitionStatus,
     EnvironmentGateState,
     FenceState,
@@ -22,8 +24,6 @@ from cnes_domain.control_plane.environment_gate import (
     reopen_fence,
     require_environment,
 )
-from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_infra.control_plane.dynamodb_host import DynamoDBHost
 from cnes_infra.control_plane.dynamodb_keys import item_key, timestamp
 from cnes_infra.control_plane.dynamodb_promotion_snapshot import close_transaction, decode_fence
@@ -32,7 +32,7 @@ from cnes_infra.control_plane.dynamodb_transaction import transaction_conflict
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from cnes_domain.control_plane.environment_gate import (
+    from cnes_domain.environment_gate import (
         AcquireUnitPermit,
         BindUnitPermit,
         ClosePromotionFence,

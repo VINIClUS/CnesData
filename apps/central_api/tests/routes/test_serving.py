@@ -19,8 +19,8 @@ from central_api.serving import (
     SignedServingGrant,
     SignedServingRequest,
 )
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.serving import ServingRequest
-from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from central_api.serving.aws_signed import S3SignedServingAccess

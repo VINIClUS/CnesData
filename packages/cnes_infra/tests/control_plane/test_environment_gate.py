@@ -10,7 +10,9 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.control_plane.errors import Conflict
+from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
     AcquisitionStatus,
     BindUnitPermit,
@@ -27,10 +29,8 @@ from cnes_domain.control_plane.environment_gate import (
     UnitPermit,
     open_fence,
 )
-from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_domain.ports.environment_gate import EnvironmentGatePort
-from cnes_domain.types import TenantId
+from cnes_domain.environment_gate.ports import EnvironmentGatePort
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_environment_gate import (
     OUTBOX_CURSOR_KEY,

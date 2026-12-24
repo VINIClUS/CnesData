@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from cnes_domain.control_plane import commands, entities
 from cnes_domain.control_plane.commands import BeginIdempotency
 from cnes_domain.control_plane.entities import ControlPlaneModel, OutboxEvent
-from cnes_domain.types import parse_tenant_id
+from cnes_domain.kernel.types import parse_tenant_id
 
 if TYPE_CHECKING:
     from collections.abc import Callable

@@ -2,7 +2,7 @@
 
 import pytest
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.access_tokens import AccessToken, AccessTokenStore
 
 

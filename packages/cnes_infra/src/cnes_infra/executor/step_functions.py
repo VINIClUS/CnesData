@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING, Any, cast
 
 from botocore.exceptions import ClientError
 
-from cnes_domain.control_plane.dispatch_start import claim_matches
-from cnes_domain.ports.processing import ExecutionStatus, StartRunExecution
+from cnes_domain.control_plane import claim_matches
+from cnes_domain.execution import ExecutionStatus, StartRunExecution
 from cnes_infra.executor.step_functions_probe import (
     ProcessorExecutionUnavailable,
     StepFunctionsExecutionProbe,
@@ -25,7 +25,7 @@ from cnes_infra.executor.step_functions_probe import (
 if TYPE_CHECKING:
     from botocore.client import BaseClient
 
-    from cnes_domain.ports.processing import CancelRunExecution
+    from cnes_domain.execution import CancelRunExecution
     from cnes_infra.executor.step_functions_probe import (
         StepFunctionsClient as _StepFunctionsClient,
     )

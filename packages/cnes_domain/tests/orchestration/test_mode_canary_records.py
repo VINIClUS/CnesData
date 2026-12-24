@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.mode_canary import (
     AuditObserveLocator,
     ModeCanaryBinding,
@@ -15,7 +16,6 @@ from cnes_domain.orchestration.mode_canary import (
     ModeCanaryRecord,
     SyntheticEffectTicket,
 )
-from cnes_domain.types import TenantId
 
 H = "a" * 64
 G = "b" * 64

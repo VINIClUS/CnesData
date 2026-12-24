@@ -15,19 +15,19 @@ from moto import mock_aws
 from cnes_domain.control_plane.commands import ClaimRunDispatchStart
 from cnes_domain.control_plane.dispatch_start import DispatchStartClaim
 from cnes_domain.control_plane.enums import DispatchState
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
     AcquisitionStatus,
     ClosePromotionFence,
     PermitAcquisition,
     PermitHolder,
 )
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.mode_canary import (
     ModeCanaryBinding,
     ModeCanaryRecord,
     SyntheticContextRequired,
 )
-from cnes_domain.types import TenantId
 from cnes_infra.aws.mode_canary import ModeCanaryContext, require_seeded_control
 from cnes_infra.aws.mode_canary_dispatch import (
     DispatchStep,

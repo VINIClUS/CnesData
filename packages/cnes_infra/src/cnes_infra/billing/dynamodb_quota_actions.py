@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from cnes_domain.billing.models import ReservationStatus
-from cnes_domain.types import parse_tenant_id
+from cnes_domain.kernel import parse_tenant_id
 from cnes_infra.billing._dynamodb_quota_items import (
     RUN_LOOKUP_ENTITY,
     SnapshotExpectation,
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
     from cnes_domain.billing.execution import RunBillingState
     from cnes_domain.billing.models import CapacityKind, CapacityReservation
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
     from cnes_infra.control_plane.dynamodb_codec import Action, Item
 
 _DECODE_ERRORS = (KeyError, TypeError, ValueError, AttributeError)

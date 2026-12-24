@@ -5,8 +5,8 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.refresh_tokens import RefreshTokenInvalid
-from cnes_domain.types import TenantId
+from cnes_domain.auth.refresh_tokens import RefreshTokenInvalid
+from cnes_domain.kernel.types import TenantId
 from packages.cnes_infra.tests.auth.dynamodb_refresh_support import (
     EXPIRES,
     ISSUED,

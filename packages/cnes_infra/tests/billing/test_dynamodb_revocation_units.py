@@ -15,7 +15,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingError
 from cnes_domain.billing.models import BillingEnforcementMode, ReservationStatus
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunState, RunUnitState
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing import dynamodb_revocation_units as revocation_units
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import run_billing_key

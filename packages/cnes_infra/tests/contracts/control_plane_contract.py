@@ -18,8 +18,8 @@ from cnes_domain.control_plane.commands import (
 from cnes_domain.control_plane.entities import DatasetVersion, Membership, RunDependency
 from cnes_domain.control_plane.enums import AgentState, DispatchOutcome, RunState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict, FenceRejected, LeaseLost
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.control_plane import ControlPlanePort, TypedRawQueryPort
-from cnes_domain.types import TenantId
 from packages.cnes_infra.tests.contracts.clock import (
     _HASH_A,
     _NOW,

@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 import pytest
 
 from cnes_domain.billing.inbox import RecoveryRequest
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.audit_outbox import DynamoBillingAudit
 from cnes_infra.billing.composition import (
     BillingStorage,

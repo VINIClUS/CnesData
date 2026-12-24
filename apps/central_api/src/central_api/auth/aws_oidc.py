@@ -3,11 +3,11 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
-from cnes_domain.types import TenantId, parse_tenant_id
+from cnes_domain.kernel import TenantId, parse_tenant_id
 
 if TYPE_CHECKING:
-    from cnes_domain.control_plane.entities import Membership
-    from cnes_domain.ports.control_plane import ControlPlanePort
+    from cnes_domain.control_plane import Membership
+    from cnes_domain.ports import ControlPlanePort
     from cnes_infra.auth.oidc import OidcPrincipal
 
 

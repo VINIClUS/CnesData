@@ -15,8 +15,8 @@ from cnes_domain.billing.validation import (
     require_unique_ids,
     require_utc,
 )
-from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
-from cnes_domain.types import TenantId
+from cnes_domain.control_plane import DispatchOutcome, DispatchState
+from cnes_domain.kernel import TenantId
 
 
 def _check_binding(wave_id: str, dispatch_id: str, generation: int) -> None:

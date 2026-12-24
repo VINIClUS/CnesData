@@ -22,9 +22,8 @@ if TYPE_CHECKING:
     from botocore.client import BaseClient
     from fastapi import FastAPI
 
-    from cnes_domain.auth.certificates import CertificateRegisterPort
-    from cnes_domain.ports.public_leads import PublicLeadStore
-    from cnes_domain.ports.refresh_tokens import RefreshTokenStore
+    from cnes_domain.auth import CertificateRegisterPort, RefreshTokenStore
+    from cnes_domain.public_leads import PublicLeadStore
 
 logger = logging.getLogger(__name__)
 

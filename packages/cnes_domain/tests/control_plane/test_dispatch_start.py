@@ -9,7 +9,7 @@ from cnes_domain.control_plane.dispatch_start import (
 )
 from cnes_domain.control_plane.entities import RunDispatch
 from cnes_domain.control_plane.enums import DispatchState
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 NOW = datetime(2026, 11, 9, 12, tzinfo=UTC)
 

@@ -8,7 +8,7 @@ from typing import Self
 from pydantic import ValidationError
 
 from cnes_domain.billing.models import BillingEnforcementMode
-from cnes_domain.profiles import BillingMode, parse_profile
+from cnes_domain.runtime import BillingMode, parse_profile
 
 _PROFILE_KEYS = ("PROFILE", "BILLING_MODE")
 _PROFILE_INVALID = "billing_profile_invalid"

@@ -32,8 +32,8 @@ from cnes_domain.billing.shadow import (
     ShadowObserver,
     ShadowObserverDependencies,
 )
-from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPermit, ExecutionStarted
-from cnes_domain.profiles import BillingMode
+from cnes_domain.execution import ExecutionCallbacks, ExecutionPermit, ExecutionStarted
+from cnes_domain.runtime import BillingMode
 from cnes_infra.billing.disabled import DisabledEntitlementProjection, DisabledQuotaReservations
 from cnes_infra.billing.metrics import build_billing_metrics
 from cnes_infra.billing.settings import BillingConfigurationError, BillingSettings

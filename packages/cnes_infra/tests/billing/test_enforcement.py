@@ -7,7 +7,7 @@ import pytest
 
 from cnes_domain.billing.models import BillingEnforcementMode, SubscriptionStatus
 from cnes_domain.billing.revocation import RevocationResult
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.dynamodb_items import deterministic_id
 from cnes_infra.billing.enforcement import (
     SHADOW_ACCESS_LOSS_EVENT,

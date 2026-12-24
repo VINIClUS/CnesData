@@ -3,9 +3,9 @@
 import re
 from typing import Protocol
 
-_RE_COD_MUN_6: re.Pattern[str] = re.compile(r"^[0-9]{6}$")
-_RE_IBGE7: re.Pattern[str] = re.compile(r"^[0-9]{7}$")
-_RE_CNPJ_14: re.Pattern[str] = re.compile(r"^[0-9]{14}$")
+RE_COD_MUN_6: re.Pattern[str] = re.compile(r"^[0-9]{6}$")
+RE_IBGE7: re.Pattern[str] = re.compile(r"^[0-9]{7}$")
+RE_CNPJ_14: re.Pattern[str] = re.compile(r"^[0-9]{14}$")
 
 
 class Settings(Protocol):

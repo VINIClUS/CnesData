@@ -30,7 +30,7 @@ from cnes_domain.control_plane.entities import (
     Run,
 )
 from cnes_domain.control_plane.enums import RunState
-from cnes_domain.ports.processing import CancelRunExecution
+from cnes_domain.execution.ports import CancelRunExecution
 from cnes_infra.billing.audit_outbox import DynamoBillingAudit
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore

@@ -25,14 +25,14 @@ from apps.data_processor.tests.orchestration.test_coordinator_late_binding impor
 )
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
-from cnes_domain.ports.processing import CancelRunExecution
+from cnes_domain.execution.ports import CancelRunExecution
 from data_processor.orchestration.coordinator import PipelineCoordinator
 
 if TYPE_CHECKING:
     from cnes_domain.control_plane.commands import BindRunDispatch, FinishRunDispatch
     from cnes_domain.control_plane.entities import Run, RunDispatch
-    from cnes_domain.ports.processing import StartRunExecution
-    from cnes_domain.types import TenantId
+    from cnes_domain.execution.ports import StartRunExecution
+    from cnes_domain.kernel.types import TenantId
 
 __all__ = ["adapter", "clock", "executor", "race", "store"]
 

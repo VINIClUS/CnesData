@@ -23,8 +23,8 @@ from cnes_contracts.manifests.outputs import OutputManifest, RunManifest
 from cnes_domain.control_plane.commands import PublicationPermit, PublishDataset
 from cnes_domain.control_plane.entities import DatasetVersion, Membership, OutboxEvent, Run
 from cnes_domain.control_plane.enums import RunState
-from cnes_domain.source_catalog.catalog import build_source_catalog
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.source_catalog.registry import build_source_catalog
 from packages.cnes_infra.tests.aws_backend import (
     TEST_BUCKET,
     open_dynamodb_plane,

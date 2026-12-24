@@ -10,8 +10,8 @@ from cnes_domain.billing.errors import EntitlementDenied, PublishDenied
 from cnes_domain.billing.execution import PublicationGuard
 from cnes_domain.billing.models import EntitlementAction, SubscriptionStatus
 from cnes_domain.billing.policy import EntitlementPolicy
-from cnes_domain.control_plane.commands import PublicationPermit
-from cnes_domain.profiles import BillingMode
+from cnes_domain.control_plane import PublicationPermit
+from cnes_domain.runtime import BillingMode
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -19,8 +19,8 @@ if TYPE_CHECKING:
     from cnes_domain.billing.execution import RunBillingState
     from cnes_domain.billing.models import EntitlementDecision, EntitlementSnapshot
     from cnes_domain.billing.ports import ClockPort
-    from cnes_domain.control_plane.entities import Run
-    from cnes_domain.types import TenantId
+    from cnes_domain.control_plane import Run
+    from cnes_domain.kernel import TenantId
 
 
 def _require_guard(state: RunBillingState, guard: PublicationGuard) -> None:

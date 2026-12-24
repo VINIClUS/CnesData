@@ -20,7 +20,7 @@ from cnes_domain.billing.validation import (
     require_unique_ids,
     require_utc,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel import TenantId
 
 LOCAL_UNMETERED_PLAN_KEY = "local-unmetered"
 BILLING_ADMIN_ROLE = "gestor"

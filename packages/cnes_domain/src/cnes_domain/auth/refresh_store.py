@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from cnes_domain.refresh_tokens import (
+from cnes_domain.auth.refresh_tokens import (
     RefreshTokenContext,
     RefreshTokenInput,
     RefreshTokenMutation,

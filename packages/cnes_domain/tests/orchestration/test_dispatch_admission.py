@@ -10,7 +10,8 @@ import pytest
 
 from cnes_domain.control_plane.entities import RunDispatch, RunUnit
 from cnes_domain.control_plane.enums import DispatchState
-from cnes_domain.control_plane.environment_gate import (
+from cnes_domain.environment_gate.execution_quota import AttemptStatus, decide_attempt
+from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
     AcquisitionStatus,
     BindUnitPermit,
@@ -34,7 +35,15 @@ from cnes_domain.control_plane.environment_gate import (
     renew_permit,
     reopen_fence,
 )
-from cnes_domain.control_plane.execution_quota import AttemptStatus, decide_attempt
+from cnes_domain.environment_gate.ports import (
+    DeferralReason,
+    DispatchAdmissionPort,
+    DispatchDeferred,
+    ExecutionObservation,
+    ExecutionPresence,
+    UnitAdmission,
+)
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.dispatch_admission import (
     ABSENCE_PROOF_GRACE_SECONDS,
     AdmissionDependencies,
@@ -43,20 +52,11 @@ from cnes_domain.orchestration.dispatch_admission import (
     dispatch_holder,
     settle_run_dispatches,
 )
-from cnes_domain.ports.environment_gate import (
-    DeferralReason,
-    DispatchAdmissionPort,
-    DispatchDeferred,
-    ExecutionObservation,
-    ExecutionPresence,
-    UnitAdmission,
-)
-from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from cnes_domain.control_plane.execution_quota import AttemptOutcome, ConsumeExecutionAttempt
+    from cnes_domain.environment_gate.execution_quota import AttemptOutcome, ConsumeExecutionAttempt
 
 NOW = datetime(2026, 10, 11, 12, tzinfo=UTC)
 GRACE = timedelta(seconds=ABSENCE_PROOF_GRACE_SECONDS)

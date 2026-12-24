@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from cnes_domain.control_plane.entities import OutboxEvent
+    from cnes_domain.control_plane import OutboxEvent
 
 
 @runtime_checkable

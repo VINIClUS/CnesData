@@ -7,8 +7,10 @@ from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
-from cnes_domain.types import TenantId  # noqa: TC001
-from cnes_domain.validators import require_key_component
+from cnes_domain.kernel import (
+    TenantId,
+    require_key_component,
+)
 
 _DOCUMENT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.json$")
 _SAFE_SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")

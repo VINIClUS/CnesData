@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
     from central_api.auth.aws_oidc import MembershipAuthorizer
     from central_api.routes.oauth import ActivationGate
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
 
 
 def aws_activation_gate(authorizer: MembershipAuthorizer) -> ActivationGate:

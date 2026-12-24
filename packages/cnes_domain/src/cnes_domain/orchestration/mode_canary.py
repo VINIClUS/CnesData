@@ -12,8 +12,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
     from typing import TypeGuard
 
-    from cnes_domain.control_plane.environment_gate import PermitHolder
-    from cnes_domain.types import TenantId
+    from cnes_domain.environment_gate import PermitHolder
+    from cnes_domain.kernel import TenantId
 
 TENANT_PREFIX: Final = "prod-canary-"
 MAX_SELECTED_RUNS: Final = 2

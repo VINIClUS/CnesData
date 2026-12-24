@@ -21,8 +21,8 @@ from cnes_domain.billing.models import (
     ReservationStatus,
 )
 from cnes_domain.billing.ports import ClockPort
-from cnes_domain.control_plane.entities import IdempotencyRecord
-from cnes_domain.types import TenantId
+from cnes_domain.control_plane import IdempotencyRecord
+from cnes_domain.kernel import TenantId
 from cnes_infra.billing._dynamodb_quota_items import (
     CAPACITY_COUNTERS,
     CAPACITY_SCOPE,

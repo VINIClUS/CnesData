@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 _ROOT = Path(__file__).resolve().parents[2]
 _INVALIDOS = ("a/b", "a#RUN#b", "a\\b", ".", "..", "")

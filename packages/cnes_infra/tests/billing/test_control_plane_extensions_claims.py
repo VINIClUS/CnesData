@@ -18,7 +18,7 @@ from cnes_domain.control_plane.commands import (
 )
 from cnes_domain.control_plane.entities import ManifestRef, OutboxEvent, RunDispatch, RunUnit
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.aws.runtime import AwsClients, build_aws_runtime
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings

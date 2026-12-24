@@ -27,7 +27,7 @@ from cnes_domain.control_plane.enums import (
     RunState,
     RunUnitState,
 )
-from cnes_domain.ports.processing import CancelRunExecution
+from cnes_domain.execution.ports import CancelRunExecution
 from cnes_infra.billing.audit_outbox import DynamoBillingAudit
 from cnes_infra.billing.disabled import DisabledEntitlementProjection
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection

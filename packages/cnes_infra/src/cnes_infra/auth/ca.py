@@ -18,7 +18,7 @@ from cnes_infra.auth.cert_extensions import (
 )
 
 if TYPE_CHECKING:
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
 
 logger = logging.getLogger(__name__)
 

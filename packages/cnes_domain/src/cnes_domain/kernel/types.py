@@ -2,7 +2,7 @@
 
 from typing import NewType
 
-from cnes_domain.validators import require_key_component
+from cnes_domain.kernel.validators import require_key_component
 
 TenantId = NewType("TenantId", str)
 

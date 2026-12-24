@@ -6,25 +6,24 @@ import re
 from hashlib import sha256
 from typing import TYPE_CHECKING
 
-from cnes_domain.control_plane.entities import OutboxEvent
-from cnes_domain.control_plane.enums import AgentState
-from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.control_plane import AgentState, Conflict, OutboxEvent
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
-    from cnes_domain.control_plane.commands import (
+    from cnes_domain.control_plane import (
         CancelJob,
         ClaimJob,
         CompleteJob,
         FailJob,
+        Job,
+        JsonValue,
         RenewJobLease,
     )
-    from cnes_domain.control_plane.entities import Job, JsonValue
-    from cnes_domain.ports.control_plane import ControlPlanePort
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
+    from cnes_domain.ports import ControlPlanePort
 
 DEFAULT_MAX_ATTEMPTS = 5
 _ERROR_CODE = re.compile(r"^[A-Z0-9_]{1,64}$")

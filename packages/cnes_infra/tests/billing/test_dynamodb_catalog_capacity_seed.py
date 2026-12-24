@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingError
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_quota_counters import PENDING_CAPACITY_ENTITY
 from cnes_infra.billing.keys import (

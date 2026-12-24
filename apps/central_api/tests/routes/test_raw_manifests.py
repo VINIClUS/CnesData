@@ -28,8 +28,8 @@ from cnes_domain.control_plane.entities import (
     RawResyncState,
 )
 from cnes_domain.control_plane.enums import AgentState, JobState
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.object_store import ObjectStat
-from cnes_domain.types import TenantId
 
 if TYPE_CHECKING:
     from central_api.services.raw_ingestion import _ControlPlane

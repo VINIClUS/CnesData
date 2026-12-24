@@ -27,10 +27,10 @@ from cnes_domain.billing.gate import (
 )
 from cnes_domain.billing.models import SubscriptionStatus
 from cnes_domain.billing.policy import EntitlementPolicy
+from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.object_store import ObjectStorePort
 from cnes_domain.ports.serving import ServingAccessPort, ServingGrant
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.disabled import DisabledQuotaReservations
 
 from .billing_fakes import QUOTAS, make_snapshot

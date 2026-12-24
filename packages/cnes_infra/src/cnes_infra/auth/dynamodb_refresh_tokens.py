@@ -9,7 +9,7 @@ from uuid import uuid4
 from botocore.client import BaseClient
 from botocore.exceptions import ClientError
 
-from cnes_domain.refresh_tokens import (
+from cnes_domain.auth import (
     RefreshTokenConflict,
     RefreshTokenContext,
     RefreshTokenInput,

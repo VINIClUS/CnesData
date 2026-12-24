@@ -51,7 +51,7 @@ from cnes_domain.billing.models import (
     ReadConsistency,
     RunAuthorization,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel import TenantId
 
 ClockPort = Callable[[], datetime]
 

@@ -24,8 +24,8 @@ from cnes_domain.billing.errors import (
     QuotaExceeded,
 )
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.runtime.profiles import BillingMode
 
 if TYPE_CHECKING:
     from central_api.services.agent_admission import EdgeAgentRegistry

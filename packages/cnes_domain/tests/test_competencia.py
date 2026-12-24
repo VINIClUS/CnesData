@@ -6,7 +6,7 @@ from unittest.mock import patch
 import icontract
 import pytest
 
-from cnes_domain.competencia import (
+from cnes_domain.kernel.competencia import (
     _depois_do_quinto,
     _dia_de_semana,
     janela_valida,
@@ -75,25 +75,25 @@ class TestPeriodoAtual:
         assert len(partes[1]) == 2
 
     def test_retorna_mes_atual(self):
-        with patch("cnes_domain.competencia.datetime") as mock_dt:
+        with patch("cnes_domain.kernel.competencia.datetime") as mock_dt:
             mock_dt.now.return_value.date.return_value = date(2026, 4, 4)
 
             assert periodo_atual() == "2026-03"
 
     def test_retorna_dezembro_correto(self):
-        with patch("cnes_domain.competencia.datetime") as mock_dt:
+        with patch("cnes_domain.kernel.competencia.datetime") as mock_dt:
             mock_dt.now.return_value.date.return_value = date(2025, 12, 1)
 
             assert periodo_atual() == "2025-11"
 
     def test_antes_do_sexto_dia_util_retorna_mes_anterior(self):
-        with patch("cnes_domain.competencia.datetime") as mock_dt:
+        with patch("cnes_domain.kernel.competencia.datetime") as mock_dt:
             mock_dt.now.return_value.date.return_value = date(2026, 4, 5)
 
             assert periodo_atual() == "2026-03"
 
     def test_apos_do_sexto_dia_util_retorna_mes_atual(self):
-        with patch("cnes_domain.competencia.datetime") as mock_dt:
+        with patch("cnes_domain.kernel.competencia.datetime") as mock_dt:
             mock_dt.now.return_value.date.return_value = date(2026, 4, 9)
 
             assert periodo_atual() == "2026-04"

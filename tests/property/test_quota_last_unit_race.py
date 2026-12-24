@@ -20,7 +20,7 @@ from cnes_domain.billing.models import (
     CapacityReservation,
     RunAuthorization,
 )
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import pending_capacity_key

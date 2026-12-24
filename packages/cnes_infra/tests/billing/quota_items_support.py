@@ -4,7 +4,7 @@ from typing import Any
 
 from cnes_domain.billing.execution import RunBillingState
 from cnes_domain.billing.models import CapacityReservation, QuotaReservation
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing._dynamodb_quota_items import (
     decode_capacity_reservation,
     decode_reservation,

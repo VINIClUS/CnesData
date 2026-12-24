@@ -16,9 +16,8 @@ from cnes_domain.billing.commands import (
 from cnes_domain.billing.errors import RetryableBillingError
 from cnes_domain.billing.models import CapacityKind, EntitlementAction
 from cnes_domain.billing.shadow import ShadowObservation
-from cnes_domain.control_plane.enums import AgentState
-from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.control_plane import AgentState, Conflict
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_infra.control_plane.edge_registration import EntitlementFence, NewEdgeAgent
 
 if TYPE_CHECKING:
@@ -28,8 +27,8 @@ if TYPE_CHECKING:
     from central_api.schemas.raw_api import EdgeIdentity
     from central_api.services.billing_gates import ApiBillingGates
     from cnes_domain.billing.models import EntitlementDecision
-    from cnes_domain.control_plane.entities import Agent
-    from cnes_domain.types import TenantId
+    from cnes_domain.control_plane import Agent
+    from cnes_domain.kernel import TenantId
     from cnes_infra.control_plane.edge_registration import EdgeAgentCreation
 
 

@@ -15,23 +15,21 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from central_api.http.agent_auth import agent_store_unavailable, require_cert_authority
-from cnes_domain.auth.certificates import (
+from cnes_domain.auth import (
     CertificateConflict,
     CertificateRecord,
     CertificateStoreUnavailable,
-)
-from cnes_domain.refresh_tokens import (
     RefreshTokenConflict,
     RefreshTokenInput,
     RefreshTokenInvalid,
     RefreshTokenUnavailable,
 )
-from cnes_domain.tenant import set_tenant_id
+from cnes_domain.kernel import set_tenant_id
 from cnes_infra.auth import CertProvisionResponse
 from cnes_infra.auth.errors import OAuthError
 
 if TYPE_CHECKING:
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
 
 router = APIRouter(tags=["provision"])
 

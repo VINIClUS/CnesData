@@ -92,7 +92,7 @@ _DIRETO = "def fronteira(raw):\n    return TenantId(raw)\n"
 
 def test_tenant_id_so_nasce_em_types_py_fora_de_testes(tmp_path: Path) -> None:
     files = {
-        "packages/cnes_domain/src/cnes_domain/types.py": _SMART + _DIRETO,
+        "packages/cnes_domain/src/cnes_domain/kernel/types.py": _SMART + _DIRETO,
         "apps/x/src/a.py": _DIRETO,
         "apps/x/src/b.py": _SMART,
         "scripts/c.py": _DIRETO,

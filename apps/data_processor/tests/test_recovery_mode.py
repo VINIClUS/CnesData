@@ -30,13 +30,9 @@ from apps.data_processor.tests.test_aws_unit_composition import (
 )
 from cnes_domain.control_plane.commands import PutRunUnits, ReserveRunDispatch
 from cnes_domain.control_plane.enums import DispatchState, RunState, RunUnitState
-from cnes_domain.control_plane.environment_gate import (
-    AcquireUnitPermit,
-    BindUnitPermit,
-    PermitHolder,
-)
+from cnes_domain.environment_gate.gate import AcquireUnitPermit, BindUnitPermit, PermitHolder
+from cnes_domain.execution.ports import StartRunExecution
 from cnes_domain.orchestration.planner import logical_wave_id
-from cnes_domain.ports.processing import StartRunExecution
 from cnes_infra.aws.processor_settings import AwsRecoverySettings
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_keys import item_key, run_entity_key

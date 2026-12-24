@@ -8,10 +8,17 @@ from typing import TYPE_CHECKING, Any
 
 from botocore.exceptions import ClientError
 
-from cnes_domain.control_plane.entities import Run, RunDispatch, RunUnit
-from cnes_domain.control_plane.enums import DispatchState, RunState, RunUnitState
-from cnes_domain.control_plane.errors import Conflict, NotFound
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.control_plane import (
+    Conflict,
+    DispatchState,
+    NotFound,
+    Run,
+    RunDispatch,
+    RunState,
+    RunUnit,
+    RunUnitState,
+)
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_infra.control_plane._claim_actions import (
     unit_is_claimable,
     validate_dispatch_lease,
@@ -35,14 +42,14 @@ from cnes_infra.control_plane.dynamodb_keys import (
 from cnes_infra.control_plane.dynamodb_transaction import transaction_conflict
 
 if TYPE_CHECKING:
-    from cnes_domain.control_plane.commands import (
+    from cnes_domain.control_plane import (
         BindRunDispatch,
         CancelReservedRunDispatch,
         ClaimRunDispatchStart,
         FinishRunDispatch,
         ReserveRunDispatch,
     )
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
 
 _LATE_BIND_STATES = frozenset(
     {

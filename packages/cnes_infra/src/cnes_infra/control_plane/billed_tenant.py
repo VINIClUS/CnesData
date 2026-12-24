@@ -7,13 +7,13 @@ from typing import TYPE_CHECKING
 
 from cnes_domain.billing.errors import PermanentBillingError
 from cnes_domain.billing.models import BILLING_ADMIN_ROLE, BillingAuditEvent
-from cnes_domain.control_plane.entities import IdempotencyRecord, Membership
+from cnes_domain.control_plane import IdempotencyRecord, Membership
 
 if TYPE_CHECKING:
     from datetime import datetime
 
     from cnes_domain.billing.commands import CreateBilledTenantCommand
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
 
 TENANT_SCOPE = "tenant.create_billed"
 RESERVED_TENANT_PREFIX = "_"

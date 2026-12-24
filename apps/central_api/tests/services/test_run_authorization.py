@@ -15,7 +15,7 @@ from cnes_domain.billing.errors import EntitlementDenied
 from cnes_domain.billing.models import RunAuthorization
 from cnes_domain.control_plane.entities import Run, RunDependency
 from cnes_domain.control_plane.enums import RunState
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 if TYPE_CHECKING:
     from cnes_domain.billing.gate import EntitlementGate

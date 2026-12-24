@@ -10,20 +10,18 @@ if TYPE_CHECKING:
     from pydantic import BaseModel
 
     from cnes_domain.billing.execution import RunBillingState
-    from cnes_domain.control_plane.commands import (
+    from cnes_domain.control_plane import (
         ClaimRunUnit,
         CommitRunUnit,
         FailRunUnit,
-        PublishDataset,
-    )
-    from cnes_domain.control_plane.entities import (
         Job,
+        LatestSucceededJobQuery,
         OutboxEvent,
+        PublishDataset,
         Run,
         RunUnit,
     )
-    from cnes_domain.control_plane.queries import LatestSucceededJobQuery
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
     from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
     from cnes_infra.billing.settings import BillingSettings
     from cnes_infra.control_plane.dynamodb_billing import ClaimDeferred

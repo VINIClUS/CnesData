@@ -24,7 +24,7 @@ from cnes_domain.billing.models import (
     SubscriptionStatus,
 )
 from cnes_domain.control_plane.entities import IdempotencyRecord, Tenant
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing.dynamodb_items import (
     decode_idempotency_record,
     decode_tenant_account,

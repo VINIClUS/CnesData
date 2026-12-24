@@ -22,7 +22,7 @@ from cnes_domain.billing.policy import (
     EntitlementPolicy,
     require_allowed,
 )
-from cnes_domain.profiles import BillingMode
+from cnes_domain.runtime.profiles import BillingMode
 
 _NOW = datetime(2026, 9, 15, 12, tzinfo=UTC)
 _HOUR = timedelta(hours=1)

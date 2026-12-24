@@ -12,7 +12,7 @@ from starlette.requests import Request  # noqa: TC002 - resolved at runtime by F
 
 from central_api.routes import raw_jobs
 from central_api.services.agent_admission import AgentAdmission
-from cnes_domain.ports.control_plane import ControlPlanePort  # noqa: TC001
+from cnes_domain.ports import ControlPlanePort  # noqa: TC001
 
 if TYPE_CHECKING:
     from collections.abc import Callable

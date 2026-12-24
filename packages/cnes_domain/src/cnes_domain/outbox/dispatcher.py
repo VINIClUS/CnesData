@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from cnes_domain.ports.audit import AuditSinkPort
-from cnes_domain.ports.control_plane import ControlPlanePort
+from cnes_domain.outbox.sink import AuditSinkPort
+from cnes_domain.ports import ControlPlanePort
 
 
 @dataclass(frozen=True, slots=True)

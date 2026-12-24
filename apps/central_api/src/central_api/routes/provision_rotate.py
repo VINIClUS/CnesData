@@ -13,7 +13,7 @@ from central_api.http.agent_auth import (
     require_cert_authority,
 )
 from central_api.routes.provision import issue_recorded_certificate
-from cnes_domain.tenant import set_tenant_id
+from cnes_domain.kernel import set_tenant_id
 from cnes_infra.auth import CertRotateRequest, CertRotateResponse
 
 router = APIRouter(tags=["provision"])

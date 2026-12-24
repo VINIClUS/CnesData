@@ -21,7 +21,7 @@ from cnes_domain.billing.shadow import (
     ShadowObservation,
     ShadowObserverDependencies,
 )
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 NOW = datetime(2026, 9, 15, 12, 30, tzinfo=UTC)
 ACCOUNT = "ba-1"

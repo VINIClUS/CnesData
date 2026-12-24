@@ -7,9 +7,9 @@ import pytest
 from pydantic import ValidationError
 
 from cnes_domain.billing.validation import require_competencia
-from cnes_domain.config import _RE_CNPJ_14, _RE_COD_MUN_6, _RE_IBGE7, validar_formato
 from cnes_domain.control_plane.entities import DatasetVersion
-from cnes_domain.tenant import InvalidTenantError, validate_tenant_id
+from cnes_domain.kernel.tenant import InvalidTenantError, validate_tenant_id
+from cnes_domain.runtime.config import RE_CNPJ_14, RE_COD_MUN_6, RE_IBGE7, validar_formato
 
 _ARABIC_INDIC = str.maketrans("0123456789", "".join(map(chr, range(0x0660, 0x066A))))
 
@@ -27,7 +27,7 @@ def test_rejeita_competencia_de_billing_com_digito_nao_ascii() -> None:
 
 @pytest.mark.parametrize(
     ("padrao", "valor"),
-    [(_RE_COD_MUN_6, "354130"), (_RE_IBGE7, "3541307"), (_RE_CNPJ_14, "55293427000117")],
+    [(RE_COD_MUN_6, "354130"), (RE_IBGE7, "3541307"), (RE_CNPJ_14, "55293427000117")],
 )
 def test_rejeita_configuracao_com_digito_nao_ascii(padrao: Pattern[str], valor: str) -> None:
     with pytest.raises(OSError, match="formato_invalido"):
@@ -50,4 +50,4 @@ def test_rejeita_chave_de_run_manifest_com_digito_nao_ascii() -> None:
 
 def test_rejeita_configuracao_com_quebra_de_linha_final() -> None:
     with pytest.raises(OSError, match="formato_invalido"):
-        validar_formato("VAR", "354130\n", _RE_COD_MUN_6)
+        validar_formato("VAR", "354130\n", RE_COD_MUN_6)

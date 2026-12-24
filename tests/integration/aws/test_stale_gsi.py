@@ -9,7 +9,7 @@ import pytest
 from central_api.auth.aws_oidc import MembershipAuthorizer, TenantAccessDenied
 from cnes_domain.control_plane.commands import ClaimJob
 from cnes_domain.control_plane.enums import JobState
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
 from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import entity_key

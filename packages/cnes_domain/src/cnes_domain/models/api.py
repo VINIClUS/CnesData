@@ -5,8 +5,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, field_validator
 
-from cnes_domain.types import TenantId
-from cnes_domain.validators import require_key_component
+from cnes_domain.kernel import TenantId, require_key_component
 
 
 class JobStatusResponse(BaseModel):

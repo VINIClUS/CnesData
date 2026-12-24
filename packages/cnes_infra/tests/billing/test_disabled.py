@@ -29,7 +29,7 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.billing.ports import EntitlementProjectionPort, QuotaReservationPort
 from cnes_domain.control_plane.entities import RunDependency
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing import disabled
 from cnes_infra.billing.disabled import (
     DisabledEntitlementProjection,

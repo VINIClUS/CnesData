@@ -18,9 +18,9 @@ from cnes_domain.billing.models import (
     EntitlementAction,
 )
 from cnes_domain.billing.policy import EntitlementPolicy, require_allowed
-from cnes_domain.control_plane.entities import Membership, Tenant
-from cnes_domain.profiles import BillingMode
-from cnes_domain.types import TenantId, parse_tenant_id
+from cnes_domain.control_plane import Membership, Tenant
+from cnes_domain.kernel import TenantId, parse_tenant_id
+from cnes_domain.runtime import BillingMode
 from cnes_infra.control_plane.billed_tenant import (
     TENANT_SCOPE,
     billed_tenant_digest,
@@ -53,7 +53,7 @@ if TYPE_CHECKING:
 
     from cnes_domain.billing.commands import CreateBilledTenantCommand
     from cnes_domain.billing.models import EntitlementSnapshot
-    from cnes_domain.control_plane.entities import IdempotencyRecord
+    from cnes_domain.control_plane import IdempotencyRecord
     from cnes_infra.billing.dynamodb_quota_actions import CapacityClaim
     from cnes_infra.billing.settings import BillingSettings
 

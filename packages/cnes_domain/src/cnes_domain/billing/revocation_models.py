@@ -16,10 +16,9 @@ from cnes_domain.billing.validation import (
     require_positive,
     require_utc,
 )
-from cnes_domain.control_plane.entities import OutboxEvent, Run, RunDispatch
-from cnes_domain.control_plane.enums import RunState
-from cnes_domain.ports.processing import ProcessorExecutorPort
-from cnes_domain.types import TenantId
+from cnes_domain.control_plane import OutboxEvent, Run, RunDispatch, RunState
+from cnes_domain.execution import ProcessorExecutorPort
+from cnes_domain.kernel import TenantId
 
 # Reason codes reach the WORM audit sink, so free text (possible PII) is never accepted.
 REASON_CODE_PATTERN = r"^[a-z][a-z0-9_]{0,63}$"

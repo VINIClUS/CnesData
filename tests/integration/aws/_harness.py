@@ -32,15 +32,15 @@ from cnes_domain.control_plane.entities import (
     RunUnit,
 )
 from cnes_domain.control_plane.enums import AgentState, JobState, RunStage, RunState, RunUnitState
-from cnes_domain.orchestration.planner import PlanRequest, RawManifestRef, plan_run
-from cnes_domain.ports.processing import (
+from cnes_domain.execution.ports import (
     ExecutionCallbacks,
     ExecutionPolicyConfig,
     RunUnitMessage,
     StartRunExecution,
 )
+from cnes_domain.kernel.types import TenantId
+from cnes_domain.orchestration.planner import PlanRequest, RawManifestRef, plan_run
 from cnes_domain.ports.serving import ServingRequest
-from cnes_domain.types import TenantId
 from cnes_infra.auth.oidc import OidcPrincipal
 from cnes_infra.control_plane.dynamodb_codec import decode_model
 from cnes_infra.control_plane.dynamodb_keys import (

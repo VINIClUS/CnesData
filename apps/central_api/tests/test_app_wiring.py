@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import pytest
 
-from cnes_domain.types import TenantId
+from cnes_domain.kernel.types import TenantId
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -211,7 +211,7 @@ def _aws_client(monkeypatch, signed=None):
     from fastapi import Request
     from fastapi.testclient import TestClient
 
-    from cnes_domain.tenant import get_tenant_id
+    from cnes_domain.kernel.tenant import get_tenant_id
 
     _aws_env(monkeypatch)
     app = _make_app()

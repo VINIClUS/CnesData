@@ -7,54 +7,52 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, cast
 
 from cnes_contracts.manifests.raw import RawManifest
-from cnes_domain.control_plane.commands import (
+from cnes_domain.control_plane import (
+    DispatchOutcome,
+    DispatchState,
     FinalizeRunCancellation,
     FinishRunDispatch,
+    OutboxEvent,
     PutRunUnits,
-    ReserveRunDispatch,
-    TransitionRun,
-)
-from cnes_domain.control_plane.entities import OutboxEvent
-from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunState
-from cnes_domain.control_plane.queries import (
     RawIdentity,
     RawManifestChainQuery,
+    ReserveRunDispatch,
+    RunState,
+    TransitionRun,
     WaitingRunsForDependencyQuery,
 )
-from cnes_domain.orchestration.dispatch_admission import dispatch_holder, settle_run_dispatches
-from cnes_domain.orchestration.dispatch_start import (
-    StartAdmission,
-    bind_started_dispatch,
-    claim_dispatch_start,
-    execute_dispatch_start,
-)
-from cnes_domain.orchestration.mode_canary import require_normal_tenant
-from cnes_domain.orchestration.planner import (
+from cnes_domain.environment_gate import UNGATED_ADMISSION, DeferralReason, DispatchDeferred
+from cnes_domain.execution import CancelRunExecution, ExecutionStatus
+from cnes_domain.orchestration import (
     PlanRequest,
     RawManifestRef,
     RunPlan,
+    StartAdmission,
+    bind_started_dispatch,
+    claim_dispatch_start,
+    dispatch_holder,
+    execute_dispatch_start,
     execution_request,
     logical_wave_id,
     plan_run,
     ready_units,
+    require_normal_tenant,
+    settle_run_dispatches,
 )
-from cnes_domain.ports.environment_gate import UNGATED_ADMISSION, DeferralReason, DispatchDeferred
-from cnes_domain.ports.processing import CancelRunExecution, ExecutionStatus
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
-    from cnes_domain.control_plane.entities import ManifestRef, RawManifestRecord, Run, RunDispatch
-    from cnes_domain.ports.control_plane import ControlPlanePort, TypedRawQueryPort
-    from cnes_domain.ports.object_store import ObjectStorePort
-    from cnes_domain.ports.processing import (
+    from cnes_domain.control_plane import ManifestRef, RawManifestRecord, Run, RunDispatch
+    from cnes_domain.execution import (
         ExecutionPolicyConfig,
         ProcessorExecutorPort,
         StartRunExecution,
     )
-    from cnes_domain.source_catalog.catalog import SourceCatalog
-    from cnes_domain.types import TenantId
+    from cnes_domain.kernel import TenantId
+    from cnes_domain.ports import ControlPlanePort, ObjectStorePort, TypedRawQueryPort
+    from cnes_domain.source_catalog import SourceCatalog
 
     class _ControlPlane(ControlPlanePort, TypedRawQueryPort, Protocol):
         pass

@@ -10,14 +10,14 @@ from cnes_domain.billing.publication import (
     require_publication_snapshot,
     unit_companion_allows,
 )
-from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
-from cnes_domain.control_plane.errors import FenceRejected
-from cnes_domain.profiles import BillingMode
+from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
+from cnes_domain.control_plane import FenceRejected
+from cnes_domain.runtime import BillingMode
 from cnes_infra.control_plane.dynamodb_host import DynamoDBHost
 
 if TYPE_CHECKING:
     from cnes_domain.billing.execution import RunBillingState
-    from cnes_domain.control_plane.commands import CommitRunUnit, FailRunUnit, PublishDataset
+    from cnes_domain.control_plane import CommitRunUnit, FailRunUnit, PublishDataset
     from cnes_infra.billing.dynamodb_quota_actions import StoredCompanion
     from cnes_infra.control_plane.dynamodb_codec import Action, Item
 
