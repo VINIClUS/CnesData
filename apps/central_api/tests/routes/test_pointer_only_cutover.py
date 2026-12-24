@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 
     from cnes_domain.ports.object_store import ObjectStorePort
     from cnes_domain.ports.serving import ServingGrant, ServingRequest
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 TENANT = TenantId("354130")
 USER = "user-1"

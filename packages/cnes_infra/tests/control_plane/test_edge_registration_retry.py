@@ -8,7 +8,7 @@ from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing.settings import LOCAL_BILLING_SETTINGS
-from cnes_infra.control_plane.edge_registration import DynamoEdgeRegistrationMixin
+from cnes_infra.control_plane_store.edge_registration import DynamoEdgeRegistrationMixin
 
 NOW = datetime(2026, 9, 26, tzinfo=UTC)
 

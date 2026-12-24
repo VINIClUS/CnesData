@@ -64,7 +64,7 @@ if TYPE_CHECKING:
         ExecutionStarted,
         StartRunExecution,
     )
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 _ENVIRONMENT = "prod"
 _LEASE_SECONDS = 3600

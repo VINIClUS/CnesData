@@ -46,15 +46,16 @@ from cnes_infra.billing.keys import (
     TENANT_CAPACITY_SCOPE,
     Key,
 )
-from cnes_infra.control_plane.dynamodb_codec import (
+from cnes_infra.control_plane import (
     Item,
     absent_check_action,
     check_action,
     decode_model,
+    idempotency_key,
     payload,
     put_action,
+    run_entity_key,
 )
-from cnes_infra.control_plane.dynamodb_keys import idempotency_key, run_entity_key
 
 _CURSOR_CODE = "invalid_recovery_cursor"
 RESERVATION_LEASE_RENEWAL = timedelta(minutes=15)

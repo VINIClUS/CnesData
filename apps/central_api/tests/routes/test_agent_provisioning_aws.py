@@ -28,7 +28,7 @@ from cnes_domain.control_plane.enums import JobState
 from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth import OidcPrincipal
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.revocation_support import create_named_table
 from scripts.memory_object_store import InMemoryObjectStore
 

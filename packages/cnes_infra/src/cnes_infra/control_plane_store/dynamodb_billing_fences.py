@@ -13,13 +13,13 @@ from cnes_domain.billing.publication import (
 from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.control_plane import FenceRejected
 from cnes_domain.runtime import BillingMode
-from cnes_infra.control_plane.dynamodb_host import DynamoDBHost
+from cnes_infra.control_plane_store.dynamodb_host import DynamoDBHost
 
 if TYPE_CHECKING:
     from cnes_domain.billing.execution import RunBillingState
     from cnes_domain.control_plane import CommitRunUnit, FailRunUnit, PublishDataset
     from cnes_infra.billing.dynamodb_quota_actions import StoredCompanion
-    from cnes_infra.control_plane.dynamodb_codec import Action, Item
+    from cnes_infra.control_plane import Action, Item
 
 
 def _companion(item: Item | None) -> StoredCompanion | None:

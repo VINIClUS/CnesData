@@ -3,10 +3,7 @@
 import pytest
 
 from cnes_domain.control_plane.errors import LeaseLost
-from cnes_infra.control_plane._claim_actions import (
-    commit_request_token,
-    validate_unit_fence,
-)
+from cnes_infra.control_plane_store._claim_actions import commit_request_token, validate_unit_fence
 from packages.cnes_infra.tests.contracts.clock import _NOW, _commit_command, _event, _unit
 
 _TABLE_NAME = "cnesdata-control-plane"

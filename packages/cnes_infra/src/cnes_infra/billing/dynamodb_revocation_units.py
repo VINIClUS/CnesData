@@ -32,15 +32,17 @@ from cnes_domain.ports import ControlPlanePort
 from cnes_infra.billing.dynamodb_items import get_item, transact
 from cnes_infra.billing.dynamodb_quota_actions import StoredCompanion, stored_companion
 from cnes_infra.billing.keys import Key, run_billing_key
-from cnes_infra.control_plane.dynamodb_codec import (
+from cnes_infra.control_plane import (
     Item,
     check_action,
     decode_model,
+    dispatch_key,
     payload,
     put_action,
     query_partition,
+    run_entity_key,
+    run_partition,
 )
-from cnes_infra.control_plane.dynamodb_keys import dispatch_key, run_entity_key, run_partition
 
 FINALIZE_UNIT_LIMIT = 99
 MAX_BATCH_UNITS = 98

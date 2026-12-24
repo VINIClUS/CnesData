@@ -26,7 +26,19 @@ from cnes_domain.control_plane import (
     transition_run_unit,
 )
 from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
-from cnes_infra.control_plane._claim_actions import (
+from cnes_infra.control_plane import (
+    check_action,
+    decode_model,
+    dispatch_key,
+    entity_key,
+    payload,
+    put_action,
+    raw_manifest_lookup_key,
+    run_entity_key,
+    run_item,
+    unit_key,
+)
+from cnes_infra.control_plane_store._claim_actions import (
     accepted_resync_actions,
     commit_request_token,
     delta_resync_guard_actions,
@@ -44,20 +56,6 @@ from cnes_infra.control_plane._claim_actions import (
     validate_job_fence,
     validate_unit_fence,
 )
-from cnes_infra.control_plane.dynamodb_codec import (
-    check_action,
-    decode_model,
-    payload,
-    put_action,
-)
-from cnes_infra.control_plane.dynamodb_keys import (
-    dispatch_key,
-    entity_key,
-    raw_manifest_lookup_key,
-    run_entity_key,
-    unit_key,
-)
-from cnes_infra.control_plane.dynamodb_run_codec import run_item
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -77,8 +75,8 @@ if TYPE_CHECKING:
         RenewJobLease,
     )
     from cnes_domain.kernel import TenantId
-    from cnes_infra.control_plane.dynamodb_billing import ClaimDeferred
-    from cnes_infra.control_plane.dynamodb_codec import Action, Item
+    from cnes_infra.control_plane import Action, Item
+    from cnes_infra.control_plane_store.dynamodb_billing import ClaimDeferred
 
     type Key = tuple[str, str]
     type UnitCommand = CommitRunUnit | FailRunUnit

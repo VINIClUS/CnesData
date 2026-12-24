@@ -28,7 +28,7 @@ from cnes_infra.aws.mode_canary_dispatch import (
     unit_dispatch,
 )
 from cnes_infra.aws.processor_settings import PRODUCTION_PROCESSOR_MAX_CONCURRENCY
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.executor.step_functions import StepFunctionsExecutor
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
     _TABLE_NAME,

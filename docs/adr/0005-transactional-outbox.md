@@ -59,7 +59,7 @@ citada em Fontes, põe entre os não objetivos a entrega exatamente uma vez quan
 ### Boas
 
 - `_event_action`, em [dynamodb_publication.py](
-  ../../packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_publication.py),
+  ../../packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_publication.py),
   coloca o evento dentro da transação do estado.
 - `dispatch_once`, em
   [outbox/dispatcher.py](../../packages/cnes_domain/src/cnes_domain/outbox/dispatcher.py), marca a
@@ -67,7 +67,7 @@ citada em Fontes, põe entre os não objetivos a entrega exatamente uma vez quan
 - O cursor (marca de onde a leitura parou) avança mesmo quando a releitura, a entrega ou a
   marcação de um evento falha (`dispatch_once` trata essas falhas por evento).
 - `DynamoOutboxCursor`, em [dynamodb_outbox_cursor.py](
-  ../../packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_outbox_cursor.py), usa
+  ../../packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_outbox_cursor.py), usa
   compare-and-swap (só grava se ninguém mudou antes): um dispatcher não desfaz o avanço de outro.
 - Segundo o código, `S3ObjectLockAuditSink`, em [s3_object_lock_sink.py](
   ../../packages/cnes_infra/src/cnes_infra/audit/s3_object_lock_sink.py), grava com retenção no
@@ -94,7 +94,7 @@ citada em Fontes, põe entre os não objetivos a entrega exatamente uma vez quan
   ele, os eventos se acumulam pendentes. O estado atual não foi verificado.
 - Cada mudança auditável gasta um dos 100 itens permitidos por transação.
 - Nem toda escrita passa pela outbox. Por exemplo, `_put_direct`, em
-  [dynamodb_adapter.py](../../packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_adapter.py),
+  [dynamodb_adapter.py](../../packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_adapter.py),
   grava tenant, membership (vínculo de usuário) e agente sem evento.
 
 ## Fontes

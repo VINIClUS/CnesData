@@ -11,15 +11,16 @@ from botocore.exceptions import ClientError
 
 from cnes_domain.control_plane import Agent, AgentState, Conflict, IdempotencyRecord
 from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
-from cnes_infra.control_plane.dynamodb_codec import (
+from cnes_infra.control_plane import (
     Item,
     decode_model,
     encode_model,
+    entity_key,
+    idempotency_key,
     payload,
     put_action,
+    transaction_conflict,
 )
-from cnes_infra.control_plane.dynamodb_keys import entity_key, idempotency_key
-from cnes_infra.control_plane.dynamodb_transaction import transaction_conflict
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -27,7 +28,7 @@ if TYPE_CHECKING:
 
     from cnes_domain.kernel import TenantId
     from cnes_infra.billing.settings import BillingSettings
-    from cnes_infra.control_plane.dynamodb_codec import Action
+    from cnes_infra.control_plane import Action
 
 RESERVATION_EXPIRED = "capacity_reservation_expired"
 _IDEMPOTENCY_TTL = timedelta(days=1)

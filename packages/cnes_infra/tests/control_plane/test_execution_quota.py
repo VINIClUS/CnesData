@@ -27,9 +27,9 @@ from cnes_domain.environment_gate.ports import (
 )
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.control_plane.dynamodb_environment_gate import attempts_key
 from cnes_infra.control_plane.dynamodb_keys import item_key
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_environment_gate import attempts_key
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import _TABLE_NAME, _create_table
 from packages.cnes_infra.tests.control_plane.test_environment_gate import ScriptedClient, _raise
 

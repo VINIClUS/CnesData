@@ -5,7 +5,7 @@ from typing import Any
 from botocore.exceptions import ClientError
 
 from cnes_domain.control_plane import OutboxCursor, validate_outbox_advance
-from cnes_infra.control_plane.dynamodb_keys import item_key
+from cnes_infra.control_plane import item_key
 
 _ENTITY = {"S": "OUTBOXCURSOR"}
 _KEY = item_key("OUTBOX#CURSOR", "CURRENT")

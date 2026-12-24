@@ -23,8 +23,8 @@ from cnes_infra.billing.dynamodb_items import encode_snapshot
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import item_key
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_items_support import put_companion as seed_companion
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, TENANT, make_quota_snapshot

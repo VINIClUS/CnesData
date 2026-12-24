@@ -31,7 +31,7 @@ from cnes_domain.orchestration.dispatch_admission import EnvironmentAdmission
 from cnes_domain.source_catalog.catalog import SourceCatalog
 from cnes_infra.auth import OidcVerifier
 from cnes_infra.aws import AwsClients, AwsRuntimeConfigurationError, AwsRuntimeSettings
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.executor.step_functions import (
     IncompatibleStateMachine,
     StepFunctionsExecutionProbe,

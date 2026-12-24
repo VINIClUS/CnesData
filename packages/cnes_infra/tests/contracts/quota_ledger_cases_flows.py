@@ -20,7 +20,7 @@ from cnes_domain.control_plane.enums import RunState
 from cnes_domain.kernel.types import TenantId
 from cnes_infra.billing.keys import capacity_usage_key
 from cnes_infra.control_plane.dynamodb_keys import run_entity_key
-from cnes_infra.control_plane.edge_registration import EntitlementFence, NewEdgeAgent
+from cnes_infra.control_plane_store.edge_registration import EntitlementFence, NewEdgeAgent
 from packages.cnes_infra.tests.billing.billing_factories import NOW, make_create_command, make_link
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,
@@ -41,7 +41,7 @@ from packages.cnes_infra.tests.contracts.quota_ledger_cases_reserve import (
 from packages.cnes_infra.tests.contracts.quota_ledger_subject import SHADOW
 
 if TYPE_CHECKING:
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
     from packages.cnes_infra.tests.contracts.quota_ledger_subject import QuotaSubject
 
 NEW = TenantId("tenant-new")

@@ -15,13 +15,13 @@ from cnes_infra.billing.keys import (
     QUOTA_RESERVATION_LOCATOR_INDEX,
     STRIPE_RECOVERY_DUE_INDEX,
 )
-from cnes_infra.control_plane import dynamodb_inventory
 from cnes_infra.control_plane.dynamodb_codec import CandidateQuery, bounded_candidates
-from cnes_infra.control_plane.dynamodb_inventory import (
+from cnes_infra.control_plane.dynamodb_keys import item_key
+from cnes_infra.control_plane_store import dynamodb_inventory
+from cnes_infra.control_plane_store.dynamodb_inventory import (
     CONTROL_PLANE_INVENTORY,
     GlobalSecondaryIndex,
 )
-from cnes_infra.control_plane.dynamodb_keys import item_key
 
 _SOURCE_ROOT = Path(cnes_infra.__file__).parent
 _INVENTORY_SOURCE = Path(dynamodb_inventory.__file__)

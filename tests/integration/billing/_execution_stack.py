@@ -35,8 +35,8 @@ from cnes_infra.billing.wiring import (
     build_entitlement_gate,
     build_execution_callbacks,
 )
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import outbox_key
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from data_processor.orchestration.coordinator import CoordinatorDependencies, PipelineCoordinator
 from data_processor.orchestration.publisher import DatasetPublisher
 from data_processor.orchestration.unit_worker import UnitWorker, UnitWorkerDependencies

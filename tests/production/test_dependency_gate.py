@@ -27,10 +27,10 @@ from cnes_domain.execution.ports import ExecutionCallbacks, ExecutionPolicyConfi
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.outbox.dispatcher import DispatchResult, dispatch_once
 from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
-from cnes_infra.aws import AwsClients, AwsRuntimeSettings, build_aws_runtime
-from cnes_infra.aws.runtime import AwsProcessorCore
+from cnes_infra.aws import AwsClients, AwsRuntimeSettings
+from cnes_infra.aws.runtime import AwsProcessorCore, build_aws_runtime
 from cnes_infra.billing import LOCAL_BILLING_SETTINGS
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.executor.step_functions import StepFunctionsExecutor, validate_state_machine
 from data_processor.orchestration.coordinator import (
     CoordinatorDependencies,

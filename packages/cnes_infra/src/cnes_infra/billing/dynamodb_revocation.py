@@ -49,15 +49,15 @@ from cnes_infra.billing.keys import (
     revocation_progress_key,
     run_lookup_partition,
 )
-from cnes_infra.control_plane.dynamodb_codec import (
+from cnes_infra.control_plane import (
     Item,
     check_action,
     decode_model,
+    dispatch_key,
     payload,
     put_action,
+    run_item,
 )
-from cnes_infra.control_plane.dynamodb_keys import dispatch_key
-from cnes_infra.control_plane.dynamodb_run_codec import run_item
 
 logger = logging.getLogger(__name__)
 PROGRESS_ENTITY = "BILLINGREVOCATIONPROGRESS"

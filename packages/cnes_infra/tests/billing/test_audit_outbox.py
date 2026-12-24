@@ -15,9 +15,9 @@ from cnes_domain.billing.ports import BillingAuditPort
 from cnes_domain.control_plane.entities import OutboxEvent
 from cnes_infra.billing.audit_outbox import BestEffortBillingAudit, DynamoBillingAudit
 from cnes_infra.billing.keys import BILLING_AUDIT_TENANT_ID
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import decode_model
 from cnes_infra.control_plane.dynamodb_keys import item_key, outbox_key
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
     TABLE_NAME,

@@ -28,52 +28,47 @@ from cnes_domain.control_plane import (
 from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.orchestration import is_mode_canary_namespace
 from cnes_infra.billing.settings import LOCAL_BILLING_SETTINGS, BillingSettings
-from cnes_infra.control_plane._claim_actions import (
-    job_is_claimable,
-    job_item,
-    unit_item,
-)
-from cnes_infra.control_plane.dynamodb_billing import DynamoBillingMixin
-from cnes_infra.control_plane.dynamodb_claims import (
-    ClaimFences,
-    ClaimStore,
-    ClaimTransactions,
-)
-from cnes_infra.control_plane.dynamodb_codec import (
+from cnes_infra.control_plane import RECOVERABLE_RUN_STATES as _RECOVERABLE
+from cnes_infra.control_plane import (
     Action,
     CandidateQuery,
     Item,
     aggregate_replay,
     check_action,
     decode_model,
+    dependency_marker_key,
     encode_model,
+    entity_key,
     execute_transaction,
+    item_key,
+    key_component,
+    membership_key,
     payload,
     put_action,
     query_partition,
     raw_manifest_actions,
-)
-from cnes_infra.control_plane.dynamodb_dispatch import DynamoDBDispatch
-from cnes_infra.control_plane.dynamodb_environment_gate import DynamoDBEnvironmentGate
-from cnes_infra.control_plane.dynamodb_execution_quota import DynamoDBExecutionQuota
-from cnes_infra.control_plane.dynamodb_keys import (
-    dependency_marker_key,
-    entity_key,
-    item_key,
-    key_component,
-    membership_key,
     raw_manifest_lookup_key,
     raw_partition,
+    run_dependency_actions,
     run_entity_key,
+    run_item,
     run_partition,
     timestamp,
 )
-from cnes_infra.control_plane.dynamodb_publication import DynamoDBPublication
-from cnes_infra.control_plane.dynamodb_queries import DynamoDBQueries
-from cnes_infra.control_plane.dynamodb_run_codec import RECOVERABLE_RUN_STATES as _RECOVERABLE
-from cnes_infra.control_plane.dynamodb_run_codec import run_dependency_actions, run_item
-from cnes_infra.control_plane.dynamodb_tenants import DynamoBilledTenantMixin, membership_item
-from cnes_infra.control_plane.edge_registration import DynamoEdgeRegistrationMixin
+from cnes_infra.control_plane_store._claim_actions import job_is_claimable, job_item, unit_item
+from cnes_infra.control_plane_store.dynamodb_billing import DynamoBillingMixin
+from cnes_infra.control_plane_store.dynamodb_claims import (
+    ClaimFences,
+    ClaimStore,
+    ClaimTransactions,
+)
+from cnes_infra.control_plane_store.dynamodb_dispatch import DynamoDBDispatch
+from cnes_infra.control_plane_store.dynamodb_environment_gate import DynamoDBEnvironmentGate
+from cnes_infra.control_plane_store.dynamodb_execution_quota import DynamoDBExecutionQuota
+from cnes_infra.control_plane_store.dynamodb_publication import DynamoDBPublication
+from cnes_infra.control_plane_store.dynamodb_queries import DynamoDBQueries
+from cnes_infra.control_plane_store.dynamodb_tenants import DynamoBilledTenantMixin, membership_item
+from cnes_infra.control_plane_store.edge_registration import DynamoEdgeRegistrationMixin
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -93,7 +88,7 @@ if TYPE_CHECKING:
         TransitionRun,
     )
     from cnes_domain.kernel import TenantId
-    from cnes_infra.control_plane.dynamodb_billing import ClaimDeferred
+    from cnes_infra.control_plane_store.dynamodb_billing import ClaimDeferred
 
 _NONTERMINAL_UNITS = {RunUnitState.PENDING, RunUnitState.LEASED, RunUnitState.FAILED_RETRYABLE}
 

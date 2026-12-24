@@ -58,8 +58,7 @@ from cnes_infra.billing.keys import (
     capacity_usage_key,
     entitlement_snapshot_key,
 )
-from cnes_infra.control_plane.dynamodb_codec import Action, Item, payload, put_action
-from cnes_infra.control_plane.dynamodb_keys import idempotency_key
+from cnes_infra.control_plane import Action, Item, idempotency_key, payload, put_action
 
 CAPACITY_RESERVATION_TTL = timedelta(minutes=15)
 _MAX_ATTEMPTS = 3

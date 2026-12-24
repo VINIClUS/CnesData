@@ -36,7 +36,7 @@ RUN: Final = "cnes_infra.billing.dynamodb_quota"
 CAPACITY: Final = "cnes_infra.billing.dynamodb_quota_capacity"
 SETTLEMENT: Final = "cnes_infra.billing.dynamodb_quota_settlement"
 RECOVERY: Final = "cnes_infra.billing.dynamodb_quota_recovery"
-BILLING: Final = "cnes_infra.control_plane.dynamodb_billing"
+BILLING: Final = "cnes_infra.control_plane_store.dynamodb_billing"
 REVOCATION_UNITS: Final = "cnes_infra.billing.dynamodb_revocation_units"
 CAPACITY_COUNTERS: Final = "cnes_infra.billing.dynamodb_quota_counters"
 ACTIONS: Final = "cnes_infra.billing.dynamodb_quota_actions"
@@ -329,7 +329,9 @@ MUTANTS: Final[dict[str, Apply]] = {
         frozenset({"Put:QUOTARESERVATION"}),
     ),
     "vinculo_de_execucao_regrava_o_companion": _patch(
-        "cnes_infra.control_plane.dynamodb_billing", "apply_execution_binding", _binding_ignored
+        "cnes_infra.control_plane_store.dynamodb_billing",
+        "apply_execution_binding",
+        _binding_ignored,
     ),
     "revogacao_cerca_o_companion": _tx(
         {"Put:RUN", "Put:RUNBILLINGSTATE"},

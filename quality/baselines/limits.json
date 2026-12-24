@@ -45,7 +45,7 @@
     "packages/cnes_domain/tests/ports/test_target_ports.py::file-length::file": 25,
     "packages/cnes_infra/src/cnes_infra/auth/ca.py::function-body::CertAuthority.issue_cert": 13,
     "packages/cnes_infra/src/cnes_infra/aws/mode_canary_dispatch.py::file-length::file": 128,
-    "packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_publication.py::function-body::DynamoDBPublication.publish_dataset": 1,
+    "packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_publication.py::function-body::DynamoDBPublication.publish_dataset": 1,
     "packages/cnes_infra/tests/aws/test_aws_credentials.py::file-length::file": 2,
     "packages/cnes_infra/tests/billing/revocation_support.py::function-body::three_wave_revocation": 7,
     "packages/cnes_infra/tests/contracts/clock.py::file-length::file": 100,

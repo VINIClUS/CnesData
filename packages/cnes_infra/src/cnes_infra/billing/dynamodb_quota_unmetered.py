@@ -24,8 +24,7 @@ from cnes_infra.billing.dynamodb_items import (
     transact,
 )
 from cnes_infra.billing.dynamodb_quota import canonical_run, idempotency_record, run_billing_state
-from cnes_infra.control_plane.dynamodb_keys import idempotency_key
-from cnes_infra.control_plane.dynamodb_run_codec import run_dependency_actions, run_item
+from cnes_infra.control_plane import idempotency_key, run_dependency_actions, run_item
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -36,7 +35,7 @@ if TYPE_CHECKING:
     from cnes_domain.billing.ports import ClockPort
     from cnes_domain.control_plane import IdempotencyRecord, Run
     from cnes_domain.kernel import TenantId
-    from cnes_infra.control_plane.dynamodb_codec import Action, Item
+    from cnes_infra.control_plane import Action, Item
 
     type StoredRun = Callable[[TenantId, str], Run | None]
 

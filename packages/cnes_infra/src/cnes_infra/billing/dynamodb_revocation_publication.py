@@ -9,8 +9,7 @@ from cnes_domain.control_plane import OutboxEvent, RunState, transition_run
 from cnes_infra.billing.dynamodb_items import outbox_item, put_new, transact
 from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.dynamodb_revocation_units import RunContext, load_context
-from cnes_infra.control_plane.dynamodb_codec import Action, payload, put_action
-from cnes_infra.control_plane.dynamodb_run_codec import run_item
+from cnes_infra.control_plane import Action, payload, put_action, run_item
 
 _STALE = "run_revocation_stale"
 

@@ -35,7 +35,7 @@ _CATALOG = claim_transactions_cases()
 @pytest.fixture
 def no_sleep(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     delays: list[float] = []
-    monkeypatch.setattr("cnes_infra.control_plane.dynamodb_claims.sleep", delays.append)
+    monkeypatch.setattr("cnes_infra.control_plane_store.dynamodb_claims.sleep", delays.append)
     return delays
 
 
@@ -108,7 +108,7 @@ def _subject(target: str) -> Iterator[tuple[Any, MutableClock, ClaimFaults]]:
         clock = MutableClock(_NOW)
         yield FakeControlPlane(clock), clock, NoFaults()
         return
-    with patch("cnes_infra.control_plane.dynamodb_claims.sleep"), moto_subject() as subject:
+    with patch("cnes_infra.control_plane_store.dynamodb_claims.sleep"), moto_subject() as subject:
         yield subject
 
 

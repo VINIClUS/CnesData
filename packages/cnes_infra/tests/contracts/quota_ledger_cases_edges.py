@@ -39,7 +39,7 @@ from packages.cnes_infra.tests.contracts.quota_ledger_cases_reserve import (
 
 if TYPE_CHECKING:
     from cnes_domain.control_plane.entities import RunDispatch, RunUnit
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
     from packages.cnes_infra.tests.contracts.quota_ledger_subject import QuotaSubject
 
 LEASE_SECONDS = 300

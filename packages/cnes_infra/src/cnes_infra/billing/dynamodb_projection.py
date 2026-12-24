@@ -20,8 +20,7 @@ from cnes_infra.billing.dynamodb_items import (
     utc_attribute,
 )
 from cnes_infra.billing.keys import entitlement_snapshot_key, stripe_event_key
-from cnes_infra.control_plane.dynamodb_codec import Action, Item
-from cnes_infra.control_plane.dynamodb_keys import item_key
+from cnes_infra.control_plane import Action, Item, item_key
 
 INBOX_STATE_ATTRIBUTE = "state"
 INBOX_ATTEMPT_ATTRIBUTE = "attempt"

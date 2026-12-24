@@ -10,10 +10,10 @@ from starlette.responses import JSONResponse, Response
 
 from central_api.auth.aws_oidc import TenantAccessDenied
 from cnes_domain.kernel import set_tenant_id
-from cnes_infra.auth.jwt import TokenInvalid
+from cnes_infra.auth import TokenInvalid
 
 if TYPE_CHECKING:
-    from cnes_infra.auth.oidc import OidcPrincipal, OidcVerifier
+    from cnes_infra.auth import OidcPrincipal, OidcVerifier
 
 logger = logging.getLogger(__name__)
 

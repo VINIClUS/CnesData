@@ -77,7 +77,7 @@ if TYPE_CHECKING:
     from cnes_domain.environment_gate.ports import ExecutionObservation
     from cnes_domain.execution.ports import ConcurrencyPolicy
     from cnes_domain.kernel.types import TenantId
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 __all__ = ["adapter", "clock", "coordinator", "executor", "gate", "store"]
 _PERMIT_HELD = DispatchDeferred(DeferralReason.PERMIT_HELD)

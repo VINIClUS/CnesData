@@ -63,8 +63,8 @@ def _revocation_service(runtime: _Runtime, components: StripeBillingComponents) 
         RevocationDependencies,
     )
     from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-    from cnes_infra.executor.step_functions import StepFunctionsExecutor
+    from cnes_infra.control_plane_store import DynamoDBControlPlane
+    from cnes_infra.executor import StepFunctionsExecutor
 
     storage = runtime.storage
     plane = DynamoDBControlPlane(storage.client, storage.table_name, _utc_now)

@@ -27,7 +27,7 @@ from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+    from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 _READY_UNITS = 2
 

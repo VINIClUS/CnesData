@@ -44,8 +44,8 @@ from central_api.routes import (
 )
 from cnes_domain.runtime import RuntimeProfile
 from cnes_infra import config
-from cnes_infra.auth.errors import OAuthError
-from cnes_infra.aws.settings import production_policy_enabled
+from cnes_infra.auth import OAuthError
+from cnes_infra.aws import production_policy_enabled
 from cnes_infra.telemetry import init_telemetry
 
 if TYPE_CHECKING:

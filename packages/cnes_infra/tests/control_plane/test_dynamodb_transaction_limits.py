@@ -9,7 +9,6 @@ from moto import mock_aws
 from cnes_domain.control_plane.commands import FinalizeRunCancellation, ReserveRunDispatch
 from cnes_domain.control_plane.enums import RunState, RunUnitState
 from cnes_domain.control_plane.errors import Conflict
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import execute_transaction
 from cnes_infra.control_plane.dynamodb_keys import (
     dependency_marker_key,
@@ -18,6 +17,7 @@ from cnes_infra.control_plane.dynamodb_keys import (
     outbox_key,
     run_entity_key,
 )
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.contracts.clock import _NOW, _TENANT, MutableClock, _event, _run
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
     _TABLE_NAME,

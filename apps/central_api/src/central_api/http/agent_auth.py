@@ -22,13 +22,13 @@ from cnes_domain.auth import (
 from cnes_domain.kernel import set_tenant_id
 from cnes_infra.auth import (
     CertAuthority,
+    OAuthError,
     extract_peer_cert,
     read_agent_id,
     read_machine_id,
     read_tenant_id,
     verify_peer_cert,
 )
-from cnes_infra.auth.errors import OAuthError
 
 if TYPE_CHECKING:
     from cnes_domain.kernel import TenantId

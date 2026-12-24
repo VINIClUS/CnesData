@@ -30,8 +30,8 @@ from cnes_infra.aws.mode_canary_dispatch import (
     unit_dispatch,
 )
 from cnes_infra.aws.settings import _PRODUCTION_LEASE_SECONDS
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import run_partition, tenant_partition
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.aws.mode_canary_native import (
     NativeCase,
     native_start,

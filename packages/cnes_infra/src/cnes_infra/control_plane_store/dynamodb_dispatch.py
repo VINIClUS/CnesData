@@ -19,27 +19,22 @@ from cnes_domain.control_plane import (
     RunUnitState,
 )
 from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
-from cnes_infra.control_plane._claim_actions import (
-    unit_is_claimable,
-    validate_dispatch_lease,
-)
-from cnes_infra.control_plane.dynamodb_codec import (
+from cnes_infra.control_plane import (
     Action,
     Item,
     check_action,
     decode_model,
+    dispatch_key,
     encode_model,
+    key_component,
     payload,
     put_action,
-)
-from cnes_infra.control_plane.dynamodb_host import DynamoDBHost
-from cnes_infra.control_plane.dynamodb_keys import (
-    dispatch_key,
-    key_component,
     run_entity_key,
+    transaction_conflict,
     unit_key,
 )
-from cnes_infra.control_plane.dynamodb_transaction import transaction_conflict
+from cnes_infra.control_plane_store._claim_actions import unit_is_claimable, validate_dispatch_lease
+from cnes_infra.control_plane_store.dynamodb_host import DynamoDBHost
 
 if TYPE_CHECKING:
     from cnes_domain.control_plane import (
@@ -222,14 +217,14 @@ class DynamoDBDispatch(DynamoDBHost):
             raise
 
     def claim_run_dispatch_start(self, command: ClaimRunDispatchStart) -> RunDispatch | None:
-        from cnes_infra.control_plane.dynamodb_dispatch_start import claim_start
+        from cnes_infra.control_plane_store.dynamodb_dispatch_start import claim_start
 
         return claim_start(self, command)
 
     def cancel_reserved_run_dispatch(
         self, command: CancelReservedRunDispatch
     ) -> RunDispatch | None:
-        from cnes_infra.control_plane.dynamodb_dispatch_start import cancel_reserved
+        from cnes_infra.control_plane_store.dynamodb_dispatch_start import cancel_reserved
 
         return cancel_reserved(self, command)
 

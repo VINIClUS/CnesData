@@ -44,7 +44,7 @@ from cnes_infra.aws.mode_canary_frames import (
     ticket_key,
     transition,
 )
-from cnes_infra.control_plane.dynamodb_keys import tenant_partition
+from cnes_infra.control_plane import tenant_partition
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

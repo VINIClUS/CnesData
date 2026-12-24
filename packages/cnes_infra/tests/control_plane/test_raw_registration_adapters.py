@@ -16,7 +16,6 @@ from cnes_domain.control_plane.queries import (
     RawIdentity,
     RawResyncStateQuery,
 )
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import encode_model
 from cnes_infra.control_plane.dynamodb_keys import (
     item_key,
@@ -25,6 +24,7 @@ from cnes_infra.control_plane.dynamodb_keys import (
     raw_partition,
     raw_resync_key,
 )
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.contracts.clock import (
     _TENANT,
     MutableClock,

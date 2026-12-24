@@ -22,9 +22,9 @@ from cnes_infra.aws.mode_canary_dispatch import (
     confirm_requests,
     start_request_sha256,
 )
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.control_plane.dynamodb_environment_gate import semaphore_key
 from cnes_infra.control_plane.dynamodb_keys import item_key, timestamp
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_environment_gate import semaphore_key
 
 if TYPE_CHECKING:
     from datetime import datetime

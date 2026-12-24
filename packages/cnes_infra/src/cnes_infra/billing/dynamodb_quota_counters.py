@@ -13,13 +13,13 @@ from cnes_infra.billing._dynamodb_quota_items import (
 )
 from cnes_infra.billing.dynamodb_items import get_item, put_new
 from cnes_infra.billing.keys import capacity_usage_key, pending_capacity_key, tenant_account_key
-from cnes_infra.control_plane.dynamodb_codec import (
+from cnes_infra.control_plane import (
     Action,
     Item,
     absent_check_action,
     check_action,
+    item_key,
 )
-from cnes_infra.control_plane.dynamodb_keys import item_key
 
 PENDING_CAPACITY_ENTITY = "BILLINGPENDINGCAPACITY"
 CAPACITY_NOT_SEEDED = "capacity_not_seeded"

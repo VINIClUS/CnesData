@@ -16,7 +16,7 @@ from cnes_domain.billing import (
 from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.aws import AwsRuntimeSettings
 from cnes_infra.billing import BillingConfigurationError
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 STATE_MACHINE_ARN = "arn:aws:states:us-east-1:000000000000:stateMachine:cnesdata-test"
 STATE_MACHINE_FIXTURE = (

@@ -28,7 +28,7 @@ from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.control_plane.edge_registration import EdgeAgentCreation, EntitlementFence
+from cnes_infra.control_plane_store.edge_registration import EdgeAgentCreation, EntitlementFence
 
 if TYPE_CHECKING:
     from cnes_domain.billing.gate import EntitlementGate

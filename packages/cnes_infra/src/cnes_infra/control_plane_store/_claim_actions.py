@@ -17,17 +17,15 @@ from cnes_domain.control_plane import (
     RunUnitState,
 )
 from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
-from cnes_infra.control_plane.dynamodb_codec import (
+from cnes_infra.control_plane import (
     absent_check_action,
     check_action,
     decode_model,
     encode_model,
-    payload,
-    put_action,
-)
-from cnes_infra.control_plane.dynamodb_keys import (
     entity_key,
     key_component,
+    payload,
+    put_action,
     raw_partition,
     raw_resync_key,
     timestamp,
@@ -48,8 +46,8 @@ if TYPE_CHECKING:
         RunDispatch,
         RunUnit,
     )
-    from cnes_infra.control_plane.dynamodb_claims import ClaimStore
-    from cnes_infra.control_plane.dynamodb_codec import Action, Item
+    from cnes_infra.control_plane import Action, Item
+    from cnes_infra.control_plane_store.dynamodb_claims import ClaimStore
 
 _CLAIMABLE_JOBS = {JobState.PENDING, JobState.FAILED_RETRYABLE}
 _CLAIMABLE_UNITS = {RunUnitState.PENDING, RunUnitState.FAILED_RETRYABLE}

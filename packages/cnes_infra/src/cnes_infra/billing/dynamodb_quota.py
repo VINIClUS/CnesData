@@ -62,9 +62,7 @@ from cnes_infra.billing.dynamodb_items import (
 )
 from cnes_infra.billing.dynamodb_quota_settlement import ReservationSettlement
 from cnes_infra.billing.keys import Key, entitlement_snapshot_key, usage_key
-from cnes_infra.control_plane.dynamodb_codec import Action, Item
-from cnes_infra.control_plane.dynamodb_keys import idempotency_key
-from cnes_infra.control_plane.dynamodb_run_codec import run_dependency_actions, run_item
+from cnes_infra.control_plane import Action, Item, idempotency_key, run_dependency_actions, run_item
 
 RUN_FIXED_ACTIONS = 8
 CONFLICT_CODE = "quota_reservation_conflict"

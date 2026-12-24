@@ -14,8 +14,8 @@ from cnes_domain.control_plane.enums import RunStage, RunUnitState
 from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.control_plane.dynamodb_billing import ClaimDeferred
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
+from cnes_infra.control_plane_store.dynamodb_billing import ClaimDeferred
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_items_support import put_companion
 from packages.cnes_infra.tests.billing.quota_support import TENANT
@@ -56,7 +56,7 @@ def env() -> Iterator[Env]:
 
 @pytest.fixture(autouse=True)
 def no_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("cnes_infra.control_plane.dynamodb_billing.sleep", lambda _: None)
+    monkeypatch.setattr("cnes_infra.control_plane_store.dynamodb_billing.sleep", lambda _: None)
 
 
 def once(env: Env, hook: Any) -> None:

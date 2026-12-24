@@ -19,13 +19,14 @@ from central_api.serving.aws_signed import S3SignedServingAccess, SignedServingS
 from cnes_domain.execution import ExecutionPolicyConfig
 from cnes_domain.runtime import RuntimeProfile
 from cnes_domain.source_catalog import build_source_catalog
-from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
+from cnes_infra.auth import DynamoDBMembershipCandidates
 from cnes_infra.aws import (
     AwsRuntimeConfigurationError,
     AwsRuntimeSettings,
+    build_aws_processor_core,
+    build_dispatch_admission,
     create_aws_clients,
 )
-from cnes_infra.aws.runtime import build_aws_processor_core, build_dispatch_admission
 from cnes_infra.billing import (
     BillingGateResources,
     BillingSettings,
@@ -34,7 +35,7 @@ from cnes_infra.billing import (
     build_execution_callbacks,
 )
 from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.executor.step_functions import (
+from cnes_infra.executor import (
     ProductionNetworkPolicy,
     StepFunctionsExecutor,
     validate_production_state_machine,
@@ -55,8 +56,7 @@ if TYPE_CHECKING:
     )
     from cnes_domain.ports import ControlPlanePort, ObjectStorePort, TypedRawQueryPort
     from cnes_domain.source_catalog import SourceCatalog
-    from cnes_infra.aws import AwsClients
-    from cnes_infra.aws.runtime import AwsProcessorCore
+    from cnes_infra.aws import AwsClients, AwsProcessorCore
 
     class _RawQueryControlPlane(ControlPlanePort, TypedRawQueryPort, Protocol):
         pass

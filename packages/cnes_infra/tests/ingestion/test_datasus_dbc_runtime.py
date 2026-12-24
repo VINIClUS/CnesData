@@ -254,7 +254,7 @@ def test_contrato_resync_define_estado_duravel_e_replay_rejeitado():
     assert plan.count("query_raw_manifest_by_id") >= 2
     assert "git add apps/central_api/src/central_api/services \\" in plan
     assert "packages/cnes_infra/src/cnes_infra/control_plane" in plan
-    assert "packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_adapter.py" in plan
+    assert "packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_adapter.py" in plan
 
 
 def test_contrato_parquet_distingue_schema_full_e_delta():

@@ -11,7 +11,7 @@ from typing import Any, TextIO
 
 from cnes_domain.billing.models import BillingMetric, SubscriptionStatus
 from cnes_domain.billing.ports import BillingMetricsPort
-from cnes_infra.observability.json_logging import JsonLogFormatter
+from cnes_infra.observability import JsonLogFormatter
 
 BILLING_METRICS_NAMESPACE = "CnesData/Billing"
 EMF_LOGGER_NAME = "cnes_infra.billing.metrics.emf"

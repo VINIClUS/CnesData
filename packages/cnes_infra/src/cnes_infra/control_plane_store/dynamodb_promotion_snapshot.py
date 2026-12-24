@@ -8,11 +8,11 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
 from cnes_domain.environment_gate import FenceState, PromotionFence, open_fence
-from cnes_infra.control_plane.dynamodb_keys import item_key, timestamp
+from cnes_infra.control_plane import item_key, timestamp
 
 if TYPE_CHECKING:
     from cnes_domain.environment_gate import UnitPermit
-    from cnes_infra.control_plane.dynamodb_codec import Action, Item
+    from cnes_infra.control_plane import Action, Item
 
 CLOSE_RECEIPT_SECONDS: Final = 2670
 

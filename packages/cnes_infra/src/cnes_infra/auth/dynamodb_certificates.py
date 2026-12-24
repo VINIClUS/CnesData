@@ -14,15 +14,16 @@ from cnes_domain.auth import (
 )
 from cnes_domain.control_plane import Conflict
 from cnes_domain.kernel import parse_tenant_id
-from cnes_infra.control_plane.dynamodb_codec import (
+from cnes_infra.control_plane import (
     Item,
+    certificate_key,
     decode_model,
     encode_model,
     execute_transaction,
+    item_key,
     payload,
     put_action,
 )
-from cnes_infra.control_plane.dynamodb_keys import certificate_key, item_key
 
 if TYPE_CHECKING:
     from datetime import datetime

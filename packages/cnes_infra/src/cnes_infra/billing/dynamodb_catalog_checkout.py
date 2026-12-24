@@ -26,8 +26,7 @@ from cnes_infra.billing.dynamodb_items import (
     utc_attribute,
 )
 from cnes_infra.billing.keys import pending_checkout_key
-from cnes_infra.control_plane.dynamodb_codec import Item
-from cnes_infra.control_plane.dynamodb_keys import item_key
+from cnes_infra.control_plane import Item, item_key
 
 PENDING_CHECKOUT_ENTITY = "PENDINGCHECKOUT"
 IN_PROGRESS_CODE = "checkout_in_progress"

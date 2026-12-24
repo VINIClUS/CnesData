@@ -149,6 +149,7 @@ def test_plano_de_controle_nao_introduz_codigos_literais_nos_construtores() -> N
     roots = (
         ROOT / "packages/cnes_domain/src",
         ROOT / "packages/cnes_infra/src/cnes_infra/control_plane",
+        ROOT / "packages/cnes_infra/src/cnes_infra/control_plane_store",
         ROOT / "packages/cnes_infra/tests/control_plane",
         ROOT / "packages/cnes_infra/tests/contracts",
     )

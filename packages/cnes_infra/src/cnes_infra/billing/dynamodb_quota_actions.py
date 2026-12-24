@@ -19,7 +19,7 @@ from cnes_infra.billing._dynamodb_quota_items import (
 from cnes_infra.billing.dynamodb_items import corrupt_item
 from cnes_infra.billing.dynamodb_quota_capacity import CapacityTransition, transition_actions
 from cnes_infra.billing.keys import run_lookup_key
-from cnes_infra.control_plane.dynamodb_codec import check_action, payload, put_action
+from cnes_infra.control_plane import check_action, payload, put_action
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from cnes_domain.billing.execution import RunBillingState
     from cnes_domain.billing.models import CapacityKind, CapacityReservation
     from cnes_domain.kernel import TenantId
-    from cnes_infra.control_plane.dynamodb_codec import Action, Item
+    from cnes_infra.control_plane import Action, Item
 
 _DECODE_ERRORS = (KeyError, TypeError, ValueError, AttributeError)
 

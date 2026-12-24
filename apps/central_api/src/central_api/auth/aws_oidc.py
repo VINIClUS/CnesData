@@ -8,7 +8,7 @@ from cnes_domain.kernel import TenantId, parse_tenant_id
 if TYPE_CHECKING:
     from cnes_domain.control_plane import Membership
     from cnes_domain.ports import ControlPlanePort
-    from cnes_infra.auth.oidc import OidcPrincipal
+    from cnes_infra.auth import OidcPrincipal
 
 
 class MembershipCandidateSource(Protocol):

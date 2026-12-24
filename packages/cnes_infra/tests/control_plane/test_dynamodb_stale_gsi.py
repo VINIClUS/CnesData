@@ -27,8 +27,6 @@ from cnes_domain.control_plane.queries import (
     WaitingRunsForDependencyQuery,
 )
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.control_plane._claim_actions import job_item
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import encode_marker
 from cnes_infra.control_plane.dynamodb_keys import (
     entity_key,
@@ -37,6 +35,8 @@ from cnes_infra.control_plane.dynamodb_keys import (
     run_entity_key,
     run_partition,
 )
+from cnes_infra.control_plane_store._claim_actions import job_item
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.contracts.clock import (
     _HASH_A,
     _NOW,

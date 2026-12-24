@@ -43,8 +43,7 @@ from cnes_infra.billing.keys import (
     run_billing_key,
     run_lookup_key,
 )
-from cnes_infra.control_plane.dynamodb_codec import Action, Item, payload, put_action
-from cnes_infra.control_plane.dynamodb_keys import idempotency_key
+from cnes_infra.control_plane import Action, Item, idempotency_key, payload, put_action
 
 RESERVATION_ENTITY = "QUOTARESERVATION"
 CAPACITY_RESERVATION_ENTITY = "CAPACITYRESERVATION"
