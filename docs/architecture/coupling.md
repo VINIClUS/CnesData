@@ -6,7 +6,7 @@ antes de alterar `cnes_domain.control_plane`, de criar um port ou de tentar sepa
 de control plane. O que os imports não mostram está em
 [acoplamento em runtime](runtime-coupling.md).
 
-## Como ler Ca, Ce e I
+## Como ler Ca, Ce, I, A e D
 
 Um **componente** é um pacote Python (diretório com `__init__.py`, ou um namespace declarado).
 O pacote pai e cada subpacote são componentes diferentes.
@@ -18,6 +18,10 @@ O pacote pai e cada subpacote são componentes diferentes.
 - **I** (instabilidade): Ce/(Ca+Ce). Perto de 0, muita gente depende dele e ele depende de
   pouco. Perto de 1, ele depende de muito e quase ninguém depende dele. Um traço quer dizer
   que não há import entre ele e outro componente.
+- **A** (abstração): `Protocol` e ABC sobre o total de unidades públicas (essas, mais classes com
+  comportamento e funções). Tipo de dado sem método público não conta.
+- **D** (distância da sequência principal): |A + I - 1|. Perto de 1 com I baixo, é estável e
+  concreto: caro de mudar. É informativo, sem gate ([ADR 0009](../adr/0009-componentes-e-fachadas.md)).
 
 I não é nota de qualidade. Um ponto de entrada, como um worker, fica perto de 1. Um domínio fica
 perto de 0. Os dois estão certos. O sinal ruim é a combinação de muito uso com mudança frequente,
