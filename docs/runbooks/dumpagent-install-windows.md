@@ -155,7 +155,7 @@ não respondeu.
 
 ```powershell
 .\dumpagent.exe uninstall
-Remove-Item "C:\Program Files\CnesAgent" -Recurse -Force
+Set-Location C:\; Remove-Item "C:\Program Files\CnesAgent" -Recurse -Force
 ```
 
 `uninstall` para o serviço e remove o registro dele e a fonte do log de eventos; pode rodar de novo

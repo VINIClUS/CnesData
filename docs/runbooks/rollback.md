@@ -101,5 +101,6 @@ rollback, é o mesmo alvo do passo `tag`. Na promoção normal, o passo usa o HE
 git ls-remote --tags origin 'refs/tags/prod/*' \
   | uv run --locked --no-dev --package cnes-infra python -m deploy.release next-tag
 COMMIT="$(jq -r .commit release.json)"
+git fetch origin
 git tag <tag> "$COMMIT" && git push origin "refs/tags/<tag>"
 ```

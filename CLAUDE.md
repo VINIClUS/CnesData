@@ -169,9 +169,8 @@ Go agent tests + `central_api` local run: ver `apps/dump_agent_go/CLAUDE.md` e
 
 ## Environment
 
-Variáveis mínimas para qualquer pytest: `.env.example` (fonte única — não
-duplicar valores aqui). Per-app env vars (`PROFILE`, CENTRAL_API_URL, TENANT_ID,
-FIREBIRD_DLL, etc): ver `apps/<app>/CLAUDE.md`.
+Variáveis mínimas para qualquer pytest: `.env.example` (fonte única — não duplicar valores
+aqui). Per-app env vars (`PROFILE`, etc): ver `apps/<app>/CLAUDE.md`.
 
 ## Global conventions
 
@@ -186,9 +185,10 @@ FIREBIRD_DLL, etc): ver `apps/<app>/CLAUDE.md`.
   `data_processor` não tocam Firebird diretamente. `scripts/` mantém
   utilitários Python de introspecção/fixture (`fb156_setup.py`,
   `introspect_bpa_gdb.py`), não ingestion em produção.
-- Tenant: rota de API com escopo de tenant chama `cnes_domain.tenant.set_tenant_id()` a partir da
-  credencial, antes do control plane ou object store. `/billing` autoriza no próprio contexto;
-  workers passam `tenant_id` explícito. Tenant só da credencial; exceções no ADR 0008.
+- Tenant: rota de API com escopo de tenant chama `cnes_domain.tenant.set_tenant_id()` após verificar
+  o certificado ou token (e a membership, no OIDC), antes de acessar dados do tenant (control plane
+  ou object store). `/billing` autoriza no próprio contexto; workers passam `tenant_id` explícito.
+  Tenant só da credencial; exceções no ADR 0008.
 - Quality gates: 3 suites em `tests/{property,chaos,negative}/`. Markers: `race`, `chaos`,
   `chaos_infra`, `negative`. Violações aplicam label `needs-*-review` (informativo, não bloqueia
   merge; ver `docs/quality/governance.md`).

@@ -64,8 +64,10 @@ check / self-update no agente ainda não existe (roadmap `Next`).
 - `make test` — unit (mocks). `make test-e2e` — smoke com stub API + FB fake.
 - Coverage gate: 65% on filtered set (excludes `generated.go`, `cmd/`,
   `internal/service/`, `*_windows.go`).
-- Quem mede os 65% é o release do Jenkins (`deploy/ci/dumpagent.sh`). O check obrigatório do PR
-  (`scripts/ci_go_gate.sh gate`: lint, vet, build Windows, testes) não mede cobertura.
+- Quem aplica o piso de 65% é o release do Jenkins (`deploy/ci/dumpagent.sh`). O gate Go do
+  `ci.yml` (`scripts/ci_go_gate.sh gate`: lint, vet, build Windows, testes) não mede cobertura.
+- `.github/workflows/sonar.yml` (check `sonar`, passo "Go coverage") coleta cobertura Go no PR,
+  sem aplicar o piso de 65%.
 - `.github/workflows/dump-agent-go.yml` está desativado (`disabled_manually`, 2026-12-23). Os
   labels e a agenda noturna abaixo só valem se ele for religado; ver
   `docs/quality/governance.md#workflows-python-além-do-ciyml`.

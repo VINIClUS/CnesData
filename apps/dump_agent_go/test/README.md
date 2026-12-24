@@ -15,23 +15,26 @@ tags).
 
 ## CI labels (PR-level triggers)
 
+`dump-agent-go.yml` is disabled (`disabled_manually`, checked 2026-12-23): the labels and the
+nightly schedule below only apply if it is re-enabled.
+
 | Label | Jobs activated |
 |---|---|
-| `run-windows-integration` | `integration-windows` (FB 2.5 CNES/SIHD) + `bpa-integration-windows` (FB 1.5 BPA) |
+| `run-windows-integration` | `integration-windows` (Firebird 2.5; CNES, SIHD and BPA fixtures) |
 | `run-integration` | `sia-integration` (Linux, DBF fixtures) |
 
-Nightly schedule (`30 2 * * *` UTC) runs all three jobs regardless of label
+The nightly schedule (`30 2 * * *` UTC) would run both integration jobs regardless of label
 state.
 
-Applying a label on an open PR triggers re-run via
+Applying a label on an open PR would trigger a re-run via
 `on.pull_request.types: [opened, synchronize, reopened, labeled]` (added
 in PR #50).
 
 ## Coverage gate
 
 65% minimum on the filtered set, enforced by the Jenkins release (`deploy/ci/dumpagent.sh`).
-The `dump-agent-go.yml` workflow is disabled (`disabled_manually`, checked 2026-12-23), and the PR
-check (`scripts/ci_go_gate.sh`) does not measure coverage.
+The PR check (`scripts/ci_go_gate.sh`) does not measure coverage; for `dump-agent-go.yml`, see
+the section above.
 
 Local reproduction:
 
