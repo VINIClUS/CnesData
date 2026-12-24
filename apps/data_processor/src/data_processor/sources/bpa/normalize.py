@@ -9,14 +9,14 @@ import polars as pl
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import NormalizeResult
 from cnes_contracts.manifests.raw import SourceType
-from data_processor.adapters.bpa_adapter import (
+from data_processor.pipeline import reconstruct_from_deltas
+from data_processor.sources.bpa.bpa_adapter import (
     RAW_ROW_KEY,
     canonicalize,
     prepare_raw,
     quality_issues,
     with_record_ids,
 )
-from data_processor.pipeline.delta_reconstruction import reconstruct_from_deltas
 from data_processor.sources.bpa.contract import (
     BPA_LAYOUT,
     PROVENANCE_SCHEMA,

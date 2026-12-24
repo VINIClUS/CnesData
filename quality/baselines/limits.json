@@ -8,7 +8,7 @@
     "apps/central_api/tests/services/test_run_planning.py::file-length::file": 110,
     "apps/central_api/tests/services/test_run_planning_dispatch_guards.py::file-length::file": 82,
     "apps/central_api/tests/services/test_run_planning_environment_gate.py::file-length::file": 13,
-    "apps/data_processor/src/data_processor/adapters/bpa_adapter.py::function-body::_rules": 3,
+    "apps/data_processor/src/data_processor/sources/bpa/bpa_adapter.py::function-body::_rules": 3,
     "apps/data_processor/tests/orchestration/test_coordinator.py::file-length::file": 409,
     "apps/data_processor/tests/orchestration/test_coordinator_dispatch_guards.py::file-length::file": 21,
     "apps/data_processor/tests/orchestration/test_coordinator_environment_gate.py::file-length::file": 47,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import polars as pl
 
-from data_processor.adapters.sia_adapter import clean_text, require_schema, text_schema
+from data_processor.sources.sia.sia_adapter import clean_text, require_schema, text_schema
 
 # SIGTAP Tabela Unificada tb_procedimento layout (DATASUS), lower-cased; S_CDN is a
 # generic 2-char/8-char code domain and carries no 10-digit SIGTAP procedure.

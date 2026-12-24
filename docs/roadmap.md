@@ -9,7 +9,7 @@
 | Item | Estado | Evidência |
 |---|---|---|
 | CNES local via Firebird | Ativo | `dump_agent_go/internal/extractor` + `pipeline/normalize_cnes_local.py` |
-| CNES nacional via contrato raw DATASUS | Código pronto; ingestão não ligada | `data_processor/pipeline/normalize_cnes_nacional.py` + `reconcile_cnes`; `NationalIngestionService` sem chamador de produção |
+| CNES nacional via contrato raw DATASUS | Código pronto; ingestão não ligada | `data_processor/sources/cnes/normalize_nacional.py` + `reconcile_cnes`; `NationalIngestionService` sem chamador de produção |
 | SIHD hospitalar | Ativo | `dump_agent_go/internal/extractor` + `data_processor/sources/sihd/` |
 | BPA (Boletim Produção Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractBPA` + `data_processor/sources/bpa/` |
 | SIA (Sistema Info Ambulatorial) | Ativo | `dump_agent_go.internal.extractor.ExtractSIA` + `data_processor/sources/sia/` |

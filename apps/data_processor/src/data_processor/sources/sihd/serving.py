@@ -8,7 +8,7 @@ import polars as pl
 
 from cnes_contracts.manifests.outputs import OutputManifest, ServingDocument
 from cnes_contracts.manifests.processing import MaterializeResult
-from data_processor.pipeline.materialize_cnes import render_serving_document
+from data_processor.pipeline import render_serving_document
 from data_processor.sources.sihd.contract import (
     SERVING_SCHEMA_VERSION,
     SIHD_DEFINITION,

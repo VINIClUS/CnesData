@@ -11,7 +11,7 @@ from fastapi import Depends, HTTPException
 from starlette.requests import Request  # noqa: TC002 - resolved at runtime by FastAPI
 
 from central_api.routes import raw_jobs
-from central_api.services.agent_admission import AgentAdmission
+from central_api.services import AgentAdmission
 from cnes_domain.ports import ControlPlanePort  # noqa: TC001
 
 if TYPE_CHECKING:
@@ -21,8 +21,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
     from central_api.composition import RuntimeComponents
-    from central_api.services.agent_admission import EdgeAgentRegistry
-    from central_api.services.billing_gates import ApiBillingGates
+    from central_api.services import ApiBillingGates, EdgeAgentRegistry
     from cnes_domain.billing.core import BillingMetricsPort, SecretProviderPort
     from cnes_domain.billing.revocation import ImmediateRevocationService
     from cnes_infra.billing.wiring import BillingStorage, SessionProtocol, StripeBillingComponents

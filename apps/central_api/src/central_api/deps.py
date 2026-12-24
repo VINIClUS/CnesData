@@ -65,8 +65,7 @@ def _install_edge_overrides(app: FastAPI) -> None:
 
 
 def _install_edge_identity(app: FastAPI) -> None:
-    from central_api.http.agent_auth import edge_identity_from_cert
-    from central_api.http.ratelimit import trusted_proxy_configured
+    from central_api.http import edge_identity_from_cert, trusted_proxy_configured
     from central_api.routes.raw_jobs import get_edge_identity
 
     if not trusted_proxy_configured():
@@ -106,7 +105,7 @@ def _install_aws_agents(
     settings: AwsRuntimeSettings,
 ) -> None:
     from central_api.routes.oauth import get_activation_gate
-    from central_api.services.raw_upload import RawUploadService
+    from central_api.services import RawUploadService
 
     client = cast(
         "BaseClient",

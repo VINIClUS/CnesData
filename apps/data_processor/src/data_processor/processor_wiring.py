@@ -11,20 +11,16 @@ from cnes_domain.billing.core import (
 )
 from cnes_domain.source_catalog import build_source_catalog
 from cnes_infra.billing.wiring import build_entitlement_gate
-from data_processor.pipeline.materialize_cnes import materialize_cnes
-from data_processor.pipeline.normalize_cnes_local import normalize_cnes_local
-from data_processor.pipeline.normalize_cnes_nacional import normalize_cnes_nacional
-from data_processor.pipeline.reconcile_cnes import reconcile_cnes
-from data_processor.pipeline.source_registry import SourcePipeline, SourceRegistry
-from data_processor.sources.bpa.normalize import normalize_bpa
-from data_processor.sources.bpa.reconcile import reconcile_bpa
-from data_processor.sources.bpa.serving import materialize_bpa
-from data_processor.sources.sia.normalize import normalize_sia
-from data_processor.sources.sia.reconcile import reconcile_sia
-from data_processor.sources.sia.serving import materialize_sia
-from data_processor.sources.sihd.normalize import normalize_sihd
-from data_processor.sources.sihd.reconcile import reconcile_sihd
-from data_processor.sources.sihd.serving import materialize_sihd
+from data_processor.pipeline import SourcePipeline, SourceRegistry
+from data_processor.sources.bpa import materialize_bpa, normalize_bpa, reconcile_bpa
+from data_processor.sources.cnes import (
+    materialize_cnes,
+    normalize_cnes_local,
+    normalize_cnes_nacional,
+    reconcile_cnes,
+)
+from data_processor.sources.sia import materialize_sia, normalize_sia, reconcile_sia
+from data_processor.sources.sihd import materialize_sihd, normalize_sihd, reconcile_sihd
 
 if TYPE_CHECKING:
     from cnes_contracts.manifests.processing import NormalizeRequest, NormalizeResult

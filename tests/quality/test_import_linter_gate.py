@@ -72,6 +72,17 @@ _FACHADAS = {
     "fachada-infra-billing-wiring": "cnes_infra.billing.wiring",
     "fachada-infra-billing-settings": "cnes_infra.billing.settings",
     "fachada-infra-billing-disabled": "cnes_infra.billing.disabled",
+    "fachada-api-auth": "central_api.auth",
+    "fachada-api-http": "central_api.http",
+    "fachada-api-schemas": "central_api.schemas",
+    "fachada-api-services": "central_api.services",
+    "fachada-api-serving": "central_api.serving",
+    "fachada-processor-orchestration": "data_processor.orchestration",
+    "fachada-processor-pipeline": "data_processor.pipeline",
+    "fachada-processor-sources-bpa": "data_processor.sources.bpa",
+    "fachada-processor-sources-cnes": "data_processor.sources.cnes",
+    "fachada-processor-sources-sia": "data_processor.sources.sia",
+    "fachada-processor-sources-sihd": "data_processor.sources.sihd",
 }
 _ORQUESTRACAO = "cnes_domain.orchestration"
 # Contrato -> pacote com um módulo que os frames isolados importam direto, fora da fachada.
@@ -100,6 +111,7 @@ _CHAVES_POR_SECAO = {
         f"{_PREFIXO_CONTRATO}{nome}": _CHAVES_DE_FACHADA
         for nome in (*_FACHADAS, *_FACHADAS_COM_FRAME, *_CONTRATOS_DE_FRAME)
     },
+    f"{_PREFIXO_CONTRATO}rotas-so-na-composicao": _CHAVES_DE_FACHADA,
 }
 _LINT_IMPORTS = Path(sys.executable).parent / "lint-imports"
 _CONFIG = """
@@ -202,7 +214,19 @@ def test_componente_so_e_importado_pela_fachada(contrato_id: str, componente: st
 
 def _pasta(pacote: str) -> Path:
     raiz = pacote.partition(".")[0]
-    return _ROOT / "packages" / raiz / "src" / pacote.replace(".", "/")
+    grupo = "apps" if raiz in _APPS else "packages"
+    return _ROOT / grupo / raiz / "src" / pacote.replace(".", "/")
+
+
+def test_rotas_so_abrem_para_a_composicao_da_api() -> None:
+    contrato = _contrato(_config_real(), "rotas-so-na-composicao")
+
+    assert contrato["type"] == "protected"
+    assert _lista(contrato["protected_modules"]) == ["central_api.routes.*"]
+    assert set(_lista(contrato["allowed_importers"])) == {
+        "central_api.routes",
+        *(f"central_api.{modulo}" for modulo in ("activation", "app", "billing_deps", "deps")),
+    }
 
 
 @pytest.mark.parametrize("contrato_id", _FACHADAS_COM_FRAME)
@@ -233,6 +257,9 @@ def test_frame_so_abre_para_a_fachada_e_para_os_frames(contrato_id: str, fachada
         ("cnes_domain.billing", set()),
         ("cnes_infra", {"cnes_infra.billing"}),
         ("cnes_infra.billing", set()),
+        ("central_api", {"central_api.routes"}),
+        ("data_processor", {"data_processor.sources"}),
+        ("data_processor.sources", set()),
     ],
 )
 def test_todo_componente_tem_fachada_travada(raiz: str, sem_fachada: set[str]) -> None:

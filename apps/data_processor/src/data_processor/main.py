@@ -39,7 +39,7 @@ from data_processor.aws_entrypoint import (
 )
 from data_processor.deadline import DeadlinePolicy, processor_deadline
 from data_processor.mode_canary import enforce_mode_canary
-from data_processor.orchestration.coordinator import noop_execution_started
+from data_processor.orchestration import noop_execution_started
 
 if TYPE_CHECKING:
     from data_processor.aws_composition import AwsModeRuntime

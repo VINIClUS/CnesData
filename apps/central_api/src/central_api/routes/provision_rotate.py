@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from starlette.concurrency import run_in_threadpool
 
-from central_api.http.agent_auth import (
+from central_api.http import (
     AgentCertIdentity,
     require_agent_cert,
     require_cert_authority,

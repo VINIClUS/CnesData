@@ -19,7 +19,7 @@ from cnes_contracts.manifests.processing import ReconcileRequest, ReconcileResul
 from cnes_contracts.manifests.raw import SourceType
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.object_store import ObjectStat
-from data_processor.adapters.bpa_adapter import NORMALIZED_SCHEMA, QUALITY_SCHEMA
+from data_processor.sources.bpa.bpa_adapter import NORMALIZED_SCHEMA, QUALITY_SCHEMA
 from data_processor.sources.bpa.contract import PROVENANCE_SCHEMA
 from data_processor.sources.bpa.reconcile import reconcile_bpa
 

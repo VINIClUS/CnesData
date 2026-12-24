@@ -7,19 +7,19 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
-from central_api.http.openapi_responses import detail_errors
+from central_api.http import detail_errors
 from central_api.routes.raw_jobs import (
     _error_code,  # pyright: ignore[reportPrivateUsage]
     _utc_now,  # pyright: ignore[reportPrivateUsage]
     get_raw_ingestion_service,
     require_edge_agent,
 )
-from central_api.schemas.raw_api import (
+from central_api.schemas import (
     EdgeIdentity,
     RawManifestResponse,
     RawManifestSubmission,
 )
-from central_api.services.raw_ingestion import RawIngestionService, RegisterRawManifest
+from central_api.services import RawIngestionService, RegisterRawManifest
 from cnes_domain.control_plane import Conflict, FenceRejected, LeaseLost, NotFound
 
 router = APIRouter(prefix="/api/v1/edge", tags=["edge-raw"])

@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives import hashes
 from fastapi import Request  # noqa: TC002
 
 from central_api.http.ratelimit import is_trusted_proxy_peer
-from central_api.schemas.raw_api import EdgeIdentity
+from central_api.schemas import EdgeIdentity
 from cnes_domain.auth import (
     CertificateKey,
     CertificateStoreUnavailable,
