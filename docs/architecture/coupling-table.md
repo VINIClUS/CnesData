@@ -4,7 +4,7 @@ Arquivo gerado: não edite à mão. Ele lista quantos módulos dependem de cada 
 de quantos módulos próprios partem dependências. Leia junto com
 [a interpretação](coupling.md), que explica as colunas.
 
-- Commit de origem (o último que mudou o código medido): `9d0b4e90cdfb00b6d25dc26c36cd560d7e6581ce`
+- Commit de origem (o último que mudou o código medido): `5bf2a3fb71a6ca48df97100d3b105735bad3a09b`
 - Data do commit: 2026-12-24
 - Para regenerar, com o código já commitado:
 
