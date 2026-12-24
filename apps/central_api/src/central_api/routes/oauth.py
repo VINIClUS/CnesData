@@ -7,8 +7,8 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from central_api.openapi_responses import detail_errors, mixed_errors
-from central_api.ratelimit import limiter
+from central_api.http.openapi_responses import detail_errors, mixed_errors
+from central_api.http.ratelimit import limiter
 from cnes_domain.tenant import set_tenant_id
 from cnes_domain.types import TenantId
 from cnes_infra.auth import (

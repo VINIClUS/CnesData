@@ -59,7 +59,7 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 - `POST /api/v1/public/leads` — captação pública do formulário de contato (sem auth).
   Persiste via `PublicLeadStore` (DynamoDB `PUBLIC_LEADS`), `202`,
   `422` payload inválido, `429` + `Retry-After` acima de `LEADS_RATE_LIMIT` (slowapi, chave =
-  `client_ip()` em `ratelimit.py`: só confia em `X-Forwarded-For` quando o peer do socket
+  `client_ip()` em `http/ratelimit.py`: só confia em `X-Forwarded-For` quando o peer do socket
   está em `TRUSTED_PROXY_CIDRS`; caso contrário usa sempre o IP do socket — ver Gotchas),
   `503 leads_unavailable` se o armazenamento falhar.
 - CORS explícito: `CORS_ALLOWED_ORIGINS` (lista separada por vírgula; `*` é ignorado).
@@ -106,7 +106,7 @@ os adapters aws, `auth`, `billing`, `telemetry`), `fastapi`, `uvicorn`, `httpx`,
 | `API_HOST`, `API_PORT` | não | Lidas por `cnes_infra.config`, mas a API não as usa: host e porta vêm do `uvicorn` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | opcional | Tracing (se OTel SDK instalado) |
 | `BILLING_MODE` | não | `disabled` (default) \| `stripe` (só `PROFILE=aws`); demais `BILLING_*`/`STRIPE_*`: `.env.example` |
-| `ADMIN_TOKEN` | opcional | `X-Admin-Token` das rotas admin (`deps.require_admin_token`); vazio = 503 `admin_disabled` |
+| `ADMIN_TOKEN` | opcional | `X-Admin-Token` das rotas admin (`http/admin_auth.py`); vazio = 503 `admin_disabled` |
 | `RAW_BACKEND`, `RAW_AWS_*` | proibidas | Sob `PROFILE=aws` falham no boot (`raw_backend=forbidden`) |
 | `AUTH_CA_CERT_PATH`, `AUTH_CA_KEY_PATH` | não | PEM da CA raiz; ausentes → provisionamento 503 |
 | `AUTH_DEVICE_VERIFICATION_URI` | não (no boot) | URL pública de `/activate`; vazia, o device flow a devolve vazia |
@@ -136,7 +136,7 @@ não foi verificado.
 | `src/central_api/routes/raw_jobs.py`, `raw_manifests.py` | Rotas `/api/v1/edge/*` (jobs, objeto raw, manifesto) |
 | `src/central_api/routes/raw_admin.py` | Enfileiramento admin de jobs raw |
 | `src/central_api/services/` | Casos de uso: ingestão e upload raw, planejamento de runs, admissão de agente, gates de serving e billing |
-| `src/central_api/agent_auth.py` | Identidade mTLS do agente |
+| `src/central_api/http/` | O que as rotas dividem: identidade mTLS (`agent_auth.py`), token admin, rate limit, respostas OpenAPI e 422 |
 | `src/central_api/routes/dashboard.py` | `/api/v1/dashboard/auth/me`, `/memberships` |
 | `src/central_api/routes/serving.py` | `/api/v1/dashboard/serving/{dataset}/{doc}` — leitura pointer-only (envelope 200 com URL assinada) |
 | `src/central_api/routes/oauth.py` | device flow na raiz + `activation_router` em `/api/v1` |
@@ -147,7 +147,7 @@ não foi verificado.
 ## Gotchas
 
 - **Rota pública `/api/v1/public/*`** é isenta em `AuthMiddleware`; nunca exija autenticação
-  nela nem exponha dados de tenant. O limiter compartilhado vive em `central_api/ratelimit.py`.
+  nela nem exponha dados de tenant. O limiter compartilhado vive em `central_api/http/ratelimit.py`.
 - **`TRUSTED_PROXY_CIDRS` vazio (default) faz o rate limiter ignorar `X-Forwarded-For` por
   completo** e usar sempre o IP do socket. Só popule com os CIDRs reais do proxy (Caddy/nginx)
   — nunca com `0.0.0.0/0` ou similar, senão qualquer chamador pode forjar XFF e contornar o
@@ -162,7 +162,7 @@ não foi verificado.
 - **Tenant vem só de credencial (#260):** `X-Tenant-Id` sozinho não define
   tenant. No dashboard, `AuthMiddleware._authorize_tenant` exige Bearer + membership antes de
   chamar `set_tenant_id()`. Nos agentes, `require_agent_cert` e `edge_identity_from_cert`
-  (`agent_auth.py`) usam o tenant do cert mTLS. Ativação e provisionamento chamam
+  (`http/agent_auth.py`) usam o tenant do cert mTLS. Ativação e provisionamento chamam
   `set_tenant_id()` na própria rota. Os dois helpers mTLS são `def` síncronos: rodam no
   threadpool e o ContextVar não chega ao endpoint, por isso as rotas usam `identity.tenant_id`.
   Dependência nova que precise propagar o tenant tem de ser `async`. Ver

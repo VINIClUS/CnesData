@@ -11,7 +11,7 @@ from moto import mock_aws
 
 from cnes_domain.billing.models import BillingAuditEvent
 from cnes_domain.control_plane.errors import Conflict
-from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
+from cnes_domain.outbox.dispatcher import DispatchResult, dispatch_once
 from cnes_infra.billing.audit_outbox import DynamoBillingAudit
 from packages.cnes_infra.tests.contracts.clock import _NOW
 from packages.cnes_infra.tests.control_plane.outbox_cursor_support import (

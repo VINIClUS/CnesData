@@ -21,7 +21,6 @@ from cnes_contracts.manifests.raw import RawManifest, SourceType
 from cnes_domain.control_plane.entities import RawManifestRecord, Run, RunUnit, Tenant
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
 from cnes_domain.orchestration.planner import PlanRequest, RawManifestRef, plan_run
-from cnes_domain.orchestration.source_catalog import build_source_catalog
 from cnes_domain.ports.processing import (
     CancelRunExecution,
     ExecutionPolicyConfig,
@@ -29,6 +28,7 @@ from cnes_domain.ports.processing import (
     RunUnitMessage,
     StartRunExecution,
 )
+from cnes_domain.source_catalog.catalog import build_source_catalog
 from cnes_domain.types import TenantId
 from cnes_infra.billing import (
     LOCAL_BILLING_SETTINGS,

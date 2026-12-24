@@ -36,6 +36,7 @@ from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
 from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import reservation_key
 from cnes_infra.billing.wiring import BillingGateResources, build_entitlement_gate
+from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from data_processor.orchestration.publisher import (
     DatasetPublisher,
     PublicationPolicy,
@@ -170,7 +171,9 @@ def revoke(stack: Stack, executor: Any = None) -> RevocationResult:
     client, clock = stack.client, stack.clock.now
     dependencies = RevocationDependencies(
         projection=DynamoEntitlementProjection(client, TABLE_NAME, clock),
-        store=DynamoRevocationStore(client, TABLE_NAME, clock),
+        store=DynamoRevocationStore(
+            client, TABLE_NAME, DynamoDBControlPlane(client, TABLE_NAME, clock), clock
+        ),
         executor=executor or stack.executor,
         audit=DynamoBillingAudit(client, TABLE_NAME),
         clock=clock,

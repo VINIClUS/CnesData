@@ -7,7 +7,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from starlette.concurrency import run_in_threadpool
 
-from central_api.agent_auth import AgentCertIdentity, require_agent_cert, require_cert_authority
+from central_api.http.agent_auth import (
+    AgentCertIdentity,
+    require_agent_cert,
+    require_cert_authority,
+)
 from central_api.routes.provision import issue_recorded_certificate
 from cnes_domain.tenant import set_tenant_id
 from cnes_infra.auth import CertRotateRequest, CertRotateResponse

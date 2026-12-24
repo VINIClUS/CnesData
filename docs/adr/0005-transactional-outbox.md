@@ -62,7 +62,7 @@ citada em Fontes, põe entre os não objetivos a entrega exatamente uma vez quan
   ../../packages/cnes_infra/src/cnes_infra/control_plane/dynamodb_publication.py),
   coloca o evento dentro da transação do estado.
 - `dispatch_once`, em
-  [outbox_dispatcher.py](../../packages/cnes_domain/src/cnes_domain/outbox_dispatcher.py), marca a
+  [outbox_dispatcher.py](../../packages/cnes_domain/src/cnes_domain/outbox/dispatcher.py), marca a
   entrega só depois da gravação e segue para o próximo evento quando um falha.
 - O cursor (marca de onde a leitura parou) avança mesmo quando a releitura, a entrega ou a
   marcação de um evento falha (`dispatch_once` trata essas falhas por evento).

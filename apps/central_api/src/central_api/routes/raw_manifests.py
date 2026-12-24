@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
-from central_api.openapi_responses import detail_errors
+from central_api.http.openapi_responses import detail_errors
 from central_api.routes.raw_jobs import (
     _error_code,  # pyright: ignore[reportPrivateUsage]
     _utc_now,  # pyright: ignore[reportPrivateUsage]

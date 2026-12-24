@@ -10,6 +10,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from central_api.http.validation_errors import validation_error
 from central_api.routes.billing import (
     BillingContext,
     _scoped_key,  # pyright: ignore[reportPrivateUsage]
@@ -20,7 +21,6 @@ from central_api.routes.billing import (
 from central_api.routes.billing_errors import mapped_errors
 from central_api.routes.raw_jobs import get_control_plane
 from central_api.services.billing_gates import ApiBillingGates
-from central_api.validation_errors import validation_error
 from cnes_domain.billing.commands import (
     CapacityReservationCommand,
     CreateBilledTenantCommand,

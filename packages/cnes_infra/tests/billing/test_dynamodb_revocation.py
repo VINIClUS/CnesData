@@ -26,6 +26,7 @@ from cnes_infra.billing.keys import (
     run_billing_key,
     run_lookup_key,
 )
+from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_keys import item_key, run_entity_key
 from cnes_infra.control_plane.dynamodb_run_codec import run_item
 from packages.cnes_infra.tests.billing.quota_items_support import put_companion
@@ -70,7 +71,9 @@ class FailingQueryClient:
 
 
 def failing_store(env: RevEnv) -> DynamoRevocationStore:
-    return DynamoRevocationStore(FailingQueryClient(env.client), env.table, env.clock.now)
+    client = FailingQueryClient(env.client)
+    plane = DynamoDBControlPlane(client, env.table, env.clock.now)
+    return DynamoRevocationStore(client, env.table, plane, env.clock.now)
 
 
 def listed_ids(env: RevEnv, limit: int = 10, cursor: str | None = None) -> list[str]:

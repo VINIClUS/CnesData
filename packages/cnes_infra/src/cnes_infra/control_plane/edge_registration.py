@@ -31,7 +31,6 @@ if TYPE_CHECKING:
     from cnes_infra.billing.settings import BillingSettings
     from cnes_infra.control_plane.dynamodb_codec import Action
 
-EDGE_AGENT_SCOPE = "edge_agent.register"
 RESERVATION_EXPIRED = "capacity_reservation_expired"
 _IDEMPOTENCY_TTL = timedelta(days=1)
 
@@ -59,6 +58,8 @@ class EdgeAgentCreation:
 
 
 def _creation_record(command: NewEdgeAgent) -> IdempotencyRecord:
+    from cnes_infra.billing.keys import EDGE_AGENT_SCOPE
+
     digest = sha256(f"{command.tenant_id}\x1f{command.agent_id}".encode()).hexdigest()
     return IdempotencyRecord(
         tenant_id=command.tenant_id,
@@ -220,6 +221,8 @@ class DynamoEdgeRegistrationMixin:
         if stored is None:
             self._raise_fence_failure(command)
             raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
+        from cnes_infra.billing.keys import EDGE_AGENT_SCOPE
+
         marker = self._get_item(
             idempotency_key(command.tenant_id, EDGE_AGENT_SCOPE, command.reservation_id)
         )

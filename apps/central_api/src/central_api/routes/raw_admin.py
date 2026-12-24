@@ -7,8 +7,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 
-from central_api.deps import require_admin_token
-from central_api.openapi_responses import STRING_OR_VALIDATION_422
+from central_api.http.admin_auth import require_admin_token
+from central_api.http.openapi_responses import STRING_OR_VALIDATION_422
 from central_api.routes.raw_jobs import get_control_plane
 from central_api.services.raw_enqueue import RawEnqueueRequest, RawEnqueueService
 from cnes_domain.control_plane.errors import Conflict

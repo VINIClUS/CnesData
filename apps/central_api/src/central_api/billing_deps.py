@@ -147,9 +147,11 @@ def _revocation_service(
         RevocationDependencies,
     )
     from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
+    from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 
     storage = cast("BillingStorage", runtime.services.billing_storage)
-    store = DynamoRevocationStore(storage.client, storage.table_name, _utc_now)
+    plane = DynamoDBControlPlane(storage.client, storage.table_name, _utc_now)
+    store = DynamoRevocationStore(storage.client, storage.table_name, plane, _utc_now)
     return ImmediateRevocationService(
         RevocationDependencies(
             components.projection,

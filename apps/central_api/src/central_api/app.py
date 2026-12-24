@@ -11,8 +11,7 @@ from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 
 from central_api.deps import lifespan
-from central_api.middleware import AuthMiddleware
-from central_api.openapi_responses import (
+from central_api.http.openapi_responses import (
     ACTIVATION_ERRORS,
     ADMIN_RAW_ERRORS,
     AGENT_ERRORS,
@@ -23,7 +22,8 @@ from central_api.openapi_responses import (
     SERVING_ERRORS,
     WEBHOOK_ERRORS,
 )
-from central_api.ratelimit import limiter, rate_limit_handler
+from central_api.http.ratelimit import limiter, rate_limit_handler
+from central_api.middleware import AuthMiddleware
 from central_api.routes import (
     agents,
     billing,

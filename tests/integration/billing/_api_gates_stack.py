@@ -214,7 +214,9 @@ def _revocation_service(stack: ApiStack) -> ImmediateRevocationService:
     return ImmediateRevocationService(
         RevocationDependencies(
             DynamoEntitlementProjection(client, TABLE_NAME, clock),
-            DynamoRevocationStore(client, TABLE_NAME, clock),
+            DynamoRevocationStore(
+                client, TABLE_NAME, DynamoDBControlPlane(client, TABLE_NAME, clock), clock
+            ),
             stack.executor,
             DynamoBillingAudit(client, TABLE_NAME),
             clock,

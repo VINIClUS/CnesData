@@ -17,8 +17,8 @@ from central_api.serving.aws_signed import (
     ServingSigningUnavailable,
     SignedServingRequest,
 )
-from cnes_domain.orchestration.source_catalog import build_source_catalog
 from cnes_domain.ports.serving import ServingRequest
+from cnes_domain.source_catalog.catalog import build_source_catalog
 
 if TYPE_CHECKING:
     from collections.abc import Callable

@@ -19,7 +19,7 @@ from cnes_domain.billing.errors import (
 from cnes_domain.billing.inbox import InboxClaim
 from cnes_domain.billing.models import ReadConsistency
 from cnes_domain.billing.ports import EntitlementProjectionPort
-from cnes_domain.outbox_dispatcher import dispatch_once
+from cnes_domain.outbox.dispatcher import dispatch_once
 from cnes_infra.billing.dynamodb_items import utc_attribute
 from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
 from cnes_infra.billing.keys import (

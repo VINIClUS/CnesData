@@ -17,6 +17,7 @@ from cnes_domain.billing.models import BillingEnforcementMode, ReservationStatus
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState, RunState, RunUnitState
 from cnes_domain.profiles import BillingMode
 from cnes_infra.billing import dynamodb_revocation_units as revocation_units
+from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.billing.keys import run_billing_key
 from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.control_plane import dynamodb_adapter
@@ -101,6 +102,13 @@ def test_tres_waves_revogacao_no_dynamodb_local() -> None:
 
 def stripe_plane(env: RevEnv) -> DynamoDBControlPlane:
     return DynamoDBControlPlane(env.client, env.table, env.clock.now, billing=STRIPE_ENFORCED)
+
+
+def test_revogacao_nao_depende_do_modo_de_billing_do_plano_injetado(env: RevEnv) -> None:
+    plane = stripe_plane(env)
+    store = DynamoRevocationStore(env.spy, env.table, plane, env.clock.now)
+
+    three_wave_revocation(replace(env, store=store, plane=plane))
 
 
 def test_fence_invalida_claims_do_dispatch_antigo(

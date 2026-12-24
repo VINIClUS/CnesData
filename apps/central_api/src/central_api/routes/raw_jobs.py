@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING, Annotated, cast
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 
-from central_api.openapi_responses import detail_errors
+from central_api.http.openapi_responses import detail_errors
+from central_api.http.validation_errors import validation_error
 from central_api.schemas.raw_api import (
     EdgeIdentity,
     EdgeJobResponse,
@@ -32,7 +33,6 @@ from central_api.services.raw_upload import (
     RawUploadService,
     RawUploadTooLarge,
 )
-from central_api.validation_errors import validation_error
 from cnes_domain.billing.errors import (
     BillingError,
     EntitlementDenied,

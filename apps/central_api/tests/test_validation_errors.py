@@ -1,10 +1,10 @@
-"""Testes do helper central_api.validation_errors.validation_error."""
+"""Testes do helper central_api.http.validation_errors.validation_error."""
 
 from __future__ import annotations
 
 from typing import cast
 
-from central_api.validation_errors import validation_error
+from central_api.http.validation_errors import validation_error
 
 
 def test_detail_e_lista_com_loc_msg_type():

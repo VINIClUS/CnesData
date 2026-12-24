@@ -16,7 +16,6 @@ if TYPE_CHECKING:
     from cnes_domain.types import TenantId
 
 TENANT_SCOPE = "tenant.create_billed"
-TENANT_CAPACITY_SCOPE = "tenant.capacity"
 RESERVED_TENANT_PREFIX = "_"
 IDEMPOTENCY_TTL = timedelta(days=1)
 
@@ -93,6 +92,8 @@ def capacity_marker(command: CreateBilledTenantCommand, now: datetime) -> Idempo
     Args: command: Comando de criação; now: Instante da gravação.
     Returns: Registro por reservation id, prova de consumo da recuperação de reservas.
     """
+    from cnes_infra.billing.keys import TENANT_CAPACITY_SCOPE
+
     return IdempotencyRecord(
         tenant_id=command.tenant.tenant_id,
         scope=TENANT_CAPACITY_SCOPE,

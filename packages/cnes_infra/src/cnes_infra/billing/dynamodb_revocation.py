@@ -28,6 +28,7 @@ from cnes_domain.billing.revocation import (
 from cnes_domain.control_plane.entities import OutboxEvent, Run, RunDispatch
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.control_plane.transitions import transition_run
+from cnes_domain.ports.control_plane import ControlPlanePort
 from cnes_domain.types import TenantId
 from cnes_infra.billing.dynamodb_items import (
     UNAVAILABLE_CODE,
@@ -50,7 +51,6 @@ from cnes_infra.billing.keys import (
     revocation_progress_key,
     run_lookup_partition,
 )
-from cnes_infra.control_plane.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane.dynamodb_codec import (
     Item,
     check_action,
@@ -138,11 +138,13 @@ def _cursor_request(request: dict[str, Any], partition: str, cursor: str | None)
 class DynamoRevocationStore:
     """Implementa RevocationStorePort sobre a single table DynamoDB."""
 
-    def __init__(self, client: Any, table_name: str, clock: ClockPort) -> None:
+    def __init__(
+        self, client: Any, table_name: str, plane: ControlPlanePort, clock: ClockPort
+    ) -> None:
         self._client = client
         self._table = table_name
         self._clock = clock
-        self._plane = DynamoDBControlPlane(client, table_name, clock)
+        self._plane = plane
         self._cancellation = RunCancellation(client, table_name, self._plane, clock)
         self._denial = PublicationDenial(client, table_name, clock)
 

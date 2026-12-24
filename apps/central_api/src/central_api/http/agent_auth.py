@@ -10,7 +10,7 @@ from cryptography import x509  # noqa: TC002
 from cryptography.hazmat.primitives import hashes
 from fastapi import Request  # noqa: TC002
 
-from central_api.ratelimit import is_trusted_proxy_peer
+from central_api.http.ratelimit import is_trusted_proxy_peer
 from central_api.schemas.raw_api import EdgeIdentity
 from cnes_domain.auth.certificates import CertificateKey, CertificateStoreUnavailable
 from cnes_domain.refresh_tokens import (

@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
-from central_api.agent_auth import (
+from central_api.http.agent_auth import (
     AgentCertIdentity,
     edge_identity_from_cert,
     require_agent_cert,

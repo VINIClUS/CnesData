@@ -3,17 +3,13 @@
 from __future__ import annotations
 
 from cnes_domain.control_plane.entities import RunDependency
-from cnes_domain.orchestration.source_catalog import (
+from cnes_domain.source_catalog.bpa import BPA_DEFINITION, BPA_DEPENDENCIES, BPA_LAYOUT
+from cnes_domain.source_catalog.catalog import (
     PipelineDefinition,
     PipelineLayout,
     SourceCatalog,
     SubtypeLayout,
     build_source_catalog,
-)
-from cnes_domain.orchestration.source_definitions.bpa import (
-    BPA_DEFINITION,
-    BPA_DEPENDENCIES,
-    BPA_LAYOUT,
 )
 
 

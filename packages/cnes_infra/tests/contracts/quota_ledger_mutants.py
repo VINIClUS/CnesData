@@ -9,9 +9,8 @@ from typing import TYPE_CHECKING, Any, Final
 
 from cnes_domain.billing.errors import IdempotencyConflict
 from cnes_domain.billing.models import CapacityKind, ReservationStatus
-from cnes_infra.billing.keys import run_billing_key
+from cnes_infra.billing.keys import EDGE_AGENT_SCOPE, run_billing_key
 from cnes_infra.control_plane.dynamodb_keys import key_component
-from cnes_infra.control_plane.edge_registration import EDGE_AGENT_SCOPE
 from packages.cnes_infra.tests.contracts.quota_ledger_mutants_wire import (
     drop,
     fail_check,

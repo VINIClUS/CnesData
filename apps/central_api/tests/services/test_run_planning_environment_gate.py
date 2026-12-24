@@ -43,7 +43,6 @@ from cnes_domain.orchestration.dispatch_admission import (
     AdmissionDependencies,
     EnvironmentAdmission,
 )
-from cnes_domain.orchestration.source_catalog import build_source_catalog
 from cnes_domain.ports.environment_gate import (
     DeferralReason,
     DispatchDeferred,
@@ -51,6 +50,7 @@ from cnes_domain.ports.environment_gate import (
     ExecutionPresence,
 )
 from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig, ExecutionStatus
+from cnes_domain.source_catalog.catalog import build_source_catalog
 from data_processor.orchestration.coordinator import allow_execution, noop_execution_started
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 

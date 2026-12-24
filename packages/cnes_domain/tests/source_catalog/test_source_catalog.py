@@ -8,7 +8,8 @@ from typing import Any
 import pytest
 
 from cnes_domain.control_plane.entities import RunDependency
-from cnes_domain.orchestration.source_catalog import (
+from cnes_domain.source_catalog.bpa import BPA_DEFINITION
+from cnes_domain.source_catalog.catalog import (
     CatalogConflict,
     PipelineDefinition,
     PipelineLayout,
@@ -16,9 +17,8 @@ from cnes_domain.orchestration.source_catalog import (
     SubtypeLayout,
     build_source_catalog,
 )
-from cnes_domain.orchestration.source_definitions.bpa import BPA_DEFINITION
-from cnes_domain.orchestration.source_definitions.sia import SIA_DEFINITION
-from cnes_domain.orchestration.source_definitions.sihd import SIHD_DEFINITION
+from cnes_domain.source_catalog.sia import SIA_DEFINITION
+from cnes_domain.source_catalog.sihd import SIHD_DEFINITION
 
 
 def _dependency(source_type: str, file_subtype: str, *, required: bool) -> RunDependency:

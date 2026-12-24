@@ -88,15 +88,9 @@ def build_env(client: Any, table: str) -> RevEnv:
     client.put_item(TableName=table, Item=encode_snapshot(make_quota_snapshot()))
     clock = MutableClock(NOW)
     spy = SpyClient(client)
-    return RevEnv(
-        client=client,
-        spy=spy,
-        clock=clock,
-        table=table,
-        store=DynamoRevocationStore(spy, table, clock.now),
-        plane=DynamoDBControlPlane(spy, table, clock.now),
-        quota=QuotaLedger(spy, table, clock.now),
-    )
+    plane = DynamoDBControlPlane(spy, table, clock.now)
+    store = DynamoRevocationStore(spy, table, plane, clock.now)
+    return RevEnv(client, spy, clock, table, store, plane, QuotaLedger(spy, table, clock.now))
 
 
 @contextmanager

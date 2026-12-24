@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from central_api.ratelimit import client_ip, is_trusted_proxy_peer
+from central_api.http.ratelimit import client_ip, is_trusted_proxy_peer
 
 
 def _request(xff: str | None, host: str = "10.0.0.9") -> MagicMock:
@@ -62,7 +62,7 @@ def test_header_vazio_cai_no_socket(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_handler_429_inclui_retry_after_da_janela() -> None:
     from slowapi.errors import RateLimitExceeded
 
-    from central_api.ratelimit import rate_limit_handler
+    from central_api.http.ratelimit import rate_limit_handler
 
     exc = RateLimitExceeded.__new__(RateLimitExceeded)
     exc.limit = MagicMock()

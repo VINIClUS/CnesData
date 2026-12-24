@@ -10,11 +10,7 @@ import pytest
 from cnes_contracts.manifests.processing import NormalizeRequest
 from cnes_contracts.manifests.raw import SourceType
 from cnes_domain.control_plane.entities import RunDependency
-from cnes_domain.orchestration.source_catalog import (
-    PipelineLayout,
-    SubtypeLayout,
-    build_source_catalog,
-)
+from cnes_domain.source_catalog.catalog import PipelineLayout, SubtypeLayout, build_source_catalog
 from data_processor.processor_wiring import (
     UnsupportedSourceType,
     build_source_registry,

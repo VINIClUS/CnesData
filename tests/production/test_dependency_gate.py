@@ -22,7 +22,7 @@ from cnes_domain.control_plane.outbox import (
     next_outbox_cursor,
     validate_outbox_advance,
 )
-from cnes_domain.outbox_dispatcher import DispatchResult, dispatch_once
+from cnes_domain.outbox.dispatcher import DispatchResult, dispatch_once
 from cnes_domain.ports.environment_gate import UNGATED_ADMISSION
 from cnes_domain.ports.processing import ExecutionCallbacks, ExecutionPolicyConfig
 from cnes_domain.types import TenantId

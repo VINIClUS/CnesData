@@ -122,7 +122,7 @@ tenant no billing (após conferir o dono da conta) e a ativação do agente (ap�
   então chama `set_tenant_id()`. No billing, o dono da conta dispensa o header, exceto para
   transferi-la; se ele vem, `get_authorized_tenant` confere a membership, sem `set_tenant_id()`.
 - **Agente:** o tenant está em uma extensão do certificado mTLS. `require_agent_cert`
-  (`central_api/agent_auth.py`) a lê e chama `set_tenant_id()`.
+  (`central_api/http/agent_auth.py`) a lê e chama `set_tenant_id()`.
 - **Registro do agente:** o tenant vem da autorização feita pelo usuário no device flow.
 
 `cnes_domain.tenant.set_tenant_id()` grava um `ContextVar`, por requisição. Dependência síncrona
