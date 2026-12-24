@@ -56,6 +56,7 @@
     "packages/cnes_domain/src/cnes_domain/public_leads/leads.py::mutmut::cnes_domain.public_leads.leads": 3.23,
     "packages/cnes_domain/src/cnes_domain/runtime/config.py::mutmut::cnes_domain.runtime.config": 100.0,
     "packages/cnes_domain/src/cnes_domain/runtime/profiles.py::mutmut::cnes_domain.runtime.profiles": 100.0,
-    "packages/cnes_domain/src/cnes_domain/source_catalog/catalog.py::mutmut::cnes_domain.source_catalog.catalog": 98.59
+    "packages/cnes_domain/src/cnes_domain/source_catalog/catalog.py::mutmut::cnes_domain.source_catalog.catalog": 96.97,
+    "packages/cnes_domain/src/cnes_domain/source_catalog/registry.py::mutmut::cnes_domain.source_catalog.registry": 100.0
   }
 }

@@ -24,3 +24,4 @@ dead-code-py packages/cnes_domain/src/cnes_domain/runtime/config.py::unused-clas
 dead-code-py packages/cnes_domain/src/cnes_domain/runtime/config.py::unused-function::exigir_inteiro 1 movido de packages/cnes_domain/src/cnes_domain/config.py, mesmo código
 dead-code-py packages/cnes_domain/src/cnes_domain/runtime/observability.py::unused-variable::tracer 1 movido de packages/cnes_domain/src/cnes_domain/observability.py, mesmo código
 dead-code-py packages/cnes_domain/src/cnes_domain/control_plane/ids.py::unused-variable::run_dependency_key 1 já não tinha uso em produção; a raiz do pacote o reexportava e escondia
+mutmut packages/cnes_domain/src/cnes_domain/source_catalog/catalog.py::mutmut::cnes_domain.source_catalog.catalog 96.97 build_source_catalog (100) saiu para registry.py; o que ficou não mudou
