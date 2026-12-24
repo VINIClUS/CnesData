@@ -187,9 +187,8 @@ FIREBIRD_DLL, etc): ver `apps/<app>/CLAUDE.md`.
   utilitários Python de introspecção/fixture (`fb156_setup.py`,
   `introspect_bpa_gdb.py`), não ingestion em produção.
 - Tenant: rota de API com escopo de tenant chama `cnes_domain.tenant.set_tenant_id()` a partir da
-  credencial, antes do control plane ou object store. `/billing` autoriza conta e tenant no próprio
-  contexto; workers passam `tenant_id` explícito. Tenant nunca vem só de header, corpo ou path; exceção
-  (enqueue admin) no ADR 0008.
+  credencial, antes do control plane ou object store. `/billing` autoriza no próprio contexto;
+  workers passam `tenant_id` explícito. Tenant só da credencial; exceções no ADR 0008.
 - Quality gates: 3 suites em `tests/{property,chaos,negative}/`. Markers: `race`, `chaos`,
   `chaos_infra`, `negative`. Violações aplicam label `needs-*-review` (informativo, não bloqueia
   merge; ver `docs/quality/governance.md`).
