@@ -6,13 +6,13 @@ from typing import Any, cast
 
 import pytest
 
-from cnes_domain.billing.models import BillingEnforcementMode
+from cnes_domain.billing.core.models import BillingEnforcementMode
 from cnes_domain.control_plane.commands import CommitRunUnit, FailRunUnit, TransitionRun
 from cnes_domain.control_plane.entities import ManifestRef, OutboxEvent, RunUnit
 from cnes_domain.control_plane.enums import RunState, RunUnitState
 from cnes_domain.control_plane.errors import FenceRejected
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing.keys import run_billing_key
+from cnes_infra.billing.core.keys import run_billing_key
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.quota_items_support import put_companion

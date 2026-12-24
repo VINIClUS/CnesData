@@ -7,9 +7,9 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
-from cnes_domain.billing.errors import IdempotencyConflict
-from cnes_domain.billing.models import CapacityKind, ReservationStatus
-from cnes_infra.billing.keys import EDGE_AGENT_SCOPE, run_billing_key
+from cnes_domain.billing.core.errors import IdempotencyConflict
+from cnes_domain.billing.core.models import CapacityKind, ReservationStatus
+from cnes_infra.billing.core.keys import EDGE_AGENT_SCOPE, run_billing_key
 from cnes_infra.control_plane.dynamodb_keys import key_component
 from packages.cnes_infra.tests.contracts.quota_ledger_mutants_wire import (
     drop,
@@ -32,14 +32,14 @@ if TYPE_CHECKING:
     type Apply = Callable[[QuotaSubject, pytest.MonkeyPatch], None]
     type Factory = Callable[[QuotaSubject, Any], Any]
 
-RUN: Final = "cnes_infra.billing.dynamodb_quota"
-CAPACITY: Final = "cnes_infra.billing.dynamodb_quota_capacity"
-SETTLEMENT: Final = "cnes_infra.billing.dynamodb_quota_settlement"
-RECOVERY: Final = "cnes_infra.billing.dynamodb_quota_recovery"
+RUN: Final = "cnes_infra.billing.quota.dynamodb_quota"
+CAPACITY: Final = "cnes_infra.billing.quota.dynamodb_quota_capacity"
+SETTLEMENT: Final = "cnes_infra.billing.quota.dynamodb_quota_settlement"
+RECOVERY: Final = "cnes_infra.billing.quota.dynamodb_quota_recovery"
 BILLING: Final = "cnes_infra.control_plane_store.dynamodb_billing"
-REVOCATION_UNITS: Final = "cnes_infra.billing.dynamodb_revocation_units"
-CAPACITY_COUNTERS: Final = "cnes_infra.billing.dynamodb_quota_counters"
-ACTIONS: Final = "cnes_infra.billing.dynamodb_quota_actions"
+REVOCATION_UNITS: Final = "cnes_infra.billing.revocation.dynamodb_revocation_units"
+CAPACITY_COUNTERS: Final = "cnes_infra.billing.quota.dynamodb_quota_counters"
+ACTIONS: Final = "cnes_infra.billing.quota.dynamodb_quota_actions"
 RUNS_CLASS: Final = "RunReservations"
 CAPACITY_CLASS: Final = "CapacityReservations"
 SETTLEMENT_CLASS: Final = "ReservationSettlement"

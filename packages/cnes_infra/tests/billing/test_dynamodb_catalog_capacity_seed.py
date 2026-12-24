@@ -5,16 +5,16 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingError
+from cnes_domain.billing.core.errors import PermanentBillingError, RetryableBillingError
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_quota_counters import PENDING_CAPACITY_ENTITY
-from cnes_infra.billing.keys import (
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.core.keys import (
     billing_account_key,
     capacity_usage_key,
     pending_capacity_key,
     tenant_account_key,
 )
+from cnes_infra.billing.quota.dynamodb_quota_counters import PENDING_CAPACITY_ENTITY
 from packages.cnes_infra.tests.billing.billing_factories import (
     TABLE_NAME,
     make_create_command,

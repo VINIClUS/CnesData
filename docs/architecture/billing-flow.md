@@ -19,7 +19,7 @@ Tudo aqui vem do código e do IaC. O modo de billing em uso na API de produção
 
 ## Modos
 
-Duas variáveis decidem o comportamento (`packages/cnes_infra/src/cnes_infra/billing/settings.py`):
+Duas variáveis decidem o comportamento (`packages/cnes_infra/src/cnes_infra/billing/settings/settings.py`):
 `BILLING_MODE` e `BILLING_ENFORCEMENT_MODE`.
 
 | `BILLING_MODE` | `BILLING_ENFORCEMENT_MODE` | Efeito |
@@ -180,9 +180,9 @@ contas sai com 1. Olhe os contadores no log, não só o código de saída.
 
 | Assunto | Arquivo |
 |---|---|
-| Modos e composição | `packages/cnes_infra/src/cnes_infra/billing/settings.py`, `wiring.py` |
-| Reserva e expiração | `packages/cnes_infra/src/cnes_infra/billing/dynamodb_quota.py`, `dynamodb_quota_recovery.py` |
+| Modos e composição | `packages/cnes_infra/src/cnes_infra/billing/settings/settings.py`, `wiring.py` |
+| Reserva e expiração | `packages/cnes_infra/src/cnes_infra/billing/quota/dynamodb_quota.py`, `dynamodb_quota_recovery.py` |
 | Webhook | `apps/central_api/src/central_api/routes/stripe_webhook.py` |
-| Inbox e projeção | `packages/cnes_infra/src/cnes_infra/billing/webhook_inbox.py`, `projector.py` |
-| Revogação | `packages/cnes_domain/src/cnes_domain/billing/revocation.py` |
+| Inbox e projeção | `packages/cnes_infra/src/cnes_infra/billing/stripe/webhook_inbox.py`, `projector.py` |
+| Revogação | `packages/cnes_domain/src/cnes_domain/billing/revocation/service.py` |
 | Comandos | `apps/billing_worker/src/billing_worker/main.py`, `worker.py` |

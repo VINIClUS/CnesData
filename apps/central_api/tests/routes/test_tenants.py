@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from central_api.routes import tenants
 from central_api.services.billing_gates import ApiBillingGates, TenantAccountResolver
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     BillingTenantConflict,
     EntitlementDenied,
@@ -18,7 +18,7 @@ from cnes_domain.billing.errors import (
     PermanentBillingError,
     QuotaExceeded,
 )
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.models import (
     AccessLevel,
     BillingAccountStatus,
     CapacityKind,
@@ -35,8 +35,8 @@ from cnes_domain.runtime.profiles import BillingMode
 from .billing_fakes import NOW, Env, make_account, make_link
 
 if TYPE_CHECKING:
-    from cnes_domain.billing.gate import EntitlementGate
-    from cnes_domain.billing.ports import QuotaReservationPort
+    from cnes_domain.billing.core.gate import EntitlementGate
+    from cnes_domain.billing.core.ports import QuotaReservationPort
 
 URL = "/api/v1/billing/accounts/ba_01/tenants"
 KEY = "tenant-key-1"

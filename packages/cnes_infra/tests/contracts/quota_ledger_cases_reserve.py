@@ -8,20 +8,20 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from cnes_domain.billing.commands import (
+from cnes_domain.billing.core.commands import (
     ConsumeCapacityCommand,
     ConsumeReservationCommand,
     ReleaseCapacityCommand,
     ReleaseReservationCommand,
 )
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     EntitlementDenied,
     IdempotencyConflict,
     PermanentBillingError,
     QuotaExceeded,
 )
-from cnes_domain.billing.models import ReservationStatus, RunAuthorization, SubscriptionStatus
-from cnes_infra.billing.keys import capacity_usage_key
+from cnes_domain.billing.core.models import ReservationStatus, RunAuthorization, SubscriptionStatus
+from cnes_infra.billing.core.keys import capacity_usage_key
 from packages.cnes_infra.tests.billing.billing_factories import NOW
 from packages.cnes_infra.tests.billing.quota_support import (
     ACCOUNT,

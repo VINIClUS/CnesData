@@ -16,33 +16,33 @@ from central_api.services.serving_entitlement import (
     DatasetVersionReader,
     EntitledServingAccess,
 )
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     EntitlementDenied,
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_domain.billing.gate import (
+from cnes_domain.billing.core.gate import (
     EntitlementGate,
     EntitlementGateDependencies,
     RunReservationSettings,
 )
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.models import (
     EntitlementSnapshot,
     QuotaLimits,
     ReadConsistency,
     SubscriptionStatus,
 )
-from cnes_domain.billing.policy import EntitlementPolicy
+from cnes_domain.billing.core.policy import EntitlementPolicy
 from cnes_domain.control_plane.entities import DatasetVersion
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.serving import ServingAccessPort, ServingGrant, ServingRequest
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing.cache import LocalEntitlementCache
-from cnes_infra.billing.disabled import DisabledQuotaReservations, disabled_snapshot
+from cnes_infra.billing.disabled.adapters import DisabledQuotaReservations, disabled_snapshot
+from cnes_infra.billing.wiring.cache import LocalEntitlementCache
 
 if TYPE_CHECKING:
-    from cnes_domain.billing.ports import EntitlementProjectionPort
+    from cnes_domain.billing.core.ports import EntitlementProjectionPort
 
 NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)
 TENANT = TenantId("tenant-a")

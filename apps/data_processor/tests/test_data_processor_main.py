@@ -131,7 +131,7 @@ class TestMainProfileAws:
         import os
 
         from cnes_infra.aws.processor_settings import AwsRecoverySettings
-        from cnes_infra.billing import BillingSettings
+        from cnes_infra.billing.settings.settings import BillingSettings
         from data_processor.aws_composition import AwsExecutionPolicy, AwsRecoveryRuntime
         from data_processor.aws_entrypoint import select_aws_invocation
         from data_processor.main import _utc_now

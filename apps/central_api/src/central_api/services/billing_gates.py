@@ -2,14 +2,15 @@
 
 from dataclasses import dataclass
 
-from cnes_domain.billing.execution_policy import local_billing_account_id
-from cnes_domain.billing.gate import EntitlementGate
-from cnes_domain.billing.ports import BillingAuditPort, QuotaReservationPort
-from cnes_domain.billing.shadow import (
+from cnes_domain.billing.core import (
     NULL_SHADOW_OBSERVER,
+    BillingAuditPort,
+    EntitlementGate,
+    QuotaReservationPort,
     ShadowObserver,
     TenantAccountReader,
     linked_billing_account,
+    local_billing_account_id,
 )
 from cnes_domain.kernel import TenantId
 from cnes_domain.runtime import BillingMode

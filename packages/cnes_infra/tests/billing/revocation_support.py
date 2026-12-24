@@ -10,9 +10,9 @@ from typing import Any
 import boto3
 from moto import mock_aws
 
-from cnes_domain.billing.execution import RunBillingState, RunExecutionBindingCommand
-from cnes_domain.billing.models import QuotaReservation, ReservationStatus
-from cnes_domain.billing.revocation import (
+from cnes_domain.billing.core.execution import RunBillingState, RunExecutionBindingCommand
+from cnes_domain.billing.core.models import QuotaReservation, ReservationStatus
+from cnes_domain.billing.revocation.service import (
     CancelRunUnitsCommand,
     CancelRunUnitsResult,
     RevokeRunCommand,
@@ -40,10 +40,10 @@ from cnes_domain.control_plane.enums import (
     RunState,
     RunUnitState,
 )
-from cnes_infra.billing.dynamodb_items import encode_snapshot
-from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
-from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
-from cnes_infra.billing.keys import reservation_key, run_lookup_key, usage_key
+from cnes_infra.billing.core.dynamodb_items import encode_snapshot
+from cnes_infra.billing.core.keys import reservation_key, run_lookup_key, usage_key
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
+from cnes_infra.billing.revocation.dynamodb_revocation import DynamoRevocationStore
 from cnes_infra.control_plane.dynamodb_codec import encode_model
 from cnes_infra.control_plane.dynamodb_keys import (
     dispatch_key,

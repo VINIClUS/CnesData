@@ -5,10 +5,10 @@ from unittest.mock import Mock
 
 import pytest
 
-from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingError
-from cnes_domain.billing.inbox import InboxProcessingState
-from cnes_domain.billing.models import ReadConsistency
-from cnes_infra.billing.webhook_inbox_items import STRIPE_INBOX_MAX_ATTEMPTS
+from cnes_domain.billing.core.errors import PermanentBillingError, RetryableBillingError
+from cnes_domain.billing.core.models import ReadConsistency
+from cnes_domain.billing.inbox.events import InboxProcessingState
+from cnes_infra.billing.stripe.webhook_inbox_items import STRIPE_INBOX_MAX_ATTEMPTS
 from packages.cnes_infra.tests.billing.test_projector import projector_env
 
 _STRONG = ReadConsistency.STRONG

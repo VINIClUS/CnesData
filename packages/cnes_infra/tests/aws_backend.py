@@ -7,7 +7,7 @@ from functools import cache
 from typing import Any
 
 from cnes_domain.control_plane.entities import RawManifestRecord
-from cnes_infra.billing.settings import LOCAL_BILLING_SETTINGS, BillingSettings
+from cnes_infra.billing.settings.settings import LOCAL_BILLING_SETTINGS, BillingSettings
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.object_store.s3 import S3ObjectStore
 

@@ -5,10 +5,10 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from cnes_domain.billing.errors import BillingDependencyError, RetryableBillingError
-from cnes_domain.billing.inbox import ReconciliationRequest, ReconciliationResult
-from cnes_domain.billing.models import SubscriptionStatus
-from cnes_infra.billing.reconciliation import (
+from cnes_domain.billing.core.errors import BillingDependencyError, RetryableBillingError
+from cnes_domain.billing.core.models import SubscriptionStatus
+from cnes_domain.billing.inbox.events import ReconciliationRequest, ReconciliationResult
+from cnes_infra.billing.stripe.reconciliation import (
     RECONCILER_ACTOR_ID,
     BillingReconciler,
     ReconciliationDependencies,
@@ -22,11 +22,8 @@ from packages.cnes_infra.tests.billing.reconciliation_support import (
 )
 
 if TYPE_CHECKING:
-    from cnes_domain.billing.ports import (
-        BillingCatalogPort,
-        EntitlementProjectionPort,
-        StripeGatewayPort,
-    )
+    from cnes_domain.billing.core.ports import BillingCatalogPort, EntitlementProjectionPort
+    from cnes_domain.billing.inbox.ports import StripeGatewayPort
 
 REQUEST = ReconciliationRequest(limit=10, cursor=None)
 RUNS_METRIC = "RunsCanceledByRevocation"

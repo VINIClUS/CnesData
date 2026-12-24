@@ -10,8 +10,8 @@ from central_api.services.billing_gates import (
     BillingAccountMissing,
     TenantAccountResolver,
 )
-from cnes_domain.billing.errors import BillingDependencyError
-from cnes_domain.billing.models import BillingAccountTenantLink, ReadConsistency
+from cnes_domain.billing.core.errors import BillingDependencyError
+from cnes_domain.billing.core.models import BillingAccountTenantLink, ReadConsistency
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.runtime.profiles import BillingMode
 

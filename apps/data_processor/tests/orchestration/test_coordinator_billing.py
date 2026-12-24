@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from cnes_domain.billing.errors import EntitlementDenied
+from cnes_domain.billing.core.errors import EntitlementDenied
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
 from cnes_domain.execution.ports import ExecutionPermit
 from data_processor.orchestration.coordinator import PipelineCoordinator

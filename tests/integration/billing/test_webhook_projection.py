@@ -6,9 +6,9 @@ from uuid import uuid4
 
 import pytest
 
-from cnes_domain.billing.errors import EntitlementDenied
-from cnes_domain.billing.inbox import InboxProcessingState
-from cnes_domain.billing.models import ReadConsistency, SubscriptionStatus
+from cnes_domain.billing.core.errors import EntitlementDenied
+from cnes_domain.billing.core.models import ReadConsistency, SubscriptionStatus
+from cnes_domain.billing.inbox.events import InboxProcessingState
 from tests.integration.billing._billing_stack import (
     ACCOUNT_ID,
     PRICE_V2,

@@ -30,11 +30,8 @@ from cnes_domain.execution.ports import (
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.planner import PlanRequest, RawManifestRef, plan_run
 from cnes_domain.source_catalog.registry import build_source_catalog
-from cnes_infra.billing import (
-    LOCAL_BILLING_SETTINGS,
-    BillingGateResources,
-    build_execution_callbacks,
-)
+from cnes_infra.billing.settings.settings import LOCAL_BILLING_SETTINGS
+from cnes_infra.billing.wiring.enforcement import BillingGateResources, build_execution_callbacks
 from data_processor.orchestration.coordinator import (
     CoordinatorDependencies,
     PipelineCoordinator,

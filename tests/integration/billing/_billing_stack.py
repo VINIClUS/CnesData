@@ -24,24 +24,18 @@ from central_api.routes.stripe_webhook import (
     get_webhook_inbox,
     router,
 )
-from cnes_domain.billing.commands import (
+from cnes_domain.billing.core.commands import (
     CreateRunRequest,
     ReserveRunCommand,
     StripeBillingState,
     StripeStateRequest,
 )
-from cnes_domain.billing.gate import (
+from cnes_domain.billing.core.gate import (
     EntitlementGate,
     EntitlementGateDependencies,
     RunReservationSettings,
 )
-from cnes_domain.billing.inbox import (
-    RecoveryRequest,
-    StripeEvent,
-    StripeEventListRequest,
-    StripeEventPage,
-)
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.models import (
     BillingAccount,
     BillingAccountStatus,
     PlanVersion,
@@ -50,21 +44,27 @@ from cnes_domain.billing.models import (
     RunAuthorization,
     SubscriptionStatus,
 )
+from cnes_domain.billing.inbox.events import (
+    RecoveryRequest,
+    StripeEvent,
+    StripeEventListRequest,
+    StripeEventPage,
+)
 from cnes_domain.control_plane.entities import RunDependency
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_items import (
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.catalog.dynamodb_projection import DynamoEntitlementProjection
+from cnes_infra.billing.core.dynamodb_items import (
     encode_account,
     encode_customer_map,
     encode_plan,
     encode_price_map,
 )
-from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.projector import ProjectorDependencies, StripeEventProjector
-from cnes_infra.billing.recovery import RecoveryDependencies, WebhookRecovery
-from cnes_infra.billing.recovery_cursor import DynamoRecoveryCursor
-from cnes_infra.billing.webhook_inbox import WebhookInbox
-from cnes_infra.billing.webhook_verifier import StripeWebhookVerifier
+from cnes_infra.billing.stripe.projector import ProjectorDependencies, StripeEventProjector
+from cnes_infra.billing.stripe.recovery import RecoveryDependencies, WebhookRecovery
+from cnes_infra.billing.stripe.recovery_cursor import DynamoRecoveryCursor
+from cnes_infra.billing.stripe.webhook_inbox import WebhookInbox
+from cnes_infra.billing.stripe.webhook_verifier import StripeWebhookVerifier
 from packages.cnes_infra.tests.billing.test_webhook_verifier import (
     SIGNING_KEY,
     SignatureVerificationError,
@@ -74,7 +74,8 @@ from packages.cnes_infra.tests.billing.test_webhook_verifier import (
 from packages.cnes_infra.tests.contracts.clock import MutableClock
 
 if TYPE_CHECKING:
-    from cnes_domain.billing.ports import QuotaReservationPort, StripeGatewayPort
+    from cnes_domain.billing.core.ports import QuotaReservationPort
+    from cnes_domain.billing.inbox.ports import StripeGatewayPort
 
 ENDPOINT = os.getenv("DYNAMODB_ENDPOINT_URL", "http://127.0.0.1:18000")
 REGION = "us-east-1"

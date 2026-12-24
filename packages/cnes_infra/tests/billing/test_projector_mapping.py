@@ -4,13 +4,13 @@ from datetime import timedelta
 
 import pytest
 
-from cnes_domain.billing.commands import StripeStateRequest
-from cnes_domain.billing.models import SubscriptionStatus
-from cnes_infra.billing.projector import (
+from cnes_domain.billing.core.commands import StripeStateRequest
+from cnes_domain.billing.core.models import SubscriptionStatus
+from cnes_infra.billing.stripe.projector import (
     PROJECTION_ACTOR_ID,
     STRIPE_SNAPSHOT_VALIDITY_MARGIN_HOURS,
 )
-from cnes_infra.billing.webhook_inbox_items import STRIPE_WEBHOOK_EVENT_TYPES
+from cnes_infra.billing.stripe.webhook_inbox_items import STRIPE_WEBHOOK_EVENT_TYPES
 from packages.cnes_infra.tests.billing.billing_factories import NOW
 from packages.cnes_infra.tests.billing.test_projector import (
     ACCOUNT_ID,

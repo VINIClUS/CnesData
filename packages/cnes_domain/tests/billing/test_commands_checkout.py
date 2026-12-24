@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.commands import (
+from cnes_domain.billing.core.commands import (
     PendingCheckout,
     ReleasePendingCheckoutCommand,
     ReservePendingCheckoutCommand,

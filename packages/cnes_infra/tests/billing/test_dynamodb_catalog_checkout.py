@@ -9,19 +9,19 @@ from typing import Any
 import pytest
 from botocore.exceptions import ClientError, EndpointConnectionError, ReadTimeoutError
 
-from cnes_domain.billing.commands import (
+from cnes_domain.billing.core.commands import (
     ReleasePendingCheckoutCommand,
     ReservePendingCheckoutCommand,
 )
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_domain.billing.ports import BillingCatalogPort
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_items import CORRUPT_CODE, utc_attribute
-from cnes_infra.billing.keys import pending_checkout_key
+from cnes_domain.billing.core.ports import BillingCatalogPort
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.core.dynamodb_items import CORRUPT_CODE, utc_attribute
+from cnes_infra.billing.core.keys import pending_checkout_key
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
 from packages.cnes_infra.tests.billing.dynamodb_catalog_support import (

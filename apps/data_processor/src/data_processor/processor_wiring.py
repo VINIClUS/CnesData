@@ -5,7 +5,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from cnes_contracts.manifests.raw import SourceType
-from cnes_domain.billing.publication import BillingPublicationPolicy, PublicationPolicyDependencies
+from cnes_domain.billing.core import (
+    BillingPublicationPolicy,
+    PublicationPolicyDependencies,
+)
 from cnes_domain.source_catalog import build_source_catalog
 from cnes_infra.billing.wiring import build_entitlement_gate
 from data_processor.pipeline.materialize_cnes import materialize_cnes
@@ -25,10 +28,10 @@ from data_processor.sources.sihd.serving import materialize_sihd
 
 if TYPE_CHECKING:
     from cnes_contracts.manifests.processing import NormalizeRequest, NormalizeResult
-    from cnes_domain.billing.ports import ClockPort
+    from cnes_domain.billing.core import ClockPort
     from cnes_domain.ports import ControlPlanePort, ObjectStorePort
     from cnes_domain.source_catalog import SourceCatalog
-    from cnes_infra.billing import BillingSettings
+    from cnes_infra.billing.settings import BillingSettings
     from cnes_infra.billing.wiring import BillingGateResources
 
 

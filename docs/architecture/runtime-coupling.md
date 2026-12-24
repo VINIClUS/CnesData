@@ -51,7 +51,7 @@ flowchart LR
 | Revogação para execuções | `StopExecution`, pela rota admin ou pelo worker | só pelo pedido | `ImmediateRevocationService`; o worker só com enforce (ver abaixo) |
 | API ou processor desfaz um início que não conseguiu registrar | `StopExecution` | só pelo pedido | `run_planning.py`; `coordinator_dispatch_start.py` |
 | Stripe avisa a API | webhook; a API só guarda o evento | não | `routes/stripe_webhook.py` |
-| API e worker consultam a Stripe | HTTP | sim | `cnes_infra/billing/stripe_gateway.py` |
+| API e worker consultam a Stripe | HTTP | sim | `cnes_infra/billing/stripe/stripe_gateway.py` |
 
 Seis comportamentos que não são óbvios:
 
@@ -79,7 +79,7 @@ Seis comportamentos que não são óbvios:
 ## Itens compartilhados no DynamoDB
 
 API, processor e worker de cobrança usam a mesma tabela. A maior parte das chaves é montada em
-`cnes_infra/control_plane/dynamodb_keys.py` e `cnes_infra/billing/keys.py`. Há exceções, como:
+`cnes_infra/control_plane/dynamodb_keys.py` e `cnes_infra/billing/core/keys.py`. Há exceções, como:
 
 - `ENV#`, em `dynamodb_environment_gate.py` e `dynamodb_promotion_snapshot.py`;
 - refresh token, em `auth/dynamodb_refresh_codec.py`;

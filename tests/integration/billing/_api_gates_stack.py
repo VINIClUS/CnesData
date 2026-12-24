@@ -24,14 +24,14 @@ from central_api.services.agent_admission import AgentAdmission
 from central_api.services.billing_gates import ApiBillingGates
 from central_api.serving.aws_signed import S3SignedServingAccess, SignedServingSettings
 from cnes_contracts.manifests.outputs import OutputManifest, RunManifest
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.models import (
     BillingEnforcementMode,
     CapacityReservation,
     EntitlementSnapshot,
     QuotaLimits,
     ReadConsistency,
 )
-from cnes_domain.billing.revocation import (
+from cnes_domain.billing.revocation.service import (
     ImmediateRevocationService,
     RevocationDependencies,
     RevocationSettings,
@@ -39,12 +39,12 @@ from cnes_domain.billing.revocation import (
 from cnes_domain.control_plane.entities import DatasetPointer, DatasetVersion
 from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.oidc import OidcPrincipal
-from cnes_infra.billing.audit_outbox import DynamoBillingAudit
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
-from cnes_infra.billing.keys import capacity_usage_key
-from cnes_infra.billing.wiring import BillingGateResources
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.catalog.dynamodb_projection import DynamoEntitlementProjection
+from cnes_infra.billing.core.audit_outbox import DynamoBillingAudit
+from cnes_infra.billing.core.keys import capacity_usage_key
+from cnes_infra.billing.revocation.dynamodb_revocation import DynamoRevocationStore
+from cnes_infra.billing.wiring.enforcement import BillingGateResources
 from cnes_infra.control_plane.dynamodb_codec import encode_model
 from cnes_infra.control_plane.dynamodb_keys import pointer_key, version_key
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane

@@ -9,7 +9,7 @@ import boto3
 
 from cnes_domain.control_plane.entities import OutboxEvent
 from cnes_infra.audit.s3_object_lock_sink import S3ObjectLockAuditSink
-from cnes_infra.billing.dynamodb_items import outbox_item
+from cnes_infra.billing.core.dynamodb_items import outbox_item
 from cnes_infra.control_plane.dynamodb_codec import decode_model, encode_marker
 from cnes_infra.control_plane.dynamodb_keys import entity_key, item_key, outbox_key
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane

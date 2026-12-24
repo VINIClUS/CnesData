@@ -6,7 +6,7 @@ from typing import Any, cast
 
 import pytest
 
-from cnes_domain.billing.models import ReservationStatus
+from cnes_domain.billing.core.models import ReservationStatus
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, TENANT
 from packages.cnes_infra.tests.billing.revocation_support import (

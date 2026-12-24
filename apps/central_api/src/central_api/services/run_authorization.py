@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from cnes_domain.billing.commands import AuthorizedRunCommand
+from cnes_domain.billing.core import AuthorizedRunCommand
 from cnes_domain.control_plane import RunState
 
 if TYPE_CHECKING:
     from central_api.services.run_planning import RunPlanningService
-    from cnes_domain.billing.commands import CreateRunRequest
-    from cnes_domain.billing.gate import EntitlementGate
+    from cnes_domain.billing.core import CreateRunRequest, EntitlementGate
     from cnes_domain.control_plane import Run
     from cnes_domain.ports import ControlPlanePort
 

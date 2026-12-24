@@ -5,10 +5,10 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.commands import PublishGateRequest
-from cnes_domain.billing.errors import BillingDependencyError, EntitlementDenied, PublishDenied
-from cnes_domain.billing.execution import PublicationGuard, RunBillingState
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.commands import PublishGateRequest
+from cnes_domain.billing.core.errors import BillingDependencyError, EntitlementDenied, PublishDenied
+from cnes_domain.billing.core.execution import PublicationGuard, RunBillingState
+from cnes_domain.billing.core.models import (
     AccessLevel,
     EntitlementAction,
     EntitlementDecision,
@@ -17,7 +17,7 @@ from cnes_domain.billing.models import (
     RunAuthorization,
     SubscriptionStatus,
 )
-from cnes_domain.billing.publication import (
+from cnes_domain.billing.core.publication import (
     BillingPublicationPolicy,
     PublicationPolicyDependencies,
     PublishAuthorizer,

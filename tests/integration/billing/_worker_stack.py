@@ -6,30 +6,33 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
-from cnes_domain.billing.commands import SnapshotWrite
-from cnes_domain.billing.inbox import ReservationRecoveryRequest
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.commands import SnapshotWrite
+from cnes_domain.billing.core.models import (
     CapacityKind,
     CapacityReservation,
     EntitlementSnapshot,
     ReservationStatus,
 )
-from cnes_domain.billing.revocation import (
+from cnes_domain.billing.inbox.events import ReservationRecoveryRequest
+from cnes_domain.billing.revocation.service import (
     ImmediateRevocationCommand,
     RevocationPhase,
     RevocationSettings,
 )
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.keys import (
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.catalog.dynamodb_projection import DynamoEntitlementProjection
+from cnes_infra.billing.core.keys import (
     EDGE_AGENT_SCOPE,
     capacity_reservation_key,
     capacity_usage_key,
     revocation_sweep_cursor_key,
 )
-from cnes_infra.billing.reconciliation_cursor import DynamoReconciliationCursor
-from cnes_infra.billing.revocation_sweep import RevocationSweep, RevocationSweepDependencies
+from cnes_infra.billing.core.reconciliation_cursor import DynamoReconciliationCursor
+from cnes_infra.billing.revocation.revocation_sweep import (
+    RevocationSweep,
+    RevocationSweepDependencies,
+)
 from cnes_infra.control_plane.dynamodb_codec import item_key
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key
 from packages.cnes_infra.tests.billing.billing_factories import (
@@ -55,7 +58,7 @@ from packages.cnes_infra.tests.billing.test_dynamodb_revocation_service import (
 )
 
 if TYPE_CHECKING:
-    from cnes_domain.billing.execution import RunBillingState
+    from cnes_domain.billing.core.execution import RunBillingState
 
 PAST_EXPIRY = RESERVATION_TTL + timedelta(minutes=1)
 PAGE_OF_ONE = RevocationSettings(run_page_size=1)

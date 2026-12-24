@@ -4,9 +4,9 @@ from datetime import timedelta
 
 import pytest
 
-from cnes_domain.billing.commands import StripeStateRequest
-from cnes_domain.billing.inbox import InboxProcessingState
-from cnes_domain.billing.models import SubscriptionStatus
+from cnes_domain.billing.core.commands import StripeStateRequest
+from cnes_domain.billing.core.models import SubscriptionStatus
+from cnes_domain.billing.inbox.events import InboxProcessingState
 from packages.cnes_infra.tests.billing.billing_factories import NOW
 from packages.cnes_infra.tests.billing.test_projector import CUSTOMER, make_state, projector_env
 

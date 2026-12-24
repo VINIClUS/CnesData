@@ -6,9 +6,12 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
-from cnes_domain.billing.models import QuotaReservation
-from cnes_domain.billing.publication import BillingPublicationPolicy, PublicationPolicyDependencies
-from cnes_domain.billing.revocation import (
+from cnes_domain.billing.core.models import QuotaReservation
+from cnes_domain.billing.core.publication import (
+    BillingPublicationPolicy,
+    PublicationPolicyDependencies,
+)
+from cnes_domain.billing.revocation.service import (
     ImmediateRevocationCommand,
     ImmediateRevocationService,
     RevocationDependencies,
@@ -31,11 +34,11 @@ from cnes_domain.control_plane.entities import (
 )
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.execution.ports import CancelRunExecution
-from cnes_infra.billing.audit_outbox import DynamoBillingAudit
-from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
-from cnes_infra.billing.keys import reservation_key
-from cnes_infra.billing.wiring import BillingGateResources, build_entitlement_gate
+from cnes_infra.billing.catalog.dynamodb_projection import DynamoEntitlementProjection
+from cnes_infra.billing.core.audit_outbox import DynamoBillingAudit
+from cnes_infra.billing.core.keys import reservation_key
+from cnes_infra.billing.revocation.dynamodb_revocation import DynamoRevocationStore
+from cnes_infra.billing.wiring.enforcement import BillingGateResources, build_entitlement_gate
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from data_processor.orchestration.publisher import (
     DatasetPublisher,

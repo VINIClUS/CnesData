@@ -40,3 +40,13 @@ dead-code-py packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_inv
 dead-code-py packages/cnes_infra/src/cnes_infra/auth/models.py::unused-class::CertProvisionRequest 1 já não tinha uso; a fachada o reexportava e escondia
 dead-code-py packages/cnes_infra/src/cnes_infra/auth/models.py::unused-class::TokenError 1 já não tinha uso; a fachada o reexportava e escondia
 dead-code-py packages/cnes_infra/src/cnes_infra/ingestion/datasus_cnes_transport.py::unused-class::DatasusCnesFtpTransport 1 WIP da fonte nacional, usado em teste; a fachada o reexportava e escondia
+ast-grep packages/cnes_infra/src/cnes_infra/billing/core/keys.py::tenant-key-outside-helper::account_tenant_key 1 movido de packages/cnes_infra/src/cnes_infra/billing/keys.py, mesmo código
+dead-code-py packages/cnes_domain/src/cnes_domain/billing/core/gate.py::unused-method::EntitlementGate.authorize_analytics_query 1 movido de packages/cnes_domain/src/cnes_domain/billing/gate.py, mesmo código
+dead-code-py packages/cnes_domain/src/cnes_domain/billing/core/validation.py::unused-variable::FrozenMapping.clear 1 movido de packages/cnes_domain/src/cnes_domain/billing/validation.py, mesmo código
+dead-code-py packages/cnes_domain/src/cnes_domain/billing/core/validation.py::unused-variable::FrozenMapping.popitem 1 movido de packages/cnes_domain/src/cnes_domain/billing/validation.py, mesmo código
+dead-code-py packages/cnes_infra/src/cnes_infra/billing/catalog/dynamodb_catalog_plans.py::unused-method::DynamoPlanCatalogMixin.publish_plan 1 movido de packages/cnes_infra/src/cnes_infra/billing/dynamodb_catalog_plans.py, mesmo código
+dead-code-py packages/cnes_infra/src/cnes_infra/billing/core/keys.py::unused-function::billing_idempotency_key 1 movido de packages/cnes_infra/src/cnes_infra/billing/keys.py, mesmo código
+dead-code-py packages/cnes_infra/src/cnes_infra/billing/stripe/webhook_inbox.py::unused-method::WebhookInbox.get_state 1 movido de packages/cnes_infra/src/cnes_infra/billing/webhook_inbox.py, mesmo código
+dead-code-py packages/cnes_infra/src/cnes_infra/billing/stripe/webhook_inbox.py::unused-method::WebhookInbox.mark_processed 1 movido de packages/cnes_infra/src/cnes_infra/billing/webhook_inbox.py, mesmo código
+dead-code-py packages/cnes_infra/src/cnes_infra/billing/wiring/cache.py::unused-function::handle_entitlement_changed 1 movido de packages/cnes_infra/src/cnes_infra/billing/cache.py, mesmo código
+dead-code-py packages/cnes_infra/src/cnes_infra/billing/wiring/cache.py::unused-method::LocalEntitlementCache.tracked_accounts 1 movido de packages/cnes_infra/src/cnes_infra/billing/cache.py, mesmo código

@@ -38,7 +38,7 @@ def block(operation, **request):
     raise OSError("boundary=still_blocked")
 import boto3
 from moto import mock_aws
-from cnes_infra.billing.dynamodb_items import outbox_item
+from cnes_infra.billing.core.dynamodb_items import outbox_item
 from packages.cnes_infra.tests.control_plane.outbox_cursor_support import evento
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import _create_table
 from data_processor.deadline import DeadlinePolicy, processor_deadline

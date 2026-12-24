@@ -6,13 +6,13 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.errors import EntitlementDenied, PermanentBillingError
-from cnes_domain.billing.execution import (
+from cnes_domain.billing.core.errors import EntitlementDenied, PermanentBillingError
+from cnes_domain.billing.core.execution import (
     RunBillingState,
     RunExecutionBindingCommand,
     RunExecutionPermit,
 )
-from cnes_domain.billing.execution_policy import (
+from cnes_domain.billing.core.execution_policy import (
     BillingConcurrencyPolicy,
     BillingExecutionDependencies,
     BillingExecutionStarted,
@@ -20,7 +20,7 @@ from cnes_domain.billing.execution_policy import (
     apply_execution_binding,
     local_billing_account_id,
 )
-from cnes_domain.billing.models import RunAuthorization
+from cnes_domain.billing.core.models import RunAuthorization
 from cnes_domain.control_plane.entities import Run, RunDependency, RunDispatch
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.execution.ports import ExecutionPermit, StartRunExecution

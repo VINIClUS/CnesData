@@ -30,9 +30,9 @@ from apps.data_processor.tests.test_aws_mode_composition import (
 )
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.raw import SourceType
-from cnes_domain.billing.commands import AuthorizedRunCommand, SnapshotWrite
-from cnes_domain.billing.execution import RunExecutionBindingCommand
-from cnes_domain.billing.models import RunAuthorization
+from cnes_domain.billing.core.commands import AuthorizedRunCommand, SnapshotWrite
+from cnes_domain.billing.core.execution import RunExecutionBindingCommand
+from cnes_domain.billing.core.models import RunAuthorization
 from cnes_domain.control_plane.commands import (
     BindRunDispatch,
     ClaimRunUnit,
@@ -47,8 +47,8 @@ from cnes_domain.control_plane.enums import DispatchOutcome, RunStage, RunState,
 from cnes_domain.environment_gate.gate import AcquireUnitPermit, BindUnitPermit, PermitHolder
 from cnes_domain.execution.ports import RunUnitMessage
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
+from cnes_infra.billing.catalog.dynamodb_projection import DynamoEntitlementProjection
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
 from packages.cnes_infra.tests.billing.billing_factories import make_snapshot
 from packages.cnes_infra.tests.billing.quota_support import (
     make_reserve_command,

@@ -11,6 +11,24 @@ from botocore.exceptions import ClientError
 
 from cnes_domain.control_plane import Agent, AgentState, Conflict, IdempotencyRecord
 from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
+from cnes_infra.billing.core import (
+    EDGE_AGENT_SCOPE,
+    capacity_reservation_key,
+    capacity_usage_key,
+    decode_snapshot,
+    decode_tenant_account,
+    entitlement_snapshot_key,
+    tenant_account_key,
+)
+from cnes_infra.billing.quota import (
+    CapacityClaim,
+    capacity_seeded,
+    claim_capacity_actions,
+    entitlement_guard,
+    linked_agent_actions,
+    log_not_seeded,
+    unlinked_agent_actions,
+)
 from cnes_infra.control_plane import (
     Item,
     decode_model,
@@ -57,8 +75,6 @@ class EdgeAgentCreation:
 
 
 def _creation_record(command: NewEdgeAgent) -> IdempotencyRecord:
-    from cnes_infra.billing.keys import EDGE_AGENT_SCOPE
-
     digest = sha256(f"{command.tenant_id}\x1f{command.agent_id}".encode()).hexdigest()
     return IdempotencyRecord(
         tenant_id=command.tenant_id,
@@ -138,16 +154,8 @@ class DynamoEdgeRegistrationMixin:
         return True
 
     def _unmetered_agent_actions(self, tenant_id: TenantId) -> tuple[Action, ...]:
-        from cnes_domain.billing.models import CapacityKind
+        from cnes_domain.billing.core import CapacityKind
         from cnes_domain.runtime import BillingMode
-        from cnes_infra.billing.dynamodb_items import decode_tenant_account
-        from cnes_infra.billing.dynamodb_quota_counters import (
-            capacity_seeded,
-            linked_agent_actions,
-            log_not_seeded,
-            unlinked_agent_actions,
-        )
-        from cnes_infra.billing.keys import capacity_usage_key, tenant_account_key
 
         if self._billing.mode is not BillingMode.STRIPE or self._billing.enforced:
             return ()
@@ -180,8 +188,6 @@ class DynamoEdgeRegistrationMixin:
         return EdgeAgentCreation(agent=agent, created=True)
 
     def _fence_actions(self, command: NewEdgeAgent) -> list[Action]:
-        from cnes_infra.billing.dynamodb_quota_actions import entitlement_guard
-
         fence = command.fence
         if fence is None:
             return []
@@ -193,13 +199,7 @@ class DynamoEdgeRegistrationMixin:
     def _claimed_reservation(
         self, command: NewEdgeAgent, fence: EntitlementFence, now: datetime
     ) -> tuple[Action, ...]:
-        from cnes_domain.billing.errors import RetryableBillingError
-        from cnes_domain.billing.models import CapacityKind
-        from cnes_infra.billing.dynamodb_quota_actions import (
-            CapacityClaim,
-            claim_capacity_actions,
-        )
-        from cnes_infra.billing.keys import capacity_reservation_key
+        from cnes_domain.billing.core import CapacityKind, RetryableBillingError
 
         account = fence.billing_account_id
         item = self._get_item(capacity_reservation_key(account, command.reservation_id))
@@ -220,8 +220,6 @@ class DynamoEdgeRegistrationMixin:
         if stored is None:
             self._raise_fence_failure(command)
             raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
-        from cnes_infra.billing.keys import EDGE_AGENT_SCOPE
-
         marker = self._get_item(
             idempotency_key(command.tenant_id, EDGE_AGENT_SCOPE, command.reservation_id)
         )
@@ -232,9 +230,7 @@ class DynamoEdgeRegistrationMixin:
         return EdgeAgentCreation(agent=decode_model(stored, Agent), created=created)
 
     def _raise_fence_failure(self, command: NewEdgeAgent) -> None:
-        from cnes_domain.billing.errors import EntitlementDenied
-        from cnes_infra.billing.dynamodb_items import decode_snapshot
-        from cnes_infra.billing.keys import entitlement_snapshot_key
+        from cnes_domain.billing.core import EntitlementDenied
 
         fence = command.fence
         if fence is None:

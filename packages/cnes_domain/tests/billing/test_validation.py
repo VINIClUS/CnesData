@@ -10,7 +10,7 @@ from typing import cast
 
 import pytest
 
-from cnes_domain.billing import validation
+from cnes_domain.billing.core import validation
 
 _NOW = datetime(2026, 9, 1, 12, tzinfo=UTC)
 _NAIVE = _NOW.replace(tzinfo=None)

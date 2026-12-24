@@ -7,18 +7,15 @@ from unittest.mock import Mock
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     PermanentBillingError,
     RetryableBillingError,
 )
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_items import (
-    encode_account,
-    encode_customer_map,
-)
-from cnes_infra.billing.keys import (
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.core.dynamodb_items import encode_account, encode_customer_map
+from cnes_infra.billing.core.keys import (
     billing_account_key,
     billing_account_list_key,
     stripe_customer_key,

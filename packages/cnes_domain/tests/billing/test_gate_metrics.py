@@ -5,13 +5,13 @@ from typing import Any, cast
 
 import pytest
 
-from cnes_domain.billing.errors import BillingDependencyError, EntitlementDenied
-from cnes_domain.billing.gate import (
+from cnes_domain.billing.core.errors import BillingDependencyError, EntitlementDenied
+from cnes_domain.billing.core.gate import (
     EntitlementGate,
     EntitlementGateDependencies,
     RunReservationSettings,
 )
-from cnes_domain.billing.models import EntitlementSnapshot
+from cnes_domain.billing.core.models import EntitlementSnapshot
 from packages.cnes_domain.tests.billing.test_gate import (
     _ALL,
     _GATE_REQUEST,

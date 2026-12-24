@@ -11,16 +11,13 @@ from typing import Any
 
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.commands import ConsumeReservationCommand
-from cnes_domain.billing.errors import BillingDependencyError
-from cnes_domain.billing.inbox import (
-    ReservationRecoveryRequest,
-    ReservationRecoveryResult,
-)
-from cnes_domain.billing.models import ReservationStatus
+from cnes_domain.billing.core.commands import ConsumeReservationCommand
+from cnes_domain.billing.core.errors import BillingDependencyError
+from cnes_domain.billing.core.models import ReservationStatus
+from cnes_domain.billing.inbox.events import ReservationRecoveryRequest, ReservationRecoveryResult
 from cnes_domain.control_plane.enums import RunState
-from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
-from cnes_infra.billing.keys import usage_key
+from cnes_infra.billing.core.keys import usage_key
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.control_plane.dynamodb_codec import item_key
 from cnes_infra.control_plane.dynamodb_keys import run_entity_key
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME

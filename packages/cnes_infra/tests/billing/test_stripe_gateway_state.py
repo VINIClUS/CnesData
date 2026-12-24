@@ -8,10 +8,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from cnes_domain.billing.commands import StripeStateRequest
-from cnes_domain.billing.inbox import StripeEventListRequest
-from cnes_domain.billing.models import SubscriptionStatus
-from cnes_infra.billing.stripe_gateway import StripeMappingError
+from cnes_domain.billing.core.commands import StripeStateRequest
+from cnes_domain.billing.core.models import SubscriptionStatus
+from cnes_domain.billing.inbox.events import StripeEventListRequest
+from cnes_infra.billing.stripe.stripe_gateway import StripeMappingError
 from packages.cnes_infra.tests.billing.stripe_fakes import (
     PERIOD_END,
     PERIOD_START,

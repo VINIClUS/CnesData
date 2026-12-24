@@ -12,24 +12,24 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from cnes_domain.billing.commands import (
+from cnes_domain.billing.core.commands import (
     AuthorizedRunCommand,
     ConsumeReservationCommand,
     ReleaseReservationCommand,
 )
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     IdempotencyConflict,
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_domain.billing.execution import RunBillingState, RunExecutionBindingCommand
-from cnes_domain.billing.models import RunAuthorization
+from cnes_domain.billing.core.execution import RunBillingState, RunExecutionBindingCommand
+from cnes_domain.billing.core.models import RunAuthorization
 from cnes_domain.control_plane.entities import Run
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.ports.control_plane import ControlPlanePort
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing.dynamodb_quota_actions import stored_companion
-from cnes_infra.billing.keys import run_billing_key
+from cnes_infra.billing.core.keys import run_billing_key
+from cnes_infra.billing.quota.dynamodb_quota_actions import stored_companion
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key, item_key, run_entity_key
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME, create_table
@@ -370,7 +370,7 @@ def test_replay_resolve_o_run_pelo_recurso_gravado(env: Env) -> None:
 def test_consumo_e_liberacao_delegam_as_reservas_de_quota(env: Env, operation: str) -> None:
     consume = ConsumeReservationCommand(ACCOUNT, "res-1", 0, NOW)
     release = ReleaseReservationCommand(ACCOUNT, "res-1", NOW, "run_failed")
-    with patch("cnes_infra.billing.dynamodb_quota_ledger.QuotaLedger") as quota:
+    with patch("cnes_infra.control_plane_store.dynamodb_billing.QuotaLedger") as quota:
         if operation == "consume":
             result = env.plane.consume_reservation(consume)
             expected = quota.return_value.consume

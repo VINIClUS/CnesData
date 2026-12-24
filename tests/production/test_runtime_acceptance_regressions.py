@@ -89,7 +89,7 @@ _MUTANTS = {
     ),
     "chave_billing": (
         "key",
-        _INFRA + "billing/dynamodb_quota.py",
+        _INFRA + "billing/quota/dynamodb_quota.py",
         _ASSIGN,
         _with_key(_PROVIDER),
         _PROVIDER,

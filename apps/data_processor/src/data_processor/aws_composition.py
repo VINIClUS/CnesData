@@ -16,8 +16,7 @@ from cnes_infra.aws import (
     build_dispatch_admission,
     create_aws_clients,
 )
-from cnes_infra.billing import build_execution_callbacks
-from cnes_infra.billing.wiring import BillingGateResources
+from cnes_infra.billing.wiring import BillingGateResources, build_execution_callbacks
 from cnes_infra.control_plane_store import DynamoDBControlPlane
 from cnes_infra.executor import (
     ProductionNetworkPolicy,
@@ -47,7 +46,7 @@ if TYPE_CHECKING:
     from boto3.session import Session
     from botocore.client import BaseClient
 
-    from cnes_domain.billing.ports import ClockPort
+    from cnes_domain.billing.core import ClockPort
     from cnes_domain.environment_gate import PermitHolder
     from cnes_domain.execution import ExecutionStarted, ProcessorExecutorPort
     from cnes_domain.orchestration import ModeCanaryBinding

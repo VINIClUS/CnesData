@@ -7,13 +7,13 @@ from typing import Any, cast
 
 import pytest
 
-from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingError
-from cnes_domain.billing.models import BillingEnforcementMode
+from cnes_domain.billing.core.errors import PermanentBillingError, RetryableBillingError
+from cnes_domain.billing.core.models import BillingEnforcementMode
 from cnes_domain.control_plane.commands import BindRunDispatch, ClaimRunUnit
 from cnes_domain.control_plane.enums import RunStage, RunUnitState
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing.keys import run_billing_key
-from cnes_infra.billing.settings import BillingSettings
+from cnes_infra.billing.core.keys import run_billing_key
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane_store.dynamodb_billing import ClaimDeferred
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME

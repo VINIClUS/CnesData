@@ -6,9 +6,9 @@ from typing import Any, cast
 
 import pytest
 
-from cnes_domain.billing.errors import RetryableBillingError
-from cnes_domain.billing.models import SubscriptionStatus
-from cnes_domain.billing.revocation import (
+from cnes_domain.billing.core.errors import RetryableBillingError
+from cnes_domain.billing.core.models import SubscriptionStatus
+from cnes_domain.billing.revocation.service import (
     PUBLICATION_DENIABLE_RUN_STATES,
     REVOKED_REASON_CODE,
     FailDeniedPublicationCommand,

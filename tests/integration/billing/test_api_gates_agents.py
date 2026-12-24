@@ -7,12 +7,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from cnes_domain.billing.models import BillingEnforcementMode, ReservationStatus
+from cnes_domain.billing.core.models import BillingEnforcementMode, ReservationStatus
 from cnes_domain.control_plane.entities import Agent
 from cnes_domain.control_plane.enums import AgentState
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.keys import capacity_usage_key
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.core.keys import capacity_usage_key
 from packages.cnes_infra.tests.billing.billing_factories import (
     TABLE_NAME,
     make_create_command,

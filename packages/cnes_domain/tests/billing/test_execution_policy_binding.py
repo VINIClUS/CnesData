@@ -6,10 +6,10 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.errors import PermanentBillingError
-from cnes_domain.billing.execution import RunBillingState, RunExecutionBindingCommand
-from cnes_domain.billing.execution_policy import apply_execution_binding
-from cnes_domain.billing.models import RunAuthorization
+from cnes_domain.billing.core.errors import PermanentBillingError
+from cnes_domain.billing.core.execution import RunBillingState, RunExecutionBindingCommand
+from cnes_domain.billing.core.execution_policy import apply_execution_binding
+from cnes_domain.billing.core.models import RunAuthorization
 from cnes_domain.control_plane.enums import DispatchState
 
 NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)

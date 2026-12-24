@@ -33,7 +33,7 @@ from central_api.services.raw_upload import (
     RawUploadService,
     RawUploadTooLarge,
 )
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core import (
     BillingError,
     EntitlementDenied,
     IdempotencyConflict,

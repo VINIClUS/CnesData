@@ -15,7 +15,7 @@ from unittest.mock import Mock
 import pytest
 
 from cnes_contracts.manifests.outputs import OutputManifest
-from cnes_domain.billing.errors import PublishDenied
+from cnes_domain.billing.core.errors import PublishDenied
 from cnes_domain.control_plane.commands import PublicationPermit
 from cnes_domain.control_plane.entities import ManifestRef, Run, RunDependency, RunUnit
 from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState

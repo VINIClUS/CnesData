@@ -10,7 +10,7 @@ import pytest
 import cnes_infra
 from cnes_domain.control_plane.entities import Job
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
-from cnes_infra.billing.keys import (
+from cnes_infra.billing.core.keys import (
     QUOTA_RESERVATION_DUE_INDEX,
     QUOTA_RESERVATION_LOCATOR_INDEX,
     STRIPE_RECOVERY_DUE_INDEX,

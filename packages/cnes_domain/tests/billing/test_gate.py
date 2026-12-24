@@ -8,21 +8,21 @@ from typing import Any, cast
 
 import pytest
 
-from cnes_domain.billing.commands import (
+from cnes_domain.billing.core.commands import (
     AnalyticsRequest,
     CreateRunRequest,
     GateRequest,
     PublishGateRequest,
     ReserveRunCommand,
 )
-from cnes_domain.billing.errors import EntitlementDenied
-from cnes_domain.billing.gate import (
+from cnes_domain.billing.core.errors import EntitlementDenied
+from cnes_domain.billing.core.gate import (
     EntitlementCacheReader,
     EntitlementGate,
     EntitlementGateDependencies,
     RunReservationSettings,
 )
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.models import (
     AccessLevel,
     EntitlementSnapshot,
     QuotaLimits,
@@ -30,8 +30,8 @@ from cnes_domain.billing.models import (
     RunAuthorization,
     SubscriptionStatus,
 )
-from cnes_domain.billing.policy import EntitlementPolicy
-from cnes_domain.billing.ports import EntitlementProjectionPort, QuotaReservationPort
+from cnes_domain.billing.core.policy import EntitlementPolicy
+from cnes_domain.billing.core.ports import EntitlementProjectionPort, QuotaReservationPort
 from cnes_domain.control_plane.entities import RunDependency
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.runtime.profiles import BillingMode

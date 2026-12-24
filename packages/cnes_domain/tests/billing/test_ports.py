@@ -7,8 +7,10 @@ from typing import get_type_hints
 
 import pytest
 
-from cnes_domain.billing import ports
-from cnes_domain.billing.commands import (
+from cnes_domain.billing import inbox
+from cnes_domain.billing.core import ports
+from cnes_domain.billing.core.claims import InboxClaim
+from cnes_domain.billing.core.commands import (
     AttachStripeCustomerCommand,
     CapacityReservationCommand,
     CheckoutCommand,
@@ -27,13 +29,12 @@ from cnes_domain.billing.commands import (
     StripeStateRequest,
     TransferOwnerCommand,
 )
-from cnes_domain.billing.inbox import (
-    InboxClaim,
+from cnes_domain.billing.core.models import ReadConsistency
+from cnes_domain.billing.inbox.events import (
     StripeEvent,
     StripeEventListRequest,
     StripeRecoveryCursor,
 )
-from cnes_domain.billing.models import ReadConsistency
 
 _EXPECTED: dict[type, dict[str, tuple[str, ...]]] = {
     ports.EntitlementProjectionPort: {
@@ -66,20 +67,20 @@ _EXPECTED: dict[type, dict[str, tuple[str, ...]]] = {
         "consume": ("command",),
         "release": ("command",),
     },
-    ports.StripeGatewayPort: {
+    inbox.StripeGatewayPort: {
         "create_customer": ("command",),
         "create_checkout": ("command",),
         "create_portal": ("command",),
         "get_current_state": ("request",),
         "list_events": ("request",),
     },
-    ports.RecoveryCursorPort: {
+    inbox.RecoveryCursorPort: {
         "load": ("consistency",),
         "start": ("cursor",),
         "advance": ("expected", "replacement"),
         "complete": ("expected", "completed_at"),
     },
-    ports.WebhookInboxPort: {
+    inbox.WebhookInboxPort: {
         "accept": ("event",),
         "claim": ("event_id", "now"),
         "mark_processed": ("claim", "entitlement_version"),
@@ -110,14 +111,14 @@ _ARGUMENT_TYPES: dict[tuple[type, str], tuple[object, ...]] = {
     (ports.QuotaReservationPort, "release_capacity"): (ReleaseCapacityCommand,),
     (ports.QuotaReservationPort, "consume"): (ConsumeReservationCommand,),
     (ports.QuotaReservationPort, "release"): (ReleaseReservationCommand,),
-    (ports.StripeGatewayPort, "create_customer"): (CreateStripeCustomerCommand,),
-    (ports.StripeGatewayPort, "create_checkout"): (CheckoutCommand,),
-    (ports.StripeGatewayPort, "create_portal"): (PortalCommand,),
-    (ports.StripeGatewayPort, "get_current_state"): (StripeStateRequest,),
-    (ports.StripeGatewayPort, "list_events"): (StripeEventListRequest,),
-    (ports.RecoveryCursorPort, "advance"): (StripeRecoveryCursor, StripeRecoveryCursor),
-    (ports.WebhookInboxPort, "accept"): (StripeEvent,),
-    (ports.WebhookInboxPort, "mark_failed"): (InboxClaim, str, bool),
+    (inbox.StripeGatewayPort, "create_customer"): (CreateStripeCustomerCommand,),
+    (inbox.StripeGatewayPort, "create_checkout"): (CheckoutCommand,),
+    (inbox.StripeGatewayPort, "create_portal"): (PortalCommand,),
+    (inbox.StripeGatewayPort, "get_current_state"): (StripeStateRequest,),
+    (inbox.StripeGatewayPort, "list_events"): (StripeEventListRequest,),
+    (inbox.RecoveryCursorPort, "advance"): (StripeRecoveryCursor, StripeRecoveryCursor),
+    (inbox.WebhookInboxPort, "accept"): (StripeEvent,),
+    (inbox.WebhookInboxPort, "mark_failed"): (InboxClaim, str, bool),
 }
 
 

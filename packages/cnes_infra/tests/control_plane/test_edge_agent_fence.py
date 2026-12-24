@@ -7,12 +7,12 @@ from typing import Any
 
 import pytest
 
-from cnes_domain.billing.commands import ReleaseCapacityCommand
-from cnes_domain.billing.errors import EntitlementDenied, RetryableBillingError
-from cnes_domain.billing.models import CapacityKind, ReservationStatus, SubscriptionStatus
+from cnes_domain.billing.core.commands import ReleaseCapacityCommand
+from cnes_domain.billing.core.errors import EntitlementDenied, RetryableBillingError
+from cnes_domain.billing.core.models import CapacityKind, ReservationStatus, SubscriptionStatus
 from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing.keys import EDGE_AGENT_SCOPE
+from cnes_infra.billing.core.keys import EDGE_AGENT_SCOPE
 from cnes_infra.control_plane.dynamodb_keys import entity_key, idempotency_key, item_key
 from cnes_infra.control_plane_store.edge_registration import EntitlementFence, NewEdgeAgent
 from packages.cnes_infra.tests.billing.billing_factories import NOW, TABLE_NAME
@@ -57,7 +57,7 @@ def _reserve(env: QuotaEnv) -> str:
 
 
 def _reservation_status(env: QuotaEnv) -> ReservationStatus:
-    from cnes_infra.billing.keys import capacity_reservation_key
+    from cnes_infra.billing.core.keys import capacity_reservation_key
 
     item = _stored(env, capacity_reservation_key(ACCOUNT, _RESERVED["id"]))
     return capacity_of(item).status
@@ -122,7 +122,7 @@ def test_reserva_ausente_nega(env: QuotaEnv) -> None:
 
 
 def test_reserva_liberada_na_corrida_com_o_commit_nega(env: QuotaEnv) -> None:
-    from cnes_infra.billing.keys import capacity_reservation_key
+    from cnes_infra.billing.core.keys import capacity_reservation_key
 
     plane = env.control_plane
     original = plane._fence_actions
@@ -171,7 +171,7 @@ def test_snapshot_expirado_nega(env: QuotaEnv) -> None:
 
 
 def test_snapshot_ausente_nega(env: QuotaEnv) -> None:
-    from cnes_infra.billing.keys import entitlement_snapshot_key
+    from cnes_infra.billing.core.keys import entitlement_snapshot_key
 
     env.client.delete_item(
         TableName=TABLE_NAME,

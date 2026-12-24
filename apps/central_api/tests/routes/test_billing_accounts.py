@@ -5,14 +5,14 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 
-from cnes_domain.billing.commands import CreateStripeCustomerCommand
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.commands import CreateStripeCustomerCommand
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     BillingTenantConflict,
     IdempotencyConflict,
     PermanentBillingError,
 )
-from cnes_domain.billing.models import ReadConsistency
+from cnes_domain.billing.core.models import ReadConsistency
 from cnes_domain.kernel.types import TenantId
 
 from .billing_fakes import (

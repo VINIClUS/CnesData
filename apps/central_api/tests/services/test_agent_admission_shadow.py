@@ -13,9 +13,9 @@ from apps.central_api.tests.services.test_agent_admission import (
     make_agent,
 )
 from central_api.services.agent_admission import AgentAdmission
-from cnes_domain.billing.errors import BillingDependencyError, EntitlementDenied
-from cnes_domain.billing.models import EntitlementAction
-from cnes_domain.billing.shadow import (
+from cnes_domain.billing.core.errors import BillingDependencyError, EntitlementDenied
+from cnes_domain.billing.core.models import EntitlementAction
+from cnes_domain.billing.core.shadow import (
     ShadowEntitlementObserver,
     ShadowObservation,
     ShadowObserverDependencies,

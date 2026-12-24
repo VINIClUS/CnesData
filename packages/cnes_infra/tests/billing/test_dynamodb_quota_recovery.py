@@ -7,27 +7,19 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
-from cnes_domain.billing.inbox import ReservationRecoveryRequest, ReservationRecoveryResult
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.errors import BillingDependencyError, PermanentBillingError
+from cnes_domain.billing.core.models import (
     CapacityKind,
     CapacityReservation,
     QuotaReservation,
     ReservationKind,
     ReservationStatus,
 )
+from cnes_domain.billing.inbox.events import ReservationRecoveryRequest, ReservationRecoveryResult
 from cnes_domain.control_plane.entities import Run
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing._dynamodb_quota_items import (
-    decode_capacity_reservation,
-    decode_reservation,
-    encode_capacity_reservation,
-    encode_reservation,
-    reservation_item_key,
-)
-from cnes_infra.billing.dynamodb_quota_ledger import QuotaLedger
-from cnes_infra.billing.keys import (
+from cnes_infra.billing.core.keys import (
     EDGE_AGENT_SCOPE,
     TENANT_CAPACITY_SCOPE,
     capacity_reservation_key,
@@ -35,6 +27,14 @@ from cnes_infra.billing.keys import (
     entitlement_snapshot_key,
     usage_key,
 )
+from cnes_infra.billing.quota._dynamodb_quota_items import (
+    decode_capacity_reservation,
+    decode_reservation,
+    encode_capacity_reservation,
+    encode_reservation,
+    reservation_item_key,
+)
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.control_plane.dynamodb_codec import item_key
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key, run_entity_key
 from packages.cnes_infra.tests.billing.billing_factories import TABLE_NAME

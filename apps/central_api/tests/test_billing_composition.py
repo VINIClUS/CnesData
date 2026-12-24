@@ -10,12 +10,10 @@ import pytest
 
 from central_api.composition import build_runtime, noop_execution_started
 from central_api.services.run_authorization import RunAuthorizationService
-from cnes_domain.billing import (
-    BillingConcurrencyPolicy,
-)
+from cnes_domain.billing.core.execution_policy import BillingConcurrencyPolicy
 from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.aws import AwsRuntimeSettings
-from cnes_infra.billing import BillingConfigurationError
+from cnes_infra.billing.settings.settings import BillingConfigurationError
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 STATE_MACHINE_ARN = "arn:aws:states:us-east-1:000000000000:stateMachine:cnesdata-test"

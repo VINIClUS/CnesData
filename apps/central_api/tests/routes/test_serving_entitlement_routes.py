@@ -19,24 +19,24 @@ from central_api.routes.serving import (
 from central_api.services.billing_gates import ApiBillingGates, TenantAccountResolver
 from central_api.services.serving_entitlement import EntitledServingAccess
 from central_api.serving.aws_signed import S3SignedServingAccess, SignedServingSettings
-from cnes_domain.billing.errors import BillingDependencyError
-from cnes_domain.billing.gate import (
+from cnes_domain.billing.core.errors import BillingDependencyError
+from cnes_domain.billing.core.gate import (
     EntitlementGate,
     EntitlementGateDependencies,
     RunReservationSettings,
 )
-from cnes_domain.billing.models import SubscriptionStatus
-from cnes_domain.billing.policy import EntitlementPolicy
+from cnes_domain.billing.core.models import SubscriptionStatus
+from cnes_domain.billing.core.policy import EntitlementPolicy
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.object_store import ObjectStorePort
 from cnes_domain.ports.serving import ServingAccessPort, ServingGrant
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing.disabled import DisabledQuotaReservations
+from cnes_infra.billing.disabled.adapters import DisabledQuotaReservations
 
 from .billing_fakes import QUOTAS, make_snapshot
 
 if TYPE_CHECKING:
-    from cnes_domain.billing.ports import EntitlementProjectionPort
+    from cnes_domain.billing.core.ports import EntitlementProjectionPort
 
 NOW = datetime(2026, 9, 30, 12, tzinfo=UTC)
 TENANT = TenantId("tenant-a")

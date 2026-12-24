@@ -4,11 +4,11 @@ from typing import Any, cast
 
 import pytest
 
-from cnes_domain.billing.revocation import RevocationPhase
+from cnes_domain.billing.revocation.service import RevocationPhase
 from cnes_domain.control_plane.commands import FinalizeRunCancellation
 from cnes_domain.control_plane.entities import OutboxEvent
 from cnes_domain.control_plane.enums import RunState
-from cnes_infra.billing.audit_outbox import DynamoBillingAudit
+from cnes_infra.billing.core.audit_outbox import DynamoBillingAudit
 from packages.cnes_infra.tests.billing.billing_factories import NOW
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, TENANT
 from packages.cnes_infra.tests.billing.revocation_support import (

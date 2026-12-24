@@ -8,17 +8,17 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from cnes_domain.billing.commands import AuthorizedRunCommand, CreateBilledTenantCommand
-from cnes_domain.billing.errors import PermanentBillingError, RetryableBillingError
-from cnes_domain.billing.execution import PublicationGuard, RunExecutionBindingCommand
-from cnes_domain.billing.inbox import ReservationRecoveryRequest, ReservationRecoveryResult
-from cnes_domain.billing.models import CapacityKind, RunAuthorization
-from cnes_domain.billing.revocation import FailDeniedPublicationCommand, RevokeRunCommand
+from cnes_domain.billing.core.commands import AuthorizedRunCommand, CreateBilledTenantCommand
+from cnes_domain.billing.core.errors import PermanentBillingError, RetryableBillingError
+from cnes_domain.billing.core.execution import PublicationGuard, RunExecutionBindingCommand
+from cnes_domain.billing.core.models import CapacityKind, RunAuthorization
+from cnes_domain.billing.inbox.events import ReservationRecoveryRequest, ReservationRecoveryResult
+from cnes_domain.billing.revocation.service import FailDeniedPublicationCommand, RevokeRunCommand
 from cnes_domain.control_plane.commands import PublicationPermit, PublishDataset, TransitionRun
 from cnes_domain.control_plane.entities import DatasetVersion, OutboxEvent, Tenant
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing.keys import capacity_usage_key
+from cnes_infra.billing.core.keys import capacity_usage_key
 from cnes_infra.control_plane.dynamodb_keys import run_entity_key
 from cnes_infra.control_plane_store.edge_registration import EntitlementFence, NewEdgeAgent
 from packages.cnes_infra.tests.billing.billing_factories import NOW, make_create_command, make_link

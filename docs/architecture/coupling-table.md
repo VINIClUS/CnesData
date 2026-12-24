@@ -4,7 +4,7 @@ Arquivo gerado: não edite à mão. Ele lista quantos módulos dependem de cada 
 de quantos módulos próprios partem dependências. Leia junto com
 [a interpretação](coupling.md), que explica as colunas.
 
-- Commit de origem (o último que mudou o código medido): `5bf2a3fb71a6ca48df97100d3b105735bad3a09b`
+- Commit de origem (o último que mudou o código medido): `13bb719bf415cfa77021cf65e0f6ec3f4b1f8189`
 - Data do commit: 2026-12-24
 - Para regenerar, com o código já commitado:
 
@@ -27,7 +27,10 @@ uv run python -m scripts.quality.fitness.coupling_table > docs/architecture/coup
 | `cnes_contracts.manifests` | 22 | 0 | 0.00 | 0.00 | 1.00 |
 | `cnes_domain` | 0 | 0 | - | - | - |
 | `cnes_domain.auth` | 5 | 1 | 0.17 | 0.29 | 0.55 |
-| `cnes_domain.billing` | 61 | 10 | 0.14 | 0.33 | 0.53 |
+| `cnes_domain.billing` | 0 | 0 | - | - | - |
+| `cnes_domain.billing.core` | 61 | 8 | 0.12 | 0.30 | 0.59 |
+| `cnes_domain.billing.inbox` | 18 | 2 | 0.10 | 0.60 | 0.30 |
+| `cnes_domain.billing.revocation` | 9 | 2 | 0.18 | 0.50 | 0.32 |
 | `cnes_domain.contracts` | 2 | 0 | 0.00 | - | - |
 | `cnes_domain.control_plane` | 66 | 4 | 0.06 | 0.00 | 0.94 |
 | `cnes_domain.environment_gate` | 12 | 1 | 0.08 | 0.18 | 0.75 |
@@ -46,7 +49,15 @@ uv run python -m scripts.quality.fitness.coupling_table > docs/architecture/coup
 | `cnes_infra.audit` | 2 | 1 | 0.33 | 0.00 | 0.67 |
 | `cnes_infra.auth` | 11 | 5 | 0.31 | 0.00 | 0.69 |
 | `cnes_infra.aws` | 6 | 7 | 0.54 | 0.02 | 0.44 |
-| `cnes_infra.billing` | 19 | 39 | 0.67 | 0.05 | 0.28 |
+| `cnes_infra.billing` | 0 | 0 | - | - | - |
+| `cnes_infra.billing.catalog` | 5 | 6 | 0.55 | 0.00 | 0.45 |
+| `cnes_infra.billing.core` | 38 | 5 | 0.12 | 0.00 | 0.88 |
+| `cnes_infra.billing.disabled` | 2 | 1 | 0.33 | 0.00 | 0.67 |
+| `cnes_infra.billing.quota` | 10 | 9 | 0.47 | 0.00 | 0.53 |
+| `cnes_infra.billing.revocation` | 4 | 4 | 0.50 | 0.22 | 0.28 |
+| `cnes_infra.billing.settings` | 10 | 1 | 0.09 | 0.00 | 0.91 |
+| `cnes_infra.billing.stripe` | 3 | 10 | 0.77 | 0.21 | 0.02 |
+| `cnes_infra.billing.wiring` | 5 | 3 | 0.38 | 0.08 | 0.54 |
 | `cnes_infra.control_plane` | 43 | 3 | 0.07 | 0.00 | 0.93 |
 | `cnes_infra.control_plane_store` | 6 | 16 | 0.73 | 0.00 | 0.27 |
 | `cnes_infra.executor` | 6 | 2 | 0.25 | 0.00 | 0.75 |

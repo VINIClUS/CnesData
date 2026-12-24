@@ -23,10 +23,9 @@ if TYPE_CHECKING:
     from central_api.composition import RuntimeComponents
     from central_api.services.agent_admission import EdgeAgentRegistry
     from central_api.services.billing_gates import ApiBillingGates
-    from cnes_domain.billing.ports import BillingMetricsPort, SecretProviderPort
+    from cnes_domain.billing.core import BillingMetricsPort, SecretProviderPort
     from cnes_domain.billing.revocation import ImmediateRevocationService
-    from cnes_infra.billing import BillingStorage, StripeBillingComponents
-    from cnes_infra.billing.composition import SessionProtocol
+    from cnes_infra.billing.wiring import BillingStorage, SessionProtocol, StripeBillingComponents
 
 logger = logging.getLogger(__name__)
 
@@ -46,8 +45,9 @@ def install_billing(app: FastAPI, runtime: RuntimeComponents, session: Session) 
     Raises: BillingConfigurationError: Stripe sem DynamoDB ou configuração inválida.
     """
     from central_api.routes import billing, stripe_webhook
-    from cnes_infra.billing import BillingSettings, build_secret_provider
-    from cnes_infra.billing.metrics import build_billing_metrics
+    from cnes_infra.billing.core import build_billing_metrics
+    from cnes_infra.billing.settings import BillingSettings
+    from cnes_infra.billing.wiring import build_secret_provider
 
     settings = BillingSettings.from_mapping(os.environ)
     provider = build_secret_provider(settings.mode, cast("SessionProtocol", session))
@@ -93,11 +93,8 @@ def _install_stripe_billing(
     metrics: BillingMetricsPort,
 ) -> None:
     from central_api.routes import billing, stripe_webhook
-    from cnes_infra.billing import (
-        BillingConfigurationError,
-        StripeRuntimeSettings,
-        build_stripe_billing,
-    )
+    from cnes_infra.billing.settings import BillingConfigurationError
+    from cnes_infra.billing.wiring import StripeRuntimeSettings, build_stripe_billing
 
     services = runtime.services
     if services.billing_storage is None:
@@ -146,7 +143,7 @@ def _revocation_service(
         ImmediateRevocationService,
         RevocationDependencies,
     )
-    from cnes_infra.billing.dynamodb_revocation import DynamoRevocationStore
+    from cnes_infra.billing.revocation import DynamoRevocationStore
     from cnes_infra.control_plane_store import DynamoDBControlPlane
 
     storage = cast("BillingStorage", runtime.services.billing_storage)

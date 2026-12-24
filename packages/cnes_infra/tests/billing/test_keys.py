@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta, timezone
 import pytest
 
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing import keys
+from cnes_infra.billing.core import keys
 from cnes_infra.control_plane.dynamodb_keys import (
     entity_key,
     key_component,

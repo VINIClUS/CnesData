@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from cnes_domain.billing.models import EntitlementSnapshot, SubscriptionStatus
-from cnes_domain.billing.revocation import RevocationPhase, RevocationProgress
+from cnes_domain.billing.core.models import EntitlementSnapshot, SubscriptionStatus
+from cnes_domain.billing.revocation.service import RevocationPhase, RevocationProgress
 from packages.cnes_domain.tests.billing.revocation_fakes import (
     ACCOUNT,
     NOW,

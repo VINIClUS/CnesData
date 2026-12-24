@@ -8,25 +8,20 @@ from unittest.mock import Mock
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     BillingTenantConflict,
     IdempotencyConflict,
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_domain.billing.models import ReadConsistency
-from cnes_domain.billing.ports import BillingCatalogPort
+from cnes_domain.billing.core.models import ReadConsistency
+from cnes_domain.billing.core.ports import BillingCatalogPort
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.outbox.dispatcher import dispatch_once
-from cnes_infra.billing.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.dynamodb_items import (
-    encode_account,
-    encode_link,
-)
-from cnes_infra.billing.keys import (
-    account_tenant_key,
-)
+from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
+from cnes_infra.billing.core.dynamodb_items import encode_account, encode_link
+from cnes_infra.billing.core.keys import account_tenant_key
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import (

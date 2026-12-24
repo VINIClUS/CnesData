@@ -8,8 +8,8 @@ from typing import Any, cast
 import pytest
 from botocore.exceptions import ClientError
 
-from cnes_domain.billing.commands import ConsumeCapacityCommand, CreateBilledTenantCommand
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core.commands import ConsumeCapacityCommand, CreateBilledTenantCommand
+from cnes_domain.billing.core.errors import (
     BillingDependencyError,
     BillingTenantConflict,
     EntitlementDenied,
@@ -17,7 +17,7 @@ from cnes_domain.billing.errors import (
     PermanentBillingError,
     RetryableBillingError,
 )
-from cnes_domain.billing.models import (
+from cnes_domain.billing.core.models import (
     BillingAccountStatus,
     CapacityKind,
     ReservationStatus,
@@ -25,7 +25,7 @@ from cnes_domain.billing.models import (
 )
 from cnes_domain.control_plane.entities import IdempotencyRecord, Tenant
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.billing.dynamodb_items import (
+from cnes_infra.billing.core.dynamodb_items import (
     decode_idempotency_record,
     decode_tenant_account,
     deterministic_id,
@@ -33,14 +33,14 @@ from cnes_infra.billing.dynamodb_items import (
     encode_tenant_account,
     idempotency_item,
 )
-from cnes_infra.billing.keys import (
+from cnes_infra.billing.core.keys import (
     BILLING_AUDIT_TENANT_ID,
     account_tenant_key,
     billing_account_key,
     entitlement_snapshot_key,
     tenant_account_key,
 )
-from cnes_infra.billing.settings import BillingSettings
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key, item_key
 from cnes_infra.control_plane_store.billed_tenant import (
     TENANT_SCOPE,

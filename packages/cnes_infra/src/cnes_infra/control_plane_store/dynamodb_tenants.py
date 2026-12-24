@@ -4,23 +4,54 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from cnes_domain.billing.errors import (
+from cnes_domain.billing.core import (
+    BillingAccountStatus,
     BillingDependencyError,
     BillingTenantConflict,
+    CapacityKind,
+    EntitlementAction,
     EntitlementDenied,
+    EntitlementPolicy,
     IdempotencyConflict,
     PermanentBillingError,
     RetryableBillingError,
+    require_allowed,
 )
-from cnes_domain.billing.models import (
-    BillingAccountStatus,
-    CapacityKind,
-    EntitlementAction,
-)
-from cnes_domain.billing.policy import EntitlementPolicy, require_allowed
 from cnes_domain.control_plane import Membership, Tenant
 from cnes_domain.kernel import TenantId, parse_tenant_id
 from cnes_domain.runtime import BillingMode
+from cnes_infra.billing.core import (
+    IDEMPOTENCY_ENTITY,
+    UNAVAILABLE_CODE,
+    audit_outbox_event,
+    billing_account_key,
+    capacity_reservation_key,
+    capacity_usage_key,
+    corrupt_item,
+    decode_account,
+    decode_idempotency_record,
+    decode_snapshot,
+    encode_link,
+    encode_tenant_account,
+    entitlement_snapshot_key,
+    get_item,
+    idempotency_item,
+    outbox_item,
+    pending_capacity_key,
+    put_new,
+    tenant_account_key,
+    tenant_entity_key,
+    transact,
+)
+from cnes_infra.billing.quota import (
+    CapacityClaim,
+    capacity_seeded,
+    claim_capacity_actions,
+    count_update,
+    entitlement_guard,
+    log_not_seeded,
+    pending_transfer,
+)
 from cnes_infra.control_plane import (
     MEMBERSHIP,
     Action,
@@ -49,10 +80,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
-    from cnes_domain.billing.commands import CreateBilledTenantCommand
-    from cnes_domain.billing.models import EntitlementSnapshot
+    from cnes_domain.billing.core import CreateBilledTenantCommand, EntitlementSnapshot
     from cnes_domain.control_plane import IdempotencyRecord
-    from cnes_infra.billing.dynamodb_quota_actions import CapacityClaim
     from cnes_infra.billing.settings import BillingSettings
 
 type _Prior = tuple[Item | None, IdempotencyRecord | None]
@@ -74,8 +103,6 @@ def membership_item(membership: Membership) -> Item:
 
 
 def _account_active_check(table: str, billing_account_id: str) -> Action:
-    from cnes_infra.billing.keys import billing_account_key
-
     return {
         "ConditionCheck": {
             "TableName": table,
@@ -92,8 +119,6 @@ def _snapshot_unchanged(snapshot: EntitlementSnapshot, version: int, now: dateti
 
 
 def _tenant_claim(command: CreateBilledTenantCommand) -> CapacityClaim:
-    from cnes_infra.billing.dynamodb_quota_actions import CapacityClaim
-
     account, tenant_id = command.link.billing_account_id, command.tenant.tenant_id
     return CapacityClaim(CapacityKind.TENANT, account, tenant_id, None)
 
@@ -111,8 +136,6 @@ class DynamoBilledTenantMixin:
         Returns: O tenant criado ou o tenant de um replay idêntico.
         Raises: BillingTenantConflict, IdempotencyConflict, EntitlementDenied, erros de billing.
         """
-        from cnes_infra.billing.dynamodb_items import transact
-
         require_creatable_tenant_id(command.tenant.tenant_id)
         now = self._clock()
         prior, live = self._billed_prior(command, now)
@@ -127,8 +150,6 @@ class DynamoBilledTenantMixin:
         return self._classify_billed_failure(command, version)
 
     def _billed_prior(self, command: CreateBilledTenantCommand, now: datetime) -> _Prior:
-        from cnes_infra.billing.dynamodb_items import decode_idempotency_record, get_item
-
         identity = (command.tenant.tenant_id, TENANT_SCOPE, command.idempotency_key)
         item = get_item(self._client, self._table_name, idempotency_key(*identity), True)
         if item is None:
@@ -153,8 +174,6 @@ class DynamoBilledTenantMixin:
     def _raise_if_memberships(self, tenant_id: TenantId) -> None:
         from botocore.exceptions import BotoCoreError, ClientError
 
-        from cnes_infra.billing.dynamodb_items import UNAVAILABLE_CODE
-
         request = {
             "TableName": self._table_name,
             "KeyConditionExpression": "pk = :pk AND begins_with(sk, :membership)",
@@ -173,9 +192,6 @@ class DynamoBilledTenantMixin:
             raise BillingTenantConflict(f"tenant_id={tenant_id}")
 
     def _replayed_tenant(self, record: IdempotencyRecord) -> Tenant:
-        from cnes_infra.billing.dynamodb_items import IDEMPOTENCY_ENTITY, corrupt_item, get_item
-        from cnes_infra.billing.keys import tenant_entity_key
-
         try:
             tenant_id = parse_tenant_id(record.resource_id)
         except ValueError as error:
@@ -187,9 +203,6 @@ class DynamoBilledTenantMixin:
         return decode_model(item, Tenant)
 
     def _billed_entitlement_version(self, command: CreateBilledTenantCommand, now: datetime) -> int:
-        from cnes_infra.billing.dynamodb_items import decode_snapshot, get_item
-        from cnes_infra.billing.keys import entitlement_snapshot_key
-
         if not self._billing.enforced:
             return _NO_VERSION
         account = command.link.billing_account_id
@@ -204,14 +217,6 @@ class DynamoBilledTenantMixin:
     def _billed_actions(
         self, command: CreateBilledTenantCommand, now: datetime, prior: Item | None, version: int
     ) -> tuple[Action, ...]:
-        from cnes_infra.billing.dynamodb_items import (
-            audit_outbox_event,
-            idempotency_item,
-            outbox_item,
-            put_new,
-        )
-        from cnes_infra.billing.keys import tenant_entity_key
-
         table, tenant = self._table_name, command.tenant
         record = idempotency_item(completed_record(command, now))
         event = audit_outbox_event(tenant_created_event(command))
@@ -230,15 +235,6 @@ class DynamoBilledTenantMixin:
         return tuple(actions)
 
     def _capacity_count_actions(self, command: CreateBilledTenantCommand) -> tuple[Action, ...]:
-        from cnes_infra.billing.dynamodb_items import get_item
-        from cnes_infra.billing.dynamodb_quota_counters import (
-            capacity_seeded,
-            count_update,
-            log_not_seeded,
-            pending_transfer,
-        )
-        from cnes_infra.billing.keys import capacity_usage_key, pending_capacity_key
-
         table, account = self._table_name, command.link.billing_account_id
         tenant_id, key = command.tenant.tenant_id, capacity_usage_key(account)
         pending = get_item(self._client, table, pending_capacity_key(tenant_id), True)
@@ -250,8 +246,6 @@ class DynamoBilledTenantMixin:
         return (cas, *count_update(table, account, agents, tenants))
 
     def _billed_link_actions(self, command: CreateBilledTenantCommand) -> tuple[Action, ...]:
-        from cnes_infra.billing.dynamodb_items import encode_link, encode_tenant_account, put_new
-
         table, link = self._table_name, command.link
         return (
             _account_active_check(table, link.billing_account_id),
@@ -262,9 +256,6 @@ class DynamoBilledTenantMixin:
     def _billed_capacity_actions(
         self, command: CreateBilledTenantCommand, now: datetime, version: int
     ) -> tuple[Action, ...]:
-        from cnes_infra.billing.dynamodb_items import put_new
-        from cnes_infra.billing.dynamodb_quota_actions import entitlement_guard
-
         table, account = self._table_name, command.link.billing_account_id
         consumed = self._billed_reservation_actions(command, now)
         marker = capacity_marker(command, now)
@@ -278,10 +269,6 @@ class DynamoBilledTenantMixin:
     def _billed_reservation_actions(
         self, command: CreateBilledTenantCommand, now: datetime
     ) -> tuple[Action, ...]:
-        from cnes_infra.billing.dynamodb_items import get_item
-        from cnes_infra.billing.dynamodb_quota_actions import claim_capacity_actions
-        from cnes_infra.billing.keys import capacity_reservation_key
-
         key = capacity_reservation_key(command.link.billing_account_id, command.reservation_id)
         item = get_item(self._client, self._table_name, key, True)
         if item is None:
@@ -304,9 +291,6 @@ class DynamoBilledTenantMixin:
         raise RetryableBillingError("billing_transaction_conflict")
 
     def _raise_billed_conflict(self, command: CreateBilledTenantCommand) -> None:
-        from cnes_infra.billing.dynamodb_items import get_item
-        from cnes_infra.billing.keys import tenant_account_key, tenant_entity_key
-
         tenant_id = command.tenant.tenant_id
         creator = command.link.linked_by_user_id
         keys = [tenant_entity_key(tenant_id), membership_key(tenant_id, creator)]
@@ -317,9 +301,6 @@ class DynamoBilledTenantMixin:
                 raise BillingTenantConflict(f"tenant_id={tenant_id}")
 
     def _raise_billed_account_failure(self, billing_account_id: str) -> None:
-        from cnes_infra.billing.dynamodb_items import decode_account, get_item
-        from cnes_infra.billing.keys import billing_account_key
-
         key = billing_account_key(billing_account_id)
         item = get_item(self._client, self._table_name, key, True)
         if item is None:
@@ -330,10 +311,6 @@ class DynamoBilledTenantMixin:
     def _raise_billed_capacity_failure(
         self, command: CreateBilledTenantCommand, version: int, now: datetime
     ) -> None:
-        from cnes_infra.billing.dynamodb_items import decode_snapshot, get_item
-        from cnes_infra.billing.dynamodb_quota_actions import claim_capacity_actions
-        from cnes_infra.billing.keys import capacity_reservation_key, entitlement_snapshot_key
-
         account = command.link.billing_account_id
         snapshot_key = entitlement_snapshot_key(account)
         snapshot_item = get_item(self._client, self._table_name, snapshot_key, True)

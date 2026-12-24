@@ -10,13 +10,13 @@ import pytest
 from botocore.exceptions import ClientError, EndpointConnectionError
 from moto import mock_aws
 
-from cnes_domain.billing.errors import BillingDependencyError, PermanentBillingError
-from cnes_domain.billing.inbox import StripeRecoveryCursor
-from cnes_domain.billing.models import ReadConsistency
-from cnes_domain.billing.ports import RecoveryCursorPort
-from cnes_infra.billing.dynamodb_items import utc_attribute
-from cnes_infra.billing.keys import stripe_recovery_cursor_key
-from cnes_infra.billing.recovery_cursor import RECOVERY_CURSOR_ENTITY, DynamoRecoveryCursor
+from cnes_domain.billing.core.errors import BillingDependencyError, PermanentBillingError
+from cnes_domain.billing.core.models import ReadConsistency
+from cnes_domain.billing.inbox.events import StripeRecoveryCursor
+from cnes_domain.billing.inbox.ports import RecoveryCursorPort
+from cnes_infra.billing.core.dynamodb_items import utc_attribute
+from cnes_infra.billing.core.keys import stripe_recovery_cursor_key
+from cnes_infra.billing.stripe.recovery_cursor import RECOVERY_CURSOR_ENTITY, DynamoRecoveryCursor
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,
