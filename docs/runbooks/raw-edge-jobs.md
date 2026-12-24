@@ -33,8 +33,9 @@ alterações em recursos fora de `cnesdata-raw-*`.
 O stack dev da VPS foi aposentado em 2026-12-06 (`dev.*`, `api.dev.*` e
 `storage.dev.*` respondem 410). A API de prod é promovida pelo Jenkins
 ([release.md](release.md)). Tabelas e objetos raw de `prod` devem ser preservados
-para replay. Para o agente, rollback é restaurar o canal anterior no manifesto de release
-(`dumpagent-release.md`).
+para replay. Para o agente, rollback em máquina instalada é reinstalar à mão a versão
+Go anterior ([dumpagent-rollback.md](dumpagent-rollback.md#voltar-para-a-versão-go-anterior));
+restaurar o canal no manifesto só muda o que novas instalações baixam.
 
 ## Enqueue
 

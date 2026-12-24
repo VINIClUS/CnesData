@@ -67,6 +67,7 @@ As regras de código e de contribuição estão no [CLAUDE.md da raiz](../CLAUDE
 | Como volto atrás? | [rollback.md](runbooks/rollback.md) |
 | Como instalo o agente no Windows? | [dumpagent-install-windows.md](runbooks/dumpagent-install-windows.md) |
 | Como publico uma versão do agente? | [dumpagent-release.md](runbooks/dumpagent-release.md) |
+| Como volto um agente para a versão anterior? | [dumpagent-rollback.md](runbooks/dumpagent-rollback.md#voltar-para-a-versão-go-anterior) |
 | Como dou acesso ao dashboard a alguém? | [dashboard-membership-grant.md](runbooks/dashboard-membership-grant.md) |
 | O certificado da API foi comprometido? | [roles-anywhere-incident.md](runbooks/roles-anywhere-incident.md) |
 | A cobrança não bate com a Stripe? | [billing-reconciliation.md](runbooks/billing-reconciliation.md) |
@@ -166,7 +167,8 @@ Leia para saber o que aconteceu, não como instrução.
   produção.
 - [Auditoria do agente em 2026-09-20](edge-agent-audit-2026-09-20.md).
 - Runbooks do legado: [cutover](runbooks/dumpagent-cutover.md) e
-  [rollback](runbooks/dumpagent-rollback.md) do agente Python,
+  [rollback](runbooks/dumpagent-rollback.md) do agente Python (menos a seção
+  de volta à versão Go anterior, que vale),
   [atestado de aposentadoria](runbooks/legacy-retirement-attestation.md) e
   [aceite do cutover](runbooks/cutover-acceptance.md). Deste último, o aviso diz o que ainda vale.
 
