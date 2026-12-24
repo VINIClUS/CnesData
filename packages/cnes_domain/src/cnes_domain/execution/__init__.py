@@ -2,7 +2,6 @@
 
 from cnes_domain.execution.ports import (
     CancelRunExecution,
-    ConcurrencyPolicy,
     ExecutionCallbacks,
     ExecutionPermit,
     ExecutionPolicyConfig,
@@ -15,7 +14,6 @@ from cnes_domain.execution.status import ExecutionStatus
 
 __all__ = (
     "CancelRunExecution",
-    "ConcurrencyPolicy",
     "ExecutionCallbacks",
     "ExecutionPermit",
     "ExecutionPolicyConfig",

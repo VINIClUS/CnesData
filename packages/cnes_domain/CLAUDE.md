@@ -50,7 +50,7 @@ indiretamente por esses apps. Quem depende do quê:
 |---|---|
 | `contracts/columns.py` | Colunas canônicas CNES (set + listas) |
 | `contracts/sihd_columns.py` | Colunas canônicas SIHD / AIH |
-| `source_catalog/` | Pipelines por fonte (`bpa`, `sia`, `sihd`) e `build_source_catalog()` em `catalog.py` |
+| `source_catalog/` | Pipelines por fonte (`bpa`, `sia`, `sihd`) e `build_source_catalog()` em `registry.py` |
 | `orchestration/dispatch_start.py` | Início do dispatch: claim, envio ao executor e bind |
 | `outbox/dispatcher.py` | `dispatch_once`: entrega da outbox ao `AuditSinkPort` |
 | `orchestration/mode_canary.py` | Namespace reservado `prod-canary-`, binding, record/control/ticket fechados (#499) |

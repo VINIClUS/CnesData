@@ -278,10 +278,10 @@ def test_degradacao_rejeita_contexto_invalido(
 
 
 def test_modulos_do_dominio_nao_importam_infra_ou_frameworks() -> None:
-    root = Path(__file__).parents[2] / "src/cnes_domain/control_plane"
+    root = Path(__file__).parents[2] / "src/cnes_domain"
     forbidden = {"boto3", "fastapi", "sqlalchemy", "cnes_infra"}
     imported: set[str] = set()
-    for path in root.glob("*.py"):
+    for path in root.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
