@@ -88,11 +88,6 @@ from cnes_infra.billing.core.reconciliation_cursor import (
     DynamoReconciliationCursor,
     ReconciliationCursor,
 )
-from cnes_infra.billing.core.settings import (
-    LOCAL_BILLING_SETTINGS,
-    BillingConfigurationError,
-    BillingSettings,
-)
 
 __all__ = (
     "BILLING_ACCOUNT_LIST_PARTITION",
@@ -100,7 +95,6 @@ __all__ = (
     "CUSTOMER_MAP_ENTITY",
     "EDGE_AGENT_SCOPE",
     "IDEMPOTENCY_ENTITY",
-    "LOCAL_BILLING_SETTINGS",
     "PRICE_MAP_ENTITY",
     "QUOTA_RESERVATION_DUE_INDEX",
     "QUOTA_RESERVATION_DUE_PARTITION",
@@ -112,9 +106,7 @@ __all__ = (
     "TENANT_CAPACITY_SCOPE",
     "UNAVAILABLE_CODE",
     "BestEffortBillingAudit",
-    "BillingConfigurationError",
     "BillingMetricName",
-    "BillingSettings",
     "DiscardBillingMetrics",
     "DynamoBillingAudit",
     "DynamoReconciliationCursor",

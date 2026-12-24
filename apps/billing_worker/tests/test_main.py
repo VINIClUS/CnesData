@@ -19,7 +19,7 @@ from cnes_domain.billing.core.errors import (
     RetryableBillingError,
 )
 from cnes_domain.billing.inbox.events import ReconciliationRequest, RecoveryRequest
-from cnes_infra.billing.core.settings import BillingConfigurationError
+from cnes_infra.billing.settings.settings import BillingConfigurationError
 
 
 def _injetar(**overrides: object):

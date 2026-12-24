@@ -13,7 +13,8 @@ from cnes_domain.billing.core import (
 )
 from cnes_domain.billing.revocation import RevocationResult
 from cnes_domain.runtime import BillingMode
-from cnes_infra.billing.core import BillingSettings, deterministic_id
+from cnes_infra.billing.core import deterministic_id
+from cnes_infra.billing.settings import BillingSettings
 
 __all__ = [
     "SHADOW_ACCESS_LOSS_EVENT",

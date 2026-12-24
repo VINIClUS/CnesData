@@ -20,7 +20,7 @@ from cnes_domain.orchestration.mode_canary import ModeCanaryBinding
 from cnes_infra.aws import AwsRuntimeConfigurationError
 from cnes_infra.aws.mode_canary import ModeCanaryContext
 from cnes_infra.aws.processor_settings import AwsRecoverySettings, AwsUnitSettings
-from cnes_infra.billing.core.settings import BillingSettings
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.executor.step_functions import (
     IncompatibleStateMachine,

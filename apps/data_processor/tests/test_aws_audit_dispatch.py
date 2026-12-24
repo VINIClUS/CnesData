@@ -145,7 +145,7 @@ def _proibir_composicao(monkeypatch: pytest.MonkeyPatch) -> None:
             "build_aws_unit_runtime",
             "build_aws_recovery_runtime",
         ),
-        "cnes_infra.billing.stripe.composition": ("build_secret_provider",),
+        "cnes_infra.billing.wiring.composition": ("build_secret_provider",),
         "cnes_infra.aws.runtime": ("S3ObjectStore", "StepFunctionsExecutor"),
     }
     for module_name, names in forbidden.items():
@@ -159,7 +159,7 @@ def _proibir_composicao(monkeypatch: pytest.MonkeyPatch) -> None:
                         side_effect=AssertionError(f"construction_forbidden={name}"),
                     ),
                 )
-    settings = importlib.import_module("cnes_infra.billing.core.settings")
+    settings = importlib.import_module("cnes_infra.billing.settings.settings")
     monkeypatch.setattr(
         settings.BillingSettings,
         "from_mapping",

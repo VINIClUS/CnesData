@@ -49,14 +49,14 @@ Dependências entre os módulos: [coupling.md](../../docs/architecture/coupling.
 | `config.py` | `API_*`, `COMPETENCIA_*`, `_LAZY_ATTRS` |
 | `auth/oidc.py`, `auth/jwt.py` | Verificação do JWT OIDC (Cognito) |
 | `auth/cert_extensions.py` | OIDs `tenant_id`/`agent_id` do PEN IANA 67386 + codec DER UTF8String estrito (`docs/contracts/agent-certificate-oids.md`) |
-| `billing/core/settings.py` | `BillingSettings.from_mapping` (compõe `parse_profile`) + `BillingConfigurationError` |
+| `billing/settings/` | `BillingSettings.from_mapping` (compõe `parse_profile`) + `BillingConfigurationError` |
 | `billing/wiring/enforcement.py` | `build_entitlement_gate` (off/shadow/enforce, observador de shadow) + `build_execution_callbacks` |
 | `billing/core/keys.py`, `dynamodb_items.py` | Chaves e codec DynamoDB de billing; mapeiam botocore para `BillingDependencyError` |
 | `billing/catalog/`, `billing/wiring/cache.py` | Snapshot, catálogo de contas/planos, cache local ≤ 60 s |
 | `billing/quota/` | Livro de cota: `QuotaLedger` em `dynamodb_quota_ledger.py`; ações sobre itens já lidos em `dynamodb_quota_actions.py`; codec privado `_dynamodb_quota_items.py`, só o ledger importa |
 | `billing/quota/dynamodb_quota_counters.py` | Semente `CAPACITY` na criação da conta, pendente de tenant sem conta, contagem em off/shadow e leitura forte |
-| `billing/wiring/disabled.py` | Adapters sem medição de `BILLING_MODE=disabled` (sem rede nem secrets) |
-| `billing/stripe/composition.py` | `build_secret_provider` (cliente `secretsmanager` só em `stripe`), `StripeRuntimeSettings`, `build_stripe_billing` (API e `billing_worker`) |
+| `billing/disabled/` | Adapters sem medição de `BILLING_MODE=disabled` (sem rede nem secrets) |
+| `billing/wiring/composition.py` | `build_secret_provider` (cliente `secretsmanager` só em `stripe`), `StripeRuntimeSettings`, `build_stripe_billing` (API e `billing_worker`) |
 | `billing/core/audit_outbox.py` | `DynamoBillingAudit`: `BillingAuditPort` no outbox canônico (tenant `_billing`) |
 | `billing/stripe/stripe_gateway.py`, `secrets_manager.py`, `webhook_*.py`, `projector.py`, `recovery*.py` | Stripe (BIL-020/021); `stripe`/`botocore` só importados no ramo `stripe` |
 | `billing/stripe/reconciliation.py`, `snapshot_mapping.py`, `billing/core/metrics.py`, `reconciliation_cursor.py` | Reconciliação Stripe (drift por CAS, cursor retomável), mapeamento compartilhado com o projector, métricas EMF (BIL-023) |

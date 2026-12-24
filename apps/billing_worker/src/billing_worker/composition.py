@@ -8,20 +8,16 @@ from typing import Any, cast
 from billing_worker.worker import BillingWorker, WorkerJobs
 from cnes_domain.billing.core import BillingMetricsPort
 from cnes_domain.runtime import BillingMode
-from cnes_infra.billing.core import (
-    BillingConfigurationError,
-    BillingSettings,
-    build_billing_metrics,
-)
-from cnes_infra.billing.stripe import (
-    AccessLossEnforcerPort,
+from cnes_infra.billing.core import build_billing_metrics
+from cnes_infra.billing.settings import BillingConfigurationError, BillingSettings
+from cnes_infra.billing.stripe import AccessLossEnforcerPort, select_access_loss_enforcer
+from cnes_infra.billing.wiring import (
     BillingStorage,
     StripeBillingComponents,
     StripeRuntimeSettings,
     build_secret_provider,
     build_stripe_billing,
     build_webhook_recovery,
-    select_access_loss_enforcer,
 )
 
 SessionFactory = Callable[[str], Any]

@@ -28,10 +28,10 @@ from cnes_infra.aws import (
     create_aws_clients,
 )
 from cnes_infra.billing.catalog import DynamoBillingCatalog
-from cnes_infra.billing.core import BillingSettings
-from cnes_infra.billing.stripe import BillingStorage
+from cnes_infra.billing.settings import BillingSettings
 from cnes_infra.billing.wiring import (
     BillingGateResources,
+    BillingStorage,
     build_billing_enforcement,
     build_execution_callbacks,
 )

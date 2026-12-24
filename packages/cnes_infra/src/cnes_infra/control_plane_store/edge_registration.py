@@ -45,7 +45,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from cnes_domain.kernel import TenantId
-    from cnes_infra.billing.core import BillingSettings
+    from cnes_infra.billing.settings import BillingSettings
     from cnes_infra.control_plane import Action
 
 RESERVATION_EXPIRED = "capacity_reservation_expired"

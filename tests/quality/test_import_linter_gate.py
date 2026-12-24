@@ -70,6 +70,8 @@ _FACHADAS = {
     "fachada-infra-billing-revocation": "cnes_infra.billing.revocation",
     "fachada-infra-billing-stripe": "cnes_infra.billing.stripe",
     "fachada-infra-billing-wiring": "cnes_infra.billing.wiring",
+    "fachada-infra-billing-settings": "cnes_infra.billing.settings",
+    "fachada-infra-billing-disabled": "cnes_infra.billing.disabled",
 }
 _ORQUESTRACAO = "cnes_domain.orchestration"
 # Contrato -> pacote com um módulo que os frames isolados importam direto, fora da fachada.

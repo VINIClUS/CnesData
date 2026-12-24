@@ -29,7 +29,7 @@ from cnes_domain.execution.ports import (
 )
 from cnes_domain.orchestration.planner import PlanRequest, RunPlan, plan_run
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing.core.settings import BillingSettings
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.billing.wiring.enforcement import (
     BillingGateResources,
     build_entitlement_gate,

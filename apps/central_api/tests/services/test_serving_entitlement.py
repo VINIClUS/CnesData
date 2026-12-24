@@ -38,8 +38,8 @@ from cnes_domain.control_plane.entities import DatasetVersion
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.serving import ServingAccessPort, ServingGrant, ServingRequest
 from cnes_domain.runtime.profiles import BillingMode
+from cnes_infra.billing.disabled.adapters import DisabledQuotaReservations, disabled_snapshot
 from cnes_infra.billing.wiring.cache import LocalEntitlementCache
-from cnes_infra.billing.wiring.disabled import DisabledQuotaReservations, disabled_snapshot
 
 if TYPE_CHECKING:
     from cnes_domain.billing.core.ports import EntitlementProjectionPort

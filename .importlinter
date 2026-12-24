@@ -370,3 +370,19 @@ protected_modules =
     cnes_infra.billing.wiring.*
 allowed_importers =
     cnes_infra.billing.wiring
+
+[importlinter:contract:fachada-infra-billing-settings]
+name = cnes_infra.billing.settings so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.settings.*
+allowed_importers =
+    cnes_infra.billing.settings
+
+[importlinter:contract:fachada-infra-billing-disabled]
+name = cnes_infra.billing.disabled so pela fachada
+type = protected
+protected_modules =
+    cnes_infra.billing.disabled.*
+allowed_importers =
+    cnes_infra.billing.disabled

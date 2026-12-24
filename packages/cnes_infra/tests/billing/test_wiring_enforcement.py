@@ -8,14 +8,14 @@ import pytest
 from cnes_domain.billing.core.gate import EntitlementGate
 from cnes_domain.billing.core.models import BillingEnforcementMode
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing.core.settings import (
+from cnes_infra.billing.disabled.adapters import DisabledQuotaReservations
+from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
+from cnes_infra.billing.settings.settings import (
     LOCAL_BILLING_SETTINGS,
     BillingConfigurationError,
     BillingSettings,
 )
-from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.wiring import enforcement as wiring
-from cnes_infra.billing.wiring.disabled import DisabledQuotaReservations
 from cnes_infra.billing.wiring.enforcement import (
     BillingEnforcement,
     BillingGateResources,

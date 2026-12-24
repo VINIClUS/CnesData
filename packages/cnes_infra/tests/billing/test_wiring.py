@@ -27,7 +27,7 @@ from cnes_domain.control_plane.entities import Run, RunDependency, RunDispatch
 from cnes_domain.control_plane.enums import DispatchState, RunState
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing.core.settings import (
+from cnes_infra.billing.settings.settings import (
     LOCAL_BILLING_SETTINGS,
     BillingConfigurationError,
     BillingSettings,

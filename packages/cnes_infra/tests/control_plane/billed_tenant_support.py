@@ -21,9 +21,9 @@ from cnes_infra.billing.core.keys import (
     tenant_account_key,
     tenant_entity_key,
 )
-from cnes_infra.billing.core.settings import BillingEnforcementMode, BillingSettings
 from cnes_infra.billing.quota.dynamodb_quota_counters import DynamoCapacityCounters
 from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
+from cnes_infra.billing.settings.settings import BillingEnforcementMode, BillingSettings
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key
 from cnes_infra.control_plane_store.billed_tenant import TENANT_SCOPE
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane

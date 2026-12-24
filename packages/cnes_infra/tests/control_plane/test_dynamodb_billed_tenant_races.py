@@ -13,7 +13,7 @@ from cnes_domain.billing.core.errors import (
     RetryableBillingError,
 )
 from cnes_domain.billing.core.models import ReservationStatus
-from cnes_infra.billing.core.settings import BillingSettings
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_keys import idempotency_key
 from cnes_infra.control_plane_store.billed_tenant import TENANT_SCOPE
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane

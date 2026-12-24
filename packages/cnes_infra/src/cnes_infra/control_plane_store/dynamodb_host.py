@@ -22,8 +22,8 @@ if TYPE_CHECKING:
         RunUnit,
     )
     from cnes_domain.kernel import TenantId
-    from cnes_infra.billing.core import BillingSettings
     from cnes_infra.billing.quota import QuotaLedger
+    from cnes_infra.billing.settings import BillingSettings
     from cnes_infra.control_plane import Action, Item
     from cnes_infra.control_plane_store.dynamodb_billing import ClaimDeferred
 

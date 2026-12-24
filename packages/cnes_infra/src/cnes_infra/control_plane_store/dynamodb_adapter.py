@@ -27,7 +27,7 @@ from cnes_domain.control_plane import (
 )
 from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.orchestration import is_mode_canary_namespace
-from cnes_infra.billing.core import LOCAL_BILLING_SETTINGS, BillingSettings
+from cnes_infra.billing.settings import LOCAL_BILLING_SETTINGS, BillingSettings
 from cnes_infra.control_plane import RECOVERABLE_RUN_STATES as _RECOVERABLE
 from cnes_infra.control_plane import (
     Action,

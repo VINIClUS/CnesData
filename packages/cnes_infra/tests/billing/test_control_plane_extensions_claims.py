@@ -21,7 +21,7 @@ from cnes_domain.control_plane.enums import RunStage, RunState, RunUnitState
 from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.aws.runtime import AwsClients, build_aws_runtime
 from cnes_infra.billing.core.keys import run_billing_key
-from cnes_infra.billing.core.settings import BillingSettings
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.control_plane_store.dynamodb_billing import (

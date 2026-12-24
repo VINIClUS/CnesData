@@ -30,15 +30,8 @@ from cnes_domain.billing.core import (
 )
 from cnes_domain.execution import ExecutionCallbacks, ExecutionPermit, ExecutionStarted
 from cnes_domain.runtime import BillingMode
-from cnes_infra.billing.core import (
-    BillingConfigurationError,
-    BillingSettings,
-    build_billing_metrics,
-)
-from cnes_infra.billing.wiring.disabled import (
-    DisabledEntitlementProjection,
-    DisabledQuotaReservations,
-)
+from cnes_infra.billing.disabled import DisabledEntitlementProjection, DisabledQuotaReservations
+from cnes_infra.billing.settings import BillingConfigurationError, BillingSettings
 
 RESERVATION_TTL = timedelta(minutes=15)
 
@@ -129,7 +122,11 @@ def _enforced(
     table: str,
 ) -> BillingEnforcement:
     from cnes_infra.billing.catalog import DynamoEntitlementProjection
-    from cnes_infra.billing.core import BestEffortBillingAudit, DynamoBillingAudit
+    from cnes_infra.billing.core import (
+        BestEffortBillingAudit,
+        DynamoBillingAudit,
+        build_billing_metrics,
+    )
     from cnes_infra.billing.quota import QuotaLedger
     from cnes_infra.billing.wiring.cache import LocalEntitlementCache
 
@@ -165,7 +162,11 @@ def _shadow(
     table: str,
 ) -> BillingEnforcement:
     from cnes_infra.billing.catalog import DynamoBillingCatalog, DynamoEntitlementProjection
-    from cnes_infra.billing.core import BestEffortBillingAudit, DynamoBillingAudit
+    from cnes_infra.billing.core import (
+        BestEffortBillingAudit,
+        DynamoBillingAudit,
+        build_billing_metrics,
+    )
     from cnes_infra.billing.quota import DynamoCapacityCounters
 
     clock = resources.clock
@@ -222,7 +223,11 @@ def _execution_audit(
         return None
     if resources.dynamodb_client is None or not resources.table_name:
         return None
-    from cnes_infra.billing.core import BestEffortBillingAudit, DynamoBillingAudit
+    from cnes_infra.billing.core import (
+        BestEffortBillingAudit,
+        DynamoBillingAudit,
+        build_billing_metrics,
+    )
 
     return BestEffortBillingAudit(
         DynamoBillingAudit(resources.dynamodb_client, resources.table_name),

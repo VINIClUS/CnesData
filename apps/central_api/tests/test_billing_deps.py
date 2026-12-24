@@ -19,7 +19,7 @@ from cnes_domain.billing.revocation.service import ImmediateRevocationService
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.core.metrics import CloudWatchBillingMetrics, DiscardBillingMetrics
-from cnes_infra.billing.stripe.composition import BillingStorage
+from cnes_infra.billing.wiring.composition import BillingStorage
 
 if TYPE_CHECKING:
     from central_api.composition import RuntimeComponents
@@ -187,7 +187,7 @@ def test_install_billing_disabled_rejeita_webhook_com_404(monkeypatch) -> None:
 
 
 def test_install_stripe_billing_sem_storage_falha_fechado() -> None:
-    from cnes_infra.billing.core.settings import BillingConfigurationError
+    from cnes_infra.billing.settings.settings import BillingConfigurationError
 
     with pytest.raises(BillingConfigurationError):
         billing_deps._install_stripe_billing(
@@ -208,10 +208,8 @@ def test_install_stripe_billing_sobrescreve_dependencias_dos_routers(monkeypatch
     components = Mock(name="components")
     app = FastAPI()
     with (
-        patch(
-            "cnes_infra.billing.stripe.composition.build_stripe_billing", return_value=components
-        ),
-        patch("cnes_infra.billing.stripe.composition.StripeRuntimeSettings.from_mapping"),
+        patch("cnes_infra.billing.wiring.build_stripe_billing", return_value=components),
+        patch("cnes_infra.billing.wiring.composition.StripeRuntimeSettings.from_mapping"),
     ):
         billing_deps._install_stripe_billing(
             app, cast("RuntimeComponents", runtime), Mock(), DiscardBillingMetrics()
@@ -235,7 +233,7 @@ def test_install_billing_usa_cloudwatch_quando_ambiente_configurado(monkeypatch)
     monkeypatch.setenv("BILLING_MODE", "disabled")
     monkeypatch.setenv("BILLING_METRICS_ENVIRONMENT", "prod")
     with (
-        patch("cnes_infra.billing.stripe.composition.build_secret_provider", return_value=Mock()),
+        patch("cnes_infra.billing.wiring.build_secret_provider", return_value=Mock()),
         patch.object(billing_deps, "_install_stripe_billing") as install,
     ):
         billing_deps.install_billing(
@@ -253,7 +251,7 @@ def test_install_billing_com_provider_delega_ao_stripe(monkeypatch) -> None:
     runtime = SimpleNamespace(billing_gates=None)
     provider = Mock(name="provider")
     with (
-        patch("cnes_infra.billing.stripe.composition.build_secret_provider", return_value=provider),
+        patch("cnes_infra.billing.wiring.build_secret_provider", return_value=provider),
         patch.object(billing_deps, "_install_stripe_billing") as install,
     ):
         billing_deps.install_billing(FastAPI(), cast("RuntimeComponents", runtime), Mock())

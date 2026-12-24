@@ -30,7 +30,7 @@ from cnes_domain.control_plane.enums import (
 from cnes_domain.execution.ports import CancelRunExecution
 from cnes_infra.billing.catalog.dynamodb_projection import DynamoEntitlementProjection
 from cnes_infra.billing.core.audit_outbox import DynamoBillingAudit
-from cnes_infra.billing.wiring.disabled import DisabledEntitlementProjection
+from cnes_infra.billing.disabled.adapters import DisabledEntitlementProjection
 from cnes_infra.control_plane.dynamodb_keys import dispatch_key
 from packages.cnes_infra.tests.billing.billing_factories import NOW
 from packages.cnes_infra.tests.billing.quota_support import ACCOUNT, TENANT

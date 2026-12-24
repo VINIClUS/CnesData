@@ -11,7 +11,7 @@ from billing_worker.composition import build_worker
 from billing_worker.worker import BillingWorker
 from cnes_domain.billing.core import BillingError
 from cnes_domain.billing.inbox import STRIPE_EVENT_PAGE_LIMIT
-from cnes_infra.billing.core import BillingConfigurationError
+from cnes_infra.billing.settings import BillingConfigurationError
 from cnes_infra.billing.stripe import SecretProviderError
 
 if TYPE_CHECKING:

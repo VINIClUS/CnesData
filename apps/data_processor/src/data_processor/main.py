@@ -19,7 +19,7 @@ from cnes_infra.aws import (
     AwsRuntimeConfigurationError,
     AwsUnitSettings,
 )
-from cnes_infra.billing.core import BillingConfigurationError, BillingSettings
+from cnes_infra.billing.settings import BillingConfigurationError, BillingSettings
 from cnes_infra.executor import IncompatibleStateMachine
 from cnes_infra.observability import configure_json_stdout
 from cnes_infra.telemetry import init_telemetry

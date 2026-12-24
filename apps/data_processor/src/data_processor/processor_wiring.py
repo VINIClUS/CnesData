@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from cnes_domain.billing.core import ClockPort
     from cnes_domain.ports import ControlPlanePort, ObjectStorePort
     from cnes_domain.source_catalog import SourceCatalog
-    from cnes_infra.billing.core import BillingSettings
+    from cnes_infra.billing.settings import BillingSettings
     from cnes_infra.billing.wiring import BillingGateResources
 
 

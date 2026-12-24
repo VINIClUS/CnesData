@@ -19,7 +19,7 @@ from cnes_infra.aws.processor_settings import (
     AwsRecoverySettings,
     AwsUnitSettings,
 )
-from cnes_infra.billing.core.settings import BillingSettings
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.executor.step_functions import (
     IncompatibleStateMachine,
     ProcessorExecutionUnavailable,

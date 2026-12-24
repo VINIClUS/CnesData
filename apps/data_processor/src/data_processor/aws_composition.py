@@ -58,7 +58,7 @@ if TYPE_CHECKING:
         AwsRecoverySettings,
         AwsUnitSettings,
     )
-    from cnes_infra.billing.core import BillingSettings
+    from cnes_infra.billing.settings import BillingSettings
 
 
 @dataclass(frozen=True, slots=True)

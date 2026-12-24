@@ -11,7 +11,7 @@ from cnes_domain.billing.core.errors import EntitlementDenied
 from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.core.audit_outbox import BestEffortBillingAudit
 from cnes_infra.billing.core.dynamodb_items import deterministic_id
-from cnes_infra.billing.core.settings import LOCAL_BILLING_SETTINGS
+from cnes_infra.billing.settings.settings import LOCAL_BILLING_SETTINGS
 from cnes_infra.billing.wiring.enforcement import (
     build_billing_enforcement,
     build_entitlement_gate,

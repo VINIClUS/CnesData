@@ -370,7 +370,7 @@ def test_replay_resolve_o_run_pelo_recurso_gravado(env: Env) -> None:
 def test_consumo_e_liberacao_delegam_as_reservas_de_quota(env: Env, operation: str) -> None:
     consume = ConsumeReservationCommand(ACCOUNT, "res-1", 0, NOW)
     release = ReleaseReservationCommand(ACCOUNT, "res-1", NOW, "run_failed")
-    with patch("cnes_infra.billing.quota.dynamodb_quota_ledger.QuotaLedger") as quota:
+    with patch("cnes_infra.control_plane_store.dynamodb_billing.QuotaLedger") as quota:
         if operation == "consume":
             result = env.plane.consume_reservation(consume)
             expected = quota.return_value.consume

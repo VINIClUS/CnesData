@@ -17,10 +17,10 @@ from cnes_domain.kernel.types import TenantId
 from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.core.dynamodb_items import encode_snapshot
-from cnes_infra.billing.core.settings import BillingSettings
 from cnes_infra.billing.quota.dynamodb_quota_counters import DynamoCapacityCounters
 from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.revocation.dynamodb_revocation import DynamoRevocationStore
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import (

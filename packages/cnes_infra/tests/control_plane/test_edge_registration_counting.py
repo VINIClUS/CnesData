@@ -17,7 +17,7 @@ from cnes_domain.kernel.types import TenantId
 from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
 from cnes_infra.billing.core.keys import capacity_usage_key, pending_capacity_key
-from cnes_infra.billing.core.settings import BillingSettings
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import (
     NOW,

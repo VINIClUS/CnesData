@@ -9,7 +9,7 @@ from cnes_domain.billing.core.models import BillingEnforcementMode, Subscription
 from cnes_domain.billing.revocation.service import RevocationResult
 from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.billing.core.dynamodb_items import deterministic_id
-from cnes_infra.billing.core.settings import BillingSettings
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.billing.stripe.enforcement import (
     SHADOW_ACCESS_LOSS_EVENT,
     AccessLossEnforcerPort,

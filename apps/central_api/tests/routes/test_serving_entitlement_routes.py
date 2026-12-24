@@ -31,7 +31,7 @@ from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.object_store import ObjectStorePort
 from cnes_domain.ports.serving import ServingAccessPort, ServingGrant
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing.wiring.disabled import DisabledQuotaReservations
+from cnes_infra.billing.disabled.adapters import DisabledQuotaReservations
 
 from .billing_fakes import QUOTAS, make_snapshot
 

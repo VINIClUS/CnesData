@@ -7,8 +7,7 @@ from typing import TYPE_CHECKING, Any, Protocol, Self, cast
 
 from cnes_domain.billing.inbox import RecoveryRequest
 from cnes_domain.runtime import BillingMode
-from cnes_infra.billing.core import BillingConfigurationError
-from cnes_infra.billing.stripe.stripe_gateway import StripeGateway, StripeGatewayConfig
+from cnes_infra.billing.settings import BillingConfigurationError
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -21,10 +20,13 @@ if TYPE_CHECKING:
         SecretProviderPort,
     )
     from cnes_domain.billing.inbox import StripeGatewayPort, WebhookInboxPort
-    from cnes_infra.billing.stripe.projector import ProjectorDependencies
-    from cnes_infra.billing.stripe.recovery import WebhookRecovery
-    from cnes_infra.billing.stripe.stripe_gateway import StripeClientProtocol
-    from cnes_infra.billing.stripe.webhook_verifier import StripeWebhookVerifier
+    from cnes_infra.billing.stripe import (
+        ProjectorDependencies,
+        StripeClientProtocol,
+        StripeGatewayConfig,
+        StripeWebhookVerifier,
+        WebhookRecovery,
+    )
 
 __all__ = [
     "BillingStorage",
@@ -54,7 +56,7 @@ def build_secret_provider(
     if mode == BillingMode.DISABLED:
         return None
     if mode == BillingMode.STRIPE:
-        from cnes_infra.billing.stripe.secrets_manager import SecretsManagerSecretProvider
+        from cnes_infra.billing.stripe import SecretsManagerSecretProvider
 
         return SecretsManagerSecretProvider(session.client("secretsmanager"))
     raise BillingConfigurationError("billing_mode_unknown")
@@ -74,6 +76,8 @@ def _required(values: Mapping[str, str], key: str, code: str) -> str:
 
 
 def _gateway_config(values: Mapping[str, str]) -> StripeGatewayConfig:
+    from cnes_infra.billing.stripe import StripeGatewayConfig
+
     origins = frozenset(
         origin.strip()
         for origin in values.get("BILLING_RETURN_ORIGINS", "").split(",")
@@ -91,7 +95,7 @@ def _gateway_config(values: Mapping[str, str]) -> StripeGatewayConfig:
 
 
 def _recovery_request(values: Mapping[str, str]) -> RecoveryRequest:
-    from cnes_infra.billing.stripe.recovery import (
+    from cnes_infra.billing.stripe import (
         STRIPE_RECOVERY_BATCH_SIZE,
         STRIPE_RECOVERY_LOOKBACK_HOURS,
     )
@@ -148,9 +152,12 @@ def build_webhook_recovery(
     """Args: storage: DynamoDB; dependencies: Portas do projetor, com enforcer opcional.
     Returns: Recuperação de webhooks que reprojeta eventos pendentes.
     """
-    from cnes_infra.billing.stripe.projector import StripeEventProjector
-    from cnes_infra.billing.stripe.recovery import RecoveryDependencies, WebhookRecovery
-    from cnes_infra.billing.stripe.recovery_cursor import DynamoRecoveryCursor
+    from cnes_infra.billing.stripe import (
+        DynamoRecoveryCursor,
+        RecoveryDependencies,
+        StripeEventProjector,
+        WebhookRecovery,
+    )
 
     clock = dependencies.clock
     cursor = DynamoRecoveryCursor(storage.client, storage.table_name, clock)
@@ -179,9 +186,12 @@ def build_stripe_billing(
 
     from cnes_infra.billing.catalog import DynamoBillingCatalog, DynamoEntitlementProjection
     from cnes_infra.billing.core import DynamoBillingAudit
-    from cnes_infra.billing.stripe.projector import ProjectorDependencies
-    from cnes_infra.billing.stripe.webhook_inbox import WebhookInbox
-    from cnes_infra.billing.stripe.webhook_verifier import StripeWebhookVerifier
+    from cnes_infra.billing.stripe import (
+        ProjectorDependencies,
+        StripeGateway,
+        StripeWebhookVerifier,
+        WebhookInbox,
+    )
 
     api_key = secrets.get_secret(settings.secret_key_arn)
     webhook_secret = secrets.get_secret(settings.webhook_secret_arn)

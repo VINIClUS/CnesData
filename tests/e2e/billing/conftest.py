@@ -27,14 +27,14 @@ from cnes_infra.billing.catalog.dynamodb_projection import DynamoEntitlementProj
 from cnes_infra.billing.core import dynamodb_items as items
 from cnes_infra.billing.core.audit_outbox import DynamoBillingAudit
 from cnes_infra.billing.core.keys import usage_key
-from cnes_infra.billing.core.settings import BillingSettings
 from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
 from cnes_infra.billing.revocation.dynamodb_revocation import DynamoRevocationStore
-from cnes_infra.billing.stripe.composition import BillingStorage, build_webhook_recovery
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.billing.stripe.projector import ProjectorDependencies
 from cnes_infra.billing.stripe.stripe_gateway import StripeGateway, StripeGatewayConfig
 from cnes_infra.billing.stripe.webhook_inbox import WebhookInbox
 from cnes_infra.billing.stripe.webhook_inbox_items import INBOX_ENTITY, STRIPE_WEBHOOK_EVENT_TYPES
+from cnes_infra.billing.wiring.composition import BillingStorage, build_webhook_recovery
 from cnes_infra.billing.wiring.enforcement import BillingGateResources, build_entitlement_gate
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.billing.billing_factories import make_account, make_plan

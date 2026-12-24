@@ -82,7 +82,7 @@ if TYPE_CHECKING:
 
     from cnes_domain.billing.core import CreateBilledTenantCommand, EntitlementSnapshot
     from cnes_domain.control_plane import IdempotencyRecord
-    from cnes_infra.billing.core import BillingSettings
+    from cnes_infra.billing.settings import BillingSettings
 
 type _Prior = tuple[Item | None, IdempotencyRecord | None]
 _NO_VERSION = 0

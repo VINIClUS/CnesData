@@ -19,7 +19,7 @@ from cnes_domain.billing.core.policy import EntitlementPolicy
 from cnes_domain.control_plane.entities import RunDependency
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.runtime.profiles import BillingMode
-from cnes_infra.billing.wiring.disabled import (
+from cnes_infra.billing.disabled.adapters import (
     DisabledEntitlementProjection,
     DisabledQuotaReservations,
 )
@@ -105,7 +105,7 @@ def test_gate_local_disabled_autoriza_run_sem_rede(monkeypatch: pytest.MonkeyPat
 @pytest.mark.negative
 def test_import_do_modo_disabled_nao_carrega_sdk_remoto() -> None:
     probe = (
-        "import sys, cnes_infra.billing.wiring.disabled; "
+        "import sys, cnes_infra.billing.disabled.adapters; "
         f"print(','.join(m for m in {_REMOTE_MODULES!r} if m in sys.modules))"
     )
     loaded = subprocess.run(  # noqa: S603

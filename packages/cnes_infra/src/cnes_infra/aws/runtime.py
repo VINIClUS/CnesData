@@ -11,7 +11,7 @@ from cnes_domain.environment_gate import UNGATED_ADMISSION, EnvironmentGatePort
 from cnes_domain.orchestration import AdmissionDependencies, EnvironmentAdmission
 from cnes_infra.audit import S3ObjectLockAuditSink
 from cnes_infra.aws.settings import AwsRuntimeConfigurationError
-from cnes_infra.billing.core import LOCAL_BILLING_SETTINGS, BillingSettings
+from cnes_infra.billing.settings import LOCAL_BILLING_SETTINGS, BillingSettings
 from cnes_infra.control_plane_store import DynamoDBControlPlane
 from cnes_infra.executor import StepFunctionsExecutionProbe
 from cnes_infra.object_store import S3ObjectStore

@@ -24,8 +24,8 @@ from cnes_domain.runtime.profiles import BillingMode
 from cnes_infra.aws import AwsRuntimeSettings
 from cnes_infra.aws.runtime import AwsProcessorCore
 from cnes_infra.billing.catalog.dynamodb_catalog import DynamoBillingCatalog
-from cnes_infra.billing.core.settings import BillingSettings
 from cnes_infra.billing.quota.dynamodb_quota_ledger import QuotaLedger
+from cnes_infra.billing.settings.settings import BillingSettings
 from cnes_infra.billing.wiring.enforcement import BillingGateResources
 
 if TYPE_CHECKING:

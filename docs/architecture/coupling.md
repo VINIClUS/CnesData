@@ -130,22 +130,25 @@ Separar esses casos em duas gravações abriria uma janela com run sem cota, ou 
 A revogação de billing cancela runs e precisa do adapter, no sentido contrário. Por isso
 `DynamoRevocationStore` recebe o control plane pronto, em vez de importá-lo.
 
-## `cnes_infra.billing`: seis componentes
+## `cnes_infra.billing`: oito componentes
 
 Até 2026-12-24 era um pacote só, com 41 módulos. O corte segue o que muda junto:
 
 | Componente | O que faz | Usa |
 |---|---|---|
-| `core` | chaves, codec, settings, métricas, auditoria e o cursor da reconciliação | só o kit `control_plane` |
+| `settings` | modo e limites de billing | nada da infra |
+| `disabled` | adapters do modo desligado, sem rede nem SDK | nada da infra |
+| `core` | chaves, codec, métricas, auditoria e o cursor da reconciliação | só o kit `control_plane` |
 | `quota` | cota e capacidade, gravadas junto com run, tenant e agente | `core` |
 | `catalog` | conta, plano e direito de uso na mesma tabela | `core`, `quota` |
 | `revocation` | cancela runs em andamento; o control plane chega pronto | `core`, `quota` |
-| `stripe` | webhook, recuperação, reconciliação e a montagem da Stripe | `core`, `catalog` |
-| `wiring` | montagem do gate de cobrança, cache e modo desligado | `core`, `quota`, `catalog` |
+| `stripe` | webhook, recuperação e reconciliação | `core`, `catalog`, `settings` |
+| `wiring` | montagem do gate de cobrança e da Stripe, por modo, e o cache | todos, menos `revocation` |
 
-O `data_processor` usa `core` e `wiring`, e por isso não carrega os módulos de `stripe`.
+`wiring` importa `core`, `quota`, `catalog` e `stripe` só dentro das funções. Com billing desligado,
+nenhum SDK remoto é carregado; dois testes conferem isso em processo limpo.
 
-`core` é estável e concreto (D alto) porque descreve o formato gravado: os outros cinco dependem
+`core` é estável e concreto (D alto) porque descreve o formato gravado: os outros dependem
 das mesmas chaves e do mesmo codec. Uma interface ali não teria segunda implementação.
 
 A dependência de `cnes_domain.billing` é a saudável: adapter olhando para o domínio. O que pesa é

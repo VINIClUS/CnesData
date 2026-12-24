@@ -46,7 +46,7 @@ from cnes_domain.orchestration.dispatch_admission import dispatch_holder
 from cnes_domain.orchestration.dispatch_start import StartAdmission, claim_dispatch_start
 from cnes_infra.aws.processor_settings import AwsRecoverySettings, AwsUnitSettings
 from cnes_infra.billing.catalog.dynamodb_projection import DynamoEntitlementProjection
-from cnes_infra.billing.core.settings import BillingSettings
+from cnes_infra.billing.settings.settings import BillingSettings
 from data_processor.aws_composition import (
     AwsExecutionPolicy,
     build_aws_recovery_runtime,
