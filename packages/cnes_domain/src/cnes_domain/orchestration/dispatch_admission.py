@@ -36,7 +36,7 @@ from cnes_domain.environment_gate import (
     execution_period,
     require_environment,
 )
-from cnes_domain.orchestration.dispatch_compensation import permit_dispatch, start_was_refused
+from cnes_domain.orchestration.dispatch_compensation import close_refused_start, permit_dispatch
 from cnes_domain.orchestration.dispatch_start import bind_started_dispatch
 from cnes_domain.orchestration.mode_canary import (
     SyntheticContextRequired,
@@ -336,7 +336,7 @@ class EnvironmentAdmission:
             if self._control_plane is not None:
                 if self._cancel_reserved(permit, now):
                     return self._release(permit, observation, now, "CANCEL_BEFORE_SEND")
-                refused = start_was_refused(self._control_plane, permit)
+                refused = close_refused_start(self._control_plane, permit, now)
                 return refused and self._release(permit, observation, now, "START_REFUSED")
             if permit.generation is None and _proves_end(observation, permit, now):
                 return self._release(permit, observation, now, "ABSENT_PROVEN")

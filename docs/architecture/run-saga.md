@@ -109,9 +109,19 @@ anterior com resposta perdida pode ter criado a execução, e o `DescribeExecuti
 consistente: não vê-la logo depois não prova nada. Esse caso é tratado como erro ambíguo, assim como
 timeout, throttling e falha de conexão.
 
-Na recusa definitiva, `record_refused_start` fecha o dispatch como `FAILED` com o claim do início, e
-a liquidação libera o semáforo depois que o probe confirma a ausência. O erro sobe do mesmo jeito. A
-próxima passada abre a geração seguinte e gasta outra tentativa da cota mensal.
+Na recusa definitiva, `record_refused_start` marca o item do semáforo com `start_state` `REFUSED`,
+sem tocar no dispatch. Depois que o probe confirma a ausência, a liquidação fecha o dispatch como
+`FAILED` e libera o semáforo. O erro sobe do mesmo jeito.
+
+A ordem importa: a run só abre a geração seguinte com o dispatch fechado, e aí a prova já está no
+semáforo. Por isso uma falha do probe, uma queda entre fechar e liberar ou outro processo lançando a
+mesma run só atrasam a liberação até o próximo `reconcile`. Se a revogação fechar o dispatch como
+`CANCELED` com o envio em voo, a marca continua valendo. `CANCELED` sem a marca não prova nada e
+mantém o semáforo.
+
+A passada seguinte abre a próxima geração e gasta outra tentativa da cota mensal, porque recusa
+conta como tentativa. A cota é do ambiente: com a causa sem correção, cada passada do recovery gasta
+uma, e pode esgotar o mês para todos os tenants.
 
 ## Quando a compensação falha
 
@@ -154,11 +164,11 @@ semáforo e pergunta ao Step Functions o que aconteceu com aquela execução:
 | Terminada | Se o dispatch gravado na run ainda for o do dono do semáforo, fecha-o com o resultado real e libera o semáforo |
 | Não existe, dispatch `RESERVED` | Cancela a reserva e libera o semáforo |
 | Não existe, mas o semáforo tem a referência dela | Nada; o semáforo continua ocupado |
-| Não existe, envio recusado (dispatch `FAILED`, mesmo claim, sem execução) | Libera o semáforo com `START_REFUSED` |
-| Não existe, dispatch `STARTING` sem recusa gravada | Nada; o semáforo continua ocupado, porque a execução ainda pode aparecer |
+| Não existe, semáforo marcado `REFUSED` | Fecha o dispatch como `FAILED`, se ainda for o dele e estiver aberto, e libera o semáforo com `START_REFUSED` |
+| Não existe, dispatch `STARTING` sem a marca de recusa | Nada; o semáforo continua ocupado, porque a execução ainda pode aparecer |
 
-Há uma exceção que vale para qualquer resposta. Se a run abre uma geração nova com o semáforo ainda
-na anterior (por exemplo, 2 e 1), todos os tenants ficam bloqueados, sem saída automática. O motivo
+Há uma exceção que vale para qualquer resposta, menos a do semáforo marcado `REFUSED`. Se a run abre
+uma geração nova com o semáforo ainda na anterior (por exemplo, 2 e 1), todos os tenants ficam bloqueados, sem saída automática. O motivo
 é que o dispatch gravado na run já não é o do dono do semáforo. Assim, o `reconcile` não completa o
 bind, não renova, não cancela e não libera. Isso pode ocorrer quando a liquidação falha e a run
 segue para a geração seguinte.
@@ -193,9 +203,9 @@ da AWS não foi verificado aqui. A operação está em
 ## Limitações conhecidas
 
 - Um início com erro ambíguo cuja execução nunca apareceu prende o semáforo do ambiente, sem saída
-  automática, e bloqueia todos os tenants. O mesmo vale se o processo cair, ou o fechamento do
-  dispatch falhar, entre a recusa e a gravação dela.
-- [#819](https://github.com/VINIClUS/CnesData/issues/819): se a run reservar outra geração enquanto o semáforo ainda é da anterior, ele fica preso, sem saída
+  automática, e bloqueia todos os tenants. O mesmo vale se o processo cair, ou
+  o DynamoDB falhar, entre a recusa e a gravação da marca no semáforo.
+- [#819](https://github.com/VINIClUS/CnesData/issues/819): se a run reservar outra geração enquanto o semáforo ainda é da anterior e não tem a marca de recusa, ele fica preso, sem saída
   automática. Bloqueia todos os tenants (ver [acima](#quando-a-compensação-falha)).
 - [#820](https://github.com/VINIClUS/CnesData/issues/820): um evento da outbox que não decodifica trava a entrega: a mesma página é lida a cada ciclo. Não
   saem os eventos dela, os seguintes nem os que falharam antes e esperam o cursor recomeçar.

@@ -42,6 +42,7 @@ if TYPE_CHECKING:
         CancelReservedRunDispatch,
         ClaimRunDispatchStart,
         FinishRunDispatch,
+        RefuseRunDispatchStart,
         ReserveRunDispatch,
     )
     from cnes_domain.kernel import TenantId
@@ -227,6 +228,11 @@ class DynamoDBDispatch(DynamoDBHost):
         from cnes_infra.control_plane_store.dynamodb_dispatch_start import cancel_reserved
 
         return cancel_reserved(self, command)
+
+    def refuse_run_dispatch_start(self, command: RefuseRunDispatchStart) -> bool:
+        from cnes_infra.control_plane_store.dynamodb_dispatch_start import refuse_start
+
+        return refuse_start(self, command)
 
     def finish_run_dispatch(self, command: FinishRunDispatch) -> RunDispatch:
         """Finaliza um dispatch ativo."""
