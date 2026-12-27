@@ -1,4 +1,4 @@
-"""Falha do início: para a execução não registrada ou fecha o dispatch do envio recusado."""
+"""Falha do início: para a execução não registrada ou marca e fecha o envio recusado."""
 
 from __future__ import annotations
 
@@ -7,16 +7,21 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from cnes_domain.control_plane import (
+    Conflict,
+    DispatchOutcome,
     DispatchStartClaim,
     DispatchState,
+    FinishRunDispatch,
     RunState,
     RunUnitState,
-    refused_start_claim,
 )
+from cnes_domain.environment_gate import REFUSED_START_STATE
 from cnes_domain.execution import CancelRunExecution, ExecutionStartRefused
 
 if TYPE_CHECKING:
-    from cnes_domain.control_plane import BindRunDispatch, FinishRunDispatch, RunDispatch
+    from datetime import datetime
+
+    from cnes_domain.control_plane import BindRunDispatch, RefuseRunDispatchStart, RunDispatch
     from cnes_domain.environment_gate import UnitPermit
     from cnes_domain.execution import ProcessorExecutorPort
     from cnes_domain.ports import ControlPlanePort
@@ -130,24 +135,27 @@ def _finished_its_wave(control_plane: ControlPlanePort, failure: FailedStart) ->
 
 def record_refused_start(
     control_plane: ControlPlanePort,
-    finish: FinishRunDispatch,
+    command: RefuseRunDispatchStart | None,
     error: Exception,
 ) -> None:
-    """Fecha FAILED o dispatch reivindicado cujo envio foi recusado; erro ambíguo não grava nada.
+    """Marca no semáforo o envio recusado; erro ambíguo ou início sem claim não grava nada.
 
     Raises:
-        Exception: Erro do fechamento, sem tratamento.
+        Exception: Erro da gravação, sem tratamento.
     """
-    if finish.claim is None or not isinstance(error, ExecutionStartRefused):
+    if command is None or not isinstance(error, ExecutionStartRefused):
         return
+    # The mark lives in the permit, not in the dispatch: closing the dispatch first would let the
+    # run reserve its next generation over the only proof that the permit can be released.
+    recorded = control_plane.refuse_run_dispatch_start(command)
     logger.warning(
-        "dispatch_start_refused tenant_id=%s run_id=%s dispatch_id=%s error=%s",
-        finish.tenant_id,
-        finish.run_id,
-        finish.dispatch_id,
+        "dispatch_start_refused tenant_id=%s run_id=%s dispatch_id=%s error=%s recorded=%s",
+        command.tenant_id,
+        command.run_id,
+        command.dispatch_id,
         error,
+        recorded,
     )
-    control_plane.finish_run_dispatch(finish)
 
 
 def permit_dispatch(control_plane: ControlPlanePort, permit: UnitPermit) -> RunDispatch | None:
@@ -186,18 +194,36 @@ def unsent_evidence(control_plane: ControlPlanePort, permit: UnitPermit) -> dict
     return {name: dispatch.model_dump(mode="json") if dispatch else None}
 
 
-def start_was_refused(control_plane: ControlPlanePort, permit: UnitPermit) -> bool:
-    """Returns: True se o envio deste permit foi recusado, mesmo com a run em outra geração."""
-    if permit.start_state != DispatchState.STARTING or permit.execution_ref is not None:
+def close_refused_start(control_plane: ControlPlanePort, permit: UnitPermit, now: datetime) -> bool:
+    """Fecha FAILED o dispatch do permit marcado como recusado, se ainda estiver aberto.
+
+    Returns: True se a marca prova que o permit pode sair; False mantém o permit.
+    """
+    if permit.start_state != REFUSED_START_STATE or permit.execution_ref is not None:
         return False
     dispatch = permit_dispatch(control_plane, permit)
-    claim = refused_start_claim(dispatch) if dispatch is not None else None
-    return claim is not None and (
-        claim.dispatch_id,
-        claim.permit_token,
-        claim.generation,
-        claim.request_sha256,
-    ) == (permit.holder.dispatch_id, permit.token, permit.generation, permit.request_sha256)
+    if dispatch is None or dispatch.dispatch_id != permit.holder.dispatch_id:
+        return True
+    claim = dispatch.start_claim
+    if dispatch.execution_ref is not None or claim is None or claim.permit_token != permit.token:
+        return False
+    if dispatch.state is DispatchState.TERMINAL:
+        return True
+    try:
+        control_plane.finish_run_dispatch(
+            FinishRunDispatch(
+                tenant_id=dispatch.tenant_id,
+                run_id=dispatch.run_id,
+                dispatch_id=dispatch.dispatch_id,
+                outcome=DispatchOutcome.FAILED,
+                finished_at=now,
+                claim=claim,
+            )
+        )
+    except Conflict:
+        # Another writer closed it after the read: the mark stays, and the next pass releases.
+        return False
+    return True
 
 
 def _is_bound(stored: RunDispatch, bind: BindRunDispatch) -> bool:

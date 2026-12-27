@@ -8,9 +8,6 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from cnes_domain.control_plane.entities import RunDispatch
-from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
-from cnes_domain.control_plane.transitions import refused_start_claim
 from cnes_domain.environment_gate.execution_quota import execution_period
 from cnes_domain.environment_gate.ports import (
     DeferralReason,
@@ -28,13 +25,12 @@ from packages.cnes_domain.tests.orchestration.test_dispatch_admission import (
 )
 from packages.cnes_domain.tests.orchestration.test_dispatch_admission_claims import (
     HASH,
-    _claim,
     _dispatch,
     native,
 )
 
 if TYPE_CHECKING:
-    from cnes_domain.control_plane.dispatch_start import DispatchStartClaim
+    from cnes_domain.control_plane.entities import RunDispatch
 
 __all__ = ["native"]
 _REF = _ref(HOLDER.dispatch_id)
@@ -95,7 +91,7 @@ def test_execucao_encerrada_sem_vinculo_com_o_permit_superado_retem(
 
 
 def test_execucao_viva_de_geracao_superada_retem_o_permit(native: Any) -> None:
-    gate, probe, control, service = _superseded(native, "STARTING", refused_claim=_claim())
+    gate, probe, control, service = _superseded(native, "STARTING")
     probe.observation = ExecutionObservation(ExecutionPresence.RUNNING, _REF, HASH)
     original = gate.permit
 
@@ -153,9 +149,7 @@ def test_quota_esgotada_de_reserva_superada_devolve_o_permit(native: Any) -> Non
 
 
 def test_recusa_de_geracao_superada_libera_o_permit(native: Any) -> None:
-    gate, _probe, control, service = _superseded(
-        native, "STARTING", generation=4, refused_claim=_claim()
-    )
+    gate, _probe, control, service = _superseded(native, "REFUSED", generation=4)
 
     service.reconcile(NOW + SECOND)
 
@@ -164,21 +158,8 @@ def test_recusa_de_geracao_superada_libera_o_permit(native: Any) -> None:
     assert gate.releases[0].resolution == "START_REFUSED"
 
 
-@pytest.mark.parametrize(
-    "refused",
-    [
-        None,
-        _claim().model_copy(update={"dispatch_id": OTHER.dispatch_id}),
-        _claim().model_copy(update={"permit_token": 2}),
-        _claim().model_copy(update={"generation": 2}),
-        _claim().model_copy(update={"request_sha256": "b" * 64}),
-    ],
-    ids=["sem_recusa", "outro_dispatch", "outro_token", "outra_geracao", "outro_request"],
-)
-def test_envio_superado_sem_recusa_provada_retem_mesmo_ausente(
-    native: Any, refused: DispatchStartClaim | None
-) -> None:
-    gate, _probe, control, service = _superseded(native, "STARTING", refused_claim=refused)
+def test_envio_superado_sem_marca_de_recusa_retem_mesmo_ausente(native: Any) -> None:
+    gate, _probe, control, service = _superseded(native, "STARTING")
     original = gate.permit
 
     service.reconcile(NOW + GRACE * 100)
@@ -188,45 +169,10 @@ def test_envio_superado_sem_recusa_provada_retem_mesmo_ausente(
 
 
 def test_execucao_vinculada_ausente_de_geracao_superada_retem(native: Any) -> None:
-    gate, _probe, _control, service = _superseded(native, "STARTED", refused_claim=_claim())
+    gate, _probe, _control, service = _superseded(native, "STARTED")
     gate.permit = replace(gate.permit, execution_ref=_REF)
 
     service.reconcile(NOW + GRACE * 100)
 
     assert gate.permit is not None
     assert gate.releases == []
-
-
-def _closed(**changes: object) -> RunDispatch:
-    fields: dict[str, object] = {
-        "state": DispatchState.TERMINAL,
-        "terminal_outcome": DispatchOutcome.FAILED,
-        "start_claim": _claim(),
-    }
-    return _dispatch().model_copy(update=fields | changes)
-
-
-@pytest.mark.parametrize(
-    ("dispatch", "expected"),
-    [
-        (_closed(), _claim()),
-        (_closed(terminal_outcome=DispatchOutcome.CANCELED), None),
-        (_closed(execution_ref=_REF), None),
-        (_closed(start_claim=None), None),
-        (_next_generation(refused_claim=_claim()), _claim()),
-        (_next_generation(), None),
-    ],
-    ids=["recusado", "compensado", "com_execucao", "sem_claim", "anterior", "nenhum"],
-)
-def test_so_a_recusa_do_envio_segue_para_a_geracao_seguinte(
-    dispatch: RunDispatch, expected: DispatchStartClaim | None
-) -> None:
-    assert refused_start_claim(dispatch) == expected
-
-
-def test_payload_omite_a_recusa_anterior_quando_nao_ha() -> None:
-    refused = _next_generation(refused_claim=_claim())
-
-    assert "refused_claim" not in json.loads(_dispatch().model_dump_json())
-    assert RunDispatch.model_validate_json(refused.model_dump_json()) == refused
-    assert refused.model_dump(mode="json")["refused_claim"]["dispatch_id"] == HOLDER.dispatch_id

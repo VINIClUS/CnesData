@@ -236,6 +236,10 @@ class FakeControlPlane(MemoryClaims, HarnessRawQueries, _HarnessState):
         self.dispatches[key] = canceled
         return canceled
 
+    def refuse_run_dispatch_start(self, command: Any) -> bool:
+        dispatch = self.dispatches.get((command.tenant_id, command.run_id))
+        return dispatch is not None and dispatch.start_claim == command.claim
+
     def bind_run_dispatch(self, command: Any) -> Any:
         key = (command.tenant_id, command.run_id)
         dispatch = self.dispatches.get(key)

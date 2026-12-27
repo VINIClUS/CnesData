@@ -8,6 +8,7 @@ from cnes_domain.environment_gate.execution_quota import (
     execution_period,
 )
 from cnes_domain.environment_gate.gate import (
+    REFUSED_START_STATE,
     AcquireUnitPermit,
     AcquisitionStatus,
     BindUnitPermit,
@@ -41,6 +42,7 @@ from cnes_domain.environment_gate.ports import (
 )
 
 __all__ = (
+    "REFUSED_START_STATE",
     "UNGATED_ADMISSION",
     "AcquireUnitPermit",
     "AcquisitionStatus",

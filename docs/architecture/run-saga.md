@@ -109,9 +109,19 @@ anterior com resposta perdida pode ter criado a execução, e o `DescribeExecuti
 consistente: não vê-la logo depois não prova nada. Esse caso é tratado como erro ambíguo, assim como
 timeout, throttling e falha de conexão.
 
-Na recusa definitiva, `record_refused_start` fecha o dispatch como `FAILED` com o claim do início, e
-a liquidação libera o semáforo depois que o probe confirma a ausência. O erro sobe do mesmo jeito. A
-próxima passada abre a geração seguinte e gasta outra tentativa da cota mensal.
+Na recusa definitiva, `record_refused_start` marca o item do semáforo com `start_state` `REFUSED`,
+sem tocar no dispatch. Depois que o probe confirma a ausência, a liquidação fecha o dispatch como
+`FAILED` e libera o semáforo. O erro sobe do mesmo jeito.
+
+A ordem importa: a run só abre a geração seguinte com o dispatch fechado, e aí a prova já está no
+semáforo. Por isso uma falha do probe, uma queda entre fechar e liberar ou outro processo lançando a
+mesma run só atrasam a liberação até o próximo `reconcile`. Se a revogação fechar o dispatch como
+`CANCELED` com o envio em voo, a marca continua valendo. `CANCELED` sem a marca não prova nada e
+mantém o semáforo.
+
+A passada seguinte abre a próxima geração e gasta outra tentativa da cota mensal, porque recusa
+conta como tentativa. A cota é do ambiente: com a causa sem correção, cada passada do recovery gasta
+uma, e pode esgotar o mês para todos os tenants.
 
 ## Quando a compensação falha
 
@@ -122,8 +132,10 @@ antes confere o que ficou gravado:
 - **A wave já terminou:** não cancela se a run está em `PUBLISHING` ou encerrada. Se a run segue em
   `PROCESSING`, com outras waves por abrir, só não cancela quando o bind foi confirmado e o passo
   seguinte falhou: a próxima passada fecha o dispatch com o resultado real e abre a wave seguinte.
-  Run com cancelamento pedido é sempre compensada.
-- **O bind deu erro, mas ficou gravado com a mesma execução:** não cancela.
+  Com cancelamento pedido, a wave terminada não evita a compensação, se o bind foi confirmado ou não
+  chegou a ser gravado.
+- **O bind deu erro, mas ficou gravado com a mesma execução:** não cancela, nem com cancelamento da
+  run pedido. Nesse caso a execução roda até o fim e, em produção, ocupa o semáforo até lá.
 - **O bind deu erro, e o dispatch já está ligado a outra execução:** para só a execução nova, sem
   fechar o dispatch.
 - **Demais casos:** compensa. Entram aqui a falha depois do bind com a wave em andamento e o bind
@@ -135,6 +147,8 @@ A própria compensação pode parar no meio:
 
 - **Uma conferência falha.** Ela lê o DynamoDB. Sem a leitura não há prova de que cancelar é seguro:
   nada é cancelado, fechado nem liquidado. Sobe o erro da leitura, com o original encadeado.
+  Sem semáforo, se o lease do dispatch vencer e nenhuma unit tiver lease vivo, a retomada pode abrir
+  a geração 2 sem cancelar a primeira execução.
 - **`StopExecution` falha.** A execução segue viva, o dispatch não é fechado e o semáforo fica
   ocupado até o `reconcile` ver o fim dela.
 - **Fechar o dispatch falha.** A execução já recebeu o pedido de parada, mas o dispatch parece vivo.
@@ -150,8 +164,8 @@ semáforo e pergunta ao Step Functions o que aconteceu com aquela execução:
 | Terminada | Se o dispatch gravado na run ainda for o do dono do semáforo, fecha-o com o resultado real; em seguida, libera o semáforo |
 | Não existe, dispatch `RESERVED` | Cancela a reserva e libera o semáforo |
 | Não existe, mas o semáforo tem a referência dela | Nada; o semáforo continua ocupado |
-| Não existe, envio recusado (dispatch `FAILED`, mesmo claim, sem execução) | Libera o semáforo com `START_REFUSED` |
-| Não existe, dispatch `STARTING` sem recusa gravada | Nada; o semáforo continua ocupado, porque a execução ainda pode aparecer |
+| Não existe, semáforo marcado `REFUSED` | Fecha o dispatch como `FAILED`, se ainda for o dele e estiver aberto, e libera o semáforo com `START_REFUSED` |
+| Não existe, dispatch `STARTING` sem a marca de recusa | Nada; o semáforo continua ocupado, porque a execução ainda pode aparecer |
 
 A run pode abrir uma geração nova com o semáforo ainda na anterior (por exemplo, 2 e 1), quando a
 liquidação falha e a run segue. O dispatch gravado já não é o do dono do semáforo: a geração dele foi
@@ -162,13 +176,11 @@ a execução do dono:
 |---|---|
 | Execução terminada, com a mesma referência e entrada | Libera com `TERMINAL` |
 | Não existe, semáforo `RESERVED` | Libera com `CANCEL_BEFORE_SEND`: sem `STARTING` não houve envio, e a reserva superada não pode mais ser reivindicada. A prova traz `superseded_by` |
-| Não existe, semáforo `STARTING`, envio recusado | Libera com `START_REFUSED` |
-| Não existe, semáforo `STARTING`, sem recusa gravada | Nada: a geração anterior pode ter sido fechada por compensação, com uma execução que o `DescribeExecution` ainda não mostra. O semáforo sai quando o fim dela aparecer |
+| Não existe, semáforo `REFUSED` | Libera com `START_REFUSED` |
+| Não existe, semáforo `STARTING` | Nada: a geração anterior pode ter sido fechada por compensação, com uma execução que o `DescribeExecution` ainda não mostra. O semáforo sai quando o fim dela aparecer |
 | Rodando, ou não existe com referência gravada | Nada |
 
-A recusa sobrevive à troca de geração porque `reserve_run_dispatch` copia o claim recusado para o
-campo `refused_claim` do dispatch novo. Basta um campo: outra recusa exige o semáforo, que só muda de
-dono depois de liberado.
+A marca `REFUSED` vale em qualquer geração: ela fica no semáforo, e não no dispatch que a run sobrescreve.
 
 Limites do `reconcile`:
 
@@ -200,8 +212,8 @@ da AWS não foi verificado aqui. A operação está em
 ## Limitações conhecidas
 
 - Um início com erro ambíguo cuja execução nunca apareceu prende o semáforo do ambiente, sem saída
-  automática, e bloqueia todos os tenants. O mesmo vale se o processo cair, ou o fechamento do
-  dispatch falhar, entre a recusa e a gravação dela.
+  automática, e bloqueia todos os tenants. O mesmo vale se o processo cair, ou
+  o DynamoDB falhar, entre a recusa e a gravação da marca no semáforo.
 - [#820](https://github.com/VINIClUS/CnesData/issues/820): um evento da outbox que não decodifica trava a entrega: a mesma página é lida a cada ciclo. Não
   saem os eventos dela, os seguintes nem os que falharam antes e esperam o cursor recomeçar.
 - Fora da política de produção, um dispatch sem `start_claim` e com lease vencido deixa de contar

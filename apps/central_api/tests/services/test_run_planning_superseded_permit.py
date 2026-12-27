@@ -166,14 +166,10 @@ def test_recusa_com_probe_falhando_nao_prende_a_geracao_seguinte(
         runtime.api.launch(_TENANT, _RUN_ID)
 
     for _ in range(throttled):
-        runtime.clock.advance(timedelta(days=1))
-        try:
-            runtime.api.launch(_TENANT, _RUN_ID)
-        except ProcessorExecutionUnavailable:
-            continue
+        runtime.recover_next_day()
 
     current = _stored_dispatch(runtime.adapter)
-    assert (current.generation, current.state) == (throttled + 1, DispatchState.STARTED)
+    assert (current.generation, current.state) == (2, DispatchState.STARTED)
     assert runtime.permit_generation() == current.generation
     settlement = runtime.adapter.observe_environment_gate("prod").settlement
     assert settlement is not None

@@ -52,7 +52,7 @@ indiretamente por esses apps. Quem depende do quê:
 | `contracts/sihd_columns.py` | Colunas canônicas SIHD / AIH |
 | `source_catalog/` | Pipelines por fonte (`bpa`, `sia`, `sihd`) e `build_source_catalog()` em `registry.py` |
 | `orchestration/dispatch_start.py` | Início do dispatch: claim, envio ao executor e bind |
-| `orchestration/dispatch_compensation.py` | Falha após o envio: `compensate_failed_start` para a execução, salvo onda concluída ou bind gravado; `record_refused_start` fecha o envio recusado; `supersedes` e `start_was_refused` dão a prova do permit de geração superada |
+| `orchestration/dispatch_compensation.py` | Falha após o envio: `compensate_failed_start` para a execução, salvo onda concluída ou bind gravado; `record_refused_start` marca o envio recusado no semáforo e `close_refused_start` fecha o dispatch dele; `supersedes` reconhece o permit de geração superada |
 | `outbox/dispatcher.py` | `dispatch_once`: entrega da outbox ao `AuditSinkPort` |
 | `orchestration/mode_canary.py` | Namespace reservado `prod-canary-`, binding, record/control/ticket fechados (#499) |
 | `contracts/schemas.py` | PEP 544 Protocols para DataFrames canônicos |

@@ -335,7 +335,7 @@ requires-dist = [
     { name = "opentelemetry-api", specifier = ">=1.25" },
     { name = "pandera", specifier = ">=0.30" },
     { name = "polars", specifier = ">=1.20" },
-    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic", specifier = ">=2.10" },
 ]
 
 [[package]]

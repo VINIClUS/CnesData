@@ -17,7 +17,6 @@ from cnes_domain.control_plane import (
     RunState,
     RunUnit,
     RunUnitState,
-    refused_start_claim,
 )
 from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_infra.control_plane import (
@@ -43,6 +42,7 @@ if TYPE_CHECKING:
         CancelReservedRunDispatch,
         ClaimRunDispatchStart,
         FinishRunDispatch,
+        RefuseRunDispatchStart,
         ReserveRunDispatch,
     )
     from cnes_domain.kernel import TenantId
@@ -117,7 +117,6 @@ class DynamoDBDispatch(DynamoDBHost):
             unit_ids=command.unit_ids,
             state=DispatchState.RESERVED,
             lease_until=command.now + timedelta(seconds=command.lease_seconds),
-            refused_claim=refused_start_claim(current) if current is not None else None,
         )
         expected = payload(current_item) if current_item is not None else None
         checked_items = {
@@ -229,6 +228,11 @@ class DynamoDBDispatch(DynamoDBHost):
         from cnes_infra.control_plane_store.dynamodb_dispatch_start import cancel_reserved
 
         return cancel_reserved(self, command)
+
+    def refuse_run_dispatch_start(self, command: RefuseRunDispatchStart) -> bool:
+        from cnes_infra.control_plane_store.dynamodb_dispatch_start import refuse_start
+
+        return refuse_start(self, command)
 
     def finish_run_dispatch(self, command: FinishRunDispatch) -> RunDispatch:
         """Finaliza um dispatch ativo."""

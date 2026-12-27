@@ -4,15 +4,8 @@ from enum import StrEnum
 
 import icontract
 
-from cnes_domain.control_plane.dispatch_start import DispatchStartClaim
-from cnes_domain.control_plane.entities import Job, Run, RunDispatch, RunUnit
-from cnes_domain.control_plane.enums import (
-    DispatchOutcome,
-    JobState,
-    RunStage,
-    RunState,
-    RunUnitState,
-)
+from cnes_domain.control_plane.entities import Job, Run, RunUnit
+from cnes_domain.control_plane.enums import JobState, RunStage, RunState, RunUnitState
 from cnes_domain.control_plane.errors import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.control_plane.errors import InvalidTransition
 
@@ -179,16 +172,3 @@ def transition_run_unit(
     elif new_state is RunUnitState.SUCCEEDED_DEGRADED:
         _validate_degradation(unit, parent_run)
     return RunUnit.model_validate(unit.model_dump() | {"state": new_state})
-
-
-def refused_start_claim(dispatch: RunDispatch) -> DispatchStartClaim | None:
-    """Returns: Claim do último envio recusado da run, nesta geração ou numa anterior."""
-    claim = dispatch.start_claim
-    refused = (
-        claim is not None
-        and claim.dispatch_id == dispatch.dispatch_id
-        and dispatch.execution_ref is None
-        # A revocation or a compensation closes CANCELED with an execution that may exist.
-        and dispatch.terminal_outcome is DispatchOutcome.FAILED
-    )
-    return claim if refused else dispatch.refused_claim
