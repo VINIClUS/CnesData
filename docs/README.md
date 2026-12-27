@@ -160,6 +160,7 @@ Leia para saber o que aconteceu, não como instrução.
 - [Plano de infraestrutura de 2026-08-31][plano-infra]: declarado **imutável** pela emenda da web
   estática, por isso sem aviso no próprio arquivo. O que existe hoje está em
   `infra/opentofu/` e no [gate de infraestrutura](runbooks/infrastructure-plan.md).
+- [Correção das issues de bug](superpowers/plans/2026-12-27-bug-issues-plan.md): #810 a #812 e #819 a #822.
 - [Plano do backlog](superpowers/plans/2026-10-25-backlog-execution-plan.md).
 - Demais planos em `superpowers/plans/` e as specs de
   [execução do redesign](superpowers/specs/2026-08-23-cnesdata-redesign-execution-design.md),
