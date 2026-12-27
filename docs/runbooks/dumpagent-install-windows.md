@@ -188,11 +188,31 @@ Se o serviço seguir `Running`, pare o processo (`Stop-Process`) e rode `uninsta
 | `CLOCK_FATAL.txt` em `%ProgramData%\CnesAgent` | Skew (diferença de relógio) de 60 min ou mais | `w32tm /resync` + restart do serviço |
 | `raw_source_failed` com source `CNES_LOCAL` (a conexão só abre no primeiro job) | `CNES_DB_PATH` errado (nome sem prefixo é ignorado), Firebird parado ou senha errada | Conferir Firebird e `config.env` (abaixo); senha: `set-secret cnes` e `Restart-Service CnesDumpAgent` |
 | `raw_run_init` com `env_required var=TENANT_ID` | `TENANT_ID` ausente; linhas sem `=` são ignoradas | Corrigir `config.env` e reinstalar o serviço (abaixo) |
+| `delta_store_open_failed` com `delta_identity_key=` | `secrets\delta_identity.dpapi` perdido, trocado ou de outra máquina | Ver "Chave do delta perdida" |
+| `delta_store_open_failed` com `delta_identity_migration` | Falha ao cifrar o estado antigo (disco cheio, arquivo aberto por outro processo); o original fica intacto | Corrigir a causa e `Restart-Service CnesDumpAgent` |
 | AV bloqueia o exe | Whitelist necessária | Ver "AV whitelist" |
 
 O `config.env` só é lido no `install`. Depois de corrigi-lo, rode `uninstall` (sem `--purge` e sem
 apagar a pasta), `install --config` e `Start-Service`. Rodar `dumpagent.exe run` não ajuda a
 diagnosticá-lo: não lê o arquivo e grava no mesmo log, não no console.
+
+### Chave do delta perdida
+
+O agente não inicia sem a chave que cifrou `state\delta.db`. Se houver cópia de
+`secrets\delta_identity.dpapi` feita **nesta máquina**, restaure-a e reinicie o serviço. Sem ela, o
+estado é ilegível e precisa ser refeito. **Não ensaiado em máquina real:**
+
+```powershell
+Stop-Service CnesDumpAgent
+$root = "$env:ProgramData\CnesAgent"
+Remove-Item "$root\state\delta.db", "$root\secrets\delta_identity.dpapi" -ErrorAction SilentlyContinue
+Remove-Item "$root\queue" -Recurse -Force
+Start-Service CnesDumpAgent
+```
+
+A fila sai junto porque um manifest dela, sem o estado pendente correspondente, trava a entrega dos
+seguintes. As extrações que estavam nela não foram confirmadas: confira os jobs no servidor. Depois,
+enfileire um FULL de CNES_LOCAL da competência corrente; ver [raw-edge-jobs.md](raw-edge-jobs.md).
 
 ## AV whitelist
 

@@ -6,12 +6,13 @@ import (
 	"testing"
 
 	"github.com/cnesdata/dumpagent/internal/delta"
+	"github.com/cnesdata/dumpagent/internal/secrets"
 	"github.com/stretchr/testify/require"
 )
 
 func TestExecuteDelta_ColdStartCommitsAllInsert(t *testing.T) {
 	dir := t.TempDir()
-	store, err := delta.Open(filepath.Join(dir, "delta.db"))
+	store, err := delta.Open(filepath.Join(dir, "delta.db"), secrets.NewStore(dir))
 	require.NoError(t, err)
 	defer store.Close()
 
@@ -40,7 +41,7 @@ func TestExecuteDelta_ColdStartCommitsAllInsert(t *testing.T) {
 
 func TestExecuteDelta_FailedJobAbortsPending(t *testing.T) {
 	dir := t.TempDir()
-	store, err := delta.Open(filepath.Join(dir, "delta.db"))
+	store, err := delta.Open(filepath.Join(dir, "delta.db"), secrets.NewStore(dir))
 	require.NoError(t, err)
 	defer store.Close()
 
@@ -63,7 +64,7 @@ func TestExecuteDelta_FailedJobAbortsPending(t *testing.T) {
 
 func TestExecuteDelta_UnknownProfileError(t *testing.T) {
 	dir := t.TempDir()
-	store, err := delta.Open(filepath.Join(dir, "delta.db"))
+	store, err := delta.Open(filepath.Join(dir, "delta.db"), secrets.NewStore(dir))
 	require.NoError(t, err)
 	defer store.Close()
 

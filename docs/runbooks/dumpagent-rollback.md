@@ -74,6 +74,11 @@ identidade no delta store muda entre versões. Antes, espere todo DELTA `PENDING
 ficar terminal (passos 2 e 3 da seção sobre a #764 em
 [dumpagent-release.md](dumpagent-release.md)).
 
+Versões anteriores à correção da #822 não leem o `state\delta.db` cifrado: o DELTA falha com
+`raw_committed_key=invalid` até o FULL ser confirmado. Elas voltam a gravar CPF em claro nesse
+arquivo; a próxima versão com a correção o cifra de novo ao iniciar. Não apague
+`secrets\delta_identity.dpapi` na volta.
+
 O resto desta página é o procedimento antigo, de Go para Python.
 
 ## Quando executar

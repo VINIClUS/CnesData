@@ -6,13 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/cnesdata/dumpagent/internal/manifest"
-	"github.com/cnesdata/dumpagent/internal/platform"
 	"go.etcd.io/bbolt"
 )
 
@@ -28,7 +25,10 @@ const (
 var ErrPendingExists = errors.New("pending_exists")
 var ErrPendingNotFound = errors.New("pending_missing")
 
-type Store struct{ db *bbolt.DB }
+type Store struct {
+	db    *bbolt.DB
+	codec *identityCodec
+}
 type PendingRef struct {
 	SourceKey    SourceKey
 	JobID        string
@@ -51,34 +51,6 @@ type PendingTx struct {
 	puts   map[string][32]byte
 }
 
-func Open(path string) (*Store, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, fmt.Errorf("ensure_dir: %w", err)
-	}
-	db, err := bbolt.Open(path, 0o600, &bbolt.Options{Timeout: 5 * time.Second})
-	if err != nil {
-		return nil, fmt.Errorf("bbolt_open: %w", err)
-	}
-	if err := platform.RestrictStatePath(path); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("restrict_state=%w", err)
-	}
-	err = db.Update(func(tx *bbolt.Tx) error {
-		for _, name := range []string{
-			committedBucket, pendingBucket, rawPendingBucket, headBucket, forceFullBucket,
-		} {
-			if _, err := tx.CreateBucketIfNotExists([]byte(name)); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("init_roots: %w", err)
-	}
-	return &Store{db: db}, nil
-}
 func (s *Store) Close() error { return s.db.Close() }
 func (s *Store) GetCommitted(key SourceKey) (map[string][32]byte, error) {
 	out := map[string][32]byte{}
@@ -88,9 +60,11 @@ func (s *Store) GetCommitted(key SourceKey) (map[string][32]byte, error) {
 			return nil
 		}
 		return b.ForEach(func(k, v []byte) error {
-			var hash [32]byte
-			copy(hash[:], v)
-			out[string(k)] = hash
+			identity, hash, err := s.codec.read(k, v)
+			if err != nil {
+				return err
+			}
+			out[identity] = hash
 			return nil
 		})
 	})
@@ -174,7 +148,7 @@ func (p *PendingTx) Put(pk string, h [32]byte) error {
 		if b == nil {
 			return errors.New("pending_missing")
 		}
-		return b.Put([]byte(pk), h[:])
+		return p.store.codec.put(b, pk, h[:])
 	})
 }
 func (p *PendingTx) Replace(hashes map[string][32]byte) error {
@@ -194,7 +168,7 @@ func (p *PendingTx) Replace(hashes map[string][32]byte) error {
 			return err
 		}
 		for pk, hash := range hashes {
-			if err := b.Put([]byte(pk), hash[:]); err != nil {
+			if err := p.store.codec.put(b, pk, hash[:]); err != nil {
 				return err
 			}
 		}
@@ -213,7 +187,7 @@ func (p *PendingTx) Commit() error {
 			return errors.New("pending_missing")
 		}
 		for pk, hash := range p.puts {
-			if err := b.Put([]byte(pk), hash[:]); err != nil {
+			if err := p.store.codec.put(b, pk, hash[:]); err != nil {
 				return err
 			}
 		}

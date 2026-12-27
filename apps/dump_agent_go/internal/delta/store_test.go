@@ -8,26 +8,27 @@ import (
 	"time"
 
 	"github.com/cnesdata/dumpagent/internal/manifest"
+	"github.com/cnesdata/dumpagent/internal/secrets"
 	"github.com/stretchr/testify/require"
 )
 
 func TestStore_OpenClose(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "delta.db")
-	s, err := Open(path)
+	s, err := Open(path, secrets.NewStore(filepath.Dir(path)))
 	require.NoError(t, err)
 	require.NoError(t, s.Close())
 }
 
 func TestFingerprintsPendentesSobrevivemReinicioAntesDaFila(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "delta.db")
-	s, err := Open(path)
+	s, err := Open(path, secrets.NewStore(filepath.Dir(path)))
 	require.NoError(t, err)
 	ref := referenciaPendente("job-full", 1)
 	pending, err := s.BeginPendingRef(ref)
 	require.NoError(t, err)
 	require.NoError(t, pending.Replace(map[string][32]byte{"pk": {7}}))
 	require.NoError(t, s.Close())
-	s, err = Open(path)
+	s, err = Open(path, secrets.NewStore(filepath.Dir(path)))
 	require.NoError(t, err)
 	defer s.Close()
 	count, err := s.GarbageCollectStalePending(0)
@@ -50,14 +51,14 @@ func TestRetomaPendenteAposReinicioPreservandoDadosAteSubstituicao(t *testing.T)
 		}
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "delta.db")
-			s, err := Open(path)
+			s, err := Open(path, secrets.NewStore(filepath.Dir(path)))
 			require.NoError(t, err)
 			ref := referenciaPendente("full", 9)
 			pending, err := s.BeginPendingRef(ref)
 			require.NoError(t, err)
 			require.NoError(t, pending.Replace(map[string][32]byte{"original": {1}}))
 			require.NoError(t, s.Close())
-			s, err = Open(path)
+			s, err = Open(path, secrets.NewStore(filepath.Dir(path)))
 			require.NoError(t, err)
 			defer s.Close()
 			resumed, err := s.ResumePendingRef(ref)
@@ -193,12 +194,12 @@ func TestResposta409DescartaSomenteFonteEFenceRejeitados(t *testing.T) {
 
 func TestForcaFullSobreviveReinicio(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "delta.db")
-	s, err := Open(path)
+	s, err := Open(path, secrets.NewStore(filepath.Dir(path)))
 	require.NoError(t, err)
 	ref := referenciaPendente("full", 1)
 	require.NoError(t, s.RequireFull(ref, "sequence_gap"))
 	require.NoError(t, s.Close())
-	s, err = Open(path)
+	s, err = Open(path, secrets.NewStore(filepath.Dir(path)))
 	require.NoError(t, err)
 	defer s.Close()
 	reason, required, err := s.ForceFull(ref.SourceKey)
@@ -239,12 +240,12 @@ func TestReplayRecusaManifestoAlteradoComMesmaReferencia(t *testing.T) {
 
 func TestReinicioAposConfirmacaoPermiteReplaySemRecriarPendente(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "delta.db")
-	s, err := Open(path)
+	s, err := Open(path, secrets.NewStore(filepath.Dir(path)))
 	require.NoError(t, err)
 	ref := referenciaPendente("full", 1)
 	confirmaFull(t, s, ref)
 	require.NoError(t, s.Close())
-	s, err = Open(path)
+	s, err = Open(path, secrets.NewStore(filepath.Dir(path)))
 	require.NoError(t, err)
 	defer s.Close()
 	require.NoError(t, s.ConfirmPending(ref, manifestoFull(ref.JobID), strings.Repeat("a", 64)))
@@ -321,7 +322,7 @@ func TestDeltaInvalidoPreservaEstadoEFullObrigatorio(t *testing.T) {
 
 func abreStore(t *testing.T) *Store {
 	t.Helper()
-	s, err := Open(filepath.Join(t.TempDir(), "delta.db"))
+	s, err := Open(filepath.Join(t.TempDir(), "delta.db"), secrets.NewStore(t.TempDir()))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	return s
@@ -351,7 +352,7 @@ func confirmaFull(t *testing.T, s *Store, ref PendingRef) {
 
 func TestStore_GetCommitted_Empty(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "delta.db")
-	s, err := Open(path)
+	s, err := Open(path, secrets.NewStore(filepath.Dir(path)))
 	require.NoError(t, err)
 	defer s.Close()
 	key := SourceKey{Source: "cnes", Intent: "estabelecimentos", Competencia: "202605"}
@@ -362,7 +363,7 @@ func TestStore_GetCommitted_Empty(t *testing.T) {
 
 func TestStore_BeginPending_Commit_Promotes(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "delta.db")
-	s, err := Open(path)
+	s, err := Open(path, secrets.NewStore(filepath.Dir(path)))
 	require.NoError(t, err)
 	defer s.Close()
 	key := SourceKey{Source: "cnes", Intent: "estabelecimentos", Competencia: "202605"}
@@ -380,7 +381,7 @@ func TestStore_BeginPending_Commit_Promotes(t *testing.T) {
 
 func TestStore_BeginPending_Abort_LeavesCommittedUnchanged(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "delta.db")
-	s, err := Open(path)
+	s, err := Open(path, secrets.NewStore(filepath.Dir(path)))
 	require.NoError(t, err)
 	defer s.Close()
 	key := SourceKey{Source: "cnes", Intent: "estabelecimentos", Competencia: "202605"}
@@ -404,7 +405,7 @@ func TestStore_BeginPending_Abort_LeavesCommittedUnchanged(t *testing.T) {
 
 func TestStore_BeginPending_ConcurrentReturnsErrPendingExists(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "delta.db")
-	s, err := Open(path)
+	s, err := Open(path, secrets.NewStore(filepath.Dir(path)))
 	require.NoError(t, err)
 	defer s.Close()
 	key := SourceKey{Source: "cnes", Intent: "estabelecimentos", Competencia: "202605"}
@@ -420,7 +421,7 @@ func TestStore_BeginPending_ConcurrentReturnsErrPendingExists(t *testing.T) {
 
 func TestStore_GarbageCollectStalePending(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "delta.db")
-	s, err := Open(path)
+	s, err := Open(path, secrets.NewStore(filepath.Dir(path)))
 	require.NoError(t, err)
 	defer s.Close()
 	key := SourceKey{Source: "cnes", Intent: "estabelecimentos", Competencia: "202605"}
@@ -440,7 +441,7 @@ func TestStore_GarbageCollectStalePending(t *testing.T) {
 }
 
 func TestReconcileRawPendingRemoveSomenteRefsSemEnvelope(t *testing.T) {
-	store, err := Open(filepath.Join(t.TempDir(), "delta.db"))
+	store, err := Open(filepath.Join(t.TempDir(), "delta.db"), secrets.NewStore(t.TempDir()))
 	require.NoError(t, err)
 	defer store.Close()
 	orphan := referenciaPendente("orphan", 1)
