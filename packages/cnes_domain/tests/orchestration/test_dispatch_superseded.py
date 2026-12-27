@@ -68,7 +68,9 @@ def test_execucao_encerrada_libera_sem_escrever_no_dispatch_atual(
     assert proof["execution_ref"] == _REF
 
 
-@pytest.mark.parametrize("mismatch", ["execution", "digest", "same_generation", "legacy"])
+@pytest.mark.parametrize(
+    "mismatch", ["execution", "digest", "same_generation", "older_generation", "legacy"]
+)
 def test_execucao_encerrada_sem_vinculo_com_o_permit_superado_retem(
     native: Any, mismatch: str
 ) -> None:
@@ -80,6 +82,8 @@ def test_execucao_encerrada_sem_vinculo_com_o_permit_superado_retem(
         probe.observation = replace(_ENDED, request_sha256="b" * 64)
     elif mismatch == "same_generation":
         control.dispatch = _next_generation(generation=1)
+    elif mismatch == "older_generation":
+        gate.permit = replace(gate.permit, generation=3)
     else:
         gate.permit = replace(gate.permit, generation=None)
     original = gate.permit
