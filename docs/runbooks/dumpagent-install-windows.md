@@ -196,6 +196,11 @@ O `config.env` só é lido no `install`. Depois de corrigi-lo, rode `uninstall` 
 apagar a pasta), `install --config` e `Start-Service`. Rodar `dumpagent.exe run` não ajuda a
 diagnosticá-lo: não lê o arquivo e grava no mesmo log, não no console.
 
+### CPF em cópias antigas do delta
+
+A cifra vale para o `state\delta.db` atual. Blocos antigos do disco, cópias de sombra (VSS) e backups
+feitos antes da atualização continuam com CPF em claro: trate-os como dado pessoal.
+
 ### Chave do delta perdida
 
 O agente não inicia sem a chave que cifrou `state\delta.db`. Se houver cópia de

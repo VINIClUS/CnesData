@@ -80,12 +80,15 @@ func (c *identityCodec) open(context string, sealed []byte) ([]byte, error) {
 // Legacy identities are printable text, so the version byte tells both formats apart.
 func isSealed(key []byte) bool { return len(key) > 0 && key[0] == sealedVersion }
 
+func (c *identityCodec) sealRecord(identity, hash []byte) (key, value []byte) {
+	return c.seal(identityContext, identity), c.seal(hashContextPrefix+string(identity), hash)
+}
+
 func (c *identityCodec) put(b *bbolt.Bucket, identity string, hash []byte) error {
 	if identity == "" {
 		return bbolt.ErrKeyRequired
 	}
-	return b.Put(c.seal(identityContext, []byte(identity)),
-		c.seal(hashContextPrefix+identity, hash))
+	return b.Put(c.sealRecord([]byte(identity), hash))
 }
 
 func (c *identityCodec) read(key, value []byte) (string, [32]byte, error) {
@@ -110,8 +113,7 @@ func (c *identityCodec) saveCheck(tx *bbolt.Tx) error {
 	return b.Put([]byte(identityKeyCheck), c.seal(identityKeyCheck, []byte(identityKeyBucket)))
 }
 
-// openIdentityCodec creates the key only while no record depends on it, so a lost key fails closed.
-func openIdentityCodec(db *bbolt.DB, keys *secrets.Store) (*identityCodec, error) {
+func readKeyCheck(db *bbolt.DB) ([]byte, error) {
 	var check []byte
 	err := db.View(func(tx *bbolt.Tx) error {
 		if b := tx.Bucket([]byte(identityKeyBucket)); b != nil {
@@ -119,10 +121,16 @@ func openIdentityCodec(db *bbolt.DB, keys *secrets.Store) (*identityCodec, error
 		}
 		return nil
 	})
+	return check, err
+}
+
+// openIdentityCodec creates the key only while no record depends on it, so a lost key fails closed.
+func openIdentityCodec(db *bbolt.DB, keys *secrets.Store, create bool) (*identityCodec, error) {
+	check, err := readKeyCheck(db)
 	if err != nil {
 		return nil, err
 	}
-	master, err := loadIdentityKey(keys, check == nil)
+	master, err := loadIdentityKey(keys, create && check == nil)
 	if err != nil {
 		return nil, err
 	}

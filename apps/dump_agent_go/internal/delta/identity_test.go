@@ -3,6 +3,7 @@ package delta
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -120,4 +121,34 @@ func TestRegistroEmClaroNoEstadoCifradoNaoELido(t *testing.T) {
 	}))
 	_, err := s.GetCommitted(ref.SourceKey)
 	require.ErrorContains(t, err, "delta_record=unsealed")
+}
+
+// Expected values come from an independent implementation (Python cryptography).
+func TestCifraReproduzVetorConhecido(t *testing.T) {
+	codec := chaveDeTeste(t, 1)
+	key, value := codec.sealRecord([]byte("00000000191"), bytes.Repeat([]byte{7}, 32))
+	require.Equal(t, "01bd8e694035f20ecd7ce9edfbaa87a4881c995836cdef903554d3132496c3910e64c1d6e1b7af18",
+		hex.EncodeToString(key))
+	require.Equal(t, "01a5376d58bf02f817c1d93d32d441038db3bc7bd48fbb1bdc241f2d16be3afe279067dfaa15d3f7"+
+		"e4711c3d969cc1e54013a4c1de336c5b6a10ec2b14", hex.EncodeToString(value))
+}
+
+func TestNonceMudaComTextoEComContexto(t *testing.T) {
+	codec := chaveDeTeste(t, 1)
+	nonce := func(context, plain string) string {
+		return string(codec.seal(context, []byte(plain))[1 : 1+codec.aead.NonceSize()])
+	}
+	require.NotEqual(t, nonce("a", "x"), nonce("a", "y"))
+	require.NotEqual(t, nonce("a", "x"), nonce("b", "x"))
+	require.NotEqual(t, nonce("a", "bx"), nonce("ab", "x"))
+}
+
+func TestHashTrocadoEntreIdentidadesERecusado(t *testing.T) {
+	codec := chaveDeTeste(t, 1)
+	first, firstHash := codec.sealRecord([]byte("a"), make([]byte, 32))
+	_, secondHash := codec.sealRecord([]byte("b"), make([]byte, 32))
+	_, _, err := codec.read(first, firstHash)
+	require.NoError(t, err)
+	_, _, err = codec.read(first, secondHash)
+	require.ErrorContains(t, err, "delta_record=unauthenticated")
 }

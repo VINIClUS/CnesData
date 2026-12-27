@@ -24,7 +24,7 @@ func Open(path string, keys *secrets.Store) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	codec, err := openIdentityCodec(db, keys)
+	codec, err := openIdentityCodec(db, keys, true)
 	if err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
@@ -37,7 +37,7 @@ func Open(path string, keys *secrets.Store) (*Store, error) {
 			return nil, err
 		}
 	}
-	if err := db.Update(func(tx *bbolt.Tx) error { return initRoots(tx, codec) }); err != nil {
+	if err := updateOwned(db, func(tx *bbolt.Tx) error { return initRoots(tx, codec) }); err != nil {
 		return nil, errors.Join(fmt.Errorf("init_roots: %w", err), db.Close())
 	}
 	return &Store{db: db, codec: codec}, nil
@@ -52,6 +52,23 @@ func initRoots(tx *bbolt.Tx, codec *identityCodec) error {
 		}
 	}
 	return codec.saveCheck(tx)
+}
+
+// Verify confere em leitura se keys abre o estado; não cria chave nem migra.
+//
+// Raises: delta_identity_key=* com a chave ausente ou trocada; bbolt_open com o arquivo inválido.
+func Verify(path string, keys *secrets.Store, timeout time.Duration) (err error) {
+	db, err := bbolt.Open(path, 0o600, &bbolt.Options{ReadOnly: true, Timeout: timeout})
+	if err != nil {
+		return fmt.Errorf("bbolt_open: %w", err)
+	}
+	defer func() { err = errors.Join(err, db.Close()) }()
+	check, err := readKeyCheck(db)
+	if err != nil || check == nil {
+		return err
+	}
+	_, err = openIdentityCodec(db, keys, false)
+	return err
 }
 
 func openRestricted(path string) (*bbolt.DB, error) {

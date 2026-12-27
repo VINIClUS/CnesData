@@ -2,6 +2,7 @@ package delta
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -147,7 +148,7 @@ func TestQuedaAntesDaTrocaMantemOriginalERefazMigracao(t *testing.T) {
 			target := legacy.path + migrationSuffix
 			db, err := bbolt.Open(legacy.path, 0o600, nil)
 			require.NoError(t, err)
-			codec, err := openIdentityCodec(db, legacy.keys)
+			codec, err := openIdentityCodec(db, legacy.keys, true)
 			require.NoError(t, err)
 			require.NoError(t, writeSealedCopy(db, target, codec))
 			require.NoError(t, db.Close())
@@ -211,4 +212,82 @@ func TestReaberturaDoEstadoCifradoNaoMigraDeNovo(t *testing.T) {
 		require.False(t, again)
 		require.NoError(t, s.Close())
 	}
+}
+
+func TestResiduoDeVersaoAntigaSaiMesmoSemRegistroVivoEmClaro(t *testing.T) {
+	legacy := gravaLegado(t)
+	s, err := Open(legacy.path, legacy.keys)
+	require.NoError(t, err)
+	require.NoError(t, s.Close())
+	stale := referenciaPendente("descartado", 9)
+	rows := make(map[string][]byte, 800)
+	for i := range 800 {
+		rows[fmt.Sprintf("%s-%04d", syntheticIdentity, i)] = hashLegado(6)
+	}
+	alteraLegado(t, legacy.path, func(tx *bbolt.Tx) error {
+		gravaLinhas(t, tx, rawPendingBucket, stale.path(), rows)
+		return nil
+	})
+	alteraLegado(t, legacy.path, func(tx *bbolt.Tx) error {
+		return deleteNestedPrune(tx.Bucket([]byte(rawPendingBucket)), stale.path())
+	})
+	data, err := os.ReadFile(legacy.path)
+	require.NoError(t, err)
+	require.True(t, strings.Contains(string(data), syntheticCPF))
+	exigeEstadoMigrado(t, legacy)
+}
+
+func TestEscritasDoProprioAgenteNaoForcamRecopia(t *testing.T) {
+	s := abreStore(t)
+	exigeProprio := func() {
+		foreign, err := needsIdentityMigration(s.db)
+		require.NoError(t, err)
+		require.False(t, foreign)
+	}
+	exigeProprio()
+	ref := referenciaPendente("full", 1)
+	confirmaFull(t, s, ref)
+	exigeProprio()
+	require.NoError(t, s.RequireFull(ref, "gap"))
+	exigeProprio()
+	pending, err := s.BeginPending(ref.SourceKey, "job")
+	require.NoError(t, err)
+	exigeProprio()
+	require.NoError(t, pending.Commit())
+	exigeProprio()
+	_, err = s.ReconcileRawPending(nil)
+	require.NoError(t, err)
+	exigeProprio()
+	require.Error(t, s.update(func(*bbolt.Tx) error { return ErrPendingExists }))
+	exigeProprio()
+}
+
+func TestMigracaoGravaEmOrdemDeChave(t *testing.T) {
+	legacy := gravaLegado(t)
+	key := legacy.committed.SourceKey
+	key.Competencia = "202607"
+	rows := make(map[string][]byte, 100_000)
+	for i := range 100_000 {
+		rows[fmt.Sprintf("%06d", i)] = hashLegado(1)
+	}
+	db, err := bbolt.Open(legacy.path, 0o600, nil)
+	require.NoError(t, err)
+	require.NoError(t, db.Update(func(tx *bbolt.Tx) error {
+		b, err := createNested(tx.Bucket([]byte(committedBucket)), key.BucketPath())
+		require.NoError(t, err)
+		for i := range len(rows) {
+			name := fmt.Sprintf("%06d", i)
+			require.NoError(t, b.Put([]byte(name), rows[name]))
+		}
+		return nil
+	}))
+	require.NoError(t, db.Close())
+	start := time.Now()
+	s, err := Open(legacy.path, legacy.keys)
+	require.NoError(t, err)
+	defer s.Close()
+	require.Less(t, time.Since(start), 15*time.Second)
+	committed, err := s.GetCommitted(key)
+	require.NoError(t, err)
+	require.Len(t, committed, len(rows))
 }
