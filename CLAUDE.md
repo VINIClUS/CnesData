@@ -190,8 +190,8 @@ aqui). Per-app env vars (`PROFILE`, etc): ver `apps/<app>/CLAUDE.md`.
   ou object store). `/billing` autoriza no próprio contexto; workers passam `tenant_id` explícito.
   Tenant só da credencial; exceções no ADR 0008.
 - Quality gates: 3 suites em `tests/{property,chaos,negative}/`. Markers: `race`, `chaos`,
-  `chaos_infra`, `negative`. Violações aplicam label `needs-*-review` (informativo, não bloqueia
-  merge; ver `docs/quality/governance.md`).
+  `chaos_infra`, `negative`. Falha dos checks pesados noturnos em PR aplica a label `needs-quality-review`
+  (informativo, não bloqueia merge; ver `docs/quality/governance.md`).
 - Per-app coverage/test gates (ex.: Go coverage 65%): ver `apps/<app>/CLAUDE.md`.
 - Nenhum runner self-hosted: todo job do GitHub Actions roda em runner
   hospedado, sem credencial de SSH ou de deploy; nunca use `runs-on: self-hosted`.

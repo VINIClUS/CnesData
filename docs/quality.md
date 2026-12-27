@@ -52,13 +52,13 @@ recuperáveis do commit `680ece4d`. Complexidade cognitiva e duplicação ficam 
 | Testes | stateful, diferencial, golden Go→Python, `inline-snapshot`; contrato e diferencial do gate de ambiente; contrato do livro de cota; fixtures do data plane | `checks.d/45-behavior.sh` (perfil `ci`), `nightly.d/20` (perfil `nightly`), `nightly.d/71` (gate), `nightly.d/72` (cota); snapshots na fase `apps` | ativo |
 | Testes | mutmut, schemathesis | ratchet de score `mutmut` (job `mutation` do `Quality nightly`); schemathesis em `checks.d/50` (amostra) e `nightly.d/45` | ativo |
 | Testes | ordem aleatória (`pytest-randomly`) | `nightly.d/50` | ativo |
-| Testes | corrida, caos e entrada inválida (`tests/{property,chaos,negative}/`) | fase `root` de `ci_python_gate.sh`, required `lint-test-coverage`; jobs próprios informativos em `python-quality.yml` ([governance.md](quality/governance.md#workflows-python-além-do-ciyml)) | ativo |
+| Testes | corrida, caos e entrada inválida (`tests/{property,chaos,negative}/`) | fase `root` de `ci_python_gate.sh`, required `lint-test-coverage`; as que pedem DynamoDB Local, no job informativo `acceptance-matrix` ([governance.md](quality/governance.md#workflows-fora-dos-checks-exigidos)) | ativo |
 | Formal | TLA+/TLC: claims e leases, bind de dispatch, outbox (`formal/control_plane/`) | `nightly.d/60`; conformidade das transições na suíte rápida | ativo |
 | Formal | CrossHair | `nightly.d/70` | ativo |
 | Formal | modelo Lean 4 da reconstrução CDC, com provas e vetores | `nightly.d/65`; vetores na suíte rápida | ativo |
 | Runtime | pós-condição de PII em todo documento de serving (`pii_field_in_serving`) | na própria escrita do serving | ativo |
 | Runtime | simulação por seed de claims e outbox com falhas combinadas (`contracts/claim_simulation.py`) | suíte rápida + `nightly.d/73` | ativo |
-| Agente | skills `.claude/`, hook de formatação (`.claude/settings.json`), prompt de review (só PRs para `main`; workflow desabilitado no GitHub) | sem gate; o hook nunca bloqueia | ativo (review inativo) |
+| Agente | skills `.claude/`, hook de formatação (`.claude/settings.json`) | sem gate; o hook nunca bloqueia | ativo |
 
 "Required" quer dizer exigido pelo GitHub para o merge. Os testes de `cnes_contracts` não rodam em
 `ci_python_gate.sh`; rode-os à mão ao mexer no pacote (`uv run pytest packages/cnes_contracts -q`).

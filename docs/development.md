@@ -147,9 +147,9 @@ make build-windows
 ```
 
 Quando o agente ou suas entradas mudam, o check obrigatório do PR roda
-`bash scripts/ci_go_gate.sh gate` (na raiz, com golangci-lint 2.14.0). Em 2026-12-23,
-`dump-agent-go.yml` estava desativado: a cobertura mínima de 65% e as integrações só rodam no GitHub
-se ele for [religado](quality/governance.md#workflows-python-além-do-ciyml). Para rodar local:
+`bash scripts/ci_go_gate.sh gate` (na raiz, com golangci-lint 2.14.0). A cobertura
+mínima de 65%, as integrações e o fuzz rodam no GitHub só por disparo manual de
+[`dump-agent-go-extended.yml`](quality/governance.md#workflows-fora-dos-checks-exigidos). Para medir a cobertura local:
 
 ```bash
 go test -race -count=1 -coverprofile=coverage.out ./...
@@ -157,13 +157,6 @@ grep -v -E "internal/apiclient/generated\.go|cmd/|internal/service/|_windows\.go
   coverage.out > coverage.filtered.out
 go tool cover -func=coverage.filtered.out | tail -1
 ```
-
-Só com o workflow ativo, estas labels ligam a integração no PR (push e agenda dispensam label):
-
-| Label | Efeito |
-|---|---|
-| `run-windows-integration` | Roda a integração do Firebird no Windows |
-| `run-integration` | Roda a integração do SIA no Linux |
 
 Release: job Jenkins `cnesdata-edge/dumpagent` (`Jenkinsfile.dumpagent`, `deploy/ci/dumpagent.sh`).
 Corte, dry-run, canais e rollback: [dumpagent-release.md](runbooks/dumpagent-release.md).
