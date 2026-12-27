@@ -8,7 +8,13 @@ import pytest
 from botocore.exceptions import ClientError
 
 from cnes_domain.control_plane.commands import RefuseRunDispatchStart
-from cnes_domain.environment_gate.gate import REFUSED_START_STATE, BindUnitPermit
+from cnes_domain.environment_gate.gate import (
+    REFUSED_START_STATE,
+    AcquireUnitPermit,
+    BindUnitPermit,
+    PermitHolder,
+    ReleaseUnitPermit,
+)
 from packages.cnes_infra.tests.control_plane.test_dynamodb_promotion_snapshot import NOW, seed
 from packages.cnes_infra.tests.control_plane.test_dynamodb_promotion_snapshot import (
     ddb as dynamodb_fixture,
@@ -81,10 +87,22 @@ def test_recusa_nao_marca_permit_com_execucao_vinculada(sent: _Sent) -> None:
 
 def test_recusa_nao_marca_envio_que_nao_foi_reivindicado(ddb: Any) -> None:
     adapter, _ = ddb
-    *_, claim = seed(adapter)
+    dispatch, _, unclaimed, claim, start = seed(adapter)
+    assert adapter.release_unit_permit(ReleaseUnitPermit("prod", unclaimed.token, NOW, NOW))
+    holder = PermitHolder(
+        dispatch.tenant_id,
+        dispatch.run_id,
+        dispatch.dispatch_id,
+        claim.generation,
+        claim.request_sha256,
+    )
+    assert adapter.acquire_unit_permit(AcquireUnitPermit("prod", holder, NOW, 300)).permit
     original = _permit(adapter)
+    assert original.start_state == "RESERVED"
+    same_claim = claim.model_copy(update={"permit_token": original.token})
 
-    assert not adapter.refuse_run_dispatch_start(_refusal(claim))
+    refusal = _refusal(start.model_copy(update={"claim": same_claim}))
+    assert not adapter.refuse_run_dispatch_start(refusal)
     assert _permit(adapter) == original
 
 
