@@ -36,6 +36,7 @@ from cnes_domain.environment_gate import (
     require_environment,
 )
 from cnes_domain.orchestration.dispatch_compensation import (
+    canceled_unsent,
     close_refused_start,
     permit_dispatch,
     reserved_claim,
@@ -494,11 +495,7 @@ class EnvironmentAdmission:
             return False
         claim = reserved_claim(dispatch, permit, permit.request_sha256)
         if dispatch.state is DispatchState.TERMINAL:
-            return (
-                dispatch.terminal_outcome is DispatchOutcome.CANCELED
-                and dispatch.start_claim == claim
-                and dispatch.canceled_before_send
-            )
+            return canceled_unsent(dispatch, claim)
         canceled = self._control_plane.cancel_reserved_run_dispatch(
             CancelReservedRunDispatch(
                 tenant_id=dispatch.tenant_id,

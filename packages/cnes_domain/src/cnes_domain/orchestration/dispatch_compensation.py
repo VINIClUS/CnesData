@@ -187,6 +187,17 @@ def supersedes(dispatch: RunDispatch | None, permit: UnitPermit) -> bool:
     )
 
 
+def canceled_unsent(dispatch: RunDispatch, claim: DispatchStartClaim) -> bool:
+    """Returns: True se o dispatch encerrado foi cancelado sem que o envio fosse possível."""
+    if dispatch.terminal_outcome is not DispatchOutcome.CANCELED:
+        return False
+    # Billing revocation closes a reservation without a claim. The claim is written before any send
+    # and is never erased, and a closed dispatch takes no new one: its absence proves no send.
+    if dispatch.start_claim is None:
+        return dispatch.execution_ref is None
+    return dispatch.canceled_before_send and dispatch.start_claim == claim
+
+
 def unsent_evidence(control_plane: ControlPlanePort, permit: UnitPermit) -> dict[str, object]:
     """Returns: Dispatch cancelado antes do envio, ou o da geração que superou o permit."""
     dispatch = permit_dispatch(control_plane, permit)

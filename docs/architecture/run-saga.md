@@ -164,6 +164,7 @@ semáforo e pergunta ao Step Functions o que aconteceu com aquela execução:
 | Rodando | Completa o bind que faltou ou renova o lease: a recuperação é para a frente |
 | Terminada | Se o dispatch gravado na run ainda for o do dono do semáforo, fecha-o com o resultado real; em seguida, libera o semáforo |
 | Não existe, dispatch `RESERVED` | Cancela a reserva e libera o semáforo |
+| Não existe, semáforo `RESERVED`, dispatch já fechado `CANCELED` sem `start_claim` | Libera com `CANCEL_BEFORE_SEND` (ver [revogação](#quando-a-revogação-fecha-o-dispatch)) |
 | Não existe, mas o semáforo tem a referência dela | Nada; o semáforo continua ocupado |
 | Não existe, semáforo marcado `REFUSED` | Fecha o dispatch como `FAILED`, se ainda for o dele e estiver aberto, e libera o semáforo com `START_REFUSED` |
 | Não existe, dispatch `STARTING` sem a marca de recusa | Nada; o semáforo continua ocupado, porque a execução ainda pode aparecer |
@@ -182,6 +183,21 @@ a execução do dono:
 | Rodando, ou não existe com referência gravada | Nada |
 
 A marca `REFUSED` vale em qualquer geração: ela fica no semáforo, e não no dispatch que a run sobrescreve.
+
+### Quando a revogação fecha o dispatch
+
+A revogação de billing fecha o dispatch aberto como `CANCELED`, sem olhar o semáforo e sem gravar
+`canceled_before_send`. Só a reserva com lease vencido fica como está, e o `reconcile` a cancela. O que
+separa os casos é o `start_claim`:
+
+- **Sem `start_claim`:** o envio nunca foi reivindicado. O claim é gravado antes de qualquer envio, na
+  mesma transação que leva o semáforo a `STARTING`, nunca é apagado, e um dispatch fechado não aceita
+  outro. O semáforo sai, e a escrita que o libera ainda exige `RESERVED` e nenhuma referência.
+- **Com `start_claim`:** o envio pode estar em voo. O semáforo fica ocupado até aparecer o fim da
+  execução ou a marca `REFUSED`.
+
+Se o claim e a revogação disputam o mesmo dispatch, só uma das escritas passa: ou o claim falha e nada
+é enviado, ou a revogação relê e fecha o dispatch com o claim gravado.
 
 Limites do `reconcile`:
 
