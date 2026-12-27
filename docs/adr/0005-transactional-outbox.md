@@ -79,11 +79,12 @@ citada em Fontes, põe entre os não objetivos a entrega exatamente uma vez quan
 - Um evento cuja releitura, entrega ou marcação sempre falha continua pendente e é retentado
   quando o cursor dá a volta. `DispatchResult` só tem contadores: sem fila de mortos, limite de
   tentativas ou espera crescente.
-- Um registro que não decodifica (não vira um `OutboxEvent` válido) faz falhar a leitura da
-  página inteira: `read_outbox_page` decodifica fora do tratamento por evento de
-  `dispatch_once`. O cursor não avança nem dá a volta: essa página, os eventos seguintes e os
-  que aguardavam nova tentativa esperam correção manual. Não procuramos um caminho de produção
-  que grave um registro assim.
+- Um registro que não decodifica (não vira um `OutboxEvent` válido) não é entregue e espera
+  correção manual. `read_outbox_page` o pula, registra a chave no log e o conta em
+  `OutboxPage.unreadable`; `dispatch_once` soma esse total às falhas. O cursor avança e os outros
+  eventos saem. A cada volta do cursor o registro falha de novo, e a tarefa termina com código 1.
+  Até a [issue #820](https://github.com/VINIClUS/CnesData/issues/820), ele travava a página
+  inteira. Não procuramos um caminho de produção que grave um registro assim.
 - Cada execução trata só uma página de até 100 eventos.
 - A entrega periódica precisa de um agendamento. Segundo o IaC
   (infraestrutura como código), o

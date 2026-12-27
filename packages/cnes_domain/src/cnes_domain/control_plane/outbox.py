@@ -21,11 +21,12 @@ class OutboxCursor:
 
 @dataclass(frozen=True, slots=True)
 class OutboxPage:
-    """Eventos, token esperado e próxima posição candidata."""
+    """Eventos, token esperado, próxima posição e total de pendentes ilegíveis."""
 
     events: tuple[OutboxEvent, ...]
     expected: OutboxCursor | None
     next_cursor: OutboxCursor
+    unreadable: int = 0
 
 
 def next_outbox_cursor(expected: OutboxCursor | None, position: str | None) -> OutboxCursor:

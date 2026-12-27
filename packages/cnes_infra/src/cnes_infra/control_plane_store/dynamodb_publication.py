@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import TYPE_CHECKING, Any
 
 from botocore.exceptions import ClientError
+from pydantic import ValidationError
 
 from cnes_domain.control_plane import (
     BeginIdempotency,
@@ -48,6 +50,12 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from cnes_domain.kernel import TenantId
+
+logger = logging.getLogger(__name__)
+
+
+class _UnreadableOutboxEvent(Exception):
+    pass
 
 
 class DynamoDBPublication(DynamoDBHost):
@@ -271,17 +279,20 @@ class DynamoDBPublication(DynamoDBHost):
         item = self._get_item(key)
         if item is None or item.get("entity", {}).get("S") != "OUTBOXEVENT":
             return None
-        event = decode_model(item, OutboxEvent)
         current_index = (item.get("gsi6pk"), item.get("gsi6sk"))
         candidate_index = (candidate.get("gsi6pk"), candidate.get("gsi6sk"))
-        if event.delivered_at is not None or current_index != candidate_index:
+        if current_index != candidate_index:
             return None
-        return event
+        try:
+            event = decode_model(item, OutboxEvent)
+        except (KeyError, ValidationError) as error:
+            raise _UnreadableOutboxEvent from error
+        return event if event.delivered_at is None else None
 
     def read_outbox_page(self, cursor: OutboxCursor | None, limit: int) -> OutboxPage:
         """Args: Cursor opcional e limite da página bruta.
-        Returns: Eventos revalidados, token esperado e próxima geração.
-        Raises: ValueError ou erros do SDK e de decodificação.
+        Returns: Eventos revalidados, tokens e total de pendentes ilegíveis.
+        Raises: ValueError ou erros do SDK.
         """
         if limit < 1:
             raise ValueError("limit=invalid")
@@ -299,17 +310,24 @@ class DynamoDBPublication(DynamoDBHost):
             request["ExclusiveStartKey"] = json.loads(expected.position)
         response = self._client.query(**request)
         events: dict[str, OutboxEvent] = {}
+        unreadable: set[tuple[str, str]] = set()
         for candidate in response.get("Items", ()):
             key = (
                 candidate.get("base_pk", candidate["pk"])["S"],
                 candidate.get("base_sk", candidate["sk"])["S"],
             )
-            event = self._pending_outbox_event(candidate, key)
+            try:
+                event = self._pending_outbox_event(candidate, key)
+            except _UnreadableOutboxEvent:
+                logger.warning("outbox_event_unreadable pk=%s sk=%s", *key)
+                unreadable.add(key)
+                continue
             if event is not None and key == outbox_key(event.event_id):
                 events[event.event_id] = event
         last_key = response.get("LastEvaluatedKey")
         position = json.dumps(last_key, sort_keys=True) if last_key else None
-        return OutboxPage(tuple(events.values()), expected, next_outbox_cursor(expected, position))
+        following = next_outbox_cursor(expected, position)
+        return OutboxPage(tuple(events.values()), expected, following, len(unreadable))
 
     def advance_outbox_cursor(
         self,
