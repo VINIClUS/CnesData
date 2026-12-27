@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, cast
 from botocore.exceptions import ClientError
 
 from cnes_domain.control_plane import claim_matches
-from cnes_domain.execution import ExecutionStatus, StartRunExecution
+from cnes_domain.execution import ExecutionStartRefused, ExecutionStatus, StartRunExecution
 from cnes_infra.executor.step_functions_probe import (
     ProcessorExecutionUnavailable,
     StepFunctionsExecutionProbe,
@@ -56,6 +56,9 @@ _FAILURE_ABSORBING_FIELDS = (
 )
 
 
+_START_REFUSALS = frozenset(
+    {"AccessDeniedException", "StateMachineDoesNotExist", "ExecutionLimitExceeded"},
+)
 _ITEM_SELECTOR = {
     "tenant_id.$": "$.tenant_id",
     "run_id.$": "$.run_id",
@@ -63,6 +66,10 @@ _ITEM_SELECTOR = {
     "dispatch_id.$": "$.dispatch_id",
     "unit_id.$": "$$.Map.Item.Value",
 }
+
+
+class ProcessorStartRefused(ProcessorExecutionUnavailable, ExecutionStartRefused):
+    """`StartExecution` recusado no único envio: nenhuma execução foi criada."""
 
 
 class IncompatibleStateMachine(Exception):
@@ -93,6 +100,16 @@ def _payload(request: StartRunExecution) -> str:
         separators=(",", ":"),
         sort_keys=True,
     )
+
+
+def _start_failure(error: ClientError) -> ProcessorExecutionUnavailable:
+    code = _error_code(error)
+    metadata = cast("dict[str, dict[str, int]]", error.response).get("ResponseMetadata", {})
+    # An earlier attempt whose response was lost may have started the execution, and
+    # DescribeExecution is eventually consistent: only a refusal without retries is proof.
+    if code in _START_REFUSALS and metadata.get("RetryAttempts") == 0:
+        return ProcessorStartRefused(code)
+    return ProcessorExecutionUnavailable(code)
 
 
 def _describe_state_machine(client: BaseClient, state_machine_arn: str) -> dict[str, Any]:
@@ -289,7 +306,12 @@ class StepFunctionsExecutor:
         self._state_machine_arn = _require_state_machine_arn(state_machine_arn)
 
     def start(self, request: StartRunExecution) -> str:
-        """Inicia a execução; reaproveita a existente em replay do mesmo dispatch."""
+        """Inicia a execução; reaproveita a existente em replay do mesmo dispatch.
+
+        Raises:
+            ProcessorStartRefused: recusa definitiva no único envio.
+            ProcessorExecutionUnavailable: falha ambígua ou conflito de nome.
+        """
         payload = _payload(request)
         try:
             response = self._client.start_execution(
@@ -299,7 +321,7 @@ class StepFunctionsExecutor:
             )
         except ClientError as error:
             if _error_code(error) != "ExecutionAlreadyExists":
-                raise ProcessorExecutionUnavailable(_error_code(error)) from error
+                raise _start_failure(error) from error
             return self._confirm_existing(request.dispatch_id, payload)
         return response["executionArn"]
 
@@ -344,6 +366,7 @@ class StepFunctionsExecutor:
 __all__ = [
     "IncompatibleStateMachine",
     "ProcessorExecutionUnavailable",
+    "ProcessorStartRefused",
     "ProductionNetworkPolicy",
     "StepFunctionsExecutionProbe",
     "StepFunctionsExecutor",

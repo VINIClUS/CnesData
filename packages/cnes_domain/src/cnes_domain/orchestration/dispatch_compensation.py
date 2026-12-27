@@ -1,4 +1,4 @@
-"""Compensação do início: decide se a execução cujo registro falhou deve ser parada."""
+"""Falha do início: para a execução não registrada ou fecha o dispatch do envio recusado."""
 
 from __future__ import annotations
 
@@ -6,11 +6,12 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from cnes_domain.control_plane import DispatchState, RunState, RunUnitState
-from cnes_domain.execution import CancelRunExecution
+from cnes_domain.control_plane import DispatchOutcome, DispatchState, RunState, RunUnitState
+from cnes_domain.execution import CancelRunExecution, ExecutionStartRefused
 
 if TYPE_CHECKING:
     from cnes_domain.control_plane import BindRunDispatch, FinishRunDispatch, RunDispatch
+    from cnes_domain.environment_gate import UnitPermit
     from cnes_domain.execution import ProcessorExecutorPort
     from cnes_domain.ports import ControlPlanePort
 
@@ -101,6 +102,52 @@ def compensate_failed_start(
     )
     _cancel_execution(executor, bind)
     control_plane.finish_run_dispatch(failure.finish)
+
+
+def record_refused_start(
+    control_plane: ControlPlanePort,
+    finish: FinishRunDispatch,
+    error: Exception,
+) -> None:
+    """Fecha FAILED o dispatch reivindicado cujo envio foi recusado; erro ambíguo não grava nada.
+
+    Raises:
+        Exception: Erro do fechamento, sem tratamento.
+    """
+    if finish.claim is None or not isinstance(error, ExecutionStartRefused):
+        return
+    logger.warning(
+        "dispatch_start_refused tenant_id=%s run_id=%s dispatch_id=%s error=%s",
+        finish.tenant_id,
+        finish.run_id,
+        finish.dispatch_id,
+        error,
+    )
+    control_plane.finish_run_dispatch(finish)
+
+
+def permit_dispatch(control_plane: ControlPlanePort, permit: UnitPermit) -> RunDispatch | None:
+    """Returns: Dispatch gravado na run do dono do permit, de qualquer geração."""
+    return control_plane.get_run_dispatch(permit.holder.tenant_id, permit.holder.run_id)
+
+
+def start_was_refused(control_plane: ControlPlanePort, permit: UnitPermit) -> bool:
+    """Returns: True se o envio deste permit foi fechado FAILED sem execução vinculada."""
+    if permit.start_state != DispatchState.STARTING or permit.execution_ref is not None:
+        return False
+    dispatch = permit_dispatch(control_plane, permit)
+    if dispatch is None or dispatch.dispatch_id != permit.holder.dispatch_id:
+        return False
+    # A revocation closes CANCELED while its send may be in flight: only FAILED proves the refusal.
+    if dispatch.terminal_outcome is not DispatchOutcome.FAILED:
+        return False
+    claim = dispatch.start_claim
+    return (
+        dispatch.execution_ref is None
+        and claim is not None
+        and (claim.permit_token, claim.generation, claim.request_sha256)
+        == (permit.token, permit.generation, permit.request_sha256)
+    )
 
 
 def _is_bound(stored: RunDispatch, bind: BindRunDispatch) -> bool:

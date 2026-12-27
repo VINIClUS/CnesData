@@ -57,6 +57,9 @@ class StartAdmission:
             claim=claim,
         )
 
+    def refuse(self, dispatch: RunDispatch, claim: DispatchStartClaim | None) -> FinishRunDispatch:
+        return self.cancel(dispatch, claim).model_copy(update={"outcome": DispatchOutcome.FAILED})
+
 
 def claim_dispatch_start(
     control_plane: ControlPlanePort,
