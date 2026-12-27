@@ -493,9 +493,9 @@ class EnvironmentAdmission:
             or permit.request_sha256 is None
         ):
             return False
-        claim = reserved_claim(dispatch, permit, permit.request_sha256)
         if dispatch.state is DispatchState.TERMINAL:
-            return canceled_unsent(dispatch, claim)
+            return canceled_unsent(dispatch)
+        claim = reserved_claim(dispatch, permit, permit.request_sha256)
         canceled = self._control_plane.cancel_reserved_run_dispatch(
             CancelReservedRunDispatch(
                 tenant_id=dispatch.tenant_id,

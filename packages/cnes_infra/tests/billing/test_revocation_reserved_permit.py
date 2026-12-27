@@ -273,6 +273,26 @@ def test_revogacao_com_reserva_vencida_solta_o_permit(scenario: _Scenario) -> No
     assert stored.canceled_before_send
 
 
+def test_admissao_repetida_de_reserva_ja_cancelada_nao_prende_o_novo_permit(
+    scenario: _Scenario,
+) -> None:
+    first = scenario.admit()
+    scenario.env.clock.advance(timedelta(seconds=LEASE_SECONDS + 1))
+    scenario.revoke()
+    scenario.admission.reconcile(scenario.env.clock.now())
+    assert scenario.permit() is None
+
+    second = scenario.admit()
+
+    assert second.token != first.token
+    assert scenario.claim_start() is None
+    scenario.admission.settle(scenario.holder, scenario.env.clock.now())
+    assert scenario.permit() is None
+    proof = scenario.settlement()
+    assert proof["token"] == second.token
+    assert proof["cancellation"]["start_claim"]["permit_token"] == first.token
+
+
 def test_reancoragem_durante_a_liberacao_adia_para_o_proximo_reconcile(
     scenario: _Scenario,
 ) -> None:

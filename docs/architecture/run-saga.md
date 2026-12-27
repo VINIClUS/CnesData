@@ -188,13 +188,15 @@ A marca `REFUSED` vale em qualquer geração: ela fica no semáforo, e não no d
 
 A revogação de billing fecha o dispatch aberto como `CANCELED`, sem olhar o semáforo e sem gravar
 `canceled_before_send`. Só a reserva com lease vencido fica como está, e o `reconcile` a cancela. O que
-separa os casos é o `start_claim`:
+separa os casos é o que ficou no dispatch:
 
 - **Sem `start_claim`:** o envio nunca foi reivindicado. O claim é gravado antes de qualquer envio, na
   mesma transação que leva o semáforo a `STARTING`, nunca é apagado, e um dispatch fechado não aceita
   outro. O semáforo sai, e a escrita que o libera ainda exige `RESERVED` e nenhuma referência.
-- **Com `start_claim`:** o envio pode estar em voo. O semáforo fica ocupado até aparecer o fim da
-  execução ou a marca `REFUSED`.
+- **Com `canceled_before_send`:** o `reconcile` cancelou a reserva antes do envio. A marca vale para
+  qualquer permit desse dispatch, inclusive o que uma admissão atrasada adquirir depois, com outro token.
+- **Com `start_claim` e sem a marca:** o envio pode estar em voo. O semáforo fica ocupado
+  até aparecer o fim da execução ou a marca `REFUSED`.
 
 Se o claim e a revogação disputam o mesmo dispatch, só uma das escritas passa: ou o claim falha e nada
 é enviado, ou a revogação relê e fecha o dispatch com o claim gravado.

@@ -215,7 +215,7 @@ def test_ausencia_sem_identidade_reservada_nao_cancela_nem_libera(native, mismat
 
 
 @pytest.mark.parametrize("valid", [False, True])
-def test_replay_do_cancelamento_exige_claim_e_marca_duravel(native, valid: bool) -> None:
+def test_replay_do_cancelamento_com_claim_exige_marca_duravel(native, valid: bool) -> None:
     gate, _probe, control, service = native
     control.dispatch = _dispatch().model_copy(
         update={
