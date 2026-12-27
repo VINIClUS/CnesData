@@ -84,3 +84,16 @@ func TestCheckDeltaStoreAbreSomenteLeitura(t *testing.T) {
 	require.Equal(t, SeverityPass, checkDeltaStore(context.Background(),
 		Config{AppData: dir, DeltaDBPath: path}).Severity)
 }
+
+func TestCheckDeltaStoreFalhaComChaveCorrompidaEmEstadoLegado(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "delta.db")
+	db, err := bbolt.Open(path, 0o600, nil)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+	keys := secrets.NewStore(filepath.Join(dir, "secrets"))
+	require.NoError(t, keys.Save(secrets.DeltaIdentity, "corrompida"))
+	check := checkDeltaStore(context.Background(), Config{AppData: dir, DeltaDBPath: path})
+	require.Equal(t, SeverityFail, check.Severity)
+	require.Contains(t, check.Message, "delta_identity_key=invalid")
+}

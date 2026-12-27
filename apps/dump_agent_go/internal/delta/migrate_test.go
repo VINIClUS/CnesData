@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -239,55 +240,78 @@ func TestResiduoDeVersaoAntigaSaiMesmoSemRegistroVivoEmClaro(t *testing.T) {
 
 func TestEscritasDoProprioAgenteNaoForcamRecopia(t *testing.T) {
 	s := abreStore(t)
-	exigeProprio := func() {
+	ref, other := referenciaPendente("full", 1), referenciaPendente("outro", 2)
+	var pending *PendingTx
+	begin := func(open func() (*PendingTx, error)) func() error {
+		return func() (err error) {
+			pending, err = open()
+			return err
+		}
+	}
+	steps := []struct {
+		name  string
+		write func() error
+	}{
+		{"abertura", func() error { return nil }},
+		{"begin_ref", begin(func() (*PendingTx, error) { return s.BeginPendingRef(ref) })},
+		{"put", func() error { return pending.Put("pk", [32]byte{1}) }},
+		{"replace", func() error { return pending.Replace(map[string][32]byte{"pk": {2}}) }},
+		{"confirm", func() error {
+			return s.ConfirmPending(ref, manifestoFull(ref.JobID), strings.Repeat("a", 64))
+		}},
+		{"require_full", func() error { return s.RequireFull(ref, "gap") }},
+		{"begin_abortado", begin(func() (*PendingTx, error) { return s.BeginPendingRef(other) })},
+		{"abort", func() error { pending.Abort(); return nil }},
+		{"begin_legado", begin(func() (*PendingTx, error) { return s.BeginPending(ref.SourceKey, "job") })},
+		{"commit", func() error { return pending.Commit() }},
+		{"gc", func() error { _, err := s.GarbageCollectStalePending(0); return err }},
+		{"reconcile", func() error { _, err := s.ReconcileRawPending(nil); return err }},
+	}
+	for _, step := range steps {
+		require.NoError(t, step.write(), step.name)
 		foreign, err := needsIdentityMigration(s.db)
 		require.NoError(t, err)
-		require.False(t, foreign)
+		require.False(t, foreign, step.name)
 	}
-	exigeProprio()
-	ref := referenciaPendente("full", 1)
-	confirmaFull(t, s, ref)
-	exigeProprio()
-	require.NoError(t, s.RequireFull(ref, "gap"))
-	exigeProprio()
-	pending, err := s.BeginPending(ref.SourceKey, "job")
-	require.NoError(t, err)
-	exigeProprio()
-	require.NoError(t, pending.Commit())
-	exigeProprio()
-	_, err = s.ReconcileRawPending(nil)
-	require.NoError(t, err)
-	exigeProprio()
 	require.Error(t, s.update(func(*bbolt.Tx) error { return ErrPendingExists }))
-	exigeProprio()
+	foreign, err := needsIdentityMigration(s.db)
+	require.NoError(t, err)
+	require.False(t, foreign)
 }
 
+// The oversized key makes Put fail midway, so the bucket shows what had been written before it.
 func TestMigracaoGravaEmOrdemDeChave(t *testing.T) {
-	legacy := gravaLegado(t)
-	key := legacy.committed.SourceKey
-	key.Competencia = "202607"
-	rows := make(map[string][]byte, 100_000)
-	for i := range 100_000 {
-		rows[fmt.Sprintf("%06d", i)] = hashLegado(1)
-	}
-	db, err := bbolt.Open(legacy.path, 0o600, nil)
-	require.NoError(t, err)
-	require.NoError(t, db.Update(func(tx *bbolt.Tx) error {
-		b, err := createNested(tx.Bucket([]byte(committedBucket)), key.BucketPath())
+	s := abreStore(t)
+	const total, oversized = 500, 250
+	name := func(i int) string { return fmt.Sprintf("%04d", i) }
+	reversed := func(r record) record {
+		i, err := strconv.Atoi(string(r.key))
 		require.NoError(t, err)
-		for i := range len(rows) {
-			name := fmt.Sprintf("%06d", i)
-			require.NoError(t, b.Put([]byte(name), rows[name]))
+		key := name(total - i)
+		if total-i == oversized {
+			key += strings.Repeat("x", bbolt.MaxKeySize)
 		}
-		return nil
-	}))
-	require.NoError(t, db.Close())
-	start := time.Now()
-	s, err := Open(legacy.path, legacy.keys)
-	require.NoError(t, err)
-	defer s.Close()
-	require.Less(t, time.Since(start), 15*time.Second)
-	committed, err := s.GetCommitted(key)
-	require.NoError(t, err)
-	require.Len(t, committed, len(rows))
+		return record{[]byte(key), r.value}
+	}
+	var want, written []string
+	for i := 1; i < oversized; i++ {
+		want = append(want, name(i))
+	}
+	err := s.db.Update(func(tx *bbolt.Tx) error {
+		from, err := tx.CreateBucket([]byte("origem"))
+		require.NoError(t, err)
+		for i := range total {
+			require.NoError(t, from.Put([]byte(name(i)), []byte("v")))
+		}
+		to, err := tx.CreateBucket([]byte("destino"))
+		require.NoError(t, err)
+		err = copyBucket(from, to, reversed)
+		require.NoError(t, to.ForEach(func(key, _ []byte) error {
+			written = append(written, string(key))
+			return nil
+		}))
+		return err
+	})
+	require.ErrorIs(t, err, bbolt.ErrKeyTooLarge)
+	require.Equal(t, want, written)
 }

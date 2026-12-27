@@ -64,10 +64,13 @@ func Verify(path string, keys *secrets.Store, timeout time.Duration) (err error)
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
 	check, err := readKeyCheck(db)
-	if err != nil || check == nil {
+	if err != nil {
 		return err
 	}
 	_, err = openIdentityCodec(db, keys, false)
+	if check == nil && errors.Is(err, secrets.ErrNotSet) {
+		return nil
+	}
 	return err
 }
 
