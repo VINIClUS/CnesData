@@ -70,6 +70,7 @@ class StartAdmission:
             claim=claim,
             refused_at=self.now,
             environment=self.admission.environment or "prod",
+            attempt_period=self.admission.attempt_period,
         )
 
 

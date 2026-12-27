@@ -22,6 +22,7 @@ class AttemptStatus(StrEnum):
     COUNTED = "counted"
     ALREADY_COUNTED = "already_counted"
     EXHAUSTED = "exhausted"
+    REFUNDED = "refunded"
 
 
 def _require_utc(value: object) -> None:
@@ -50,13 +51,17 @@ def execution_period(now: datetime) -> str:
 
 @dataclass(frozen=True, slots=True)
 class ConsumeExecutionAttempt:
-    """Tentativa de start do dispatch no contador do mês UTC; o dispatch_id deduplica o replay."""
+    """Tentativa de start do dispatch no contador do mês UTC; o dispatch_id deduplica o replay.
+
+    Com o token do permit, a tentativa já devolvida por recusa não volta a contar.
+    """
 
     environment: str
     period: str
     dispatch_id: str
     now: datetime
     limit: int = MONTHLY_ATTEMPT_LIMIT
+    token: int | None = None
 
     def __post_init__(self) -> None:
         require_environment(self.environment)
@@ -64,6 +69,8 @@ class ConsumeExecutionAttempt:
             raise ValueError("reason=period_mismatch field=period")
         _require_dispatch_id(self.dispatch_id)
         _require_positive(self.limit, "limit")
+        if self.token is not None:
+            _require_positive(self.token, "token")
 
 
 @dataclass(frozen=True, slots=True)

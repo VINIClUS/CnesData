@@ -9,8 +9,10 @@ from cnes_domain.environment_gate.execution_quota import (
 )
 from cnes_domain.environment_gate.gate import (
     REFUSED_START_STATE,
+    START_REFUSED_RESOLUTION,
     AcquireUnitPermit,
     AcquisitionStatus,
+    AttemptRefund,
     BindUnitPermit,
     ClosePromotionFence,
     EnvironmentGateState,
@@ -26,6 +28,7 @@ from cnes_domain.environment_gate.gate import (
     close_fence,
     decide_acquisition,
     open_fence,
+    refused_attempt,
     reopen_fence,
     require_environment,
 )
@@ -43,10 +46,12 @@ from cnes_domain.environment_gate.ports import (
 
 __all__ = (
     "REFUSED_START_STATE",
+    "START_REFUSED_RESOLUTION",
     "UNGATED_ADMISSION",
     "AcquireUnitPermit",
     "AcquisitionStatus",
     "AttemptOutcome",
+    "AttemptRefund",
     "AttemptStatus",
     "BindUnitPermit",
     "ClosePromotionFence",
@@ -74,6 +79,7 @@ __all__ = (
     "decide_attempt",
     "execution_period",
     "open_fence",
+    "refused_attempt",
     "reopen_fence",
     "require_environment",
 )

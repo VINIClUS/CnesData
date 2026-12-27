@@ -17,6 +17,7 @@ _ENVIRONMENT = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 _DISPATCH_ID = re.compile(r"^[0-9a-f]{16}$")
 _UNSTARTED = frozenset({None, DispatchState.RESERVED.value})
 _CANCEL_BEFORE_SEND = "CANCEL_BEFORE_SEND"
+START_REFUSED_RESOLUTION: Final = "START_REFUSED"
 REFUSED_START_STATE: Final = "REFUSED"
 
 
@@ -145,6 +146,7 @@ class UnitPermit:
     send_disabled_at: datetime | None = None
     resolution: str | None = None
     proof_sha256: str | None = None
+    attempt_period: str | None = None
 
     def __post_init__(self) -> None:
         require_environment(self.environment)
@@ -160,6 +162,7 @@ class UnitPermit:
         _optional_text(self.start_state, "start_state")
         _optional_text(self.resolution, "resolution")
         _optional_text(self.proof_sha256, "proof_sha256")
+        _optional_text(self.attempt_period, "attempt_period")
         _optional_utc(self.observed_at, "observed_at")
         _optional_utc(self.send_disabled_at, "send_disabled_at")
 
@@ -254,8 +257,19 @@ class ReanchorUnitPermit:
 
 
 @dataclass(frozen=True, slots=True)
+class AttemptRefund:
+    """Tentativa recusada que volta ao contador do mês em que foi contada."""
+
+    period: str
+    dispatch_id: str
+
+
+@dataclass(frozen=True, slots=True)
 class ReleaseUnitPermit:
-    """Libera o permit do token; com anchor, só o permit sem bind ainda ancorado nele."""
+    """Libera o permit do token; com anchor, só o permit sem bind ainda ancorado nele.
+
+    Com refund, a liberação e a devolução da tentativa são uma única escrita.
+    """
 
     environment: str
     token: int
@@ -264,10 +278,13 @@ class ReleaseUnitPermit:
     generation: int | None = None
     resolution: str | None = None
     proof: bytes | None = None
+    refund: AttemptRefund | None = None
 
     def __post_init__(self) -> None:
         _require_token_command(self.environment, self.token, self.now)
         _optional_utc(self.anchor, "anchor")
+        if self.refund is not None and self.resolution != START_REFUSED_RESOLUTION:
+            raise ValueError("reason=refund_requires_refusal")
 
 
 @dataclass(frozen=True, slots=True)
@@ -391,11 +408,19 @@ def reanchor_permit(permit: UnitPermit | None, command: ReanchorUnitPermit) -> U
     return replace(permit, acquired_at=command.now)
 
 
+def refused_attempt(permit: UnitPermit) -> AttemptRefund | None:
+    """Returns: Tentativa a devolver do permit marcado REFUSED; None sem prova ou sem o mês."""
+    refused = permit.start_state == REFUSED_START_STATE and permit.execution_ref is None
+    if not refused or permit.attempt_period is None:
+        return None
+    return AttemptRefund(permit.attempt_period, permit.holder.dispatch_id)
+
+
 def release_permit(permit: UnitPermit | None, command: ReleaseUnitPermit) -> bool:
     """Indica se o token detém o permit e o comando cumpre as guardas da liberação.
 
     Returns: True se anchor (sem bind), prova (sem ela, permit legado ou RESERVED),
-        cancelamento (RESERVED sem bind) e geração conferem com o permit.
+        cancelamento (RESERVED sem bind), geração e refund (REFUSED) conferem com o permit.
     Raises: ValueError: Permit de outro ambiente.
     """
     if not _holds(permit, command.environment, command.token):
@@ -407,6 +432,7 @@ def release_permit(permit: UnitPermit | None, command: ReleaseUnitPermit) -> boo
         and (command.proof is not None or permit.generation is None or unstarted)
         and (command.resolution != _CANCEL_BEFORE_SEND or (unbound and unstarted))
         and (command.generation is None or permit.generation == command.generation)
+        and (command.refund is None or command.refund == refused_attempt(permit))
     )
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -22,7 +23,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from cnes_domain.control_plane import BindRunDispatch, RefuseRunDispatchStart, RunDispatch
-    from cnes_domain.environment_gate import UnitPermit
+    from cnes_domain.environment_gate import ExecutionObservation, UnitPermit
     from cnes_domain.execution import ProcessorExecutorPort
     from cnes_domain.ports import ControlPlanePort
 
@@ -192,6 +193,26 @@ def unsent_evidence(control_plane: ControlPlanePort, permit: UnitPermit) -> dict
     dispatch = permit_dispatch(control_plane, permit)
     name = "superseded_by" if supersedes(dispatch, permit) else "cancellation"
     return {name: dispatch.model_dump(mode="json") if dispatch else None}
+
+
+def release_evidence(
+    permit: UnitPermit, observation: ExecutionObservation, now: datetime, resolution: str
+) -> dict[str, object]:
+    """Returns: Identidade do permit e observação do probe que justificam a liberação."""
+    observed_at = now.isoformat().replace("+00:00", "Z")
+    return {
+        "dispatch_id": permit.holder.dispatch_id,
+        "tenant_id": permit.holder.tenant_id,
+        "run_id": permit.holder.run_id,
+        "token": permit.token,
+        "generation": permit.generation,
+        "request_sha256": permit.request_sha256,
+        "execution_ref": observation.execution_ref,
+        "resolution": resolution,
+        "observed_at": observed_at,
+        "send_disabled_at": observed_at,
+        "observation": json.loads(observation.evidence) if observation.evidence else None,
+    }
 
 
 def close_refused_start(control_plane: ControlPlanePort, permit: UnitPermit, now: datetime) -> bool:

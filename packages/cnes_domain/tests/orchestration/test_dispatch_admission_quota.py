@@ -8,7 +8,11 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
-from cnes_domain.environment_gate.execution_quota import execution_period
+from cnes_domain.environment_gate.execution_quota import (
+    AttemptOutcome,
+    AttemptStatus,
+    execution_period,
+)
 from cnes_domain.environment_gate.gate import (
     AcquisitionStatus,
     PermitAcquisition,
@@ -40,7 +44,7 @@ from packages.cnes_domain.tests.orchestration.test_dispatch_admission import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from cnes_domain.environment_gate.execution_quota import AttemptOutcome, ConsumeExecutionAttempt
+    from cnes_domain.environment_gate.execution_quota import ConsumeExecutionAttempt
     from cnes_domain.environment_gate.gate import AcquireUnitPermit
 
 __all__ = ["gate", "probe"]
@@ -146,7 +150,7 @@ def test_falha_de_start_conta_como_tentativa(gate: _MemoryGate, probe: _Probe) -
     service = _service(gate, probe)
     assert service.admit(HOLDER, NOW) == UnitAdmission(ENV, 1)
 
-    # StartExecution raised: the caller only settles the permit, nothing refunds the attempt.
+    # StartExecution raised without a proven refusal: settling the permit refunds nothing.
     service.settle(HOLDER, NOW)
     service.reconcile(NOW + GRACE)
 
@@ -169,6 +173,38 @@ def test_reentrada_apos_a_virada_do_mes_conta_no_mes_novo(
     assert service.admit(HOLDER, november) == UnitAdmission(ENV, 1)
 
     assert gate.counted == {"2026-10": {HOLDER.dispatch_id}, "2026-11": {HOLDER.dispatch_id}}
+
+
+def test_admissao_informa_o_mes_e_o_token_da_tentativa_contada(
+    gate: _MemoryGate, probe: _Probe, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands: list[ConsumeExecutionAttempt] = []
+    consume = gate.consume_execution_attempt
+
+    def _recorded(command: ConsumeExecutionAttempt) -> AttemptOutcome:
+        commands.append(command)
+        return consume(command)
+
+    monkeypatch.setattr(gate, "consume_execution_attempt", _recorded)
+
+    admission = _service(gate, probe).admit(HOLDER, NOW)
+
+    assert isinstance(admission, UnitAdmission)
+    assert admission.attempt_period == PERIOD
+    assert [(command.period, command.token) for command in commands] == [(PERIOD, 1)]
+
+
+def test_tentativa_ja_devolvida_adia_sem_mexer_no_permit(
+    gate: _MemoryGate, probe: _Probe, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    refunded = AttemptOutcome(AttemptStatus.REFUNDED, 0, 200)
+    monkeypatch.setattr(gate, "consume_execution_attempt", lambda _command: refunded)
+
+    deferred = _service(gate, probe).admit(HOLDER, NOW)
+
+    assert deferred == DispatchDeferred(DeferralReason.PERMIT_HELD)
+    assert _current(gate).holder == HOLDER
+    assert "release" not in gate.calls
 
 
 def test_erro_da_quota_propaga_sem_liberar_o_permit(gate: _MemoryGate, probe: _Probe) -> None:

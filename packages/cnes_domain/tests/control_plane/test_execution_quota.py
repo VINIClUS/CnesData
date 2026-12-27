@@ -195,4 +195,5 @@ def test_status_da_tentativa_tem_valores_estaveis() -> None:
         "counted",
         "already_counted",
         "exhausted",
+        "refunded",
     }

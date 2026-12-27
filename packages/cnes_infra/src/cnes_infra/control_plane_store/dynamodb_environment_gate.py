@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import logging
 import re
-from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Final, cast
 
 from botocore.exceptions import ClientError
 
@@ -25,6 +25,17 @@ from cnes_domain.environment_gate import (
     require_environment,
 )
 from cnes_infra.control_plane import item_key, timestamp, transaction_conflict
+from cnes_infra.control_plane_store.dynamodb_gate_updates import (
+    HELD_CONDITION,
+    HOLDER_DISPATCH,
+    UNBOUND_CONDITION,
+    GateUpdate,
+    gate_names,
+    number_value,
+    refund_request,
+    release_update,
+    text_value,
+)
 from cnes_infra.control_plane_store.dynamodb_host import DynamoDBHost
 from cnes_infra.control_plane_store.dynamodb_promotion_snapshot import (
     close_transaction,
@@ -36,6 +47,7 @@ if TYPE_CHECKING:
 
     from cnes_domain.environment_gate import (
         AcquireUnitPermit,
+        AttemptRefund,
         BindUnitPermit,
         ClosePromotionFence,
         ReanchorUnitPermit,
@@ -45,36 +57,12 @@ if TYPE_CHECKING:
     )
     from cnes_infra.control_plane import Action, Item
 
+logger = logging.getLogger(__name__)
 OUTBOX_CURSOR_KEY: Final = ("OUTBOX#CURSOR", "CURSOR")
 _PERIOD = re.compile(r"^[0-9]{4}-(0[1-9]|1[0-2])$")
 _ATTEMPTS = 3
 _FENCE_ENTITY = "PROMOTIONFENCE"
 _SEMAPHORE_ENTITY = "UNITSEMAPHORE"
-_HOLDER_DISPATCH = "holder_dispatch_id"
-_HELD_CONDITION = "#token = :token AND attribute_exists(#holder_dispatch)"
-_UNBOUND_CONDITION = "attribute_not_exists(#execution_ref)"
-_NAMES: Final = {
-    "#entity": "entity",
-    "#token": "token",
-    "#updated": "updated_at",
-    "#holder_tenant": "holder_tenant_id",
-    "#holder_run": "holder_run_id",
-    "#holder_dispatch": _HOLDER_DISPATCH,
-    "#acquired": "acquired_at",
-    "#lease": "lease_until",
-    "#execution_ref": "execution_ref",
-    "#canary": "canary_promotion_id",
-    "#state": "state",
-    "#promotion": "promotion_id",
-    "#version": "version",
-    "#changed": "changed_at",
-    "#generation": "generation",
-    "#request": "request_sha256",
-    "#start": "start_state",
-    "#fence_version": "fence_version",
-    "#settlement": "settlement",
-    "#confirmed": "confirmed_at",
-}
 
 
 def fence_key(environment: str) -> tuple[str, str]:
@@ -105,45 +93,17 @@ def attempts_key(environment: str, period: str) -> tuple[str, str]:
     return partition, f"MONTH#{period}"
 
 
-@dataclass(frozen=True, slots=True)
-class _Update:
-    expression: str
-    condition: str
-    values: dict[str, dict[str, str]]
-
-    def request(self) -> dict[str, Any]:
-        return {
-            "UpdateExpression": self.expression,
-            "ConditionExpression": self.condition,
-            "ExpressionAttributeNames": _names(self.expression, self.condition),
-            "ExpressionAttributeValues": self.values,
-        }
-
-
-def _names(*expressions: str) -> dict[str, str]:
-    used = " ".join(expressions)
-    return {placeholder: name for placeholder, name in _NAMES.items() if placeholder in used}
-
-
-def _text(value: str) -> dict[str, str]:
-    return {"S": value}
-
-
-def _number(value: int) -> dict[str, str]:
-    return {"N": str(value)}
-
-
 def _optional_text(item: Item, name: str) -> str | None:
     return item[name]["S"] if name in item else None
 
 
 def _decode_permit(item: Item | None, environment: str) -> UnitPermit | None:
-    if item is None or _HOLDER_DISPATCH not in item:
+    if item is None or HOLDER_DISPATCH not in item:
         return None
     holder = PermitHolder(
         item["holder_tenant_id"]["S"],
         item["holder_run_id"]["S"],
-        item[_HOLDER_DISPATCH]["S"],
+        item[HOLDER_DISPATCH]["S"],
     )
     return UnitPermit(
         environment=environment,
@@ -167,21 +127,22 @@ def _decode_permit(item: Item | None, environment: str) -> UnitPermit | None:
         ),
         resolution=_optional_text(item, "resolution"),
         proof_sha256=_optional_text(item, "proof_sha256"),
+        attempt_period=_optional_text(item, "attempt_period"),
     )
 
 
 def _fence_check(table_name: str, command: AcquireUnitPermit) -> Action:
     condition = "attribute_not_exists(pk) OR #state = :open"
-    values = {":open": _text(FenceState.OPEN.value)}
+    values = {":open": text_value(FenceState.OPEN.value)}
     if command.canary_promotion_id is not None:
         condition += " OR #promotion = :canary"
-        values[":canary"] = _text(command.canary_promotion_id)
+        values[":canary"] = text_value(command.canary_promotion_id)
     return {
         "ConditionCheck": {
             "TableName": table_name,
             "Key": item_key(*fence_key(command.environment)),
             "ConditionExpression": condition,
-            "ExpressionAttributeNames": _names(condition),
+            "ExpressionAttributeNames": gate_names(condition),
             "ExpressionAttributeValues": values,
         }
     }
@@ -199,27 +160,27 @@ def _claim(table_name: str, command: AcquireUnitPermit) -> Action:
         "#updated = :now",
     ]
     values = {
-        ":entity": _text(_SEMAPHORE_ENTITY),
-        ":tenant": _text(holder.tenant_id),
-        ":run": _text(holder.run_id),
-        ":dispatch": _text(holder.dispatch_id),
-        ":now": _text(timestamp(command.now)),
-        ":lease": _text(timestamp(command.lease_until)),
-        ":one": _number(1),
+        ":entity": text_value(_SEMAPHORE_ENTITY),
+        ":tenant": text_value(holder.tenant_id),
+        ":run": text_value(holder.run_id),
+        ":dispatch": text_value(holder.dispatch_id),
+        ":now": text_value(timestamp(command.now)),
+        ":lease": text_value(timestamp(command.lease_until)),
+        ":one": number_value(1),
     }
     if command.canary_promotion_id is not None:
         sets.append("#canary = :canary")
-        values[":canary"] = _text(command.canary_promotion_id)
+        values[":canary"] = text_value(command.canary_promotion_id)
     if holder.generation is not None and holder.request_sha256 is not None:
         sets.extend(["#generation = :generation", "#request = :request", "#start = :reserved"])
         values.update(
             {
-                ":generation": _number(holder.generation),
-                ":request": _text(holder.request_sha256),
-                ":reserved": _text("RESERVED"),
+                ":generation": number_value(holder.generation),
+                ":request": text_value(holder.request_sha256),
+                ":reserved": text_value("RESERVED"),
             }
         )
-    update = _Update(
+    update = GateUpdate(
         f"SET {', '.join(sets)} ADD #token :one",
         "attribute_not_exists(#holder_dispatch)",
         values,
@@ -228,91 +189,63 @@ def _claim(table_name: str, command: AcquireUnitPermit) -> Action:
     return {"Update": {"TableName": table_name, "Key": key, **update.request()}}
 
 
-def _bind(command: BindUnitPermit) -> _Update:
+def _bind(command: BindUnitPermit) -> GateUpdate:
     bound = "(attribute_not_exists(#execution_ref) OR #execution_ref = :ref)"
-    return _Update(
+    return GateUpdate(
         "SET #execution_ref = :ref, #updated = :now, #start = :started",
-        f"{_HELD_CONDITION} AND {bound}",
+        f"{HELD_CONDITION} AND {bound}",
         {
-            ":token": _number(command.token),
-            ":ref": _text(command.execution_ref),
-            ":started": _text("STARTED"),
-            ":now": _text(timestamp(command.now)),
+            ":token": number_value(command.token),
+            ":ref": text_value(command.execution_ref),
+            ":started": text_value("STARTED"),
+            ":now": text_value(timestamp(command.now)),
         },
     )
 
 
-def _renew(command: RenewUnitPermit) -> _Update:
-    return _Update(
+def _renew(command: RenewUnitPermit) -> GateUpdate:
+    return GateUpdate(
         "SET #lease = :lease, #updated = :now",
-        _HELD_CONDITION,
+        HELD_CONDITION,
         {
-            ":token": _number(command.token),
-            ":lease": _text(timestamp(command.lease_until)),
-            ":now": _text(timestamp(command.now)),
+            ":token": number_value(command.token),
+            ":lease": text_value(timestamp(command.lease_until)),
+            ":now": text_value(timestamp(command.now)),
         },
     )
 
 
-def _reanchor(command: ReanchorUnitPermit) -> _Update:
+def _reanchor(command: ReanchorUnitPermit) -> GateUpdate:
     # The anchor only advances: a stale clock must never shorten the absence grace.
-    return _Update(
+    return GateUpdate(
         "SET #acquired = :now, #updated = :now",
-        f"{_HELD_CONDITION} AND {_UNBOUND_CONDITION} AND #acquired <= :now "
+        f"{HELD_CONDITION} AND {UNBOUND_CONDITION} AND #acquired <= :now "
         "AND (attribute_not_exists(#start) OR #start = :reserved)",
         {
-            ":token": _number(command.token),
-            ":now": _text(timestamp(command.now)),
-            ":reserved": _text("RESERVED"),
+            ":token": number_value(command.token),
+            ":now": text_value(timestamp(command.now)),
+            ":reserved": text_value("RESERVED"),
         },
     )
 
 
-def _release(command: ReleaseUnitPermit) -> _Update:
-    holder = "#holder_tenant, #holder_run, #holder_dispatch, #acquired, #lease"
-    condition = _HELD_CONDITION
-    values = {":token": _number(command.token), ":now": _text(timestamp(command.now))}
-    if command.anchor is not None:
-        condition += f" AND #acquired = :anchor AND {_UNBOUND_CONDITION}"
-        values[":anchor"] = _text(timestamp(command.anchor))
-    if command.proof is None:
-        condition += " AND (attribute_not_exists(#generation) OR #start = :reserved)"
-        values[":reserved"] = _text("RESERVED")
-    if command.resolution == "CANCEL_BEFORE_SEND":
-        condition += f" AND #start = :reserved AND {_UNBOUND_CONDITION}"
-        values[":reserved"] = _text("RESERVED")
-    sets = "#updated = :now"
-    if command.generation is not None:
-        condition += " AND #generation = :generation"
-        values[":generation"] = _number(command.generation)
-    if command.proof is not None:
-        sets += ", #settlement = :settlement"
-        values[":settlement"] = _text(command.proof.decode())
-    holder += ", #generation, #request, #start, #fence_version"
-    return _Update(
-        f"REMOVE {holder}, #execution_ref, #canary SET {sets}",
-        condition,
-        values,
-    )
-
-
-def _fence_write(current: PromotionFence, updated: PromotionFence) -> _Update:
+def _fence_write(current: PromotionFence, updated: PromotionFence) -> GateUpdate:
     values = {
-        ":entity": _text(_FENCE_ENTITY),
-        ":state": _text(updated.state.value),
-        ":promotion": _text(cast("str", updated.promotion_id)),
-        ":version": _number(updated.version),
-        ":changed": _text(timestamp(cast("datetime", updated.changed_at))),
+        ":entity": text_value(_FENCE_ENTITY),
+        ":state": text_value(updated.state.value),
+        ":promotion": text_value(cast("str", updated.promotion_id)),
+        ":version": number_value(updated.version),
+        ":changed": text_value(timestamp(cast("datetime", updated.changed_at))),
     }
     condition = "attribute_not_exists(pk)"
     if current.version:
         condition = "#version = :expected"
-        values[":expected"] = _number(current.version)
+        values[":expected"] = number_value(current.version)
     expression = (
         "SET #entity = :entity, #state = :state, #promotion = :promotion, "
         "#version = :version, #changed = :changed"
     )
-    return _Update(expression, condition, values)
+    return GateUpdate(expression, condition, values)
 
 
 def _acquisition(
@@ -376,9 +309,13 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
     def release_unit_permit(self, command: ReleaseUnitPermit) -> bool:
         """Remove o detentor sem apagar o item; False com token divergente ou já liberado.
 
-        Com anchor, False também se o permit foi vinculado ou reancorado depois da prova.
+        Com anchor, False também se o permit foi vinculado ou reancorado depois da prova. Com
+        refund, a mesma transação devolve a tentativa; sem ela no mês, só libera.
         """
-        return self._gate_semaphore(command.environment, _release(command))
+        update = release_update(command)
+        if command.refund is not None and self._release_refunding(command, update):
+            return True
+        return self._gate_semaphore(command.environment, update)
 
     def reanchor_unit_permit(self, command: ReanchorUnitPermit) -> bool:
         """Reancora a carência do permit do token; False com token divergente, bind ou recuo."""
@@ -427,13 +364,13 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
             raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
         if fence.confirmed_at is not None:
             return state
-        update = _Update(
+        update = GateUpdate(
             "SET #confirmed = :confirmed",
             "#version = :version AND #state = :closed AND attribute_not_exists(#confirmed)",
             {
-                ":confirmed": _text(timestamp(observed_at)),
-                ":version": _number(fence.version),
-                ":closed": _text("CLOSED"),
+                ":confirmed": text_value(timestamp(observed_at)),
+                ":version": number_value(fence.version),
+                ":closed": text_value("CLOSED"),
             },
         )
         self._gate_write(fence_key(environment), update)
@@ -445,6 +382,43 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
     def reopen_promotion_fence(self, command: ReopenPromotionFence) -> bool:
         """Reabre o fence por CAS de versão; False sem a promoção correspondente."""
         return self._gate_fence(command.environment, lambda fence: reopen_fence(fence, command))
+
+    def _release_refunding(self, command: ReleaseUnitPermit, update: GateUpdate) -> bool:
+        refund = cast("AttemptRefund", command.refund)
+        semaphore = item_key(*semaphore_key(command.environment))
+        month = item_key(*attempts_key(command.environment, refund.period))
+        released: Action = {
+            "Update": {"TableName": self._table_name, "Key": semaphore, **update.request()}
+        }
+        returned: Action = {
+            "Update": {
+                "TableName": self._table_name,
+                "Key": month,
+                **refund_request(refund.dispatch_id, command.token),
+            }
+        }
+        applied = self._gate_transact((released, returned))
+        logger.info(
+            "execution_attempt_refunded environment=%s dispatch_id=%s period=%s applied=%s",
+            command.environment,
+            refund.dispatch_id,
+            refund.period,
+            applied,
+        )
+        return applied
+
+    def _gate_transact(self, actions: tuple[Action, ...]) -> bool:
+        for _ in range(_ATTEMPTS):
+            try:
+                self._transact(actions)
+            except Conflict:
+                return False
+            except ClientError as error:
+                if not transaction_conflict(error):
+                    raise
+            else:
+                return True
+        raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
 
     def _gate_claim(self, command: AcquireUnitPermit) -> bool:
         actions = (_fence_check(self._table_name, command), _claim(self._table_name, command))
@@ -458,7 +432,7 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
             return False
         return True
 
-    def _gate_semaphore(self, environment: str, update: _Update) -> bool:
+    def _gate_semaphore(self, environment: str, update: GateUpdate) -> bool:
         key = semaphore_key(environment)
         for _ in range(_ATTEMPTS):
             applied = self._gate_write(key, update)
@@ -481,7 +455,7 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
                 return True
         raise Conflict(ErrorCode.TRANSACTION_CONFLICT)
 
-    def _gate_write(self, key: tuple[str, str], update: _Update) -> bool | None:
+    def _gate_write(self, key: tuple[str, str], update: GateUpdate) -> bool | None:
         try:
             self._client.update_item(
                 TableName=self._table_name,

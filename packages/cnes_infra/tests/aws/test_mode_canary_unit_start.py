@@ -93,7 +93,7 @@ def _requests(start: UnitStart, permit: StartPermit, case: Mapping[str, Any]) ->
         "admit": [
             ["transact_write_items", acquire_request(start)],
             *_reads(start, "gate"),
-            ["update_item", attempt_request(start)],
+            ["update_item", attempt_request(start, permit.token)],
             *_reads(start, "gate"),
         ],
         "claim": [*_reads(start, "claim"), ["transact_write_items", claim_request(start, permit)]],

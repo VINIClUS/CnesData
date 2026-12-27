@@ -81,7 +81,7 @@ Seis comportamentos que não são óbvios:
 API, processor e worker de cobrança usam a mesma tabela. A maior parte das chaves é montada em
 `cnes_infra/control_plane/dynamodb_keys.py` e `cnes_infra/billing/core/keys.py`. Há exceções, como:
 
-- `ENV#`, em `dynamodb_environment_gate.py` e `dynamodb_promotion_snapshot.py`;
+- `ENV#`, em `dynamodb_environment_gate.py` (expressões em `dynamodb_gate_updates.py`) e `dynamodb_promotion_snapshot.py`;
 - refresh token, em `auth/dynamodb_refresh_codec.py`;
 - lead, em `public_leads/dynamodb.py`;
 - cursor da outbox, em `dynamodb_outbox_cursor.py`.

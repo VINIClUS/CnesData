@@ -17,6 +17,7 @@ from cnes_domain.control_plane import (
     request_sha256,
 )
 from cnes_domain.environment_gate import (
+    START_REFUSED_RESOLUTION,
     AcquireUnitPermit,
     AcquisitionStatus,
     AttemptStatus,
@@ -33,11 +34,13 @@ from cnes_domain.environment_gate import (
     RenewUnitPermit,
     UnitAdmission,
     execution_period,
+    refused_attempt,
     require_environment,
 )
 from cnes_domain.orchestration.dispatch_compensation import (
     close_refused_start,
     permit_dispatch,
+    release_evidence,
     reserved_claim,
     supersedes,
     unsent_evidence,
@@ -240,7 +243,11 @@ class EnvironmentAdmission:
             if self._control_plane is not None:
                 version = self._gate.observe_environment_gate(self._environment).fence.version
             return UnitAdmission(
-                self._environment, permit.token, version, permit.canary_promotion_id
+                self._environment,
+                permit.token,
+                version,
+                permit.canary_promotion_id,
+                execution_period(now),
             )
         logger.info(
             "dispatch_deferred environment=%s tenant_id=%s run_id=%s dispatch_id=%s reason=%s",
@@ -281,6 +288,7 @@ class EnvironmentAdmission:
             execution_period(now),
             permit.holder.dispatch_id,
             now,
+            token=permit.token,
         )
         outcome = self._gate.consume_execution_attempt(command)
         logger.info(
@@ -293,6 +301,9 @@ class EnvironmentAdmission:
             outcome.attempts,
             outcome.limit,
         )
+        # The refused start of this permit was already settled: nothing is left to send.
+        if outcome.status is AttemptStatus.REFUNDED:
+            return DeferralReason.PERMIT_HELD
         if outcome.status is not AttemptStatus.EXHAUSTED:
             return None
         # A re-entered permit may cover a start still in flight: only the reconcile settles it.
@@ -342,7 +353,7 @@ class EnvironmentAdmission:
                 if self._cancel_reserved(permit, now):
                     return self._release(permit, observation, now, "CANCEL_BEFORE_SEND")
                 refused = close_refused_start(self._control_plane, permit, now)
-                return refused and self._release(permit, observation, now, "START_REFUSED")
+                return refused and self._release(permit, observation, now, START_REFUSED_RESOLUTION)
             if permit.generation is None and _proves_end(observation, permit, now):
                 return self._release(permit, observation, now, "ABSENT_PROVEN")
         if observation.presence is ExecutionPresence.RUNNING:
@@ -413,19 +424,7 @@ class EnvironmentAdmission:
         now: datetime,
         resolution: str,
     ) -> bool:
-        evidence = {
-            "dispatch_id": permit.holder.dispatch_id,
-            "tenant_id": permit.holder.tenant_id,
-            "run_id": permit.holder.run_id,
-            "token": permit.token,
-            "generation": permit.generation,
-            "request_sha256": permit.request_sha256,
-            "execution_ref": observation.execution_ref,
-            "resolution": resolution,
-            "observed_at": now.isoformat().replace("+00:00", "Z"),
-            "send_disabled_at": now.isoformat().replace("+00:00", "Z"),
-            "observation": json.loads(observation.evidence) if observation.evidence else None,
-        }
+        evidence = release_evidence(permit, observation, now, resolution)
         if resolution == "CANCEL_BEFORE_SEND" and self._control_plane is not None:
             evidence |= unsent_evidence(self._control_plane, permit)
         proof = (json.dumps(evidence, sort_keys=True, separators=(",", ":")) + "\n").encode()
@@ -439,6 +438,7 @@ class EnvironmentAdmission:
                 permit.generation,
                 resolution,
                 proof,
+                refused_attempt(permit) if resolution == START_REFUSED_RESOLUTION else None,
             )
         )
 

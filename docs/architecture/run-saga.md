@@ -69,7 +69,8 @@ O código usa a palavra permit para duas coisas sem relação:
 | `UnitPermit` | O ambiente está livre para iniciar uma execução? | Semáforo único do ambiente no DynamoDB | Só com a política de produção ligada |
 
 Apesar do nome, o `UnitPermit` cobre um dispatch inteiro, não uma unit. Depois de obtê-lo, o código
-conta a tentativa do mês (`MONTHLY_ATTEMPT_LIMIT`). Sem a política de produção, a admissão é livre
+conta a tentativa do mês (`MONTHLY_ATTEMPT_LIMIT`), que só volta com
+[recusa provada](#a-tentativa-volta-para-a-cota). Sem a política de produção, a admissão é livre
 (`UNGATED_ADMISSION`): não há semáforo nem `STARTING`.
 
 ## Passo a passo
@@ -119,10 +120,34 @@ mesma run só atrasam a liberação até o próximo `reconcile`. Se a revogaçã
 `CANCELED` com o envio em voo, a marca continua valendo. `CANCELED` sem a marca não prova nada e
 mantém o semáforo.
 
-A passada seguinte abre a próxima geração e gasta outra tentativa da cota mensal, porque recusa
-conta como tentativa. A cota é do ambiente. Com a causa sem correção, cada passada do recovery gasta
-uma tentativa **por run** em `PROCESSING` com unit pronta: 3 runs em 2 passadas são 6 envios. Como a
-passada aceita até 100 runs, poucas passadas podem esgotar o mês para todos os tenants.
+### A tentativa volta para a cota
+
+A tentativa é contada antes do envio. Quando a liberação sai com `START_REFUSED`, a mesma transação
+do DynamoDB que solta o semáforo desconta o dispatch do contador. A devolução acontece uma vez: quem
+perde a corrida, ou repete a passada, não encontra mais o permit. Se o processo cair antes dela, a
+tentativa segue contada até o próximo `reconcile`.
+
+- **Mês certo.** A marca `REFUSED` guarda em `attempt_period` o mês em que a tentativa foi contada.
+  Uma recusa de outubro liquidada em novembro volta para outubro.
+- **Consumo atrasado.** O item do mês guarda em `refunded_token` o token do último permit devolvido.
+  Um processo que admitiu o mesmo dispatch e só depois tenta contar é adiado, sem gastar cota.
+- **O que continua contando:** erro ambíguo, recusa depois de reenvio do boto3, execução compensada,
+  reserva cancelada antes do envio e recusa cuja marca não foi gravada.
+- **Dispatch contado em dois meses.** Uma reentrada depois da virada conta de novo no mês novo. Só
+  volta a tentativa do envio recusado; a outra fica contada.
+- **Versões misturadas.** A versão anterior ignora os dois campos. Se ela gravar a marca ou liberar o
+  semáforo, a tentativa não volta: o erro é sempre para mais, nunca acima de 200 inícios.
+
+Esta regra substitui, por decisão do dono do repositório, a da
+[#373](https://github.com/VINIClUS/CnesData/issues/373), em que toda falha de início contava.
+
+A passada seguinte abre a próxima geração e envia de novo. Com a causa sem correção, a cota **não
+freia mais** essa repetição. O limite é o ritmo do recovery: um envio por run em `PROCESSING` com
+unit pronta, até 100 runs por passada (3 runs em 2 passadas são 6 envios). Não há laço dentro da
+passada nem espera crescente. Cada ciclo custa uma chamada recusada, a consulta do probe e algumas
+escritas no DynamoDB. O sinal é o log `dispatch_start_refused` e, no recovery agendado, o alarme
+`processor-degraded`, porque a passada termina com falha. O alarme de cota esgotada não dispara por
+recusa.
 
 ## Quando a compensação falha
 
@@ -165,7 +190,7 @@ semáforo e pergunta ao Step Functions o que aconteceu com aquela execução:
 | Terminada | Se o dispatch gravado na run ainda for o do dono do semáforo, fecha-o com o resultado real; em seguida, libera o semáforo |
 | Não existe, dispatch `RESERVED` | Cancela a reserva e libera o semáforo |
 | Não existe, mas o semáforo tem a referência dela | Nada; o semáforo continua ocupado |
-| Não existe, semáforo marcado `REFUSED` | Fecha o dispatch como `FAILED`, se ainda for o dele e estiver aberto, e libera o semáforo com `START_REFUSED` |
+| Não existe, semáforo marcado `REFUSED` | Fecha o dispatch como `FAILED`, se ainda for o dele e estiver aberto, libera o semáforo com `START_REFUSED` e devolve a tentativa do mês |
 | Não existe, dispatch `STARTING` sem a marca de recusa | Nada; o semáforo continua ocupado, porque a execução ainda pode aparecer |
 
 A run pode abrir uma geração nova com o semáforo ainda na anterior (por exemplo, 2 e 1), quando a

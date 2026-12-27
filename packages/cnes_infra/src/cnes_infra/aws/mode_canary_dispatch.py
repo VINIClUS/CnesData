@@ -56,6 +56,10 @@ _GATE_NAMES: Final = {
     "#generation": "generation",
     "#request": "request_sha256",
     "#start": "start_state",
+    "#expires": "expires_at",
+    "#count": "attempts",
+    "#ids": "dispatch_ids",
+    "#refunded": "refunded_token",
 }
 _HELD: Final = "#token = :token AND attribute_exists(#holder_dispatch)"
 _ACQUIRE_SET: Final = (
@@ -95,9 +99,11 @@ _FENCE_CLAIM: Final = (
     "(#version = :version AND (#state = :open OR "
     "(#state = :closed AND #promotion = :promotion)))"
 )
+_ATTEMPT_SET: Final = "SET #entity = :entity, #expires = :expires ADD #count :one, #ids :idset"
 _ATTEMPT_CONDITION: Final = (
     "(attribute_not_exists(#count) OR #count < :limit) "
-    "AND (attribute_not_exists(#ids) OR NOT contains(#ids, :id))"
+    "AND (attribute_not_exists(#ids) OR NOT contains(#ids, :id)) "
+    "AND (attribute_not_exists(#refunded) OR #refunded < :token)"
 )
 _OPERATIONS: Final = {"get_item": "GetItem", "update_item": "UpdateItem"}
 _TRANSACT: Final = {
@@ -332,30 +338,23 @@ def acquire_request(start: UnitStart) -> dict[str, Any]:
     }
 
 
-def attempt_request(start: UnitStart) -> dict[str, Any]:
+def attempt_request(start: UnitStart, token: int) -> dict[str, Any]:
     """Returns: UpdateItem do ADD condicional da tentativa no mês UTC do relógio do estágio."""
     now, dispatch_id = start.now, start.dispatch.dispatch_id
     month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    values = {
+        ":entity": _text("EXECUTIONATTEMPTS"),
+        ":expires": _number(int((month + _ATTEMPT_RETENTION).timestamp())),
+        ":one": _number(1),
+        ":idset": {"SS": [dispatch_id]},
+        ":id": _text(dispatch_id),
+        ":limit": _number(ATTEMPT_LIMIT),
+        ":token": _number(token),
+    }
     return {
         "TableName": start.table,
         "Key": item_key(ATTEMPTS_PARTITION, f"MONTH#{now.year:04d}-{now.month:02d}"),
-        "UpdateExpression": "SET #entity = :entity, #expires = :expires ADD #count :one, "
-        "#ids :idset",
-        "ConditionExpression": _ATTEMPT_CONDITION,
-        "ExpressionAttributeNames": {
-            "#entity": "entity",
-            "#expires": "expires_at",
-            "#count": "attempts",
-            "#ids": "dispatch_ids",
-        },
-        "ExpressionAttributeValues": {
-            ":entity": _text("EXECUTIONATTEMPTS"),
-            ":expires": _number(int((month + _ATTEMPT_RETENTION).timestamp())),
-            ":one": _number(1),
-            ":idset": {"SS": [dispatch_id]},
-            ":id": _text(dispatch_id),
-            ":limit": _number(ATTEMPT_LIMIT),
-        },
+        **_gate_update(_ATTEMPT_SET, _ATTEMPT_CONDITION, values),
         "ReturnValues": "ALL_OLD",
         "ReturnValuesOnConditionCheckFailure": "ALL_OLD",
     }

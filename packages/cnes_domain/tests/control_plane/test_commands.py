@@ -9,6 +9,7 @@ from cnes_domain.control_plane.commands import (
     RefuseRunDispatchStart,
 )
 from cnes_domain.control_plane.dispatch_start import DispatchStartClaim
+from cnes_domain.kernel.types import TenantId
 
 NOW = datetime(2026, 11, 9, 12, tzinfo=UTC)
 DISPATCH = "0123456789abcdef"
@@ -40,3 +41,24 @@ def test_comando_exige_claim_do_proprio_dispatch(command_type, dispatch_id: str)
         command = command_type.model_validate(values)
         assert command.claim == claim
         assert command.environment == "prod"
+
+
+@pytest.mark.parametrize("period", ["2026-13", "2026-1", "202610", ""])
+def test_recusa_rejeita_mes_da_tentativa_fora_do_formato(period: str) -> None:
+    claim = DispatchStartClaim(
+        dispatch_id=DISPATCH,
+        generation=1,
+        permit_token=1,
+        fence_version=0,
+        request_sha256="a" * 64,
+    )
+
+    with pytest.raises(ValidationError, match="attempt_period"):
+        RefuseRunDispatchStart(
+            tenant_id=TenantId("tenant"),
+            run_id="run",
+            dispatch_id=DISPATCH,
+            claim=claim,
+            refused_at=NOW,
+            attempt_period=period,
+        )

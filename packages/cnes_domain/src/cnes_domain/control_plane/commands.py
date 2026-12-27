@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from cnes_domain.control_plane.dispatch_start import DispatchStartClaim  # noqa: TC001
 from cnes_domain.control_plane.entities import (
@@ -381,6 +381,7 @@ class RefuseRunDispatchStart(ControlPlaneModel):
     claim: DispatchStartClaim
     refused_at: UtcDatetime
     environment: str = "prod"
+    attempt_period: str | None = Field(default=None, pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")
 
     _strings = field_validator("run_id")(require_non_blank)
     _dispatch = field_validator("dispatch_id")(_require_dispatch_field)

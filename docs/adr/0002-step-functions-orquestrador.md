@@ -83,7 +83,8 @@ Sobre alternativas, há só o seguinte registrado:
   `PUBLISHING`. No IaC o schedule só existe com ARN (identificador do recurso) não nulo, e o default
   é nulo. O runbook de entradas registra `null` e nenhum schedule no apply de 2026-12-14. Sem
   schedule, a wave seguinte espera alguém rodar o comando. O estado atual não foi verificado.
-- Há um teto de 200 tentativas de execução por mês (`MONTHLY_ATTEMPT_LIMIT`).
+- Há um teto de 200 tentativas de execução por mês (`MONTHLY_ATTEMPT_LIMIT`). Só a recusa
+  provada do início [devolve a tentativa](../architecture/run-saga.md#a-tentativa-volta-para-a-cota).
 
 ## Fontes
 

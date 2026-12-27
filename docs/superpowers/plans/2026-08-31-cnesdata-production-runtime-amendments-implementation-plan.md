@@ -3,6 +3,8 @@
 > **Histórico (documento de 2026-08-31).** Plano das emendas de runtime para produção.
 > Ainda vale: o dashboard busca o serving por URL assinada, em uma segunda requisição, e o
 > processor tem os modos `recover-once` e `dispatch-outbox-once`.
+> Superado: a regra "Failed StartExecution still counts as an attempt". Desde 2026-12-27, a recusa
+> provada [devolve a tentativa](../../architecture/run-saga.md#a-tentativa-volta-para-a-cota).
 > Documento atual: [arquitetura](../../architecture.md) e
 > [saga da run](../../architecture/run-saga.md).
 
