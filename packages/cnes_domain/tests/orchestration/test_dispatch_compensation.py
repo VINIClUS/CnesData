@@ -72,6 +72,7 @@ _DONE = (
     _unit("unit-b", RunUnitState.FAILED_FINAL),
     _unit("unit-c", RunUnitState.PENDING, "outro-dispatch"),
 )
+_OPEN = (_DONE[0], _unit("unit-b", RunUnitState.LEASED))
 
 
 @dataclass
@@ -177,12 +178,27 @@ def test_onda_concluida_nao_e_compensada(bound: RunDispatch | None) -> None:
     assert _compensate(_ControlPlane(RunState.FAILED, _BOUND), bound) == []
 
 
+def test_onda_intermediaria_terminada_e_vinculada_nao_e_compensada() -> None:
+    assert _compensate(_ControlPlane(RunState.PROCESSING, _BOUND), _BOUND) == []
+
+
+def test_onda_intermediaria_terminada_sem_bind_e_compensada() -> None:
+    assert _compensate(_ControlPlane(RunState.PROCESSING, _DISPATCH)) == [_CANCEL, _FINISH]
+
+
+@pytest.mark.parametrize("run_state", [None, RunState.CANCEL_REQUESTED])
+def test_run_ausente_ou_em_cancelamento_compensa_mesmo_com_onda_terminada(
+    run_state: RunState | None,
+) -> None:
+    assert _compensate(_ControlPlane(run_state, _BOUND), _BOUND) == [_CANCEL, _FINISH]
+
+
 def test_resposta_perdida_do_bind_preserva_a_propria_execucao() -> None:
-    assert _compensate(_ControlPlane(dispatch=_BOUND)) == []
+    assert _compensate(_ControlPlane(dispatch=_BOUND, units=_OPEN)) == []
 
 
 def test_dispatch_ligado_a_outra_execucao_cancela_so_a_execucao_nova() -> None:
-    plane = _ControlPlane(dispatch=_with(_BOUND, execution_ref="execution-2"))
+    plane = _ControlPlane(dispatch=_with(_BOUND, execution_ref="execution-2"), units=_OPEN)
 
     assert _compensate(plane) == [_CANCEL]
 
@@ -200,7 +216,7 @@ def test_dispatch_ligado_a_outra_execucao_cancela_so_a_execucao_nova() -> None:
 def test_inicio_sem_registro_para_a_execucao_e_depois_fecha_o_dispatch(
     stored: RunDispatch | None, bound: RunDispatch | None, caplog: pytest.LogCaptureFixture
 ) -> None:
-    assert _compensate(_ControlPlane(dispatch=stored), bound) == [_CANCEL, _FINISH]
+    assert _compensate(_ControlPlane(dispatch=stored, units=_OPEN), bound) == [_CANCEL, _FINISH]
     assert caplog.messages == [
         f"dispatch_start_compensated tenant_id=tenant run_id=run dispatch_id={_CLAIM.dispatch_id}"
     ]

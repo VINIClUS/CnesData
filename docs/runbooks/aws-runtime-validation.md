@@ -388,10 +388,17 @@ Backlog de recovery:
 Falha de binding:
 
 - `dispatch_start_compensated tenant_id=… run_id=… dispatch_id=…`: `StartExecution` funcionou,
-  mas o bind do dispatch, o `confirm` do permit ou o callback `started` falhou. Não sai quando a
-  wave já terminou ou o bind ficou gravado: aí a execução é preservada e só o erro sobe. A execução é parada, o dispatch fecha
-  `CANCELED` e o erro original segue. A passada seguinte reserva generation+1 com outro
-  `dispatch_id`.
+  mas o bind do dispatch, o `confirm` do permit ou o callback `started` falhou. A execução é parada,
+  o dispatch fecha `CANCELED` e o erro original segue. A passada seguinte reserva generation+1 com
+  outro `dispatch_id`. O evento sai também quando o bind ficou gravado e o passo seguinte falhou.
+- O evento não sai, e só o erro sobe, em três casos: a wave já terminou (com as ressalvas do link);
+  o bind deu erro, mas ficou gravado; ou a leitura que confere isso falhou. Se o dispatch gravado
+  aponta para outra execução, a execução nova é parada mesmo sem o evento. Ver
+  [run-saga.md](../architecture/run-saga.md#quando-a-compensação-falha).
+- `dispatch_start_refused tenant_id=… run_id=… dispatch_id=… error=…`: o `StartExecution` foi
+  recusado de vez e nenhuma execução foi criada. Corrigir a causa em `error`; o dispatch fecha
+  `FAILED`, e cada passada até lá gasta uma tentativa da cota mensal. Ver
+  [run-saga.md](../architecture/run-saga.md#quando-o-envio-é-recusado).
 - Não há log de confirmação do `StopExecution`: conferir o status da execução. Uma execução
   `ABORTED` com o nome do dispatch antigo é esperada; não reiniciá-la.
 
