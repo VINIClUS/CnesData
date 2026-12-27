@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -272,4 +273,46 @@ func TestDecodificacaoVinculaFonteIntentECompetenciaNormalizada(t *testing.T) {
 	f.env.SourceKey.Competencia = "2026-01"
 	_, err := decodeRawEnvelope(f.env)
 	require.NoError(t, err)
+}
+
+func TestSegundaTentativaConfirmadaPeloServidorEsvaziaAFila(t *testing.T) {
+	f := newRawDrainFixture(t)
+	items, err := f.out.Peek(10)
+	require.NoError(t, err)
+	require.NoError(t, f.out.Delete(items[0].Key))
+	retried := f.raw
+	retried.SnapshotID = "new-job-f2"
+	retried.ObjectKey = strings.Replace(f.raw.ObjectKey, "/new-job/", "/new-job-f2/", 1)
+	later, laterRef := f.raw, f.ref
+	later.ManifestID, later.SnapshotID, later.Competencia = "later-job", "later-job", "2026-02"
+	later.ObjectKey = "raw/tenant/CNES_LOCAL/2026-02/later-job/data.parquet"
+	laterRef.JobID, laterRef.SourceKey.Competencia = "later-job", "202602"
+	stageRawHashes(t, f.store, laterRef, map[string][32]byte{"later": {3}})
+	spool, err := os.ReadFile(filepath.Join(f.spoolDirectory, f.env.SpoolName))
+	require.NoError(t, err)
+	laterSpool := "raw-later.parquet"
+	require.NoError(t, os.WriteFile(filepath.Join(f.spoolDirectory, laterSpool), spool, 0o600))
+	retriedEnv, laterEnv := rawEnvelope(t, f.ref, retried), rawEnvelope(t, laterRef, later)
+	retriedEnv.SpoolName, retriedEnv.UploadURL = f.env.SpoolName, f.env.UploadURL
+	laterEnv.SpoolName, laterEnv.UploadURL = laterSpool, f.env.UploadURL
+	require.NoError(t, f.out.Append(retriedEnv))
+	require.NoError(t, f.out.Append(laterEnv))
+	var sent []string
+	client := rawClientFunc(func(_ context.Context, env queue.Envelope) (RawManifestResponse, error) {
+		sent = append(sent, env.JobID)
+		return RawManifestResponse{StatusCode: 201, ManifestSHA256: env.ManifestSHA256}, nil
+	})
+
+	require.NoError(t, f.drainer(client).Drain(context.Background(), f.out))
+
+	require.Equal(t, []string{"new-job", "later-job"}, sent)
+	items, err = f.out.Peek(10)
+	require.NoError(t, err)
+	require.Empty(t, items)
+	snapshot, _, _, _, _, err := f.store.ChainHead(f.ref.SourceKey)
+	require.NoError(t, err)
+	require.Equal(t, "new-job-f2", snapshot)
+	committed, err := f.store.GetCommitted(f.ref.SourceKey)
+	require.NoError(t, err)
+	require.Equal(t, map[string][32]byte{"new": {2}}, committed)
 }
