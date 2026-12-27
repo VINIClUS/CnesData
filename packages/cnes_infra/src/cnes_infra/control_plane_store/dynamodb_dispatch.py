@@ -17,6 +17,7 @@ from cnes_domain.control_plane import (
     RunState,
     RunUnit,
     RunUnitState,
+    refused_start_claim,
 )
 from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_infra.control_plane import (
@@ -116,6 +117,7 @@ class DynamoDBDispatch(DynamoDBHost):
             unit_ids=command.unit_ids,
             state=DispatchState.RESERVED,
             lease_until=command.now + timedelta(seconds=command.lease_seconds),
+            refused_claim=refused_start_claim(current) if current is not None else None,
         )
         expected = payload(current_item) if current_item is not None else None
         checked_items = {

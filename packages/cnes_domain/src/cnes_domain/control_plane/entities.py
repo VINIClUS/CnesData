@@ -16,7 +16,7 @@ from pydantic import (
 )
 
 from cnes_domain.control_plane.dispatch_identity import require_dispatch_id
-from cnes_domain.control_plane.dispatch_start import DispatchStartClaim  # noqa: TC001
+from cnes_domain.control_plane.dispatch_start import DispatchStartClaim, PriorClaim  # noqa: TC001
 from cnes_domain.control_plane.enums import (
     AgentState,
     DispatchOutcome,
@@ -385,6 +385,7 @@ class RunDispatch(ControlPlaneModel):
     terminal_outcome: DispatchOutcome | None = None
     start_claim: DispatchStartClaim | None = None
     canceled_before_send: bool = False
+    refused_claim: PriorClaim = None
     _strings = field_validator("run_id")(require_non_blank)
     _lease_utc = field_validator("lease_until")(require_utc)
     _execution_ref_value = field_validator("execution_ref")(optional_non_blank)

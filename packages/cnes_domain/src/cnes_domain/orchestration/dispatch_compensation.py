@@ -6,7 +6,13 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from cnes_domain.control_plane import DispatchOutcome, DispatchState, RunState, RunUnitState
+from cnes_domain.control_plane import (
+    DispatchStartClaim,
+    DispatchState,
+    RunState,
+    RunUnitState,
+    refused_start_claim,
+)
 from cnes_domain.execution import CancelRunExecution, ExecutionStartRefused
 
 if TYPE_CHECKING:
@@ -131,23 +137,49 @@ def permit_dispatch(control_plane: ControlPlanePort, permit: UnitPermit) -> RunD
     return control_plane.get_run_dispatch(permit.holder.tenant_id, permit.holder.run_id)
 
 
+def reserved_claim(
+    dispatch: RunDispatch, permit: UnitPermit, request_sha256: str
+) -> DispatchStartClaim:
+    """Returns: Claim que cancela a reserva do dispatch dono do permit antes do envio."""
+    return DispatchStartClaim(
+        dispatch_id=dispatch.dispatch_id,
+        generation=dispatch.generation,
+        permit_token=permit.token,
+        fence_version=permit.fence_version or 0,
+        request_sha256=request_sha256,
+        promotion_id=permit.canary_promotion_id,
+    )
+
+
+def supersedes(dispatch: RunDispatch | None, permit: UnitPermit) -> bool:
+    """Returns: True se a run já abriu uma geração posterior à do dono do permit."""
+    return (
+        dispatch is not None
+        and permit.generation is not None
+        and dispatch.dispatch_id != permit.holder.dispatch_id
+        and dispatch.generation > permit.generation
+    )
+
+
+def unsent_evidence(control_plane: ControlPlanePort, permit: UnitPermit) -> dict[str, object]:
+    """Returns: Dispatch cancelado antes do envio, ou o da geração que superou o permit."""
+    dispatch = permit_dispatch(control_plane, permit)
+    name = "superseded_by" if supersedes(dispatch, permit) else "cancellation"
+    return {name: dispatch.model_dump(mode="json") if dispatch else None}
+
+
 def start_was_refused(control_plane: ControlPlanePort, permit: UnitPermit) -> bool:
-    """Returns: True se o envio deste permit foi fechado FAILED sem execução vinculada."""
+    """Returns: True se o envio deste permit foi recusado, mesmo com a run em outra geração."""
     if permit.start_state != DispatchState.STARTING or permit.execution_ref is not None:
         return False
     dispatch = permit_dispatch(control_plane, permit)
-    if dispatch is None or dispatch.dispatch_id != permit.holder.dispatch_id:
-        return False
-    # A revocation closes CANCELED while its send may be in flight: only FAILED proves the refusal.
-    if dispatch.terminal_outcome is not DispatchOutcome.FAILED:
-        return False
-    claim = dispatch.start_claim
-    return (
-        dispatch.execution_ref is None
-        and claim is not None
-        and (claim.permit_token, claim.generation, claim.request_sha256)
-        == (permit.token, permit.generation, permit.request_sha256)
-    )
+    claim = refused_start_claim(dispatch) if dispatch is not None else None
+    return claim is not None and (
+        claim.dispatch_id,
+        claim.permit_token,
+        claim.generation,
+        claim.request_sha256,
+    ) == (permit.holder.dispatch_id, permit.token, permit.generation, permit.request_sha256)
 
 
 def _is_bound(stored: RunDispatch, bind: BindRunDispatch) -> bool:

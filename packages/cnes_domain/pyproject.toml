@@ -6,7 +6,7 @@ requires-python = ">=3.13"
 dependencies = [
     "polars>=1.20",
     "pandera>=0.30",
-    "pydantic>=2.10",
+    "pydantic>=2.12",
     "holidays>=0.46",
     "opentelemetry-api>=1.25",
     "icontract>=2.7",

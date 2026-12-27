@@ -12,7 +12,6 @@ from cnes_domain.control_plane import (
     BindRunDispatch,
     CancelReservedRunDispatch,
     DispatchOutcome,
-    DispatchStartClaim,
     DispatchState,
     FinishRunDispatch,
     request_sha256,
@@ -36,7 +35,13 @@ from cnes_domain.environment_gate import (
     execution_period,
     require_environment,
 )
-from cnes_domain.orchestration.dispatch_compensation import permit_dispatch, start_was_refused
+from cnes_domain.orchestration.dispatch_compensation import (
+    permit_dispatch,
+    reserved_claim,
+    start_was_refused,
+    supersedes,
+    unsent_evidence,
+)
 from cnes_domain.orchestration.dispatch_start import bind_started_dispatch
 from cnes_domain.orchestration.mode_canary import (
     SyntheticContextRequired,
@@ -369,7 +374,7 @@ class EnvironmentAdmission:
             return True
         dispatch = permit_dispatch(self._control_plane, permit)
         if dispatch is None or dispatch.dispatch_id != permit.holder.dispatch_id:
-            return False
+            return supersedes(dispatch, permit)
         claim = dispatch.start_claim
         if (
             claim is None
@@ -422,8 +427,7 @@ class EnvironmentAdmission:
             "observation": json.loads(observation.evidence) if observation.evidence else None,
         }
         if resolution == "CANCEL_BEFORE_SEND" and self._control_plane is not None:
-            canceled = permit_dispatch(self._control_plane, permit)
-            evidence["cancellation"] = canceled.model_dump(mode="json") if canceled else None
+            evidence |= unsent_evidence(self._control_plane, permit)
         proof = (json.dumps(evidence, sort_keys=True, separators=(",", ":")) + "\n").encode()
         anchor = permit.acquired_at if observation.presence is ExecutionPresence.ABSENT else None
         return self._gate.release_unit_permit(
@@ -478,6 +482,9 @@ class EnvironmentAdmission:
         if self._control_plane is None or permit.start_state != "RESERVED":
             return False
         dispatch = permit_dispatch(self._control_plane, permit)
+        # An unclaimed reservation can no longer be sent once the run moved past it.
+        if supersedes(dispatch, permit):
+            return True
         if (
             dispatch is None
             or dispatch.dispatch_id != permit.holder.dispatch_id
@@ -485,14 +492,7 @@ class EnvironmentAdmission:
             or permit.request_sha256 is None
         ):
             return False
-        claim = DispatchStartClaim(
-            dispatch_id=dispatch.dispatch_id,
-            generation=dispatch.generation,
-            permit_token=permit.token,
-            fence_version=permit.fence_version or 0,
-            request_sha256=permit.request_sha256,
-            promotion_id=permit.canary_promotion_id,
-        )
+        claim = reserved_claim(dispatch, permit, permit.request_sha256)
         if dispatch.state is DispatchState.TERMINAL:
             return (
                 dispatch.terminal_outcome is DispatchOutcome.CANCELED

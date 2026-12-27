@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from cnes_domain.control_plane.dispatch_identity import request_json_sha256
 
@@ -58,6 +60,14 @@ class DispatchStartClaim(_ClaimModel):
         return value
 
 
+def _is_none(value: object) -> bool:
+    return value is None
+
+
+# Absent from the payload when empty: a process of the previous release forbids unknown fields.
+PriorClaim = Annotated[DispatchStartClaim | None, Field(exclude_if=_is_none)]
+
+
 def request_sha256(request: object) -> str:
     """Return the canonical digest bound to a start request."""
     if isinstance(request, BaseModel):
@@ -83,4 +93,9 @@ def claim_matches(
     )
 
 
-__all__ = ["DispatchStartClaim", "claim_matches", "request_sha256"]
+__all__ = [
+    "DispatchStartClaim",
+    "PriorClaim",
+    "claim_matches",
+    "request_sha256",
+]

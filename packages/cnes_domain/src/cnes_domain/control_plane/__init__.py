@@ -79,6 +79,7 @@ from cnes_domain.control_plane.queries import (
     WaitingRunsForDependencyQuery,
 )
 from cnes_domain.control_plane.transitions import (
+    refused_start_claim,
     transition_job,
     transition_run,
     transition_run_unit,
@@ -146,6 +147,7 @@ __all__ = (
     "WaitingRunsForDependencyQuery",
     "claim_matches",
     "next_outbox_cursor",
+    "refused_start_claim",
     "request_json_sha256",
     "request_sha256",
     "require_dispatch_id",
