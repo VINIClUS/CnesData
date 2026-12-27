@@ -14,8 +14,10 @@ from apps.data_processor.tests.orchestration.test_coordinator_late_binding impor
     _TENANT,
     _dependencies,
     _execution,
+    _full_manifests,
     _permit,
     _Race,
+    _seed,
     _stored_dispatch,
     adapter,
     clock,
@@ -31,6 +33,7 @@ from cnes_domain.control_plane.enums import (
     RunUnitState,
 )
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
+from cnes_domain.environment_gate.ports import ExecutionPresence
 from cnes_domain.execution.ports import ExecutionStatus
 from cnes_domain.orchestration.dispatch_admission import (
     AdmissionDependencies,
@@ -153,3 +156,47 @@ def test_erro_probe_no_settle_apos_conclusao_propaga_sem_cancelar_onda(
     assert permit is not None
     assert permit.execution_ref == f"exec-{race.executor.started[-1].dispatch_id}"
     _assert_publication_preserved(race)
+
+
+def _with_evidence(observation: ExecutionObservation) -> ExecutionObservation:
+    if observation.presence is not ExecutionPresence.TERMINAL:
+        return observation
+    return replace(observation, evidence=b'{"status":"SUCCEEDED"}')
+
+
+@pytest.mark.parametrize("gated", [False, True], ids=["sem_gate", "com_gate"])
+def test_onda_intermediaria_terminada_nao_e_cancelada_e_a_seguinte_abre(
+    race: _Race, gate: DynamoDBControlPlane, gated: bool
+) -> None:
+    _seed(race.adapter, manifests=_full_manifests())
+
+    def complete(request: StartRunExecution) -> None:
+        for unit_id in request.unit_ids:
+            race.worker(notify=False).execute(race.claim(request, unit_id))
+        race.executor.set_status(f"exec-{request.dispatch_id}", ExecutionStatus.SUCCEEDED)
+
+    def fail_callback(*args: object) -> None:
+        raise RuntimeError("callback=down")
+
+    race.inside_start(complete)
+    execution = _execution()
+    if gated:
+        probe = race.executor.probe
+        race.executor.probe = lambda dispatch_id: _with_evidence(probe(dispatch_id))
+        dependencies = AdmissionDependencies(gate, race.executor, gate)
+        admission = EnvironmentAdmission(dependencies, _ENVIRONMENT, _LEASE_SECONDS)
+        execution = replace(execution, admission=admission)
+    failing = replace(execution, callbacks=replace(execution.callbacks, started=fail_callback))
+    dependencies = _dependencies(race.adapter, race.executor, race.store, race.clock)
+
+    with pytest.raises(RuntimeError, match="callback=down"):
+        PipelineCoordinator(dependencies, failing).resume(_TENANT, _RUN_ID)
+
+    first = _stored_dispatch(race.adapter)
+    assert race.run().state is RunState.PROCESSING
+    assert race.executor.canceled == []
+    assert first.terminal_outcome is not DispatchOutcome.CANCELED
+    for _ in range(2):
+        PipelineCoordinator(dependencies, execution).resume(_TENANT, _RUN_ID)
+    assert _stored_dispatch(race.adapter).wave_id != first.wave_id
+    assert race.executor.canceled == []

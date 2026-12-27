@@ -55,6 +55,12 @@ def completed_before_bind(
     run = control_plane.get_run(command.tenant_id, command.run_id)
     if run is None or run.state not in _ENDED_RUN_STATES:
         return False
+    return _wave_completed(control_plane, command, unit_ids)
+
+
+def _wave_completed(
+    control_plane: ControlPlanePort, command: BindRunDispatch, unit_ids: tuple[str, ...]
+) -> bool:
     dispatch = control_plane.get_run_dispatch(command.tenant_id, command.run_id)
     if dispatch is None or dispatch.dispatch_id != command.dispatch_id:
         return False
@@ -84,7 +90,7 @@ def compensate_failed_start(
         Exception: Erro de leitura, do cancelamento ou do fechamento, sem tratamento.
     """
     bind = failure.bind
-    if completed_before_bind(control_plane, bind, failure.dispatch.unit_ids):
+    if _finished_its_wave(control_plane, failure):
         return
     stored = control_plane.get_run_dispatch(bind.tenant_id, bind.run_id)
     if failure.bound is None and stored is not None and _is_bound(stored, bind):
@@ -101,6 +107,18 @@ def compensate_failed_start(
     )
     _cancel_execution(executor, bind)
     control_plane.finish_run_dispatch(failure.finish)
+
+
+def _finished_its_wave(control_plane: ControlPlanePort, failure: FailedStart) -> bool:
+    # With the bind recorded, a finished wave of a Run still in PROCESSING is kept too: the next
+    # pass settles the dispatch and opens the next wave. A Run being canceled is compensated.
+    bind, unit_ids = failure.bind, failure.dispatch.unit_ids
+    if failure.bound is None:
+        return completed_before_bind(control_plane, bind, unit_ids)
+    run = control_plane.get_run(bind.tenant_id, bind.run_id)
+    if run is None or run.state is RunState.CANCEL_REQUESTED:
+        return False
+    return _wave_completed(control_plane, bind, unit_ids)
 
 
 def _is_bound(stored: RunDispatch, bind: BindRunDispatch) -> bool:
