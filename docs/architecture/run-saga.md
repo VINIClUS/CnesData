@@ -110,8 +110,10 @@ antes confere o que ficou gravado:
 - **A wave já terminou:** não cancela se a run está em `PUBLISHING` ou encerrada. Se a run segue em
   `PROCESSING`, com outras waves por abrir, só não cancela quando o bind foi confirmado e o passo
   seguinte falhou: a próxima passada fecha o dispatch com o resultado real e abre a wave seguinte.
-  Run com cancelamento pedido é sempre compensada.
-- **O bind deu erro, mas ficou gravado com a mesma execução:** não cancela.
+  Com cancelamento pedido, a wave terminada não evita a compensação, se o bind foi confirmado ou não
+  chegou a ser gravado.
+- **O bind deu erro, mas ficou gravado com a mesma execução:** não cancela, nem com cancelamento da
+  run pedido. Nesse caso a execução roda até o fim e, em produção, ocupa o semáforo até lá.
 - **O bind deu erro, e o dispatch já está ligado a outra execução:** para só a execução nova, sem
   fechar o dispatch.
 - **Demais casos:** compensa. Entram aqui a falha depois do bind com a wave em andamento e o bind
@@ -123,6 +125,8 @@ A própria compensação pode parar no meio:
 
 - **Uma conferência falha.** Ela lê o DynamoDB. Sem a leitura não há prova de que cancelar é seguro:
   nada é cancelado, fechado nem liquidado. Sobe o erro da leitura, com o original encadeado.
+  Sem semáforo, se o lease do dispatch vencer e nenhuma unit tiver lease vivo, a retomada pode abrir
+  a geração 2 sem cancelar a primeira execução.
 - **`StopExecution` falha.** A execução segue viva, o dispatch não é fechado e o semáforo fica
   ocupado até o `reconcile` ver o fim dela.
 - **Fechar o dispatch falha.** A execução já recebeu o pedido de parada, mas o dispatch parece vivo.
