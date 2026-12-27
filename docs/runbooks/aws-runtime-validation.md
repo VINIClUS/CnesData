@@ -388,7 +388,8 @@ Backlog de recovery:
 Falha de binding:
 
 - `dispatch_start_compensated tenant_id=… run_id=… dispatch_id=…`: `StartExecution` funcionou,
-  mas o bind do dispatch ou o callback `started` falhou. A execução é parada, o dispatch fecha
+  mas o bind do dispatch, o `confirm` do permit ou o callback `started` falhou. Não sai quando a
+  wave já terminou ou o bind ficou gravado: aí a execução é preservada e só o erro sobe. A execução é parada, o dispatch fecha
   `CANCELED` e o erro original segue. A passada seguinte reserva generation+1 com outro
   `dispatch_id`.
 - Não há log de confirmação do `StopExecution`: conferir o status da execução. Uma execução

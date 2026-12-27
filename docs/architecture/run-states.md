@@ -128,7 +128,7 @@ e o TLC estão descritos em
 
 | Invariante | Em palavras | Guarda no código | Modelo |
 |---|---|---|---|
-| `CompletedBeforeBindNotCanceled` | Wave terminada antes do bind não vira cancelada, salvo se o cancelamento da run foi pedido | `_completed_before_bind`, no `data_processor`; `_late_bind_units` | `DispatchBind` |
+| `CompletedBeforeBindNotCanceled` | Wave terminada antes do bind não vira cancelada, salvo se o cancelamento da run foi pedido | `completed_before_bind`; `_late_bind_units` | `DispatchBind` |
 | `FinishedRunBindsWithoutError` | Run em `PUBLISHING` ou encerrada, com a wave pronta, aceita o bind tardio | `bind_run_dispatch`, `_late_bind_units` | `DispatchBind` |
 | `HealthyRunNeverCompensated` | Perder a corrida do bind não para a execução de uma run saudável | `bind_started_dispatch` | `DispatchBind` |
 | `NoCommitAfterCancel` | Dispatch cancelado não recebe commit | `validate_dispatch_lease` | `DispatchBind` |

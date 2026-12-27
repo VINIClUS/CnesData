@@ -104,15 +104,17 @@ tabela do DynamoDB. Como ela entra na mesma transação, toda publicação deixa
 ## Quando a compensação falha
 
 Compensar o início significa pedir `StopExecution`, fechar o dispatch como `CANCELED` e liquidar o
-semáforo. O `data_processor` faz três conferências antes. Se a wave já terminou e a run está em
+semáforo. A `central_api` e o `data_processor` usam a mesma função, `compensate_failed_start`, que
+faz três conferências antes. Se a wave já terminou e a run está em
 `PUBLISHING` ou encerrada, não cancela. Se o bind deu erro, mas ficou gravado com a mesma execução,
 também não. Se o bind falhou e o dispatch já está ligado a outra execução, para só a execução
 nova, sem fechar o dispatch. Nos demais casos, compensa, inclusive se o passo que falhou veio depois
-do bind. A `central_api` compensa sempre, sem conferir
-([#810](https://github.com/VINIClUS/CnesData/issues/810)).
+do bind. Em todos os casos, quem chamou liquida o semáforo e propaga o erro original.
 
 A própria compensação pode parar no meio:
 
+- **Uma conferência falha.** Ela lê o DynamoDB. Se a leitura der erro, esse erro sobe e nada é
+  cancelado, fechado nem liquidado.
 - **`StopExecution` falha.** A execução segue viva, o dispatch não é fechado e o semáforo fica
   ocupado até o `reconcile` ver o fim dela.
 - **Fechar o dispatch falha.** A execução já recebeu o pedido de parada, mas o dispatch parece vivo.
@@ -165,9 +167,6 @@ da AWS não foi verificado aqui. A operação está em
 
 ## Limitações conhecidas
 
-- [#810](https://github.com/VINIClUS/CnesData/issues/810): a `central_api` cancela a própria
-  execução quando perde a resposta do bind. Também marca como cancelada uma wave que já terminou,
-  se um passo posterior ao bind falhar.
 - [#811](https://github.com/VINIClUS/CnesData/issues/811): uma recusa definitiva do `StartExecution`
   prende o semáforo do ambiente, sem saída automática. Bloqueia todos os tenants.
 - [#819](https://github.com/VINIClUS/CnesData/issues/819): se a run reservar outra geração enquanto o semáforo ainda é da anterior, ele fica preso, sem saída
@@ -190,6 +189,7 @@ da AWS não foi verificado aqui. A operação está em
 |---|---|
 | Início na API | `apps/central_api/src/central_api/services/run_planning.py`, `_start_and_bind` |
 | Início no worker | `apps/data_processor/src/data_processor/orchestration/coordinator_dispatch_start.py`, `_start_and_bind` |
+| Compensação do início | `packages/cnes_domain/src/cnes_domain/orchestration/dispatch_compensation.py`, `compensate_failed_start` |
 | Avanço da run | `apps/data_processor/src/data_processor/orchestration/coordinator.py`, `PipelineCoordinator` |
 | Semáforo e `reconcile` | `packages/cnes_domain/src/cnes_domain/orchestration/dispatch_admission.py`, `EnvironmentAdmission` |
 | Dispatch no DynamoDB | `packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_dispatch.py`, `DynamoDBDispatch` |
