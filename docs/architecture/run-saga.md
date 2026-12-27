@@ -120,8 +120,9 @@ mesma run só atrasam a liberação até o próximo `reconcile`. Se a revogaçã
 mantém o semáforo.
 
 A passada seguinte abre a próxima geração e gasta outra tentativa da cota mensal, porque recusa
-conta como tentativa. A cota é do ambiente: com a causa sem correção, cada passada do recovery gasta
-uma, e pode esgotar o mês para todos os tenants.
+conta como tentativa. A cota é do ambiente. Com a causa sem correção, cada passada do recovery gasta
+uma tentativa **por run** em `PROCESSING` com unit pronta: 3 runs em 2 passadas são 6 envios. Como a
+passada aceita até 100 runs, poucas passadas podem esgotar o mês para todos os tenants.
 
 ## Quando a compensação falha
 
