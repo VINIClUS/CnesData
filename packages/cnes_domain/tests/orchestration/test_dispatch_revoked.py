@@ -97,6 +97,70 @@ def test_cancelamento_antes_do_envio_vale_para_permit_readquirido(native: Any) -
     assert gate.releases[0].token == 2
 
 
+def _reacquired(native: Any, token: int = 2, **changes: object) -> Any:
+    gate, probe, control, service = native
+    gate.permit = replace(gate.permit, token=token)
+    gate.tokens = token
+    control.dispatch = _revoked(start_claim=_claim(), **changes)
+    return gate, probe, control, service
+
+
+@pytest.mark.parametrize("outcome", list(DispatchOutcome))
+@pytest.mark.parametrize("presence", [ExecutionPresence.ABSENT, ExecutionPresence.TERMINAL])
+def test_claim_de_permit_anterior_libera_o_permit_readquirido(
+    native: Any, outcome: DispatchOutcome, presence: ExecutionPresence
+) -> None:
+    gate, probe, control, service = _reacquired(native, terminal_outcome=outcome)
+    if presence is ExecutionPresence.TERMINAL:
+        probe.observation = ExecutionObservation(presence, _ref(HOLDER.dispatch_id), HASH)
+
+    service.reconcile(NOW + SECOND)
+
+    assert gate.permit is None
+    assert control.writes == []
+
+
+@pytest.mark.parametrize("presence", list(ExecutionPresence))
+@pytest.mark.parametrize("retained", ["starting", "vinculado", "aberto", "claim_posterior"])
+def test_permit_readquirido_sem_prova_fica_retido(
+    native: Any, presence: ExecutionPresence, retained: str
+) -> None:
+    gate, probe, control, service = _reacquired(native)
+    claim = _claim()
+    if retained == "starting":
+        gate.permit = replace(gate.permit, start_state="STARTING")
+    elif retained == "vinculado":
+        gate.permit = replace(gate.permit, execution_ref=_ref("00000000000000ff"))
+    elif retained == "aberto":
+        control.dispatch = _dispatch().model_copy(
+            update={"state": DispatchState.STARTING, "start_claim": claim}
+        )
+        control.cancel_allowed = False
+    else:
+        later = claim.model_copy(update={"permit_token": 3})
+        control.dispatch = _revoked(start_claim=later)
+    ref = None if presence is ExecutionPresence.ABSENT else _ref(HOLDER.dispatch_id)
+    probe.observation = ExecutionObservation(presence, ref, HASH if ref else None)
+
+    service.reconcile(NOW + GRACE * 100)
+
+    assert gate.permit is not None
+    assert gate.permit.token == 2
+    assert gate.releases == []
+
+
+def test_execucao_viva_retem_o_permit_readquirido(native: Any) -> None:
+    gate, probe, _control, service = _reacquired(native)
+    probe.observation = ExecutionObservation(
+        ExecutionPresence.RUNNING, _ref(HOLDER.dispatch_id), HASH
+    )
+
+    service.reconcile(NOW + GRACE * 100)
+
+    assert gate.permit is not None
+    assert gate.releases == []
+
+
 @pytest.mark.parametrize("start_state", ["STARTING", "STARTED", None])
 def test_dispatch_revogado_sem_claim_retem_permit_fora_de_reserved(
     native: Any, start_state: str | None

@@ -37,6 +37,7 @@ from cnes_domain.environment_gate import (
 )
 from cnes_domain.orchestration.dispatch_compensation import (
     canceled_unsent,
+    claimed_by_earlier_permit,
     close_refused_start,
     permit_dispatch,
     reserved_claim,
@@ -377,12 +378,9 @@ class EnvironmentAdmission:
         if dispatch is None or dispatch.dispatch_id != permit.holder.dispatch_id:
             return supersedes(dispatch, permit)
         claim = dispatch.start_claim
-        if (
-            claim is None
-            or claim.permit_token != permit.token
-            or claim.generation != permit.generation
-        ):
-            return False
+        owner = (permit.token, permit.generation)
+        if claim is None or (claim.permit_token, claim.generation) != owner:
+            return claimed_by_earlier_permit(dispatch, permit)
         if observation.evidence is None:
             return True
         outcomes = {
@@ -494,7 +492,7 @@ class EnvironmentAdmission:
         ):
             return False
         if dispatch.state is DispatchState.TERMINAL:
-            return canceled_unsent(dispatch)
+            return canceled_unsent(dispatch) or claimed_by_earlier_permit(dispatch, permit)
         claim = reserved_claim(dispatch, permit, permit.request_sha256)
         canceled = self._control_plane.cancel_reserved_run_dispatch(
             CancelReservedRunDispatch(

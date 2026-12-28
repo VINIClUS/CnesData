@@ -56,10 +56,13 @@ _RIVAL = PermitHolder(TenantId("999999"), "other-run", "00000000000000ff", 1, "b
 _HELD = DispatchDeferred(DeferralReason.PERMIT_HELD)
 
 
-class _AbsentProbe:
+class _Probe:
+    def __init__(self) -> None:
+        self.observation = ExecutionObservation(ExecutionPresence.ABSENT, None)
+
     def probe(self, dispatch_id: str) -> ExecutionObservation:
         assert dispatch_id
-        return ExecutionObservation(ExecutionPresence.ABSENT, None)
+        return self.observation
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +70,7 @@ class _Scenario:
     env: RevEnv
     dispatch: RunDispatch
     admission: EnvironmentAdmission
+    probe: _Probe
 
     @property
     def holder(self) -> PermitHolder:
@@ -109,6 +113,19 @@ class _Scenario:
             )
         )
 
+    def refuse_start(self) -> None:
+        claimed = self.claim_start()
+        assert claimed is not None
+        assert claimed.start_claim is not None
+        refusal = RefuseRunDispatchStart(
+            tenant_id=TENANT,
+            run_id=RUN_ID,
+            dispatch_id=self.dispatch.dispatch_id,
+            claim=claimed.start_claim,
+            refused_at=self.env.clock.now(),
+        )
+        assert self.env.plane.refuse_run_dispatch_start(refusal)
+
     def revoke(self) -> None:
         build_service(self.env, RecordingExecutor()).revoke(COMMAND)
 
@@ -124,8 +141,10 @@ def scenario() -> Iterator[_Scenario]:
         create_run(env)
         put_units(env, (make_unit("unit-a"),))
         dispatch = reserve_wave(env, ("unit-a",), None)
-        dependencies = AdmissionDependencies(env.plane, _AbsentProbe(), env.plane)
-        yield _Scenario(env, dispatch, EnvironmentAdmission(dependencies, "prod", LEASE_SECONDS))
+        probe = _Probe()
+        dependencies = AdmissionDependencies(env.plane, probe, env.plane)
+        admission = EnvironmentAdmission(dependencies, "prod", LEASE_SECONDS)
+        yield _Scenario(env, dispatch, admission, probe)
 
 
 def _assert_closed_by_revocation(scenario: _Scenario, claim: DispatchStartClaim | None) -> None:
@@ -230,18 +249,7 @@ def test_revogacao_com_envio_em_voo_retem_o_permit_mesmo_ausente(scenario: _Scen
 
 def test_revogacao_de_envio_recusado_solta_pela_marca(scenario: _Scenario) -> None:
     scenario.admit()
-    claimed = scenario.claim_start()
-    assert claimed is not None
-    assert claimed.start_claim is not None
-    scenario.env.plane.refuse_run_dispatch_start(
-        RefuseRunDispatchStart(
-            tenant_id=TENANT,
-            run_id=RUN_ID,
-            dispatch_id=scenario.dispatch.dispatch_id,
-            claim=claimed.start_claim,
-            refused_at=scenario.env.clock.now(),
-        )
-    )
+    scenario.refuse_start()
     scenario.revoke()
 
     scenario.reconcile_for_days(1)
@@ -291,6 +299,48 @@ def test_admissao_repetida_de_reserva_ja_cancelada_nao_prende_o_novo_permit(
     proof = scenario.settlement()
     assert proof["token"] == second.token
     assert proof["cancellation"]["start_claim"]["permit_token"] == first.token
+
+
+@pytest.mark.parametrize("revoked", [False, True])
+def test_admissao_atrasada_de_envio_recusado_nao_prende_o_novo_permit(
+    scenario: _Scenario, revoked: bool
+) -> None:
+    first = scenario.admit()
+    scenario.refuse_start()
+    scenario.admission.reconcile(scenario.env.clock.now())
+    assert scenario.permit() is None
+
+    second = scenario.admit()
+    assert scenario.claim_start() is None
+    if revoked:
+        scenario.revoke()
+    scenario.admission.settle(scenario.holder, scenario.env.clock.now())
+
+    assert scenario.permit() is None
+    proof = scenario.settlement()
+    assert (proof["token"], proof["resolution"]) == (second.token, "CANCEL_BEFORE_SEND")
+    assert proof["cancellation"]["start_claim"]["permit_token"] == first.token
+    assert proof["cancellation"]["terminal_outcome"] == DispatchOutcome.FAILED
+
+
+def test_admissao_atrasada_de_execucao_encerrada_nao_prende_o_novo_permit(
+    scenario: _Scenario,
+) -> None:
+    scenario.admit()
+    assert scenario.claim_start() is not None
+    scenario.probe.observation = ExecutionObservation(
+        ExecutionPresence.TERMINAL, "exec-1", _HASH, b'{"status":"SUCCEEDED"}'
+    )
+    scenario.admission.reconcile(scenario.env.clock.now())
+    assert scenario.permit() is None
+
+    second = scenario.admit()
+    assert scenario.claim_start() is None
+    scenario.admission.settle(scenario.holder, scenario.env.clock.now())
+
+    assert scenario.permit() is None
+    proof = scenario.settlement()
+    assert (proof["token"], proof["resolution"]) == (second.token, "TERMINAL")
 
 
 def test_reancoragem_durante_a_liberacao_adia_para_o_proximo_reconcile(

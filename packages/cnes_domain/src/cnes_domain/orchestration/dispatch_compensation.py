@@ -200,6 +200,22 @@ def canceled_unsent(dispatch: RunDispatch) -> bool:
     return dispatch.start_claim is None and dispatch.execution_ref is None
 
 
+def claimed_by_earlier_permit(dispatch: RunDispatch, permit: UnitPermit) -> bool:
+    """Returns: True se o único envio do dispatch encerrado coube a um permit já liberado."""
+    claim = dispatch.start_claim
+    # A late admission reacquires for a dispatch that already ran its course. The token only
+    # advances after a release, and a claimed permit is only released once its execution ended or
+    # was refused. A claim by the current token proves nothing: its send may still be in flight.
+    return (
+        dispatch.state is DispatchState.TERMINAL
+        and claim is not None
+        and claim.permit_token < permit.token
+        and claim.generation == permit.generation
+        and permit.start_state == DispatchState.RESERVED.value
+        and permit.execution_ref is None
+    )
+
+
 def unsent_evidence(control_plane: ControlPlanePort, permit: UnitPermit) -> dict[str, object]:
     """Returns: Dispatch cancelado antes do envio, ou o da geração que superou o permit."""
     dispatch = permit_dispatch(control_plane, permit)

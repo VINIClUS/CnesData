@@ -201,6 +201,14 @@ separa os casos é o que ficou no dispatch:
 Se o claim e a revogação disputam o mesmo dispatch, só uma das escritas passa: ou o claim falha e nada
 é enviado, ou a revogação relê e fecha o dispatch com o claim gravado.
 
+### Quando a admissão chega atrasada
+
+Um processo pode ler o dispatch `RESERVED`, parar e só pedir o semáforo depois que outro já enviou,
+fechou o dispatch e liberou o semáforo. Ele adquire um token novo, mas o claim falha, porque o dispatch
+está fechado, com qualquer resultado. O semáforo sai se o claim gravado for de um **token anterior**: o
+token só avança depois de uma liberação, e um semáforo reivindicado só é liberado com a execução
+terminada ou recusada. Claim do **mesmo token** não prova nada, e o semáforo fica ocupado.
+
 Limites do `reconcile`:
 
 - Só enxerga o dono atual do semáforo. Outro dispatch em `STARTED` espera a próxima retomada da run,
