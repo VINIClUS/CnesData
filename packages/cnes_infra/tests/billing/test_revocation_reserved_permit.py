@@ -247,6 +247,28 @@ def test_revogacao_com_envio_em_voo_retem_o_permit_mesmo_ausente(scenario: _Scen
     assert scenario.env.plane.observe_environment_gate("prod").settlement is None
 
 
+def test_execucao_viva_de_dispatch_revogado_e_vinculada_e_renovada(scenario: _Scenario) -> None:
+    scenario.admit()
+    claimed = scenario.claim_start()
+    assert claimed is not None
+    scenario.revoke()
+    _assert_closed_by_revocation(scenario, claimed.start_claim)
+    scenario.probe.observation = ExecutionObservation(ExecutionPresence.RUNNING, "exec-1", _HASH)
+
+    scenario.admission.reconcile(scenario.env.clock.now())
+    bound = scenario.permit()
+    scenario.env.clock.advance(timedelta(seconds=60))
+    scenario.admission.reconcile(scenario.env.clock.now())
+    renewed = scenario.permit()
+
+    assert bound is not None
+    assert renewed is not None
+    assert (bound.token, bound.start_state, bound.execution_ref) == (1, "STARTED", "exec-1")
+    assert (renewed.token, renewed.execution_ref) == (1, "exec-1")
+    lease = timedelta(seconds=LEASE_SECONDS)
+    assert renewed.lease_until == scenario.env.clock.now() + lease > bound.lease_until
+
+
 def test_revogacao_de_envio_recusado_solta_pela_marca(scenario: _Scenario) -> None:
     scenario.admit()
     scenario.refuse_start()
