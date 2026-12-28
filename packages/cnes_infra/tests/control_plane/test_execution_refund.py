@@ -152,6 +152,35 @@ def test_recusa_sem_tentativa_no_mes_libera_sem_deixar_o_contador_negativo(ddb: 
     assert _item(client, attempts_key("prod", MONTH)) == {}
 
 
+def test_recusa_nao_contada_preserva_a_tentativa_de_outro_dispatch(ddb: Any) -> None:
+    adapter, client, holder = _refuse(ddb, MONTH)
+    adapter.consume_execution_attempt(_consume(OTHER_ID))
+
+    assert adapter.release_unit_permit(_release(holder)) is True
+
+    assert _month(client) == (1, {OTHER_ID})
+
+
+def test_envio_sem_a_marca_de_recusa_nao_libera_nem_devolve(ddb: Any) -> None:
+    adapter, client = ddb
+    _dispatch, holder, _permit, _claim, start = seed(adapter)
+    assert adapter.claim_run_dispatch_start(start) is not None
+    adapter.consume_execution_attempt(_consume(holder.dispatch_id, token=1))
+    client.client.update_item(
+        TableName=_TABLE_NAME,
+        Key=item_key(*semaphore_key("prod")),
+        UpdateExpression="SET attempt_period = :month",
+        ExpressionAttributeValues={":month": {"S": MONTH}},
+    )
+    sending = adapter.observe_environment_gate("prod").permit
+    assert (sending.start_state, sending.attempt_period) == ("STARTING", MONTH)
+
+    assert adapter.release_unit_permit(_release(holder)) is False
+
+    assert adapter.observe_environment_gate("prod").permit == sending
+    assert _month(client) == (1, {holder.dispatch_id})
+
+
 def test_contador_zerado_com_dispatch_listado_nao_fica_negativo(ddb: Any) -> None:
     adapter, client, holder = _refuse(ddb, MONTH)
     corrupted = {

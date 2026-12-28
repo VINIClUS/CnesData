@@ -131,12 +131,18 @@ tentativa segue contada até o próximo `reconcile`.
   Uma recusa de outubro liquidada em novembro volta para outubro.
 - **Consumo atrasado.** O item do mês guarda em `refunded_token` o token do último permit devolvido.
   Um processo que admitiu o mesmo dispatch e só depois tenta contar é adiado, sem gastar cota.
+- **Permit novo para dispatch já recusado.** Um processo atrasado pode adquirir o semáforo, já livre,
+  para o dispatch que outro processo viu ser recusado. O token é novo, então a tentativa conta outra
+  vez e não volta. O início não é enviado, porque o dispatch está fechado, e o semáforo sai quando a
+  run abre a geração seguinte. O erro é para mais, nunca acima do teto.
 - **O que continua contando:** erro ambíguo, recusa depois de reenvio do boto3, execução compensada,
   reserva cancelada antes do envio e recusa cuja marca não foi gravada.
 - **Dispatch contado em dois meses.** Uma reentrada depois da virada conta de novo no mês novo. Só
   volta a tentativa do envio recusado; a outra fica contada.
-- **Versões misturadas.** A versão anterior ignora os dois campos. Se ela gravar a marca ou liberar o
-  semáforo, a tentativa não volta: o erro é sempre para mais, nunca acima de 200 inícios.
+- **Versões misturadas.** A versão anterior ignora os dois campos. Se ela gravar a marca, o mês fica
+  de fora; se ela liberar o semáforo, nada é descontado. Nos dois casos a tentativa não volta. Já uma
+  recusa marcada pela versão nova e ainda não liberada é devolvida quando a versão nova a liquidar,
+  mesmo depois de um rollback. O erro é sempre para mais, nunca acima de 200 inícios.
 
 Esta regra substitui, por decisão do dono do repositório, a da
 [#373](https://github.com/VINIClUS/CnesData/issues/373), em que toda falha de início contava.
