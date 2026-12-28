@@ -343,6 +343,32 @@ def test_admissao_atrasada_de_execucao_encerrada_nao_prende_o_novo_permit(
     assert (proof["token"], proof["resolution"]) == (second.token, "TERMINAL")
 
 
+@pytest.mark.parametrize("later", [ExecutionPresence.TERMINAL, ExecutionPresence.ABSENT])
+def test_probe_atrasado_nao_vincula_execucao_antiga_ao_novo_permit(
+    scenario: _Scenario, later: ExecutionPresence
+) -> None:
+    ended = ExecutionObservation(
+        ExecutionPresence.TERMINAL, "exec-1", _HASH, b'{"status":"SUCCEEDED"}'
+    )
+    scenario.admit()
+    assert scenario.claim_start() is not None
+    scenario.probe.observation = ended
+    scenario.admission.reconcile(scenario.env.clock.now())
+    scenario.admit()
+    assert scenario.claim_start() is None
+    before = scenario.permit()
+
+    scenario.probe.observation = ExecutionObservation(ExecutionPresence.RUNNING, "exec-1", _HASH)
+    scenario.admission.settle(scenario.holder, scenario.env.clock.now())
+    assert before is not None
+    assert scenario.permit() == before
+
+    absent = ExecutionObservation(ExecutionPresence.ABSENT, None)
+    scenario.probe.observation = ended if later is ExecutionPresence.TERMINAL else absent
+    scenario.admission.reconcile(scenario.env.clock.now())
+    assert scenario.permit() is None
+
+
 def test_reancoragem_durante_a_liberacao_adia_para_o_proximo_reconcile(
     scenario: _Scenario,
 ) -> None:

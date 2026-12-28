@@ -165,6 +165,9 @@ semáforo e pergunta ao Step Functions o que aconteceu com aquela execução:
 | Terminada | Se o dispatch gravado na run ainda for o do dono do semáforo, fecha-o com o resultado real; em seguida, libera o semáforo |
 | Não existe, dispatch `RESERVED` | Cancela a reserva e libera o semáforo |
 | Não existe, semáforo `RESERVED`, dispatch já fechado `CANCELED` sem `start_claim` | Libera com `CANCEL_BEFORE_SEND` (ver [revogação](#quando-a-revogação-fecha-o-dispatch)) |
+| Não existe, semáforo `RESERVED`, dispatch já fechado com `canceled_before_send` | Libera com `CANCEL_BEFORE_SEND`, seja qual for o token do claim gravado |
+| Não existe ou terminada, semáforo `RESERVED` sem referência, dispatch fechado com claim de token anterior | Libera com `CANCEL_BEFORE_SEND` ou `TERMINAL` (ver [admissão atrasada](#quando-a-admissão-chega-atrasada)) |
+| Rodando, no mesmo caso do token anterior | Nada: a leitura está atrasada, e vincular a execução antiga prenderia o semáforo |
 | Não existe, mas o semáforo tem a referência dela | Nada; o semáforo continua ocupado |
 | Não existe, semáforo marcado `REFUSED` | Fecha o dispatch como `FAILED`, se ainda for o dele e estiver aberto, e libera o semáforo com `START_REFUSED` |
 | Não existe, dispatch `STARTING` sem a marca de recusa | Nada; o semáforo continua ocupado, porque a execução ainda pode aparecer |

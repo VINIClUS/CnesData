@@ -154,10 +154,11 @@ def test_execucao_viva_retem_o_permit_readquirido(native: Any) -> None:
     probe.observation = ExecutionObservation(
         ExecutionPresence.RUNNING, _ref(HOLDER.dispatch_id), HASH
     )
+    original = gate.permit
 
     service.reconcile(NOW + GRACE * 100)
 
-    assert gate.permit is not None
+    assert gate.permit == original
     assert gate.releases == []
 
 

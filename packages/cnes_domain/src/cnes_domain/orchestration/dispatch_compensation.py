@@ -216,6 +216,16 @@ def claimed_by_earlier_permit(dispatch: RunDispatch, permit: UnitPermit) -> bool
     )
 
 
+def bindable_dispatch(control_plane: ControlPlanePort, permit: UnitPermit) -> RunDispatch | None:
+    """Returns: Dispatch do dono cuja execução viva pode ser vinculada a este permit."""
+    dispatch = permit_dispatch(control_plane, permit)
+    if dispatch is None or dispatch.dispatch_id != permit.holder.dispatch_id:
+        return None
+    # DescribeExecution lags: an ended execution may still read as running, and binding it here
+    # would turn an unclaimed permit into one that nothing can release.
+    return None if claimed_by_earlier_permit(dispatch, permit) else dispatch
+
+
 def unsent_evidence(control_plane: ControlPlanePort, permit: UnitPermit) -> dict[str, object]:
     """Returns: Dispatch cancelado antes do envio, ou o da geração que superou o permit."""
     dispatch = permit_dispatch(control_plane, permit)

@@ -36,6 +36,7 @@ from cnes_domain.environment_gate import (
     require_environment,
 )
 from cnes_domain.orchestration.dispatch_compensation import (
+    bindable_dispatch,
     canceled_unsent,
     claimed_by_earlier_permit,
     close_refused_start,
@@ -450,8 +451,7 @@ class EnvironmentAdmission:
         if observation.request_sha256 not in {None, permit.request_sha256}:
             return
         if self._control_plane is not None:
-            dispatch = permit_dispatch(self._control_plane, permit)
-            if dispatch is None or dispatch.dispatch_id != permit.holder.dispatch_id:
+            if (dispatch := bindable_dispatch(self._control_plane, permit)) is None:
                 return
             if dispatch.state is DispatchState.STARTING:
                 claim = dispatch.start_claim
