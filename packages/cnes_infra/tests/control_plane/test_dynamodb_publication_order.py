@@ -273,6 +273,17 @@ def test_replay_divergente_da_superada_e_recusado(
         adapter.publish_dataset(_divergences(command)[field])
 
 
+def test_replay_degradado_com_outras_fontes_ausentes_e_recusado(
+    adapter: DynamoDBControlPlane,
+) -> None:
+    _publish_winner(adapter)
+    command = _command(_seed(adapter, run_id="run-a"), "run-m", degraded=True)
+    adapter.publish_dataset(command)
+
+    with pytest.raises(Conflict, match="publication_replay_conflict"):
+        adapter.publish_dataset(command.model_copy(update={"missing_sources": ("SIHD/AIH",)}))
+
+
 def test_superada_registra_uma_linha_de_log(
     adapter: DynamoDBControlPlane, caplog: pytest.LogCaptureFixture
 ) -> None:

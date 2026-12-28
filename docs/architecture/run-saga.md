@@ -102,6 +102,9 @@ e billing na mesma transação, mas o pointer não anda. O resultado é o mesmo 
 vencedora. O adapter registra `dataset_publication_superseded` no log, e `publish_dataset` devolve o
 pointer vigente, que é o da vencedora.
 
+O evento `reconciliation.published` de uma run superada é igual ao de uma vencedora. Quem consome a
+outbox ou a auditoria não deve tratar o último evento como a versão vigente; para isso, leia o pointer.
+
 Nos dois casos a transação exige que o pointer continue igual ao lido. Se ele mudou no meio, a
 publicação falha com conflito, a run segue em `PUBLISHING` e o próximo `recover-once` decide de novo.
 
@@ -200,9 +203,16 @@ da AWS não foi verificado aqui. A operação está em
 - Fora da política de produção, um dispatch sem `start_claim` e com lease vencido deixa de contar
   como ativo (`get_active_run_dispatch`). Aí `after_persist` pode iniciar outra wave, se nenhuma
   unit da run tiver lease vivo (ver [quem chama quem](runtime-coupling.md#quem-chama-quem)).
-- O pointer não volta sozinho para uma competência menor. Se uma run com competência errada, no futuro,
-  for publicada, as corretas ficam superadas até a competência alcançar a dela ou alguém corrigir o
-  pointer.
+- O pointer não volta para uma competência menor. Se uma run com competência errada, no futuro, for
+  publicada, as corretas ficam superadas até a competência alcançar a dela. Não há reparo previsto: o
+  [runbook](../runbooks/aws-runtime-validation.md#procedimento-de-recovery) proíbe editar itens do
+  DynamoDB. A criação da run só valida o formato `AAAA-MM`.
+- A imagem do `data_processor` anterior à correção da
+  [#843](https://github.com/VINIClUS/CnesData/issues/843) não compara a ordem. Em um rollback, ou
+  enquanto tasks antigas ainda rodam durante o promote, ela pode retomar uma run antiga e regredir o
+  pointer. A imagem nova não desfaz isso: compara só com a run apontada, e o pointer só avança quando
+  publicar uma run maior que ela. Confira antes as
+  [runs em `PUBLISHING`](../runbooks/aws-runtime-validation.md#runs-em-publishing-antes-de-trocar-a-imagem).
 - Objetos promovidos por uma publicação que não terminou não são removidos pelo publisher.
 - Não há caller fora dos testes que crie runs: `RunAuthorizationService.authorize_and_create` está
   composto na `central_api`, mas nenhuma rota o chama.

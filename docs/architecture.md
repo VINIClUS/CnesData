@@ -94,7 +94,8 @@ Os dicionários de cada fonte são os `docs/data-dictionary-*.md`, listados no `
 6. **Processamento:** o Step Functions roda uma task do `data_processor` por unit. O caminho
    normal tem três waves: todos os normalize, depois o reconcile, depois o materialize. O código
    está em `pipeline/` e `sources/{bpa,sia,sihd}/` do app.
-7. **Serving:** ao fim do materialize, a publicação grava a versão nova e move o ponteiro `current`.
+7. **Serving:** ao fim do materialize, a publicação grava a versão nova e move o ponteiro `current`, a menos
+   que ele já esteja em uma run mais nova ([regra](architecture/run-saga.md#qual-run-fica-no-pointer)).
 8. **Leitura:** o dashboard pede `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` e
    recebe a URL assinada do documento em `current`. Não há volta automática à versão anterior.
 

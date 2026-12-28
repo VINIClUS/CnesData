@@ -60,7 +60,7 @@ Functions, Cognito); the former `local` profile (SQLite + filesystem) was retire
 2. `central_api` serves raw edge jobs, the dashboard and serving reads, OAuth
    device activation, certificate provisioning/rotation and billing.
 3. `data_processor` runs normalize, reconcile and materialize per source and
-   moves the serving pointer `current`.
+   moves the serving pointer `current`, unless it already points to a newer run.
 4. The dashboard reads only the current serving document.
 
 See `docs/architecture.md` for the more detailed system model and deploy target.
