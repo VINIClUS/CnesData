@@ -40,6 +40,9 @@ stateDiagram-v2
   `PLANNED`.
 - `PUBLISHED_DEGRADED` quer dizer publicado sem alguma fonte opcional. As fontes que faltaram ficam
   em `missing_sources`.
+- `PUBLISHED` e `PUBLISHED_DEGRADED` não garantem que o pointer aponta para a run. Ela pode ter sido
+  ultrapassada depois ou já ter publicado superada por outra mais nova (ver
+  [qual run fica no pointer](run-saga.md#qual-run-fica-no-pointer)).
 - Basta uma unit em `FAILED_FINAL` para a run ir a `FAILED`, se ela normaliza uma fonte obrigatória
   ou é de uma etapa posterior (`decide_fan_in`).
 - De `PUBLISHING` não se cancela. No código, a saída para `FAILED` é a revogação de billing.

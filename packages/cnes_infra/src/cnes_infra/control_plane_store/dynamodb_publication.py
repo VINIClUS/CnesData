@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import TYPE_CHECKING, Any
 
 from botocore.exceptions import ClientError
@@ -28,6 +29,7 @@ from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_infra.control_plane import (
     Action,
     Item,
+    check_action,
     decode_model,
     encode_model,
     idempotency_key,
@@ -41,6 +43,7 @@ from cnes_infra.control_plane import (
     timestamp,
     version_key,
 )
+from cnes_infra.control_plane_store._publication_order import is_superseded
 from cnes_infra.control_plane_store.dynamodb_host import DynamoDBHost
 from cnes_infra.control_plane_store.dynamodb_outbox_cursor import DynamoOutboxCursor
 
@@ -48,6 +51,8 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from cnes_domain.kernel import TenantId
+
+logger = logging.getLogger(__name__)
 
 
 class DynamoDBPublication(DynamoDBHost):
@@ -130,7 +135,11 @@ class DynamoDBPublication(DynamoDBHost):
         return IdempotencyOutcome(record=record, created=False)
 
     def publish_dataset(self, command: PublishDataset) -> DatasetPointer:
-        """Publica versão, ponteiro, run e evento atomicamente."""
+        """Publica versão, run e evento; o ponteiro só avança se a run for a mais nova.
+
+        Returns: Ponteiro vigente após a publicação; o de outra versão se a run foi superada.
+        Raises: NotFound, Conflict, erros de billing ou do SDK.
+        """
         run_key = run_entity_key(command.version.tenant_id, command.version.run_id)
         run_item = self._get_item(run_key)
         if run_item is None:
@@ -143,28 +152,13 @@ class DynamoDBPublication(DynamoDBHost):
         if run.state is not RunState.PUBLISHING:
             raise Conflict(ErrorCode.RUN_NOT_PUBLISHING)
         billing = self._publication_billing_actions(command)
-        pointer_key_value = pointer_key(
-            command.version.tenant_id, command.version.dataset_name, command.pointer_name
-        )
-        pointer_item = self._get_item(pointer_key_value)
-        current = decode_model(pointer_item, DatasetPointer) if pointer_item else None
-        current_version = current.version_id if current is not None else None
-        if current_version != command.expected_version_id:
-            raise Conflict(ErrorCode.POINTER_VERSION_CONFLICT)
-        pointer = DatasetPointer(
-            tenant_id=command.version.tenant_id,
-            dataset_name=command.version.dataset_name,
-            pointer_name=command.pointer_name,
-            version_id=command.version.version_id,
-            updated_at=self._clock(),
-        )
+        pointer, pointer_action = self._publication_pointer(command, run)
         updated_run = transition_run(run, command.final_state).model_copy(
             update={"missing_sources": command.missing_sources}
         )
-        expected_pointer = payload(pointer_item) if pointer_item is not None else None
         actions = (
             put_action(self._table_name, self._version_item(command.version), None),
-            put_action(self._table_name, self._pointer_item(pointer), expected_pointer),
+            pointer_action,
             put_action(self._table_name, self._run_item(updated_run), payload(run_item)),
             self._event_action(command.version.tenant_id, command.event),
             *billing,
@@ -180,7 +174,61 @@ class DynamoDBPublication(DynamoDBHost):
                 self._publication_guards(command)
                 raise
             return winner
+        self._log_superseded(command, pointer)
         return pointer
+
+    def _publication_pointer(
+        self, command: PublishDataset, run: Run
+    ) -> tuple[DatasetPointer, Action]:
+        version = command.version
+        item = self._get_item(
+            pointer_key(version.tenant_id, version.dataset_name, command.pointer_name)
+        )
+        current = decode_model(item, DatasetPointer) if item is not None else None
+        current_version = current.version_id if current is not None else None
+        if current_version != command.expected_version_id:
+            raise Conflict(ErrorCode.POINTER_VERSION_CONFLICT)
+        if item is not None and current is not None and self._superseded_by(run, current):
+            return current, check_action(self._table_name, item)
+        pointer = DatasetPointer(
+            tenant_id=version.tenant_id,
+            dataset_name=version.dataset_name,
+            pointer_name=command.pointer_name,
+            version_id=version.version_id,
+            updated_at=self._clock(),
+        )
+        expected = payload(item) if item is not None else None
+        return pointer, put_action(self._table_name, self._pointer_item(pointer), expected)
+
+    def _superseded_by(self, run: Run, pointer: DatasetPointer) -> bool:
+        active = self.get_dataset_version(
+            pointer.tenant_id, pointer.dataset_name, pointer.version_id
+        )
+        if active is None:
+            logger.warning(
+                "dataset_pointer_version_missing tenant_id=%s dataset_name=%s run_id=%s"
+                " pointer_version_id=%s",
+                run.tenant_id,
+                run.dataset_name,
+                run.run_id,
+                pointer.version_id,
+            )
+            return False
+        return is_superseded(run, active, self.get_run(active.tenant_id, active.run_id))
+
+    @staticmethod
+    def _log_superseded(command: PublishDataset, pointer: DatasetPointer) -> None:
+        version = command.version
+        if pointer.version_id == version.version_id:
+            return
+        logger.info(
+            "dataset_publication_superseded tenant_id=%s dataset_name=%s run_id=%s"
+            " pointer_version_id=%s",
+            version.tenant_id,
+            version.dataset_name,
+            version.run_id,
+            pointer.version_id,
+        )
 
     @staticmethod
     def _validate_publication_run(command: PublishDataset, run: Run) -> None:
@@ -212,7 +260,6 @@ class DynamoDBPublication(DynamoDBHost):
             and run.missing_sources == command.missing_sources
             and version == command.version
             and pointer is not None
-            and pointer.version_id == command.version.version_id
             and self._event_replay_matches(event, command.event)
         )
         if not exact:

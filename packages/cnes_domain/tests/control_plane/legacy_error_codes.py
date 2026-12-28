@@ -89,3 +89,5 @@ LEGACY_CODES = (
     "units_conflict",
     "version_immutable",
 )
+
+CODES_ADDED_AFTER_MIGRATION = ("pointer_order_unknown",)

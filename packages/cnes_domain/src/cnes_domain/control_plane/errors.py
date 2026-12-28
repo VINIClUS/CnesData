@@ -61,6 +61,7 @@ class ControlPlaneErrorCode(StrEnum):
     PARENT_RUN_REQUIRED = "parent_run_required"
     POINTER_CAS = "pointer_cas"
     POINTER_NAME_NOT_CURRENT = "pointer_name_not_current"
+    POINTER_ORDER_UNKNOWN = "pointer_order_unknown"
     POINTER_VERSION_CONFLICT = "pointer_version_conflict"
     PUBLICATION_REPLAY_CONFLICT = "publication_replay_conflict"
     PUBLICATION_REPLAY_RESPONSE_MISSING = "publication_replay_response_missing"
