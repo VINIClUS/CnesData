@@ -10,7 +10,6 @@
     "apps/central_api/src/central_api/services/national_ingestion.py::unused-class::NationalIngestionService": 1,
     "apps/central_api/src/central_api/services/national_ingestion.py::unused-method::NationalIngestionService.refresh": 1,
     "apps/central_api/src/central_api/services/run_authorization.py::unused-method::RunAuthorizationService.authorize_and_create": 1,
-    "apps/data_processor/src/data_processor/integrity_check.py::unused-function::verify_parquet": 1,
     "apps/data_processor/src/data_processor/pipeline/source_registry.py::unused-method::SourceRegistry.for_source": 1,
     "apps/data_processor/src/data_processor/sources/cnes/cnes_local_adapter.py::unused-class::CnesLocalAdapter": 1,
     "apps/data_processor/src/data_processor/sources/cnes/cnes_local_adapter.py::unused-method::CnesLocalAdapter.listar_equipes": 1,
