@@ -69,11 +69,9 @@ O agente grava tudo em um diretório de dados: `%PROGRAMDATA%\CnesAgent` no Wind
   envio. Se o agente cair, ele retoma. O manifest sai da fila em três casos: o servidor aceitou;
   o servidor respondeu 409 de tentativa obsoleta (lease ou fence perdidos); ou o servidor pediu
   reenvio completo (resync). Em qualquer outro erro, o envelope fica e a entrega para nele, então
-  um envelope sempre recusado segura os seguintes. Isso ocorre na segunda tentativa de um job
-  ([#821](https://github.com/VINIClUS/CnesData/issues/821)). Envelopes do protocolo antigo (`CompleteJob` e
-  `FailJob`) são descartados com o log
-  `outbox_legacy_envelope_discarded`, porque o servidor não os aceita mais
-  (`discardLegacyEnvelope` em `internal/worker/drain.go`).
+  um envelope sempre recusado segura os seguintes. Envelopes do protocolo antigo (`CompleteJob` e
+  `FailJob`) são descartados com o log `outbox_legacy_envelope_discarded`, porque o servidor não
+  os aceita mais (`discardLegacyEnvelope` em `internal/worker/drain.go`).
 - **Resync não é automático:** depois do pedido de reenvio completo, o agente recusa jobs `DELTA`
   da mesma fonte e competência com `force_full=required`. Isso só acaba quando um operador enfileira
   um job da mesma competência com `cnes_snapshot_mode=FULL` (o padrão) e o servidor o aceita; ver
