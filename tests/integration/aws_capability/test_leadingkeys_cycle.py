@@ -17,6 +17,7 @@ from tests.integration.aws_capability._probe_testing import (
     LATENCY,
     ROLE_API,
     ROLE_AUDIT,
+    ROLE_UNIT,
     TABLE,
     ProbeLab,
     cleanup_calls,
@@ -48,7 +49,7 @@ SCENARIOS = {
         "malformed_creates": 3,
     },
 }
-LIMITS = (270, 150, 285, 330.0)
+LIMITS = (345, 200, 350, 390.0)
 
 
 def cycle(tmp_path: Path, scenario: str, **options: object) -> ProbeLab:
@@ -67,15 +68,16 @@ def probe_of(outcome: Outcome) -> dict[str, object]:
     return value
 
 
-def test_perfil_declara_tabela_e_dois_roles_com_limites_dimensionados() -> None:
+def test_perfil_declara_tabela_e_tres_roles_com_limites_dimensionados() -> None:
     assert PROFILE.services == ("dynamodb", "iam")
-    assert PROFILE.planned_roots() == (Root("dynamodb"), Root("iam", "audit"), Root("iam", "api"))
+    suffixes = ("audit", "api", "unit")
+    assert PROFILE.planned_roots() == (Root("dynamodb"), *(Root("iam", s) for s in suffixes))
     limits = PROFILE.limits
     assert (limits.calls, limits.cleanup_reserve, limits.cleanup_seconds, PROFILE.window) == LIMITS
 
 
 @pytest.mark.parametrize("scenario", list(SCENARIOS))
-def test_run_completo_remove_tabela_e_os_dois_roles_dentro_do_orcamento_e_da_janela(
+def test_run_completo_remove_tabela_e_os_tres_roles_dentro_do_orcamento_e_da_janela(
     tmp_path: Path, scenario: str
 ) -> None:
     lab = cycle(tmp_path, scenario)
@@ -105,7 +107,7 @@ def test_roles_com_policy_inline_sao_removidos_sem_ownership_mismatch(tmp_path: 
         for r in lab.aws.requests
         if r.operation in {"delete-role-policy", "delete-role"}
     ]
-    names = {f"{NAME}-audit", f"{NAME}-api"}
+    names = {f"{NAME}-audit", f"{NAME}-api", f"{NAME}-unit"}
     assert {name for op, name in deletes if op == "delete-role-policy"} == names
     assert {name for op, name in deletes if op == "delete-role"} == names
     for name in names:
@@ -141,7 +143,7 @@ def test_crash_com_journal_incerto_no_meio_da_criacao_remove_todas_as_raizes(
     prepare_directory(lab.spec.journal_dir)
     lab.aws.tables[NAME] = make_probe_lab(tmp_path / "x", "iam-leadingkeys").aws.tables[NAME]
     lab.aws.tables[NAME].tags = tags(lab.spec)
-    for role in (ROLE_AUDIT, ROLE_API):
+    for role in (ROLE_AUDIT, ROLE_API, ROLE_UNIT):
         lab.aws.roles[role.name] = FakeRole(tags(lab.spec), TRUST)
     audit = lab.aws.roles[ROLE_AUDIT.name]
     audit.policies = {"cap-audit-ddb": (frozenset({"dynamodb:Query"}), 0, {"Version": "x"})}

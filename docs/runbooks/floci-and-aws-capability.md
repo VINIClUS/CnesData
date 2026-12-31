@@ -97,7 +97,7 @@ uv run python -m tests.integration.aws_capability.lifecycle run \
   `cognito-pkce-negatives` e `cognito-sdk` deixaram de existir: seus checks usam códigos e refresh
   token do mesmo login do `cognito-login`.
 - **Deadline:** no máximo a janela de trabalho do perfil à frente (180 s por padrão; `ddb-throughput`
-  usa 140 s, `iam-leadingkeys` 330 s, `iam-s3` 425 s, `fargate-write` 540 s e `cognito-login` 1100 s); `<uuid8>` são
+  usa 140 s, `iam-leadingkeys` 390 s, `iam-s3` 425 s, `fargate-write` 540 s e `cognito-login` 1100 s); `<uuid8>` são
   8 hex minúsculos novos a cada execução.
 - **Credenciais:** somente sessão temporária de role assumida em `AWS_ACCESS_KEY_ID`,
   `AWS_SECRET_ACCESS_KEY` e `AWS_SESSION_TOKEN`. Nunca root, nunca CI. O comando recusa
@@ -148,12 +148,15 @@ uv run python -m tests.integration.aws_capability.lifecycle run \
   `sts:TagSession`, `sts:SetSourceIdentity`, `dynamodb:BatchWriteItem`, `dynamodb:Scan` e
   `dynamodb:PutItem` (a transação é avaliada por item); o boundary precisa cobrir também o ARN de R
   para `sts:AssumeRole`.
-- **`iam-leadingkeys` (evidência do #379):** tabela do control-plane (pk/sk, `gsi1`..`gsi6`) mais dois
-  roles, `cnesdata-cap-<run>-audit` e `cnesdata-cap-<run>-api`, ambos com boundary, trust exato no
+- **`iam-leadingkeys` (evidência do #379):** tabela do control-plane (pk/sk, `gsi1`..`gsi6`) mais três
+  roles, `cnesdata-cap-<run>-audit`, `-api` e `-unit`, todos com boundary, trust exato no
   operador e `MaxSessionDuration` 3600. Cada role ganha uma inline que espelha `task-roles.tf`
   (`audit`: Query no ARN do `gsi6` com `LeadingKeys` `OUTBOX#PENDING`, GetItem/UpdateItem na tabela
   com `TENANT#_GLOBAL` e `OUTBOX#CURSOR`; `api`: Query no `gsi1` com `USER#*`, GetItem na tabela com
-  `TENANT#*`; mesmos operadores e `Null`); só os ARNs mudam. Depois de tabela e GSIs `ACTIVE` o
+  `TENANT#*`; `unit`: os dois statements DynamoDB de `runtime_shared_statements`, comuns a unit e
+  recovery: GetItem, Query, ConditionCheckItem, PutItem, UpdateItem e DeleteItem com `TENANT#*`,
+  `TENANT#*#RUN#*`, `TENANT#_GLOBAL`, `ENV#prod#FENCE` e `ENV#prod#SEMAPHORE`, e só UpdateItem com
+  `ENV#prod#ATTEMPTS`; mesmos operadores e `Null`); só os ARNs mudam. Depois de tabela e GSIs `ACTIVE` o
   operador grava cinco itens sintéticos. Regra de evidência: toda negação de condição ou de recurso
   só é gravada depois de um sucesso da mesma ação, pela mesma sessão, com uma única troca (a chave,
   o índice ou a tabela), e o controle passa por `retry_denied` (12 tentativas, 2 s;
@@ -167,10 +170,17 @@ uv run python -m tests.integration.aws_capability.lifecycle run \
   `tx_mixed_code`, `tx_mixed_category` (`TransactWriteItems` só observada: código e categoria
   `not_authorized`, `transaction_canceled`, `other` ou `none`), `assume_api_seconds`,
   `api_get_ready_seconds`, `api_get_other`, `api_query_ready_seconds`, `api_query_admin`,
-  `api_query_gsi6`. As negações de recurso usam `OUTBOX#PENDING` (audit) e `USER#1` (api) para que
-  só o índice (ou a tabela) mude. Janela 330 s; limites 270 chamadas, reserva 150,
-  `cleanup_seconds` 285, dimensionados pelo ciclo simulado do pior caso (1,3 s por chamada mais
-  pausas, vezes 1,2). Ações novas do operador: `dynamodb:PutItem` e `sts:AssumeRole` nos dois
+  `api_query_gsi6`, `assume_unit_seconds`, `unit_update_semaphore_ready_seconds`,
+  `unit_update_attempts_ready_seconds`, `unit_update_other`, `tx_cross_code`, `tx_cross_category`,
+  `tx_cross_ungranted_code`, `tx_cross_ungranted_category`. `tx_cross` é uma
+  `TransactWriteItems` com um Update em `ENV#prod#SEMAPHORE` e outro em `ENV#prod#ATTEMPTS`, chaves
+  de statements diferentes (a liberação do semáforo com devolução da cota); é só observada, depois
+  de um UpdateItem verde em cada chave. `tx_cross_ungranted` é o controle negativo: os mesmos dois
+  Updates mais um em `OTHER#1` (aqui `ungranted` é a chave, não a ação). A transação entre dois
+  statements ainda **não foi executada** na AWS real (issue #854). As negações de recurso usam `OUTBOX#PENDING` (audit) e `USER#1` (api) para que
+  só o índice (ou a tabela) mude. Janela 390 s; limites 345 chamadas, reserva 200,
+  `cleanup_seconds` 350, dimensionados pelo ciclo simulado do pior caso (1,3 s por chamada mais
+  pausas, vezes 1,2). Ações novas do operador: `dynamodb:PutItem` e `sts:AssumeRole` nos três
   roles; o boundary precisa cobrir `dynamodb:Query` nos ARNs `.../index/*` e `GetItem`/`UpdateItem`
   na tabela, além do `AssumeRole`.
 - **`iam-s3` (prefixos e retenção com sessões de role):** bucket Object Lock (B1, só GOVERNANCE,
@@ -482,7 +492,7 @@ comportamento documentado da AWS, não por execução, por decisão do dono em 2
 | dispatch: PutItem, DeleteItem, Scan, Query na base | negados | `iam-leadingkeys`: PutItem, DeleteItem e Scan `AccessDeniedException` logo depois de um GetItem ok; Query na tabela base com `OUTBOX#PENDING` `AccessDeniedException` | nenhum | — |
 | Query no GSI exato (ARN `…/index/gsi6`) | negada: o Floci avalia o ARN da tabela | `iam-leadingkeys`: permitida com `OUTBOX#PENDING`; outra chave no `gsi6` `AccessDeniedException` | política "exact-GSI" não validável | check real |
 | Query de índice pelo ARN da tabela | permitida; `LeadingKeys` = partição do índice; `gsi1` também liberado | `iam-leadingkeys`: a mesma chave no `gsi1` e na tabela base `AccessDeniedException`; role api: `USER#1` no `gsi1` ok, `ADMIN#1` e `gsi6` negados | alto: over-permit no emulador | check real |
-| transações | `TransactWriteItems` avaliada como ação única, sem `LeadingKeys`: dispatch não transaciona nem na partição permitida; Deny por `LeadingKeys` não bloqueia | `iam-leadingkeys`: só com Updates permitidos ok; um Update em `OTHER#1` nega a transação inteira (`AccessDeniedException`, `not_authorized`), porque `LeadingKeys` é avaliado por item | alto: guardrail contornável no emulador | check real |
+| transações | `TransactWriteItems` avaliada como ação única, sem `LeadingKeys`: dispatch não transaciona nem na partição permitida; Deny por `LeadingKeys` não bloqueia | `iam-leadingkeys`: só com Updates permitidos ok; um Update em `OTHER#1` nega a transação inteira (`AccessDeniedException`, `not_authorized`), porque `LeadingKeys` é avaliado por item (chaves de um mesmo statement; entre dois statements não executada, #854) | alto: guardrail contornável no emulador | check real |
 | S3 por prefixo | dispatch grava, lê e estende retenção só em `audit/*`, sem delete, bypass, list, `raw/` ou `serving/`; API lê só `serving/*`, sem escrita; URL assinada 200 em `serving/`, 403 em `raw/` | `iam-s3`: audit grava com GOVERNANCE, faz HEAD, lê a retenção e a estende em `audit/*` (`GetObject` só por HEAD); HEAD `raw/x` 403; chave ausente em `audit/` 403 (sem `ListBucket`); delete de versão e ListObjectsV2 `AccessDenied`. Api: HEAD `serving/x` ok; chave ausente em `serving/` 404 (`ListBucket` com `s3:prefix`); `raw/x` 403; list em `serving/` ok e em `raw/` `AccessDenied`; PutObject `AccessDenied`. Unit (Data5) e recovery (Publish4): chave ausente 404 em cada prefixo de `GetObject` da role, depois de um HEAD ok no mesmo prefixo; recovery em `raw/` 403 (fora do `ListBucket`); api em `reconciliation/` 404 (critério 3 da #441). URL assinada não exercitada | nenhum | — |
 | bucket policy | avaliada: Deny explícito vence Allow de identidade; Allow só na bucket policy concede | `iam-s3`: Deny de `s3:GetObject` em `serving/blocked/*` para o ARN exato do role api vence o Allow de identidade e vira 403 em 1,3 s; `serving/x` segue ok; Allow só na bucket policy não exercitado | a doc do Floci dizia "não suportado"; não se confirma | — |
 
@@ -498,4 +508,5 @@ comportamento documentado da AWS, não por execução, por decisão do dono em 2
   - S3: retenção padrão do bucket; lock em bucket sem Object Lock; URL assinada; Allow só na
     bucket policy;
   - IAM/STS: `sts:AssumeRole` sem política de identidade; chave desconhecida; chaves de fence,
-    semáforo e run do dispatch.
+    semáforo e run do dispatch;
+  - DynamoDB: `TransactWriteItems` com chaves concedidas por statements diferentes (#854).

@@ -6,14 +6,16 @@ from pathlib import Path
 import pytest
 
 from tests.integration.aws_capability import _matrix_policies as policies
-from tests.integration.aws_capability._b1_testing import NAME
+from tests.integration.aws_capability._b1_testing import ACCOUNT, NAME
 from tests.integration.aws_capability._leadingkeys_probe import message_category
 from tests.integration.aws_capability._matrix_testing import Call, covered, dims, record
 from tests.integration.aws_capability._probe_testing import ProbeLab, make_probe_lab
+from tests.integration.aws_capability._service_contracts import Reply
 from tests.integration.aws_capability.contracts import ServiceFailure
 
 TABLE_ARN = "arn:aws:dynamodb:us-east-2:111111111111:table/" + NAME
-AUDIT, API = f"{NAME}-audit", f"{NAME}-api"
+AUDIT, API, UNIT = f"{NAME}-audit", f"{NAME}-api", f"{NAME}-unit"
+SEMAPHORE, ATTEMPTS = "ENV#prod#SEMAPHORE", "ENV#prod#ATTEMPTS"
 DENIED = "AccessDeniedException"
 SEED_ITEMS = [
     {"pk": "TENANT#_GLOBAL", "sk": "meta"},
@@ -30,6 +32,9 @@ SECONDS = {
     "assume_api_seconds",
     "api_get_ready_seconds",
     "api_query_ready_seconds",
+    "assume_unit_seconds",
+    "unit_update_semaphore_ready_seconds",
+    "unit_update_attempts_ready_seconds",
 }
 EXPECTED = {
     "audit_get_other": DENIED,
@@ -48,6 +53,11 @@ EXPECTED = {
     "api_get_other": DENIED,
     "api_query_admin": DENIED,
     "api_query_gsi6": DENIED,
+    "unit_update_other": DENIED,
+    "tx_cross_code": "ok",
+    "tx_cross_category": "none",
+    "tx_cross_ungranted_code": DENIED,
+    "tx_cross_ungranted_category": "not_authorized",
 }
 
 
@@ -103,6 +113,13 @@ STEPS = [
     ("role-api", "query", "USER#1", "gsi1"),
     ("role-api", "query", "ADMIN#1", "gsi1"),
     ("role-api", "query", "USER#1", "gsi6"),
+    ("operator", "assume-role", "unit"),
+    ("operator", "put-role-policy", "unit", "cap-unit-ddb"),
+    ("role-unit", "update-item", SEMAPHORE, None),
+    ("role-unit", "update-item", ATTEMPTS, None),
+    ("role-unit", "update-item", "OTHER#1", None),
+    ("role-unit", "transact-write-items", (SEMAPHORE, ATTEMPTS)),
+    ("role-unit", "transact-write-items", (SEMAPHORE, ATTEMPTS, "OTHER#1")),
 ]
 
 
@@ -140,7 +157,7 @@ def test_cada_negacao_de_condicao_ou_recurso_tem_controle_anterior_com_uma_unica
     ]
     ungranted = {"put-item", "delete-item", "scan"}
     checked = [i for i in denials if calls[i].operation not in ungranted]
-    assert len(checked) == 9
+    assert len(checked) == 10
     assert [i for i in checked if not covered(calls, i)] == []
 
 
@@ -205,7 +222,7 @@ def test_consulta_na_tabela_base_usa_pk_sem_indice(lab: ProbeLab) -> None:
 def test_transacoes_usam_updates_com_a_mesma_expressao(lab: ProbeLab) -> None:
     calls = record(lab)
     run(lab)
-    first, second = [c for c in calls if c.operation == "transact-write-items"]
+    first, second, cross, ungranted = [c for c in calls if c.operation == "transact-write-items"]
     item = {
         "Update": {
             "TableName": NAME,
@@ -217,6 +234,10 @@ def test_transacoes_usam_updates_com_a_mesma_expressao(lab: ProbeLab) -> None:
     assert first.payload["TransactItems"][0] == item  # type: ignore[index]
     assert len(first.payload["TransactItems"]) == 2  # type: ignore[arg-type]
     assert len(second.payload["TransactItems"]) == 3  # type: ignore[arg-type]
+    positive = cross.payload["TransactItems"]
+    negative = ungranted.payload["TransactItems"]
+    assert negative[:2] == positive  # type: ignore[index]
+    assert len(negative) == 3  # type: ignore[arg-type]
 
 
 def test_policies_inline_espelham_task_roles_com_os_arns_do_run(lab: ProbeLab) -> None:
@@ -231,11 +252,38 @@ def test_policies_inline_espelham_task_roles_com_os_arns_do_run(lab: ProbeLab) -
         "Version": "2012-10-17",
         "Statement": policies.api_dynamodb(TABLE_ARN),
     }
+    assert json.loads(puts[UNIT]["PolicyDocument"]) == {  # type: ignore[arg-type]
+        "Version": "2012-10-17",
+        "Statement": policies.unit_dynamodb(TABLE_ARN),
+    }
 
 
-def test_so_o_operador_e_as_duas_sessoes_chamam(lab: ProbeLab) -> None:
+def test_so_o_operador_e_as_tres_sessoes_chamam(lab: ProbeLab) -> None:
     run(lab)
-    assert {who for _, _, who in lab.aws.calls} == {"operator", "role-audit", "role-api"}
+    assert {who for _, _, who in lab.aws.calls} == {
+        "operator",
+        "role-audit",
+        "role-api",
+        "role-unit",
+    }
+
+
+def test_avaliador_conjunto_grava_a_negacao_entre_statements_sem_falhar(lab: ProbeLab) -> None:
+    original = lab.aws._transact_updates
+
+    def joint(actions: list[dict], who: str) -> Reply:
+        arn = policies.table_arn("us-east-2", ACCOUNT, actions[0]["Update"]["TableName"])
+        keys = [action["Update"]["Key"]["pk"]["S"] for action in actions]
+        denial = lab.aws._guard(who, "dynamodb:UpdateItem", arn, keys)
+        return original(actions, who) if denial is None else denial
+
+    lab.aws._transact_updates = joint
+    observed = run(lab)
+    assert {k: v for k, v in observed.items() if k not in SECONDS} == {
+        **EXPECTED,
+        "tx_cross_code": DENIED,
+        "tx_cross_category": "not_authorized",
+    }
 
 
 def test_sementes_so_depois_de_tabela_e_indices_active(tmp_path: Path) -> None:

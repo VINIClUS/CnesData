@@ -28,6 +28,7 @@ def block(start: str, end: str) -> str:
 
 AUDIT_TF = block("    audit = [", "  api_data_statements")
 API_TF = block("  api_data_statements", "  api_sfn_statements")
+SHARED_TF = block("  runtime_shared_statements = var", "  runtime_statements = var")
 
 
 def test_audit_dynamodb_tem_query_no_gsi6_e_get_update_na_tabela() -> None:
@@ -74,6 +75,41 @@ def test_api_dynamodb_tem_query_no_gsi1_e_get_item_na_tabela_com_string_like() -
             "Null": {"dynamodb:LeadingKeys": "false"},
         },
     }
+
+
+def hcl(pattern: str, text: str) -> object:
+    found = re.search(pattern, text)
+    assert found is not None, pattern
+    return json.loads(re.sub(r",\s*\]", "]", found.group(1)))
+
+
+def terraform_dynamodb(text: str) -> list[dict]:
+    value = r'(\[[^\]]*\]|"[^"]+")'
+    statements = []
+    for chunk in (part for part in text.split("Effect") if '"dynamodb:' in part):
+        operator = re.search(r'"(ForAllValues:\w+)"', chunk)
+        assert operator is not None
+        keys = hcl(rf'"dynamodb:LeadingKeys" = {value}', chunk)
+        statements.append(
+            {
+                "Effect": "Allow",
+                "Action": hcl(rf"Action\s*=\s*{value}", chunk),
+                "Resource": TABLE,
+                "Condition": {
+                    operator.group(1): {"dynamodb:LeadingKeys": keys},
+                    "Null": {"dynamodb:LeadingKeys": hcl(r'Null\s*=.*= ("\w+")', chunk)},
+                },
+            }
+        )
+    return statements
+
+
+def test_unit_dynamodb_e_identico_aos_dois_statements_compartilhados_do_terraform() -> None:
+    expected = terraform_dynamodb(SHARED_TF)
+    assert len(expected) == 2
+    assert SHARED_TF.count("var.runtime_grants.table_arn") == 2
+    assert policies.unit_dynamodb(TABLE) == expected
+    assert policies.UNIT_DDB == "cap-unit-ddb"
 
 
 def test_audit_s3_tem_lock_config_no_bucket_e_quatro_acoes_so_em_audit() -> None:
