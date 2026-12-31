@@ -11,36 +11,6 @@ services:
     - fbdata_perf:/firebird/data
     profiles:
     - perf
-  firebird-shadow:
-    image: jacobalberty/firebird:2.5-ss@sha256:6efd02fc057818e3f9b5da77d56997bafd883a582e666cf7e5371aefec7f84ac
-    container_name: cnesdata_fb_shadow
-    environment:
-      FIREBIRD_DATABASE: shadow.fdb
-      ISC_PASSWORD: masterkey
-    volumes:
-    - ./docs/fixtures/shadow-seed:/seed:ro
-    - fb_shadow_data:/firebird/data
-    ports:
-    - "3052:3050"
-    profiles:
-    - shadow
-  # LocalStack S3 for shadow-e2e.yml: no license needed for its community S3
-  # support, same image already pinned for the aws-test profile.
-  s3-shadow:
-    image: localstack/localstack:4.11.1@sha256:3071c9c72a1e9dbc23ad33540617ad7825ffeba80a8f421eff798b97850f9de5
-    container_name: cnesdata_s3_shadow
-    environment:
-      AWS_DEFAULT_REGION: us-east-1
-      SERVICES: s3
-      S3_SKIP_SIGNATURE_VALIDATION: '0'
-    ports:
-    - "9100:4566"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
-      interval: 5s
-      retries: 20
-    profiles:
-    - shadow
   dynamodb-local:
     image: amazon/dynamodb-local:3.3.1@sha256:ff89bd48ff32cd8d9be5fee8873b65b8854dc408f1afe881be6eb00247bc0dab
     command: -jar DynamoDBLocal.jar -inMemory -sharedDb
@@ -102,4 +72,3 @@ services:
     - floci
 volumes:
   fbdata_perf: null
-  fb_shadow_data: null

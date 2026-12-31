@@ -2,12 +2,6 @@ name: SonarQube Cloud
 
 on:
   workflow_dispatch:
-    inputs:
-      align_primary_branch:
-        description: Run the one-time Sonar primary-branch alignment
-        required: false
-        default: false
-        type: boolean
   pull_request:
     branches: [main, develop]
   push:
@@ -15,8 +9,7 @@ on:
 
 # Each PR has its own lock and cancels only a superseded head of the same PR,
 # so a run never displaces another PR's run and the newest head keeps its own.
-# Develop pushes and every dispatch share one non-cancelling trunk lock, so an
-# alignment write never races a develop analysis already in flight.
+# Develop pushes and every dispatch share one non-cancelling trunk lock.
 concurrency:
   group: sonar-${{ github.event.pull_request.number || 'trunk' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -30,7 +23,7 @@ jobs:
   # job is intentionally independent of sonar, so a skipped guard cannot hide
   # the normal PR/push check.
   dispatch-ref-guard:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.align_primary_branch != true }}
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     steps:
       - name: Reject non-canonical manual source ref
@@ -43,224 +36,8 @@ jobs:
             exit 1
           fi
 
-  # This job is the only workflow path allowed to mutate Sonar project
-  # metadata. It never checks out source or runs the scanner.
-  sonar-admin:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.align_primary_branch == true }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Align Sonar primary branch (owner-only, explicit opt-in)
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
-          GITHUB_REPOSITORY_OWNER_ID: ${{ github.repository_owner_id }}
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_ACTOR_ID: ${{ github.actor_id }}
-          GITHUB_REF: ${{ github.ref }}
-          INPUT_ALIGN_PRIMARY_BRANCH: ${{ inputs.align_primary_branch }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          # SONAR_ADMIN_BEGIN
-          """Fail-closed, single-attempt Sonar primary-branch alignment."""
-
-          import json
-          import os
-          import sys
-          import urllib.error
-          import urllib.parse
-          import urllib.request
-
-
-          PROJECT = "VINIClUS_CnesData"
-          CURRENT_PRIMARY = "main"
-          TARGET_PRIMARY = "develop"
-          SONAR_BASE = "https://sonarcloud.io"
-          TRUSTED_REPOSITORY = "VINIClUS/CnesData"
-          TRUSTED_REPOSITORY_ID = "1177879951"
-          TRUSTED_OWNER_ID = "124298687"
-          TRUSTED_ACTOR = "VINIClUS"
-          TRUSTED_ACTOR_ID = "124298687"
-          TRUSTED_REF = "refs/heads/main"
-
-
-          class _NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, request, fp, code, msg, headers, new_url):
-                  raise RuntimeError("redirect refused")
-
-
-          def _fail(message):
-              print(f"sonar admin failed closed: {message}", file=sys.stderr)
-              raise SystemExit(1)
-
-
-          def _context_guard():
-              expected = {
-                  "GITHUB_EVENT_NAME": "workflow_dispatch",
-                  "GITHUB_REPOSITORY": TRUSTED_REPOSITORY,
-                  "GITHUB_REPOSITORY_ID": TRUSTED_REPOSITORY_ID,
-                  "GITHUB_REPOSITORY_OWNER_ID": TRUSTED_OWNER_ID,
-                  "GITHUB_ACTOR": TRUSTED_ACTOR,
-                  "GITHUB_ACTOR_ID": TRUSTED_ACTOR_ID,
-                  "GITHUB_REF": TRUSTED_REF,
-                  "INPUT_ALIGN_PRIMARY_BRANCH": "true",
-              }
-              for key, value in expected.items():
-                  if os.environ.get(key) != value:
-                      _fail(f"untrusted workflow context ({key})")
-              token = os.environ.get("SONAR_TOKEN")
-              if not token:
-                  _fail("SONAR_TOKEN is unavailable")
-              return token
-
-
-          def _request(token, method, path, form=None):
-              body = None
-              if form is not None:
-                  body = urllib.parse.urlencode(form).encode("ascii")
-              request = urllib.request.Request(
-                  SONAR_BASE + path,
-                  data=body,
-                  method=method,
-                  headers={
-                      "Accept": "application/json",
-                      "Authorization": "Bearer " + token,
-                      "Content-Type": "application/x-www-form-urlencoded",
-                  },
-              )
-              opener = urllib.request.build_opener(_NoRedirect)
-              try:
-                  with opener.open(request, timeout=10) as response:
-                      payload = response.read(1024 * 1024 + 1)
-                      if len(payload) > 1024 * 1024:
-                          _fail("Sonar response exceeded the safety bound")
-                      if not payload:
-                          if method == "GET":
-                              _fail("empty Sonar read response")
-                          if 200 <= response.status < 300:
-                              return response.status, None
-                          _fail("Sonar API rejected the mutation")
-                      try:
-                          decoded = json.loads(payload)
-                      except (TypeError, ValueError):
-                          _fail("malformed Sonar API response")
-                      return response.status, decoded
-              except urllib.error.HTTPError as error:
-                  if error.code in (401, 403):
-                      _fail("missing Sonar project Administer permission")
-                  _fail("Sonar API rejected the request")
-              except Exception:
-                  # A lost response after a mutation is ambiguous. Never repeat
-                  # or issue a compensating mutation from this process.
-                  _fail("Sonar API transport or redirect failure")
-
-
-          def _branches(token):
-              status, payload = _request(
-                  token,
-                  "GET",
-                  "/api/project_branches/list?project="
-                  + urllib.parse.quote(PROJECT, safe=""),
-              )
-              if status != 200 or not isinstance(payload, dict):
-                  _fail("unexpected Sonar branch response")
-              branches = payload.get("branches")
-              if not isinstance(branches, list) or not branches:
-                  _fail("unexpected Sonar branch state")
-              normalized = []
-              for branch in branches:
-                  if not isinstance(branch, dict):
-                      _fail("unexpected Sonar branch state")
-                  if (
-                      not isinstance(branch.get("name"), str)
-                      or not isinstance(branch.get("isMain"), bool)
-                      or branch.get("type") not in {"LONG", "SHORT"}
-                  ):
-                      _fail("unexpected Sonar branch state")
-                  if branch["name"] in {item["name"] for item in normalized}:
-                      _fail("duplicate Sonar branch name")
-                  normalized.append(branch)
-              return normalized
-
-
-          def _verify_target(branches):
-              mains = [branch for branch in branches if branch["isMain"]]
-              targets = [branch for branch in branches if branch["name"] == TARGET_PRIMARY]
-              if (
-                  len(mains) != 1
-                  or mains[0]["name"] != TARGET_PRIMARY
-                  or mains[0]["type"] != "LONG"
-                  or len(targets) != 1
-                  or not targets[0]["isMain"]
-              ):
-                  _fail("Sonar primary branch readback is not develop")
-
-
-          def main():
-              token = _context_guard()
-              branches = _branches(token)
-              mains = [branch for branch in branches if branch["isMain"]]
-              if len(mains) != 1:
-                  _fail("unexpected Sonar primary branch state")
-              if mains[0]["name"] == TARGET_PRIMARY:
-                  _verify_target(branches)
-                  print("Sonar primary branch is already develop")
-                  return
-              if (
-                  mains[0]["name"] != CURRENT_PRIMARY
-                  or mains[0]["type"] != "LONG"
-              ):
-                  _fail("unexpected Sonar primary branch state")
-
-              secondary_target = [
-                  branch for branch in branches if branch["name"] == TARGET_PRIMARY
-              ]
-              if len(secondary_target) > 1 or (
-                  secondary_target
-                  and (
-                      secondary_target[0]["isMain"]
-                      or secondary_target[0]["type"] != "SHORT"
-                  )
-              ):
-                  _fail("unexpected Sonar develop branch state")
-              if secondary_target:
-                  _request(
-                      token,
-                      "POST",
-                      "/api/project_branches/delete",
-                      {"project": PROJECT, "branch": TARGET_PRIMARY},
-                  )
-                  after_delete = _branches(token)
-                  after_delete_mains = [
-                      branch for branch in after_delete if branch["isMain"]
-                  ]
-                  if (
-                      len(after_delete_mains) != 1
-                      or after_delete_mains[0]["name"] != CURRENT_PRIMARY
-                      or after_delete_mains[0]["type"] != "LONG"
-                      or any(
-                          branch["name"] == TARGET_PRIMARY for branch in after_delete
-                      )
-                  ):
-                      _fail("Sonar delete readback is not the expected state")
-              _request(
-                  token,
-                  "POST",
-                  "/api/project_branches/rename",
-                  {"project": PROJECT, "name": TARGET_PRIMARY},
-              )
-              _verify_target(_branches(token))
-              print("Sonar primary branch aligned to develop")
-
-
-          main()
-          # SONAR_ADMIN_END
-          PY
-
   sonar:
-    if: ${{ github.event_name != 'workflow_dispatch' || (inputs.align_primary_branch != true && github.ref == 'refs/heads/develop') }}
+    if: ${{ github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/develop' }}
     runs-on: ubuntu-latest
     env:
       COMPETENCIA_ANO: "2026"
