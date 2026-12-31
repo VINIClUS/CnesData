@@ -223,7 +223,7 @@ func decodeRawEnvelope(env queue.Envelope) (manifest.Raw, error) {
 	}
 	if raw.ManifestID != env.JobID ||
 		(raw.SnapshotID != env.JobID &&
-			raw.SnapshotID != fmt.Sprintf("%s-f%d", env.JobID, env.FencingToken)) ||
+			raw.SnapshotID != manifest.FencedSnapshotID(env.JobID, env.FencingToken)) ||
 		env.FencingToken == 0 || hash != env.ManifestSHA256 ||
 		!bytes.Equal(canonical, env.ManifestJSON) {
 		return raw, errors.New("raw_manifest=identity_invalid")

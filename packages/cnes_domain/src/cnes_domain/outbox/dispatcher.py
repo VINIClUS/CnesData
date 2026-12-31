@@ -24,15 +24,15 @@ def dispatch_once(
     """Entrega uma janela pendente da outbox.
 
     Args: Portas, instante de entrega e limite do lote.
-    Returns: Contadores de eventos entregues e falhos.
+    Returns: Contadores de eventos entregues e falhos, incluídos os ilegíveis.
     Raises: ValueError para limite inválido; erros da consulta inicial.
     """
     if limit < 1:
         raise ValueError("limit=invalid")
 
     delivered = 0
-    failed = 0
     page = control_plane.read_outbox_page(None, limit)
+    failed = page.unreadable
     for event in page.events:
         try:
             current = control_plane.get_outbox_event(event.event_id)
