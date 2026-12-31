@@ -78,17 +78,17 @@ as ordens de execução de um cenário pequeno. Os modelos ficam em `formal/cont
 | Modelo | O que cobre | Garantias verificadas |
 |---|---|---|
 | `RunLifecycle` | posse (lease) e ciclo de vida de jobs, runs e units | dono antigo não grava, lease vivo não é tomado, estado final não muda |
-| `DispatchBind` | ligação entre o run e a execução que o processa, no início feito pelo `data_processor` | perder a corrida do bind não cancela um run saudável, nada é gravado após o cancelamento |
+| `DispatchBind` | ligação entre o run e a execução que o processa, no início feito pela `central_api` ou pelo `data_processor` | perder a corrida do bind não cancela um run saudável, nada é gravado após o cancelamento |
 | `Outbox` | entrega de eventos com mais de um entregador | evento marcado como entregue teve efeito; o envio pode se repetir, mas o efeito não, porque o destino é idempotente |
 
 - `nightly.d/60-tlc.sh` exige que o modelo base passe e que cada `*Mutant*` falhe exatamente com a
   violação da linha `\* expect` do seu `.cfg`. Um mutante desliga uma proteção e prova que ela é
   necessária. Os `*MutantReachability*` não têm defeito: provam que o cenário é de fato alcançado.
 - `DispatchBindMutantPreFix413` reproduz a corrida corrigida na #413.
-- `DispatchBind` não cobre a compensação da `central_api`, que inicia a primeira wave: se um
-  passo falha depois do início, ela compensa sem conferir e pode cancelar uma execução saudável
-  ([#810](https://github.com/VINIClUS/CnesData/issues/810)). Ver
-  [run-saga.md](../architecture/run-saga.md).
+- `DispatchBind` não modela a resposta perdida do bind nem a falha do `confirm` ou do callback
+  `started` com a wave já terminada. Esses casos são cobertos por testes de
+  `compensate_failed_start`, usada pelos dois apps. Ver
+  [run-saga.md](../architecture/run-saga.md#quando-a-compensação-falha).
 - As invariantes, com a guarda de cada uma no código, e o que nenhum modelo cobre estão em
   [estados da run](../architecture/run-states.md#invariantes-e-provas).
 - Só segurança é verificada ("nada de ruim acontece"); não há prova de progresso. O que cada modelo

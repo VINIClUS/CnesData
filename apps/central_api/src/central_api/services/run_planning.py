@@ -24,12 +24,14 @@ from cnes_domain.control_plane import (
 from cnes_domain.environment_gate import UNGATED_ADMISSION, DeferralReason, DispatchDeferred
 from cnes_domain.execution import CancelRunExecution, ExecutionStatus
 from cnes_domain.orchestration import (
+    FailedStart,
     PlanRequest,
     RawManifestRef,
     RunPlan,
     StartAdmission,
     bind_started_dispatch,
     claim_dispatch_start,
+    compensate_failed_start,
     dispatch_holder,
     execute_dispatch_start,
     execution_request,
@@ -187,30 +189,6 @@ def _settle_started(  # noqa: PLR0913
     return None
 
 
-def _compensate_start(
-    control_plane: _ControlPlane,
-    executor: ProcessorExecutorPort,
-    finish: FinishRunDispatch,
-    execution_ref: str,
-) -> None:
-    # An execution whose bind or started callback failed must not outlive its dispatch:
-    # finishing it CANCELED makes the next resume reserve generation+1 instead of a replay.
-    logger.warning(
-        "dispatch_start_compensated tenant_id=%s run_id=%s dispatch_id=%s",
-        finish.tenant_id,
-        finish.run_id,
-        finish.dispatch_id,
-    )
-    executor.cancel(
-        CancelRunExecution(
-            tenant_id=finish.tenant_id,
-            run_id=finish.run_id,
-            execution_ref=execution_ref,
-        )
-    )
-    control_plane.finish_run_dispatch(finish)
-
-
 def _start_and_bind(  # noqa: PLR0913
     control_plane: _ControlPlane,
     executor: ProcessorExecutorPort,
@@ -244,17 +222,15 @@ def _start_and_bind(  # noqa: PLR0913
     except Exception:
         execution.admission.settle(holder, now)
         raise
+    bind_command = attempt.bind(dispatch, execution_ref, claim)
+    bound: RunDispatch | None = None
     try:
-        bound = bind_started_dispatch(control_plane, attempt.bind(dispatch, execution_ref, claim))
+        bound = bind_started_dispatch(control_plane, bind_command)
         execution.admission.confirm(admission, execution_ref, now)
         execution.callbacks.started(run, request, execution_ref, permit)
     except Exception:
-        _compensate_start(
-            control_plane,
-            executor,
-            attempt.cancel(dispatch, claim),
-            execution_ref,
-        )
+        failure = FailedStart(dispatch, bind_command, attempt.cancel(dispatch, claim), bound)
+        compensate_failed_start(control_plane, executor, failure)
         execution.admission.settle(holder, now)
         raise
     return cast("str", bound.execution_ref)
