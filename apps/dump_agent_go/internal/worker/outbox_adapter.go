@@ -93,16 +93,15 @@ func (e *JobExecutor) prepareRaw(ctx context.Context, job *Job) (rawCycle, error
 	if err != nil {
 		return cycle, err
 	}
-	committed, err := e.DeltaStore.GetCommitted(cycle.ref.SourceKey)
-	if err != nil {
-		return cycle, err
+	var committed map[string][32]byte
+	if cycle.request.SnapshotMode == manifest.SnapshotModeDelta {
+		committed, err = e.DeltaStore.GetCommitted(cycle.ref.SourceKey)
+		if err != nil {
+			return cycle, err
+		}
 	}
 	profile := rawProfile()
-	prior := committed
-	if cycle.request.SnapshotMode == manifest.SnapshotModeFull {
-		prior = nil
-	}
-	cycle.indexed, err = indexRawRows(cycle.rows, prior)
+	cycle.indexed, err = indexRawRows(cycle.rows, committed)
 	if err != nil {
 		return cycle, err
 	}
