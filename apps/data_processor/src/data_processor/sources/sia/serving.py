@@ -19,6 +19,8 @@ if TYPE_CHECKING:
 
 _DATASET = "sia"
 
+type _Groups = dict[tuple[object, ...], dict[str, int]]
+
 
 def materialize_sia(request: MaterializeRequest, store: ObjectStorePort) -> MaterializeResult:
     """Materializa apenas agregados SIA, sem identificadores de paciente ou profissional.
@@ -64,22 +66,31 @@ def materialize_sia(request: MaterializeRequest, store: ObjectStorePort) -> Mate
     return MaterializeResult(manifests=manifests, documents=documents)
 
 
-def _totals(frame: pl.DataFrame) -> dict[str, object]:
+def _grouped(frame: pl.DataFrame, keys: tuple[str, ...], *aggs: pl.Expr) -> _Groups:
+    rows = frame.group_by(keys).agg(*aggs).iter_rows(named=True)
+    return {tuple(row[key] for key in keys): row for row in rows}
+
+
+def _sums(frame: pl.DataFrame, *keys: str) -> _Groups:
+    return _grouped(frame, keys, pl.col("linhas", "quantidade", "valor_aprovado_cents").sum())
+
+
+def _totals(sums: _Groups, *prefix: object) -> dict[str, object]:
     totals: dict[str, object] = {}
     for _, fonte in FONTES:
-        part = frame.filter(pl.col("fonte") == fonte)
+        part = sums.get((*prefix, fonte), {})
         totals[fonte] = {
-            "linhas": int(part["linhas"].sum()),
-            "quantidade": int(part["quantidade"].sum()),
+            "linhas": int(part.get("linhas", 0)),
+            "quantidade": int(part.get("quantidade", 0)),
             "valor_aprovado_cents": (
-                int(part["valor_aprovado_cents"].sum()) if fonte == "SIA_APA" else None
+                int(part.get("valor_aprovado_cents", 0)) if fonte == "SIA_APA" else None
             ),
         }
     return totals
 
 
-def _divergence_counts(divergences: pl.DataFrame) -> dict[str, object]:
-    return {tipo: divergences.filter(pl.col("tipo") == tipo).height for tipo in DIVERGENCE_TYPES}
+def _divergence_counts(counts: _Groups, *prefix: object) -> dict[str, object]:
+    return {tipo: counts.get((*prefix, tipo), {}).get("len", 0) for tipo in DIVERGENCE_TYPES}
 
 
 def _overview(
@@ -91,8 +102,8 @@ def _overview(
     return {
         "dataset": _DATASET,
         "competencia": request.competencia,
-        "totais_por_fonte": _totals(reconciled),
-        "divergencias": _divergence_counts(divergences),
+        "totais_por_fonte": _totals(_sums(reconciled, "fonte")),
+        "divergencias": _divergence_counts(_grouped(divergences, ("tipo",), pl.len())),
         "kpis": kpis,
         "missing_sources": list(request.missing_sources),
     }
@@ -101,11 +112,13 @@ def _overview(
 def _by_establishment(
     request: MaterializeRequest, reconciled: pl.DataFrame, divergences: pl.DataFrame
 ) -> dict[str, object]:
+    sums = _sums(reconciled.drop_nulls("cnes"), "cnes", "fonte")
+    counts = _grouped(divergences.drop_nulls("cnes"), ("cnes", "tipo"), pl.len())
     establishments = [
         {
             "cnes": cnes,
-            "totais_por_fonte": _totals(reconciled.filter(pl.col("cnes") == cnes)),
-            "divergencias": _divergence_counts(divergences.filter(pl.col("cnes") == cnes)),
+            "totais_por_fonte": _totals(sums, cnes),
+            "divergencias": _divergence_counts(counts, cnes),
         }
         for cnes in sorted(reconciled["cnes"].unique().to_list())
     ]

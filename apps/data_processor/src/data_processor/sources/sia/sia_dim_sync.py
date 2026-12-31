@@ -69,10 +69,11 @@ def build_reference_municipio(frame: pl.DataFrame) -> pl.DataFrame:
         .when(numeric & (length == 7))
         .then(code.str.slice(0, 6))
     )
-    ibge7 = candidate + _ibge7_check_digit(candidate)
-    valid = candidate.is_not_null() & ((length != 7) | (ibge7 == code))
-    return frame.select(
-        pl.when(valid).then(candidate).alias("ibge6"),
+    materialized = pl.col("_candidate")
+    ibge7 = materialized + _ibge7_check_digit(materialized)
+    valid = materialized.is_not_null() & ((length != 7) | (ibge7 == code))
+    return frame.with_columns(candidate.alias("_candidate")).select(
+        pl.when(valid).then(materialized).alias("ibge6"),
         pl.when(valid).then(ibge7).alias("ibge7"),
         uf.alias("uf"),
         clean_text("nome").alias("nome"),
