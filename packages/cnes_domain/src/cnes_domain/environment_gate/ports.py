@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, Protocol, runtime_checkable
 
@@ -81,16 +81,12 @@ class DispatchDeferred:
 
 @dataclass(frozen=True, slots=True)
 class UnitAdmission:
-    """Permit admitido para o dispatch; ambiente e token nulos quando não há gate.
-
-    `attempt_period` é o mês UTC em que a tentativa foi contada.
-    """
+    """Permit admitido para o dispatch; ambiente e token nulos quando não há gate."""
 
     environment: str | None
     token: int | None
     fence_version: int | None = None
     promotion_id: str | None = None
-    attempt_period: str | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         if self.environment is None and self.token is None:

@@ -41,7 +41,7 @@ if TYPE_CHECKING:
     from cnes_domain.ports.control_plane import ControlPlanePort
 
 __all__ = ["native"]
-_ATTEMPT = StartAdmission(UnitAdmission(ENV, 1, 0, attempt_period="2026-10"), NOW, LEASE)
+_ATTEMPT = StartAdmission(UnitAdmission(ENV, 1, 0), NOW, LEASE)
 
 
 class _RefusalRecorder:

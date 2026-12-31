@@ -190,7 +190,6 @@ def test_admissao_informa_o_mes_e_o_token_da_tentativa_contada(
     admission = _service(gate, probe).admit(HOLDER, NOW)
 
     assert isinstance(admission, UnitAdmission)
-    assert admission.attempt_period == PERIOD
     assert [(command.period, command.token) for command in commands] == [(PERIOD, 1)]
 
 

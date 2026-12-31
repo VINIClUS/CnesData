@@ -26,7 +26,7 @@ from cnes_infra.control_plane.dynamodb_keys import item_key
 from cnes_infra.control_plane_store.dynamodb_environment_gate import attempts_key
 from data_processor.orchestration.coordinator import RecoveryFailed
 from packages.cnes_infra.tests.control_plane.test_execution_quota import attempts_item
-from packages.cnes_infra.tests.step_functions_refusal import RefusedOnceClient
+from packages.cnes_infra.tests.step_functions_refusal import RefusingClient
 
 if TYPE_CHECKING:
     from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
@@ -61,7 +61,7 @@ def _attempts(adapter: DynamoDBControlPlane) -> str:
 def test_recusa_persistente_em_varias_runs_e_passadas_nao_esgota_a_cota(
     adapter: DynamoDBControlPlane,
 ) -> None:
-    client = RefusedOnceClient("AccessDeniedException")
+    client = RefusingClient("AccessDeniedException")
     client.refusals = len(_RUNS) * _PASSES
     coordinator, admission = _coordinator(adapter, client)
     _seed_runs(adapter)

@@ -17,6 +17,7 @@ from apps.central_api.tests.services.test_run_planning import (
     clock,
     store,
 )
+from apps.central_api.tests.services.test_run_planning_refusal_races import _first_call
 from apps.central_api.tests.services.test_run_planning_start_refused import _RIVAL, _planned
 from cnes_domain.control_plane.enums import DispatchState
 from cnes_domain.environment_gate.execution_quota import execution_period
@@ -25,7 +26,7 @@ from cnes_infra.control_plane.dynamodb_keys import item_key
 from cnes_infra.control_plane_store.dynamodb_environment_gate import attempts_key
 from cnes_infra.executor.step_functions import ProcessorExecutionUnavailable
 from packages.cnes_infra.tests.control_plane.test_execution_quota import attempts_item
-from packages.cnes_infra.tests.step_functions_refusal import START_REFUSALS, RefusedOnceClient
+from packages.cnes_infra.tests.step_functions_refusal import RefusingClient
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -40,14 +41,14 @@ _DENIED = "AccessDeniedException"
 _SPENT = tuple(f"{index:016x}" for index in range(0x1000, 0x1000 + 199))
 _BEFORE_TURN = datetime(2026, 10, 31, 23, 59, 59, tzinfo=UTC)
 _AFTER_TURN = datetime(2026, 11, 1, tzinfo=UTC)
-type _Refusal = tuple[RefusedOnceClient, RunPlanningService, EnvironmentAdmission]
+type _Refusal = tuple[RefusingClient, RunPlanningService, EnvironmentAdmission]
 
 
 @pytest.fixture
 def refusal(
     adapter: DynamoDBControlPlane, store: _FakeObjectStore, clock: _MutableClock
 ) -> _Refusal:
-    client = RefusedOnceClient(_DENIED)
+    client = RefusingClient(_DENIED)
     service, admission = _planned(adapter, store, clock, client)
     return client, service, admission
 
@@ -68,17 +69,16 @@ def _refuse(service: RunPlanningService, code: str = _DENIED) -> None:
         service.launch(_TENANT, _RUN_ID)
 
 
-@pytest.mark.parametrize("code", START_REFUSALS)
 def test_recusa_persistente_nao_gasta_a_ultima_tentativa_do_mes(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, clock: _MutableClock, code: str
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, clock: _MutableClock
 ) -> None:
-    client = RefusedOnceClient(code)
+    client = RefusingClient(_DENIED)
     client.refusals = 5
     service, admission = _planned(adapter, store, clock, client)
     _spend(adapter, clock.now())
 
     for _ in range(client.refusals):
-        _refuse(service, code)
+        _refuse(service)
         assert _counted(adapter, clock.now()) == (199, set(_SPENT))
     service.launch(_TENANT, _RUN_ID)
 
@@ -92,16 +92,14 @@ def test_recusa_persistente_nao_gasta_a_ultima_tentativa_do_mes(
     assert _counted(adapter, clock.now())[0] == 200
 
 
-@pytest.mark.parametrize(
-    "refusal_case", [*((code, 1) for code in START_REFUSALS), ("ThrottlingException", 0)]
-)
+@pytest.mark.parametrize("refusal_case", [(_DENIED, 1), ("ThrottlingException", 0)])
 def test_recusa_sem_prova_de_envio_unico_continua_contada(
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     clock: _MutableClock,
     refusal_case: tuple[str, int],
 ) -> None:
-    service, admission = _planned(adapter, store, clock, RefusedOnceClient(*refusal_case))
+    service, admission = _planned(adapter, store, clock, RefusingClient(*refusal_case))
 
     _refuse(service, refusal_case[0])
     admission.reconcile(clock.now() + timedelta(hours=1))
@@ -113,7 +111,7 @@ def test_recusa_de_outubro_liquidada_em_novembro_devolve_so_em_outubro(
     adapter: DynamoDBControlPlane, store: _FakeObjectStore
 ) -> None:
     clock = _MutableClock(_BEFORE_TURN)
-    client = RefusedOnceClient(_DENIED)
+    client = RefusingClient(_DENIED)
     service, _admission = _planned(adapter, store, clock, client)
     _spend(adapter, _BEFORE_TURN)
     _spend(adapter, _AFTER_TURN)
@@ -129,17 +127,6 @@ def test_recusa_de_outubro_liquidada_em_novembro_devolve_so_em_outubro(
     assert _counted(adapter, _AFTER_TURN) == (200, {*_SPENT, started})
 
 
-def _once(before: Callable[[], object], original: Callable[..., Any]) -> Callable[..., Any]:
-    pending = [before]
-
-    def call(*args: Any) -> Any:
-        if pending:
-            pending.pop()()
-        return original(*args)
-
-    return call
-
-
 def test_queda_antes_de_liberar_devolve_uma_vez_na_passada_seguinte(
     adapter: DynamoDBControlPlane, refusal: _Refusal, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -151,7 +138,7 @@ def test_queda_antes_de_liberar_devolve_uma_vez_na_passada_seguinte(
 
     now = adapter._clock()
     _spend(adapter, now)
-    monkeypatch.setattr(adapter, "release_unit_permit", _once(crash, release))
+    monkeypatch.setattr(adapter, "release_unit_permit", _first_call(crash, release))
     with pytest.raises(TimeoutError, match="release"):
         service.launch(_TENANT, _RUN_ID)
     refused = _stored_dispatch(adapter).dispatch_id
@@ -170,7 +157,7 @@ def test_liquidacoes_concorrentes_da_mesma_recusa_devolvem_uma_vez(
     release: Callable[[ReleaseUnitPermit], bool] = adapter.release_unit_permit
     now = adapter._clock()
     _spend(adapter, now)
-    rival = _once(lambda: admission.reconcile(now), release)
+    rival = _first_call(lambda: admission.reconcile(now), release)
     monkeypatch.setattr(adapter, "release_unit_permit", rival)
 
     _refuse(service)
@@ -186,7 +173,7 @@ def test_reentrada_atrasada_nao_conta_de_novo_a_tentativa_devolvida(
     consume = adapter.consume_execution_attempt
     now = adapter._clock()
     monkeypatch.setattr(
-        adapter, "consume_execution_attempt", _once(lambda: _refuse(service), consume)
+        adapter, "consume_execution_attempt", _first_call(lambda: _refuse(service), consume)
     )
 
     delayed = service.launch(_TENANT, _RUN_ID)

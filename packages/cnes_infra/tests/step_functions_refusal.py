@@ -1,4 +1,4 @@
-"""Fronteira Step Functions que recusa o primeiro StartExecution sem criar execução."""
+"""Fronteira Step Functions que recusa os primeiros StartExecution sem criar execução."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ STATE_MACHINE_ARN = "arn:aws:states:us-east-2:123456789012:stateMachine:prod"
 START_REFUSALS = ("AccessDeniedException", "StateMachineDoesNotExist", "ExecutionLimitExceeded")
 
 
-class RefusedOnceClient:
+class RefusingClient:
     """Recusa os primeiros `refusals` inícios; `retries` conta os reenvios do boto3 antes disso.
 
     `while_sending` roda com o envio em voo; `failing_probes` conta as consultas que falham.

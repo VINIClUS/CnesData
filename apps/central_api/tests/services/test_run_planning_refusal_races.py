@@ -22,7 +22,7 @@ from cnes_domain.control_plane.commands import FinishRunDispatch
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
 from cnes_domain.environment_gate.ports import DeferralReason, DispatchDeferred, UnitAdmission
 from cnes_infra.executor.step_functions import ProcessorExecutionUnavailable
-from packages.cnes_infra.tests.step_functions_refusal import RefusedOnceClient
+from packages.cnes_infra.tests.step_functions_refusal import RefusingClient
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -35,14 +35,14 @@ if TYPE_CHECKING:
 
 __all__ = ["adapter", "clock", "store"]
 _DENIED = "AccessDeniedException"
-type _Refusal = tuple[RefusedOnceClient, RunPlanningService, EnvironmentAdmission]
+type _Refusal = tuple[RefusingClient, RunPlanningService, EnvironmentAdmission]
 
 
 @pytest.fixture
 def refusal(
     adapter: DynamoDBControlPlane, store: _FakeObjectStore, clock: _MutableClock
 ) -> _Refusal:
-    client = RefusedOnceClient(_DENIED)
+    client = RefusingClient(_DENIED)
     service, admission = _planned(adapter, store, clock, client)
     return client, service, admission
 
@@ -164,7 +164,7 @@ def test_revogacao_com_envio_em_voo_mantem_o_erro_da_recusa_e_libera_o_ambiente(
 def test_revogacao_com_envio_ambiguo_mantem_o_permit(
     adapter: DynamoDBControlPlane, store: _FakeObjectStore, clock: _MutableClock
 ) -> None:
-    client = RefusedOnceClient("ThrottlingException")
+    client = RefusingClient("ThrottlingException")
     service, admission = _planned(adapter, store, clock, client)
     client.while_sending = lambda: _revoke(adapter, clock.now())
 

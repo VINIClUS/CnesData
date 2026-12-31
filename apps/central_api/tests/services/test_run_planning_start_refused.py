@@ -39,7 +39,7 @@ from cnes_infra.executor.step_functions import (
 from data_processor.orchestration.coordinator import allow_execution, noop_execution_started
 from packages.cnes_infra.tests.step_functions_refusal import (
     STATE_MACHINE_ARN,
-    RefusedOnceClient,
+    RefusingClient,
 )
 
 if TYPE_CHECKING:
@@ -56,7 +56,7 @@ def _planned(
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
     clock: _MutableClock,
-    client: RefusedOnceClient,
+    client: RefusingClient,
 ) -> tuple[RunPlanningService, EnvironmentAdmission]:
     sfn = cast("BaseClient", client)
     probe = StepFunctionsExecutionProbe(sfn, STATE_MACHINE_ARN)
@@ -76,7 +76,7 @@ def _planned(
 def test_recusa_definitiva_libera_o_ambiente_para_outro_tenant(
     adapter: DynamoDBControlPlane, store: _FakeObjectStore, clock: _MutableClock
 ) -> None:
-    client = RefusedOnceClient(_DENIED)
+    client = RefusingClient(_DENIED)
     service, admission = _planned(adapter, store, clock, client)
 
     with pytest.raises(ProcessorExecutionUnavailable, match=_DENIED):
@@ -96,7 +96,7 @@ def test_recusa_definitiva_libera_o_ambiente_para_outro_tenant(
 def test_relancamento_apos_recusa_inicia_a_geracao_seguinte(
     adapter: DynamoDBControlPlane, store: _FakeObjectStore, clock: _MutableClock
 ) -> None:
-    client = RefusedOnceClient(_DENIED)
+    client = RefusingClient(_DENIED)
     service, _admission = _planned(adapter, store, clock, client)
     with pytest.raises(ProcessorExecutionUnavailable, match=_DENIED):
         service.launch(_TENANT, _RUN_ID)
@@ -116,7 +116,7 @@ def test_recusa_sem_prova_de_envio_unico_mantem_o_permit(
     clock: _MutableClock,
     refusal: tuple[str, int],
 ) -> None:
-    client = RefusedOnceClient(*refusal)
+    client = RefusingClient(*refusal)
     service, admission = _planned(adapter, store, clock, client)
     with pytest.raises(ProcessorExecutionUnavailable, match=refusal[0]):
         service.launch(_TENANT, _RUN_ID)

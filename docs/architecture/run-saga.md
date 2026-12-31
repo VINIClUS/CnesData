@@ -134,8 +134,8 @@ tentada só no semáforo, e a tentativa continua contada.
   Um processo que admitiu o mesmo dispatch e só depois tenta contar é adiado, sem gastar cota.
 - **Permit novo para dispatch já recusado.** Um processo atrasado pode adquirir o semáforo, já livre,
   para o dispatch que outro processo viu ser recusado. O token é novo, então a tentativa conta outra
-  vez e não volta. O início não é enviado, porque o dispatch está fechado, e o semáforo sai quando a
-  run abre a geração seguinte. O erro é para mais, nunca acima do teto.
+  vez e não volta. O início não é enviado, porque o dispatch está fechado, e o semáforo sai, no
+  mais tardar, depois que a run abre a geração seguinte. O erro é para mais, nunca acima do teto.
 - **O que continua contando:** erro ambíguo, recusa depois de reenvio do boto3, execução compensada,
   reserva cancelada antes do envio e recusa cuja marca não foi gravada.
 - **Dispatch contado em dois meses.** Uma reentrada depois da virada conta de novo no mês novo. Só

@@ -243,11 +243,7 @@ class EnvironmentAdmission:
             if self._control_plane is not None:
                 version = self._gate.observe_environment_gate(self._environment).fence.version
             return UnitAdmission(
-                self._environment,
-                permit.token,
-                version,
-                permit.canary_promotion_id,
-                execution_period(now),
+                self._environment, permit.token, version, permit.canary_promotion_id
             )
         logger.info(
             "dispatch_deferred environment=%s tenant_id=%s run_id=%s dispatch_id=%s reason=%s",
