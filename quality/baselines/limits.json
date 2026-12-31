@@ -63,7 +63,6 @@
     "packages/cnes_infra/tests/ingestion/test_datasus_cnes_transport.py::file-length::file": 16,
     "scripts/acceptance_catalog.py::function-body::_aws_cases": 28,
     "scripts/acceptance_catalog.py::function-body::_local_mapped_cases": 2,
-    "scripts/explore_cnes.py::function-body::find_columns": 6,
     "scripts/seed_firebird_fixture.py::function-body::_popular": 3,
     "tests/chaos/test_billing_reconciliation_resume.py::function-body::test_queda_entre_cas_e_fence_retoma_enforcement": 1,
     "tests/chaos/test_outbox_audit_replay.py::function-body::_semear": 11,
