@@ -122,8 +122,16 @@ func exigeEstadoMigrado(t *testing.T, legacy estadoLegado) {
 	require.Equal(t, map[string][32]byte{syntheticIdentity: {2}}, committed)
 }
 
-func TestMigracaoCifraEstadoLegadoSemPerderCadeia(t *testing.T) {
-	exigeEstadoMigrado(t, gravaLegado(t))
+func TestQuedaDepoisDaTrocaAbreEstadoMigrado(t *testing.T) {
+	legacy := gravaLegado(t)
+	db, err := bbolt.Open(legacy.path, 0o600, nil)
+	require.NoError(t, err)
+	codec, err := openIdentityCodec(db, legacy.keys, true)
+	require.NoError(t, err)
+	db, err = migrateIdentity(db, legacy.path, codec)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+	exigeEstadoMigrado(t, legacy)
 }
 
 func TestMigracaoLimpaPaginasLivresSemRegistroVivo(t *testing.T) {
@@ -208,14 +216,16 @@ func TestRegistroEmClaroDeVersaoAntigaEMigradoAposRollback(t *testing.T) {
 
 func TestReaberturaDoEstadoCifradoNaoMigraDeNovo(t *testing.T) {
 	legacy := gravaLegado(t)
-	for range 2 {
+	reopen := func() os.FileInfo {
 		s, err := Open(legacy.path, legacy.keys)
 		require.NoError(t, err)
-		again, err := needsIdentityMigration(s.db)
-		require.NoError(t, err)
-		require.False(t, again)
 		require.NoError(t, s.Close())
+		info, err := os.Stat(legacy.path)
+		require.NoError(t, err)
+		return info
 	}
+	first := reopen()
+	require.True(t, os.SameFile(first, reopen()))
 }
 
 func TestResiduoDeVersaoAntigaSaiMesmoSemRegistroVivoEmClaro(t *testing.T) {

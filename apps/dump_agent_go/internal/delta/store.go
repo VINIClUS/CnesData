@@ -327,7 +327,7 @@ func promote(tx *bbolt.Tx, key SourceKey, rows *bbolt.Bucket) error {
 		return err
 	}
 	return rows.ForEach(func(pk, hash []byte) error {
-		if string(pk) == createdAtKey && len(hash) != 32 {
+		if isPendingMetadata(pk, hash) {
 			return nil
 		}
 		return committed.Put(pk, hash)

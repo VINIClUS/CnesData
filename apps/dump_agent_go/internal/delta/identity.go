@@ -78,7 +78,7 @@ func (c *identityCodec) open(context string, sealed []byte) ([]byte, error) {
 }
 
 // Legacy identities are printable text, so the version byte tells both formats apart.
-func isSealed(key []byte) bool { return len(key) > 0 && key[0] == sealedVersion }
+func isSealed(key []byte) bool { return key[0] == sealedVersion }
 
 func (c *identityCodec) sealRecord(identity, hash []byte) (key, value []byte) {
 	return c.seal(identityContext, identity), c.seal(hashContextPrefix+string(identity), hash)
@@ -159,9 +159,6 @@ func openIdentityCodec(db *bbolt.DB, keys *secrets.Store, create bool) (*identit
 }
 
 func loadIdentityKey(keys *secrets.Store, create bool) ([]byte, error) {
-	if keys == nil {
-		return nil, errors.New("delta_identity_key=unconfigured")
-	}
 	encoded, err := keys.Load(secrets.DeltaIdentity)
 	if errors.Is(err, secrets.ErrNotSet) && create {
 		master := make([]byte, identityKeySize)

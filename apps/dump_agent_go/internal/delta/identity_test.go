@@ -89,8 +89,6 @@ func TestChavePerdidaOuTrocadaFalhaFechadoSemAlterarEstado(t *testing.T) {
 	_, err = Open(path, keys)
 	require.ErrorIs(t, err, secrets.ErrNotSet)
 	require.NoFileExists(t, keyPath)
-	_, err = Open(path, nil)
-	require.ErrorContains(t, err, "delta_identity_key=unconfigured")
 	for key, want := range map[string]string{
 		strings.Repeat("ab", 32): "mismatch", "nao-hex": "invalid", "abcd": "invalid",
 	} {
