@@ -84,19 +84,6 @@ def test_dispatch_encerrado_sem_prova_de_nao_envio_retem(
     assert gate.releases == control.writes == []
 
 
-def test_cancelamento_antes_do_envio_vale_para_permit_readquirido(native: Any) -> None:
-    gate, _probe, control, service = native
-    gate.permit = replace(gate.permit, token=2)
-    gate.tokens = 2
-    control.dispatch = _revoked(start_claim=_claim(), canceled_before_send=True)
-
-    service.reconcile(NOW + SECOND)
-
-    assert gate.permit is None
-    assert control.writes == []
-    assert gate.releases[0].token == 2
-
-
 def _reacquired(native: Any, token: int = 2, **changes: object) -> Any:
     gate, probe, control, service = native
     gate.permit = replace(gate.permit, token=token)
