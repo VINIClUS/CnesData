@@ -149,7 +149,7 @@ func (p *PendingTx) Put(pk string, h [32]byte) error {
 		if b == nil {
 			return errors.New("pending_missing")
 		}
-		return p.store.codec.put(b, pk, h[:])
+		return p.store.codec.putAll(b, map[string][32]byte{pk: h})
 	})
 }
 func (p *PendingTx) Replace(hashes map[string][32]byte) error {

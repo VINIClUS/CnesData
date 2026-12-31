@@ -84,13 +84,6 @@ func (c *identityCodec) sealRecord(identity, hash []byte) (key, value []byte) {
 	return c.seal(identityContext, identity), c.seal(hashContextPrefix+string(identity), hash)
 }
 
-func (c *identityCodec) put(b *bbolt.Bucket, identity string, hash []byte) error {
-	if identity == "" {
-		return bbolt.ErrKeyRequired
-	}
-	return b.Put(c.sealRecord([]byte(identity), hash))
-}
-
 func (c *identityCodec) putAll(b *bbolt.Bucket, hashes map[string][32]byte) error {
 	records := make([]record, 0, len(hashes))
 	for identity, hash := range hashes {
