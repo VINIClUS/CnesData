@@ -16,6 +16,7 @@ import (
 	"github.com/cnesdata/dumpagent/internal/extractor"
 	"github.com/cnesdata/dumpagent/internal/manifest"
 	"github.com/cnesdata/dumpagent/internal/queue"
+	"github.com/cnesdata/dumpagent/internal/secrets"
 	"github.com/cnesdata/dumpagent/internal/upload"
 	"github.com/cnesdata/dumpagent/internal/worker"
 	"github.com/stretchr/testify/require"
@@ -484,7 +485,7 @@ func restartRawExecutor(t *testing.T, executor *worker.JobExecutor) {
 	directory := filepath.Dir(executor.RawSpoolDirectory)
 	require.NoError(t, executor.DeltaStore.Close())
 	require.NoError(t, executor.RawOutbox.(*queue.Outbox).Close())
-	store, err := delta.Open(filepath.Join(directory, "delta.db"))
+	store, err := delta.Open(filepath.Join(directory, "delta.db"), secrets.NewStore(directory))
 	require.NoError(t, err)
 	out, err := queue.Open(filepath.Join(directory, "outbox.db"))
 	require.NoError(t, err)

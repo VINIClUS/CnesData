@@ -13,6 +13,7 @@ import (
 	"github.com/cnesdata/dumpagent/internal/delta"
 	"github.com/cnesdata/dumpagent/internal/manifest"
 	"github.com/cnesdata/dumpagent/internal/queue"
+	"github.com/cnesdata/dumpagent/internal/secrets"
 	"github.com/stretchr/testify/require"
 )
 
@@ -38,7 +39,7 @@ type rawDrainFixture struct {
 func newRawDrainFixture(t *testing.T) rawDrainFixture {
 	t.Helper()
 	storePath := filepath.Join(t.TempDir(), "state.db")
-	store, err := delta.Open(storePath)
+	store, err := delta.Open(storePath, secrets.NewStore(filepath.Dir(storePath)))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	ref := delta.PendingRef{JobID: "new-job", FencingToken: 2, SourceKey: delta.SourceKey{

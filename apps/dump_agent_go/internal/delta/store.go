@@ -6,13 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/cnesdata/dumpagent/internal/manifest"
-	"github.com/cnesdata/dumpagent/internal/platform"
 	"go.etcd.io/bbolt"
 )
 
@@ -28,7 +25,10 @@ const (
 var ErrPendingExists = errors.New("pending_exists")
 var ErrPendingNotFound = errors.New("pending_missing")
 
-type Store struct{ db *bbolt.DB }
+type Store struct {
+	db    *bbolt.DB
+	codec *identityCodec
+}
 type PendingRef struct {
 	SourceKey    SourceKey
 	JobID        string
@@ -51,35 +51,8 @@ type PendingTx struct {
 	puts   map[string][32]byte
 }
 
-func Open(path string) (*Store, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, fmt.Errorf("ensure_dir: %w", err)
-	}
-	db, err := bbolt.Open(path, 0o600, &bbolt.Options{Timeout: 5 * time.Second})
-	if err != nil {
-		return nil, fmt.Errorf("bbolt_open: %w", err)
-	}
-	if err := platform.RestrictStatePath(path); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("restrict_state=%w", err)
-	}
-	err = db.Update(func(tx *bbolt.Tx) error {
-		for _, name := range []string{
-			committedBucket, pendingBucket, rawPendingBucket, headBucket, forceFullBucket,
-		} {
-			if _, err := tx.CreateBucketIfNotExists([]byte(name)); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("init_roots: %w", err)
-	}
-	return &Store{db: db}, nil
-}
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error                          { return s.db.Close() }
+func (s *Store) update(fn func(*bbolt.Tx) error) error { return updateOwned(s.db, fn) }
 func (s *Store) GetCommitted(key SourceKey) (map[string][32]byte, error) {
 	out := map[string][32]byte{}
 	err := s.db.View(func(tx *bbolt.Tx) error {
@@ -88,9 +61,11 @@ func (s *Store) GetCommitted(key SourceKey) (map[string][32]byte, error) {
 			return nil
 		}
 		return b.ForEach(func(k, v []byte) error {
-			var hash [32]byte
-			copy(hash[:], v)
-			out[string(k)] = hash
+			identity, hash, err := s.codec.read(k, v)
+			if err != nil {
+				return err
+			}
+			out[identity] = hash
 			return nil
 		})
 	})
@@ -99,7 +74,7 @@ func (s *Store) GetCommitted(key SourceKey) (map[string][32]byte, error) {
 func (s *Store) BeginPending(key SourceKey, jobID string) (*PendingTx, error) {
 	p := &PendingTx{store: s, key: key, path: key.BucketPath() + "/" + jobID, root: pendingBucket}
 	p.puts = map[string][32]byte{}
-	err := s.db.Update(func(tx *bbolt.Tx) error {
+	err := s.update(func(tx *bbolt.Tx) error {
 		root := tx.Bucket([]byte(pendingBucket))
 		parent := navigate(root, key.BucketPath())
 		if parent != nil && !isEmptyBucket(parent) {
@@ -120,7 +95,7 @@ func (s *Store) BeginPendingRef(ref PendingRef) (*PendingTx, error) {
 	if err := ref.validate(); err != nil {
 		return nil, err
 	}
-	err := s.db.Update(func(tx *bbolt.Tx) error {
+	err := s.update(func(tx *bbolt.Tx) error {
 		root := tx.Bucket([]byte(rawPendingBucket))
 		if navigate(root, ref.path()) != nil {
 			return ErrPendingExists
@@ -169,19 +144,19 @@ func (p *PendingTx) Put(pk string, h [32]byte) error {
 		p.puts[pk] = h
 		return nil
 	}
-	return p.store.db.Update(func(tx *bbolt.Tx) error {
+	return p.store.update(func(tx *bbolt.Tx) error {
 		b := navigate(tx.Bucket([]byte(p.root)), p.path)
 		if b == nil {
 			return errors.New("pending_missing")
 		}
-		return b.Put([]byte(pk), h[:])
+		return p.store.codec.putAll(b, map[string][32]byte{pk: h})
 	})
 }
 func (p *PendingTx) Replace(hashes map[string][32]byte) error {
 	if p.closed || p.root != rawPendingBucket {
 		return errors.New("pending=not_raw_or_closed")
 	}
-	return p.store.db.Update(func(tx *bbolt.Tx) error {
+	return p.store.update(func(tx *bbolt.Tx) error {
 		root := tx.Bucket([]byte(p.root))
 		if navigate(root, p.path) == nil {
 			return errors.New("pending_missing")
@@ -193,12 +168,7 @@ func (p *PendingTx) Replace(hashes map[string][32]byte) error {
 		if err != nil {
 			return err
 		}
-		for pk, hash := range hashes {
-			if err := b.Put([]byte(pk), hash[:]); err != nil {
-				return err
-			}
-		}
-		return nil
+		return p.store.codec.putAll(b, hashes)
 	})
 }
 
@@ -206,16 +176,14 @@ func (p *PendingTx) Commit() error {
 	if p.closed || p.root == rawPendingBucket {
 		return errors.New("pending=closed_or_requires_ack")
 	}
-	err := p.store.db.Update(func(tx *bbolt.Tx) error {
+	err := p.store.update(func(tx *bbolt.Tx) error {
 		root := tx.Bucket([]byte(p.root))
 		b := navigate(root, p.path)
 		if b == nil {
 			return errors.New("pending_missing")
 		}
-		for pk, hash := range p.puts {
-			if err := b.Put([]byte(pk), hash[:]); err != nil {
-				return err
-			}
+		if err := p.store.codec.putAll(b, p.puts); err != nil {
+			return err
 		}
 		if err := promote(tx, p.key, b); err != nil {
 			return err
@@ -232,7 +200,7 @@ func (p *PendingTx) Abort() {
 		return
 	}
 	p.closed = true
-	_ = p.store.db.Update(func(tx *bbolt.Tx) error {
+	_ = p.store.update(func(tx *bbolt.Tx) error {
 		return deleteNestedPrune(tx.Bucket([]byte(p.root)), p.path)
 	})
 }
@@ -263,7 +231,7 @@ func (s *Store) ConfirmPending(ref PendingRef, raw manifest.Raw, serverHash stri
 	if err := validateConfirmation(ref, raw, serverHash); err != nil {
 		return err
 	}
-	return s.db.Update(func(tx *bbolt.Tx) error {
+	return s.update(func(tx *bbolt.Tx) error {
 		head, _, err := readHead(tx, ref.SourceKey)
 		if err != nil {
 			return err
@@ -359,7 +327,7 @@ func promote(tx *bbolt.Tx, key SourceKey, rows *bbolt.Bucket) error {
 		return err
 	}
 	return rows.ForEach(func(pk, hash []byte) error {
-		if string(pk) == createdAtKey && len(hash) != 32 {
+		if isPendingMetadata(pk, hash) {
 			return nil
 		}
 		return committed.Put(pk, hash)
@@ -384,7 +352,7 @@ func (s *Store) RequireFull(ref PendingRef, reason string) error {
 	if reason == "" {
 		return errors.New("force_full_reason=empty")
 	}
-	return s.db.Update(func(tx *bbolt.Tx) error {
+	return s.update(func(tx *bbolt.Tx) error {
 		if err := tx.Bucket([]byte(forceFullBucket)).Put([]byte(ref.SourceKey.BucketPath()),
 			[]byte(reason)); err != nil {
 			return err
@@ -417,7 +385,7 @@ func (s *Store) deletePendingWhere(rootName string,
 	remove func(string, *bbolt.Bucket) bool,
 ) (int, error) {
 	var paths []string
-	err := s.db.Update(func(tx *bbolt.Tx) error {
+	err := s.update(func(tx *bbolt.Tx) error {
 		root := tx.Bucket([]byte(rootName))
 		if err := walkLeafBuckets(root, "", func(path string, b *bbolt.Bucket) error {
 			if remove(path, b) {

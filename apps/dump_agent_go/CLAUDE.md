@@ -24,7 +24,8 @@ Parquet e confirma o manifesto pelo outbox; panic recovery sandboxed.
 - `internal/extractor/` — CNES (3-query+merge), SIHD, BPA (`bpa.go`,
   FB 1.5), SIA (`sia.go`, DBF)
 - `internal/delta/` — SHA-256 row-fingerprint delta (types/profiles/
-  fingerprint/compute/store/writer)
+  fingerprint/compute/store/writer); identidade e hash cifrados (`identity.go`), migração do
+  estado legado em claro (`migrate.go`)
 - `internal/auth/` — mTLS cert lifecycle: CA pin, rotation (`rotate.go`)
 - `internal/queue/` — bbolt outbox de manifests raw
 - `internal/breaker/` — circuit breaker de claim, upload e manifesto raw (heartbeat fora)

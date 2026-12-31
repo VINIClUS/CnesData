@@ -18,6 +18,10 @@ import (
 // ErrNotSet signals the secret file does not exist for a source.
 var ErrNotSet = errors.New("secret_not_set")
 
+// DeltaIdentity names the key that seals identities in the delta state. ValidateSource rejects it
+// so that set-secret cannot overwrite the key and orphan the state.
+const DeltaIdentity = "delta_identity"
+
 // Store wraps a directory of <source>.dpapi files.
 type Store struct {
 	dir string
@@ -40,10 +44,17 @@ func ValidateSource(name string) error {
 	}
 }
 
+func validateName(name string) error {
+	if name == DeltaIdentity {
+		return nil
+	}
+	return ValidateSource(name)
+}
+
 // Save writes the password for the given source. Atomic via .tmp +
 // rename. DPAPI on Windows; plaintext+0600 on Linux.
 func (s *Store) Save(source, password string) error {
-	if err := ValidateSource(source); err != nil {
+	if err := validateName(source); err != nil {
 		return err
 	}
 	if password == "" {
@@ -61,7 +72,7 @@ func (s *Store) Save(source, password string) error {
 	}
 	final := s.pathFor(source)
 	tmp := final + ".tmp"
-	if err := os.WriteFile(tmp, wrapped, 0o600); err != nil {
+	if err := writeSynced(tmp, wrapped); err != nil {
 		return fmt.Errorf("write_tmp: %w", err)
 	}
 	if err := os.Rename(tmp, final); err != nil {
@@ -74,9 +85,21 @@ func (s *Store) Save(source, password string) error {
 	return nil
 }
 
+func writeSynced(path string, data []byte) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(data)
+	if err == nil {
+		err = file.Sync()
+	}
+	return errors.Join(err, file.Close())
+}
+
 // Load returns the password for the source. ErrNotSet if file missing.
 func (s *Store) Load(source string) (string, error) {
-	if err := ValidateSource(source); err != nil {
+	if err := validateName(source); err != nil {
 		return "", err
 	}
 	data, err := os.ReadFile(s.pathFor(source))
