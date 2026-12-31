@@ -81,16 +81,14 @@ func sihdRawPayload(
 func bpaRawPayload(
 	ctx context.Context, db *sql.DB, request *manifest.BuildRequest,
 ) (RawPayload, error) {
-	result, err := extractor.ExtractBPA(ctx, db, compactCompetencia(request.Competencia))
+	rows, err := extractor.ExtractBPASubtype(
+		ctx, db, compactCompetencia(request.Competencia), request.FileSubtype)
 	if err != nil {
 		return RawPayload{}, fmt.Errorf("bpa_extract: %w", err)
 	}
-	rows := len(result.BPA_C)
-	if request.FileSubtype == "BPA_I" {
-		rows = len(result.BPA_I)
-	}
-	payload, err := serializeBPA(request.FileSubtype, result)
-	return bytesRawPayload(rows, payload, err)
+	payload, err := serializeBPA(request.FileSubtype,
+		&extractor.BPAResult{BPA_C: rows, BPA_I: rows})
+	return bytesRawPayload(len(rows), payload, err)
 }
 
 func siaRawPayload(dir string, request *manifest.BuildRequest) (RawPayload, error) {

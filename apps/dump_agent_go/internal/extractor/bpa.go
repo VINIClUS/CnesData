@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 )
 
 // PRD_ORG = 'BPI' marca o individualizado no GDB; qualquer outra origem (inclusive
@@ -67,15 +68,33 @@ const (
 // Returns: *BPAResult com BPA_C + BPA_I.
 // Raises: erro propagado se query/scan falhar.
 func ExtractBPA(ctx context.Context, db *sql.DB, competencia string) (*BPAResult, error) {
-	consolidado, err := extractBPARows(ctx, db, sqlBPAC, competencia)
+	consolidado, err := ExtractBPASubtype(ctx, db, competencia, "BPA_C")
 	if err != nil {
-		return nil, fmt.Errorf("bpa_c_%w", err)
+		return nil, err
 	}
-	individualizado, err := extractBPARows(ctx, db, sqlBPAI, competencia)
+	individualizado, err := ExtractBPASubtype(ctx, db, competencia, "BPA_I")
 	if err != nil {
-		return nil, fmt.Errorf("bpa_i_%w", err)
+		return nil, err
 	}
 	return &BPAResult{BPA_C: consolidado, BPA_I: individualizado}, nil
+}
+
+// ExtractBPASubtype consulta só as linhas de um subtipo da competência.
+// Args: como ExtractBPA, mais subtype "BPA_C" ou "BPA_I".
+// Returns: linhas do subtipo.
+// Raises: unknown_bpa_subtype, erro de query/scan.
+func ExtractBPASubtype(
+	ctx context.Context, db *sql.DB, competencia, subtype string,
+) ([]BPARow, error) {
+	query, ok := map[string]string{"BPA_C": sqlBPAC, "BPA_I": sqlBPAI}[subtype]
+	if !ok {
+		return nil, fmt.Errorf("unknown_bpa_subtype=%s", subtype)
+	}
+	rows, err := extractBPARows(ctx, db, query, competencia)
+	if err != nil {
+		return nil, fmt.Errorf("%s_%w", strings.ToLower(subtype), err)
+	}
+	return rows, nil
 }
 
 func extractBPARows(

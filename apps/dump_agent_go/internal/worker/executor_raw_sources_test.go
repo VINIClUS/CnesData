@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -170,20 +171,19 @@ func sihdRawDB(t *testing.T) *sql.DB {
 	return db
 }
 
+var bpaRawColumns = []string{"PRD_UID", "PRD_CMP", "PRD_ORG", "PRD_FLH", "PRD_SEQ", "PRD_PA",
+	"PRD_CBO", "PRD_CID", "PRD_IDADE", "PRD_DTATEN", "PRD_CNSMED", "PRD_QT_P"}
+
 func bpaRawDB(t *testing.T) *sql.DB {
 	t.Helper()
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
-	columns := []string{"PRD_UID", "PRD_CMP", "PRD_ORG", "PRD_FLH", "PRD_SEQ", "PRD_PA",
-		"PRD_CBO", "PRD_CID", "PRD_IDADE", "PRD_DTATEN", "PRD_CNSMED", "PRD_QT_P"}
-	for range 2 {
-		mock.ExpectQuery("FROM S_PRD").WithArgs("202601", "BPI").WillReturnRows(
-			sqlmock.NewRows(columns).AddRow("2077000", "202601", "BPA", "001", "01",
-				"0301010064", "225125", "", "", "", "", 3.0))
-		mock.ExpectQuery("FROM S_PRD").WithArgs("202601", "BPI").
-			WillReturnRows(sqlmock.NewRows(columns))
-	}
+	mock.ExpectQuery("FROM S_PRD").WithArgs("202601", "BPI").WillReturnRows(
+		sqlmock.NewRows(bpaRawColumns).AddRow("2077000", "202601", "BPA", "001", "01",
+			"0301010064", "225125", "", "", "", "", 3.0))
+	mock.ExpectQuery("FROM S_PRD").WithArgs("202601", "BPI").
+		WillReturnRows(sqlmock.NewRows(bpaRawColumns))
 	return db
 }
 
@@ -375,5 +375,28 @@ func TestFatosSIARawSaoFiltradosPelaCompetenciaDoManifest(t *testing.T) {
 	}
 	for _, row := range siaPayloadRows[extractor.SIAAPARow](t, siaFixturesDir(), "SIA_APA") {
 		require.Equal(t, "202601", row.Competencia)
+	}
+}
+
+func TestJobRawDeBPAConsultaSomenteOProprioSubtipo(t *testing.T) {
+	for subtype, filter := range map[string]string{
+		"BPA_C": "COALESCE(PRD_ORG, '') <> ?", "BPA_I": "AND PRD_ORG = ?",
+	} {
+		t.Run(subtype, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = db.Close() })
+			mock.ExpectQuery(regexp.QuoteMeta(filter)).WithArgs("202601", "BPI").
+				WillReturnRows(sqlmock.NewRows(bpaRawColumns))
+			extract := worker.NewRawPayloadExtractor(worker.RawSourcesConfig{BPA: db})
+
+			payload, err := extract(context.Background(), worker.Job{
+				RawRequest: &manifest.BuildRequest{SourceType: manifest.SourceTypeBPAMag,
+					FileSubtype: subtype, Competencia: "2026-01"}})
+
+			require.NoError(t, err)
+			require.Zero(t, payload.RowCount)
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
 	}
 }

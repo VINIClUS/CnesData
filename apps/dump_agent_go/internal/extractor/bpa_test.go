@@ -178,3 +178,17 @@ func TestBPA_OrigemNaoBPIVaiParaBPACSemDescartarLinha(t *testing.T) {
 		t.Fatalf("bpa_c=%+v want one PNI row", result.BPA_C)
 	}
 }
+
+func TestBPA_SubtipoDesconhecidoNaoConsulta(t *testing.T) {
+	db, mock, _ := sqlmock.New()
+	defer db.Close()
+
+	_, err := ExtractBPASubtype(context.Background(), db, "202608", "BPA_X")
+
+	if err == nil || !strings.Contains(err.Error(), "unknown_bpa_subtype=BPA_X") {
+		t.Fatalf("err=%v, want unknown_bpa_subtype", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Error(err)
+	}
+}
