@@ -52,6 +52,11 @@ def test_compose_aplica_o_hardening_do_contrato() -> None:
     assert api["logging"]["driver"] == "json-file"
 
 
+def test_compose_monta_tmp_em_memoria_para_o_upload_raw() -> None:
+    api = _rendered()["services"]["api"]
+    assert api["tmpfs"] == ["/tmp:rw,noexec,nosuid,nodev,size=256m"]  # noqa: S108
+
+
 def test_compose_so_monta_o_config_json_relativo() -> None:
     api = _rendered()["services"]["api"]
     assert api["volumes"] == ["./config.json:/run/config/config.json:ro"]
