@@ -130,15 +130,29 @@ as alcança. Se mesmo assim faltar uma delas:
 ## Quando a compensação falha
 
 Compensar o início significa pedir `StopExecution`, fechar o dispatch como `CANCELED` e liquidar o
-semáforo. O `data_processor` faz três conferências antes. Se a wave já terminou e a run está em
-`PUBLISHING` ou encerrada, não cancela. Se o bind deu erro, mas ficou gravado com a mesma execução,
-também não. Se o bind falhou e o dispatch já está ligado a outra execução, para só a execução
-nova, sem fechar o dispatch. Nos demais casos, compensa, inclusive se o passo que falhou veio depois
-do bind. A `central_api` compensa sempre, sem conferir
-([#810](https://github.com/VINIClUS/CnesData/issues/810)).
+semáforo. A `central_api` e o `data_processor` usam a mesma função, `compensate_failed_start`, que
+antes confere o que ficou gravado:
+
+- **A wave já terminou:** não cancela se a run está em `PUBLISHING` ou encerrada. Se a run segue em
+  `PROCESSING`, com outras waves por abrir, só não cancela quando o bind foi confirmado e o passo
+  seguinte falhou: a próxima passada fecha o dispatch com o resultado real e abre a wave seguinte.
+  Com cancelamento pedido, a wave terminada não evita a compensação, se o bind foi confirmado ou não
+  chegou a ser gravado.
+- **O bind deu erro, mas ficou gravado com a mesma execução:** não cancela, nem com cancelamento da
+  run pedido. Nesse caso a execução roda até o fim e, em produção, ocupa o semáforo até lá.
+- **O bind deu erro, e o dispatch já está ligado a outra execução:** para só a execução nova, sem
+  fechar o dispatch.
+- **Demais casos:** compensa. Entram aqui a falha depois do bind com a wave em andamento e o bind
+  recusado com a run em `PROCESSING`, mesmo que a wave já tenha terminado.
+
+Quem chamou liquida o semáforo e propaga o erro original.
 
 A própria compensação pode parar no meio:
 
+- **Uma conferência falha.** Ela lê o DynamoDB. Sem a leitura não há prova de que cancelar é seguro:
+  nada é cancelado, fechado nem liquidado. Sobe o erro da leitura, com o original encadeado.
+  Sem semáforo, se o lease do dispatch vencer e nenhuma unit tiver lease vivo, a retomada pode abrir
+  a geração 2 sem cancelar a primeira execução.
 - **`StopExecution` falha.** A execução segue viva, o dispatch não é fechado e o semáforo fica
   ocupado até o `reconcile` ver o fim dela.
 - **Fechar o dispatch falha.** A execução já recebeu o pedido de parada, mas o dispatch parece vivo.
@@ -191,9 +205,6 @@ da AWS não foi verificado aqui. A operação está em
 
 ## Limitações conhecidas
 
-- [#810](https://github.com/VINIClUS/CnesData/issues/810): a `central_api` cancela a própria
-  execução quando perde a resposta do bind. Também marca como cancelada uma wave que já terminou,
-  se um passo posterior ao bind falhar.
 - [#811](https://github.com/VINIClUS/CnesData/issues/811): uma recusa definitiva do `StartExecution`
   prende o semáforo do ambiente, sem saída automática. Bloqueia todos os tenants.
 - [#819](https://github.com/VINIClUS/CnesData/issues/819): se a run reservar outra geração enquanto o semáforo ainda é da anterior, ele fica preso, sem saída
@@ -221,6 +232,7 @@ da AWS não foi verificado aqui. A operação está em
 |---|---|
 | Início na API | `apps/central_api/src/central_api/services/run_planning.py`, `_start_and_bind` |
 | Início no worker | `apps/data_processor/src/data_processor/orchestration/coordinator_dispatch_start.py`, `_start_and_bind` |
+| Compensação do início | `packages/cnes_domain/src/cnes_domain/orchestration/dispatch_compensation.py`, `compensate_failed_start` |
 | Ordem do pointer | `packages/cnes_infra/src/cnes_infra/control_plane_store/_publication_order.py`, `is_superseded` |
 | Avanço da run | `apps/data_processor/src/data_processor/orchestration/coordinator.py`, `PipelineCoordinator` |
 | Semáforo e `reconcile` | `packages/cnes_domain/src/cnes_domain/orchestration/dispatch_admission.py`, `EnvironmentAdmission` |

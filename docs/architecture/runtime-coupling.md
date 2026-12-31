@@ -49,7 +49,7 @@ flowchart LR
 | Processor inicia a próxima wave | `StartExecution` na recuperação periódica | só pelo início | `PipelineCoordinator.recover` em `orchestration/coordinator.py` |
 | Scheduler roda recuperação e auditoria | `runTask` periódico, se a task definition foi informada | não | `infra/opentofu/modules/schedulers/main.tf` |
 | Revogação para execuções | `StopExecution`, pela rota admin ou pelo worker | só pelo pedido | `ImmediateRevocationService`; o worker só com enforce (ver abaixo) |
-| API ou processor desfaz um início que não conseguiu registrar | `StopExecution` | só pelo pedido | `run_planning.py`; `coordinator_dispatch_start.py` |
+| API ou processor desfaz um início que não conseguiu registrar | `StopExecution` | só pelo pedido | `compensate_failed_start`, chamada por `run_planning.py` e `coordinator_dispatch_start.py` |
 | Stripe avisa a API | webhook; a API só guarda o evento | não | `routes/stripe_webhook.py` |
 | API e worker consultam a Stripe | HTTP | sim | `cnes_infra/billing/stripe/stripe_gateway.py` |
 
