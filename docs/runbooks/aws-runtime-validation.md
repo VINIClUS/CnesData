@@ -7,7 +7,7 @@ deploy. O texto descreve o código de `develop`; onde plano e código divergem, 
 **Bloqueado pela especificação de deployment**
 (`docs/superpowers/plans/2026-08-31-cnesdata-production-*.md`): criação de recursos, documentos
 de policy IAM, KMS, rede, alarmes e agendamento seguem seus gates próprios. Os módulos
-em `infra/opentofu/` não comprovam apply; `deploy/aws/raw/` pertence ao caminho raw legado (#294).
+em `infra/opentofu/` não comprovam apply.
 
 ## Gate em emuladores
 

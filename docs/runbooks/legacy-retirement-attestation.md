@@ -150,7 +150,8 @@ O dump contém dados pessoais (`dashboard.users`, `marketing.leads`). Trate-o co
 - **Imutabilidade.** O `IfNoneMatch` protege só este upload. A credencial raw continua com
   `PutObject` em qualquer chave, e o bucket não tem Object Lock. Por isso o snapshot é ancorado no
   `VersionId` de cada objeto, que vai para o manifest e para a #279.
-  - `deploy/aws/raw/main.tf` liga versionamento e AES256, bloqueia acesso público e não declara
+  - `deploy/aws/raw/main.tf` (removido; `git show bc7ffb07:deploy/aws/raw/main.tf`) liga
+    versionamento e AES256, bloqueia acesso público e não declara
     regra de lifecycle. O IAM raw não tem nenhum Delete, então uma sobrescrita cria uma versão
     nova e a versão registrada continua no bucket.
   - O IAM raw também não tem `s3:GetObjectVersion`. A verificação do passo 5 confere que a
@@ -293,9 +294,9 @@ MIG-014. O script confere cinco coisas:
 5. Um `PutObject` com `IfNoneMatch='*'` dos **mesmos bytes** do manifest falha com
    `PreconditionFailed`. Use os mesmos bytes: se a condição não valer, nada muda.
 
-O IaC (`deploy/aws/raw/main.tf`) não declara regra de lifecycle; cite isso na issue. A credencial
-alvo não tem `s3:GetLifecycleConfiguration`, e o atestado não usa credencial mais ampla para ler a
-configuração viva.
+O IaC (`deploy/aws/raw/main.tf`, em `bc7ffb07`) não declara regra de lifecycle; cite isso na issue.
+A credencial alvo não tem `s3:GetLifecycleConfiguration`, e o atestado não usa credencial mais
+ampla para ler a configuração viva.
 
 Registre na #279 o comando exato, as URIs (sem o ID da conta), os `VersionId`, os hashes, os
 bytes e `errors=0`. Depois apague as cópias locais (`rm -rf "$dir"`).

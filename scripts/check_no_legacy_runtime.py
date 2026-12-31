@@ -149,7 +149,6 @@ EXCEPTIONS: tuple[PathException, ...] = (
     ),
     PathException("apps/central_api/src/central_api/deps.py", ("RAW_AWS_",), _RAW_RUNTIME),
     PathException("apps/central_api/CLAUDE.md", ("RAW_AWS_",), _RAW_RUNTIME),
-    PathException("deploy/aws/raw/**", ("RAW_AWS_",), _RAW_RUNTIME),
     PathException("docs/runbooks/raw-edge-jobs.md", ("RAW_AWS_",), _RAW_RUNTIME),
     PathException("docs/runbooks/aws-runtime-validation.md", ("RAW_AWS_",), _RAW_RUNTIME),
     PathException(".env.example", ("RAW_AWS_",), _RAW_RUNTIME),
