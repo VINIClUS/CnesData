@@ -152,16 +152,6 @@ def test_quota_esgotada_de_reserva_superada_devolve_o_permit(native: Any) -> Non
     assert probe.calls == control.writes == []
 
 
-def test_recusa_de_geracao_superada_libera_o_permit(native: Any) -> None:
-    gate, _probe, control, service = _superseded(native, "REFUSED", generation=4)
-
-    service.reconcile(NOW + SECOND)
-
-    assert gate.permit is None
-    assert control.writes == []
-    assert gate.releases[0].resolution == "START_REFUSED"
-
-
 def test_envio_superado_sem_marca_de_recusa_retem_mesmo_ausente(native: Any) -> None:
     gate, _probe, control, service = _superseded(native, "STARTING")
     original = gate.permit

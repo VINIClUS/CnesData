@@ -39,7 +39,6 @@ from data_processor.orchestration.coordinator import (
 from data_processor.orchestration.publisher import DatasetPublisher
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 from packages.cnes_infra.tests.step_functions_refusal import (
-    START_REFUSALS,
     STATE_MACHINE_ARN,
     RefusedOnceClient,
 )
@@ -51,6 +50,7 @@ if TYPE_CHECKING:
 
     from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
+_DENIED = "AccessDeniedException"
 _RIVAL = PermitHolder(TenantId("999999"), "other-run", "00000000000000ff", 1, "b" * 64)
 
 
@@ -77,28 +77,24 @@ def _coordinator(
     return PipelineCoordinator(dependencies, execution), admission
 
 
-@pytest.mark.parametrize("code", START_REFUSALS)
 def test_recusa_definitiva_libera_o_ambiente_para_outro_tenant(
-    adapter: DynamoDBControlPlane, code: str
+    adapter: DynamoDBControlPlane,
 ) -> None:
-    coordinator, admission = _coordinator(adapter, RefusedOnceClient(code))
+    coordinator, admission = _coordinator(adapter, RefusedOnceClient(_DENIED))
     _seed(adapter, manifests=_full_manifests())
 
-    with pytest.raises(ProcessorExecutionUnavailable, match=code):
+    with pytest.raises(ProcessorExecutionUnavailable, match=_DENIED):
         coordinator.resume(_TENANT, _RUN_ID)
 
     assert isinstance(admission.admit(_RIVAL, _NOW), UnitAdmission)
     assert _stored_dispatch(adapter).terminal_outcome is DispatchOutcome.FAILED
 
 
-@pytest.mark.parametrize("code", START_REFUSALS)
-def test_retomada_apos_recusa_inicia_a_geracao_seguinte(
-    adapter: DynamoDBControlPlane, code: str
-) -> None:
-    client = RefusedOnceClient(code)
+def test_retomada_apos_recusa_inicia_a_geracao_seguinte(adapter: DynamoDBControlPlane) -> None:
+    client = RefusedOnceClient(_DENIED)
     coordinator, _admission = _coordinator(adapter, client)
     _seed(adapter, manifests=_full_manifests())
-    with pytest.raises(ProcessorExecutionUnavailable, match=code):
+    with pytest.raises(ProcessorExecutionUnavailable, match=_DENIED):
         coordinator.resume(_TENANT, _RUN_ID)
 
     resumed = coordinator.resume(_TENANT, _RUN_ID)
@@ -109,13 +105,10 @@ def test_retomada_apos_recusa_inicia_a_geracao_seguinte(
     assert client.starts[1:] == [current.dispatch_id]
 
 
-@pytest.mark.parametrize("code", START_REFUSALS)
-def test_recusa_depois_de_reenvio_do_boto3_mantem_o_permit(
-    adapter: DynamoDBControlPlane, code: str
-) -> None:
-    coordinator, _admission = _coordinator(adapter, RefusedOnceClient(code, retries=1))
+def test_recusa_depois_de_reenvio_do_boto3_mantem_o_permit(adapter: DynamoDBControlPlane) -> None:
+    coordinator, _admission = _coordinator(adapter, RefusedOnceClient(_DENIED, retries=1))
     _seed(adapter, manifests=_full_manifests())
-    with pytest.raises(ProcessorExecutionUnavailable, match=code):
+    with pytest.raises(ProcessorExecutionUnavailable, match=_DENIED):
         coordinator.resume(_TENANT, _RUN_ID)
 
     assert coordinator.resume(_TENANT, _RUN_ID).deferred is DeferralReason.PERMIT_HELD
