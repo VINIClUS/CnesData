@@ -79,7 +79,7 @@ conta a tentativa do mês (`MONTHLY_ATTEMPT_LIMIT`). Sem a política de produç�
 | Reservar a wave | Dispatch `RESERVED`, se a run e as units ainda forem as lidas (`reserve_run_dispatch`) | Conflito sobe como erro. Repetir a mesma wave devolve a mesma reserva enquanto o lease dela valer; depois, abre outra geração |
 | Obter o permit | Semáforo e, depois, contador mensal (`EnvironmentAdmission.admit`) | Fence fechado ou semáforo ocupado: adia, e o dispatch segue `RESERVED`. Cota mensal esgotada: cancela a reserva e devolve o permit adquirido agora |
 | Reivindicar o início | Dispatch e semáforo em `STARTING`, com o fence conferido, em uma transação (`claim_start`) | Quem perde a disputa adia e passa por `settle`: se a execução não existe e o semáforo ainda está `RESERVED`, a reserva é cancelada e o semáforo, liberado |
-| Iniciar o Step Functions | Nada no DynamoDB; a execução tem o nome do `dispatch_id` | O erro sobe. Uma execução que já existe com a mesma entrada conta como sucesso. Recusa definitiva prende o semáforo ([#811](https://github.com/VINIClUS/CnesData/issues/811)) |
+| Iniciar o Step Functions | Nada no DynamoDB; a execução tem o nome do `dispatch_id` | O erro sobe. Uma execução que já existe com a mesma entrada conta como sucesso. Recusa definitiva fecha o dispatch como `FAILED` e libera o semáforo (ver [abaixo](#quando-o-envio-é-recusado)); erro ambíguo mantém `STARTING` |
 | Bind | Dispatch `STARTED` com a referência da execução; depois, bind e renovação do semáforo e, se a run tiver registro de billing, a execução nele (`callbacks.started`) | Conflito de transação no bind do dispatch: até cinco tentativas. Outro erro: em geral, compensa (ver [abaixo](#quando-a-compensação-falha)) |
 | Rodar as units | Claim: lease, `attempt` e `fencing_token`. Fim: unit e outbox; se degradou, também a run | Erro do processamento: volta a `FAILED_RETRYABLE` e pode repetir. Na terceira tentativa, ou com saída inválida, a falha é final; fonte opcional vira `SUCCEEDED_DEGRADED` |
 | Promover objetos | Só S3: objetos da tentativa vão ao destino, e o manifest da run é gravado (`DatasetPublisher`) | A run fica em `PUBLISHING`, e o pointer antigo continua valendo. A retomada mantém o `published_at` do manifest já gravado; se as saídas divergirem, falha com `object=immutable` |
@@ -127,6 +127,29 @@ as alcança. Se mesmo assim faltar uma delas:
 - O Step Functions repete sozinho apenas `AmazonECS.Unknown`, até três vezes, e a definição não tem
   `Catch`.
 
+## Quando o envio é recusado
+
+Só conta como recusa definitiva `AccessDeniedException`, `StateMachineDoesNotExist` ou
+`ExecutionLimitExceeded` no **único envio** daquele início. Se o boto3 reenviou, uma tentativa
+anterior com resposta perdida pode ter criado a execução, e o `DescribeExecution` é eventualmente
+consistente: não vê-la logo depois não prova nada. Esse caso é tratado como erro ambíguo, assim como
+timeout, throttling e falha de conexão.
+
+Na recusa definitiva, `record_refused_start` marca o item do semáforo com `start_state` `REFUSED`,
+sem tocar no dispatch. Depois que o probe confirma a ausência, a liquidação fecha o dispatch como
+`FAILED` e libera o semáforo. O erro sobe do mesmo jeito.
+
+A ordem importa: a run só abre a geração seguinte com o dispatch fechado, e aí a prova já está no
+semáforo. Por isso uma falha do probe, uma queda entre fechar e liberar ou outro processo lançando a
+mesma run só atrasam a liberação até o próximo `reconcile`. Se a revogação fechar o dispatch como
+`CANCELED` com o envio em voo, a marca continua valendo. `CANCELED` sem a marca não prova nada e
+mantém o semáforo.
+
+A passada seguinte abre a próxima geração e gasta outra tentativa da cota mensal, porque recusa
+conta como tentativa. A cota é do ambiente. Com a causa sem correção, cada passada do recovery gasta
+uma tentativa **por run** em `PROCESSING` com unit pronta: 3 runs em 2 passadas são 6 envios. Como a
+passada aceita até 100 runs, poucas passadas podem esgotar o mês para todos os tenants.
+
 ## Quando a compensação falha
 
 Compensar o início significa pedir `StopExecution`, fechar o dispatch como `CANCELED` e liquidar o
@@ -168,10 +191,11 @@ semáforo e pergunta ao Step Functions o que aconteceu com aquela execução:
 | Terminada | Se o dispatch gravado na run ainda for o do dono do semáforo, fecha-o com o resultado real e libera o semáforo |
 | Não existe, dispatch `RESERVED` | Cancela a reserva e libera o semáforo |
 | Não existe, mas o semáforo tem a referência dela | Nada; o semáforo continua ocupado |
-| Não existe, dispatch `STARTING` | Nada; o semáforo continua ocupado ([#811](https://github.com/VINIClUS/CnesData/issues/811)) |
+| Não existe, semáforo marcado `REFUSED` | Fecha o dispatch como `FAILED`, se ainda for o dele e estiver aberto, e libera o semáforo com `START_REFUSED` |
+| Não existe, dispatch `STARTING` sem a marca de recusa | Nada; o semáforo continua ocupado, porque a execução ainda pode aparecer |
 
-Há uma exceção que vale para qualquer resposta. Se a run abre uma geração nova com o semáforo ainda
-na anterior (por exemplo, 2 e 1), todos os tenants ficam bloqueados, sem saída automática. O motivo
+Há uma exceção que vale para qualquer resposta, menos a do semáforo marcado `REFUSED`. Se a run abre
+uma geração nova com o semáforo ainda na anterior (por exemplo, 2 e 1), todos os tenants ficam bloqueados, sem saída automática. O motivo
 é que o dispatch gravado na run já não é o do dono do semáforo. Assim, o `reconcile` não completa o
 bind, não renova, não cancela e não libera. Isso pode ocorrer quando a liquidação falha e a run
 segue para a geração seguinte.
@@ -205,9 +229,10 @@ da AWS não foi verificado aqui. A operação está em
 
 ## Limitações conhecidas
 
-- [#811](https://github.com/VINIClUS/CnesData/issues/811): uma recusa definitiva do `StartExecution`
-  prende o semáforo do ambiente, sem saída automática. Bloqueia todos os tenants.
-- [#819](https://github.com/VINIClUS/CnesData/issues/819): se a run reservar outra geração enquanto o semáforo ainda é da anterior, ele fica preso, sem saída
+- Um início com erro ambíguo cuja execução nunca apareceu prende o semáforo do ambiente, sem saída
+  automática, e bloqueia todos os tenants. O mesmo vale se o processo cair, ou
+  o DynamoDB falhar, entre a recusa e a gravação da marca no semáforo.
+- [#819](https://github.com/VINIClUS/CnesData/issues/819): se a run reservar outra geração enquanto o semáforo ainda é da anterior e não tem a marca de recusa, ele fica preso, sem saída
   automática. Bloqueia todos os tenants (ver [acima](#quando-a-compensação-falha)).
 - Fora da política de produção, um dispatch sem `start_claim` e com lease vencido deixa de contar
   como ativo (`get_active_run_dispatch`). Aí `after_persist` pode iniciar outra wave, se nenhuma

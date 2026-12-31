@@ -10,6 +10,7 @@ from cnes_domain.orchestration.dispatch_compensation import (
     FailedStart,
     compensate_failed_start,
     completed_before_bind,
+    record_refused_start,
 )
 from cnes_domain.orchestration.dispatch_start import (
     StartAdmission,
@@ -71,6 +72,7 @@ __all__ = (
     "logical_wave_id",
     "plan_run",
     "ready_units",
+    "record_refused_start",
     "require_context",
     "require_normal_tenant",
     "settle_run_dispatches",

@@ -59,7 +59,7 @@ stateDiagram-v2
     RESERVED --> STARTED: bind, sem semáforo
     RESERVED --> TERMINAL: cancelado antes do envio, ou compensação sem semáforo
     STARTING --> STARTED: bind
-    STARTING --> TERMINAL: fim ou compensação
+    STARTING --> TERMINAL: fim, compensação ou envio recusado
     STARTED --> TERMINAL: fim ou compensação
     TERMINAL --> [*]
 ```
@@ -69,8 +69,8 @@ stateDiagram-v2
 - Repetir a wave ou abrir a seguinte não reabre o dispatch: grava outra **geração** no mesmo item,
   com outro `dispatch_id`. O anterior precisa estar em `TERMINAL`, ou vencido e sem reivindicação de
   início, e nenhuma unit dele pode ter lease vivo. A run precisa estar em `PROCESSING`.
-- Se o início é recusado de vez, `STARTING` não tem saída automática
-  ([#811](https://github.com/VINIClUS/CnesData/issues/811)).
+- Se o início é recusado de vez, o dispatch vai a `TERMINAL` com `FAILED`. Com erro ambíguo, fica em
+  `STARTING` até a execução aparecer (ver [run-saga](run-saga.md#quando-o-envio-é-recusado)).
 
 ## Unit
 

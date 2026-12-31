@@ -122,6 +122,10 @@ class CancelRunExecution(_ExecutionModel):
     _execution_ref = field_validator("execution_ref")(_optional_non_blank)
 
 
+class ExecutionStartRefused(Exception):
+    """O executor provou que este envio não criou execução; erro ambíguo nunca usa este tipo."""
+
+
 @runtime_checkable
 class ProcessorExecutorPort(Protocol):
     def start(self, request: StartRunExecution) -> str: ...
@@ -170,6 +174,7 @@ __all__ = [
     "ExecutionCallbacks",
     "ExecutionPermit",
     "ExecutionPolicyConfig",
+    "ExecutionStartRefused",
     "ExecutionStarted",
     "ExecutionStatus",
     "ProcessorExecutorPort",

@@ -36,6 +36,7 @@ from cnes_domain.environment_gate import (
     execution_period,
     require_environment,
 )
+from cnes_domain.orchestration.dispatch_compensation import close_refused_start, permit_dispatch
 from cnes_domain.orchestration.dispatch_start import bind_started_dispatch
 from cnes_domain.orchestration.mode_canary import (
     SyntheticContextRequired,
@@ -127,10 +128,6 @@ class AdmissionDependencies:
     probe: ExecutionProbePort
     control_plane: ControlPlanePort | None = None
     mode_canary: ModeCanaryAdmissionProvider | None = None
-
-
-def _dispatch_of(control_plane: ControlPlanePort, permit: UnitPermit) -> RunDispatch | None:
-    return control_plane.get_run_dispatch(permit.holder.tenant_id, permit.holder.run_id)
 
 
 class EnvironmentAdmission:
@@ -337,9 +334,10 @@ class EnvironmentAdmission:
             return self._settle_terminal(permit, observation, now)
         if observation.presence is ExecutionPresence.ABSENT:
             if self._control_plane is not None:
-                if not self._cancel_reserved(permit, now):
-                    return False
-                return self._release(permit, observation, now, "CANCEL_BEFORE_SEND")
+                if self._cancel_reserved(permit, now):
+                    return self._release(permit, observation, now, "CANCEL_BEFORE_SEND")
+                refused = close_refused_start(self._control_plane, permit, now)
+                return refused and self._release(permit, observation, now, "START_REFUSED")
             if permit.generation is None and _proves_end(observation, permit, now):
                 return self._release(permit, observation, now, "ABSENT_PROVEN")
         if observation.presence is ExecutionPresence.RUNNING:
@@ -369,7 +367,7 @@ class EnvironmentAdmission:
     ) -> bool:
         if self._control_plane is None:
             return True
-        dispatch = _dispatch_of(self._control_plane, permit)
+        dispatch = permit_dispatch(self._control_plane, permit)
         if dispatch is None or dispatch.dispatch_id != permit.holder.dispatch_id:
             return False
         claim = dispatch.start_claim
@@ -424,7 +422,7 @@ class EnvironmentAdmission:
             "observation": json.loads(observation.evidence) if observation.evidence else None,
         }
         if resolution == "CANCEL_BEFORE_SEND" and self._control_plane is not None:
-            canceled = _dispatch_of(self._control_plane, permit)
+            canceled = permit_dispatch(self._control_plane, permit)
             evidence["cancellation"] = canceled.model_dump(mode="json") if canceled else None
         proof = (json.dumps(evidence, sort_keys=True, separators=(",", ":")) + "\n").encode()
         anchor = permit.acquired_at if observation.presence is ExecutionPresence.ABSENT else None
@@ -449,7 +447,7 @@ class EnvironmentAdmission:
         if observation.request_sha256 not in {None, permit.request_sha256}:
             return
         if self._control_plane is not None:
-            dispatch = _dispatch_of(self._control_plane, permit)
+            dispatch = permit_dispatch(self._control_plane, permit)
             if dispatch is None or dispatch.dispatch_id != permit.holder.dispatch_id:
                 return
             if dispatch.state is DispatchState.STARTING:
@@ -479,7 +477,7 @@ class EnvironmentAdmission:
     def _cancel_reserved(self, permit: UnitPermit, now: datetime) -> bool:
         if self._control_plane is None or permit.start_state != "RESERVED":
             return False
-        dispatch = _dispatch_of(self._control_plane, permit)
+        dispatch = permit_dispatch(self._control_plane, permit)
         if (
             dispatch is None
             or dispatch.dispatch_id != permit.holder.dispatch_id

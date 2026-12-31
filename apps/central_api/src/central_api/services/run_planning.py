@@ -38,6 +38,7 @@ from cnes_domain.orchestration import (
     logical_wave_id,
     plan_run,
     ready_units,
+    record_refused_start,
     require_normal_tenant,
     settle_run_dispatches,
 )
@@ -219,7 +220,8 @@ def _start_and_bind(  # noqa: PLR0913
         return claim
     try:
         execution_ref = execute_dispatch_start(executor, request, claim)
-    except Exception:
+    except Exception as error:
+        record_refused_start(control_plane, attempt.refuse(dispatch, claim), error)
         execution.admission.settle(holder, now)
         raise
     bind_command = attempt.bind(dispatch, execution_ref, claim)

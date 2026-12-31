@@ -69,6 +69,7 @@ _RUN_SCOPED: Final = (
     "reserve_run_dispatch",
     "claim_run_dispatch_start",
     "cancel_reserved_run_dispatch",
+    "refuse_run_dispatch_start",
     "bind_run_dispatch",
     "finish_run_dispatch",
     "bind_run_execution",
