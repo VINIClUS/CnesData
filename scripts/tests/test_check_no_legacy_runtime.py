@@ -135,10 +135,10 @@ def test_excecao_do_workflow_de_producao_libera_so_o_placeholder(tmp_path: Path)
     assert _tokens(tmp_path, ".github/workflows/production-runtime.yml", text) == ["minio"]
 
 
-def test_raw_aws_permitido_so_no_runtime_raw(tmp_path: Path) -> None:
+def test_raw_aws_permitido_so_nos_arquivos_que_o_recusam(tmp_path: Path) -> None:
     text = "RAW_AWS_REGION=sa-east-1\n"
 
-    assert _tokens(tmp_path, "apps/central_api/src/central_api/raw_aws_runtime.py", text) == []
+    assert _tokens(tmp_path, "apps/central_api/src/central_api/deps.py", text) == []
     assert _tokens(tmp_path, "apps/data_processor/src/data_processor/x.py", text) == [
         "RAW_AWS_",
     ]

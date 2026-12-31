@@ -142,11 +142,6 @@ EXCEPTIONS: tuple[PathException, ...] = (
         "deny list fixtures",
     ),
     PathException("tests/acceptance/test_no_legacy_runtime.py", None, "deny list fixtures"),
-    PathException(
-        "apps/central_api/src/central_api/raw_aws_runtime.py",
-        ("RAW_AWS_",),
-        _RAW_RUNTIME,
-    ),
     PathException("apps/central_api/src/central_api/deps.py", ("RAW_AWS_",), _RAW_RUNTIME),
     PathException("apps/central_api/CLAUDE.md", ("RAW_AWS_",), _RAW_RUNTIME),
     PathException("docs/runbooks/raw-edge-jobs.md", ("RAW_AWS_",), _RAW_RUNTIME),
