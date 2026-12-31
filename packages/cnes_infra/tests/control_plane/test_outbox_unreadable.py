@@ -1,5 +1,6 @@
 """Evento ilegível da outbox não bloqueia a entrega dos demais (moto)."""
 
+import json
 import logging
 from datetime import timedelta
 from typing import Any
@@ -14,6 +15,7 @@ from cnes_infra.control_plane.dynamodb_keys import (
     outbox_key,
     timestamp,
 )
+from cnes_infra.observability.json_logging import JsonLogFormatter
 from packages.cnes_infra.tests.contracts.clock import _NOW
 from packages.cnes_infra.tests.control_plane import test_outbox_cursor as shared_cursor_tests
 from packages.cnes_infra.tests.control_plane.outbox_cursor_support import OutboxHarness, evento
@@ -96,6 +98,21 @@ def test_evento_ilegivel_registra_chave_sem_payload(
 
     assert f"outbox_event_unreadable pk={pk} sk={sk}" in caplog.messages
     assert "segredo" not in caplog.text
+
+
+def test_log_json_de_evento_ilegivel_comeca_pelo_nome_filtrado_no_cloudwatch(
+    harness: OutboxHarness, caplog: pytest.LogCaptureFixture
+) -> None:
+    harness.put(evento("event"))
+    _corromper(harness, "event", {"S": "{}"})
+
+    with caplog.at_level(logging.WARNING):
+        harness.adapter.read_outbox_page(None, 10)
+
+    (record,) = [item for item in caplog.records if "outbox_event" in item.getMessage()]
+    assert json.loads(JsonLogFormatter("data-processor").format(record))["event"].startswith(
+        "outbox_event_unreadable "
+    )
 
 
 def test_candidato_obsoleto_ilegivel_nao_conta_como_falha(harness: OutboxHarness) -> None:

@@ -71,7 +71,8 @@ FILTERS = {
         '{ ($.event = "processor_execution_probe_failed") || '
         '($.event = "processor_entrypoint_failed") || '
         '($.event = "processor_recovery_completed" && $.failed > 0) || '
-        '($.event = "processor_recovery_completed" && $.reconcile_failed IS TRUE) }',
+        '($.event = "processor_recovery_completed" && $.reconcile_failed IS TRUE) || '
+        '($.event = "outbox_event_unreadable *") }',
         "ProcessorDegraded",
     ),
     f"{PREFIX}-execution-attempts-exhausted": (
@@ -86,6 +87,9 @@ SOURCES = {
     "dispatch_deferred": "packages/cnes_domain/src/cnes_domain/orchestration/dispatch_admission.py",
     "monthly_attempts_exhausted": "packages/cnes_domain/src/cnes_domain/environment_gate/ports.py",
     "reconcile_failed": "apps/data_processor/src/data_processor/recovery.py",
+    "outbox_event_unreadable": (
+        "packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_publication.py"
+    ),
 }
 
 

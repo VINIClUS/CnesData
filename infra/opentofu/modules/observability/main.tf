@@ -42,7 +42,8 @@ locals {
         "{ ($.event = \"processor_execution_probe_failed\")",
         "($.event = \"processor_entrypoint_failed\")",
         "($.event = \"processor_recovery_completed\" && $.failed > 0)",
-        "($.event = \"processor_recovery_completed\" && $.reconcile_failed IS TRUE) }",
+        "($.event = \"processor_recovery_completed\" && $.reconcile_failed IS TRUE)",
+        "($.event = \"outbox_event_unreadable *\") }",
       ])
     }
     execution-attempts-exhausted = {

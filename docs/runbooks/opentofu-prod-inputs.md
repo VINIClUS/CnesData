@@ -133,9 +133,15 @@ retenção dos objetos. Cada objeto fica travado 1 dia a partir da escrita, e o 
 - `module.runtime_iam.aws_iam_role_policy.canary_verifier[0]`;
 - `module.runtime_iam.aws_iam_role_policy.promotion_fence_operator[0]`.
 
-Fora isso, só a policy inline da API (`module.runtime_iam.aws_iam_role_policy.api[0]`, #280)
-muda, em update in-place de `policy`, até o apply IAM do dono. O teste nativo
-`test_plano_contra_o_vivo_so_destroi_o_iam_antigo_e_atualiza_a_policy_da_api` prova isso offline:
+Fora isso, mudam em update in-place só dois recursos, até o apply do dono:
+
+- a policy inline da API (`module.runtime_iam.aws_iam_role_policy.api[0]`, #280), em `policy`;
+- o filtro de métrica
+  `module.observability.aws_cloudwatch_log_metric_filter.processor["processor-degraded"]` (#846),
+  em `pattern`. Não é IAM, mas a role do Jenkins não tem `logs:PutMetricFilter`.
+
+O teste nativo `test_plano_contra_o_vivo_so_destroi_o_iam_antigo_e_atualiza_o_declarado` prova isso
+offline:
 
 - compara o plan de produção do código atual com o snapshot
   `tests/production/infra/_live_plan_digests.json`;
