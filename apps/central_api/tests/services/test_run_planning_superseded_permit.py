@@ -1,4 +1,4 @@
-"""Semáforo de geração superada: sai com prova de fim, nunca só por ausência."""
+"""Semáforo de geração superada: sai com prova de fim ou de não envio, nunca só por ausência."""
 
 from __future__ import annotations
 
