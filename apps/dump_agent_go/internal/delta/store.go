@@ -302,7 +302,9 @@ func validateConfirmation(ref PendingRef, raw manifest.Raw, hash string) error {
 	if err != nil || len(decoded) != 32 || strings.ToLower(hash) != hash {
 		return errors.New("manifest_sha256=invalid")
 	}
-	if raw.ManifestID != ref.JobID || raw.SnapshotID != ref.JobID || raw.CreatedAt.IsZero() {
+	fenced := manifest.FencedSnapshotID(ref.JobID, ref.FencingToken)
+	if raw.ManifestID != ref.JobID || raw.CreatedAt.IsZero() ||
+		(raw.SnapshotID != ref.JobID && raw.SnapshotID != fenced) {
 		return errors.New("confirmation_identity=invalid")
 	}
 	return nil
