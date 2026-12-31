@@ -84,7 +84,7 @@ conta a tentativa do mês (`MONTHLY_ATTEMPT_LIMIT`). Sem a política de produç�
 | Rodar as units | Claim: lease, `attempt` e `fencing_token`. Fim: unit e outbox; se degradou, também a run | Erro do processamento: volta a `FAILED_RETRYABLE` e pode repetir. Na terceira tentativa, ou com saída inválida, a falha é final; fonte opcional vira `SUCCEEDED_DEGRADED` |
 | Promover objetos | Só S3: objetos da tentativa vão ao destino, e o manifest da run é gravado (`DatasetPublisher`) | A run fica em `PUBLISHING`, e o pointer antigo continua valendo. A retomada mantém o `published_at` do manifest já gravado; se as saídas divergirem, falha com `object=immutable` |
 | Trocar o pointer | Versão, pointer, run, evento na outbox e billing, em uma transação (`publish_dataset`). O pointer só anda se a run for a mais nova (ver [abaixo](#qual-run-fica-no-pointer)) | Nada é gravado. Se a publicação idêntica já existir, ela é aceita, mesmo que o pointer já esteja em outra versão; senão, o conflito sobe |
-| Entregar a auditoria | Dois objetos no S3 (identidade e data); depois, a marca de entregue (`dispatch_once`) | Falha ao entregar ou marcar: o evento continua pendente e volta quando o cursor recomeçar. Evento que não decodifica: o erro sobe, o cursor não avança e a página trava |
+| Entregar a auditoria | Dois objetos no S3 (identidade e data); depois, a marca de entregue (`dispatch_once`) | Falha ao entregar ou marcar: o evento continua pendente e volta quando o cursor recomeçar. Evento que não decodifica: conta como falha e continua pendente até a correção manual; os outros saem e o cursor avança |
 
 A troca do pointer é o **ponto sem retorno**. Antes dela, ninguém lê o dataset novo. Depois, a run
 está publicada e só resta entregar os eventos. A **outbox** é a fila de eventos gravada na própria
@@ -198,8 +198,6 @@ da AWS não foi verificado aqui. A operação está em
   prende o semáforo do ambiente, sem saída automática. Bloqueia todos os tenants.
 - [#819](https://github.com/VINIClUS/CnesData/issues/819): se a run reservar outra geração enquanto o semáforo ainda é da anterior, ele fica preso, sem saída
   automática. Bloqueia todos os tenants (ver [acima](#quando-a-compensação-falha)).
-- [#820](https://github.com/VINIClUS/CnesData/issues/820): um evento da outbox que não decodifica trava a entrega: a mesma página é lida a cada ciclo. Não
-  saem os eventos dela, os seguintes nem os que falharam antes e esperam o cursor recomeçar.
 - Fora da política de produção, um dispatch sem `start_claim` e com lease vencido deixa de contar
   como ativo (`get_active_run_dispatch`). Aí `after_persist` pode iniciar outra wave, se nenhuma
   unit da run tiver lease vivo (ver [quem chama quem](runtime-coupling.md#quem-chama-quem)).
