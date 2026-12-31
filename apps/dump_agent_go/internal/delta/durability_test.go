@@ -78,6 +78,7 @@ func TestFalhaNoSyncDaTrocaFalhaAMigracao(t *testing.T) {
 	restore := impedeSync(t, filepath.Dir(legacy.path))
 
 	exigeFalha(t, legacy.path, legacy.keys, "delta_identity_migration")
+	exigeFalha(t, legacy.path, legacy.keys, "delta_state_sync")
 
 	restore()
 	exigeEstadoMigrado(t, legacy)

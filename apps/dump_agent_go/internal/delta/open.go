@@ -40,6 +40,10 @@ func Open(path string, keys *secrets.Store) (*Store, error) {
 			return nil, err
 		}
 	}
+	// A migration whose swap was not synced is not redone, so the entry is synced on every open.
+	if err := platform.SyncDir(filepath.Dir(path)); err != nil {
+		return nil, errors.Join(fmt.Errorf("delta_state_sync: %w", err), db.Close())
+	}
 	if err := updateOwned(db, func(tx *bbolt.Tx) error { return initRoots(tx, codec) }); err != nil {
 		return nil, errors.Join(fmt.Errorf("init_roots: %w", err), db.Close())
 	}
