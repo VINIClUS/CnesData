@@ -6,6 +6,7 @@ from datetime import timedelta
 from hashlib import sha256
 from io import BytesIO
 from typing import TYPE_CHECKING
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -19,8 +20,16 @@ from apps.data_processor.tests.orchestration.test_publisher import (
     _seed_manifest,
 )
 from cnes_contracts.manifests.outputs import RunManifest
+from cnes_domain.control_plane import (
+    DatasetVersion,
+    OutboxEvent,
+    PublicationPermit,
+    PublishDataset,
+)
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.control_plane.errors import Conflict
+from cnes_domain.execution.ports import ExecutionCallbacks, ExecutionPolicyConfig
+from data_processor.orchestration.coordinator import CoordinatorDependencies, PipelineCoordinator
 from data_processor.orchestration.publisher import DatasetPublisher, PublishRequest
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane, open_s3_store
 
@@ -28,7 +37,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from datetime import datetime
 
-    from cnes_domain.control_plane import DatasetPointer, PublishDataset, RunUnit
+    from cnes_domain.control_plane import DatasetPointer, RunUnit
     from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
     from cnes_infra.object_store.s3 import S3ObjectStore
 
@@ -71,6 +80,39 @@ def _fail_pointer_once(adapter: DynamoDBControlPlane, monkeypatch: pytest.Monkey
     monkeypatch.setattr(adapter, "publish_dataset", fail)
 
 
+def _publish_newer(adapter: DynamoDBControlPlane) -> DatasetPointer:
+    run_id = "run-0-newer"
+    adapter.put_run(_run(run_id).model_copy(update={"competencia": "2026-02"}))
+    return adapter.publish_dataset(
+        PublishDataset(
+            version=DatasetVersion(
+                tenant_id=_TENANT,
+                dataset_name="gold",
+                version_id=run_id,
+                run_id=run_id,
+                run_manifest_key=f"reconciliation/{_TENANT}/2026-02/{run_id}/run-manifest.json",
+                created_at=_NOW,
+            ),
+            pointer_name="current",
+            expected_version_id=None,
+            final_state=RunState.PUBLISHED,
+            missing_sources=(),
+            publication_permit=PublicationPermit(
+                tenant_id=_TENANT, run_id=run_id, policy_version=0, fencing_token=0
+            ),
+            event=OutboxEvent(
+                tenant_id=_TENANT,
+                event_id=f"published:{run_id}",
+                event_type="reconciliation.published",
+                aggregate_id=run_id,
+                payload={},
+                created_at=_NOW,
+                delivered_at=None,
+            ),
+        )
+    )
+
+
 def _stored_manifest(store: S3ObjectStore) -> bytes:
     with store.open(_MANIFEST_KEY) as stream:
         return stream.read()
@@ -109,3 +151,23 @@ def test_manifest_existente_com_saidas_divergentes_segue_recusado(adapter, store
     assert _stored_manifest(store) == recorded
     assert adapter.get_dataset_pointer(_TENANT, "gold") is None
     assert adapter.get_run(_TENANT, _RUN_ID).state is RunState.PUBLISHING
+
+
+def test_retomada_de_run_antiga_nao_toma_o_pointer_da_mais_nova(adapter, store, monkeypatch):
+    unit = _seed_unit(store, "a")
+    publisher = DatasetPublisher(store=store, control_plane=adapter)
+    _fail_pointer_once(adapter, monkeypatch)
+    with pytest.raises(TimeoutError):
+        publisher.publish(_request(unit, _NOW))
+    winner = _publish_newer(adapter)
+    dependencies = CoordinatorDependencies(
+        control_plane=adapter, executor=MagicMock(), publisher=publisher, clock=lambda: _LATER
+    )
+    monkeypatch.setattr(adapter, "list_run_units", lambda *_: (unit,))
+
+    execution = ExecutionPolicyConfig(2, 300, ExecutionCallbacks(MagicMock(), MagicMock()))
+    result = PipelineCoordinator(dependencies, execution).resume(_TENANT, _RUN_ID)
+
+    assert result.state is RunState.PUBLISHED
+    assert adapter.get_dataset_pointer(_TENANT, "gold") == winner
+    assert adapter.get_dataset_version(_TENANT, "gold", _RUN_ID).created_at == _LATER

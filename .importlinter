@@ -197,6 +197,7 @@ name = cnes_domain.orchestration so pela fachada
 type = protected
 protected_modules =
     cnes_domain.orchestration.dispatch_admission
+    cnes_domain.orchestration.dispatch_compensation
     cnes_domain.orchestration.dispatch_start
     cnes_domain.orchestration.fan_in
     cnes_domain.orchestration.planner

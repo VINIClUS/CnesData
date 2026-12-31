@@ -13,6 +13,7 @@ from cnes_domain.control_plane import (
     DispatchOutcome,
     DispatchStartClaim,
     FinishRunDispatch,
+    RefuseRunDispatchStart,
     request_sha256,
 )
 from cnes_domain.environment_gate import DeferralReason, DispatchDeferred
@@ -55,6 +56,20 @@ class StartAdmission:
             outcome=DispatchOutcome.CANCELED,
             finished_at=self.now,
             claim=claim,
+        )
+
+    def refuse(
+        self, dispatch: RunDispatch, claim: DispatchStartClaim | None
+    ) -> RefuseRunDispatchStart | None:
+        if claim is None:
+            return None
+        return RefuseRunDispatchStart(
+            tenant_id=dispatch.tenant_id,
+            run_id=dispatch.run_id,
+            dispatch_id=dispatch.dispatch_id,
+            claim=claim,
+            refused_at=self.now,
+            environment=self.admission.environment or "prod",
         )
 
 

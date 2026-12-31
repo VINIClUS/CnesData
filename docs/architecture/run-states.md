@@ -40,6 +40,9 @@ stateDiagram-v2
   `PLANNED`.
 - `PUBLISHED_DEGRADED` quer dizer publicado sem alguma fonte opcional. As fontes que faltaram ficam
   em `missing_sources`.
+- `PUBLISHED` e `PUBLISHED_DEGRADED` não garantem que o pointer aponta para a run. Ela pode ter sido
+  ultrapassada depois ou já ter publicado superada por outra mais nova (ver
+  [qual run fica no pointer](run-saga.md#qual-run-fica-no-pointer)).
 - Basta uma unit em `FAILED_FINAL` para a run ir a `FAILED`, se ela normaliza uma fonte obrigatória
   ou é de uma etapa posterior (`decide_fan_in`).
 - De `PUBLISHING` não se cancela. No código, a saída para `FAILED` é a revogação de billing.
@@ -56,7 +59,7 @@ stateDiagram-v2
     RESERVED --> STARTED: bind, sem semáforo
     RESERVED --> TERMINAL: cancelado antes do envio, ou compensação sem semáforo
     STARTING --> STARTED: bind
-    STARTING --> TERMINAL: fim ou compensação
+    STARTING --> TERMINAL: fim, compensação ou envio recusado
     STARTED --> TERMINAL: fim ou compensação
     TERMINAL --> [*]
 ```
@@ -66,8 +69,8 @@ stateDiagram-v2
 - Repetir a wave ou abrir a seguinte não reabre o dispatch: grava outra **geração** no mesmo item,
   com outro `dispatch_id`. O anterior precisa estar em `TERMINAL`, ou vencido e sem reivindicação de
   início, e nenhuma unit dele pode ter lease vivo. A run precisa estar em `PROCESSING`.
-- Se o início é recusado de vez, `STARTING` não tem saída automática
-  ([#811](https://github.com/VINIClUS/CnesData/issues/811)).
+- Se o início é recusado de vez, o dispatch vai a `TERMINAL` com `FAILED`. Com erro ambíguo, fica em
+  `STARTING` até a execução aparecer (ver [run-saga](run-saga.md#quando-o-envio-é-recusado)).
 
 ## Unit
 
@@ -128,7 +131,7 @@ e o TLC estão descritos em
 
 | Invariante | Em palavras | Guarda no código | Modelo |
 |---|---|---|---|
-| `CompletedBeforeBindNotCanceled` | Wave terminada antes do bind não vira cancelada, salvo se o cancelamento da run foi pedido | `_completed_before_bind`, no `data_processor`; `_late_bind_units` | `DispatchBind` |
+| `CompletedBeforeBindNotCanceled` | Wave terminada antes do bind não vira cancelada, salvo se o cancelamento da run foi pedido | `completed_before_bind`; `_late_bind_units` | `DispatchBind` |
 | `FinishedRunBindsWithoutError` | Run em `PUBLISHING` ou encerrada, com a wave pronta, aceita o bind tardio | `bind_run_dispatch`, `_late_bind_units` | `DispatchBind` |
 | `HealthyRunNeverCompensated` | Perder a corrida do bind não para a execução de uma run saudável | `bind_started_dispatch` | `DispatchBind` |
 | `NoCommitAfterCancel` | Dispatch cancelado não recebe commit | `validate_dispatch_lease` | `DispatchBind` |

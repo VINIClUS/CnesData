@@ -28,8 +28,7 @@
 Ordem de execução e auditorias em
 `docs/superpowers/plans/2026-10-25-backlog-execution-plan.md`. A primeira promoção de
 produção pelo Jenkins foi em 2026-12-16 ([readiness](production-readiness.md)). Estados das issues
-conferidos no GitHub em 2026-12-23. As pendências pós-cutover estão na #725; há também os bugs
-abertos #810 e #811.
+conferidos no GitHub em 2026-12-23. As pendências pós-cutover estão na #725.
 
 | Item | Prioridade | Bloqueio / Pré-req |
 |---|---|---|

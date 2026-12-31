@@ -372,6 +372,27 @@ class CancelReservedRunDispatch(ControlPlaneModel):
         return self
 
 
+class RefuseRunDispatchStart(ControlPlaneModel):
+    """Marca no semáforo que o único envio do claim foi recusado em definitivo."""
+
+    tenant_id: TenantId
+    run_id: str
+    dispatch_id: str
+    claim: DispatchStartClaim
+    refused_at: UtcDatetime
+    environment: str = "prod"
+
+    _strings = field_validator("run_id")(require_non_blank)
+    _dispatch = field_validator("dispatch_id")(_require_dispatch_field)
+    _refused_utc = field_validator("refused_at")(require_utc)
+
+    @model_validator(mode="after")
+    def _claim_identity(self) -> RefuseRunDispatchStart:
+        if self.claim.dispatch_id != self.dispatch_id:
+            raise ValueError("dispatch_claim_identity_mismatch")
+        return self
+
+
 class BeginIdempotency(ControlPlaneModel):
     tenant_id: TenantId
     scope: str

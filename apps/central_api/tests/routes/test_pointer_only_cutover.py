@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from io import BytesIO
 from typing import TYPE_CHECKING
@@ -123,7 +123,7 @@ def _publishing_run(publication: Publication) -> Run:
         state=RunState.PUBLISHING,
         dependencies=RUN_DEPENDENCIES,
         missing_sources=(),
-        created_at=NOW,
+        created_at=NOW if publication.expected is None else NOW + timedelta(seconds=1),
     )
 
 

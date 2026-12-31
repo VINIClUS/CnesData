@@ -351,3 +351,44 @@ def test_replay_de_publicacao_concluida_nao_reavalia_o_billing(env: RevEnv) -> N
     put_snapshot(env, subscription_status=SubscriptionStatus.ADMIN_REVOKED, entitlement_version=3)
 
     assert plane.publish_dataset(command) == first
+
+
+def publish_newer_run(env: RevEnv) -> DatasetPointer:
+    plane = plane_of(env, DISABLED)
+    newer = stored_run(env).model_copy(
+        update={"run_id": "run-02", "competencia": "2026-09", "state": RunState.PUBLISHING}
+    )
+    plane.put_run(newer)
+    command = publish_command()
+    version = command.version.model_copy(
+        update={
+            "version_id": "run-02",
+            "run_id": "run-02",
+            "run_manifest_key": f"reconciliation/{TENANT}/2026-09/run-02/run-manifest.json",
+        }
+    )
+    permit = command.publication_permit.model_copy(update={"run_id": "run-02"})
+    event = event_of("dataset.published", run_id="run-02")
+    return plane.publish_dataset(
+        command.model_copy(
+            update={"version": version, "publication_permit": permit, "event": event}
+        )
+    )
+
+
+def test_run_superada_consome_a_reserva_uma_vez_sem_mover_o_pointer(env: RevEnv) -> None:
+    plane = plane_of(env, STRIPE)
+    publishing(env)
+    winner = publish_newer_run(env)
+    command = publish_command(guard()).model_copy(update={"expected_version_id": "run-02"})
+    runs_before = usage_counters(env)["consumed_runs"]
+
+    assert plane.publish_dataset(command) == winner
+    after = usage_counters(env)
+    assert plane.publish_dataset(command) == winner
+
+    assert pointer(plane) == winner
+    assert stored_run(env).state is RunState.PUBLISHED
+    assert stored_reservation(env).status is ReservationStatus.CONSUMED
+    assert after["consumed_runs"] == runs_before
+    assert usage_counters(env) == after

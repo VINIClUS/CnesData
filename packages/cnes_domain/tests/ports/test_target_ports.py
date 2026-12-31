@@ -60,11 +60,7 @@ CONTROL_PLANE_SIGNATURES = {
     "put_agent": (("agent", "Agent"),),
     "create_job": (("job", "Job"), ("event", "OutboxEvent")),
     "get_job": (("tenant_id", "TenantId"), ("job_id", str)),
-    "list_claimable_jobs": (
-        ("tenant_id", "TenantId"),
-        ("agent_id", str),
-        ("limit", int),
-    ),
+    "list_claimable_jobs": (("tenant_id", "TenantId"), ("agent_id", str), ("limit", int)),
     "claim_job": (("command", "ClaimJob"),),
     "renew_job_lease": (("command", "RenewJobLease"),),
     "complete_job": (("command", "CompleteJob"), ("event", "OutboxEvent")),
@@ -86,6 +82,7 @@ CONTROL_PLANE_SIGNATURES = {
     "reserve_run_dispatch": (("command", "ReserveRunDispatch"),),
     "claim_run_dispatch_start": (("command", "ClaimRunDispatchStart"),),
     "cancel_reserved_run_dispatch": (("command", "CancelReservedRunDispatch"),),
+    "refuse_run_dispatch_start": (("command", "RefuseRunDispatchStart"),),
     "get_run_dispatch": (("tenant_id", "TenantId"), ("run_id", str)),
     "bind_run_dispatch": (("command", "BindRunDispatch"),),
     "finish_run_dispatch": (("command", "FinishRunDispatch"),),
@@ -178,6 +175,7 @@ CONTROL_PLANE_RETURNS = {
     "get_outbox_event": "OutboxEvent | None",
     "claim_run_dispatch_start": "RunDispatch | None",
     "cancel_reserved_run_dispatch": "RunDispatch | None",
+    "refuse_run_dispatch_start": "bool",
     "get_run_dispatch": "RunDispatch | None",
     "mark_outbox_delivered": "None",
 }

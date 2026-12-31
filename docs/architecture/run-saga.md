@@ -79,16 +79,42 @@ conta a tentativa do mês (`MONTHLY_ATTEMPT_LIMIT`). Sem a política de produç�
 | Reservar a wave | Dispatch `RESERVED`, se a run e as units ainda forem as lidas (`reserve_run_dispatch`) | Conflito sobe como erro. Repetir a mesma wave devolve a mesma reserva enquanto o lease dela valer; depois, abre outra geração |
 | Obter o permit | Semáforo e, depois, contador mensal (`EnvironmentAdmission.admit`) | Fence fechado ou semáforo ocupado: adia, e o dispatch segue `RESERVED`. Cota mensal esgotada: cancela a reserva e devolve o permit adquirido agora |
 | Reivindicar o início | Dispatch e semáforo em `STARTING`, com o fence conferido, em uma transação (`claim_start`) | Quem perde a disputa adia e passa por `settle`: se a execução não existe e o semáforo ainda está `RESERVED`, a reserva é cancelada e o semáforo, liberado |
-| Iniciar o Step Functions | Nada no DynamoDB; a execução tem o nome do `dispatch_id` | O erro sobe. Uma execução que já existe com a mesma entrada conta como sucesso. Recusa definitiva prende o semáforo ([#811](https://github.com/VINIClUS/CnesData/issues/811)) |
+| Iniciar o Step Functions | Nada no DynamoDB; a execução tem o nome do `dispatch_id` | O erro sobe. Uma execução que já existe com a mesma entrada conta como sucesso. Recusa definitiva fecha o dispatch como `FAILED` e libera o semáforo (ver [abaixo](#quando-o-envio-é-recusado)); erro ambíguo mantém `STARTING` |
 | Bind | Dispatch `STARTED` com a referência da execução; depois, bind e renovação do semáforo e, se a run tiver registro de billing, a execução nele (`callbacks.started`) | Conflito de transação no bind do dispatch: até cinco tentativas. Outro erro: em geral, compensa (ver [abaixo](#quando-a-compensação-falha)) |
 | Rodar as units | Claim: lease, `attempt` e `fencing_token`. Fim: unit e outbox; se degradou, também a run | Erro do processamento: volta a `FAILED_RETRYABLE` e pode repetir. Na terceira tentativa, ou com saída inválida, a falha é final; fonte opcional vira `SUCCEEDED_DEGRADED` |
 | Promover objetos | Só S3: objetos da tentativa vão ao destino, e o manifest da run é gravado (`DatasetPublisher`) | A run fica em `PUBLISHING`, e o pointer antigo continua valendo. A retomada mantém o `published_at` do manifest já gravado; se as saídas divergirem, falha com `object=immutable` |
-| Trocar o pointer | Versão, pointer, run, evento na outbox e billing, em uma transação (`publish_dataset`) | Nada é gravado. Se a publicação idêntica já existir, ela é aceita; senão, o conflito sobe |
+| Trocar o pointer | Versão, pointer, run, evento na outbox e billing, em uma transação (`publish_dataset`). O pointer só anda se a run for a mais nova (ver [abaixo](#qual-run-fica-no-pointer)) | Nada é gravado. Se a publicação idêntica já existir, ela é aceita, mesmo que o pointer já esteja em outra versão; senão, o conflito sobe |
 | Entregar a auditoria | Dois objetos no S3 (identidade e data); depois, a marca de entregue (`dispatch_once`) | Falha ao entregar ou marcar: o evento continua pendente e volta quando o cursor recomeçar. Evento que não decodifica: conta como falha e continua pendente até a correção manual; os outros saem e o cursor avança |
 
 A troca do pointer é o **ponto sem retorno**. Antes dela, ninguém lê o dataset novo. Depois, a run
 está publicada e só resta entregar os eventos. A **outbox** é a fila de eventos gravada na própria
 tabela do DynamoDB. Como ela entra na mesma transação, toda publicação deixa o seu evento gravado.
+
+### Qual run fica no pointer
+
+O pointer é um por tenant e dataset, sem competência. Vence a maior tupla
+(`competencia`, `created_at` da run, `run_id`). Assim, reprocessar um mês antigo não tira o mês mais
+recente do dashboard, uma retificação da mesma competência prevalece e o empate dá sempre o mesmo
+resultado. A hora da publicação não conta, porque uma run antiga pode ser retomada bem depois.
+
+A run que perde é **superada**. Ela termina em `PUBLISHED` ou `PUBLISHED_DEGRADED`, com versão, evento
+e billing na mesma transação, mas o pointer não anda. O resultado é o mesmo de ter publicado antes da
+vencedora. O adapter registra `dataset_publication_superseded` no log, e `publish_dataset` devolve o
+pointer vigente, que é o da vencedora.
+
+O evento `reconciliation.published` de uma run superada é igual ao de uma vencedora. Quem consome a
+outbox ou a auditoria não deve tratar o último evento como a versão vigente; para isso, leia o pointer.
+
+Nos dois casos a transação exige que o pointer continue igual ao lido. Se ele mudou no meio, a
+publicação falha com conflito, a run segue em `PUBLISHING` e o próximo `recover-once` decide de novo.
+
+A ordem da vencedora vem da run que o pointer indica. Nenhum código apaga run ou versão, e o TTL não
+as alcança. Se mesmo assim faltar uma delas:
+
+| O que falta | O que acontece |
+|---|---|
+| Só a run | Decide pela competência da versão. Se for a mesma, a run criada depois da versão vence; sem essa prova, falha com `pointer_order_unknown` e o pointer não anda |
+| A versão | O dashboard já não lê nada por esse pointer. A publicação o move e registra `dataset_pointer_version_missing` |
 
 ### Lease, fencing e retry nas units
 
@@ -101,23 +127,60 @@ tabela do DynamoDB. Como ela entra na mesma transação, toda publicação deixa
 - O Step Functions repete sozinho apenas `AmazonECS.Unknown`, até três vezes, e a definição não tem
   `Catch`.
 
+## Quando o envio é recusado
+
+Só conta como recusa definitiva `AccessDeniedException`, `StateMachineDoesNotExist` ou
+`ExecutionLimitExceeded` no **único envio** daquele início. Se o boto3 reenviou, uma tentativa
+anterior com resposta perdida pode ter criado a execução, e o `DescribeExecution` é eventualmente
+consistente: não vê-la logo depois não prova nada. Esse caso é tratado como erro ambíguo, assim como
+timeout, throttling e falha de conexão.
+
+Na recusa definitiva, `record_refused_start` marca o item do semáforo com `start_state` `REFUSED`,
+sem tocar no dispatch. Depois que o probe confirma a ausência, a liquidação fecha o dispatch como
+`FAILED` e libera o semáforo. O erro sobe do mesmo jeito.
+
+A ordem importa: a run só abre a geração seguinte com o dispatch fechado, e aí a prova já está no
+semáforo. Por isso uma falha do probe, uma queda entre fechar e liberar ou outro processo lançando a
+mesma run só atrasam a liberação até o próximo `reconcile`. Se a revogação fechar o dispatch como
+`CANCELED` com o envio em voo, a marca continua valendo. `CANCELED` sem a marca não prova nada e
+mantém o semáforo.
+
+A passada seguinte abre a próxima geração e gasta outra tentativa da cota mensal, porque recusa
+conta como tentativa. A cota é do ambiente. Com a causa sem correção, cada passada do recovery gasta
+uma tentativa **por run** em `PROCESSING` com unit pronta: 3 runs em 2 passadas são 6 envios. Como a
+passada aceita até 100 runs, poucas passadas podem esgotar o mês para todos os tenants.
+
 ## Quando a compensação falha
 
 Compensar o início significa pedir `StopExecution`, fechar o dispatch como `CANCELED` e liquidar o
-semáforo. O `data_processor` faz três conferências antes. Se a wave já terminou e a run está em
-`PUBLISHING` ou encerrada, não cancela. Se o bind deu erro, mas ficou gravado com a mesma execução,
-também não. Se o bind falhou e o dispatch já está ligado a outra execução, para só a execução
-nova, sem fechar o dispatch. Nos demais casos, compensa, inclusive se o passo que falhou veio depois
-do bind. A `central_api` compensa sempre, sem conferir
-([#810](https://github.com/VINIClUS/CnesData/issues/810)).
+semáforo. A `central_api` e o `data_processor` usam a mesma função, `compensate_failed_start`, que
+antes confere o que ficou gravado:
+
+- **A wave já terminou:** não cancela se a run está em `PUBLISHING` ou encerrada. Se a run segue em
+  `PROCESSING`, com outras waves por abrir, só não cancela quando o bind foi confirmado e o passo
+  seguinte falhou: a próxima passada fecha o dispatch com o resultado real e abre a wave seguinte.
+  Com cancelamento pedido, a wave terminada não evita a compensação, se o bind foi confirmado ou não
+  chegou a ser gravado.
+- **O bind deu erro, mas ficou gravado com a mesma execução:** não cancela, nem com cancelamento da
+  run pedido. Nesse caso a execução roda até o fim e, em produção, ocupa o semáforo até lá.
+- **O bind deu erro, e o dispatch já está ligado a outra execução:** para só a execução nova, sem
+  fechar o dispatch.
+- **Demais casos:** compensa. Entram aqui a falha depois do bind com a wave em andamento e o bind
+  recusado com a run em `PROCESSING`, mesmo que a wave já tenha terminado.
+
+Quem chamou liquida o semáforo e propaga o erro original.
 
 A própria compensação pode parar no meio:
 
+- **Uma conferência falha.** Ela lê o DynamoDB. Sem a leitura não há prova de que cancelar é seguro:
+  nada é cancelado, fechado nem liquidado. Sobe o erro da leitura, com o original encadeado.
+  Sem semáforo, se o lease do dispatch vencer e nenhuma unit tiver lease vivo, a retomada pode abrir
+  a geração 2 sem cancelar a primeira execução.
 - **`StopExecution` falha.** A execução segue viva, o dispatch não é fechado e o semáforo fica
   ocupado até o `reconcile` ver o fim dela.
 - **Fechar o dispatch falha.** A execução já recebeu o pedido de parada, mas o dispatch parece vivo.
-- **Liquidar falha.** O dispatch está fechado, e só o semáforo continua ocupado. Se a run reservar
-  outra geração antes da correção, ele fica preso (ver a exceção abaixo).
+- **Liquidar falha.** O dispatch está fechado, e só o semáforo continua ocupado. O `reconcile`
+  seguinte o libera, mesmo que a run já tenha reservado outra geração (ver abaixo).
 
 Quem costuma corrigir é o `reconcile` (`EnvironmentAdmission.reconcile`). Ele olha o dono atual do
 semáforo e pergunta ao Step Functions o que aconteceu com aquela execução:
@@ -125,16 +188,26 @@ semáforo e pergunta ao Step Functions o que aconteceu com aquela execução:
 | Resposta | O que o `reconcile` faz |
 |---|---|
 | Rodando | Completa o bind que faltou ou renova o lease: a recuperação é para a frente |
-| Terminada | Se o dispatch gravado na run ainda for o do dono do semáforo, fecha-o com o resultado real e libera o semáforo |
+| Terminada | Se o dispatch gravado na run ainda for o do dono do semáforo, fecha-o com o resultado real; em seguida, libera o semáforo |
 | Não existe, dispatch `RESERVED` | Cancela a reserva e libera o semáforo |
 | Não existe, mas o semáforo tem a referência dela | Nada; o semáforo continua ocupado |
-| Não existe, dispatch `STARTING` | Nada; o semáforo continua ocupado ([#811](https://github.com/VINIClUS/CnesData/issues/811)) |
+| Não existe, semáforo marcado `REFUSED` | Fecha o dispatch como `FAILED`, se ainda for o dele e estiver aberto, e libera o semáforo com `START_REFUSED` |
+| Não existe, dispatch `STARTING` sem a marca de recusa | Nada; o semáforo continua ocupado, porque a execução ainda pode aparecer |
 
-Há uma exceção que vale para qualquer resposta. Se a run abre uma geração nova com o semáforo ainda
-na anterior (por exemplo, 2 e 1), todos os tenants ficam bloqueados, sem saída automática. O motivo
-é que o dispatch gravado na run já não é o do dono do semáforo. Assim, o `reconcile` não completa o
-bind, não renova, não cancela e não libera. Isso pode ocorrer quando a liquidação falha e a run
-segue para a geração seguinte.
+A run pode abrir uma geração nova com o semáforo ainda na anterior (por exemplo, 2 e 1), quando a
+liquidação falha e a run segue. O dispatch gravado já não é o do dono do semáforo: a geração dele foi
+**superada**. O `reconcile` nunca escreve no dispatch atual por causa dela e só libera com prova sobre
+a execução do dono:
+
+| Situação do dono superado | O que o `reconcile` faz |
+|---|---|
+| Execução terminada, com a mesma referência e entrada | Libera com `TERMINAL` |
+| Não existe, semáforo `RESERVED` | Libera com `CANCEL_BEFORE_SEND`: sem `STARTING` não houve envio, e a reserva superada não pode mais ser reivindicada. A prova traz `superseded_by` |
+| Não existe, semáforo `REFUSED` | Libera com `START_REFUSED` |
+| Não existe, semáforo `STARTING` | Nada: a geração anterior pode ter sido fechada por compensação, com uma execução que o `DescribeExecution` ainda não mostra. O semáforo sai quando o fim dela aparecer |
+| Rodando, ou não existe com referência gravada | Nada |
+
+A marca `REFUSED` vale em qualquer geração: ela fica no semáforo, e não no dispatch que a run sobrescreve.
 
 Limites do `reconcile`:
 
@@ -165,16 +238,22 @@ da AWS não foi verificado aqui. A operação está em
 
 ## Limitações conhecidas
 
-- [#810](https://github.com/VINIClUS/CnesData/issues/810): a `central_api` cancela a própria
-  execução quando perde a resposta do bind. Também marca como cancelada uma wave que já terminou,
-  se um passo posterior ao bind falhar.
-- [#811](https://github.com/VINIClUS/CnesData/issues/811): uma recusa definitiva do `StartExecution`
-  prende o semáforo do ambiente, sem saída automática. Bloqueia todos os tenants.
-- [#819](https://github.com/VINIClUS/CnesData/issues/819): se a run reservar outra geração enquanto o semáforo ainda é da anterior, ele fica preso, sem saída
-  automática. Bloqueia todos os tenants (ver [acima](#quando-a-compensação-falha)).
+- Um início com erro ambíguo cuja execução nunca apareceu prende o semáforo do ambiente, sem saída
+  automática, e bloqueia todos os tenants. O mesmo vale se o processo cair, ou
+  o DynamoDB falhar, entre a recusa e a gravação da marca no semáforo.
 - Fora da política de produção, um dispatch sem `start_claim` e com lease vencido deixa de contar
   como ativo (`get_active_run_dispatch`). Aí `after_persist` pode iniciar outra wave, se nenhuma
   unit da run tiver lease vivo (ver [quem chama quem](runtime-coupling.md#quem-chama-quem)).
+- O pointer não volta para uma competência menor. Se uma run com competência errada, no futuro, for
+  publicada, as corretas ficam superadas até a competência alcançar a dela. Não há reparo previsto: o
+  [runbook](../runbooks/aws-runtime-validation.md#procedimento-de-recovery) proíbe editar itens do
+  DynamoDB. A criação da run só valida o formato `AAAA-MM`.
+- A imagem do `data_processor` anterior à correção da
+  [#843](https://github.com/VINIClUS/CnesData/issues/843) não compara a ordem. Em um rollback, ou
+  enquanto tasks antigas ainda rodam durante o promote, ela pode retomar uma run antiga e regredir o
+  pointer. A imagem nova não desfaz isso: compara só com a run apontada, e o pointer só avança quando
+  publicar uma run maior que ela. Confira antes as
+  [runs em `PUBLISHING`](../runbooks/aws-runtime-validation.md#runs-em-publishing-antes-de-trocar-a-imagem).
 - Objetos promovidos por uma publicação que não terminou não são removidos pelo publisher.
 - Não há caller fora dos testes que crie runs: `RunAuthorizationService.authorize_and_create` está
   composto na `central_api`, mas nenhuma rota o chama.
@@ -185,6 +264,8 @@ da AWS não foi verificado aqui. A operação está em
 |---|---|
 | Início na API | `apps/central_api/src/central_api/services/run_planning.py`, `_start_and_bind` |
 | Início no worker | `apps/data_processor/src/data_processor/orchestration/coordinator_dispatch_start.py`, `_start_and_bind` |
+| Compensação do início | `packages/cnes_domain/src/cnes_domain/orchestration/dispatch_compensation.py`, `compensate_failed_start` |
+| Ordem do pointer | `packages/cnes_infra/src/cnes_infra/control_plane_store/_publication_order.py`, `is_superseded` |
 | Avanço da run | `apps/data_processor/src/data_processor/orchestration/coordinator.py`, `PipelineCoordinator` |
 | Semáforo e `reconcile` | `packages/cnes_domain/src/cnes_domain/orchestration/dispatch_admission.py`, `EnvironmentAdmission` |
 | Dispatch no DynamoDB | `packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_dispatch.py`, `DynamoDBDispatch` |
