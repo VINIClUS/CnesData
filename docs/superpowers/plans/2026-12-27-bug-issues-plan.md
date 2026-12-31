@@ -1,23 +1,41 @@
 # Plano de correção das issues de bug (2026-12-27)
 
+> **Histórico, concluído (documento de 2026-12-27).** As sete issues foram corrigidas, uma por PR.
+> Os blocos **Causa**, **Correção**, **Testes**, **Arquivos**, **Docs** e **Riscos** registram o que
+> se planejou; o bloco **Executado** de cada issue diz o que mudou e prevalece sobre eles.
+> Documento atual: [run-saga](../../architecture/run-saga.md) e, para o agente,
+> [edge-and-contracts](../../architecture/edge-and-contracts.md).
+
 Base: `develop` em `a867a0ecf`. Uma branch e um PR por issue. Causas confirmadas por leitura do código;
 cada PR prova a regressão falhando antes da correção. O código prevalece sobre este plano: divergência
 encontrada na implementação é registrada no PR.
 
-## Ordem
+## Ordem e resultado
 
-| Issue | Depende de |
-|---|---|
-| #810 | nenhuma |
-| #811 | #810 |
-| #819 | #811 |
-| #812 | nenhuma |
-| #820 | nenhuma |
-| #821 | nenhuma |
-| #822 | #821 |
+| Issue | Depende de | PR |
+|---|---|---|
+| #810 | nenhuma | #837 |
+| #811 | #810 | #840 |
+| #819 | #811 | #841 |
+| #812 | nenhuma | #834 |
+| #820 | nenhuma | #838 |
+| #821 | nenhuma | #835 |
+| #822 | #821 | #839 |
 
 Cadeias empilhadas porque tocam os mesmos arquivos. Os PRs empilhados apontam para `develop`, pois o
 `ci.yml` só roda em PR contra `develop` ou `main`; o diff inclui os commits da dependência até o merge dela.
+
+Três PRs fora do plano completam o trabalho:
+
+| PR | Origem | O que faz |
+|---|---|---|
+| #847 | #842, depois do #841 | A revogação de billing antes do envio não prende mais o semáforo em `RESERVED`; admissão atrasada de dispatch encerrado também não |
+| #848 | decisão do dono, muda regra da #373; depois do #841 | Início recusado com prova devolve a tentativa da cota mensal |
+| #849 | #843, depois do #834 | Retomar uma run antiga não faz o pointer voltar para ela |
+
+Da #820 saíram a #845 (evento não canônico ignorado sem log) e a #846 (alarme para
+`outbox_event_unreadable`), fora deste plano. Não há `CHANGELOG.md` na raiz, e nenhum PR alterou os
+de `apps/`: os itens que os citam não geraram mudança.
 
 ## Decisão da #822
 
@@ -25,6 +43,8 @@ Cifra determinística da identidade, com migração do estado legado: há tags p
 claro, e a issue pede migrar ou forçar extração completa. A chave fica em `secrets.Store`.
 
 ## #810
+
+**Executado (#837).** Como planejado, com uma exceção: o comportamento do data_processor mudou em um ponto. A onda intermediária concluída, com a run ainda em `PROCESSING` e o bind confirmado, também deixa de ser cancelada, nos dois apps. Mudou ainda o nome do logger de `dispatch_start_compensated`. O módulo novo exigiu uma entrada no `.importlinter`.
 
 **Causa.** Em apps/central_api/src/central_api/services/run_planning.py, `_start_and_bind` (246-259) chama `_compensate_start` para qualquer exceção em bind, confirm ou `started`. Faltam `_completed_before_bind` e `_settle_foreign_bind`, que o data_processor tem em coordinator_dispatch_start.py (138-228, 256-269). Com resposta de bind perdida ou onda terminada, a API para a execução e grava CANCELED. Confirmado por leitura; o teste da issue não foi executado.
 
@@ -60,6 +80,8 @@ claro, e a issue pede migrar ou forçar extração completa. A chave fica em `se
 - formal/control_plane/DispatchBind.tla continua sem modelar falha de confirm/callback com onda terminada; ampliar o modelo não é exigido pelo aceite
 
 ## #811
+
+**Executado (#840).** A prova da recusa não é o dispatch `TERMINAL/FAILED`: isso deixava a run abrir a geração seguinte por cima da prova. `record_refused_start` grava `start_state = REFUSED` no item do semáforo, por `refuse_run_dispatch_start`, novo no `ControlPlanePort`. Com a marca e o probe em `ABSENT`, `close_refused_start` fecha o dispatch como `FAILED` e o permit sai com `START_REFUSED`. Com o permit em `STARTING`, dispatch `FAILED` sem a marca retém. `ProcessorStartRefused` só vale sem reenvio do boto3 (`RetryAttempts == 0`); recusa depois de reenvio é ambígua. O risco sobre a cota mensal foi tratado no #848: a recusa provada devolve a tentativa; as exceções estão na run-saga.
 
 **Causa.** `claim_start` grava STARTING no dispatch e no semáforo (dynamodb_dispatch_start.py, `_semaphore_claim`) antes do envio. StepFunctionsExecutor.start (step_functions.py:297-302) transforma recusa definitiva e erro ambíguo na mesma ProcessorExecutionUnavailable. Os dois `_start_and_bind` só fazem `settle`. No reconcile, ABSENT chama `_cancel_reserved`, que exige start_state RESERVED (dispatch_admission.py:481). O permit nunca sai.
 
@@ -99,6 +121,8 @@ claro, e a issue pede migrar ou forçar extração completa. A chave fica em `se
 
 ## #819
 
+**Executado (#841).** O item (b) da correção não valeu para `STARTING`: permit superado, ausente e em `STARTING` **retém**, porque a execução de um dispatch compensado existiu e o `DescribeExecution` pode responder atrasado. Superado e ausente só sai em `RESERVED` (`CANCEL_BEFORE_SEND`) ou com a marca `REFUSED` do #840 (`START_REFUSED`). A resolution `SUPERSEDED` e o módulo `dispatch_supersession.py` não foram criados; a regra é `supersedes`, em `dispatch_compensation.py`. Um permit já preso só se libera sozinho se a execução aparece como terminada ou se ele está em `RESERVED`.
+
 **Causa.** `_terminal_dispatch` (dispatch_admission.py:373-374) e `_cancel_reserved` (485-491) exigem que o dispatch gravado na run seja o do dono do permit. `get_run_dispatch` guarda só a geração atual, e `reserve_run_dispatch` abre generation+1 depois de um dispatch TERMINAL, sem olhar o semáforo. `recover` retoma as runs mesmo com o reconcile falhando. O permit da geração anterior fica sem saída. O mesmo ocorre com permit RESERVED nunca reivindicado cujo lease venceu (por leitura; a issue não cita).
 
 **Correção.** Opção A, só no domínio. Superado = dispatch existe, permit.generation não é None, dispatch_id diferente do holder e dispatch.generation > permit.generation. Uma geração nova só é reservada se a anterior está TERMINAL ou nunca foi reivindicada (`_dispatch_replay` devolve a atual quando há claim e não é terminal). Então: (a) probe TERMINAL em permit superado: passa pelas checagens de execution_ref e request_sha256 e libera, sem `finish_run_dispatch`; (b) probe ABSENT, superado e sem execution_ref (RESERVED ou STARTING): libera com resolution SUPERSEDED; (c) RUNNING ou ABSENT com execution_ref: retém, como hoje. A condição de geração maior mantém verdes os testes de mismatch existentes ('identity' usa geração igual, 'generation' usa o mesmo id), sem mudar o contrato que a exploração apontava.
@@ -131,6 +155,8 @@ claro, e a issue pede migrar ou forçar extração completa. A chave fica em `se
 
 ## #812
 
+**Executado (#834).** Correção como planejada, em `_recorded_published_at`. Os testes ficaram em `test_publisher_resume.py`, arquivo novo; `test_publisher.py` e o teste de chaos opcional não mudaram. A ordem entre runs diferentes, que este item não tratava, veio no #849.
+
 **Causa.** DatasetPublisher.publish grava o run-manifest.json em chave fixa por run (publisher.py, _write_run_manifest) antes de publication_policy e publish_dataset. O payload leva published_at=request.now, que no resume é o relógio atual (coordinator.resume, self._dependencies.clock()). Se algo falha depois do put, a retomada gera outros bytes para a mesma chave. S3ObjectStore._put_staged (IfNoneMatch='*') levanta Conflict('object=immutable') e o run fica preso em PUBLISHING. O adapter está correto. Entre os campos do manifest, o que muda entre tentativas é published_at.
 
 **Correção.** Opção A, restrita a publisher.py. Criar um helper privado (por exemplo _recorded_published_at(store, key, now)) e usá-lo em _write_run_manifest. Manter request.now em DatasetVersion.created_at e no evento, porque nada deles foi gravado quando publish_dataset falha. Não mexer em s3.py, contratos nem coordinator. Corrida entre dois recoverers: o perdedor recebe Conflict e converge na passada seguinte.
@@ -160,6 +186,8 @@ claro, e a issue pede migrar ou forçar extração completa. A chave fica em `se
 - Não verificado em produção; a falha foi injetada.
 
 ## #820
+
+**Executado (#838).** Como planejado, com duas diferenças: o índice é comparado antes de decodificar, então um candidato obsoleto do GSI não conta como falha; e `KeyError` também é tratado, além do erro de validação. O evento ilegível deixou de disparar o alarme `processor-degraded`, porque `dispatch_once` agora termina normalmente; a tarefa ainda sai com código 1, e os alarmes do scheduler continuam valendo.
 
 **Causa.** dispatch_once chama read_outbox_page fora do try por evento (outbox/dispatcher.py:35). DynamoDB _pending_outbox_event usa decode_model sem tratamento (dynamodb_publication.py). Um payload inválido derruba a página inteira antes de qualquer entrega e de advance_outbox_cursor. Como o cursor persistido não muda, a mesma página volta em todo ciclo. Não há caminho de produção conhecido que grave um item assim (teste com item corrompido à mão).
 
@@ -194,6 +222,8 @@ claro, e a issue pede migrar ou forçar extração completa. A chave fica em `se
 
 ## #821
 
+**Executado (#835).** Como planejado. O helper é `manifest.FencedSnapshotID`. Os testes do delta ficaram em `store_fence_test.go`, arquivo novo, e incluem o encadeamento opcional.
+
 **Causa.** rawRequest (worker/outbox_adapter.go) usa SnapshotID=<job>-f<fence> quando Attempt>1. decodeRawEnvelope (drain.go) aceita as duas formas, mas validateConfirmation (delta/store.go:300-309) exige SnapshotID==JobID. Depois do aceite do servidor, ConfirmPending devolve confirmation_identity=invalid. Drain para no primeiro erro, então o envelope segura a fila e delta.db não registra o snapshot.
 
 **Correção.** Opção B em versão mínima: um helper de uma função usado pelos três pontos. Não muda o contrato com o servidor, que já aceita o sufixo. ref.FencingToken já vem do envelope (pendingRef).
@@ -225,6 +255,8 @@ claro, e a issue pede migrar ou forçar extração completa. A chave fica em `se
 - Rodar os gates Go (test, cobertura 65%, lint, dead-code).
 
 ## #822
+
+**Executado (#839).** A migração não usa `bbolt.Compact`: cada registro é cifrado ao ser copiado para `delta.db.migrating`, que nunca recebe CPF em claro, e um rename troca os arquivos. O hash de conteúdo também é cifrado, então o risco de força bruta citado abaixo não se aplica ao arquivo copiado sem a chave. A cifra é AES-256-GCM determinístico e a chave fica em `secrets/delta_identity.dpapi`. Codec e migração estão em `delta/identity.go` e `delta/migrate.go`; a abertura passou para `delta/open.go`. O codec fica no `delta.Store`, não no `JobExecutor`. Uma escrita feita por versão anterior é detectada e refaz a migração. Sem a chave, a abertura falha com `delta_identity_key=`, não com `raw_committed_key=invalid`. O procedimento para perda da chave está em [dumpagent-install-windows.md](../../runbooks/dumpagent-install-windows.md).
 
 **Causa.** rawIdentityKey (worker/outbox_adapter.go) serializa [CPF,CNES,CBO,TIPO_VINCULO,SUS] em JSON claro. Essa string é a Identity de rawRowKey e vira chave bbolt nos buckets raw_pending e committed de state/delta.db. computeChanges decodifica a chave para emitir os Deletes. No Unix a proteção é só 0600; no Windows é o DACL.
 
