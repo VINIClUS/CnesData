@@ -6,7 +6,7 @@ set -euo pipefail
 OUT="${OUT:-out}"
 SRC="${OUT}/src"
 REPOSITORY="VINIClUS/CnesData"
-# Same series as the PR CI (dump-agent-go.yml); sha256 from go.dev/dl and the release checksums.
+# Same series as the PR CI (ci.yml); sha256 from go.dev/dl and the release checksums.
 GO_VERSION="1.26.12"
 GO_SHA256="625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f"
 GOLANGCI_LINT_VERSION="2.14.0"
