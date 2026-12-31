@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/cnesdata/dumpagent/internal/platform"
 	"go.etcd.io/bbolt"
 )
 
@@ -60,7 +61,7 @@ func migrateIdentity(db *bbolt.DB, path string, codec *identityCodec) (*bbolt.DB
 	target := path + migrationSuffix
 	err := errors.Join(writeSealedCopy(db, target, codec), db.Close())
 	if err == nil {
-		err = os.Rename(target, path)
+		err = platform.RenameDurable(target, path)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("delta_identity_migration: %w",

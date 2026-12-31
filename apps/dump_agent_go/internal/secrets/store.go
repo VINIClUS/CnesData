@@ -75,9 +75,12 @@ func (s *Store) Save(source, password string) error {
 	if err := writeSynced(tmp, wrapped); err != nil {
 		return fmt.Errorf("write_tmp: %w", err)
 	}
-	if err := os.Rename(tmp, final); err != nil {
+	if err := platform.RenameDurable(tmp, final); err != nil {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("rename: %w", err)
+	}
+	if err := platform.SyncDir(filepath.Dir(s.dir)); err != nil {
+		return fmt.Errorf("sync_secrets_parent: %w", err)
 	}
 	if err := platform.RestrictStatePath(final); err != nil {
 		return fmt.Errorf("restrict_secret_file=%w", err)
