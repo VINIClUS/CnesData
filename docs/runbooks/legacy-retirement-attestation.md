@@ -295,8 +295,7 @@ MIG-014. O script confere cinco coisas:
    `PreconditionFailed`. Use os mesmos bytes: se a condição não valer, nada muda.
 
 O IaC (`deploy/aws/raw/main.tf`, em `bc7ffb07`) não declara regra de lifecycle; cite isso na issue.
-A credencial
-alvo não tem `s3:GetLifecycleConfiguration`, e o atestado não usa credencial mais ampla para ler a
+A credencial alvo não tem `s3:GetLifecycleConfiguration`, e o atestado não usa credencial mais ampla para ler a
 configuração viva.
 
 Registre na #279 o comando exato, as URIs (sem o ID da conta), os `VersionId`, os hashes, os
