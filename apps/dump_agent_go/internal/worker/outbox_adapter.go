@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -131,7 +130,7 @@ func (e *JobExecutor) rawRequest(job *Job) (rawCycle, error) {
 	cycle.request = *job.RawRequest
 	cycle.request.JobID, cycle.request.TenantID = job.ID, job.TenantID
 	if job.Attempt > 1 {
-		cycle.request.SnapshotID = fmt.Sprintf("%s-f%d", job.ID, job.FencingToken)
+		cycle.request.SnapshotID = manifest.FencedSnapshotID(job.ID, job.FencingToken)
 	}
 	key := cycle.ref.SourceKey
 	_, forced, err := e.DeltaStore.ForceFull(key)
