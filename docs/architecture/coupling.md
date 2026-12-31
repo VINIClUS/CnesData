@@ -71,8 +71,8 @@ versão de schema. Disso saem quatro consequências:
    `RunUnit`, é o que ocorre com uma unit antiga: o cancelamento do run falha por conflito. O mesmo
    padrão existe em `DynamoRevocationStore.save_revocation_progress`, no progresso de revogação.
 
-Um item ilegível pode afetar mais do que ele mesmo. `read_outbox_page` decodifica a página de
-eventos inteira, e um evento inválido derruba a leitura da página.
+Um item ilegível pode afetar mais do que ele mesmo quando a leitura decodifica vários itens de uma
+vez. `read_outbox_page` isola o erro por evento: o ilegível conta como falha e os outros seguem.
 
 ### Como evoluir com segurança
 
