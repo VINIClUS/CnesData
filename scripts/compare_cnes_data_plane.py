@@ -1,7 +1,4 @@
-"""Compara o vertical slice CNES contra a fixture congelada CND-002, campo a campo.
-
-CLI em `scripts/compare_cnes_data_plane_cli.py`; este módulo é a biblioteca.
-"""
+"""Compara o vertical slice CNES contra a fixture congelada CND-002, campo a campo."""
 
 from __future__ import annotations
 
