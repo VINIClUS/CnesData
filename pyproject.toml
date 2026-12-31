@@ -53,7 +53,6 @@ exclude = [
     "**/.venv",
     "apps/dump_agent_go",
     "apps/web_dashboard",
-    "deploy/aws",
 ]
 extraPaths = [
     "packages/cnes_contracts/src",

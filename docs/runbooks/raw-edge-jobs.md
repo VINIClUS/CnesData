@@ -16,17 +16,16 @@ mecanismo padrão da AWS para obtê-las), e o boot recusa `RAW_BACKEND` e `RAW_A
 
 ### Fora de uso: runtime raw separado (#294)
 
-`deploy/aws/raw/` cria tabelas e buckets separados para `dev` e `prod` (`cnesdata-raw-*`),
-com seis GSIs, TTL `expires_at`, versionamento, criptografia e IAM por ambiente. Esse caminho
-é legado. `central_api.raw_aws_runtime` só é importado por teste. Só a imagem antiga da VPS,
-aposentada, lia `RAW_BACKEND=aws`, `RAW_DYNAMODB_TABLE`, `RAW_S3_BUCKET`, `RAW_AWS_REGION`,
-`RAW_AWS_ACCESS_KEY_ID` e `RAW_AWS_SECRET_ACCESS_KEY`, e o boot dela verificava o acesso à
-tabela e ao bucket.
+O código antigo ainda cita esse caminho: `central_api.raw_aws_runtime` só é importado por
+teste. Só a imagem antiga da VPS, aposentada, lia `RAW_BACKEND=aws`, `RAW_DYNAMODB_TABLE`,
+`RAW_S3_BUCKET`, `RAW_AWS_REGION`, `RAW_AWS_ACCESS_KEY_ID` e `RAW_AWS_SECRET_ACCESS_KEY`, e o
+boot dela verificava o acesso à tabela e ao bucket.
 
-O IaC segue no repositório, e não foi verificado se os recursos ainda existem na conta. Se for
-preciso aplicá-lo, use backend remoto de estado protegido (o estado contém chaves IAM). Antes
-do apply, confirme `aws sts get-caller-identity` = `836651842853` e `terraform plan` sem
-alterações em recursos fora de `cnesdata-raw-*`.
+O IaC desse runtime (`deploy/aws/raw/`: tabelas e buckets `cnesdata-raw-dev` e
+`cnesdata-raw-prod` em `sa-east-1`, conta `836651842853`, com IAM por ambiente) foi removido do
+repositório (#725); o último commit que o contém é `bc7ffb07`. A remoção não apaga recurso
+algum, e não foi verificado se eles ainda existem na conta nem onde está o estado do Terraform,
+que contém chaves IAM. Para consultar o código: `git show bc7ffb07:deploy/aws/raw/main.tf`.
 
 ## VPS
 

@@ -14,13 +14,6 @@ misconfigurations:
       when the local stage was removed and production became the final stage.
   - id: AWS-0132
     paths:
-      - deploy/aws/raw/main.tf
-    expired_at: 2027-01-11
-    statement: >-
-      Legacy deploy/aws/raw buckets (sa-east-1, SSE-S3, raw IAM scope of #294) until
-      the raw migration (EPIC #365 gap 4); review 2027-01-11, no renewal.
-  - id: AWS-0132
-    paths:
       - infra/opentofu/modules/static-web/main.tf
     expired_at: 2027-02-03
     statement: >-

@@ -139,7 +139,6 @@ def test_raw_aws_permitido_so_no_runtime_raw(tmp_path: Path) -> None:
     text = "RAW_AWS_REGION=sa-east-1\n"
 
     assert _tokens(tmp_path, "apps/central_api/src/central_api/raw_aws_runtime.py", text) == []
-    assert _tokens(tmp_path, "deploy/aws/raw/export_env.py", text) == []
     assert _tokens(tmp_path, "apps/data_processor/src/data_processor/x.py", text) == [
         "RAW_AWS_",
     ]
