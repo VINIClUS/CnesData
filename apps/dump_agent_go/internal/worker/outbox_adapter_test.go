@@ -17,6 +17,7 @@ import (
 	"github.com/cnesdata/dumpagent/internal/manifest"
 	"github.com/cnesdata/dumpagent/internal/obs"
 	"github.com/cnesdata/dumpagent/internal/queue"
+	"github.com/cnesdata/dumpagent/internal/secrets"
 	"github.com/cnesdata/dumpagent/internal/upload"
 	"github.com/cnesdata/dumpagent/internal/writer"
 	"github.com/stretchr/testify/require"
@@ -369,7 +370,7 @@ func reopenRawFixture(t *testing.T, f *rawDrainFixture) {
 	t.Helper()
 	_ = f.store.Close()
 	require.NoError(t, f.out.Close())
-	store, err := delta.Open(f.storePath)
+	store, err := delta.Open(f.storePath, secrets.NewStore(filepath.Dir(f.storePath)))
 	require.NoError(t, err)
 	out, err := queue.Open(f.outPath)
 	require.NoError(t, err)

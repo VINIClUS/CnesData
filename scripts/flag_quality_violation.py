@@ -11,12 +11,6 @@ import sys
 logger = logging.getLogger(__name__)
 
 LABEL_MAP: dict[str, str] = {
-    "n+1": "needs-quality-review",
-    "race": "needs-quality-review",
-    "memleak": "needs-quality-review",
-    "memleak-soft": "needs-quality-review",
-    "chaos": "needs-chaos-review",
-    "negative": "needs-security-review",
     "quality-heavy": "needs-quality-review",
 }
 
@@ -44,7 +38,7 @@ def _write_summary(kind: str, details: str) -> None:
 
 
 def flag(kind: str, details: str) -> None:
-    """Apply label + summary; exit 1 unless kind ends with '-soft'."""
+    """Apply label + summary; exit 1."""
     logger.error("quality_violation kind=%s details=%s", kind, details)
 
     label = LABEL_MAP.get(kind)
@@ -55,8 +49,6 @@ def flag(kind: str, details: str) -> None:
 
     _write_summary(kind, details)
 
-    if kind.endswith("-soft"):
-        sys.exit(0)
     sys.exit(1)
 
 

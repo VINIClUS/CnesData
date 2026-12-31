@@ -83,9 +83,9 @@ conta a tentativa do mês (`MONTHLY_ATTEMPT_LIMIT`), que só volta com
 | Iniciar o Step Functions | Nada no DynamoDB; a execução tem o nome do `dispatch_id` | O erro sobe. Uma execução que já existe com a mesma entrada conta como sucesso. Recusa definitiva fecha o dispatch como `FAILED` e libera o semáforo (ver [abaixo](#quando-o-envio-é-recusado)); erro ambíguo mantém `STARTING` |
 | Bind | Dispatch `STARTED` com a referência da execução; depois, bind e renovação do semáforo e, se a run tiver registro de billing, a execução nele (`callbacks.started`) | Conflito de transação no bind do dispatch: até cinco tentativas. Outro erro: em geral, compensa (ver [abaixo](#quando-a-compensação-falha)) |
 | Rodar as units | Claim: lease, `attempt` e `fencing_token`. Fim: unit e outbox; se degradou, também a run | Erro do processamento: volta a `FAILED_RETRYABLE` e pode repetir. Na terceira tentativa, ou com saída inválida, a falha é final; fonte opcional vira `SUCCEEDED_DEGRADED` |
-| Promover objetos | Só S3: objetos da tentativa vão ao destino, e o manifest da run é gravado (`DatasetPublisher`) | A run fica em `PUBLISHING`, e o pointer antigo continua valendo. Se o manifest já foi gravado, a retomada falha ([#812](https://github.com/VINIClUS/CnesData/issues/812)) |
+| Promover objetos | Só S3: objetos da tentativa vão ao destino, e o manifest da run é gravado (`DatasetPublisher`) | A run fica em `PUBLISHING`, e o pointer antigo continua valendo. A retomada mantém o `published_at` do manifest já gravado; se as saídas divergirem, falha com `object=immutable` |
 | Trocar o pointer | Versão, pointer, run, evento na outbox e billing, em uma transação (`publish_dataset`) | Nada é gravado. Se a publicação idêntica já existir, ela é aceita; senão, o conflito sobe |
-| Entregar a auditoria | Dois objetos no S3 (identidade e data); depois, a marca de entregue (`dispatch_once`) | Falha ao entregar ou marcar: o evento continua pendente e volta quando o cursor recomeçar. Evento que não decodifica: o erro sobe, o cursor não avança e a página trava |
+| Entregar a auditoria | Dois objetos no S3 (identidade e data); depois, a marca de entregue (`dispatch_once`) | Falha ao entregar ou marcar: o evento continua pendente e volta quando o cursor recomeçar. Evento que não decodifica: conta como falha e continua pendente até a correção manual; os outros saem e o cursor avança |
 
 A troca do pointer é o **ponto sem retorno**. Antes dela, ninguém lê o dataset novo. Depois, a run
 está publicada e só resta entregar os eventos. A **outbox** é a fila de eventos gravada na própria
@@ -246,14 +246,9 @@ da AWS não foi verificado aqui. A operação está em
 - Um início com erro ambíguo cuja execução nunca apareceu prende o semáforo do ambiente, sem saída
   automática, e bloqueia todos os tenants. O mesmo vale se o processo cair, ou
   o DynamoDB falhar, entre a recusa e a gravação da marca no semáforo.
-- [#820](https://github.com/VINIClUS/CnesData/issues/820): um evento da outbox que não decodifica trava a entrega: a mesma página é lida a cada ciclo. Não
-  saem os eventos dela, os seguintes nem os que falharam antes e esperam o cursor recomeçar.
 - Fora da política de produção, um dispatch sem `start_claim` e com lease vencido deixa de contar
   como ativo (`get_active_run_dispatch`). Aí `after_persist` pode iniciar outra wave, se nenhuma
   unit da run tiver lease vivo (ver [quem chama quem](runtime-coupling.md#quem-chama-quem)).
-- [#812](https://github.com/VINIClUS/CnesData/issues/812): se a publicação falha depois de gravar o
-  manifest da run, a retomada falha com `object=immutable`, porque o manifest leva a hora da
-  tentativa.
 - Objetos promovidos por uma publicação que não terminou não são removidos pelo publisher.
 - Não há caller fora dos testes que crie runs: `RunAuthorizationService.authorize_and_create` está
   composto na `central_api`, mas nenhuma rota o chama.

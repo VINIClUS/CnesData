@@ -7,7 +7,6 @@ module-discovery conflicts with `apps/*/tests/` dirs that lack `__init__.py`.
 from __future__ import annotations
 
 import os
-from importlib.util import find_spec
 
 import pytest
 
@@ -26,9 +25,7 @@ def _load_hypothesis_profile() -> None:
     settings.load_profile(os.environ.get(_PROFILE_ENV) or detected)
 
 
-# The chaos jobs in python-quality.yml install pytest without hypothesis.
-if find_spec("hypothesis") is not None:
-    _load_hypothesis_profile()
+_load_hypothesis_profile()
 
 
 @pytest.fixture

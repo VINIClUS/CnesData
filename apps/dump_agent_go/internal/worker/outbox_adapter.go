@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -94,16 +93,15 @@ func (e *JobExecutor) prepareRaw(ctx context.Context, job *Job) (rawCycle, error
 	if err != nil {
 		return cycle, err
 	}
-	committed, err := e.DeltaStore.GetCommitted(cycle.ref.SourceKey)
-	if err != nil {
-		return cycle, err
+	var committed map[string][32]byte
+	if cycle.request.SnapshotMode == manifest.SnapshotModeDelta {
+		committed, err = e.DeltaStore.GetCommitted(cycle.ref.SourceKey)
+		if err != nil {
+			return cycle, err
+		}
 	}
 	profile := rawProfile()
-	prior := committed
-	if cycle.request.SnapshotMode == manifest.SnapshotModeFull {
-		prior = nil
-	}
-	cycle.indexed, err = indexRawRows(cycle.rows, prior)
+	cycle.indexed, err = indexRawRows(cycle.rows, committed)
 	if err != nil {
 		return cycle, err
 	}
@@ -131,7 +129,7 @@ func (e *JobExecutor) rawRequest(job *Job) (rawCycle, error) {
 	cycle.request = *job.RawRequest
 	cycle.request.JobID, cycle.request.TenantID = job.ID, job.TenantID
 	if job.Attempt > 1 {
-		cycle.request.SnapshotID = fmt.Sprintf("%s-f%d", job.ID, job.FencingToken)
+		cycle.request.SnapshotID = manifest.FencedSnapshotID(job.ID, job.FencingToken)
 	}
 	key := cycle.ref.SourceKey
 	_, forced, err := e.DeltaStore.ForceFull(key)
