@@ -175,10 +175,6 @@ DLQ_THRESHOLD: float = float(os.getenv("DLQ_THRESHOLD", "0.05"))
 API_HOST: str = os.getenv("API_HOST", "0.0.0.0")
 API_PORT: int = _exigir_inteiro("API_PORT", 8000)
 
-MAX_JITTER_SECONDS: float = float(
-    os.getenv("MAX_JITTER_SECONDS", "1800"),
-)
-
 AUTH_REQUIRED: str = os.environ.get("AUTH_REQUIRED", "required")
 ADMIN_TOKEN: str = os.environ.get("ADMIN_TOKEN", "").strip()
 CORS_ALLOWED_ORIGINS: str = os.environ.get("CORS_ALLOWED_ORIGINS", "")

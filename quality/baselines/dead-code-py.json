@@ -94,7 +94,6 @@
     "packages/cnes_infra/src/cnes_infra/config.py::unused-variable::DASHBOARD_OIDC_ISSUER": 1,
     "packages/cnes_infra/src/cnes_infra/config.py::unused-variable::DB_USER": 1,
     "packages/cnes_infra/src/cnes_infra/config.py::unused-variable::DLQ_THRESHOLD": 1,
-    "packages/cnes_infra/src/cnes_infra/config.py::unused-variable::MAX_JITTER_SECONDS": 1,
     "packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_adapter.py::unused-method::DynamoDBControlPlane.put_membership": 1,
     "packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_adapter.py::unused-method::DynamoDBControlPlane.put_run": 1,
     "packages/cnes_infra/src/cnes_infra/control_plane_store/dynamodb_adapter.py::unused-method::DynamoDBControlPlane.put_tenant": 1,
