@@ -56,6 +56,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+class _NonCanonicalEventError(Exception):
+    pass
+
+
 class DynamoDBPublication(DynamoDBHost):
     """Implementa idempotência, publicação atômica e entrega de outbox."""
 
@@ -324,7 +328,12 @@ class DynamoDBPublication(DynamoDBHost):
         if current_index != candidate_index:
             return None
         event = decode_model(item, OutboxEvent)
-        return event if event.delivered_at is None else None
+        if event.delivered_at is not None:
+            return None
+        canonical = self._outbox_item(event)
+        if any(item.get(name) != canonical[name] for name in ("pk", "sk", "gsi6pk", "gsi6sk")):
+            raise _NonCanonicalEventError
+        return event
 
     def read_outbox_page(self, cursor: OutboxCursor | None, limit: int) -> OutboxPage:
         """Args: Cursor opcional e limite da página bruta.
@@ -355,11 +364,11 @@ class DynamoDBPublication(DynamoDBHost):
             )
             try:
                 event = self._pending_outbox_event(candidate, key)
-            except (KeyError, ValidationError):
+            except (KeyError, ValidationError, _NonCanonicalEventError):
                 logger.warning("outbox_event_unreadable pk=%s sk=%s", *key)
                 unreadable += 1
                 continue
-            if event is not None and key == outbox_key(event.event_id):
+            if event is not None:
                 events[event.event_id] = event
         last_key = response.get("LastEvaluatedKey")
         position = json.dumps(last_key, sort_keys=True) if last_key else None
