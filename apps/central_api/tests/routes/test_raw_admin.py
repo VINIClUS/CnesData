@@ -34,3 +34,22 @@ def _assert_enqueue_admin(control: DynamoDBControlPlane, monkeypatch) -> None:
     assert len(first.json()["job_ids"]) == 10
     assert replay.json() == first.json()
     assert conflict.status_code == 409
+
+
+def test_enqueue_admin_recusa_competencia_futura_com_422(monkeypatch) -> None:
+    now = datetime(2026, 10, 1, 2, 59, tzinfo=UTC)
+    monkeypatch.setattr(config, "ADMIN_TOKEN", "secret")
+    monkeypatch.setattr(raw_admin, "_utc_now", lambda: now)
+    with open_dynamodb_plane(lambda: now) as control:
+        app = FastAPI()
+        app.include_router(raw_admin.router)
+        app.dependency_overrides[raw_admin.get_control_plane] = lambda: control
+
+        response = TestClient(app).post(
+            "/api/v1/admin/raw-jobs/enqueue",
+            json={"tenant_id": "354130", "agent_id": "agent-1", "competencia": "2026-10"},
+            headers={"X-Admin-Token": "secret", "Idempotency-Key": "request-1"},
+        )
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": "competencia_future"}

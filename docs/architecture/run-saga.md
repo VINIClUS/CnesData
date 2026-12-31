@@ -305,10 +305,12 @@ da AWS não foi verificado aqui. A operação está em
 - Fora da política de produção, um dispatch sem `start_claim` e com lease vencido deixa de contar
   como ativo (`get_active_run_dispatch`). Aí `after_persist` pode iniciar outra wave, se nenhuma
   unit da run tiver lease vivo (ver [quem chama quem](runtime-coupling.md#quem-chama-quem)).
-- O pointer não volta para uma competência menor. Se uma run com competência errada, no futuro, for
-  publicada, as corretas ficam superadas até a competência alcançar a dela. Não há reparo previsto: o
+- O pointer não volta para uma competência menor. O enfileiramento recusa competência posterior ao
+  mês corrente em America/Sao_Paulo (422 `competencia_future`). Um pointer já preso continua sem
+  reparo: as runs corretas ficam superadas até a competência alcançar a dele, e o
   [runbook](../runbooks/aws-runtime-validation.md#procedimento-de-recovery) proíbe editar itens do
-  DynamoDB. A criação da run só valida o formato `AAAA-MM`.
+  DynamoDB. Um job criado antes da regra não é reavaliado, e a criação da run segue validando só o
+  formato `AAAA-MM`.
 - A imagem do `data_processor` anterior à correção da
   [#843](https://github.com/VINIClUS/CnesData/issues/843) não compara a ordem. Em um rollback, ou
   enquanto tasks antigas ainda rodam durante o promote, ela pode retomar uma run antiga e regredir o

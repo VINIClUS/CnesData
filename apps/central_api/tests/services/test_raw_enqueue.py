@@ -116,3 +116,52 @@ def test_pedido_rejeita_competencia_com_digito_nao_ascii() -> None:
             agent_id="agent-1",
             competencia="\u0662\u0660\u0662\u0666-09",
         )
+
+
+def _enqueue_at(control: DynamoDBControlPlane, now: datetime, competencia: str) -> list[str]:
+    request = RawEnqueueRequest(
+        tenant_id=TenantId("354130"), agent_id="agent-1", competencia=competencia
+    )
+    return RawEnqueueService(control, lambda: now).enqueue(request, "clock-key")
+
+
+@pytest.mark.parametrize(
+    ("now", "competencia"),
+    [
+        (datetime(2026, 9, 26, tzinfo=UTC), "2026-09"),
+        (datetime(2026, 10, 1, 3, 0, tzinfo=UTC), "2026-10"),
+        (datetime(2027, 1, 1, 3, 0, tzinfo=UTC), "2027-01"),
+        (datetime(2027, 1, 1, 2, 59, tzinfo=UTC), "2026-12"),
+    ],
+)
+def test_aceita_competencia_ate_o_mes_corrente_de_sao_paulo(control, now, competencia) -> None:
+    assert len(_enqueue_at(control, now, competencia)) == 10
+
+
+@pytest.mark.parametrize(
+    ("now", "competencia"),
+    [
+        (datetime(2026, 9, 26, tzinfo=UTC), "2026-10"),
+        (datetime(2026, 10, 1, 2, 59, tzinfo=UTC), "2026-10"),
+        (datetime(2027, 1, 1, 2, 59, tzinfo=UTC), "2027-01"),
+        (datetime(2026, 12, 31, 12, tzinfo=UTC), "2027-01"),
+    ],
+)
+def test_recusa_competencia_posterior_ao_mes_de_sao_paulo_sem_criar_job(
+    control, now, competencia
+) -> None:
+    created = []
+    control.create_job = lambda job, event: created.append(job)
+
+    with pytest.raises(ValueError, match="competencia_future"):
+        _enqueue_at(control, now, competencia)
+
+    assert created == []
+
+
+def test_recusa_nao_consome_a_chave_de_idempotencia(control) -> None:
+    now = datetime(2026, 9, 26, tzinfo=UTC)
+    with pytest.raises(ValueError, match="competencia_future"):
+        _enqueue_at(control, now, "2026-10")
+
+    assert len(_enqueue_at(control, now, "2026-09")) == 10
