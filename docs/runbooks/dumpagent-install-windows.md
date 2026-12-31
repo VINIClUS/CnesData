@@ -188,11 +188,12 @@ Se o serviço seguir `Running`, pare o processo (`Stop-Process`) e rode `uninsta
 | `CLOCK_FATAL.txt` em `%ProgramData%\CnesAgent` | Skew (diferença de relógio) de 60 min ou mais | `w32tm /resync` + restart do serviço |
 | `raw_source_failed` com source `CNES_LOCAL` (a conexão só abre no primeiro job) | `CNES_DB_PATH` errado (nome sem prefixo é ignorado), Firebird parado ou senha errada | Conferir Firebird e `config.env` (abaixo); senha: `set-secret cnes` e `Restart-Service CnesDumpAgent` |
 | `raw_run_init` com `env_required var=TENANT_ID` | `TENANT_ID` ausente; linhas sem `=` são ignoradas | Corrigir `config.env` e reinstalar o serviço (abaixo) |
-| `delta_store_open_failed` com `delta_identity_key=unavailable: secret_not_set`, `delta_identity_key=unavailable: unwrap_secret`, `delta_identity_key=mismatch` ou `delta_identity_key=invalid` | `secrets\delta_identity.dpapi` perdido, corrompido, trocado ou de outra máquina | Ver "Chave do delta perdida" |
+| `delta_store_open_failed` com `delta_identity_key=unavailable: secret_not_set`, `delta_identity_key=unavailable: unwrap_secret`, `delta_identity_key=mismatch` ou `delta_identity_key=invalid` | `secrets\delta_identity.dpapi` perdido, corrompido, trocado ou de outra máquina. `mismatch` também ocorre com a chave correta, se o `delta.db` foi trocado ou danificado | Ver "Chave do delta perdida" |
 | `delta_store_open_failed` com `delta_identity_key=save`, `delta_identity_key=unavailable: read_secret` ou `delta_state_sync` | Falha ao gravar ou ler a chave, ou ao sincronizar o estado (disco cheio, arquivo preso, permissão). A chave não está perdida | **Não apague `delta.db`, chave nem fila.** Corrigir a causa e `Restart-Service CnesDumpAgent` |
 | `delta_store_open_failed` com `delta_identity_key=generate` ou `delta_identity_key=derive` | Falha da criptografia do sistema ao criar ou preparar a chave | **Não apague nada.** `Restart-Service CnesDumpAgent`; se repetir, acione o suporte |
 | `delta_store_open_failed` com `bbolt_open: timeout` | Outro processo está com o `delta.db` aberto | **Não apague nada.** Encerrar o outro processo e `Restart-Service CnesDumpAgent`. Ver "Banco preso por outro processo" |
 | `delta_store_open_failed` com `delta_identity_migration` | Falha ao cifrar o estado antigo (disco cheio, arquivo aberto por outro processo); se a troca não ocorreu, o original fica intacto | Corrigir a causa e `Restart-Service CnesDumpAgent` |
+| `delta_store_open_failed` com qualquer outro erro (ex.: `init_roots`, `restrict_state`, `ensure_dir`, outro `bbolt_open`) | Disco cheio, permissão ou arquivo inválido. Não indica chave perdida | **Não apague nada.** Corrigir a causa e `Restart-Service CnesDumpAgent`; se repetir, acione o suporte |
 | `raw_source_failed` com `delta_record=unauthenticated` ou `delta_record=unsealed` | Registro ilegível no `state\delta.db` | Ver "Registro do delta corrompido" |
 | AV bloqueia o exe | Whitelist necessária | Ver "AV whitelist" |
 
@@ -206,6 +207,9 @@ A cifra vale para o `state\delta.db` atual. Blocos antigos do disco, cópias de 
 feitos antes da atualização continuam com CPF em claro: trate-os como dado pessoal.
 
 ### Chave do delta perdida
+
+Use este procedimento só com os erros da tabela que apontam para ele: ele apaga o estado e a fila. Com
+`mismatch`, confira antes se o `delta.db` foi trocado; se foi, restaure o original.
 
 O agente não inicia sem a chave que cifrou `state\delta.db`. Se houver cópia de
 `secrets\delta_identity.dpapi` feita **nesta máquina**, restaure-a e reinicie o serviço. Sem ela, o
