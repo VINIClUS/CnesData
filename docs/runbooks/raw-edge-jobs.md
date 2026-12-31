@@ -21,11 +21,11 @@ teste. Só a imagem antiga da VPS, aposentada, lia `RAW_BACKEND=aws`, `RAW_DYNAM
 `RAW_S3_BUCKET`, `RAW_AWS_REGION`, `RAW_AWS_ACCESS_KEY_ID` e `RAW_AWS_SECRET_ACCESS_KEY`, e o
 boot dela verificava o acesso à tabela e ao bucket.
 
-O IaC desse runtime (`deploy/aws/raw/`: tabelas e buckets `cnesdata-raw-dev` e
-`cnesdata-raw-prod` em `sa-east-1`, conta `836651842853`, com IAM por ambiente) foi removido do
-repositório (#725); o último commit que o contém é `bc7ffb07`. A remoção não apaga recurso
-algum, e não foi verificado se eles ainda existem na conta nem onde está o estado do Terraform,
-que contém chaves IAM. Para consultar o código: `git show bc7ffb07:deploy/aws/raw/main.tf`.
+O IaC desse runtime (`deploy/aws/raw/`, conta `836651842853`, `sa-east-1`) foi removido do
+repositório (#725); o último commit que o contém é `bc7ffb07`
+(`git show bc7ffb07:deploy/aws/raw/main.tf`). O merge não remove nada na AWS: a tabela, os
+buckets `cnesdata-raw-*` e os usuários IAM com chave de acesso estática podem continuar existindo
+sem IaC. Nada disso foi verificado na AWS. O descomissionamento é a #884.
 
 ## VPS
 
