@@ -204,3 +204,15 @@ def test_instalacao_fora_do_lock_e_reprovada(mutant: str) -> None:
 
     assert text.count(original) == 1
     assert _install_violations(text.replace(original, mutated, 1)) != []
+
+
+def test_builder_do_data_processor_compila_bytecode_antes_de_instalar() -> None:
+    builder = _builder(_dockerfile("data_processor"))
+    installs = [
+        index
+        for index, words in enumerate(builder)
+        if words[0] == "RUN" and "uv pip install" in " ".join(words)
+    ]
+
+    assert installs
+    assert ["ENV", "UV_COMPILE_BYTECODE=1"] in builder[: installs[0]]

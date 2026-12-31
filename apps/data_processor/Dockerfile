@@ -1,6 +1,7 @@
 FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS builder
 RUN pip install --no-cache-dir --only-binary :all: uv==0.9.26
 WORKDIR /app
+ENV UV_COMPILE_BYTECODE=1
 COPY pyproject.toml uv.lock ./
 COPY packages/cnes_contracts/pyproject.toml packages/cnes_contracts/pyproject.toml
 COPY packages/cnes_domain/pyproject.toml packages/cnes_domain/pyproject.toml
