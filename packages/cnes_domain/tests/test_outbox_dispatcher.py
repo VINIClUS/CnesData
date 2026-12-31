@@ -46,6 +46,7 @@ class FakeControlPlane:
         self.delivered: dict[str, datetime] = {}
         self.mark_failures: dict[str, int] = {}
         self.pending_error: Exception | None = None
+        self.unreadable = 0
 
     def read_outbox_page(self, cursor: OutboxCursor | None, limit: int) -> OutboxPage:
         if limit < 1:
@@ -67,6 +68,7 @@ class FakeControlPlane:
             tuple(event for _, event in selected),
             expected,
             next_outbox_cursor(expected, position),
+            self.unreadable,
         )
 
     def get_outbox_event(self, event_id: str) -> OutboxEvent | None:
@@ -237,3 +239,15 @@ def test_propaga_falha_ao_consultar_outbox() -> None:
         dispatch_once(_port(control_plane), FakeAuditSink(), NOW)
 
     assert raised.value is error
+
+
+def test_conta_ilegiveis_da_pagina_como_falha() -> None:
+    control_plane = FakeControlPlane((make_event("event-1"), make_event("event-2")))
+    control_plane.unreadable = 2
+    sink = FakeAuditSink()
+    sink.append_failures["event-1"] = 1
+
+    result = dispatch_once(_port(control_plane), sink, NOW)
+
+    assert result == DispatchResult(delivered=1, failed=3)
+    assert control_plane.cursor == OutboxCursor(1, None)
