@@ -172,8 +172,6 @@ da AWS não foi verificado aqui. A operação está em
   prende o semáforo do ambiente, sem saída automática. Bloqueia todos os tenants.
 - [#819](https://github.com/VINIClUS/CnesData/issues/819): se a run reservar outra geração enquanto o semáforo ainda é da anterior, ele fica preso, sem saída
   automática. Bloqueia todos os tenants (ver [acima](#quando-a-compensação-falha)).
-- Um evento da outbox que não decodifica não é entregue até a correção manual. A cada volta do
-  cursor ele falha de novo, com `outbox_event_unreadable` no log e código de saída 1.
 - Fora da política de produção, um dispatch sem `start_claim` e com lease vencido deixa de contar
   como ativo (`get_active_run_dispatch`). Aí `after_persist` pode iniciar outra wave, se nenhuma
   unit da run tiver lease vivo (ver [quem chama quem](runtime-coupling.md#quem-chama-quem)).

@@ -83,8 +83,7 @@ citada em Fontes, põe entre os não objetivos a entrega exatamente uma vez quan
   correção manual. `read_outbox_page` o pula, registra a chave no log e o conta em
   `OutboxPage.unreadable`; `dispatch_once` soma esse total às falhas. O cursor avança e os outros
   eventos saem. A cada volta do cursor o registro falha de novo, e a tarefa termina com código 1.
-  Até a [issue #820](https://github.com/VINIClUS/CnesData/issues/820), ele travava a página
-  inteira. Não procuramos um caminho de produção que grave um registro assim.
+  Não procuramos um caminho de produção que grave um registro assim.
 - Cada execução trata só uma página de até 100 eventos.
 - A entrega periódica precisa de um agendamento. Segundo o IaC
   (infraestrutura como código), o

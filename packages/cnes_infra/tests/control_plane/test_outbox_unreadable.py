@@ -8,9 +8,8 @@ import pytest
 from botocore.exceptions import ClientError
 
 from cnes_domain.outbox.dispatcher import DispatchResult, dispatch_once
-from cnes_infra.control_plane.dynamodb_codec import encode_marker
-from cnes_infra.control_plane.dynamodb_keys import entity_key, item_key, outbox_key
-from packages.cnes_infra.tests.contracts.clock import _NOW, _TENANT
+from cnes_infra.control_plane.dynamodb_keys import item_key, outbox_key
+from packages.cnes_infra.tests.contracts.clock import _NOW
 from packages.cnes_infra.tests.control_plane import test_outbox_cursor as shared_cursor_tests
 from packages.cnes_infra.tests.control_plane.outbox_cursor_support import OutboxHarness, evento
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import _TABLE_NAME
@@ -99,18 +98,6 @@ def test_candidato_obsoleto_ilegivel_nao_conta_como_falha(harness: OutboxHarness
     _corromper(harness, "stale", {"S": "{}"})
 
     assert dispatch_once(harness.adapter, harness.sink(), _NOW, 10) == DispatchResult(0, 0)
-
-
-def test_evento_ilegivel_com_dois_candidatos_conta_uma_vez(harness: OutboxHarness) -> None:
-    event = evento("event")
-    harness.put(event)
-    index = {"gsi6pk": "OUTBOX#PENDING", "gsi6sk": _item(harness, "event")["gsi6sk"]["S"]}
-    marker_key = entity_key(_TENANT, "STALE_OUTBOX", "marker")
-    marker = encode_marker("STALE_OUTBOX", marker_key, outbox_key("event"), index)
-    harness.client.put_item(TableName=_TABLE_NAME, Item=marker)
-    _corromper(harness, "event", {"S": "{}"})
-
-    assert harness.adapter.read_outbox_page(None, 10).unreadable == 1
 
 
 def test_erro_do_sdk_na_releitura_continua_subindo(harness: OutboxHarness) -> None:

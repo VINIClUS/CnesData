@@ -54,10 +54,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class _UnreadableOutboxEvent(Exception):
-    pass
-
-
 class DynamoDBPublication(DynamoDBHost):
     """Implementa idempotência, publicação atômica e entrega de outbox."""
 
@@ -283,10 +279,7 @@ class DynamoDBPublication(DynamoDBHost):
         candidate_index = (candidate.get("gsi6pk"), candidate.get("gsi6sk"))
         if current_index != candidate_index:
             return None
-        try:
-            event = decode_model(item, OutboxEvent)
-        except (KeyError, ValidationError) as error:
-            raise _UnreadableOutboxEvent from error
+        event = decode_model(item, OutboxEvent)
         return event if event.delivered_at is None else None
 
     def read_outbox_page(self, cursor: OutboxCursor | None, limit: int) -> OutboxPage:
@@ -310,7 +303,7 @@ class DynamoDBPublication(DynamoDBHost):
             request["ExclusiveStartKey"] = json.loads(expected.position)
         response = self._client.query(**request)
         events: dict[str, OutboxEvent] = {}
-        unreadable: set[tuple[str, str]] = set()
+        unreadable = 0
         for candidate in response.get("Items", ()):
             key = (
                 candidate.get("base_pk", candidate["pk"])["S"],
@@ -318,16 +311,16 @@ class DynamoDBPublication(DynamoDBHost):
             )
             try:
                 event = self._pending_outbox_event(candidate, key)
-            except _UnreadableOutboxEvent:
+            except (KeyError, ValidationError):
                 logger.warning("outbox_event_unreadable pk=%s sk=%s", *key)
-                unreadable.add(key)
+                unreadable += 1
                 continue
             if event is not None and key == outbox_key(event.event_id):
                 events[event.event_id] = event
         last_key = response.get("LastEvaluatedKey")
         position = json.dumps(last_key, sort_keys=True) if last_key else None
         following = next_outbox_cursor(expected, position)
-        return OutboxPage(tuple(events.values()), expected, following, len(unreadable))
+        return OutboxPage(tuple(events.values()), expected, following, unreadable)
 
     def advance_outbox_cursor(
         self,
