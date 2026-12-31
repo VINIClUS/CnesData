@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from hashlib import sha256
 from io import BytesIO
 from tempfile import SpooledTemporaryFile
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import MagicMock
 
 import boto3
@@ -13,6 +13,9 @@ from moto import mock_aws
 
 from cnes_domain.control_plane.errors import Conflict
 from cnes_infra.object_store.s3 import S3ObjectStore
+
+if TYPE_CHECKING:
+    from typing import BinaryIO
 
 _CONTENT = b"conteudo-raw" * 1024
 _DIGEST = sha256(_CONTENT).hexdigest()
@@ -120,7 +123,7 @@ def test_grava_spooled_temporary_file(s3: Any, max_size: int) -> None:
         body.write(_CONTENT)
         body.seek(0)
 
-        stat = S3ObjectStore(s3, "bucket").put("raw/objeto", body, _DIGEST)
+        stat = S3ObjectStore(s3, "bucket").put("raw/objeto", cast("BinaryIO", body), _DIGEST)
 
         assert body.tell() == 0
     assert (stat.size_bytes, stat.sha256) == (len(_CONTENT), _DIGEST)
