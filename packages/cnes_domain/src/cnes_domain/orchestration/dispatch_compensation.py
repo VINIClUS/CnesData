@@ -1,4 +1,4 @@
-"""Falha do início: para a execução não registrada ou marca e fecha o envio recusado."""
+"""Compensação do início que falhou e provas que permitem soltar o permit."""
 
 from __future__ import annotations
 
