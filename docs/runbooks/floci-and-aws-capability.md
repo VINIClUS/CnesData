@@ -44,11 +44,12 @@ docker compose --profile floci down -v
 
 ## CI
 
-Job `floci-integration` em `.github/workflows/python-quality.yml`: `ubuntu-latest`,
-`permissions: contents: read`, sem `secrets`, `id-token` ou `environment`. Ordem: contrato
-(`tests/scripts/test_ci_floci.py`), `up -d --wait floci`, suíte com `--junitxml=floci.xml`, falha
-se `skipped > 0` e `down -v` sob `if: always()`. Herda os gatilhos do workflow; PR que muda só o
-`docker-compose.yml` não o dispara, então rode-o por `workflow_dispatch` depois de trocar o digest.
+O job `runtime-emulators` de `.github/workflows/production-runtime.yml` sobe o Floci
+(`up -d --wait floci`), roda a suíte com `--junitxml=runtime-floci.xml`, reprova se algum teste for
+pulado e executa `down -v` sob `if: always()`. Usa `ubuntu-latest` e `permissions: contents: read`,
+sem `secrets`, `id-token` ou `environment`. Roda em todo PR, sem filtro de paths, e o check exigido
+`production-runtime-acceptance` depende dele. `tests/scripts/test_ci_floci.py` trava o serviço
+Compose; `tests/scripts/test_ci_aws_runtime.py`, o job.
 
 ## Checks na AWS real (PR 13b)
 

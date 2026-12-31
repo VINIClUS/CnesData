@@ -197,5 +197,5 @@ ainda não se atualiza sozinho; a instalação é manual
 aprovar agentes, páginas lidas do serving, três temas e limite de tamanho por chunk no CI.
 
 Não há como subir a stack completa localmente. O `docker-compose.yml` só tem profiles de teste:
-`aws-test` e `floci` (emuladores AWS), `shadow` (comparação do agente) e `perf`. Há Dockerfile em
+`aws-test` e `floci` (emuladores AWS) e `perf`. Há Dockerfile em
 `central_api`, `data_processor` e `web_dashboard`. Ver [development.md](development.md).
