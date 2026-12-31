@@ -38,6 +38,9 @@ from cnes_domain.environment_gate import (
     require_environment,
 )
 from cnes_domain.orchestration.dispatch_compensation import (
+    bindable_dispatch,
+    canceled_unsent,
+    claimed_by_earlier_permit,
     close_refused_start,
     permit_dispatch,
     release_evidence,
@@ -383,12 +386,9 @@ class EnvironmentAdmission:
         if dispatch is None or dispatch.dispatch_id != permit.holder.dispatch_id:
             return supersedes(dispatch, permit)
         claim = dispatch.start_claim
-        if (
-            claim is None
-            or claim.permit_token != permit.token
-            or claim.generation != permit.generation
-        ):
-            return False
+        owner = (permit.token, permit.generation)
+        if claim is None or (claim.permit_token, claim.generation) != owner:
+            return claimed_by_earlier_permit(dispatch, permit)
         if observation.evidence is None:
             return True
         outcomes = {
@@ -447,8 +447,7 @@ class EnvironmentAdmission:
         if observation.request_sha256 not in {None, permit.request_sha256}:
             return
         if self._control_plane is not None:
-            dispatch = permit_dispatch(self._control_plane, permit)
-            if dispatch is None or dispatch.dispatch_id != permit.holder.dispatch_id:
+            if (dispatch := bindable_dispatch(self._control_plane, permit)) is None:
                 return
             if dispatch.state is DispatchState.STARTING:
                 claim = dispatch.start_claim
@@ -488,13 +487,9 @@ class EnvironmentAdmission:
             or permit.request_sha256 is None
         ):
             return False
-        claim = reserved_claim(dispatch, permit, permit.request_sha256)
         if dispatch.state is DispatchState.TERMINAL:
-            return (
-                dispatch.terminal_outcome is DispatchOutcome.CANCELED
-                and dispatch.start_claim == claim
-                and dispatch.canceled_before_send
-            )
+            return canceled_unsent(dispatch) or claimed_by_earlier_permit(dispatch, permit)
+        claim = reserved_claim(dispatch, permit, permit.request_sha256)
         canceled = self._control_plane.cancel_reserved_run_dispatch(
             CancelReservedRunDispatch(
                 tenant_id=dispatch.tenant_id,

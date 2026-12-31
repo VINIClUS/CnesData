@@ -18,6 +18,7 @@ import (
 	"github.com/cnesdata/dumpagent/internal/manifest"
 	"github.com/cnesdata/dumpagent/internal/queue"
 	"github.com/cnesdata/dumpagent/internal/rawclient"
+	"github.com/cnesdata/dumpagent/internal/secrets"
 	"github.com/cnesdata/dumpagent/internal/upload"
 	"github.com/cnesdata/dumpagent/internal/worker"
 	pq "github.com/parquet-go/parquet-go"
@@ -66,7 +67,7 @@ func cnesRawExecutor(t *testing.T, db *sql.DB, payload *[]byte) *worker.JobExecu
 	out, err := queue.Open(filepath.Join(dir, "outbox.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = out.Close() })
-	store, err := delta.Open(filepath.Join(dir, "delta.db"))
+	store, err := delta.Open(filepath.Join(dir, "delta.db"), secrets.NewStore(dir))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	return &worker.JobExecutor{DeltaStore: store, RawOutbox: out,

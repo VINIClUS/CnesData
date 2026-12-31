@@ -83,9 +83,9 @@ conta a tentativa do mês (`MONTHLY_ATTEMPT_LIMIT`), que só volta com
 | Iniciar o Step Functions | Nada no DynamoDB; a execução tem o nome do `dispatch_id` | O erro sobe. Uma execução que já existe com a mesma entrada conta como sucesso. Recusa definitiva fecha o dispatch como `FAILED` e libera o semáforo (ver [abaixo](#quando-o-envio-é-recusado)); erro ambíguo mantém `STARTING` |
 | Bind | Dispatch `STARTED` com a referência da execução; depois, bind e renovação do semáforo e, se a run tiver registro de billing, a execução nele (`callbacks.started`) | Conflito de transação no bind do dispatch: até cinco tentativas. Outro erro: em geral, compensa (ver [abaixo](#quando-a-compensação-falha)) |
 | Rodar as units | Claim: lease, `attempt` e `fencing_token`. Fim: unit e outbox; se degradou, também a run | Erro do processamento: volta a `FAILED_RETRYABLE` e pode repetir. Na terceira tentativa, ou com saída inválida, a falha é final; fonte opcional vira `SUCCEEDED_DEGRADED` |
-| Promover objetos | Só S3: objetos da tentativa vão ao destino, e o manifest da run é gravado (`DatasetPublisher`) | A run fica em `PUBLISHING`, e o pointer antigo continua valendo. Se o manifest já foi gravado, a retomada falha ([#812](https://github.com/VINIClUS/CnesData/issues/812)) |
+| Promover objetos | Só S3: objetos da tentativa vão ao destino, e o manifest da run é gravado (`DatasetPublisher`) | A run fica em `PUBLISHING`, e o pointer antigo continua valendo. A retomada mantém o `published_at` do manifest já gravado; se as saídas divergirem, falha com `object=immutable` |
 | Trocar o pointer | Versão, pointer, run, evento na outbox e billing, em uma transação (`publish_dataset`) | Nada é gravado. Se a publicação idêntica já existir, ela é aceita; senão, o conflito sobe |
-| Entregar a auditoria | Dois objetos no S3 (identidade e data); depois, a marca de entregue (`dispatch_once`) | Falha ao entregar ou marcar: o evento continua pendente e volta quando o cursor recomeçar. Evento que não decodifica: o erro sobe, o cursor não avança e a página trava |
+| Entregar a auditoria | Dois objetos no S3 (identidade e data); depois, a marca de entregue (`dispatch_once`) | Falha ao entregar ou marcar: o evento continua pendente e volta quando o cursor recomeçar. Evento que não decodifica: conta como falha e continua pendente até a correção manual; os outros saem e o cursor avança |
 
 A troca do pointer é o **ponto sem retorno**. Antes dela, ninguém lê o dataset novo. Depois, a run
 está publicada e só resta entregar os eventos. A **outbox** é a fila de eventos gravada na própria
@@ -196,6 +196,10 @@ semáforo e pergunta ao Step Functions o que aconteceu com aquela execução:
 | Rodando | Completa o bind que faltou ou renova o lease: a recuperação é para a frente |
 | Terminada | Se o dispatch gravado na run ainda for o do dono do semáforo, fecha-o com o resultado real; em seguida, libera o semáforo |
 | Não existe, dispatch `RESERVED` | Cancela a reserva e libera o semáforo |
+| Não existe, semáforo `RESERVED`, dispatch já fechado `CANCELED` sem `start_claim` | Libera com `CANCEL_BEFORE_SEND` (ver [revogação](#quando-a-revogação-fecha-o-dispatch)) |
+| Não existe, semáforo `RESERVED`, dispatch já fechado com `canceled_before_send` | Libera com `CANCEL_BEFORE_SEND`, seja qual for o token do claim gravado |
+| Não existe ou terminada, semáforo `RESERVED` sem referência, dispatch fechado com claim de token anterior | Libera com `CANCEL_BEFORE_SEND` ou `TERMINAL` (ver [admissão atrasada](#quando-a-admissão-chega-atrasada)) |
+| Rodando, no mesmo caso do token anterior | Nada: a leitura está atrasada, e vincular a execução antiga prenderia o semáforo |
 | Não existe, mas o semáforo tem a referência dela | Nada; o semáforo continua ocupado |
 | Não existe, semáforo marcado `REFUSED` | Fecha o dispatch como `FAILED`, se ainda for o dele e estiver aberto, libera o semáforo com `START_REFUSED` e devolve a tentativa do mês |
 | Não existe, dispatch `STARTING` sem a marca de recusa | Nada; o semáforo continua ocupado, porque a execução ainda pode aparecer |
@@ -214,6 +218,31 @@ a execução do dono:
 | Rodando, ou não existe com referência gravada | Nada |
 
 A marca `REFUSED` vale em qualquer geração: ela fica no semáforo, e não no dispatch que a run sobrescreve.
+
+### Quando a revogação fecha o dispatch
+
+A revogação de billing fecha o dispatch aberto como `CANCELED`, sem olhar o semáforo e sem gravar
+`canceled_before_send`. Só a reserva com lease vencido fica como está, e o `reconcile` a cancela. O que
+separa os casos é o que ficou no dispatch:
+
+- **Sem `start_claim`:** o envio nunca foi reivindicado. O claim é gravado antes de qualquer envio, na
+  mesma transação que leva o semáforo a `STARTING`, nunca é apagado, e um dispatch fechado não aceita
+  outro. O semáforo sai, e a escrita que o libera ainda exige `RESERVED` e nenhuma referência.
+- **Com `canceled_before_send`:** o `reconcile` cancelou a reserva antes do envio. A marca vale para
+  qualquer permit desse dispatch, inclusive o que uma admissão atrasada adquirir depois, com outro token.
+- **Com `start_claim` e sem a marca:** o envio pode estar em voo. O semáforo fica ocupado
+  até aparecer o fim da execução ou a marca `REFUSED`.
+
+Se o claim e a revogação disputam o mesmo dispatch, só uma das escritas passa: ou o claim falha e nada
+é enviado, ou a revogação relê e fecha o dispatch com o claim gravado.
+
+### Quando a admissão chega atrasada
+
+Um processo pode ler o dispatch `RESERVED`, parar e só pedir o semáforo depois que outro já enviou,
+fechou o dispatch e liberou o semáforo. Ele adquire um token novo, mas o claim falha, porque o dispatch
+está fechado, com qualquer resultado. O semáforo sai se o claim gravado for de um **token anterior**: o
+token só avança depois de uma liberação, e um semáforo reivindicado só é liberado com a execução
+terminada ou recusada. Claim do **mesmo token** não prova nada, e o semáforo fica ocupado.
 
 Limites do `reconcile`:
 
@@ -247,14 +276,9 @@ da AWS não foi verificado aqui. A operação está em
 - Um início com erro ambíguo cuja execução nunca apareceu prende o semáforo do ambiente, sem saída
   automática, e bloqueia todos os tenants. O mesmo vale se o processo cair, ou
   o DynamoDB falhar, entre a recusa e a gravação da marca no semáforo.
-- [#820](https://github.com/VINIClUS/CnesData/issues/820): um evento da outbox que não decodifica trava a entrega: a mesma página é lida a cada ciclo. Não
-  saem os eventos dela, os seguintes nem os que falharam antes e esperam o cursor recomeçar.
 - Fora da política de produção, um dispatch sem `start_claim` e com lease vencido deixa de contar
   como ativo (`get_active_run_dispatch`). Aí `after_persist` pode iniciar outra wave, se nenhuma
   unit da run tiver lease vivo (ver [quem chama quem](runtime-coupling.md#quem-chama-quem)).
-- [#812](https://github.com/VINIClUS/CnesData/issues/812): se a publicação falha depois de gravar o
-  manifest da run, a retomada falha com `object=immutable`, porque o manifest leva a hora da
-  tentativa.
 - Objetos promovidos por uma publicação que não terminou não são removidos pelo publisher.
 - Não há caller fora dos testes que crie runs: `RunAuthorizationService.authorize_and_create` está
   composto na `central_api`, mas nenhuma rota o chama.

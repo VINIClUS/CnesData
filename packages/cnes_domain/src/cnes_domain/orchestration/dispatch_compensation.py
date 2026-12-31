@@ -188,6 +188,45 @@ def supersedes(dispatch: RunDispatch | None, permit: UnitPermit) -> bool:
     )
 
 
+def canceled_unsent(dispatch: RunDispatch) -> bool:
+    """Returns: True se o dispatch encerrado foi cancelado sem que o envio fosse possível."""
+    if dispatch.terminal_outcome is not DispatchOutcome.CANCELED:
+        return False
+    # The mark is only written over an unclaimed reservation, so it holds for any later permit of
+    # the same dispatch: a late admission acquires a new token that the stored claim cannot name.
+    if dispatch.canceled_before_send:
+        return True
+    # Billing revocation closes a reservation without a claim. The claim is written before any send
+    # and is never erased, and a closed dispatch takes no new one: its absence proves no send.
+    return dispatch.start_claim is None and dispatch.execution_ref is None
+
+
+def claimed_by_earlier_permit(dispatch: RunDispatch, permit: UnitPermit) -> bool:
+    """Returns: True se o único envio do dispatch encerrado coube a um permit já liberado."""
+    claim = dispatch.start_claim
+    # A late admission reacquires for a dispatch that already ran its course. The token only
+    # advances after a release, and a claimed permit is only released once its execution ended or
+    # was refused. A claim by the current token proves nothing: its send may still be in flight.
+    return (
+        dispatch.state is DispatchState.TERMINAL
+        and claim is not None
+        and claim.permit_token < permit.token
+        and claim.generation == permit.generation
+        and permit.start_state == DispatchState.RESERVED.value
+        and permit.execution_ref is None
+    )
+
+
+def bindable_dispatch(control_plane: ControlPlanePort, permit: UnitPermit) -> RunDispatch | None:
+    """Returns: Dispatch do dono cuja execução viva pode ser vinculada a este permit."""
+    dispatch = permit_dispatch(control_plane, permit)
+    if dispatch is None or dispatch.dispatch_id != permit.holder.dispatch_id:
+        return None
+    # DescribeExecution lags: an ended execution may still read as running, and binding it here
+    # would turn an unclaimed permit into one that nothing can release.
+    return None if claimed_by_earlier_permit(dispatch, permit) else dispatch
+
+
 def unsent_evidence(control_plane: ControlPlanePort, permit: UnitPermit) -> dict[str, object]:
     """Returns: Dispatch cancelado antes do envio, ou o da geração que superou o permit."""
     dispatch = permit_dispatch(control_plane, permit)
