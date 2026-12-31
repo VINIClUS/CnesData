@@ -18,6 +18,7 @@ import (
 	"github.com/cnesdata/dumpagent/internal/delta"
 	"github.com/cnesdata/dumpagent/internal/discover"
 	"github.com/cnesdata/dumpagent/internal/platform"
+	"github.com/cnesdata/dumpagent/internal/secrets"
 	"go.etcd.io/bbolt"
 )
 
@@ -324,15 +325,14 @@ func checkDeltaStore(ctx context.Context, cfg Config) Check {
 			Fields:  map[string]any{"path": cfg.DeltaDBPath},
 		}
 	}
-	store, err := delta.Open(cfg.DeltaDBPath)
-	if err != nil {
+	keys := secrets.NewStore(filepath.Join(cfg.AppData, "secrets"))
+	if err := delta.Verify(cfg.DeltaDBPath, keys, outboxOpenLockTimeout); err != nil {
 		return Check{
 			Name: "delta_store", Severity: SeverityFail,
 			Message: "delta open failed: " + err.Error(),
 		}
 	}
-	defer store.Close()
-	committed, pending := tallyDeltaBuckets(store)
+	committed, pending := tallyDeltaBuckets()
 	return Check{
 		Name: "delta_store", Severity: SeverityPass,
 		Message: "delta store healthy",
@@ -346,6 +346,6 @@ func checkDeltaStore(ctx context.Context, cfg Config) Check {
 
 // tallyDeltaBuckets counts top-level sub-buckets under committed/ and pending/.
 // v1 stub: returns 0/0 (bbolt walk added in future P3 enhancement).
-func tallyDeltaBuckets(_ *delta.Store) (int, int) {
+func tallyDeltaBuckets() (int, int) {
 	return 0, 0
 }

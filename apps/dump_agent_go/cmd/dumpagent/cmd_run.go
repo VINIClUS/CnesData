@@ -346,7 +346,7 @@ func buildLoggerHandler(logPath string, level slog.Level) (slog.Handler, func())
 // (caller boots without delta wiring; cycle-level errors surface separately).
 func openDeltaStore(appData string) *delta.Store {
 	path := filepath.Join(appData, "state", "delta.db")
-	store, err := delta.Open(path)
+	store, err := delta.Open(path, secrets.NewStore(filepath.Join(appData, "secrets")))
 	if err != nil {
 		slog.Error("delta_store_open_failed",
 			"path", path, "err", err.Error())

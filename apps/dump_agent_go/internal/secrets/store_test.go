@@ -113,3 +113,12 @@ func TestStore_SaveFailsWhenTmpPathIsADirectory(t *testing.T) {
 	err := s.Save("cnes", "p")
 	require.Error(t, err, "WriteFile must fail when tmp is a directory")
 }
+
+func TestChaveDoDeltaPersisteMasSetSecretNaoPodeSobrescrever(t *testing.T) {
+	s := NewStore(t.TempDir())
+	require.NoError(t, s.Save(DeltaIdentity, "chave"))
+	got, err := s.Load(DeltaIdentity)
+	require.NoError(t, err)
+	require.Equal(t, "chave", got)
+	require.Error(t, ValidateSource(DeltaIdentity))
+}

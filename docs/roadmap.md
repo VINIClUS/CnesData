@@ -16,7 +16,7 @@
 | Runtime `aws` (MIG-014) | Código concluído; perfil `local` aposentado | DynamoDB/S3/Step Functions/Cognito; sem banco relacional, BigQuery, Keycloak ou SQLite/filesystem |
 | Multi-tenant (tenant da credencial + memberships) | Pronto, piloto Presidente Epitácio/SP | `cnes_domain.kernel.tenant` + `central_api.middleware` + `auth/aws_oidc.py` |
 | Perf test pipeline (5 tiers) | Parcial | Só `tests/perf/micro/` tem testes; `stress/`, `soak/` e `spike/` têm só o harness, `macro/` está vazio e nenhum workflow roda `tests/perf` ([guia](perf-testing.md)) |
-| CI com gates triplos (Python packages 100% branch, apps 90% line; Go agent 65% filtered) | Python pronto; Go 65% fora do PR | `ci.yml` (no Go: lint, vet, build e testes, sem cobertura); 65% no release do Jenkins (`deploy/ci/dumpagent.sh`); `dump-agent-go.yml` desativado |
+| CI com gates triplos (Python packages 100% branch, apps 90% line; Go agent 65% filtered) | Python pronto; Go 65% fora do PR | `ci.yml` (no Go: lint, vet, build e testes, sem cobertura); 65% no release do Jenkins (`deploy/ci/dumpagent.sh`); `dump-agent-go-extended.yml` só manual |
 | Web dashboard | Ativo | `apps/web_dashboard/` (Bun+React+OIDC), `/activate` (device flow), páginas de serving pointer-only, acesso por memberships (`docs/runbooks/dashboard-membership-grant.md`) |
 | Edge agent zero-trust | Ativo | `dumpagent register`, mTLS default, `/provision/cert/rotate`, DPAPI secrets |
 | Edge agent resiliência | Ativo | bbolt outbox, jittered backoff, `dumpagent diagnose`; circuit breaker nas chamadas raw ao `central_api` |
@@ -28,8 +28,8 @@
 Ordem de execução e auditorias em
 `docs/superpowers/plans/2026-10-25-backlog-execution-plan.md`. A primeira promoção de
 produção pelo Jenkins foi em 2026-12-16 ([readiness](production-readiness.md)). Estados das issues
-conferidos no GitHub em 2026-12-23. As pendências pós-cutover estão na #725; há também os bugs
-abertos #811 e #812.
+conferidos no GitHub em 2026-12-23. As pendências pós-cutover estão na #725; há também o bug
+aberto #811.
 
 | Item | Prioridade | Bloqueio / Pré-req |
 |---|---|---|

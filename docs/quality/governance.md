@@ -45,56 +45,38 @@ rodam em todo PR para `develop` e `main`. `ci.yml`, `sonar.yml`, `trivy.yml` e
 PR, os jobs do `infra-native.yml` sempre iniciam e decidem no passo "Detect infrastructure
 changes" se há trabalho.
 
-## Workflows Python além do `ci.yml`
+## Workflows fora dos checks exigidos
 
-`.github/workflows/python-quality.yml` tem oito jobs. O gatilho de PR filtra caminhos (pacotes,
-apps Python, `tests/` e alguns arquivos), e nenhum dos jobs é check exigido. Os testes de
-`race`, `chaos` e `negative` que não pedem emulador também rodam no `lint-test-coverage`, na fase
-`root` de `scripts/ci_python_gate.sh`; lá, uma falha bloqueia o merge. Parte dos testes com
-emulador também bloqueia, pelo check `production-runtime-acceptance`: ele depende de um job de
-`production-runtime.yml` que roda `tests/integration/aws` (`dynamodb_local and s3_integration`) e
-`tests/integration/floci`.
+Os testes de `race`, `chaos` e `negative` que não pedem emulador rodam no `lint-test-coverage`, na
+fase `root` de `scripts/ci_python_gate.sh`; uma falha bloqueia o merge. `tests/integration/aws` e
+`tests/integration/floci` também bloqueiam, pelo check `production-runtime-acceptance`.
 
-| Job | O que roda | Quando |
+O que roda sem bloquear:
+
+| Onde | O que roda | Quando |
 |---|---|---|
-| `race` | corridas de cota, reserva de checkout, projeção de entitlement, eventos do Stripe fora de ordem e contexto de tenant | PR e agenda |
-| `chaos` | injeção de falha em control plane, object store e billing (Stripe simulado) | PR e agenda |
-| `negative` | entradas inválidas (CPF, CNS, competência, tenant), mais guardas do repositório: billing desligado sem rede e configuração de base | PR e agenda |
-| `chaos-infra` | falhas do Stripe e do DynamoDB na projeção do billing (`tests/chaos/test_stripe_projection_failures.py`) | agenda, manual ou label `run-chaos` (vale a partir do próximo push do PR) |
-| `aws-runtime-integration` | adapters AWS contra emuladores, incluindo billing e auth do agente | PR e agenda |
-| `floci-integration` | adapters contra o emulador Floci | PR e agenda |
-| `billing-acceptance` | matriz de aceitação do billing, sem rede do Stripe | PR e agenda |
-| `phase2-adapter-conformance` | conformidade dos adapters | agenda ou manual |
-
-**O `chaos-infra` hoje não exercita nada.** O job não sobe o DynamoDB Local de que os testes
-precisam, então eles são pulados e o job passa. Quem os roda é `aws-runtime-integration`, que
-falha se algum for pulado; mas ele fica no mesmo workflow, desativado (veja abaixo).
+| `acceptance-matrix`, em `ci.yml` | matriz de aceitação MIG-015 e as suítes de billing, projeção do Stripe e auth do agente contra o DynamoDB Local; um teste pulado nessas suítes reprova o job | PR e `push` |
+| `quality-nightly.yml` | checks pesados; ver [quality.md](../quality.md) | noturno, manual ou label `run-quality-heavy` |
+| `deploy-tests`, em `ci.yml` | testes do deploy do Jenkins (`tests/deploy`) | PR e `push` |
+| `workflow-lint`, em `ci.yml` | `actionlint` no `production-runtime.yml` | PR e `push` |
+| `web-dashboard.yml` | lint, tipos, testes, build e dist do dashboard | `push` que toca o dashboard; PR que toca o dashboard ou o que o build do dist usa |
+| `dump-agent-go-extended.yml` | agente Go: `-race` com cobertura mínima de 65%, integração Firebird no Windows, integração SIA e fuzz | só manual |
+| `stripe-billing-e2e.yml` | billing contra o sandbox do Stripe | semanal ou manual; desativado no GitHub na leitura de 2026-12-27 |
 
 A guarda de que só o serviço de autorização cria run
-(`tests/negative/test_no_direct_run_creation.py`) não tem a marca `negative`: roda no
-`lint-test-coverage`, não no job `negative`.
+(`tests/negative/test_no_direct_run_creation.py`) não tem a marca `negative`, mas também roda no
+`lint-test-coverage`.
 
-Os checks pesados noturnos ficam em `quality-nightly.yml`; ver [quality.md](../quality.md).
-
-**Workflow no repositório não significa workflow ligado.** Em 2026-12-23, `python-quality`,
-`dump-agent-go`, `dump-agent-go-quality`, `shadow-e2e`, `stripe-billing-e2e` e os dois do Claude
-estavam desativados manualmente no GitHub. Confira o estado atual com:
+**Workflow no repositório não significa workflow ligado.** Confira o estado atual com:
 
 ```bash
 gh workflow list --all --repo VINIClUS/CnesData
 ```
 
-### Labels de violação
+### Label de violação
 
-`scripts/flag_quality_violation.py` aplica uma label no PR quando um desses testes falha:
-
-| Label | Origem |
-|---|---|
-| `needs-quality-review` | `race` ou os checks pesados de `quality-nightly.yml` |
-| `needs-chaos-review` | `chaos` e `chaos-infra` (provável erro de desenho) |
-| `needs-security-review` | `negative` (provável erro no tratamento de entrada) |
-
-As labels só informam: quem bloqueia é o check exigido, nunca a label.
+`scripts/flag_quality_violation.py` aplica a label `needs-quality-review` no PR quando os checks
+pesados de `quality-nightly.yml` falham. A label só informa: quem bloqueia é o check exigido.
 
 ## Sonar
 
@@ -105,8 +87,6 @@ tem quality gate próprio.
 
 - O job espera o veredito com `sonar.qualitygate.wait=true`; gate vermelho deixa o check vermelho.
 - Disparo manual comum só é aceito em `develop` (job `dispatch-ref-guard`).
-- O job `sonar-admin` foi feito para uma única operação, trocar a branch primária de `main` para
-  `develop`. Só roda com `align_primary_branch=true`.
 - Se a espera pelo gate falhar com "Not authorized or project not found", confira o tipo da
   branch antes do token. Uma branch do tipo curto não tem quality gate, e o Sonar responde com
   essa mensagem enganosa. Foi o que aconteceu quando `develop` ainda era do tipo curto.

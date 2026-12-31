@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 SCRIPT = ROOT / "deploy/ci/dumpagent.sh"
-WORKFLOW = ROOT / ".github/workflows/dump-agent-go.yml"
+EXTENDED = ROOT / ".github/workflows/dump-agent-go-extended.yml"
 CI = ROOT / ".github/workflows/ci.yml"
 GO_MOD = ROOT / "apps/dump_agent_go/go.mod"
 GOLANGCI = ROOT / "apps/dump_agent_go/.golangci.yml"
@@ -75,23 +75,24 @@ def _pin(name: str) -> str:
     return match.group(1)
 
 
-def _lint_test_steps() -> list[dict[str, Any]]:
-    workflow = cast("dict[str, Any]", yaml.safe_load(WORKFLOW.read_text(encoding="utf-8")))
-    return cast("list[dict[str, Any]]", workflow["jobs"]["lint-test-linux"]["steps"])
+def _setup_go_series(workflow: Path) -> list[str]:
+    document = cast("dict[str, Any]", yaml.safe_load(workflow.read_text(encoding="utf-8")))
+    return [
+        step["with"]["go-version"]
+        for job in document["jobs"].values()
+        for step in job["steps"]
+        if str(step.get("uses", "")).startswith("actions/setup-go@")
+    ]
 
 
 def _version(text: str) -> tuple[int, ...]:
     return tuple(int(part) for part in text.split("."))
 
 
-def test_go_do_release_e_da_serie_do_ci_de_pr() -> None:
-    series = [
-        step["with"]["go-version"]
-        for step in _lint_test_steps()
-        if str(step.get("uses", "")).startswith("actions/setup-go@")
-    ]
-    assert len(series) == 1
-    assert _pin("GO_VERSION").startswith(f"{series[0]}.")
+def test_go_do_release_e_da_serie_dos_testes_estendidos() -> None:
+    series = _setup_go_series(EXTENDED)
+    assert series
+    assert all(_pin("GO_VERSION").startswith(f"{version}.") for version in series)
 
 
 def test_go_do_release_atende_go_e_toolchain_do_go_mod() -> None:
@@ -101,12 +102,6 @@ def test_go_do_release_atende_go_e_toolchain_do_go_mod() -> None:
     assert _version(_pin("GO_VERSION")) >= _version(go_line.group(1))
     toolchain = re.search(r"^toolchain go(\S+)$", text, re.MULTILINE)
     assert toolchain is None or toolchain.group(1) == _pin("GO_VERSION")
-
-
-def test_golangci_lint_do_release_e_o_do_ci_de_pr() -> None:
-    runs = "\n".join(str(step.get("run", "")) for step in _lint_test_steps())
-    installed = re.findall(r"golangci-lint/v2/cmd/golangci-lint@v(\S+)", runs)
-    assert installed == [_pin("GOLANGCI_LINT_VERSION")]
 
 
 def test_job_required_usa_o_mesmo_go_e_golangci_lint_do_release() -> None:
