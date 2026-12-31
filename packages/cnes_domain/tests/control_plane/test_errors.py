@@ -10,14 +10,18 @@ from cnes_domain.control_plane.errors import (
     LeaseLost,
     NotFound,
 )
-from packages.cnes_domain.tests.control_plane.legacy_error_codes import LEGACY_CODES
+from packages.cnes_domain.tests.control_plane.legacy_error_codes import (
+    CODES_ADDED_AFTER_MIGRATION,
+    LEGACY_CODES,
+)
 
 ERROR_TYPES = (Conflict, InvalidTransition, LeaseLost, FenceRejected, NotFound)
 
 
 def test_catalogo_preserva_exatamente_os_codigos_legados() -> None:
-    assert {code.value for code in ControlPlaneErrorCode} == set(LEGACY_CODES)
-    assert len(ControlPlaneErrorCode.__members__) == len(LEGACY_CODES)
+    catalog = (*LEGACY_CODES, *CODES_ADDED_AFTER_MIGRATION)
+    assert {code.value for code in ControlPlaneErrorCode} == set(catalog)
+    assert len(ControlPlaneErrorCode.__members__) == len(catalog)
 
 
 @pytest.mark.parametrize("code", LEGACY_CODES)
