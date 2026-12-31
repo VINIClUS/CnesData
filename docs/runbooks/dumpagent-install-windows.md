@@ -188,7 +188,10 @@ Se o serviço seguir `Running`, pare o processo (`Stop-Process`) e rode `uninsta
 | `CLOCK_FATAL.txt` em `%ProgramData%\CnesAgent` | Skew (diferença de relógio) de 60 min ou mais | `w32tm /resync` + restart do serviço |
 | `raw_source_failed` com source `CNES_LOCAL` (a conexão só abre no primeiro job) | `CNES_DB_PATH` errado (nome sem prefixo é ignorado), Firebird parado ou senha errada | Conferir Firebird e `config.env` (abaixo); senha: `set-secret cnes` e `Restart-Service CnesDumpAgent` |
 | `raw_run_init` com `env_required var=TENANT_ID` | `TENANT_ID` ausente; linhas sem `=` são ignoradas | Corrigir `config.env` e reinstalar o serviço (abaixo) |
-| `delta_store_open_failed` com `delta_identity_key=` | `secrets\delta_identity.dpapi` perdido, trocado ou de outra máquina | Ver "Chave do delta perdida" |
+| `delta_store_open_failed` com `delta_identity_key=unavailable: secret_not_set`, `delta_identity_key=unavailable: unwrap_secret`, `delta_identity_key=mismatch` ou `delta_identity_key=invalid` | `secrets\delta_identity.dpapi` perdido, corrompido, trocado ou de outra máquina | Ver "Chave do delta perdida" |
+| `delta_store_open_failed` com `delta_identity_key=save`, `delta_identity_key=unavailable: read_secret` ou `delta_state_sync` | Falha ao gravar ou ler a chave, ou ao sincronizar o estado (disco cheio, arquivo preso, permissão). A chave não está perdida | **Não apague `delta.db`, chave nem fila.** Corrigir a causa e `Restart-Service CnesDumpAgent` |
+| `delta_store_open_failed` com `delta_identity_key=generate` ou `delta_identity_key=derive` | Falha da criptografia do sistema ao criar ou preparar a chave | **Não apague nada.** `Restart-Service CnesDumpAgent`; se repetir, acione o suporte |
+| `delta_store_open_failed` com `bbolt_open: timeout` | Outro processo segura o `delta.db` (por exemplo, um `diagnose` em execução) | **Não apague nada.** Encerrar o outro processo e `Restart-Service CnesDumpAgent`. Ver "Banco preso por outro processo" |
 | `delta_store_open_failed` com `delta_identity_migration` | Falha ao cifrar o estado antigo (disco cheio, arquivo aberto por outro processo); se a troca não ocorreu, o original fica intacto | Corrigir a causa e `Restart-Service CnesDumpAgent` |
 | `raw_source_failed` com `delta_record=unauthenticated` ou `delta_record=unsealed` | Registro ilegível no `state\delta.db` | Ver "Registro do delta corrompido" |
 | AV bloqueia o exe | Whitelist necessária | Ver "AV whitelist" |
@@ -220,9 +223,20 @@ A fila sai junto porque um manifest dela, sem o estado pendente correspondente, 
 seguintes. As extrações que estavam nela não foram confirmadas: confira os jobs no servidor. Depois,
 enfileire um FULL de CNES_LOCAL da competência corrente; ver [raw-edge-jobs.md](raw-edge-jobs.md).
 
+### Banco preso por outro processo
+
+O agente espera 5 s pela trava do `delta.db` e desiste:
+
+```json
+{"level":"ERROR","msg":"delta_store_open_failed","path":"C:\\ProgramData\\CnesAgent\\state\\delta.db","err":"bbolt_open: timeout"}
+```
+
 ### Registro do delta corrompido
 
-Sintoma: os jobs `DELTA` de CNES_LOCAL daquela competência falham sempre; jobs `FULL` e as outras fontes seguem. No log
+**Não ensaiado em máquina real.**
+
+Sintoma: os jobs `DELTA` de CNES_LOCAL daquela competência falham sempre; jobs `FULL` e as outras
+fontes seguem. No log
 do serviço:
 
 ```json
