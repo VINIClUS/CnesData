@@ -232,7 +232,8 @@ do serviço:
 `unauthenticated` é um registro que não confere com a chave; `unsealed`, um registro fora do formato
 cifrado. O `diagnose` não detecta o caso, porque só confere a chave.
 
-Procedimento: enfileire um job `FULL` de CNES_LOCAL da **mesma competência** que falhou, com
+Procedimento: enfileire um job `FULL` de CNES_LOCAL da **mesma competência** do job `DELTA` que
+falhou (o log não a informa; é a do pedido de enqueue), com
 `Idempotency-Key` nova, `sources` igual a `["CNES_LOCAL"]` e sem `cnes_snapshot_mode=DELTA`; ver
 [raw-edge-jobs.md](raw-edge-jobs.md#enqueue). O `FULL` não lê os registros antigos e, quando o
 servidor confirma o manifesto, substitui todos os dessa competência. Só então volte a enfileirar

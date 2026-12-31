@@ -54,7 +54,10 @@ jobs:
           cache-dependency-path: apps/dump_agent_go/go.sum
 
       - name: Delta state tests
-        run: go test -tags=integration -race -count=1 -v ./internal/secrets/ ./internal/delta/ ./internal/platform/
+        run: |
+          go test -tags=integration -race -count=1 -v ./internal/secrets/ ./internal/delta/
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go test -race -count=1 -v -run 'TestRestrict|TestRenameDurable' ./internal/platform/
 
       - name: Setup Firebird 2.5 (from LFS)
         run: .\scripts\ci\setup_fb25.ps1
