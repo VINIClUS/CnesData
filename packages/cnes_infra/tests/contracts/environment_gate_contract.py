@@ -6,9 +6,16 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
+from cnes_domain.environment_gate.execution_quota import (
+    AttemptOutcome,
+    AttemptStatus,
+    ConsumeExecutionAttempt,
+    execution_period,
+)
 from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
     AcquisitionStatus,
+    AttemptRefund,
     BindUnitPermit,
     ClosePromotionFence,
     FenceState,
@@ -327,6 +334,34 @@ def _case_release_com_geracao_divergente_e_recusado(gate: Any, seed: Seed) -> No
     _expect(gate, _issued(2))
 
 
+def _consume(token: int, holder: PermitHolder = NATIVE) -> ConsumeExecutionAttempt:
+    return ConsumeExecutionAttempt(ENV, execution_period(NOW), holder.dispatch_id, NOW, token=token)
+
+
+def _refusal(refund: AttemptRefund) -> ReleaseUnitPermit:
+    return ReleaseUnitPermit(ENV, 1, LATER, NOW, 1, "START_REFUSED", PROOF, refund)
+
+
+def _case_recusa_devolve_a_tentativa_uma_vez(gate: Any, seed: Seed) -> None:
+    month = execution_period(NOW)
+    refund = AttemptRefund(month, NATIVE.dispatch_id)
+    seed(_starting(1))
+    assert gate.consume_execution_attempt(_consume(1)).status is AttemptStatus.COUNTED
+    assert gate.release_unit_permit(_refusal(refund)) is False
+    refused = replace(_starting(1), start_state="REFUSED", attempt_period=month)
+    seed(refused)
+    assert gate.release_unit_permit(_refusal(replace(refund, period="2026-11"))) is False
+    assert gate.release_unit_permit(_refusal(replace(refund, dispatch_id="a" * 16))) is False
+    _expect(gate, refused)
+
+    assert gate.release_unit_permit(_refusal(refund)) is True
+    _expect(gate, None)
+    late = gate.consume_execution_attempt(_consume(1))
+    assert late == AttemptOutcome(AttemptStatus.REFUNDED, 0, 200)
+    following = gate.consume_execution_attempt(_consume(2, OTHER))
+    assert following == AttemptOutcome(AttemptStatus.COUNTED, 1, 200)
+
+
 # Not covered, accepted as unreachable: replaying a close on a CLOSED fence without
 # closed_membership_sha256 is False in the adapter and True in close_fence. Only a legacy fence
 # item written before the membership snapshot (#497) has that shape; no port operation makes one.
@@ -428,6 +463,7 @@ def environment_gate_cases() -> tuple[EnvironmentGateCase, ...]:
         _case_release_sem_prova_recusa_permit_em_start,
         _case_cancelamento_exige_permit_reservado_sem_bind,
         _case_release_com_geracao_divergente_e_recusado,
+        _case_recusa_devolve_a_tentativa_uma_vez,
         _case_close_fecha_e_o_replay_e_idempotente,
         _case_fence_fechado_recusa_outra_promocao,
         _case_reopen_so_pela_promocao_que_fechou,

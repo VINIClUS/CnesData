@@ -389,9 +389,16 @@ Falha de binding:
   [run-saga.md](../architecture/run-saga.md#quando-a-compensação-falha).
 - `dispatch_start_refused tenant_id=… run_id=… dispatch_id=… error=… recorded=…`: o
   `StartExecution` foi recusado de vez e nenhuma execução foi criada. Corrigir logo a causa em
-  `error`: o dispatch fecha `FAILED`, e cada passada até lá gasta uma tentativa da cota mensal por
-  run em `PROCESSING` com unit pronta (até 100 runs por passada). A cota é de todos os tenants. Com
-  `recorded=False`, a marca não ficou no semáforo, e ele continua ocupado. Ver [run-saga.md](../architecture/run-saga.md#quando-o-envio-é-recusado).
+  `error`: o dispatch fecha `FAILED`, e cada passada até lá envia de novo, uma vez por run em
+  `PROCESSING` com unit pronta (até 100 runs por passada). A tentativa volta para a cota mensal,
+  então a cota não interrompe a repetição. Se sair `execution_attempt_refund_denied`, o IAM negou a
+  transação sobre `ENV#prod#SEMAPHORE` e `ENV#prod#ATTEMPTS`: a tentativa segue contada, e a
+  liberação é tentada só no semáforo. Com `recorded=False`, a marca não ficou no semáforo: ele
+  continua ocupado, e a tentativa segue contada. Ver
+  [run-saga.md](../architecture/run-saga.md#quando-o-envio-é-recusado).
+- `execution_attempt_refunded environment=… dispatch_id=… period=… applied=…`: a tentativa recusada
+  voltou ao mês `period`, junto com a liberação do semáforo. Com `applied=False`, esta chamada não
+  devolveu nada: outro processo já liberou o semáforo, ou o dispatch não estava contado no mês.
 - Não há log de confirmação do `StopExecution`: conferir o status da execução. Uma execução
   `ABORTED` com o nome do dispatch antigo é esperada; não reiniciá-la.
 

@@ -1,4 +1,4 @@
-"""Fronteira Step Functions que recusa o primeiro StartExecution sem criar execução."""
+"""Fronteira Step Functions que recusa os primeiros StartExecution sem criar execução."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ STATE_MACHINE_ARN = "arn:aws:states:us-east-2:123456789012:stateMachine:prod"
 START_REFUSALS = ("AccessDeniedException", "StateMachineDoesNotExist", "ExecutionLimitExceeded")
 
 
-class RefusedOnceClient:
-    """Recusa o primeiro início; `retries` conta os reenvios do boto3 antes da recusa.
+class RefusingClient:
+    """Recusa os primeiros `refusals` inícios; `retries` conta os reenvios do boto3 antes disso.
 
     `while_sending` roda com o envio em voo; `failing_probes` conta as consultas que falham.
     """
@@ -23,13 +23,14 @@ class RefusedOnceClient:
         self.starts: list[str] = []
         self.while_sending: Callable[[], object] | None = None
         self.failing_probes = 0
+        self.refusals = 1
         self._code = code
         self._retries = retries
         self._executions: dict[str, dict[str, Any]] = {}
 
     def start_execution(self, **kwargs: str) -> dict[str, Any]:
         self.starts.append(kwargs["name"])
-        if len(self.starts) == 1:
+        if len(self.starts) <= self.refusals:
             if self.while_sending is not None:
                 self.while_sending()
             metadata = {"HTTPStatusCode": 400, "RetryAttempts": self._retries}

@@ -63,6 +63,7 @@ def semaphore_item(permit: UnitPermit) -> dict[str, Any]:
         "canary_promotion_id": permit.canary_promotion_id,
         "request_sha256": permit.request_sha256,
         "start_state": permit.start_state,
+        "attempt_period": permit.attempt_period,
     }
     numbers = {
         "token": permit.token,

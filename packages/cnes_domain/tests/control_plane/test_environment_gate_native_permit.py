@@ -7,6 +7,7 @@ import pytest
 
 from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
+    AttemptRefund,
     BindUnitPermit,
     PermitHolder,
     ReanchorUnitPermit,
@@ -125,3 +126,33 @@ def test_release_com_geracao_exige_a_mesma_geracao(
     command = ReleaseUnitPermit(ENV, 1, LATER, generation=generation)
 
     assert release_permit(permit, command) is released
+
+
+_REFUND = AttemptRefund("2026-10", IDENTITY.dispatch_id)
+_REFUSED = replace(RESERVED, start_state="REFUSED", attempt_period="2026-10")
+
+
+@pytest.mark.parametrize(
+    ("permit", "released"),
+    [
+        (_REFUSED, True),
+        (replace(_REFUSED, start_state="STARTING"), False),
+        (replace(_REFUSED, execution_ref="exec-1"), False),
+        (replace(_REFUSED, attempt_period="2026-11"), False),
+        (replace(_REFUSED, attempt_period=None), False),
+        (replace(_REFUSED, holder=replace(IDENTITY, dispatch_id="f" * 16)), False),
+    ],
+    ids=["recusado", "enviado", "com_execucao", "outro_mes", "sem_mes", "outro_dispatch"],
+)
+def test_devolucao_exige_a_recusa_do_mesmo_dispatch_e_mes(
+    permit: UnitPermit, released: bool
+) -> None:
+    command = ReleaseUnitPermit(ENV, 1, LATER, None, 1, "START_REFUSED", PROOF, refund=_REFUND)
+
+    assert release_permit(permit, command) is released
+
+
+@pytest.mark.parametrize("resolution", [None, "TERMINAL", "CANCEL_BEFORE_SEND", "ABSENT_PROVEN"])
+def test_devolucao_so_acompanha_a_liberacao_por_recusa(resolution: str | None) -> None:
+    with pytest.raises(ValueError, match="refund_requires_refusal"):
+        ReleaseUnitPermit(ENV, 1, LATER, None, 1, resolution, PROOF, _REFUND)

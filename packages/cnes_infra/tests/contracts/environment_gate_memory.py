@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from cnes_domain.environment_gate.execution_quota import AttemptStatus, decide_attempt
+from cnes_domain.environment_gate.execution_quota import (
+    AttemptOutcome,
+    AttemptStatus,
+    decide_attempt,
+)
 from cnes_domain.environment_gate.gate import (
     AcquisitionStatus,
     EnvironmentGateState,
@@ -21,9 +25,10 @@ from cnes_domain.environment_gate.gate import (
 )
 
 if TYPE_CHECKING:
-    from cnes_domain.environment_gate.execution_quota import AttemptOutcome, ConsumeExecutionAttempt
+    from cnes_domain.environment_gate.execution_quota import ConsumeExecutionAttempt
     from cnes_domain.environment_gate.gate import (
         AcquireUnitPermit,
+        AttemptRefund,
         BindUnitPermit,
         ClosePromotionFence,
         PromotionFence,
@@ -43,6 +48,7 @@ class MemoryEnvironmentGate:
         self.permit: UnitPermit | None = None
         self.tokens = 0
         self.counted: dict[str, set[str]] = {}
+        self.refunded: dict[str, int] = {}
 
     def observe_environment_gate(self, environment: str) -> EnvironmentGateState:
         return EnvironmentGateState(environment, self.fence, self.permit)
@@ -67,6 +73,8 @@ class MemoryEnvironmentGate:
         if not release_permit(self.permit, command):
             return False
         self.permit = None
+        if command.refund is not None:
+            self.refund(command.refund, command.token)
         return True
 
     def close_promotion_fence(self, command: ClosePromotionFence) -> bool:
@@ -81,10 +89,20 @@ class MemoryEnvironmentGate:
 
     def consume_execution_attempt(self, command: ConsumeExecutionAttempt) -> AttemptOutcome:
         counted = self.counted.setdefault(command.period, set())
+        refunded = self.refunded.get(command.period, 0)
+        if command.token is not None and command.token <= refunded:
+            return AttemptOutcome(AttemptStatus.REFUNDED, len(counted), command.limit)
         outcome = decide_attempt(len(counted), counted, command)
         if outcome.status is AttemptStatus.COUNTED:
             counted.add(command.dispatch_id)
         return outcome
+
+    def refund(self, refund: AttemptRefund, token: int) -> None:
+        """Desconta a tentativa ainda contada no mês e guarda o token devolvido."""
+        counted = self.counted.get(refund.period, set())
+        if refund.dispatch_id in counted:
+            counted.remove(refund.dispatch_id)
+            self.refunded[refund.period] = token
 
     def seed(self, permit: UnitPermit) -> None:
         """Grava o permit que só o claim de start do dispatch alcança, fora da porta."""

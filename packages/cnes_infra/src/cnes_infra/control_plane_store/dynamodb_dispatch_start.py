@@ -153,6 +153,7 @@ def _semaphore_refusal(
         "#start": "start_state",
         "#execution": "execution_ref",
         "#updated": "updated_at",
+        "#period": "attempt_period",
     }
     values = {
         ":token": {"N": str(command.claim.permit_token)},
@@ -165,11 +166,16 @@ def _semaphore_refusal(
         ":refused": {"S": REFUSED_START_STATE},
         ":updated": {"S": command.refused_at.isoformat()},
     }
+    # Without the month the release refunds nothing; a stale one must never stand in for it.
+    period = " REMOVE #period"
+    if command.attempt_period is not None:
+        period = ", #period = :period"
+        values[":period"] = {"S": command.attempt_period}
     return {
         "Update": {
             "TableName": adapter._table_name,
             "Key": item_key(*semaphore_key(command.environment)),
-            "UpdateExpression": "SET #start = :refused, #updated = :updated",
+            "UpdateExpression": f"SET #start = :refused, #updated = :updated{period}",
             "ConditionExpression": (
                 "#token = :token AND #tenant = :tenant AND #run = :run "
                 "AND #dispatch = :dispatch AND #generation = :generation AND #request = :request "

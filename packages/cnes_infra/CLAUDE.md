@@ -42,6 +42,7 @@ Dependências entre os módulos: [coupling.md](../../docs/architecture/coupling.
 | `ingestion/cnes_oficial_web_adapter.py` | API de Dados Abertos do Ministério da Saúde (CNES oficial) |
 | `ingestion/datasus_cnes_raw.py`, `datasus_cnes_transport.py` | CNES nacional raw DATASUS (DBC) |
 | `control_plane_store/dynamodb_adapter.py` | `ControlPlanePort` (memberships, jobs, runs, outbox) |
+| `control_plane_store/dynamodb_gate_updates.py` | Updates condicionais do gate: liberação do permit e devolução da tentativa recusada |
 | `object_store/s3.py` | `ObjectStorePort` |
 | `auth/dynamodb_*` | Certificados, refresh tokens e memberships |
 | `public_leads/dynamodb.py` | Leads do formulário público |

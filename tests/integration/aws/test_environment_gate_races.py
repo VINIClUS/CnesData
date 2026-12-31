@@ -5,12 +5,14 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from threading import Barrier
 from typing import TYPE_CHECKING, Any, cast
 from uuid import uuid4
 
 import pytest
 
+from cnes_domain.control_plane.errors import Conflict
 from cnes_domain.environment_gate.execution_quota import (
     AttemptOutcome,
     AttemptStatus,
@@ -20,6 +22,7 @@ from cnes_domain.environment_gate.execution_quota import (
 from cnes_domain.environment_gate.gate import (
     AcquireUnitPermit,
     AcquisitionStatus,
+    AttemptRefund,
     ClosePromotionFence,
     FenceState,
     PermitAcquisition,
@@ -39,7 +42,7 @@ from cnes_domain.kernel.types import TenantId
 from cnes_domain.orchestration.dispatch_admission import AdmissionDependencies, EnvironmentAdmission
 from cnes_infra.control_plane.dynamodb_keys import item_key
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
-from cnes_infra.control_plane_store.dynamodb_environment_gate import attempts_key
+from cnes_infra.control_plane_store.dynamodb_environment_gate import attempts_key, semaphore_key
 from tests.integration.aws.conftest import _client, _create_table
 
 if TYPE_CHECKING:
@@ -249,6 +252,46 @@ def test_inicial_e_recovery_somam_exatamente_200(
     assert sorted(counted) == list(range(1, _ATTEMPT_LIMIT + 1))
     assert exhausted == [_ATTEMPT_LIMIT] * (len(callers) - _ATTEMPT_LIMIT)
     assert _stored_attempts(gate, environment) == (_ATTEMPT_LIMIT, _ATTEMPT_LIMIT)
+
+
+def _released(gate: DynamoDBControlPlane, release: ReleaseUnitPermit) -> bool:
+    # Contenders of one transaction may exhaust their retries: the next pass is what settles it.
+    try:
+        return gate.release_unit_permit(release)
+    except Conflict:
+        return False
+
+
+def _refused_permit(gate: DynamoDBControlPlane, environment: str) -> ReleaseUnitPermit:
+    month = execution_period(NOW)
+    holder = _holder(1)
+    permit = cast("UnitPermit", gate.acquire_unit_permit(_acquire(environment, 1)).permit)
+    _attempt(gate, environment, 1)()
+    gate._client.update_item(
+        TableName=gate._table_name,
+        Key=item_key(*semaphore_key(environment)),
+        UpdateExpression="SET start_state = :refused, attempt_period = :month",
+        ExpressionAttributeValues={":refused": {"S": "REFUSED"}, ":month": {"S": month}},
+    )
+    refund = AttemptRefund(month, holder.dispatch_id)
+    proof = b'{"resolution":"START_REFUSED"}\n'
+    return ReleaseUnitPermit(
+        environment, permit.token, LATE, permit.acquired_at, None, "START_REFUSED", proof, refund
+    )
+
+
+def test_liberacoes_concorrentes_da_recusa_devolvem_uma_vez(gate: DynamoDBControlPlane) -> None:
+    for round_index in range(_ROUNDS):
+        environment = f"race-refund-{round_index}"
+        for index in (2, 3):
+            _attempt(gate, environment, index)()
+        release = _refused_permit(gate, environment)
+
+        results = _race(*[partial(_released, gate, release)] * _CONTENDERS)
+        results.append(gate.release_unit_permit(release))
+
+        assert results.count(True) == 1
+        assert _stored_attempts(gate, environment) == (2, 2)
 
 
 def test_reanchors_concorrentes_nunca_recuam_o_anchor(gate: DynamoDBControlPlane) -> None:

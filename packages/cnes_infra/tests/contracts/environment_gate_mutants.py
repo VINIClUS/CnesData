@@ -179,6 +179,12 @@ def _release_ignores_generation(gate: MemoryEnvironmentGate, command: Any) -> An
     return _BASE.release_unit_permit(gate, replace(command, generation=None))
 
 
+def _refund_forgets_token(gate: MemoryEnvironmentGate, command: Any) -> Any:
+    released = _BASE.release_unit_permit(gate, command)
+    gate.refunded.clear()
+    return released
+
+
 def _rewrite_fence(gate: MemoryEnvironmentGate, command: Any, state: FenceState) -> bool:
     fence = gate.fence
     version = fence.version + 1
@@ -263,6 +269,7 @@ MUTANTS: Final[dict[str, tuple[str, _Operation]]] = {
         "release_unit_permit",
         _release_ignores_generation,
     ),
+    "recusa_devolve_a_tentativa_uma_vez": ("release_unit_permit", _refund_forgets_token),
     "close_fecha_e_o_replay_e_idempotente": ("close_promotion_fence", _close_replay_rewrites),
     "fence_fechado_recusa_outra_promocao": (
         "close_promotion_fence",

@@ -40,7 +40,7 @@ from data_processor.orchestration.publisher import DatasetPublisher
 from packages.cnes_infra.tests.aws_backend import open_dynamodb_plane
 from packages.cnes_infra.tests.step_functions_refusal import (
     STATE_MACHINE_ARN,
-    RefusedOnceClient,
+    RefusingClient,
 )
 
 if TYPE_CHECKING:
@@ -61,7 +61,7 @@ def adapter() -> Iterator[DynamoDBControlPlane]:
 
 
 def _coordinator(
-    adapter: DynamoDBControlPlane, client: RefusedOnceClient
+    adapter: DynamoDBControlPlane, client: RefusingClient
 ) -> tuple[PipelineCoordinator, EnvironmentAdmission]:
     sfn = cast("BaseClient", client)
     probe = StepFunctionsExecutionProbe(sfn, STATE_MACHINE_ARN)
@@ -80,7 +80,7 @@ def _coordinator(
 def test_recusa_definitiva_libera_o_ambiente_para_outro_tenant(
     adapter: DynamoDBControlPlane,
 ) -> None:
-    coordinator, admission = _coordinator(adapter, RefusedOnceClient(_DENIED))
+    coordinator, admission = _coordinator(adapter, RefusingClient(_DENIED))
     _seed(adapter, manifests=_full_manifests())
 
     with pytest.raises(ProcessorExecutionUnavailable, match=_DENIED):
@@ -91,7 +91,7 @@ def test_recusa_definitiva_libera_o_ambiente_para_outro_tenant(
 
 
 def test_retomada_apos_recusa_inicia_a_geracao_seguinte(adapter: DynamoDBControlPlane) -> None:
-    client = RefusedOnceClient(_DENIED)
+    client = RefusingClient(_DENIED)
     coordinator, _admission = _coordinator(adapter, client)
     _seed(adapter, manifests=_full_manifests())
     with pytest.raises(ProcessorExecutionUnavailable, match=_DENIED):
@@ -106,7 +106,7 @@ def test_retomada_apos_recusa_inicia_a_geracao_seguinte(adapter: DynamoDBControl
 
 
 def test_recusa_depois_de_reenvio_do_boto3_mantem_o_permit(adapter: DynamoDBControlPlane) -> None:
-    coordinator, _admission = _coordinator(adapter, RefusedOnceClient(_DENIED, retries=1))
+    coordinator, _admission = _coordinator(adapter, RefusingClient(_DENIED, retries=1))
     _seed(adapter, manifests=_full_manifests())
     with pytest.raises(ProcessorExecutionUnavailable, match=_DENIED):
         coordinator.resume(_TENANT, _RUN_ID)

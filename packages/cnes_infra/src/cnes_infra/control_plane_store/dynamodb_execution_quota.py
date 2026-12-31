@@ -12,6 +12,7 @@ from cnes_domain.control_plane import ControlPlaneErrorCode as ErrorCode
 from cnes_domain.environment_gate import AttemptOutcome, AttemptStatus, decide_attempt
 from cnes_infra.control_plane import item_key
 from cnes_infra.control_plane_store.dynamodb_environment_gate import attempts_key
+from cnes_infra.control_plane_store.dynamodb_gate_updates import REFUNDED
 from cnes_infra.control_plane_store.dynamodb_host import DynamoDBHost
 
 if TYPE_CHECKING:
@@ -31,6 +32,7 @@ _CONDITION: Final = (
     "(attribute_not_exists(#count) OR #count < :limit) "
     "AND (attribute_not_exists(#ids) OR NOT contains(#ids, :id))"
 )
+_UNREFUNDED: Final = " AND (attribute_not_exists(#refunded) OR #refunded < :token)"
 _NAMES: Final = {
     "#entity": "entity",
     "#expires": "expires_at",
@@ -46,10 +48,16 @@ def _expires_at(command: ConsumeExecutionAttempt) -> int:
 
 
 def _attempt_update(command: ConsumeExecutionAttempt) -> dict[str, Any]:
+    condition, names = _CONDITION, _NAMES
+    guard: Item = {}
+    if command.token is not None:
+        condition += _UNREFUNDED
+        names = {**_NAMES, "#refunded": REFUNDED}
+        guard = {":token": {"N": str(command.token)}}
     return {
         "UpdateExpression": _UPDATE,
-        "ConditionExpression": _CONDITION,
-        "ExpressionAttributeNames": _NAMES,
+        "ConditionExpression": condition,
+        "ExpressionAttributeNames": names,
         "ExpressionAttributeValues": {
             ":entity": {"S": _ENTITY},
             ":expires": {"N": str(_expires_at(command))},
@@ -57,6 +65,7 @@ def _attempt_update(command: ConsumeExecutionAttempt) -> dict[str, Any]:
             ":idset": {"SS": [command.dispatch_id]},
             ":id": {"S": command.dispatch_id},
             ":limit": {"N": str(command.limit)},
+            **guard,
         },
         # Both outcomes return the item the atomic write saw: the decision reads only that.
         "ReturnValues": "ALL_OLD",
@@ -72,8 +81,12 @@ def _ledger(item: Item) -> tuple[int, frozenset[str]]:
 def _rejected(item: Item, command: ConsumeExecutionAttempt) -> AttemptOutcome:
     # A rejected write never counts, even if its old item does not explain the rejection.
     attempts, counted = _ledger(item)
-    replay = command.dispatch_id in counted
-    status = AttemptStatus.ALREADY_COUNTED if replay else AttemptStatus.EXHAUSTED
+    refunded = int(item.get(REFUNDED, {"N": "0"})["N"])
+    status = AttemptStatus.EXHAUSTED
+    if command.dispatch_id in counted:
+        status = AttemptStatus.ALREADY_COUNTED
+    elif command.token is not None and refunded >= command.token:
+        status = AttemptStatus.REFUNDED
     return AttemptOutcome(status, attempts, command.limit)
 
 
@@ -84,7 +97,8 @@ class DynamoDBExecutionQuota(DynamoDBHost):
         """Conta a tentativa do dispatch uma vez no mês UTC com um UpdateItem condicional.
 
         Returns: Escrita aplicada: `decide_attempt` sobre o item anterior. Rejeitada:
-            ALREADY_COUNTED com o dispatch no conjunto, senão EXHAUSTED; nunca COUNTED.
+            ALREADY_COUNTED com o dispatch no conjunto, REFUNDED com o permit já devolvido,
+            senão EXHAUSTED; nunca COUNTED.
         Raises: Conflict: Conflito transacional persistente.
             ClientError: Outro erro do DynamoDB, inclusive rejeição sem o item antigo.
         """

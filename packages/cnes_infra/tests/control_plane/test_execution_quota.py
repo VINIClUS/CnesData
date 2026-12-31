@@ -126,7 +126,7 @@ def test_falha_de_start_conta_como_tentativa(quota: _Quota) -> None:
     admission = EnvironmentAdmission(AdmissionDependencies(adapter, _AbsentProbe()), ENV, 300)
     assert admission.admit(HOLDER, NOW) == UnitAdmission(ENV, 1)
 
-    # StartExecution raised: the caller only settles the permit, nothing refunds the attempt.
+    # StartExecution raised without a proven refusal: settling the permit refunds nothing.
     admission.settle(HOLDER, NOW)
 
     assert _ledger(client) == (1, {DISPATCH})

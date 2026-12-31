@@ -10,8 +10,12 @@ import pytest
 
 from cnes_domain.control_plane.enums import DispatchOutcome, DispatchState
 from cnes_domain.control_plane.errors import Conflict, ControlPlaneErrorCode
-from cnes_domain.environment_gate.gate import REFUSED_START_STATE
-from cnes_domain.environment_gate.ports import UnitAdmission
+from cnes_domain.environment_gate.gate import REFUSED_START_STATE, AttemptRefund
+from cnes_domain.environment_gate.ports import (
+    ExecutionObservation,
+    ExecutionPresence,
+    UnitAdmission,
+)
 from cnes_domain.execution.ports import ExecutionStartRefused
 from cnes_domain.orchestration.dispatch_compensation import record_refused_start
 from cnes_domain.orchestration.dispatch_start import StartAdmission
@@ -77,6 +81,29 @@ def test_envio_recusado_fecha_o_dispatch_e_libera_o_permit_sem_carencia(native: 
     (release,) = gate.releases
     assert (release.resolution, release.anchor) == ("START_REFUSED", NOW)
     assert json.loads(release.proof)["resolution"] == "START_REFUSED"
+    assert release.refund is None
+
+
+def test_recusa_provada_pede_a_devolucao_da_tentativa_contada(native: Any) -> None:
+    gate, _probe, _control, service = _marked(native, _sent(), REFUSED_START_STATE)
+    gate.permit = replace(gate.permit, attempt_period="2026-09")
+
+    service.reconcile(NOW + SECOND)
+
+    (release,) = gate.releases
+    assert release.refund == AttemptRefund("2026-09", HOLDER.dispatch_id)
+
+
+def test_execucao_terminada_nao_devolve_mesmo_com_a_marca(native: Any) -> None:
+    gate, probe, _control, service = _marked(native, _sent(), REFUSED_START_STATE)
+    gate.permit = replace(gate.permit, attempt_period="2026-09")
+    ref = _ref(HOLDER.dispatch_id)
+    probe.observation = ExecutionObservation(ExecutionPresence.TERMINAL, ref)
+
+    service.reconcile(NOW + SECOND)
+
+    (release,) = gate.releases
+    assert (release.resolution, release.refund) == ("TERMINAL", None)
 
 
 @pytest.mark.parametrize(
@@ -172,6 +199,7 @@ def test_recusa_grava_a_marca_com_o_claim_do_envio(caplog: pytest.LogCaptureFixt
 
     (recorded,) = control.commands
     assert (recorded.claim, recorded.refused_at, recorded.environment) == (_claim(), NOW, ENV)
+    assert recorded.attempt_period == "2026-10"
     assert caplog.messages == [
         f"dispatch_start_refused tenant_id={HOLDER.tenant_id} run_id={HOLDER.run_id} "
         f"dispatch_id={HOLDER.dispatch_id} error=AccessDeniedException recorded=True"

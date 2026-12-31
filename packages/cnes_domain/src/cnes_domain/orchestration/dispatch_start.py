@@ -16,7 +16,7 @@ from cnes_domain.control_plane import (
     RefuseRunDispatchStart,
     request_sha256,
 )
-from cnes_domain.environment_gate import DeferralReason, DispatchDeferred
+from cnes_domain.environment_gate import DeferralReason, DispatchDeferred, execution_period
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -70,6 +70,7 @@ class StartAdmission:
             claim=claim,
             refused_at=self.now,
             environment=self.admission.environment or "prod",
+            attempt_period=execution_period(self.now),
         )
 
 

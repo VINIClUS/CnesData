@@ -4,6 +4,8 @@
 > Jenkins ([ADR 0007](../../adr/0007-jenkins-na-entrega.md)).
 > Ainda vale: a §6 (backup e recuperação) segue citada por runbooks, como o
 > [de restauração trimestral](../../runbooks/quarterly-restore.md), e o PITR de 35 dias está no IaC.
+> Superado: contar todo `StartExecution` na cota mensal. Desde 2026-12-27, a recusa provada
+> [devolve a tentativa](../../architecture/run-saga.md#a-tentativa-volta-para-a-cota).
 > Documento atual: [release](../../runbooks/release.md) e [rollback](../../runbooks/rollback.md).
 
 **Date:** 2026-08-29  
