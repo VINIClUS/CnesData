@@ -95,6 +95,10 @@ artefato. Use `Refs`, nunca palavra de fechamento: o merge no `main` não fecha 
 
 ## Promoção (`main`)
 
+Se a imagem do processor em produção é anterior à correção da
+[#843](https://github.com/VINIClUS/CnesData/issues/843), confira antes as
+[runs em `PUBLISHING`](aws-runtime-validation.md#runs-em-publishing-antes-de-trocar-a-imagem).
+
 Disparada por polling no `main` depois do merge do release PR, ou à mão com parâmetros. Se um
 build falhar antes do checkout, o polling para de ver o SCM: dispare o próximo à mão.
 
