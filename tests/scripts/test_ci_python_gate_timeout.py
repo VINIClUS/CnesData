@@ -234,6 +234,8 @@ def test_fases_preservam_selecao_cobertura_e_motivos_de_skip(tmp_path: Path) -> 
     )
     assert len(result.pytest_argv) == 3
     _assert_root_selection(result.pytest_argv[2])
+    assert result.pytest_argv[0][-2:] == ("-n", "2")
+    assert "-n" not in result.pytest_argv[1]
     _assert_real_pytest_skip_reason(tmp_path, result.pytest_argv[0])
     for args, selection in zip(result.pytest_argv[:2], selections, strict=True):
         paths, markers, config, report = selection
