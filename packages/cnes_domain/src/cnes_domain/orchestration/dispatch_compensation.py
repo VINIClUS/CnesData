@@ -1,4 +1,4 @@
-"""Falha do início: para a execução não registrada ou marca e fecha o envio recusado."""
+"""Compensação do início que falhou e provas que permitem soltar o permit."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from cnes_domain.control_plane import (
     Conflict,
     DispatchOutcome,
+    DispatchStartClaim,
     DispatchState,
     FinishRunDispatch,
     RunState,
@@ -160,6 +161,37 @@ def record_refused_start(
 def permit_dispatch(control_plane: ControlPlanePort, permit: UnitPermit) -> RunDispatch | None:
     """Returns: Dispatch gravado na run do dono do permit, de qualquer geração."""
     return control_plane.get_run_dispatch(permit.holder.tenant_id, permit.holder.run_id)
+
+
+def reserved_claim(
+    dispatch: RunDispatch, permit: UnitPermit, request_sha256: str
+) -> DispatchStartClaim:
+    """Returns: Claim que cancela a reserva do dispatch dono do permit antes do envio."""
+    return DispatchStartClaim(
+        dispatch_id=dispatch.dispatch_id,
+        generation=dispatch.generation,
+        permit_token=permit.token,
+        fence_version=permit.fence_version or 0,
+        request_sha256=request_sha256,
+        promotion_id=permit.canary_promotion_id,
+    )
+
+
+def supersedes(dispatch: RunDispatch | None, permit: UnitPermit) -> bool:
+    """Returns: True se a run já abriu uma geração posterior à do dono do permit."""
+    return (
+        dispatch is not None
+        and permit.generation is not None
+        and dispatch.dispatch_id != permit.holder.dispatch_id
+        and dispatch.generation > permit.generation
+    )
+
+
+def unsent_evidence(control_plane: ControlPlanePort, permit: UnitPermit) -> dict[str, object]:
+    """Returns: Dispatch cancelado antes do envio, ou o da geração que superou o permit."""
+    dispatch = permit_dispatch(control_plane, permit)
+    name = "superseded_by" if supersedes(dispatch, permit) else "cancellation"
+    return {name: dispatch.model_dump(mode="json") if dispatch else None}
 
 
 def close_refused_start(control_plane: ControlPlanePort, permit: UnitPermit, now: datetime) -> bool:

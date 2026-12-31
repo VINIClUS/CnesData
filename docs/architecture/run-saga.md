@@ -179,8 +179,8 @@ A própria compensação pode parar no meio:
 - **`StopExecution` falha.** A execução segue viva, o dispatch não é fechado e o semáforo fica
   ocupado até o `reconcile` ver o fim dela.
 - **Fechar o dispatch falha.** A execução já recebeu o pedido de parada, mas o dispatch parece vivo.
-- **Liquidar falha.** O dispatch está fechado, e só o semáforo continua ocupado. Se a run reservar
-  outra geração antes da correção, ele fica preso (ver a exceção abaixo).
+- **Liquidar falha.** O dispatch está fechado, e só o semáforo continua ocupado. O `reconcile`
+  seguinte o libera, mesmo que a run já tenha reservado outra geração (ver abaixo).
 
 Quem costuma corrigir é o `reconcile` (`EnvironmentAdmission.reconcile`). Ele olha o dono atual do
 semáforo e pergunta ao Step Functions o que aconteceu com aquela execução:
@@ -188,17 +188,26 @@ semáforo e pergunta ao Step Functions o que aconteceu com aquela execução:
 | Resposta | O que o `reconcile` faz |
 |---|---|
 | Rodando | Completa o bind que faltou ou renova o lease: a recuperação é para a frente |
-| Terminada | Se o dispatch gravado na run ainda for o do dono do semáforo, fecha-o com o resultado real e libera o semáforo |
+| Terminada | Se o dispatch gravado na run ainda for o do dono do semáforo, fecha-o com o resultado real; em seguida, libera o semáforo |
 | Não existe, dispatch `RESERVED` | Cancela a reserva e libera o semáforo |
 | Não existe, mas o semáforo tem a referência dela | Nada; o semáforo continua ocupado |
 | Não existe, semáforo marcado `REFUSED` | Fecha o dispatch como `FAILED`, se ainda for o dele e estiver aberto, e libera o semáforo com `START_REFUSED` |
 | Não existe, dispatch `STARTING` sem a marca de recusa | Nada; o semáforo continua ocupado, porque a execução ainda pode aparecer |
 
-Há uma exceção que vale para qualquer resposta, menos a do semáforo marcado `REFUSED`. Se a run abre
-uma geração nova com o semáforo ainda na anterior (por exemplo, 2 e 1), todos os tenants ficam bloqueados, sem saída automática. O motivo
-é que o dispatch gravado na run já não é o do dono do semáforo. Assim, o `reconcile` não completa o
-bind, não renova, não cancela e não libera. Isso pode ocorrer quando a liquidação falha e a run
-segue para a geração seguinte.
+A run pode abrir uma geração nova com o semáforo ainda na anterior (por exemplo, 2 e 1), quando a
+liquidação falha e a run segue. O dispatch gravado já não é o do dono do semáforo: a geração dele foi
+**superada**. O `reconcile` nunca escreve no dispatch atual por causa dela e só libera com prova sobre
+a execução do dono:
+
+| Situação do dono superado | O que o `reconcile` faz |
+|---|---|
+| Execução terminada, com a mesma referência e entrada | Libera com `TERMINAL` |
+| Não existe, semáforo `RESERVED` | Libera com `CANCEL_BEFORE_SEND`: sem `STARTING` não houve envio, e a reserva superada não pode mais ser reivindicada. A prova traz `superseded_by` |
+| Não existe, semáforo `REFUSED` | Libera com `START_REFUSED` |
+| Não existe, semáforo `STARTING` | Nada: a geração anterior pode ter sido fechada por compensação, com uma execução que o `DescribeExecution` ainda não mostra. O semáforo sai quando o fim dela aparecer |
+| Rodando, ou não existe com referência gravada | Nada |
+
+A marca `REFUSED` vale em qualquer geração: ela fica no semáforo, e não no dispatch que a run sobrescreve.
 
 Limites do `reconcile`:
 
@@ -232,8 +241,6 @@ da AWS não foi verificado aqui. A operação está em
 - Um início com erro ambíguo cuja execução nunca apareceu prende o semáforo do ambiente, sem saída
   automática, e bloqueia todos os tenants. O mesmo vale se o processo cair, ou
   o DynamoDB falhar, entre a recusa e a gravação da marca no semáforo.
-- [#819](https://github.com/VINIClUS/CnesData/issues/819): se a run reservar outra geração enquanto o semáforo ainda é da anterior e não tem a marca de recusa, ele fica preso, sem saída
-  automática. Bloqueia todos os tenants (ver [acima](#quando-a-compensação-falha)).
 - Fora da política de produção, um dispatch sem `start_claim` e com lease vencido deixa de contar
   como ativo (`get_active_run_dispatch`). Aí `after_persist` pode iniciar outra wave, se nenhuma
   unit da run tiver lease vivo (ver [quem chama quem](runtime-coupling.md#quem-chama-quem)).
