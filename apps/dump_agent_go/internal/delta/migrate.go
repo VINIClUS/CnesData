@@ -114,7 +114,6 @@ func identitySealer(root string, codec *identityCodec) func(record) record {
 	return func(r record) record { return r }
 }
 
-// copyBucket sorts before writing: unordered puts in one bbolt transaction cost quadratic time.
 func copyBucket(from, to *bbolt.Bucket, seal func(record) record) error {
 	var records []record
 	err := from.ForEach(func(key, value []byte) error {
@@ -131,9 +130,14 @@ func copyBucket(from, to *bbolt.Bucket, seal func(record) record) error {
 	if err != nil {
 		return err
 	}
+	return putSorted(to, records)
+}
+
+// putSorted sorts before writing: unordered puts in one bbolt transaction cost quadratic time.
+func putSorted(b *bbolt.Bucket, records []record) error {
 	slices.SortFunc(records, func(l, r record) int { return bytes.Compare(l.key, r.key) })
 	for _, r := range records {
-		if err := to.Put(r.key, r.value); err != nil {
+		if err := b.Put(r.key, r.value); err != nil {
 			return err
 		}
 	}

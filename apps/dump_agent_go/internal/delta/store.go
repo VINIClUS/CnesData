@@ -168,12 +168,7 @@ func (p *PendingTx) Replace(hashes map[string][32]byte) error {
 		if err != nil {
 			return err
 		}
-		for pk, hash := range hashes {
-			if err := p.store.codec.put(b, pk, hash[:]); err != nil {
-				return err
-			}
-		}
-		return nil
+		return p.store.codec.putAll(b, hashes)
 	})
 }
 
@@ -187,10 +182,8 @@ func (p *PendingTx) Commit() error {
 		if b == nil {
 			return errors.New("pending_missing")
 		}
-		for pk, hash := range p.puts {
-			if err := p.store.codec.put(b, pk, hash[:]); err != nil {
-				return err
-			}
+		if err := p.store.codec.putAll(b, p.puts); err != nil {
+			return err
 		}
 		if err := promote(tx, p.key, b); err != nil {
 			return err

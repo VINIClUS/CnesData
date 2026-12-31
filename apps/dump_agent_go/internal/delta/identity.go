@@ -91,6 +91,18 @@ func (c *identityCodec) put(b *bbolt.Bucket, identity string, hash []byte) error
 	return b.Put(c.sealRecord([]byte(identity), hash))
 }
 
+func (c *identityCodec) putAll(b *bbolt.Bucket, hashes map[string][32]byte) error {
+	records := make([]record, 0, len(hashes))
+	for identity, hash := range hashes {
+		if identity == "" {
+			return bbolt.ErrKeyRequired
+		}
+		key, value := c.sealRecord([]byte(identity), hash[:])
+		records = append(records, record{key, value})
+	}
+	return putSorted(b, records)
+}
+
 func (c *identityCodec) read(key, value []byte) (string, [32]byte, error) {
 	var hash [32]byte
 	identity, err := c.open(identityContext, key)

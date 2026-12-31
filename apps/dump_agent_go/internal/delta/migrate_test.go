@@ -1,10 +1,13 @@
 package delta
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -314,4 +317,58 @@ func TestMigracaoGravaEmOrdemDeChave(t *testing.T) {
 	})
 	require.ErrorIs(t, err, bbolt.ErrKeyTooLarge)
 	require.Equal(t, want, written)
+}
+
+func TestGravacaoEmLoteSegueOrdemDaChaveCifrada(t *testing.T) {
+	s := abreStore(t)
+	codec, err := newIdentityCodec(bytes.Repeat([]byte{7}, identityKeySize))
+	require.NoError(t, err)
+	oversized := strings.Repeat("x", bbolt.MaxKeySize)
+	limit, _ := codec.sealRecord([]byte(oversized), nil)
+	hashes := map[string][32]byte{oversized: {}}
+	var want []string
+	for i := range 500 {
+		identity := fmt.Sprintf("%04d", i)
+		hashes[identity] = [32]byte{byte(i), byte(i >> 8)}
+		if key, _ := codec.sealRecord([]byte(identity), nil); bytes.Compare(key, limit) < 0 {
+			want = append(want, identity)
+		}
+	}
+	require.NotEmpty(t, want)
+	written := map[string][32]byte{}
+	err = s.db.Update(func(tx *bbolt.Tx) error {
+		b, err := tx.CreateBucket([]byte("destino"))
+		require.NoError(t, err)
+		err = codec.putAll(b, hashes)
+		require.NoError(t, b.ForEach(func(key, value []byte) error {
+			identity, hash, err := codec.read(key, value)
+			written[identity] = hash
+			return err
+		}))
+		return err
+	})
+	require.ErrorIs(t, err, bbolt.ErrKeyTooLarge)
+	require.ElementsMatch(t, want, slices.Collect(maps.Keys(written)))
+	for identity, hash := range written {
+		require.Equal(t, hashes[identity], hash, identity)
+	}
+}
+
+// Rollback hides the write order from callers. The batch rejects the empty identity before writing
+// anything; a loop over the map would return either error, depending on the iteration order.
+func TestReplaceECommitGravamEmLote(t *testing.T) {
+	s := abreStore(t)
+	ref := referenciaPendente("full", 1)
+	raw, err := s.BeginPendingRef(ref)
+	require.NoError(t, err)
+	legacy, err := s.BeginPending(ref.SourceKey, "job")
+	require.NoError(t, err)
+	invalid := map[string][32]byte{"": {}, strings.Repeat("x", bbolt.MaxKeySize): {}}
+	for identity, hash := range invalid {
+		require.NoError(t, legacy.Put(identity, hash))
+	}
+	for range 64 {
+		require.ErrorIs(t, raw.Replace(invalid), bbolt.ErrKeyRequired)
+		require.ErrorIs(t, legacy.Commit(), bbolt.ErrKeyRequired)
+	}
 }
