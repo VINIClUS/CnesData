@@ -294,7 +294,8 @@ MIG-014. O script confere cinco coisas:
 5. Um `PutObject` com `IfNoneMatch='*'` dos **mesmos bytes** do manifest falha com
    `PreconditionFailed`. Use os mesmos bytes: se a condição não valer, nada muda.
 
-O IaC (`deploy/aws/raw/main.tf`, em `bc7ffb07`) não declara regra de lifecycle; cite isso na issue. A credencial
+O IaC (`deploy/aws/raw/main.tf`, em `bc7ffb07`) não declara regra de lifecycle; cite isso na issue.
+A credencial
 alvo não tem `s3:GetLifecycleConfiguration`, e o atestado não usa credencial mais ampla para ler a
 configuração viva.
 
