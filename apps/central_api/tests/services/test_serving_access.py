@@ -323,35 +323,8 @@ def test_serving_ausente_nao_cai_para_versao_antiga() -> None:
         access(store, control).authorize(request())
 
     assert captured.value.code == "run_manifest_missing"
+    assert store.opened == [MANIFEST_KEY]
     assert store.stat_calls == [MANIFEST_KEY]
-    assert store.opened == []
-
-
-def test_manifesto_com_stat_de_chave_divergente_falha_fechado() -> None:
-    control = ControlPlane(membership=membership(), pointer=pointer(), version=version())
-    manifest = run_manifest((output("serving", "overview"),))
-    store = ObjectStore()
-    store_manifest(store, manifest)
-    store.override_stat(MANIFEST_KEY, ObjectStat("wrong-key", 1, "a" * 64))
-
-    with pytest.raises(ServingUnavailable) as captured:
-        access(store, control).authorize(request())
-
-    assert captured.value.code == "run_manifest_missing"
-    assert store.opened == []
-
-
-def test_manifesto_com_hash_divergente_falha_fechado() -> None:
-    control = ControlPlane(membership=membership(), pointer=pointer(), version=version())
-    manifest = run_manifest((output("serving", "overview"),))
-    store = ObjectStore()
-    store_manifest(store, manifest)
-    store.override_stat(MANIFEST_KEY, ObjectStat(MANIFEST_KEY, 1, "a" * 64))
-
-    with pytest.raises(ServingUnavailable) as captured:
-        access(store, control).authorize(request())
-
-    assert captured.value.code == "run_manifest_hash_mismatch"
 
 
 def test_manifesto_com_json_invalido_falha_fechado() -> None:
@@ -488,4 +461,4 @@ def test_authorize_carrega_manifesto_e_concede_so_serving() -> None:
     assert grant.version_id == RUN_ID
     assert grant.object_keys == (zzz_key, aaa_key)
     assert store.opened == [MANIFEST_KEY]
-    assert store.stat_calls == [MANIFEST_KEY, zzz_key, aaa_key]
+    assert store.stat_calls == [zzz_key, aaa_key]

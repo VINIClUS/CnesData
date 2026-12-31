@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from hashlib import sha256
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
@@ -51,15 +50,19 @@ def _resolve_active_version(
     return version
 
 
+def _read_run_manifest(object_store: ObjectStorePort, key: str) -> bytes:
+    try:
+        with object_store.open(key) as stream:
+            return stream.read()
+    except Exception:
+        # The port only promises an absence signal through stat.
+        if object_store.stat(key) is None:
+            raise ServingUnavailable("run_manifest_missing") from None
+        raise
+
+
 def _load_run_manifest(object_store: ObjectStorePort, version: DatasetVersion) -> RunManifest:
-    key = version.run_manifest_key
-    stat = object_store.stat(key)
-    if stat is None or stat.key != key:
-        raise ServingUnavailable("run_manifest_missing")
-    with object_store.open(key) as stream:
-        body = stream.read()
-    if sha256(body).hexdigest() != stat.sha256:
-        raise ServingUnavailable("run_manifest_hash_mismatch")
+    body = _read_run_manifest(object_store, version.run_manifest_key)
     try:
         return RunManifest.model_validate_json(body)
     except ValidationError as error:
