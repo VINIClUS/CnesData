@@ -21,6 +21,7 @@ import (
 	"github.com/cnesdata/dumpagent/internal/extractor"
 	"github.com/cnesdata/dumpagent/internal/manifest"
 	"github.com/cnesdata/dumpagent/internal/queue"
+	"github.com/cnesdata/dumpagent/internal/secrets"
 	"github.com/cnesdata/dumpagent/internal/upload"
 	"github.com/cnesdata/dumpagent/internal/worker"
 	pq "github.com/parquet-go/parquet-go"
@@ -29,7 +30,7 @@ import (
 
 func newDeltaStore(t *testing.T) *delta.Store {
 	t.Helper()
-	store, err := delta.Open(filepath.Join(t.TempDir(), "delta.db"))
+	store, err := delta.Open(filepath.Join(t.TempDir(), "delta.db"), secrets.NewStore(t.TempDir()))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	return store
@@ -60,7 +61,7 @@ func newRawExecutor(t *testing.T) *worker.JobExecutor {
 	out, err := queue.Open(filepath.Join(directory, "outbox.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = out.Close() })
-	store, err := delta.Open(filepath.Join(directory, "delta.db"))
+	store, err := delta.Open(filepath.Join(directory, "delta.db"), secrets.NewStore(directory))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	return &worker.JobExecutor{DeltaStore: store, RawOutbox: out,

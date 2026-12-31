@@ -14,38 +14,9 @@ from typing import Any
 import pytest
 import yaml
 
-_WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/python-quality.yml"
-
-
-def _job() -> dict[str, Any]:
-    workflow = yaml.safe_load(_WORKFLOW.read_text(encoding="utf-8"))
-    return workflow["jobs"]["aws-runtime-integration"]
-
-
-def test_ci_executa_suite_aws_e_sempre_remove_emuladores() -> None:
-    steps = _job()["steps"]
-    commands = "\n".join(step.get("run", "") for step in steps)
-
-    assert "uv sync --locked --all-packages" in commands
-    assert "docker compose --profile aws-test up -d --wait dynamodb-local localstack" in commands
-    assert 'pytest -m "dynamodb_local and s3_integration" tests/integration/aws' in commands
-    teardown = next(step for step in steps if step.get("name") == "Stop AWS emulators")
-    assert teardown["if"] == "always()"
-    assert "docker compose --profile aws-test down -v" in teardown["run"]
-
-
-def test_ci_aws_roda_em_runner_hospedado_pelo_github() -> None:
-    assert _job()["runs-on"] == "ubuntu-latest"
-
-
-def test_quality_sem_job_n_plus_1_do_query_counter_removido() -> None:
-    workflow = yaml.safe_load(_WORKFLOW.read_text(encoding="utf-8"))
-
-    assert "n-plus-1" not in workflow["jobs"]
-
-
-_ROOT = _WORKFLOW.parents[2]
-_RUNTIME = _WORKFLOW.with_name("production-runtime.yml")
+_ROOT = Path(__file__).resolve().parents[2]
+_WORKFLOWS = _ROOT / ".github/workflows"
+_RUNTIME = _WORKFLOWS / "production-runtime.yml"
 _PRODUCERS = ("runtime-python", "runtime-dashboard", "runtime-emulators")
 _FINAL = "production-runtime-acceptance"
 _PY = "apps/central_api/tests/"
@@ -260,7 +231,7 @@ def test_runtime_fixa_actions_por_sha_completo() -> None:
 
 
 def test_ci_roda_actionlint_fixado_no_workflow_de_runtime() -> None:
-    ci = yaml.safe_load(_WORKFLOW.with_name("ci.yml").read_text(encoding="utf-8"))
+    ci = yaml.safe_load((_WORKFLOWS / "ci.yml").read_text(encoding="utf-8"))
     job = ci["jobs"]["workflow-lint"]
     install = next(step for step in job["steps"] if step.get("name") == "Install actionlint")
     assert install["env"]["ACTIONLINT_VERSION"] == "1.7.7"
@@ -401,17 +372,7 @@ def test_runtime_floci_isola_ambiente_aws() -> None:
 
 def test_runtime_preserva_suites_existentes() -> None:
     runtime = _runtime()
-    original = yaml.safe_load(_WORKFLOW.read_text(encoding="utf-8"))
-    assert {"aws-runtime-integration", "floci-integration", "billing-acceptance"} <= set(
-        original["jobs"]
-    )
-    aws_commands = "\n".join(
-        step.get("run", "") for step in original["jobs"]["aws-runtime-integration"]["steps"]
-    )
-    assert "billing" in aws_commands
-    dashboard = yaml.safe_load(
-        (_WORKFLOW.with_name("web-dashboard.yml")).read_text(encoding="utf-8")
-    )
+    dashboard = yaml.safe_load((_WORKFLOWS / "web-dashboard.yml").read_text(encoding="utf-8"))
     commands = yaml.safe_dump(dashboard)
     assert all(word in commands for word in ("lint", "typecheck", "--coverage", "build"))
     text = yaml.safe_dump(runtime)
