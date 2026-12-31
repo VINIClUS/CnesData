@@ -22,6 +22,7 @@ _DYNAMODB_PATHS = (
     "tests/chaos/test_stripe_projection_failures.py",
     "apps/central_api/tests/routes/test_agent_provisioning_aws.py",
     "packages/cnes_infra/tests/auth/test_control_plane_auth_coexistence.py",
+    "tests/integration/gate_versions",
 )
 _DYNAMODB_STEP = "Run DynamoDB Local suites"
 _DYNAMODB_CHECK = "Validate DynamoDB Local report"

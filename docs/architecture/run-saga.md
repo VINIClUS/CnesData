@@ -165,11 +165,24 @@ tentada só no semáforo, e a tentativa continua contada.
 - **O que continua contando:** erro ambíguo, recusa depois de reenvio do boto3, execução compensada,
   reserva cancelada antes do envio e recusa cuja marca não foi gravada.
 - **Dispatch contado em dois meses.** Uma reentrada depois da virada conta de novo no mês novo. Só
-  volta a tentativa do envio recusado; a outra fica contada.
-- **Versões misturadas.** A versão anterior ignora os dois campos. Se ela gravar a marca, o mês fica
-  de fora; se ela liberar o semáforo, nada é descontado. Nos dois casos a tentativa não volta. Já uma
-  recusa marcada pela versão nova e ainda não liberada é devolvida quando a versão nova a liquidar,
-  mesmo depois de um rollback. O erro é sempre para mais, nunca acima de 200 inícios.
+  volta a tentativa do envio recusado; a outra fica contada (exceção nas versões misturadas).
+- **Versões misturadas.** A versão anterior ignora os dois campos. Se ela gravar a marca, o mês não é
+  registrado; se ela liberar o semáforo, nada é descontado e a tentativa não volta. Já uma recusa
+  marcada pela versão nova e ainda não liberada é devolvida quando a versão nova a liquidar, mesmo
+  depois de um rollback. O erro no mês do envio é sempre para mais, nunca acima de 200 inícios.
+- **Mês que sobra no semáforo.** Quando a versão anterior libera uma recusa marcada pela nova, o
+  `attempt_period` fica no item. Se ela marcar outra recusa depois, a versão nova devolve a
+  tentativa daquele mês, caso o dispatch esteja contado nele. No mesmo mês, é a devolução correta.
+  Se o dispatch foi contado nos dois meses, ela sai do mês antigo, e o mês do envio fica com a
+  tentativa a mais.
+- **Rollback para antes da [#840](https://github.com/VINIClUS/CnesData/pull/840).** Essa versão não
+  conhece a marca: retém o permit em `REFUSED`, e o semáforo fica ocupado para todos os tenants até a
+  versão nova voltar.
+- **Verificado.** `tests/integration/gate_versions` roda o código anterior à #837 e o anterior à #848
+  contra o atual, sobre a mesma tabela no DynamoDB Local
+  ([#856](https://github.com/VINIClUS/CnesData/issues/856)). Nenhum permit saiu sem prova e nenhuma
+  tentativa voltou duas vezes. A liberação e a recusa feitas pela versão nova removem ou sobrescrevem
+  o `attempt_period` deixado pela anterior.
 
 Esta regra substitui, por decisão do dono do repositório, a da
 [#373](https://github.com/VINIClUS/CnesData/issues/373), em que toda falha de início contava.
@@ -181,6 +194,13 @@ passada nem espera crescente. Cada ciclo custa uma chamada recusada, a consulta 
 escritas no DynamoDB. O sinal é o log `dispatch_start_refused` e, no recovery agendado, o alarme
 `processor-degraded`, porque a passada termina com falha. O alarme de cota esgotada não dispara por
 recusa.
+
+Por decisão do dono do repositório ([#857](https://github.com/VINIClUS/CnesData/issues/857)), dois
+comportamentos são aceitos como estão:
+
+- **Recusa persistente.** Sem backoff nem teto de recusas seguidas. O limite é o ritmo do recovery, e
+  o sinal é o log `dispatch_start_refused`.
+- **Recontagem do permit novo.** No máximo uma tentativa a mais por dispatch, sem devolução.
 
 ## Quando a compensação falha
 
