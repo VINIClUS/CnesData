@@ -6,6 +6,7 @@ from datetime import timedelta
 from hashlib import sha256
 from typing import TYPE_CHECKING, Literal
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -26,6 +27,10 @@ RAW_PAIRS: dict[RawSource, tuple[str, ...]] = {
     "BPA_MAG": ("BPA_C", "BPA_I"),
     "SIA_LOCAL": ("SIA_APA", "SIA_BPI", "SIA_BPIHST", "DIM_SIGTAP", "DIM_MUNICIPIO"),
 }
+
+
+class CompetenciaFutura(ValueError):
+    pass
 
 
 class RawEnqueueRequest(BaseModel):
@@ -55,6 +60,9 @@ class RawEnqueueService:
 
     def enqueue(self, request: RawEnqueueRequest, key: str) -> list[str]:
         now = self._clock()
+        current = now.astimezone(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m")
+        if request.competencia > current:
+            raise CompetenciaFutura("competencia_future")
         canonical = request.model_copy(
             update={
                 "sources": tuple(sorted(request.sources or RAW_PAIRS)),

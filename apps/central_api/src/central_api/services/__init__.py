@@ -7,7 +7,11 @@ from central_api.services.billing_gates import (
     TenantAccountResolver,
 )
 from central_api.services.delta_policy import DeltaPolicy
-from central_api.services.raw_enqueue import RawEnqueueRequest, RawEnqueueService
+from central_api.services.raw_enqueue import (
+    CompetenciaFutura,
+    RawEnqueueRequest,
+    RawEnqueueService,
+)
 from central_api.services.raw_ingestion import RawIngestionService, RegisterRawManifest
 from central_api.services.raw_upload import (
     RawUploadConflict,
@@ -29,6 +33,7 @@ __all__ = (
     "AgentAdmission",
     "ApiBillingGates",
     "BillingAccountMissing",
+    "CompetenciaFutura",
     "DeltaPolicy",
     "EdgeAgentRegistry",
     "EntitledServingAccess",

@@ -55,6 +55,8 @@ Repetir a mesma chave devolve os mesmos dez IDs. A opção `sources` limita
 as fontes (`CNES_LOCAL`, `SIHD`, `BPA_MAG`, `SIA_LOCAL`);
 `cnes_snapshot_mode=DELTA` só altera CNES. Reutilizar a chave com outro
 pedido durante 24 horas retorna 409.
+Competência posterior ao mês corrente em America/Sao_Paulo retorna 422
+`competencia_future`, sem criar job.
 
 Os testes Go de outbox cobrem interrupções antes e depois
 do upload, replay do spool, erro transitório e perda de fence.
