@@ -12,6 +12,11 @@ estão em [release.md](release.md).
 Nenhum caminho mexe em dados: o que o processor novo gravou no DynamoDB e no S3 (raw e
 serving) continua lá.
 
+O processor antigo, porém, continua gravando. Uma imagem anterior à correção da
+[#843](https://github.com/VINIClUS/CnesData/issues/843) pode retomar uma run antiga e fazer o
+dashboard voltar a dados antigos, e a imagem nova não desfaz isso. Antes do caminho 1, confira as
+[runs em `PUBLISHING`](aws-runtime-validation.md#runs-em-publishing-antes-de-trocar-a-imagem).
+
 ## 1. Promote com `RELEASE_TREE`
 
 Rode o job `cnesdata-prod/promote` com `RELEASE_TREE=prod/<AAAA-MM-DD>.<n>`, a tag da

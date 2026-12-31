@@ -436,11 +436,40 @@ são o que impede replay de execução terminal, e a edição manual os contorna
   processor. A imagem antiga passa pelo mesmo `validate_state_machine`: a state machine precisa
   continuar compatível com o `AWS_PROCESSOR_CONTAINER_NAME` e o literal `LEASE_SECONDS`
   daquela revisão, senão o boot falha fechado.
+- Voltar o processor para uma imagem anterior à correção da
+  [#843](https://github.com/VINIClUS/CnesData/issues/843) pode regredir o pointer: ela não compara a
+  ordem das runs. Antes, siga
+  [Runs em PUBLISHING](#runs-em-publishing-antes-de-trocar-a-imagem).
 - Não há rollback de dados. O pointer do dataset só muda por CAS, o audit é imutável pela
   retenção `COMPLIANCE`, e claims e dispatches de generation antiga são recusados pelo
   fencing. Esperado, mas não coberto por este gate: runs em voo seguem pela próxima passada do
   `recover-once` na imagem restaurada.
 - Não há caminho legado nos binários desde o MIG-014 (#280); `PROFILE=aws` é o único perfil.
+
+### Runs em PUBLISHING antes de trocar a imagem
+
+Vale para o rollback do processor e para o promote que troca uma imagem sem a correção da #843. Nos
+dois casos, a imagem sem a correção pode publicar uma run antiga por cima de uma mais nova. A imagem
+corrigida não desfaz isso: o pointer só avança quando publicar uma run maior que a apontada.
+
+1. Listar as runs não terminais, só leitura:
+
+   ```bash
+   aws dynamodb query --table-name "$AWS_CONTROL_PLANE_TABLE" --index-name gsi4 \
+     --key-condition-expression 'gsi4pk = :p' \
+     --expression-attribute-values '{":p":{"S":"RUN_RECOVERABLE"}}' \
+     --query 'Items[].payload.S' --output text \
+     | jq -c '{state, tenant_id, dataset_name, competencia, created_at, run_id}'
+   ```
+
+   O índice tem leitura eventual: repita se uma run acabou de mudar de estado.
+2. `PUBLISHING` é o risco imediato. Uma run em `PROCESSING` ou `WAITING_INPUTS` também conta, se for
+   chegar à publicação com a imagem sem a correção.
+3. Antes do rollback, com a imagem corrigida ainda no ar, invocar o `recover-once` uma vez, como no
+   [recovery](#procedimento-de-recovery), e listar de novo. Só voltar a imagem sem runs pendentes. Se
+   o rollback não puder esperar, registre as runs que sobraram: elas podem regredir o pointer.
+4. Antes do promote, não invocar o `recover-once` da imagem antiga com run em `PUBLISHING`. Esperar
+   as tasks em execução terminarem; a imagem corrigida retoma o que sobrar, na ordem certa.
 
 ## Fora do escopo deste gate
 
