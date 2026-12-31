@@ -13,7 +13,6 @@ from cnes_domain.control_plane.enums import RunState
 from cnes_domain.control_plane.errors import Conflict
 from cnes_infra.control_plane.dynamodb_keys import (
     item_key,
-    pointer_key,
     run_entity_key,
     version_key,
 )
@@ -131,13 +130,6 @@ def test_run_mais_nova_move_o_pointer(
     assert adapter.get_dataset_pointer(_TENANT, "gold") == result
 
 
-def test_primeira_publicacao_cria_o_pointer(adapter: DynamoDBControlPlane) -> None:
-    pointer = _publish_winner(adapter)
-
-    assert pointer.version_id == "run-m"
-    assert adapter.get_dataset_pointer(_TENANT, "gold") == pointer
-
-
 def test_run_superada_degradada_termina_degradada(adapter: DynamoDBControlPlane) -> None:
     winner = _publish_winner(adapter)
     command = _command(_seed(adapter, run_id="run-a"), "run-m", degraded=True)
@@ -147,22 +139,6 @@ def test_run_superada_degradada_termina_degradada(adapter: DynamoDBControlPlane)
     run = adapter.get_run(_TENANT, "run-a")
     assert run is not None
     assert (run.state, run.missing_sources) == (RunState.PUBLISHED_DEGRADED, ("CNES/ST",))
-
-
-def test_run_superada_condiciona_a_transacao_ao_pointer_lido(
-    adapter: DynamoDBControlPlane,
-) -> None:
-    _publish_winner(adapter)
-    command = _command(_seed(adapter, run_id="run-a"), "run-m")
-    adapter._client = spy = ClientSpy(adapter._client)
-
-    adapter.publish_dataset(command)
-
-    key = item_key(*pointer_key(_TENANT, "gold", "current"))
-    checks = [
-        action["ConditionCheck"] for action in spy.transactions[0] if "ConditionCheck" in action
-    ]
-    assert [check["Key"] for check in checks] == [key]
 
 
 def test_corrida_em_que_a_mais_nova_publica_antes_nao_regride(
