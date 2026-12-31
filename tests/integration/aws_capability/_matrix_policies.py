@@ -5,6 +5,7 @@ from typing import Any
 
 AUDIT_DDB = "cap-audit-ddb"
 API_DDB = "cap-api-ddb"
+UNIT_DDB = "cap-unit-ddb"
 AUDIT_S3 = "cap-audit-s3"
 API_S3 = "cap-api-s3"
 UNIT_S3 = "cap-unit-s3"
@@ -59,6 +60,40 @@ def api_dynamodb(table: str) -> list[dict[str, Any]]:
             "Action": "dynamodb:GetItem",
             "Resource": table,
             "Condition": {"ForAllValues:StringLike": {LEADING_KEYS: ["TENANT#*"]}, **PRESENT},
+        },
+    ]
+
+
+def unit_dynamodb(table: str) -> list[dict[str, Any]]:
+    keys = [
+        "TENANT#*",
+        "TENANT#*#RUN#*",
+        "TENANT#_GLOBAL",
+        "ENV#prod#FENCE",
+        "ENV#prod#SEMAPHORE",
+    ]
+    return [
+        {
+            "Effect": "Allow",
+            "Action": [
+                "dynamodb:GetItem",
+                "dynamodb:Query",
+                "dynamodb:ConditionCheckItem",
+                "dynamodb:PutItem",
+                "dynamodb:UpdateItem",
+                "dynamodb:DeleteItem",
+            ],
+            "Resource": table,
+            "Condition": {"ForAllValues:StringLike": {LEADING_KEYS: keys}, **PRESENT},
+        },
+        {
+            "Effect": "Allow",
+            "Action": "dynamodb:UpdateItem",
+            "Resource": table,
+            "Condition": {
+                "ForAllValues:StringEquals": {LEADING_KEYS: ["ENV#prod#ATTEMPTS"]},
+                **PRESENT,
+            },
         },
     ]
 
