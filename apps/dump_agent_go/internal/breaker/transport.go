@@ -57,7 +57,9 @@ func (t transport) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func (t transport) outcome(ctx context.Context, response *http.Response, sendErr error) error {
-	if errors.Is(ctx.Err(), context.Canceled) {
+	// Cancelamento com causa de prazo (upload parado) é falha de rede.
+	if errors.Is(ctx.Err(), context.Canceled) &&
+		!errors.Is(context.Cause(ctx), context.DeadlineExceeded) {
 		return errUncounted
 	}
 	if sendErr != nil {

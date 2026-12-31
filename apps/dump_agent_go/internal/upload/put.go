@@ -12,7 +12,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/cnesdata/dumpagent/internal/integrity"
 	"github.com/cnesdata/dumpagent/internal/manifest"
@@ -199,25 +198,6 @@ type RawUploader interface {
 	PutRaw(context.Context, RawPutRequest) (int64, error)
 }
 
-// O prazo do PUT raw cresce com o arquivo, supondo ao menos 1 Mbps de subida; o teto
-// garante que uma conexão travada não prenda o agente.
-const (
-	rawUploadFloor          = 60 * time.Second
-	rawUploadCeiling        = 30 * time.Minute
-	rawUploadBytesPerSecond = 128 << 10
-)
-
-type uploadDeadline struct {
-	floor          time.Duration
-	ceiling        time.Duration
-	bytesPerSecond int64
-}
-
-func (d uploadDeadline) forSize(size int64) time.Duration {
-	transfer := time.Duration(size/d.bytesPerSecond) * time.Second
-	return min(d.floor+transfer, d.ceiling)
-}
-
 // HTTP implementação padrão sobre http.Client.
 type HTTP struct {
 	client   *http.Client
@@ -229,10 +209,7 @@ func NewHTTP(client *http.Client) *HTTP {
 	if client == nil {
 		client = http.DefaultClient
 	}
-	return &HTTP{client: client, deadline: uploadDeadline{
-		floor: rawUploadFloor, ceiling: rawUploadCeiling,
-		bytesPerSecond: rawUploadBytesPerSecond,
-	}}
+	return &HTTP{client: client, deadline: rawDeadline()}
 }
 
 // Put streaming PUT. body é consumido por io.Pipe reader ou qualquer
@@ -251,13 +228,13 @@ func (h *HTTP) Put(
 }
 
 // PutRaw envia o corpo por streaming com os cabeçalhos do contrato raw.
-// O prazo proporcional a SizeBytes substitui o Timeout do client.
+// O prazo por tamanho e por envio parado substitui o Timeout do client.
 func (h *HTTP) PutRaw(ctx context.Context, input RawPutRequest) (int64, error) {
-	ctx, cancel := context.WithTimeout(ctx, h.deadline.forSize(input.SizeBytes))
-	defer cancel()
+	ctx, body, stop := h.deadline.watch(ctx, input.SizeBytes, input.Body)
+	defer stop()
 	client := *h.client
 	client.Timeout = 0
-	cr := &countingReader{r: input.Body}
+	cr := &countingReader{r: body}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, input.URL, cr)
 	if err != nil {
 		return 0, err
@@ -266,7 +243,11 @@ func (h *HTTP) PutRaw(ctx context.Context, input RawPutRequest) (int64, error) {
 	req.Header.Set("Content-Type", "application/octet-stream")
 	req.Header.Set("X-Fencing-Token", strconv.FormatUint(input.FencingToken, 10))
 	req.Header.Set("X-Object-Key", input.ObjectKey)
-	return send(&client, req, cr)
+	size, err := send(&client, req, cr)
+	if err != nil && errors.Is(context.Cause(ctx), errUploadStalled) {
+		return size, fmt.Errorf("%w: %w", errUploadStalled, err)
+	}
+	return size, err
 }
 
 func send(client *http.Client, req *http.Request, cr *countingReader) (int64, error) {

@@ -134,8 +134,9 @@ check / self-update no agente ainda não existe (roadmap `Next`).
   relógio atrasado); 409 de lease (`job_fence_rejected`/`job_owner_lost`/
   `job_lease_expired`/`job_not_leased`) ou 404 cancela o contexto do job.
   Ver `docs/runbooks/raw-edge-jobs.md`.
-- **Prazo de HTTP:** 60 s por requisição (`transport.DefaultClientTimeout`), exceto o PUT raw:
-  60 s + 1 s a cada 128 KiB, teto de 30 min (`internal/upload/put.go`).
+- **Prazo de HTTP:** 60 s por requisição (`transport.DefaultClientTimeout`), exceto o PUT raw
+  (`internal/upload/deadline.go`): 4 min + 1 s a cada 125 000 B, teto de 40 min; aborta após 60 s
+  sem o corpo avançar, ou 3 min sem resposta depois do corpo lido.
 - **Audit trail HMAC-JSONL:** `%PROGRAMDATA%\CnesAgent\audit\events-*.jsonl`,
   lifecycle extracted→uploaded→committed/aborted, uma vez por envelope do outbox
   (bucket `raw_audit_stage`). Falha de escrita só loga e não retém a entrega.
