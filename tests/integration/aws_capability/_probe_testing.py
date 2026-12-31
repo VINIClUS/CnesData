@@ -69,7 +69,7 @@ class ProbeLab:
         if self.spec.probe == "ddb-throughput":
             return [TABLE]
         if self.spec.probe == "iam-leadingkeys":
-            return [TABLE, ROLE_AUDIT, ROLE_API]
+            return [TABLE, ROLE_AUDIT, ROLE_API, ROLE_UNIT]
         if self.spec.probe == "iam-s3":
             return [BUCKET, ROLE_AUDIT, ROLE_UNIT, ROLE_RECOVERY, ROLE_API]
         return [BUCKET, ROLE] if self.spec.probe == "s3-retention" else [BUCKET]
@@ -116,8 +116,9 @@ def seed_remote(aws: FakeAws, spec: RunSpec, probe: str) -> None:
     if probe == "iam-trust":
         aws.roles[ROLE2.name] = FakeRole(dict(TAGS), TRUST2)
     if probe in MATRIX_PROFILES:
-        mirrors = (ROLE_UNIT, ROLE_RECOVERY) if probe == "iam-s3" else ()
-        for role in (ROLE_AUDIT, *mirrors, ROLE_API):
+        s3_roles = (ROLE_AUDIT, ROLE_UNIT, ROLE_RECOVERY, ROLE_API)
+        ddb_roles = (ROLE_AUDIT, ROLE_API, ROLE_UNIT)
+        for role in s3_roles if probe == "iam-s3" else ddb_roles:
             aws.roles[role.name] = FakeRole(dict(TAGS), TRUST)
     if probe == "ddb-throughput":
         aws.tables[NAME] = seeded_table(spec)

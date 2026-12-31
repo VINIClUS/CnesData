@@ -20,6 +20,9 @@ func Open(path string, keys *secrets.Store) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("ensure_dir: %w", err)
 	}
+	if err := ensureKeyBeforeState(path, keys); err != nil {
+		return nil, err
+	}
 	db, err := openRestricted(path)
 	if err != nil {
 		return nil, err
@@ -37,10 +40,22 @@ func Open(path string, keys *secrets.Store) (*Store, error) {
 			return nil, err
 		}
 	}
+	// A migration whose swap was not synced is not redone, so the entry is synced on every open.
+	if err := platform.SyncDir(filepath.Dir(path)); err != nil {
+		return nil, errors.Join(fmt.Errorf("delta_state_sync: %w", err), db.Close())
+	}
 	if err := updateOwned(db, func(tx *bbolt.Tx) error { return initRoots(tx, codec) }); err != nil {
 		return nil, errors.Join(fmt.Errorf("init_roots: %w", err), db.Close())
 	}
 	return &Store{db: db, codec: codec}, nil
+}
+
+func ensureKeyBeforeState(path string, keys *secrets.Store) error {
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	_, err := loadIdentityKey(keys, true)
+	return err
 }
 
 func initRoots(tx *bbolt.Tx, codec *identityCodec) error {

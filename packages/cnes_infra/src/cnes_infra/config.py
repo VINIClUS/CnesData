@@ -175,13 +175,6 @@ DLQ_THRESHOLD: float = float(os.getenv("DLQ_THRESHOLD", "0.05"))
 API_HOST: str = os.getenv("API_HOST", "0.0.0.0")
 API_PORT: int = _exigir_inteiro("API_PORT", 8000)
 
-S3_REGION: str = os.getenv("S3_REGION", "sa-east-1")
-S3_BUCKET: str = os.getenv("S3_BUCKET", "")
-# Vazio = resolvedor padrão do boto3 (S3 real). Preenchido em dev/CI para
-# apontar para AIStor/LocalStack. "" != None: boto3.client(endpoint_url="")
-# tentaria assinar contra um host vazio, por isso consumidores devem
-# normalizar com `S3_ENDPOINT_URL or None`.
-S3_ENDPOINT_URL: str = os.getenv("S3_ENDPOINT_URL", "")
 MAX_JITTER_SECONDS: float = float(
     os.getenv("MAX_JITTER_SECONDS", "1800"),
 )

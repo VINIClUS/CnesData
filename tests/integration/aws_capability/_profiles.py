@@ -55,9 +55,9 @@ PROFILES = {
     ),
     "iam-leadingkeys": Profile(
         ("dynamodb", "iam"),
-        Limits(270, 8, 2, 285, 150),
-        roots=(Root("dynamodb"), Root("iam", "audit"), Root("iam", "api")),
-        window=330.0,
+        Limits(345, 8, 2, 350, 200),
+        roots=(Root("dynamodb"), Root("iam", "audit"), Root("iam", "api"), Root("iam", "unit")),
+        window=390.0,
     ),
     "iam-s3": Profile(
         ("s3", "iam"),

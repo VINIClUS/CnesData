@@ -33,6 +33,7 @@ GLOBAL, CURSOR, TENANT, ATTEMPTS, OTHER = (
     "ENV#prod#ATTEMPTS",
     "OTHER#1",
 )
+SEMAPHORE = "ENV#prod#SEMAPHORE"
 PENDING, OUTBOX_OTHER, USER, ADMIN = "OUTBOX#PENDING", "OUTBOX#OTHER", "USER#1", "ADMIN#1"
 
 
@@ -129,7 +130,8 @@ class _Matrix:
         observed["audit_update_attempts"] = self.code(session, self.update(ATTEMPTS))
         observed.update(self.audit_queries(session))
         observed.update(self.ungranted(session))
-        observed.update(self.transactions(session))
+        cases = (("allowed", (GLOBAL, CURSOR)), ("mixed", (GLOBAL, CURSOR, OTHER)))
+        observed.update(self.transactions(session, cases))
         return observed
 
     def audit_queries(self, session: CommandPort) -> dict[str, object]:
@@ -155,9 +157,11 @@ class _Matrix:
             "audit_scan_ungranted": self.code(session, scan),
         }
 
-    def transactions(self, session: CommandPort) -> dict[str, object]:
+    def transactions(
+        self, session: CommandPort, cases: Sequence[tuple[str, tuple[str, ...]]]
+    ) -> dict[str, object]:
         observed: dict[str, object] = {}
-        for label, keys in (("allowed", (GLOBAL, CURSOR)), ("mixed", (GLOBAL, CURSOR, OTHER))):
+        for label, keys in cases:
             items = [{"Update": _update(self.table, pk)} for pk in keys]
             result = self.call(
                 session, Request("dynamodb", "transact-write-items", {"TransactItems": items})
@@ -181,13 +185,28 @@ class _Matrix:
         observed["api_query_gsi6"] = self.code(session, _query(t, "gsi6", USER))
         return observed
 
+    def unit(self) -> dict[str, object]:
+        session, seconds = self.open("unit", policies.UNIT_DDB, policies.unit_dynamodb(self.arn))
+        observed: dict[str, object] = {"assume_unit_seconds": seconds}
+        for label, key in (("semaphore", SEMAPHORE), ("attempts", ATTEMPTS)):
+            observed[f"unit_update_{label}_ready_seconds"] = self.control(
+                session, self.update(key), f"unit_update_{label}"
+            )
+        observed["unit_update_other"] = self.code(session, self.update(OTHER))
+        pair = (SEMAPHORE, ATTEMPTS)
+        cases = (("cross", pair), ("cross_ungranted", (*pair, OTHER)))
+        observed.update(self.transactions(session, cases))
+        return observed
+
 
 def probe_leadingkeys(
     resources: Sequence[Resource], spec: RunSpec, ports: ServicePorts, context: RequestContext
 ) -> Mapping[str, object]:
     """Returns: códigos, categorias e segundos; Raises: ServiceFailure sem controle verde."""
     name = run_name(spec)
-    roles = [Resource("iam", root_name(spec, s), root_name(spec, s)) for s in ("audit", "api")]
+    roles = [
+        Resource("iam", root_name(spec, s), root_name(spec, s)) for s in ("audit", "api", "unit")
+    ]
     if context.lane != "work" or list(resources) != [Resource("dynamodb", name, name), *roles]:
         raise ServiceFailure("probe=leadingkeys_invalid")
     if ports.session is None or ports.operator is None:
@@ -197,4 +216,5 @@ def probe_leadingkeys(
     matrix.seed()
     observed = matrix.audit()
     observed.update(matrix.api())
+    observed.update(matrix.unit())
     return observed

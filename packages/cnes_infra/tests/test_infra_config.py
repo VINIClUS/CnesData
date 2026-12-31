@@ -102,13 +102,6 @@ class TestSemPostgresNoBoot:
         importlib.reload(config)
         assert not hasattr(config, "DB_URL")
 
-    def test_s3_bucket_sem_default_legado(self, monkeypatch, reload_config):
-        monkeypatch.delenv("S3_BUCKET", raising=False)
-        from cnes_infra import config
-
-        importlib.reload(config)
-        assert config.S3_BUCKET == ""
-
     def test_gcp_project_id_nao_e_mais_exposto(self):
         import cnes_infra.config as cfg
 

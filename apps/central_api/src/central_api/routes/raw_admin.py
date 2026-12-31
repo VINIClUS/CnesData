@@ -9,7 +9,11 @@ from pydantic import BaseModel
 
 from central_api.http import STRING_OR_VALIDATION_422, require_admin_token
 from central_api.routes.raw_jobs import get_control_plane
-from central_api.services import RawEnqueueRequest, RawEnqueueService
+from central_api.services import (
+    CompetenciaFutura,
+    RawEnqueueRequest,
+    RawEnqueueService,
+)
 from cnes_domain.control_plane import Conflict
 from cnes_domain.ports import ControlPlanePort  # noqa: TC001
 
@@ -37,6 +41,8 @@ def enqueue_raw_jobs(
     try:
         job_ids = RawEnqueueService(control, _utc_now).enqueue(request, key)
         return RawEnqueueResponse(job_ids=job_ids)
+    except CompetenciaFutura as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     except Conflict as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
 

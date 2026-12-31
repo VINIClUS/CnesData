@@ -32,9 +32,9 @@ FROZEN = {
     "iam-trust": (("iam",), (176, 8, 2, 150, 104), 180.0, ("iam", "iam:r2")),
     "iam-leadingkeys": (
         ("dynamodb", "iam"),
-        (270, 8, 2, 285, 150),
-        330.0,
-        ("dynamodb", "iam:audit", "iam:api"),
+        (345, 8, 2, 350, 200),
+        390.0,
+        ("dynamodb", "iam:audit", "iam:api", "iam:unit"),
     ),
     "iam-s3": (
         ("s3", "iam"),

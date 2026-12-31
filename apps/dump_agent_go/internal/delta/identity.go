@@ -151,17 +151,11 @@ func openIdentityCodec(db *bbolt.DB, keys *secrets.Store, create bool) (*identit
 	return codec, nil
 }
 
+// With create, an existing key is saved again: an earlier rename may not have reached the disk.
 func loadIdentityKey(keys *secrets.Store, create bool) ([]byte, error) {
 	encoded, err := keys.Load(secrets.DeltaIdentity)
 	if errors.Is(err, secrets.ErrNotSet) && create {
-		master := make([]byte, identityKeySize)
-		if _, err := rand.Read(master); err != nil {
-			return nil, fmt.Errorf("delta_identity_key=generate: %w", err)
-		}
-		if err := keys.Save(secrets.DeltaIdentity, hex.EncodeToString(master)); err != nil {
-			return nil, fmt.Errorf("delta_identity_key=save: %w", err)
-		}
-		encoded, err = keys.Load(secrets.DeltaIdentity)
+		encoded, err = newIdentityKey()
 	}
 	if err != nil {
 		return nil, fmt.Errorf("delta_identity_key=unavailable: %w", err)
@@ -170,5 +164,18 @@ func loadIdentityKey(keys *secrets.Store, create bool) ([]byte, error) {
 	if err != nil {
 		return nil, errors.New("delta_identity_key=invalid")
 	}
+	if create {
+		if err := keys.Save(secrets.DeltaIdentity, encoded); err != nil {
+			return nil, fmt.Errorf("delta_identity_key=save: %w", err)
+		}
+	}
 	return master, nil
+}
+
+func newIdentityKey() (string, error) {
+	master := make([]byte, identityKeySize)
+	if _, err := rand.Read(master); err != nil {
+		return "", fmt.Errorf("delta_identity_key=generate: %w", err)
+	}
+	return hex.EncodeToString(master), nil
 }
