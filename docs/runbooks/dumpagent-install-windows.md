@@ -189,7 +189,7 @@ Se o serviço seguir `Running`, pare o processo (`Stop-Process`) e rode `uninsta
 | `raw_source_failed` com source `CNES_LOCAL` (a conexão só abre no primeiro job) | `CNES_DB_PATH` errado (nome sem prefixo é ignorado), Firebird parado ou senha errada | Conferir Firebird e `config.env` (abaixo); senha: `set-secret cnes` e `Restart-Service CnesDumpAgent` |
 | `raw_run_init` com `env_required var=TENANT_ID` | `TENANT_ID` ausente; linhas sem `=` são ignoradas | Corrigir `config.env` e reinstalar o serviço (abaixo) |
 | `delta_store_open_failed` com `delta_identity_key=` | `secrets\delta_identity.dpapi` perdido, trocado ou de outra máquina | Ver "Chave do delta perdida" |
-| `delta_store_open_failed` com `delta_identity_migration` | Falha ao cifrar o estado antigo (disco cheio, arquivo aberto por outro processo); o original fica intacto | Corrigir a causa e `Restart-Service CnesDumpAgent` |
+| `delta_store_open_failed` com `delta_identity_migration` | Falha ao cifrar o estado antigo (disco cheio, arquivo aberto por outro processo); se a troca não ocorreu, o original fica intacto | Corrigir a causa e `Restart-Service CnesDumpAgent` |
 | AV bloqueia o exe | Whitelist necessária | Ver "AV whitelist" |
 
 O `config.env` só é lido no `install`. Depois de corrigi-lo, rode `uninstall` (sem `--purge` e sem
