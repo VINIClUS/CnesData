@@ -190,6 +190,10 @@ semáforo e pergunta ao Step Functions o que aconteceu com aquela execução:
 | Rodando | Completa o bind que faltou ou renova o lease: a recuperação é para a frente |
 | Terminada | Se o dispatch gravado na run ainda for o do dono do semáforo, fecha-o com o resultado real; em seguida, libera o semáforo |
 | Não existe, dispatch `RESERVED` | Cancela a reserva e libera o semáforo |
+| Não existe, semáforo `RESERVED`, dispatch já fechado `CANCELED` sem `start_claim` | Libera com `CANCEL_BEFORE_SEND` (ver [revogação](#quando-a-revogação-fecha-o-dispatch)) |
+| Não existe, semáforo `RESERVED`, dispatch já fechado com `canceled_before_send` | Libera com `CANCEL_BEFORE_SEND`, seja qual for o token do claim gravado |
+| Não existe ou terminada, semáforo `RESERVED` sem referência, dispatch fechado com claim de token anterior | Libera com `CANCEL_BEFORE_SEND` ou `TERMINAL` (ver [admissão atrasada](#quando-a-admissão-chega-atrasada)) |
+| Rodando, no mesmo caso do token anterior | Nada: a leitura está atrasada, e vincular a execução antiga prenderia o semáforo |
 | Não existe, mas o semáforo tem a referência dela | Nada; o semáforo continua ocupado |
 | Não existe, semáforo marcado `REFUSED` | Fecha o dispatch como `FAILED`, se ainda for o dele e estiver aberto, e libera o semáforo com `START_REFUSED` |
 | Não existe, dispatch `STARTING` sem a marca de recusa | Nada; o semáforo continua ocupado, porque a execução ainda pode aparecer |
@@ -208,6 +212,31 @@ a execução do dono:
 | Rodando, ou não existe com referência gravada | Nada |
 
 A marca `REFUSED` vale em qualquer geração: ela fica no semáforo, e não no dispatch que a run sobrescreve.
+
+### Quando a revogação fecha o dispatch
+
+A revogação de billing fecha o dispatch aberto como `CANCELED`, sem olhar o semáforo e sem gravar
+`canceled_before_send`. Só a reserva com lease vencido fica como está, e o `reconcile` a cancela. O que
+separa os casos é o que ficou no dispatch:
+
+- **Sem `start_claim`:** o envio nunca foi reivindicado. O claim é gravado antes de qualquer envio, na
+  mesma transação que leva o semáforo a `STARTING`, nunca é apagado, e um dispatch fechado não aceita
+  outro. O semáforo sai, e a escrita que o libera ainda exige `RESERVED` e nenhuma referência.
+- **Com `canceled_before_send`:** o `reconcile` cancelou a reserva antes do envio. A marca vale para
+  qualquer permit desse dispatch, inclusive o que uma admissão atrasada adquirir depois, com outro token.
+- **Com `start_claim` e sem a marca:** o envio pode estar em voo. O semáforo fica ocupado
+  até aparecer o fim da execução ou a marca `REFUSED`.
+
+Se o claim e a revogação disputam o mesmo dispatch, só uma das escritas passa: ou o claim falha e nada
+é enviado, ou a revogação relê e fecha o dispatch com o claim gravado.
+
+### Quando a admissão chega atrasada
+
+Um processo pode ler o dispatch `RESERVED`, parar e só pedir o semáforo depois que outro já enviou,
+fechou o dispatch e liberou o semáforo. Ele adquire um token novo, mas o claim falha, porque o dispatch
+está fechado, com qualquer resultado. O semáforo sai se o claim gravado for de um **token anterior**: o
+token só avança depois de uma liberação, e um semáforo reivindicado só é liberado com a execução
+terminada ou recusada. Claim do **mesmo token** não prova nada, e o semáforo fica ocupado.
 
 Limites do `reconcile`:
 
