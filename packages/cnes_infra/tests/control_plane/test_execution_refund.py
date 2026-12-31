@@ -251,6 +251,17 @@ def test_erro_do_banco_propaga_sem_liberar_nem_devolver(refused: _Refused) -> No
     assert _month(client) == (2, {OTHER_ID, holder.dispatch_id})
 
 
+def test_transacao_negada_pelo_iam_libera_o_permit_sem_devolver(refused: _Refused) -> None:
+    adapter, client, holder = refused
+    client.inject("transact_write_items", _raise("AccessDeniedException"))
+
+    assert adapter.release_unit_permit(_release(holder)) is True
+
+    assert client.operations() == ["transact_write_items", "update_item"]
+    assert adapter.observe_environment_gate("prod").permit is None
+    assert _month(client) == (2, {OTHER_ID, holder.dispatch_id})
+
+
 def test_liberacao_atrasada_nao_devolve_a_tentativa_do_dono_seguinte(refused: _Refused) -> None:
     adapter, client, holder = refused
     adapter.release_unit_permit(_release(holder))

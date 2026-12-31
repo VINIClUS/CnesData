@@ -399,7 +399,9 @@ Falha de binding:
   `StartExecution` foi recusado de vez e nenhuma execução foi criada. Corrigir logo a causa em
   `error`: o dispatch fecha `FAILED`, e cada passada até lá envia de novo, uma vez por run em
   `PROCESSING` com unit pronta (até 100 runs por passada). A tentativa volta para a cota mensal,
-  então a cota não interrompe a repetição. Com `recorded=False`, a marca não ficou no semáforo: ele
+  então a cota não interrompe a repetição. Se sair `execution_attempt_refund_denied`, o IAM negou a
+  transação sobre `ENV#prod#SEMAPHORE` e `ENV#prod#ATTEMPTS`: a tentativa segue contada, e a
+  liberação é tentada só no semáforo. Com `recorded=False`, a marca não ficou no semáforo: ele
   continua ocupado, e a tentativa segue contada. Ver
   [run-saga.md](../architecture/run-saga.md#quando-o-envio-é-recusado).
 - `execution_attempt_refunded environment=… dispatch_id=… period=… applied=…`: a tentativa recusada

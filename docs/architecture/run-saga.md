@@ -125,7 +125,8 @@ mantém o semáforo.
 A tentativa é contada antes do envio. Quando a liberação sai com `START_REFUSED`, a mesma transação
 do DynamoDB que solta o semáforo desconta o dispatch do contador. A devolução acontece uma vez: quem
 perde a corrida, ou repete a passada, não encontra mais o permit. Se o processo cair antes dela, a
-tentativa segue contada até o próximo `reconcile`.
+tentativa segue contada até o próximo `reconcile`. Se o IAM negar a transação, a liberação é
+tentada só no semáforo, e a tentativa continua contada.
 
 - **Mês certo.** A marca `REFUSED` guarda em `attempt_period` o mês em que a tentativa foi contada.
   Uma recusa de outubro liquidada em novembro volta para outubro.

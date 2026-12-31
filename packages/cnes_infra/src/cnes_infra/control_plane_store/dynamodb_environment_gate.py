@@ -310,7 +310,7 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
         """Remove o detentor sem apagar o item; False com token divergente ou já liberado.
 
         Com anchor, False também se o permit foi vinculado ou reancorado depois da prova. Com
-        refund, a mesma transação devolve a tentativa; sem ela no mês, só libera.
+        refund, a mesma transação devolve a tentativa; sem ela no mês ou negada no IAM, só libera.
         """
         update = release_update(command)
         if command.refund is not None and self._release_refunding(command, update):
@@ -397,7 +397,18 @@ class DynamoDBEnvironmentGate(DynamoDBHost):
                 **refund_request(refund.dispatch_id, command.token),
             }
         }
-        applied = self._gate_transact((released, returned))
+        try:
+            applied = self._gate_transact((released, returned))
+        except ClientError as error:
+            if error.response.get("Error", {}).get("Code") != "AccessDeniedException":
+                raise
+            logger.warning(
+                "execution_attempt_refund_denied environment=%s dispatch_id=%s period=%s",
+                command.environment,
+                refund.dispatch_id,
+                refund.period,
+            )
+            return False
         logger.info(
             "execution_attempt_refunded environment=%s dispatch_id=%s period=%s applied=%s",
             command.environment,
