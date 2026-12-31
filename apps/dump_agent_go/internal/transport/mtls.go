@@ -21,7 +21,8 @@ import (
 )
 
 // DefaultClientTimeout caps full request lifetime (handshake + body) to
-// prevent goroutines from hanging on flaky municipal WAN links.
+// prevent goroutines from hanging on flaky municipal WAN links. The raw
+// upload replaces it with a size-based deadline (internal/upload).
 const DefaultClientTimeout = 60 * time.Second
 
 var (

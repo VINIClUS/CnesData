@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/cnesdata/dumpagent/internal/integrity"
 	"github.com/cnesdata/dumpagent/internal/manifest"
@@ -117,7 +118,8 @@ func PutRawSpool(ctx context.Context, uploader RawUploader,
 	}
 	teed, hash := integrity.SHA256TeeReader(file)
 	size, err := uploader.PutRaw(ctx, RawPutRequest{URL: request.URL, Body: teed,
-		FencingToken: request.FencingToken, ObjectKey: request.Manifest.ObjectKey})
+		FencingToken: request.FencingToken, ObjectKey: request.Manifest.ObjectKey,
+		SizeBytes: request.Manifest.SizeBytes})
 	if err != nil {
 		return 0, err
 	}
@@ -189,6 +191,7 @@ type RawPutRequest struct {
 	Body         io.Reader
 	FencingToken uint64
 	ObjectKey    string
+	SizeBytes    int64
 }
 
 // RawUploader envia Parquet raw com identidade de fencing.
@@ -196,9 +199,29 @@ type RawUploader interface {
 	PutRaw(context.Context, RawPutRequest) (int64, error)
 }
 
+// O prazo do PUT raw cresce com o arquivo, supondo ao menos 1 Mbps de subida; o teto
+// garante que uma conexão travada não prenda o agente.
+const (
+	rawUploadFloor          = 60 * time.Second
+	rawUploadCeiling        = 30 * time.Minute
+	rawUploadBytesPerSecond = 128 << 10
+)
+
+type uploadDeadline struct {
+	floor          time.Duration
+	ceiling        time.Duration
+	bytesPerSecond int64
+}
+
+func (d uploadDeadline) forSize(size int64) time.Duration {
+	transfer := time.Duration(size/d.bytesPerSecond) * time.Second
+	return min(d.floor+transfer, d.ceiling)
+}
+
 // HTTP implementação padrão sobre http.Client.
 type HTTP struct {
-	client *http.Client
+	client   *http.Client
+	deadline uploadDeadline
 }
 
 // NewHTTP constrói Uploader com client custom ou default.
@@ -206,7 +229,10 @@ func NewHTTP(client *http.Client) *HTTP {
 	if client == nil {
 		client = http.DefaultClient
 	}
-	return &HTTP{client: client}
+	return &HTTP{client: client, deadline: uploadDeadline{
+		floor: rawUploadFloor, ceiling: rawUploadCeiling,
+		bytesPerSecond: rawUploadBytesPerSecond,
+	}}
 }
 
 // Put streaming PUT. body é consumido por io.Pipe reader ou qualquer
@@ -221,11 +247,16 @@ func (h *HTTP) Put(
 	}
 	req.ContentLength = -1
 	req.Header.Set("Content-Type", contentType)
-	return h.send(req, cr)
+	return send(h.client, req, cr)
 }
 
 // PutRaw envia o corpo por streaming com os cabeçalhos do contrato raw.
+// O prazo proporcional a SizeBytes substitui o Timeout do client.
 func (h *HTTP) PutRaw(ctx context.Context, input RawPutRequest) (int64, error) {
+	ctx, cancel := context.WithTimeout(ctx, h.deadline.forSize(input.SizeBytes))
+	defer cancel()
+	client := *h.client
+	client.Timeout = 0
 	cr := &countingReader{r: input.Body}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, input.URL, cr)
 	if err != nil {
@@ -235,11 +266,11 @@ func (h *HTTP) PutRaw(ctx context.Context, input RawPutRequest) (int64, error) {
 	req.Header.Set("Content-Type", "application/octet-stream")
 	req.Header.Set("X-Fencing-Token", strconv.FormatUint(input.FencingToken, 10))
 	req.Header.Set("X-Object-Key", input.ObjectKey)
-	return h.send(req, cr)
+	return send(&client, req, cr)
 }
 
-func (h *HTTP) send(req *http.Request, cr *countingReader) (int64, error) {
-	resp, err := h.client.Do(req)
+func send(client *http.Client, req *http.Request, cr *countingReader) (int64, error) {
+	resp, err := client.Do(req)
 	if err != nil {
 		return cr.n, err
 	}
