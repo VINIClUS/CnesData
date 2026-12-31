@@ -7,6 +7,8 @@ services:
     init: true
     user: "10001:10001"
     read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m
     cap_drop:
       - ALL
     security_opt:
