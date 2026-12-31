@@ -14,15 +14,17 @@ from cnes_domain.control_plane import (
     FinishRunDispatch,
     ReserveRunDispatch,
     RunState,
-    RunUnitState,
 )
 from cnes_domain.environment_gate import UNGATED_ADMISSION, DeferralReason, DispatchDeferred
-from cnes_domain.execution import CancelRunExecution, ExecutionStatus
+from cnes_domain.execution import ExecutionStatus
 from cnes_domain.orchestration import (
+    FailedStart,
     RunPlan,
     StartAdmission,
     bind_started_dispatch,
     claim_dispatch_start,
+    compensate_failed_start,
+    completed_before_bind,
     dispatch_holder,
     execute_dispatch_start,
     execution_request,
@@ -113,65 +115,6 @@ def _settle_started(  # noqa: PLR0913
     return None
 
 
-def _compensate_start(
-    control_plane: ControlPlanePort,
-    executor: ProcessorExecutorPort,
-    finish: FinishRunDispatch,
-    execution_ref: str,
-) -> None:
-    logger.warning(
-        "dispatch_start_compensated tenant_id=%s run_id=%s dispatch_id=%s",
-        finish.tenant_id,
-        finish.run_id,
-        finish.dispatch_id,
-    )
-    executor.cancel(
-        CancelRunExecution(
-            tenant_id=finish.tenant_id,
-            run_id=finish.run_id,
-            execution_ref=execution_ref,
-        )
-    )
-    control_plane.finish_run_dispatch(finish)
-
-
-def _completed_before_bind(
-    control_plane: ControlPlanePort,
-    command: BindRunDispatch,
-    unit_ids: tuple[str, ...],
-) -> bool:
-    run = control_plane.get_run(command.tenant_id, command.run_id)
-    if run is None or run.state not in _TERMINAL_RUN_STATES | {RunState.PUBLISHING}:
-        return False
-    dispatch = control_plane.get_run_dispatch(command.tenant_id, command.run_id)
-    if dispatch is None or dispatch.dispatch_id != command.dispatch_id:
-        return False
-    if dispatch.state not in {
-        DispatchState.RESERVED,
-        DispatchState.STARTING,
-        DispatchState.STARTED,
-    }:
-        return False
-    if dispatch.unit_ids != unit_ids or dispatch.start_claim != command.claim:
-        return False
-    if dispatch.state is DispatchState.STARTED and dispatch.execution_ref != command.execution_ref:
-        return False
-    units = control_plane.list_run_units(command.tenant_id, command.run_id)
-    dispatched = {unit.unit_id for unit in units if unit.dispatch_id == command.dispatch_id}
-    completed = {
-        unit.unit_id
-        for unit in units
-        if unit.dispatch_id == command.dispatch_id
-        and unit.state
-        in {
-            RunUnitState.SUCCEEDED,
-            RunUnitState.SUCCEEDED_DEGRADED,
-            RunUnitState.FAILED_FINAL,
-        }
-    }
-    return bool(unit_ids) and dispatched == set(unit_ids) and completed == dispatched
-
-
 def _prepare_start(
     execution: ExecutionPolicyConfig,
     plan: RunPlan,
@@ -195,37 +138,9 @@ def _bind_dispatch(
     except Conflict as error:
         if error.code != ControlPlaneErrorCode.PARENT_NOT_PROCESSING:
             raise
-        if not _completed_before_bind(control_plane, command, unit_ids):
+        if not completed_before_bind(control_plane, command, unit_ids):
             raise
     return None
-
-
-def _settle_foreign_bind(
-    executor: ProcessorExecutorPort,
-    dispatch: RunDispatch,
-    bind_command: BindRunDispatch,
-    bound_elsewhere: RunDispatch | None,
-) -> bool:
-    if (
-        bound_elsewhere is None
-        or bound_elsewhere.dispatch_id != bind_command.dispatch_id
-        or bound_elsewhere.state is not DispatchState.STARTED
-    ):
-        return False
-    same_execution = (
-        bound_elsewhere.generation == dispatch.generation
-        and bound_elsewhere.execution_ref == bind_command.execution_ref
-        and bound_elsewhere.start_claim == bind_command.claim
-    )
-    if not same_execution and bound_elsewhere.execution_ref != bind_command.execution_ref:
-        executor.cancel(
-            CancelRunExecution(
-                tenant_id=bind_command.tenant_id,
-                run_id=bind_command.run_id,
-                execution_ref=bind_command.execution_ref,
-            )
-        )
-    return True
 
 
 def _start_and_bind(  # noqa: PLR0913
@@ -257,18 +172,11 @@ def _start_and_bind(  # noqa: PLR0913
         execution.admission.confirm(admission, execution_ref, now)
         execution.callbacks.started(plan.run, request, execution_ref, permit)
     except Exception:
-        completed = _completed_before_bind(control_plane, bind_command, dispatch.unit_ids)
-        if completed:
-            execution.admission.settle(holder, now)
-            raise
-        bound_elsewhere = control_plane.get_run_dispatch(plan.run.tenant_id, plan.run.run_id)
-        if not bound and _settle_foreign_bind(executor, dispatch, bind_command, bound_elsewhere):
-            execution.admission.settle(holder, now)
-            raise
-        _compensate_start(control_plane, executor, attempt.cancel(dispatch, claim), execution_ref)
+        failure = FailedStart(dispatch, bind_command, attempt.cancel(dispatch, claim), bound)
+        compensate_failed_start(control_plane, executor, failure)
         execution.admission.settle(holder, now)
         raise
-    if _completed_before_bind(control_plane, bind_command, dispatch.unit_ids):
+    if completed_before_bind(control_plane, bind_command, dispatch.unit_ids):
         execution.admission.settle(holder, now)
     return execution_ref if bound is None else cast("str", bound.execution_ref)
 

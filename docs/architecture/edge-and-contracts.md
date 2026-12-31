@@ -19,9 +19,12 @@ Cada fonte gera um conjunto fixo de arquivos Parquet. A lista vive em `rawSubtyp
 | `SIA_LOCAL` | arquivos DBF | `SIA_APA`, `SIA_BPI`, `SIA_BPIHST`, `DIM_SIGTAP`, `DIM_MUNICIPIO` | completo |
 
 "Delta" quer dizer enviar só as linhas que mudaram desde a última extração confirmada. O agente
-sabe disso porque guarda em `state/delta.db`, para cada linha, a identidade em texto claro (CPF,
-CNES, CBO, tipo de vínculo e SUS) e um hash do conteúdo. Esse arquivo, portanto, contém dado
-pessoal (CPF). Só o CNES usa delta; nas outras fontes, `validateRawScope`
+sabe disso porque guarda em `state/delta.db`, para cada linha, a identidade (CPF, CNES, CBO, tipo
+de vínculo e SUS) e um hash do conteúdo. Os dois são cifrados (AES-256-GCM determinístico,
+`internal/delta/identity.go`) com a chave `secrets/delta_identity.dpapi`: quem copia só o
+`delta.db` não lê o CPF. Sem a chave, o agente não abre o estado nem cria outra. Um `delta.db` em
+claro, de versão anterior, é cifrado em um arquivo novo na primeira abertura
+(`internal/delta/migrate.go`). Só o CNES usa delta; nas outras fontes, `validateRawScope`
 (`internal/worker/executor_raw_sources.go`) recusa qualquer modo que não seja completo.
 
 ### BPA-Mag
@@ -29,9 +32,8 @@ pessoal (CPF). Só o CNES usa delta; nas outras fontes, `validateRawScope`
 - O driver Go `nakagami/firebirdsql` lê o `BPAMAG.GDB` do Firebird 1.5.
 - A tabela real é `S_PRD`. O agente a divide pela coluna `PRD_ORG`: valor `BPI` vira `BPA_I`
   (individualizado); qualquer outro vira `BPA_C` (consolidado). Ver `internal/extractor/bpa.go`.
-- No CI, o workflow do agente, `dump-agent-go.yml` (desativado no GitHub na leitura de
-  2026-12-23), usa Firebird 2.5 com esquema BPA sintético (`setup_fb25.ps1`, `start_fb25.ps1` e
-  `setup_bpa_db.ps1`, em `apps/dump_agent_go/scripts/ci/`).
+- No CI, `dump-agent-go-extended.yml` (só manual) usa Firebird 2.5 com esquema BPA sintético
+  (`setup_fb25.ps1`, `start_fb25.ps1` e `setup_bpa_db.ps1`, em `apps/dump_agent_go/scripts/ci/`).
 - `scripts/fb156_setup.py` e `start_fb15.ps1` (Firebird 1.5) não são usados no CI; servem para
   testes e ferramentas locais.
 
@@ -57,11 +59,11 @@ O agente grava tudo em um diretório de dados: `%PROGRAMDATA%\CnesAgent` no Wind
 | Caminho relativo | Conteúdo |
 |---|---|
 | `config.yaml` | fontes encontradas por `dumpagent discover` |
-| `secrets/` | segredos por fonte e chave da trilha de auditoria, protegidos por DPAPI no Windows |
+| `secrets/` | segredos por fonte, chave da trilha de auditoria e chave da identidade do delta, protegidos por DPAPI no Windows (no Linux, só pelo modo `0600`) |
 | `auth/` | certificado e chave do agente (mude com `AGENT_AUTH_DIR`) |
 | `queue/outbox.db` | fila persistente de manifests a entregar |
 | `queue/raw-spool/` | Parquets à espera de envio (contêm dado pessoal) |
-| `state/delta.db` | delta do CNES: identidade em claro (com CPF, [#822](https://github.com/VINIClUS/CnesData/issues/822)) e hash de cada linha |
+| `state/delta.db` | delta do CNES: identidade (com CPF) e hash de cada linha, cifrados |
 | `audit/` | trilha de auditoria assinada |
 | `logs/` | logs (mude com `DUMP_LOGS_DIR`) |
 
@@ -164,7 +166,6 @@ Fixtures são dados de teste versionados. Os binários de `firebird/` usam git-l
 | Caminho | Conteúdo |
 |---|---|
 | `docs/fixtures/firebird/` | Firebird 1.5.6 (cliente embutido e servidor, x86) e servidor 2.5.9 (x64), em zip; ver [README](../fixtures/firebird/README.md) |
-| `docs/fixtures/shadow-seed/` | seed SQL sintético do CNES para o teste shadow; ver [README](../fixtures/shadow-seed/README.md) |
 | `docs/fixtures/data-plane/` | Parquet e JSON de referência do contrato raw → serving |
 | `docs/fixtures/reference-data/` | CSVs mínimos de CBO, CID-10, IBGE e SIGTAP; ver [README](../fixtures/reference-data/README.md) |
 

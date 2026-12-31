@@ -114,9 +114,9 @@ Não existe estado de descarte (dead letter). Um evento cuja entrega falha conti
 limite de tentativas, e volta quando o cursor recomeça. A entrega é **ao menos uma vez**; repetir
 não duplica, porque as chaves no S3 são fixas por evento.
 
-Um evento que não decodifica é diferente. A leitura da página falha antes de o cursor avançar. A
-mesma página é lida a cada ciclo. Ficam travados os eventos dela, os seguintes e os que falharam
-antes e esperam o cursor recomeçar.
+Um evento que não decodifica também continua pendente e conta como falha, sem impedir a entrega dos
+outros nem o avanço do cursor. Ele falha a cada volta, até a correção manual. O log
+`outbox_event_unreadable` traz a chave do item.
 
 ## Invariantes e provas
 
@@ -128,7 +128,7 @@ e o TLC estão descritos em
 
 | Invariante | Em palavras | Guarda no código | Modelo |
 |---|---|---|---|
-| `CompletedBeforeBindNotCanceled` | Wave terminada antes do bind não vira cancelada, salvo se o cancelamento da run foi pedido | `_completed_before_bind`, no `data_processor`; `_late_bind_units` | `DispatchBind` |
+| `CompletedBeforeBindNotCanceled` | Wave terminada antes do bind não vira cancelada, salvo se o cancelamento da run foi pedido | `completed_before_bind`; `_late_bind_units` | `DispatchBind` |
 | `FinishedRunBindsWithoutError` | Run em `PUBLISHING` ou encerrada, com a wave pronta, aceita o bind tardio | `bind_run_dispatch`, `_late_bind_units` | `DispatchBind` |
 | `HealthyRunNeverCompensated` | Perder a corrida do bind não para a execução de uma run saudável | `bind_started_dispatch` | `DispatchBind` |
 | `NoCommitAfterCancel` | Dispatch cancelado não recebe commit | `validate_dispatch_lease` | `DispatchBind` |

@@ -11,19 +11,11 @@ em `infra/opentofu/` não comprovam apply; `deploy/aws/raw/` pertence ao caminho
 
 ## Gate em emuladores
 
-O job `aws-runtime-integration` de `.github/workflows/python-quality.yml` sobe `dynamodb-local` e
-`localstack` (profile `aws-test`), roda a suíte AWS-014 (`tests/integration/aws/`) e sempre
-executa o step `Stop AWS emulators` (`docker compose --profile aws-test down -v` sob
-`if: always()`). Credenciais dummy existem só no step do pytest. O job herda os gatilhos do
-workflow: PR que toca algum path do filtro `pull_request` (hoje `packages/`,
-`apps/central_api/`, `apps/data_processor/`, `tests/`, `scripts/flag_quality_violation.py` e o
-próprio workflow), nightly (que lê o arquivo de `main`) e `workflow_dispatch`. Torná-lo
-obrigatório é regra de ruleset, decisão do dono do repo.
-
-PR que muda só o `docker-compose.yml` não dispara o job. O `lint-test-coverage` (`ci.yml`, sem
-filtro de paths no `pull_request`) sobe os mesmos `dynamodb-local` e `localstack` em
-`scripts/ci_phase2_adapters.sh`, mas roda só as matrizes de adapter, não a suíte AWS-014. Depois
-de trocar imagem ou configuração desses serviços, rodar o job por `workflow_dispatch`.
+O job `runtime-emulators` de `.github/workflows/production-runtime.yml` sobe `dynamodb-local` e
+`localstack` (profile `aws-test`), roda a suíte AWS-014 (`tests/integration/aws/`), reprova se
+algum teste for pulado e sempre executa o step `Stop AWS emulators`, sob `if: always()`.
+Credenciais dummy existem só no step do pytest. O job roda em todo PR, sem filtro de paths, e o
+check exigido `production-runtime-acceptance` depende dele.
 
 Reprodução local, com projeto compose próprio para não tocar em outras stacks:
 
@@ -388,9 +380,13 @@ Backlog de recovery:
 Falha de binding:
 
 - `dispatch_start_compensated tenant_id=… run_id=… dispatch_id=…`: `StartExecution` funcionou,
-  mas o bind do dispatch ou o callback `started` falhou. A execução é parada, o dispatch fecha
-  `CANCELED` e o erro original segue. A passada seguinte reserva generation+1 com outro
-  `dispatch_id`.
+  mas o bind do dispatch, o `confirm` do permit ou o callback `started` falhou. A execução é parada,
+  o dispatch fecha `CANCELED` e o erro original segue. A passada seguinte reserva generation+1 com
+  outro `dispatch_id`. O evento sai também quando o bind ficou gravado e o passo seguinte falhou.
+- O evento não sai, e só o erro sobe, em três casos: a wave já terminou (com as ressalvas do link);
+  o bind deu erro, mas ficou gravado; ou a leitura que confere isso falhou. Se o dispatch gravado
+  aponta para outra execução, a execução nova é parada mesmo sem o evento. Ver
+  [run-saga.md](../architecture/run-saga.md#quando-a-compensação-falha).
 - Não há log de confirmação do `StopExecution`: conferir o status da execução. Uma execução
   `ABORTED` com o nome do dispatch antigo é esperada; não reiniciá-la.
 
