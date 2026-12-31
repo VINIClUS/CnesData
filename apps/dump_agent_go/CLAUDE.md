@@ -24,7 +24,8 @@ Parquet e confirma o manifesto pelo outbox; panic recovery sandboxed.
 - `internal/extractor/` — CNES (3-query+merge), SIHD, BPA (`bpa.go`,
   FB 1.5), SIA (`sia.go`, DBF)
 - `internal/delta/` — SHA-256 row-fingerprint delta (types/profiles/
-  fingerprint/compute/store/writer)
+  fingerprint/compute/store/writer); identidade e hash cifrados (`identity.go`), migração do
+  estado legado em claro (`migrate.go`)
 - `internal/auth/` — mTLS cert lifecycle: CA pin, rotation (`rotate.go`)
 - `internal/queue/` — bbolt outbox de manifests raw
 - `internal/breaker/` — circuit breaker de claim, upload e manifesto raw (heartbeat fora)
@@ -68,9 +69,9 @@ check / self-update no agente ainda não existe (roadmap `Next`).
   `ci.yml` (`scripts/ci_go_gate.sh gate`: lint, vet, build Windows, testes) não mede cobertura.
 - `.github/workflows/sonar.yml` (check `sonar`, passo "Go coverage") coleta cobertura Go no PR,
   sem aplicar o piso de 65%.
-- `.github/workflows/dump-agent-go.yml` está desativado (`disabled_manually`, 2026-12-23). Os
-  labels e a agenda noturna abaixo só valem se ele for religado; ver
-  `docs/quality/governance.md#workflows-python-além-do-ciyml`.
+- `.github/workflows/dump-agent-go-extended.yml` (só `workflow_dispatch`): `race-coverage` (piso de
+  65%), `integration-windows` (FB 2.5 com fixtures CNES/SIHD e BPA via isql), `sia-integration`
+  (Linux, fixtures DBF) e `fuzz`.
 - Reproduce:
   ```bash
   go test -race -count=1 -coverprofile=coverage.out ./...
@@ -78,11 +79,6 @@ check / self-update no agente ainda não existe (roadmap `Next`).
     coverage.out > coverage.filtered.out
   go tool cover -func=coverage.filtered.out | tail -1    # gate >= 65%
   ```
-- CI label vocab:
-  - `run-windows-integration` → runs `integration-windows` (FB 2.5 service
-    runs both CNES/SIHD and BPA fixtures via isql). Windows-latest runner.
-  - `run-integration` → runs `sia-integration` (Linux, DBF fixtures).
-  - Nightly schedule at `30 2 * * *` UTC runs both regardless of label.
 - Full layout + filter regex: `apps/dump_agent_go/test/README.md`.
 
 ## Limitations

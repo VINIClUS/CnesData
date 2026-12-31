@@ -19,6 +19,7 @@ import (
 	"github.com/cnesdata/dumpagent/internal/manifest"
 	"github.com/cnesdata/dumpagent/internal/queue"
 	"github.com/cnesdata/dumpagent/internal/rawclient"
+	"github.com/cnesdata/dumpagent/internal/secrets"
 	"github.com/cnesdata/dumpagent/internal/upload"
 	"github.com/cnesdata/dumpagent/internal/worker"
 	"github.com/stretchr/testify/require"
@@ -100,7 +101,7 @@ func TestForeground_SmokeRawEndToEnd(t *testing.T) {
 	out, err := queue.Open(filepath.Join(dir, "outbox.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = out.Close() })
-	store, err := delta.Open(filepath.Join(dir, "delta.db"))
+	store, err := delta.Open(filepath.Join(dir, "delta.db"), secrets.NewStore(dir))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	client := rawclient.New(srv.URL, srv.Client())

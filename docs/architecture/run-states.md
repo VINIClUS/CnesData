@@ -114,9 +114,9 @@ Não existe estado de descarte (dead letter). Um evento cuja entrega falha conti
 limite de tentativas, e volta quando o cursor recomeça. A entrega é **ao menos uma vez**; repetir
 não duplica, porque as chaves no S3 são fixas por evento.
 
-Um evento que não decodifica é diferente. A leitura da página falha antes de o cursor avançar. A
-mesma página é lida a cada ciclo. Ficam travados os eventos dela, os seguintes e os que falharam
-antes e esperam o cursor recomeçar.
+Um evento que não decodifica também continua pendente e conta como falha, sem impedir a entrega dos
+outros nem o avanço do cursor. Ele falha a cada volta, até a correção manual. O log
+`outbox_event_unreadable` traz a chave do item.
 
 ## Invariantes e provas
 

@@ -120,9 +120,17 @@ def _run_manifest_key(run: Run) -> str:
     return f"reconciliation/{run.tenant_id}/{run.competencia}/{run.run_id}/run-manifest.json"
 
 
+def _recorded_published_at(store: ObjectStorePort, key: str, now: datetime) -> datetime:
+    if store.stat(key) is None:
+        return now
+    with store.open(key) as stream:
+        return RunManifest.model_validate_json(stream.read()).published_at
+
+
 def _write_run_manifest(
     store: ObjectStorePort, run: Run, manifests: tuple[OutputManifest, ...], now: datetime
 ) -> tuple[str, RunManifest]:
+    key = _run_manifest_key(run)
     run_manifest = RunManifest(
         manifest_version=1,
         tenant_id=run.tenant_id,
@@ -131,9 +139,8 @@ def _write_run_manifest(
         competencia=run.competencia,
         outputs=manifests,
         missing_sources=run.missing_sources,
-        published_at=now,
+        published_at=_recorded_published_at(store, key, now),
     )
-    key = _run_manifest_key(run)
     payload = run_manifest.model_dump_json(exclude_none=False, by_alias=False).encode()
     store.put(key, BytesIO(payload), sha256(payload).hexdigest())
     return key, run_manifest
