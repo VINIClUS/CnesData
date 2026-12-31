@@ -13,28 +13,22 @@
 Default `go test ./...` runs unit only (integration + e2e gated by build
 tags).
 
-## CI labels (PR-level triggers)
+## Extended CI (manual)
 
-`dump-agent-go.yml` is disabled (`disabled_manually`, checked 2026-12-23): the labels and the
-nightly schedule below only apply if it is re-enabled.
+`.github/workflows/dump-agent-go-extended.yml` runs only by `workflow_dispatch`:
 
-| Label | Jobs activated |
+| Job | What it runs |
 |---|---|
-| `run-windows-integration` | `integration-windows` (Firebird 2.5; CNES, SIHD and BPA fixtures) |
-| `run-integration` | `sia-integration` (Linux, DBF fixtures) |
-
-The nightly schedule (`30 2 * * *` UTC) would run both integration jobs regardless of label
-state.
-
-Applying a label on an open PR would trigger a re-run via
-`on.pull_request.types: [opened, synchronize, reopened, labeled]` (added
-in PR #50).
+| `race-coverage` | `go test -race` with the 65% floor below |
+| `integration-windows` | Firebird 2.5; CNES, SIHD and BPA fixtures |
+| `sia-integration` | Linux, DBF fixtures |
+| `fuzz` | four fuzz targets, 30 s each |
 
 ## Coverage gate
 
 65% minimum on the filtered set, enforced by the Jenkins release (`deploy/ci/dumpagent.sh`).
-The PR check (`scripts/ci_go_gate.sh`) does not measure coverage; for `dump-agent-go.yml`, see
-the section above.
+The PR check (`scripts/ci_go_gate.sh`) does not measure coverage; the manual `race-coverage`
+job applies the same floor.
 
 Local reproduction:
 

@@ -23,7 +23,7 @@ etl = [
     "fdb>=2.0",
     "requests>=2.32",
     "pandas>=2.3",
-    "pyarrow>=23.0",
+    "pyarrow>=26.0.1",
 ]
 otel = [
     "opentelemetry-api>=1.25",
