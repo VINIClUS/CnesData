@@ -172,8 +172,18 @@ class S3ObjectStore:
             self._validate_response_checksum(response, expected_sha256)
             return ObjectStat(key=key, size_bytes=size, sha256=expected_sha256)
 
+    def _put_borrowed(self, key: str, body: BinaryIO, expected_sha256: str) -> ObjectStat:
+        try:
+            size, digest = stream_with_digest(body)
+            require_digest(digest, expected_sha256)
+            return self._put_staged(key, body, size, digest)
+        finally:
+            body.seek(0)
+
     def put(self, key: str, body: BinaryIO, expected_sha256: str) -> ObjectStat:
         validate_key(key)
+        if body.seekable() and body.tell() == 0:
+            return self._put_borrowed(key, body, expected_sha256)
         with TemporaryFile("w+b") as staged:
             size, digest = stream_with_digest(body, staged)
             require_digest(digest, expected_sha256)
