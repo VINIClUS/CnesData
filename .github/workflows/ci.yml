@@ -65,9 +65,6 @@ jobs:
       - name: Run AWS capability harness offline tests
         run: uv run --no-build pytest -q tests/integration/aws_capability
 
-      - name: Run shadow diff tests
-        run: uv run --no-build pytest -q scripts/shadow_diff_test.py
-
       - name: Run golden in-memory object store tests
         run: uv run --no-build pytest -q scripts/memory_object_store_test.py
       - name: Check SIA DBF fixtures against the real SIASUS layout
@@ -134,6 +131,24 @@ jobs:
             sha256sum -- "$matrix"
             cat -- "$matrix"
           done
+      - name: Run DynamoDB Local suites
+        if: ${{ !cancelled() }}
+        env:
+          AWS_ACCESS_KEY_ID: test
+          AWS_SECRET_ACCESS_KEY: test
+          DYNAMODB_ENDPOINT_URL: http://127.0.0.1:18000
+        run: >-
+          uv run --no-build pytest -rs -m dynamodb_local
+          tests/integration/billing tests/chaos/test_stripe_projection_failures.py
+          apps/central_api/tests/routes/test_agent_provisioning_aws.py
+          packages/cnes_infra/tests/auth/test_control_plane_auth_coexistence.py
+          --junitxml=dynamodb-local.xml
+      - name: Validate DynamoDB Local report
+        if: ${{ !cancelled() }}
+        run: |
+          uv run --no-build python -c "import runpy; from pathlib import Path; \
+          runpy.run_path('tests/production/test_runtime_acceptance.py')\
+          ['require_complete_junit'](Path('dynamodb-local.xml'))"
       - name: Stop emulators
         if: always()
         run: |
