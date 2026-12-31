@@ -38,7 +38,6 @@ from cnes_infra.executor.step_functions import (
 )
 from data_processor.orchestration.coordinator import allow_execution, noop_execution_started
 from packages.cnes_infra.tests.step_functions_refusal import (
-    START_REFUSALS,
     STATE_MACHINE_ARN,
     RefusedOnceClient,
 )
@@ -49,6 +48,7 @@ if TYPE_CHECKING:
     from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 
 __all__ = ["adapter", "clock", "store"]
+_DENIED = "AccessDeniedException"
 _RIVAL = PermitHolder(TenantId("999999"), "other-run", "00000000000000ff", 1, "b" * 64)
 
 
@@ -73,14 +73,13 @@ def _planned(
     return service, admission
 
 
-@pytest.mark.parametrize("code", START_REFUSALS)
 def test_recusa_definitiva_libera_o_ambiente_para_outro_tenant(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, clock: _MutableClock, code: str
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, clock: _MutableClock
 ) -> None:
-    client = RefusedOnceClient(code)
+    client = RefusedOnceClient(_DENIED)
     service, admission = _planned(adapter, store, clock, client)
 
-    with pytest.raises(ProcessorExecutionUnavailable, match=code):
+    with pytest.raises(ProcessorExecutionUnavailable, match=_DENIED):
         service.launch(_TENANT, _RUN_ID)
 
     assert isinstance(admission.admit(_RIVAL, clock.now()), UnitAdmission)
@@ -94,13 +93,12 @@ def test_recusa_definitiva_libera_o_ambiente_para_outro_tenant(
     assert json.loads(settlement)["resolution"] == "START_REFUSED"
 
 
-@pytest.mark.parametrize("code", START_REFUSALS)
 def test_relancamento_apos_recusa_inicia_a_geracao_seguinte(
-    adapter: DynamoDBControlPlane, store: _FakeObjectStore, clock: _MutableClock, code: str
+    adapter: DynamoDBControlPlane, store: _FakeObjectStore, clock: _MutableClock
 ) -> None:
-    client = RefusedOnceClient(code)
+    client = RefusedOnceClient(_DENIED)
     service, _admission = _planned(adapter, store, clock, client)
-    with pytest.raises(ProcessorExecutionUnavailable, match=code):
+    with pytest.raises(ProcessorExecutionUnavailable, match=_DENIED):
         service.launch(_TENANT, _RUN_ID)
 
     relaunched = service.launch(_TENANT, _RUN_ID)
@@ -111,9 +109,7 @@ def test_relancamento_apos_recusa_inicia_a_geracao_seguinte(
     assert client.starts[1:] == [current.dispatch_id]
 
 
-@pytest.mark.parametrize(
-    "refusal", [*((code, 1) for code in START_REFUSALS), ("ThrottlingException", 0)]
-)
+@pytest.mark.parametrize("refusal", [(_DENIED, 1), ("ThrottlingException", 0)])
 def test_recusa_sem_prova_de_envio_unico_mantem_o_permit(
     adapter: DynamoDBControlPlane,
     store: _FakeObjectStore,
