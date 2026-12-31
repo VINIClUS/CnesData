@@ -149,7 +149,8 @@ make build-windows
 Quando o agente ou suas entradas mudam, o check obrigatório do PR roda
 `bash scripts/ci_go_gate.sh gate` (na raiz, com golangci-lint 2.14.0). A cobertura
 mínima de 65%, as integrações e o fuzz rodam no GitHub só por disparo manual de
-[`dump-agent-go-extended.yml`](quality/governance.md#workflows-fora-dos-checks-exigidos). Para medir a cobertura local:
+[`dump-agent-go-extended.yml`](quality/governance.md#workflows-fora-dos-checks-exigidos).
+Para medir a cobertura local:
 
 ```bash
 go test -race -count=1 -coverprofile=coverage.out ./...

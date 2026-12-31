@@ -195,8 +195,8 @@ Enquanto `BILLING_MODE=disabled`, o caso é `SKIP_NOT_RELEASED` e não bloqueia 
 O job `acceptance-matrix` de `.github/workflows/ci.yml` roda a mesma matriz com
 `--billing disabled`, em stacks novos. Ele imprime o JSON e o sha256 da matriz no log e não é
 check obrigatório: o ruleset não muda. Os testes do runner rodam no `lint-test-coverage`.
-Depois da matriz, o mesmo job roda as suítes que só pedem o DynamoDB Local. A
-evidência do registro final é a execução local no head final.
+Depois da matriz, o mesmo job roda contra o DynamoDB Local as suítes de billing, projeção do
+Stripe e auth do agente. A evidência do registro final é a execução local no head final.
 
 ## Registrar na #281
 

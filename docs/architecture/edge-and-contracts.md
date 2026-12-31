@@ -29,8 +29,8 @@ pessoal (CPF). Só o CNES usa delta; nas outras fontes, `validateRawScope`
 - O driver Go `nakagami/firebirdsql` lê o `BPAMAG.GDB` do Firebird 1.5.
 - A tabela real é `S_PRD`. O agente a divide pela coluna `PRD_ORG`: valor `BPI` vira `BPA_I`
   (individualizado); qualquer outro vira `BPA_C` (consolidado). Ver `internal/extractor/bpa.go`.
-- No CI, `dump-agent-go-extended.yml` (só manual) usa Firebird 2.5 com esquema BPA sintético (`setup_fb25.ps1`, `start_fb25.ps1` e
-  `setup_bpa_db.ps1`, em `apps/dump_agent_go/scripts/ci/`).
+- No CI, `dump-agent-go-extended.yml` (só manual) usa Firebird 2.5 com esquema BPA sintético
+  (`setup_fb25.ps1`, `start_fb25.ps1` e `setup_bpa_db.ps1`, em `apps/dump_agent_go/scripts/ci/`).
 - `scripts/fb156_setup.py` e `start_fb15.ps1` (Firebird 1.5) não são usados no CI; servem para
   testes e ferramentas locais.
 

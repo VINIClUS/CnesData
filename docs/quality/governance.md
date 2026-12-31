@@ -57,9 +57,11 @@ O que roda sem bloquear:
 |---|---|---|
 | `acceptance-matrix`, em `ci.yml` | matriz de aceitação MIG-015 e as suítes de billing, projeção do Stripe e auth do agente contra o DynamoDB Local; um teste pulado nessas suítes reprova o job | PR e `push` |
 | `quality-nightly.yml` | checks pesados; ver [quality.md](../quality.md) | noturno, manual ou label `run-quality-heavy` |
-| `web-dashboard.yml` | lint, tipos, testes, build e dist do dashboard | PR e `push` que tocam o dashboard |
+| `deploy-tests`, em `ci.yml` | testes do deploy do Jenkins (`tests/deploy`) | PR e `push` |
+| `workflow-lint`, em `ci.yml` | `actionlint` no `production-runtime.yml` | PR e `push` |
+| `web-dashboard.yml` | lint, tipos, testes, build e dist do dashboard | `push` que toca o dashboard; PR que toca o dashboard ou o que o build do dist usa |
 | `dump-agent-go-extended.yml` | agente Go: `-race` com cobertura mínima de 65%, integração Firebird no Windows, integração SIA e fuzz | só manual |
-| `stripe-billing-e2e.yml` | billing contra o sandbox do Stripe | semanal ou manual; desativado no GitHub em 2026-12-27 |
+| `stripe-billing-e2e.yml` | billing contra o sandbox do Stripe | semanal ou manual; desativado no GitHub na leitura de 2026-12-27 |
 
 A guarda de que só o serviço de autorização cria run
 (`tests/negative/test_no_direct_run_creation.py`) não tem a marca `negative`, mas também roda no

@@ -101,7 +101,8 @@ Para consultar um campo ou formato, não para ler do começo ao fim.
   a regra em vigor para os dados brutos.
 
 **Fixtures:** [Firebird](fixtures/firebird/README.md) e
-[dados de referência](fixtures/reference-data/README.md). Os casos do data plane estão em `fixtures/data-plane/`.
+[dados de referência](fixtures/reference-data/README.md). Os casos do data plane estão em
+`fixtures/data-plane/`.
 
 **Trabalho em paralelo:** [worktree-ownership.md](development/worktree-ownership.md) define quem
 pode mudar cada caminho nas tarefas CND.
