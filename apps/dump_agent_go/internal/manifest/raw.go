@@ -80,6 +80,11 @@ var (
 	safeSegmentPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 )
 
+// FencedSnapshotID identifica o snapshot de um job reivindicado de novo.
+func FencedSnapshotID(jobID string, fencingToken uint64) string {
+	return fmt.Sprintf("%s-f%d", jobID, fencingToken)
+}
+
 func Build(request BuildRequest) (Raw, error) {
 	snapshotID := request.SnapshotID
 	if snapshotID == "" {
