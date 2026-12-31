@@ -27,6 +27,12 @@ claro, de versão anterior, é cifrado em um arquivo novo na primeira abertura
 (`internal/delta/migrate.go`). Só o CNES usa delta; nas outras fontes, `validateRawScope`
 (`internal/worker/executor_raw_sources.go`) recusa qualquer modo que não seja completo.
 
+A falha é fechada para o agente inteiro: sem a chave, param também SIHD, BPA e SIA, que não usam
+delta. Decisão do dono na [#858](https://github.com/VINIClUS/CnesData/issues/858); a alternativa era
+parar só o CNES e sinalizar a degradação. Motivo (inferido, não registrado): não criar um modo
+degradado, com inicialização e sinalização próprias, para um caso que já exige intervenção do
+operador ([procedimento](../runbooks/dumpagent-install-windows.md#chave-do-delta-perdida)).
+
 ### BPA-Mag
 
 - O driver Go `nakagami/firebirdsql` lê o `BPAMAG.GDB` do Firebird 1.5.

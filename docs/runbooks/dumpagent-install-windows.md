@@ -190,6 +190,7 @@ Se o serviço seguir `Running`, pare o processo (`Stop-Process`) e rode `uninsta
 | `raw_run_init` com `env_required var=TENANT_ID` | `TENANT_ID` ausente; linhas sem `=` são ignoradas | Corrigir `config.env` e reinstalar o serviço (abaixo) |
 | `delta_store_open_failed` com `delta_identity_key=` | `secrets\delta_identity.dpapi` perdido, trocado ou de outra máquina | Ver "Chave do delta perdida" |
 | `delta_store_open_failed` com `delta_identity_migration` | Falha ao cifrar o estado antigo (disco cheio, arquivo aberto por outro processo); se a troca não ocorreu, o original fica intacto | Corrigir a causa e `Restart-Service CnesDumpAgent` |
+| `raw_source_failed` com `delta_record=unauthenticated` ou `delta_record=unsealed` | Registro ilegível no `state\delta.db` | Ver "Registro do delta corrompido" |
 | AV bloqueia o exe | Whitelist necessária | Ver "AV whitelist" |
 
 O `config.env` só é lido no `install`. Depois de corrigi-lo, rode `uninstall` (sem `--purge` e sem
@@ -218,6 +219,25 @@ Start-Service CnesDumpAgent
 A fila sai junto porque um manifest dela, sem o estado pendente correspondente, trava a entrega dos
 seguintes. As extrações que estavam nela não foram confirmadas: confira os jobs no servidor. Depois,
 enfileire um FULL de CNES_LOCAL da competência corrente; ver [raw-edge-jobs.md](raw-edge-jobs.md).
+
+### Registro do delta corrompido
+
+Sintoma: os jobs `DELTA` de CNES_LOCAL daquela competência falham sempre; jobs `FULL` e as outras fontes seguem. No log
+do serviço:
+
+```json
+{"level":"ERROR","msg":"raw_source_failed","source":"CNES_LOCAL","err":"raw_source_subtype=CNES_VINCULO: delta_record=unauthenticated"}
+```
+
+`unauthenticated` é um registro que não confere com a chave; `unsealed`, um registro fora do formato
+cifrado. O `diagnose` não detecta o caso, porque só confere a chave.
+
+Procedimento: enfileire um job `FULL` de CNES_LOCAL da **mesma competência** que falhou, com
+`Idempotency-Key` nova, `sources` igual a `["CNES_LOCAL"]` e sem `cnes_snapshot_mode=DELTA`; ver
+[raw-edge-jobs.md](raw-edge-jobs.md#enqueue). O `FULL` não lê os registros antigos e, quando o
+servidor confirma o manifesto, substitui todos os dessa competência. Só então volte a enfileirar
+`DELTA`. Não apague o `delta.db` nem a chave. Se o erro continuar depois do `FULL` confirmado,
+verifique o disco da máquina.
 
 ## AV whitelist
 

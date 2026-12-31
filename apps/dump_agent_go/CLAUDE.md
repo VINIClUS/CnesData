@@ -70,7 +70,7 @@ check / self-update no agente ainda não existe (roadmap `Next`).
 - `.github/workflows/sonar.yml` (check `sonar`, passo "Go coverage") coleta cobertura Go no PR,
   sem aplicar o piso de 65%.
 - `.github/workflows/dump-agent-go-extended.yml` (só `workflow_dispatch`): `race-coverage` (piso de
-  65%), `integration-windows` (FB 2.5 com fixtures CNES/SIHD e BPA via isql), `sia-integration`
+  65%), `integration-windows` (testes do estado delta, chave e DACL; FB 2.5 com fixtures CNES/SIHD e BPA via isql), `sia-integration`
   (Linux, fixtures DBF) e `fuzz`.
 - Reproduce:
   ```bash
