@@ -89,6 +89,10 @@ O agente grava tudo em um diretório de dados: `%PROGRAMDATA%\CnesAgent` no Wind
   falha: erro de rede, 5xx e 429. Não contam: 4xx, cancelamento e as respostas do upload, que
   refletem o object store (no upload, só erro de rede conta). O heartbeat do lease fica fora do
   disjuntor.
+- **Prazo:** cada chamada à API tem 60 s. O upload raw é a exceção: o prazo total cresce com o
+  arquivo (4 minutos mais 1 s a cada 125 000 bytes, teto de 40 minutos). Ele é abortado antes se o
+  corpo ficar 60 s sem avançar, ou se a resposta não chegar 3 minutos depois do corpo enviado. O
+  abort conta como falha de rede no disjuntor.
 - **Espera aleatória (jitter):** aplicada na partida do agente e na renovação do certificado, para
   que muitos agentes não chamem a API ao mesmo tempo.
 - **Certificado:** `dumpagent register` registra o agente com mTLS; a renovação automática usa

@@ -117,7 +117,8 @@ func PutRawSpool(ctx context.Context, uploader RawUploader,
 	}
 	teed, hash := integrity.SHA256TeeReader(file)
 	size, err := uploader.PutRaw(ctx, RawPutRequest{URL: request.URL, Body: teed,
-		FencingToken: request.FencingToken, ObjectKey: request.Manifest.ObjectKey})
+		FencingToken: request.FencingToken, ObjectKey: request.Manifest.ObjectKey,
+		SizeBytes: request.Manifest.SizeBytes})
 	if err != nil {
 		return 0, err
 	}
@@ -189,6 +190,7 @@ type RawPutRequest struct {
 	Body         io.Reader
 	FencingToken uint64
 	ObjectKey    string
+	SizeBytes    int64
 }
 
 // RawUploader envia Parquet raw com identidade de fencing.
@@ -198,7 +200,8 @@ type RawUploader interface {
 
 // HTTP implementação padrão sobre http.Client.
 type HTTP struct {
-	client *http.Client
+	client   *http.Client
+	deadline uploadDeadline
 }
 
 // NewHTTP constrói Uploader com client custom ou default.
@@ -206,7 +209,7 @@ func NewHTTP(client *http.Client) *HTTP {
 	if client == nil {
 		client = http.DefaultClient
 	}
-	return &HTTP{client: client}
+	return &HTTP{client: client, deadline: rawDeadline()}
 }
 
 // Put streaming PUT. body é consumido por io.Pipe reader ou qualquer
@@ -221,12 +224,17 @@ func (h *HTTP) Put(
 	}
 	req.ContentLength = -1
 	req.Header.Set("Content-Type", contentType)
-	return h.send(req, cr)
+	return send(h.client, req, cr)
 }
 
 // PutRaw envia o corpo por streaming com os cabeçalhos do contrato raw.
+// O prazo por tamanho e por envio parado substitui o Timeout do client.
 func (h *HTTP) PutRaw(ctx context.Context, input RawPutRequest) (int64, error) {
-	cr := &countingReader{r: input.Body}
+	ctx, body, stop := h.deadline.watch(ctx, input.SizeBytes, input.Body)
+	defer stop()
+	client := *h.client
+	client.Timeout = 0
+	cr := &countingReader{r: body}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, input.URL, cr)
 	if err != nil {
 		return 0, err
@@ -235,11 +243,15 @@ func (h *HTTP) PutRaw(ctx context.Context, input RawPutRequest) (int64, error) {
 	req.Header.Set("Content-Type", "application/octet-stream")
 	req.Header.Set("X-Fencing-Token", strconv.FormatUint(input.FencingToken, 10))
 	req.Header.Set("X-Object-Key", input.ObjectKey)
-	return h.send(req, cr)
+	size, err := send(&client, req, cr)
+	if err != nil && errors.Is(context.Cause(ctx), errUploadStalled) {
+		return size, fmt.Errorf("%w: %w", errUploadStalled, err)
+	}
+	return size, err
 }
 
-func (h *HTTP) send(req *http.Request, cr *countingReader) (int64, error) {
-	resp, err := h.client.Do(req)
+func send(client *http.Client, req *http.Request, cr *countingReader) (int64, error) {
+	resp, err := client.Do(req)
 	if err != nil {
 		return cr.n, err
 	}

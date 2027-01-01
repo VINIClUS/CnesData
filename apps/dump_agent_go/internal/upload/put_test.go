@@ -60,6 +60,7 @@ func TestSpoolDuravelPreservaBytesEValidaAntesDePut(t *testing.T) {
 	calls := 0
 	uploader := spoolUploader(func(_ context.Context, request RawPutRequest) (int64, error) {
 		calls++
+		require.Equal(t, spool.SizeBytes, request.SizeBytes)
 		return io.Copy(io.Discard, request.Body)
 	})
 	request := RawSpoolUpload{Directory: directory, Name: spool.Name, URL: "upload",

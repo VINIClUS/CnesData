@@ -165,3 +165,18 @@ func TestTransportSemBaseUsaOPadraoESucessoZeraAContagem(t *testing.T) {
 		require.NoError(t, response.Body.Close())
 	}
 }
+
+func TestTransportContaCancelamentoComCausaDePrazo(t *testing.T) {
+	ctx, cancel := context.WithCancelCause(context.Background())
+	cancel(context.DeadlineExceeded)
+	next, calls := apiOutcome{err: context.Canceled}, 0
+	rt := guardedOutcomes(&next, &calls)
+	for range 2 {
+		_, _ = sendThrough(t, ctx, rt, nil)
+	}
+
+	_, err := sendThrough(t, ctx, rt, nil)
+
+	require.ErrorIs(t, err, breaker.ErrOpen)
+	require.Equal(t, 2, calls)
+}
