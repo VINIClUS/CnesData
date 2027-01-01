@@ -102,8 +102,9 @@ leitura sobe.
 - Sem a saída na tentativa, aceita o destino somente com o sha256 esperado. Destino ausente ou
   diferente é erro.
 
-Se a task cair entre a promoção e a gravação do `run-manifest.json` e `tmp/` expirar depois disso, a
-run continua sem recuperação.
+Se a task cair antes de gravar o `run-manifest.json`, inclusive antes ou no meio da promoção, e `tmp/`
+expirar depois disso, a run fica sem recuperação quando faltar o manifest de uma saída. Se só a saída
+faltar, vale a regra do destino acima.
 
 ### Qual run fica no pointer
 

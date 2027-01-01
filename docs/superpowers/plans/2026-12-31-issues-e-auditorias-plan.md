@@ -1,5 +1,39 @@
 # Plano: issues abertas, três auditorias e merge
 
+> Executado em 2026-12-31 e 2027-01-01. Esta seção registra o resultado; o plano original vem depois.
+
+## Resultado
+
+Cada PR foi auditado por um agente sem o contexto do autor. Exceções: #861 e #862, mergeados só com CI e
+Codex, e o último ajuste de runbook do #876, feito depois da auditoria.
+
+| Issue | PR | Estado |
+|---|---|---|
+| #844, #845 | #890, #879 | Concluídas |
+| #853, #858 | #868, #876 | Concluídas |
+| #856, #857 | #880 | Concluídas; não houve teste de corrida simultânea entre versões |
+| #859, #860 | #869, #867 | Concluídas |
+| #854 | #877 | Aberta: falta rodar o probe na AWS real |
+| #855 | #876 | Aberta: falta conta do serviço, antivírus e procedimentos em Windows real |
+| #846 | #887 | Aberta: o PR espera permissão da role do Jenkins |
+| #725 | #881 | Aberta: só o item de `deploy/aws/raw` foi feito |
+
+**Auditorias:** viraram correção as issues #863 (#883), #864 (#882), #870 (#878), #871 (#885),
+#872 (#888), #873 (#886) e #874 (#889 e #893). Dependem do dono: #865, #866 e #875.
+As revisões abriram também #884, #891 e #892.
+
+## O que mudou em relação ao plano
+
+- As sessões filhas do Orca não iniciaram, e as frentes rodaram como subagentes em worktrees próprios.
+- **#844:** verificar o destino antes da origem não bastava, porque os manifests também ficam em `tmp/`.
+  O fallback usa o `run-manifest.json` e só entra quando a origem não existe.
+- **#846:** um alarme próprio passaria do teto de custo. O #887 amplia o filtro `processor-degraded`.
+- **Slop:** parte do catálogo está protegida pela decisão da #756 e foi para a #875.
+- **Custo:** foram descartados ou adiados o gate duplicado do Sonar, a minificação do release estático,
+  o intervalo de consulta do agente, a regravação do registro dele, a divisão de rotas, o cache da cadeia
+  delta e o N+1 de memberships.
+
+
 ## Context
 
 Há 12 issues abertas, quase todas achadas nas revisões dos PRs #833 a #849, e um PR aberto (#861).

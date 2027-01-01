@@ -23,12 +23,14 @@
 | Delta + integridade | Ativo | `_op` delta Parquet, `delta.db`, SHA-256 no manifest raw; HMAC audit JSONL do ciclo raw |
 | Distribuição do edge agent (GitHub Releases + R2) | Ativo | `Jenkinsfile.dumpagent`, `deploy/ci/dumpagent.sh`, `docs/contracts/dumpagent-update-manifest.schema.json`, `docs/runbooks/dumpagent-release.md` |
 
-## Next (backlog ativo, atualizado em 2026-12-23)
+## Next (backlog ativo, atualizado em 2027-01-01)
 
 Ordem de execução e auditorias em
 `docs/superpowers/plans/2026-10-25-backlog-execution-plan.md`. A primeira promoção de
 produção pelo Jenkins foi em 2026-12-16 ([readiness](production-readiness.md)). Estados das issues
 conferidos no GitHub em 2026-12-23. As pendências pós-cutover estão na #725.
+Antes de instalar o primeiro agente: #891 e #892 (fila de envio) e #855 (validação em Windows real).
+Decisões abertas em 2027-01-01: #846, #865, #866, #875 e #884.
 
 | Item | Prioridade | Bloqueio / Pré-req |
 |---|---|---|

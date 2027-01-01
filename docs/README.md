@@ -160,8 +160,8 @@ Leia para saber o que aconteceu, não como instrução.
 - [Plano de infraestrutura de 2026-08-31][plano-infra]: declarado **imutável** pela emenda da web
   estática, por isso sem aviso no próprio arquivo. O que existe hoje está em
   `infra/opentofu/` e no [gate de infraestrutura](runbooks/infrastructure-plan.md).
-- [Issues abertas e auditorias](superpowers/plans/2026-12-31-issues-e-auditorias-plan.md): **em
-  execução**; #844 a #860 e as auditorias de computação, slop, e custo e espera.
+- [Issues abertas e auditorias](superpowers/plans/2026-12-31-issues-e-auditorias-plan.md): **executado**;
+  o que foi mergeado, o que mudou em relação ao plano e o que depende do dono.
 - [Correção das issues de bug](superpowers/plans/2026-12-27-bug-issues-plan.md): **concluído**;
   #810 a #812 e #819 a #822, com o PR de cada uma e o que mudou em relação ao plano.
 - [Plano do backlog](superpowers/plans/2026-10-25-backlog-execution-plan.md).
