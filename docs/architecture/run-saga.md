@@ -180,9 +180,11 @@ tentada só no semáforo, e a tentativa continua contada.
   versão nova voltar.
 - **Verificado.** `tests/integration/gate_versions` roda o código anterior à #837 e o anterior à #848
   contra o atual, sobre a mesma tabela no DynamoDB Local
-  ([#856](https://github.com/VINIClUS/CnesData/issues/856)). Nenhum permit saiu sem prova e nenhuma
-  tentativa voltou duas vezes. A liberação e a recusa feitas pela versão nova removem ou sobrescrevem
-  o `attempt_period` deixado pela anterior.
+  ([#856](https://github.com/VINIClUS/CnesData/issues/856)). Nos cenários cobertos, o permit não saiu
+  sem prova, e reaplicar uma liberação já capturada não devolveu a tentativa de novo. A versão nova
+  não reconta o token já devolvido. A anterior reconta, e essa contagem não é devolvida depois.
+- **Não verificado.** Não houve corrida simultânea entre as versões: as escritas foram intercaladas
+  uma a uma, em ordem fixa.
 
 Esta regra substitui, por decisão do dono do repositório, a da
 [#373](https://github.com/VINIClUS/CnesData/issues/373), em que toda falha de início contava.

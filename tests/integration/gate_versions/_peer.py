@@ -19,11 +19,13 @@ import cnes_domain
 import cnes_domain.environment_gate as gate
 import cnes_infra
 from cnes_domain.environment_gate import (
+    ConsumeExecutionAttempt,
     DispatchDeferred,
     ExecutionObservation,
     ExecutionPresence,
     PermitHolder,
     UnitAdmission,
+    execution_period,
 )
 from cnes_domain.execution import StartRunExecution
 from cnes_domain.kernel import TenantId
@@ -121,10 +123,34 @@ class Peer:
         record_refused_start(self.control, command, ExecutionStartRefused("refused"))
         return "refused"
 
-    def reconcile(self, presence: str = "ABSENT", ref: str | None = None) -> str:
-        self.observation = ExecutionObservation(ExecutionPresence[presence], ref)
+    def reconcile(
+        self, presence: str = "ABSENT", ref: str | None = None, request: str | None = None
+    ) -> str:
+        self.observation = ExecutionObservation(ExecutionPresence[presence], ref, request)
         self.admission.reconcile(self.now)
         return "reconciled"
+
+    def snapshot(self) -> dict:
+        """Reconcilia sem escrever a liberação, que fica guardada para o replay."""
+        captured = []
+        self.control.release_unit_permit = lambda command: captured.append(command) or False
+        try:
+            self.admission.reconcile(self.now)
+        finally:
+            del self.control.release_unit_permit
+        self.release = captured[0] if captured else None
+        refund = getattr(self.release, "refund", None) is not None
+        return {"captured": self.release is not None, "refund": refund}
+
+    def replay(self) -> bool:
+        assert self.release is not None
+        return self.control.release_unit_permit(self.release)
+
+    def consume(self, dispatch_id: str, token: int) -> str:
+        period = execution_period(self.now)
+        arguments = {"token": token} if hasattr(gate, "AttemptRefund") else {}
+        command = ConsumeExecutionAttempt("prod", period, dispatch_id, self.now, **arguments)
+        return str(self.control.consume_execution_attempt(command).status)
 
 
 def _reply(value: object) -> None:
