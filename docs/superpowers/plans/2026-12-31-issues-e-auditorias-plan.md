@@ -16,7 +16,7 @@ Codex, e o último ajuste de runbook do #876, feito depois da auditoria.
 | #854 | #877 | Aberta: falta rodar o probe na AWS real |
 | #855 | #876 | Aberta: falta conta do serviço, antivírus e procedimentos em Windows real |
 | #846 | #887 | Aberta: o PR espera permissão da role do Jenkins |
-| #725 | #881 | Aberta: só o item de `deploy/aws/raw` foi feito |
+| #725 | #881 | Aberta: neste ciclo, só o item de `deploy/aws/raw` foi feito |
 
 **Auditorias:** viraram correção as issues #863 (#883), #864 (#882), #870 (#878), #871 (#885),
 #872 (#888), #873 (#886) e #874 (#889 e #893). Dependem do dono: #865, #866 e #875.
