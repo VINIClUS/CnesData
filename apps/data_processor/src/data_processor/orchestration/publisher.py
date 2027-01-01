@@ -78,9 +78,16 @@ def _validate_units(run: Run, units: tuple[RunUnit, ...]) -> None:
         raise ValueError("materialize_unit_count_invalid")
 
 
-def _read_manifest(store: ObjectStorePort, ref: ManifestRef) -> OutputManifest:
-    with store.open(ref.manifest_key) as stream:
-        payload = stream.read()
+def _read_manifest(
+    store: ObjectStorePort, run: Run, unit: RunUnit, ref: ManifestRef
+) -> OutputManifest:
+    try:
+        with store.open(ref.manifest_key) as stream:
+            payload = stream.read()
+    except Exception:
+        if store.stat(ref.manifest_key) is not None or store.stat(_run_manifest_key(run)) is None:
+            raise
+        return _recorded_manifest(store, run, unit, ref)
     manifest = OutputManifest.model_validate_json(payload)
     if manifest.manifest_id != ref.manifest_id:
         raise ValueError("manifest_id_mismatch")
@@ -88,6 +95,25 @@ def _read_manifest(store: ObjectStorePort, ref: ManifestRef) -> OutputManifest:
     if canonical != payload:
         raise ValueError("manifest_not_canonical")
     return manifest
+
+
+def _recorded_manifest(
+    store: ObjectStorePort, run: Run, unit: RunUnit, ref: ManifestRef
+) -> OutputManifest:
+    with store.open(_run_manifest_key(run)) as stream:
+        recorded = RunManifest.model_validate_json(stream.read())
+    identity = (recorded.tenant_id, recorded.competencia, recorded.dataset_name, recorded.run_id)
+    if identity != (run.tenant_id, run.competencia, run.dataset_name, run.run_id):
+        raise ValueError("run_manifest_identity_mismatch")
+    expected = (run.tenant_id, run.run_id, unit.unit_id, unit.attempt, ref.manifest_id)
+    matches = [
+        item
+        for item in recorded.outputs
+        if (item.tenant_id, item.run_id, item.unit_id, item.attempt, item.manifest_id) == expected
+    ]
+    if len(matches) != 1:
+        raise ValueError("run_manifest_output_missing")
+    return matches[0]
 
 
 def _require_unique_manifests(pairs: list[tuple[RunUnit, OutputManifest]]) -> None:
@@ -100,18 +126,26 @@ def _require_unique_manifests(pairs: list[tuple[RunUnit, OutputManifest]]) -> No
 
 
 def _load_manifests(
-    store: ObjectStorePort, units: tuple[RunUnit, ...]
+    store: ObjectStorePort, run: Run, units: tuple[RunUnit, ...]
 ) -> tuple[tuple[RunUnit, OutputManifest], ...]:
     refs = [(unit, ref) for unit in units for ref in unit.output_manifests]
-    pairs = [(unit, _read_manifest(store, ref)) for unit, ref in refs]
+    pairs = [(unit, _read_manifest(store, run, unit, ref)) for unit, ref in refs]
     _require_unique_manifests(pairs)
     return tuple(sorted(pairs, key=lambda pair: pair[1].object_key))
 
 
 def _promote(store: ObjectStorePort, unit: RunUnit, manifest: OutputManifest) -> None:
     source_key = attempt_object_key(unit_attempt_prefix(unit), manifest.object_key)
-    store.promote(source_key, manifest.object_key, manifest.object_sha256)
-    stat = store.stat(manifest.object_key)
+    try:
+        store.promote(source_key, manifest.object_key, manifest.object_sha256)
+    except Exception:
+        if store.stat(source_key) is not None:
+            raise
+        stat = store.stat(manifest.object_key)
+        if stat is None:
+            raise
+    else:
+        stat = store.stat(manifest.object_key)
     if stat is None or stat.sha256 != manifest.object_sha256:
         raise ValueError("promoted_object_hash_mismatch")
 
@@ -204,7 +238,7 @@ class DatasetPublisher:
     def publish(self, request: PublishRequest) -> PublishResult:
         run = request.run
         _validate_units(run, request.units)
-        pairs = _load_manifests(self._store, request.units)
+        pairs = _load_manifests(self._store, run, request.units)
         for unit, manifest in pairs:
             _promote(self._store, unit, manifest)
         manifests = tuple(manifest for _, manifest in pairs)

@@ -83,13 +83,27 @@ conta a tentativa do mês (`MONTHLY_ATTEMPT_LIMIT`), que só volta com
 | Iniciar o Step Functions | Nada no DynamoDB; a execução tem o nome do `dispatch_id` | O erro sobe. Uma execução que já existe com a mesma entrada conta como sucesso. Recusa definitiva fecha o dispatch como `FAILED` e libera o semáforo (ver [abaixo](#quando-o-envio-é-recusado)); erro ambíguo mantém `STARTING` |
 | Bind | Dispatch `STARTED` com a referência da execução; depois, bind e renovação do semáforo e, se a run tiver registro de billing, a execução nele (`callbacks.started`) | Conflito de transação no bind do dispatch: até cinco tentativas. Outro erro: em geral, compensa (ver [abaixo](#quando-a-compensação-falha)) |
 | Rodar as units | Claim: lease, `attempt` e `fencing_token`. Fim: unit e outbox; se degradou, também a run | Erro do processamento: volta a `FAILED_RETRYABLE` e pode repetir. Na terceira tentativa, ou com saída inválida, a falha é final; fonte opcional vira `SUCCEEDED_DEGRADED` |
-| Promover objetos | Só S3: objetos da tentativa vão ao destino, e o manifest da run é gravado (`DatasetPublisher`) | A run fica em `PUBLISHING`, e o pointer antigo continua valendo. A retomada mantém o `published_at` do manifest já gravado; se as saídas divergirem, falha com `object=immutable` |
+| Promover objetos | Só S3: objetos da tentativa vão ao destino, e o manifest da run é gravado (`DatasetPublisher`) | A run fica em `PUBLISHING`, e o pointer antigo continua valendo. A retomada mantém o `published_at` do manifest já gravado; se as saídas divergirem, falha com `object=immutable`. Se `tmp/` já expirou, ver [retomada sem `tmp/`](#retomada-sem-tmp) |
 | Trocar o pointer | Versão, pointer, run, evento na outbox e billing, em uma transação (`publish_dataset`). O pointer só anda se a run for a mais nova (ver [abaixo](#qual-run-fica-no-pointer)) | Nada é gravado. Se a publicação idêntica já existir, ela é aceita, mesmo que o pointer já esteja em outra versão; senão, o conflito sobe |
 | Entregar a auditoria | Dois objetos no S3 (identidade e data); depois, a marca de entregue (`dispatch_once`) | Falha ao entregar ou marcar: o evento continua pendente e volta quando o cursor recomeçar. Evento que não decodifica: conta como falha e continua pendente até a correção manual; os outros saem e o cursor avança |
 
 A troca do pointer é o **ponto sem retorno**. Antes dela, ninguém lê o dataset novo. Depois, a run
 está publicada e só resta entregar os eventos. A **outbox** é a fila de eventos gravada na própria
 tabela do DynamoDB. Como ela entra na mesma transação, toda publicação deixa o seu evento gravado.
+
+### Retomada sem `tmp/`
+
+Os objetos de `tmp/` (saídas da tentativa e seus manifests) expiram em 35 dias. A publicação só usa
+o que já foi gravado fora de `tmp/` quando o objeto de origem não existe; qualquer outro erro de
+leitura sobe.
+
+- Sem o manifest da saída, `DatasetPublisher` o recupera do `run-manifest.json`, conferindo tenant,
+  competência, dataset, run, unit, tentativa e `manifest_id`.
+- Sem a saída na tentativa, aceita o destino somente com o sha256 esperado. Destino ausente ou
+  diferente é erro.
+
+Se a task cair entre a promoção e a gravação do `run-manifest.json` e `tmp/` expirar depois disso, a
+run continua sem recuperação.
 
 ### Qual run fica no pointer
 
