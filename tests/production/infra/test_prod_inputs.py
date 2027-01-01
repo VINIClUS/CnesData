@@ -56,12 +56,9 @@ LEGACY_DELIVERY_DESTROYS = {
         )
     ),
 }
-# Policy content changes awaiting the owner IAM apply; name and role (ForceNew) stay, so in place.
-PENDING_POLICY_UPDATES = {
+# In-place updates against the live snapshot; names (ForceNew) stay.
+PENDING_UPDATES = {
     "module.runtime_iam.aws_iam_role_policy.api[0]": "cnesdata-prod-api-runtime",
-}
-# Metric filter pattern awaiting the next production apply; in place, not an IAM change.
-PENDING_FILTER_UPDATES = {
     'module.observability.aws_cloudwatch_log_metric_filter.processor["processor-degraded"]': (
         "cnesdata-prod-processor-degraded"
     ),
@@ -241,12 +238,13 @@ def test_plano_contra_o_vivo_so_destroi_o_iam_antigo_e_atualiza_o_declarado(
     live = json.loads(LIVE_DIGESTS.read_text(encoding="utf-8"))
     plan = production_plan.plans[PRODUCTION_RUN]
     head = resource_digests(plan)
-    pending = PENDING_POLICY_UPDATES | PENDING_FILTER_UPDATES
 
     assert set(live) - set(head) == LEGACY_DELIVERY_DESTROYS
     assert set(head) - set(live) == set()
-    assert {address for address in head if head[address] != live[address]} == set(pending)
-    assert {address: _values(plan, address)["name"] for address in pending} == pending
+    assert {address for address in head if head[address] != live[address]} == set(PENDING_UPDATES)
+    assert {
+        address: _values(plan, address)["name"] for address in PENDING_UPDATES
+    } == PENDING_UPDATES
 
 
 def test_destroys_do_delivery_antigo_sao_so_roles_e_policies_inline() -> None:
