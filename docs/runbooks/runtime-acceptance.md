@@ -66,9 +66,7 @@ stacks. Não execute os testes de infraestrutura como substituto do runtime gate
 
 Uma falha de fonte deve indicar `rule`, caminho POSIX relativo e linha. Corrija o
 comportamento real ou registre uma alteração de allowlist revisada; não silencie a
-violação com um padrão amplo. O caminho legado
-`apps/central_api/src/central_api/raw_aws_runtime.py` continua fora do inventário
-de chaves estáticas até #280. Relativo genérico `/api/v1`, `request.url.path`,
+violação com um padrão amplo. Relativo genérico `/api/v1`, `request.url.path`,
 `ScanIndexForward`, `ScanAttributes`, comentários e métricas sem decisão são
 permitidos.
 

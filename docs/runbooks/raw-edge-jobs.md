@@ -16,8 +16,8 @@ mecanismo padrão da AWS para obtê-las), e o boot recusa `RAW_BACKEND` e `RAW_A
 
 ### Fora de uso: runtime raw separado (#294)
 
-O código antigo ainda cita esse caminho: `central_api.raw_aws_runtime` só é importado por
-teste. Só a imagem antiga da VPS, aposentada, lia `RAW_BACKEND=aws`, `RAW_DYNAMODB_TABLE`,
+O código desse runtime (`central_api.raw_aws_runtime`) foi removido do repositório (#874).
+Só a imagem antiga da VPS, aposentada, lia `RAW_BACKEND=aws`, `RAW_DYNAMODB_TABLE`,
 `RAW_S3_BUCKET`, `RAW_AWS_REGION`, `RAW_AWS_ACCESS_KEY_ID` e `RAW_AWS_SECRET_ACCESS_KEY`, e o
 boot dela verificava o acesso à tabela e ao bucket.
 
