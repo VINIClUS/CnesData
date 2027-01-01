@@ -103,6 +103,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.13"
@@ -142,6 +143,7 @@ jobs:
           tests/integration/billing tests/chaos/test_stripe_projection_failures.py
           apps/central_api/tests/routes/test_agent_provisioning_aws.py
           packages/cnes_infra/tests/auth/test_control_plane_auth_coexistence.py
+          tests/integration/gate_versions
           --junitxml=dynamodb-local.xml
       - name: Validate DynamoDB Local report
         if: ${{ !cancelled() }}
