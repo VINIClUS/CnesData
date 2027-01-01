@@ -133,15 +133,16 @@ retenção dos objetos. Cada objeto fica travado 1 dia a partir da escrita, e o 
 - `module.runtime_iam.aws_iam_role_policy.canary_verifier[0]`;
 - `module.runtime_iam.aws_iam_role_policy.promotion_fence_operator[0]`.
 
-Fora isso, mudam em update in-place só dois recursos, até o apply do dono:
+Fora isso, só dois recursos diferem do snapshot, em update in-place:
 
-- a policy inline da API (`module.runtime_iam.aws_iam_role_policy.api[0]`, #280), em `policy`;
+- a policy inline da API (`module.runtime_iam.aws_iam_role_policy.api[0]`, #280), em `policy`. Já
+  está em prod, segundo o registro da #280 de 2026-12-17; o snapshot é anterior a ela;
 - o filtro de métrica
   `module.observability.aws_cloudwatch_log_metric_filter.processor["processor-degraded"]` (#846),
-  em `pattern`. Não é IAM, mas a role do Jenkins não tem `logs:PutMetricFilter`.
+  em `pattern`. Pendente em prod; os passos do dono estão abaixo.
 
-O teste nativo `test_plano_contra_o_vivo_so_destroi_o_iam_antigo_e_atualiza_o_declarado` prova isso
-offline:
+O teste nativo `test_plano_contra_o_vivo_so_destroi_o_iam_antigo_e_atualiza_o_declarado` prova essa
+diferença offline, não o estado de prod:
 
 - compara o plan de produção do código atual com o snapshot
   `tests/production/infra/_live_plan_digests.json`;
@@ -149,6 +150,19 @@ offline:
   a partir do código aplicado em prod (`develop` d1a740b6, roteamento `release`);
 - depois do apply do R4, quem mudar o `env/prod` regenera o snapshot a partir do código então
   aplicado.
+
+Filtro da #846: a role do Jenkins não tem `logs:PutMetricFilter`, e a guarda do plano aceita
+`update`. Sem ação do dono, o promote falha só no `apply`, depois da aprovação, e as task
+definitions e a state machine podem já ter mudado. O promote com `RELEASE_TREE` falha igual, porque
+o HCL vem do HEAD do `main` ([rollback.md](rollback.md)).
+
+Antes da release no `main`, o dono escolhe:
+
+- aplicar o filtro em `env/prod`, no commit a lançar e com o digest vivo. O plan deve ter um único
+  `update`, nesse endereço. Faça a release em seguida: até ela chegar ao `main`, qualquer promote
+  tentaria reverter o filtro e falharia;
+- ou conceder `logs:PutMetricFilter` à role do Jenkins no `env/deployer`, só no log group
+  `/ecs/cnesdata-prod-processor`. O próprio promote aplica o filtro.
 
 A guarda do plano (`deploy/plan_guard.py`) recusa todo `delete`. A role do Jenkins nega todo verbo
 de escrita de IAM (`DenyIamWrites` do `env/deployer`). Liberar delete na guarda não bastaria. O
