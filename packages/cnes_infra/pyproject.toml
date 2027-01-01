@@ -22,7 +22,6 @@ national = [
 etl = [
     "fdb>=2.0",
     "requests>=2.32",
-    "pandas>=2.3",
     "pyarrow>=26.0.1",
 ]
 otel = [
