@@ -38,6 +38,8 @@ RUN echo "os-patch-level=${OS_PATCH_LEVEL}" && \
     apt-get update && \
     apt-get upgrade -y --no-install-recommends && \
     rm -rf /var/lib/apt/lists/*
+# Polars keeps freed pages resident by default; returning them lets large units fit the task memory.
+ENV _RJEM_MALLOC_CONF=dirty_decay_ms:100,muzzy_decay_ms:0
 # Fargate bind mounts are root:root 0755 unless the image declares VOLUME at the path.
 VOLUME ["/tmp", "/logs", "/data"]
 USER app
