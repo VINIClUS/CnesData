@@ -20,6 +20,11 @@ if TYPE_CHECKING:
 
 _USER_CODE_ALPHABET = string.ascii_uppercase + string.digits
 _USER_CODE_LEN = 8
+ENDED_CODE_RETENTION_SECONDS = 300
+ENDED_CODE_LIMIT = 1024
+
+type EndedCode = Literal["expired", "used"]
+type RedeemOutcome = Literal["approved", "unknown"] | EndedCode
 
 
 @dataclass(frozen=True)
@@ -55,6 +60,19 @@ class _Entry:
     current_interval: int = 5
 
 
+@dataclass(frozen=True)
+class _EndedMark:
+    outcome: EndedCode
+    forget_at: float
+
+
+def _mark_ended(entry: _Entry) -> _EndedMark:
+    return _EndedMark(
+        outcome="expired" if entry.tenant_id is None else "used",
+        forget_at=entry.expires_at + ENDED_CODE_RETENTION_SECONDS,
+    )
+
+
 def _generate_user_code() -> str:
     raw = "".join(secrets.choice(_USER_CODE_ALPHABET) for _ in range(_USER_CODE_LEN))
     return f"{raw[:4]}-{raw[4:]}"
@@ -67,6 +85,7 @@ class DeviceCodeStore:
         self._lock = asyncio.Lock()
         self._by_device: dict[str, _Entry] = {}
         self._by_user: dict[str, str] = {}
+        self._ended: dict[str, _EndedMark] = {}
         self._now: Callable[[], float] = now or time.monotonic
 
     async def issue(
@@ -100,18 +119,21 @@ class DeviceCodeStore:
                 expires_at=expires_at,
             )
 
-    async def redeem_user_code(self, user_code: str, *, tenant_id: TenantId) -> bool:
+    async def redeem_user_code(self, user_code: str, *, tenant_id: TenantId) -> RedeemOutcome:
         async with self._lock:
+            now = self._now()
             device_code = self._by_user.get(user_code)
             if device_code is None:
-                return False
-            entry = self._by_device.get(device_code)
-            if entry is None or entry.consumed or entry.tenant_id is not None:
-                return False
-            if entry.expires_at <= self._now():
-                return False
-            entry.tenant_id = tenant_id
-            return True
+                mark = self._ended.get(user_code)
+            else:
+                entry = self._by_device[device_code]
+                if entry.tenant_id is None and entry.expires_at > now:
+                    entry.tenant_id = tenant_id
+                    return "approved"
+                mark = _mark_ended(entry)
+            if mark is None or mark.forget_at <= now:
+                return "unknown"
+            return mark.outcome
 
     async def poll_device_code(self, device_code: str) -> DeviceCodeStatus:
         async with self._lock:
@@ -139,4 +161,9 @@ class DeviceCodeStore:
             return DeviceCodeStatus(kind="authorized", tenant_id=entry.tenant_id)
 
     def _evict(self, entry: _Entry) -> None:
-        self._by_user.pop(entry.user_code, None)
+        if self._by_user.pop(entry.user_code, None) is None:
+            return
+        self._ended.pop(entry.user_code, None)
+        self._ended[entry.user_code] = _mark_ended(entry)
+        if len(self._ended) > ENDED_CODE_LIMIT:
+            del self._ended[next(iter(self._ended))]

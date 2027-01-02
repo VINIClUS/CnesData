@@ -32,7 +32,8 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
   `Location`; URL assinada e object key nunca em log nem `repr` (`ServingEnvelope`,
   `SignedServingGrant`)
 - `POST /api/v1/activate/confirm` — RFC 8628; `get_activation_gate` (OIDC +
-  `MembershipAuthorizer`), 10/min, log `activation_confirmed`;
+  `MembershipAuthorizer`), 10/min, log `activation_confirmed`; 400 `user_code_expired` ou
+  `user_code_invalid` (usado e desconhecido são iguais de propósito), só após a membership;
   device codes e access tokens vivem em memória do processo
 - /oauth/device_authorization, /oauth/token — device flow, na raiz (o `dumpagent register` fixa
   esses paths)

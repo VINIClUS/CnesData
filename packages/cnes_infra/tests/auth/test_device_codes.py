@@ -1,9 +1,15 @@
 """DeviceCodeStore: TTL semantics + single-use redemption."""
 
+import asyncio
+
 import pytest
 
 from cnes_domain.kernel.types import TenantId
-from cnes_infra.auth.device_codes import DeviceCodeStore
+from cnes_infra.auth.device_codes import (
+    ENDED_CODE_LIMIT,
+    ENDED_CODE_RETENTION_SECONDS,
+    DeviceCodeStore,
+)
 
 
 @pytest.mark.asyncio
@@ -22,8 +28,10 @@ async def test_redeem_user_code_marca_autorizado():
     store = DeviceCodeStore()
     auth = await store.issue(client_id="agent", scope="x", ttl_seconds=600)
 
-    ok = await store.redeem_user_code(auth.user_code, tenant_id=TenantId("presidente-epitacio"))
-    assert ok is True
+    outcome = await store.redeem_user_code(
+        auth.user_code, tenant_id=TenantId("presidente-epitacio")
+    )
+    assert outcome == "approved"
 
     status = await store.poll_device_code(auth.device_code)
     assert status.kind == "authorized"
@@ -36,8 +44,10 @@ async def test_redeem_segunda_vez_rejeita():
     auth = await store.issue(client_id="agent", scope="x", ttl_seconds=600)
     await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t1"))
 
-    ok2 = await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t2"))
-    assert ok2 is False
+    outcome = await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t2"))
+    assert outcome == "used"
+    status = await store.poll_device_code(auth.device_code)
+    assert status.tenant_id == "t1"
 
 
 @pytest.mark.asyncio
@@ -52,10 +62,10 @@ async def test_codigo_expira_apos_ttl():
 
 
 @pytest.mark.asyncio
-async def test_user_code_inexistente_retorna_false():
+async def test_user_code_inexistente_e_desconhecido():
     store = DeviceCodeStore()
-    ok = await store.redeem_user_code("WRONG-CODE", tenant_id=TenantId("t"))
-    assert ok is False
+    outcome = await store.redeem_user_code("WRONG-CODE", tenant_id=TenantId("t"))
+    assert outcome == "unknown"
 
 
 @pytest.mark.asyncio
@@ -87,14 +97,14 @@ async def test_user_code_colisao_oito_vezes_levanta_runtime_error(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_redeem_apos_ttl_expirado_retorna_false():
+async def test_redeem_apos_ttl_responde_expirado_sem_poll():
     clock = [0.0]
     store = DeviceCodeStore(now=lambda: clock[0])
     auth = await store.issue(client_id="agent", scope="x", ttl_seconds=10)
 
     clock[0] = 11.0
-    ok = await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t"))
-    assert ok is False
+    outcome = await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t"))
+    assert outcome == "expired"
 
 
 @pytest.mark.asyncio
@@ -160,3 +170,91 @@ async def test_slow_down_state_isolado_entre_device_codes():
     fake_time[0] = 1.0
     s2 = await store.poll_device_code(a2.device_code)
     assert s2.kind == "authorization_pending"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("com_poll", [True, False])
+async def test_codigo_expirado_e_lembrado_so_durante_a_retencao(com_poll: bool):
+    clock = [0.0]
+    store = DeviceCodeStore(now=lambda: clock[0])
+    auth = await store.issue(client_id="agent", scope="x", ttl_seconds=10)
+    clock[0] = 11.0
+    if com_poll:
+        await store.poll_device_code(auth.device_code)
+
+    clock[0] = 10.0 + ENDED_CODE_RETENTION_SECONDS - 1
+    assert await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t")) == "expired"
+
+    clock[0] += 1
+    assert await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t")) == "unknown"
+
+
+@pytest.mark.asyncio
+async def test_polls_repetidos_apos_expirar_seguem_expired_token_sem_renovar_a_marca():
+    clock = [0.0]
+    store = DeviceCodeStore(now=lambda: clock[0])
+    auth = await store.issue(client_id="agent", scope="x", ttl_seconds=10)
+
+    for instante in (11.0, 16.0, 10.0 + ENDED_CODE_RETENTION_SECONDS):
+        clock[0] = instante
+        assert (await store.poll_device_code(auth.device_code)).kind == "expired_token"
+
+    assert await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t")) == "unknown"
+
+
+@pytest.mark.asyncio
+async def test_codigo_ja_entregue_ao_agente_responde_usado():
+    store = DeviceCodeStore()
+    auth = await store.issue(client_id="agent", scope="x", ttl_seconds=600)
+    await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t1"))
+    await store.poll_device_code(auth.device_code)
+
+    assert await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t2")) == "used"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("com_poll", [True, False])
+async def test_codigo_aprovado_que_passou_do_ttl_responde_usado(com_poll: bool):
+    clock = [0.0]
+    store = DeviceCodeStore(now=lambda: clock[0])
+    auth = await store.issue(client_id="agent", scope="x", ttl_seconds=10)
+    await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t1"))
+    clock[0] = 11.0
+    if com_poll:
+        assert (await store.poll_device_code(auth.device_code)).kind == "expired_token"
+
+    assert await store.redeem_user_code(auth.user_code, tenant_id=TenantId("t2")) == "used"
+
+
+@pytest.mark.asyncio
+async def test_marcas_de_codigos_encerrados_descartam_a_mais_antiga_no_limite():
+    clock = [0.0]
+    store = DeviceCodeStore(now=lambda: clock[0])
+    auths = [
+        await store.issue(client_id="agent", scope="x", ttl_seconds=10)
+        for _ in range(ENDED_CODE_LIMIT + 1)
+    ]
+    clock[0] = 11.0
+    for auth in auths:
+        await store.poll_device_code(auth.device_code)
+
+    async def _redeem(indice: int) -> str:
+        return await store.redeem_user_code(auths[indice].user_code, tenant_id=TenantId("t"))
+
+    assert [await _redeem(0), await _redeem(1), await _redeem(-1)] == [
+        "unknown",
+        "expired",
+        "expired",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_resgates_concorrentes_aprovam_um_unico_tenant():
+    store = DeviceCodeStore()
+    auth = await store.issue(client_id="agent", scope="x", ttl_seconds=600)
+
+    outcomes = await asyncio.gather(
+        *(store.redeem_user_code(auth.user_code, tenant_id=TenantId(f"t{i}")) for i in range(20))
+    )
+
+    assert sorted(outcomes) == ["approved"] + ["used"] * 19

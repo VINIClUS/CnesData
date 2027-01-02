@@ -44,7 +44,11 @@ AGENT_ERRORS = {**mixed_errors(401), **oauth_errors(503)}
 EDGE_ERRORS = {**detail_errors(403, 409), **mixed_errors(401, 503)}
 PROVISION_ERRORS = {**mixed_errors(400), **oauth_errors(401, 503)}
 LEAD_ERRORS = {**detail_errors(400, 503), **RATE_LIMITED}
-ACTIVATION_ERRORS = {**detail_errors(400, 401, 403), **RATE_LIMITED}
+ACTIVATION_ERRORS: Responses = {
+    400: {"model": ErrorDetail, "description": "`user_code_expired` ou `user_code_invalid`"},
+    **detail_errors(401, 403),
+    **RATE_LIMITED,
+}
 SERVING_ERRORS = detail_errors(400, 401, 403, 404, 503)
 ADMIN_RAW_ERRORS = detail_errors(400, 401, 409, 503)
 BILLING_ERRORS = detail_errors(400, 401, 403, 404, 409, 502, 503)

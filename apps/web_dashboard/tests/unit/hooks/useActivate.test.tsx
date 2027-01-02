@@ -7,7 +7,7 @@ import { server } from "../../mocks/server";
 
 import type * as ClientModule from "@/api/client";
 import { ApiBoundaryError, apiFetch } from "@/api/client";
-import { useActivate } from "@/api/hooks/useActivate";
+import { activationErrorMessage, useActivate } from "@/api/hooks/useActivate";
 
 vi.mock("@/auth/oidc", () => ({
   getAccessToken: vi.fn().mockResolvedValue("tok"),
@@ -89,17 +89,13 @@ describe("useActivate", () => {
     expect(legacy).toEqual([]);
   });
 
-  test("propaga_erro_400_invalid_user_code", async () => {
-    server.use(
-      http.post(ACTIVATE_URL, () =>
-        HttpResponse.json({ detail: "invalid_or_expired_user_code" }, { status: 400 }),
-      ),
-    );
+  test.each(["user_code_expired", "user_code_invalid"])("propaga erro 400 %s", async (detail) => {
+    server.use(http.post(ACTIVATE_URL, () => HttpResponse.json({ detail }, { status: 400 })));
     const result = renderActivate();
 
     await expect(
       result.current.mutateAsync({ user_code: "EXPIRED1", tenant_id: "354130" }),
-    ).rejects.toThrow(new Error("invalid_or_expired_user_code"));
+    ).rejects.toThrow(new Error(detail));
   });
 
   test.each([
@@ -162,5 +158,17 @@ describe("useActivate", () => {
     const result = renderActivate();
 
     await expect(result.current.mutateAsync(BODY)).rejects.toBe(boundary);
+  });
+});
+
+describe("activationErrorMessage", () => {
+  test.each([
+    ["user_code_expired", "Este código expirou. Gere um novo código na origem."],
+    ["user_code_invalid", "Confira o código informado."],
+    ["activate_failed", "Não foi possível autorizar agora."],
+    ["tenant_not_allowed", "Não foi possível autorizar agora."],
+    ["Failed to fetch", "Não foi possível autorizar agora."],
+  ])("traduz %s", (code, message) => {
+    expect(activationErrorMessage(new Error(code))).toBe(message);
   });
 });

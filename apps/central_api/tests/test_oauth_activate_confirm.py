@@ -14,12 +14,20 @@ from central_api.http.ratelimit import rate_limit_handler
 from central_api.routes import oauth
 from cnes_domain.kernel.tenant import tenant_id_ctx
 from cnes_domain.kernel.types import TenantId
+from cnes_infra.auth import DeviceCodeStore
 
 if TYPE_CHECKING:
     from starlette.types import ExceptionHandler
 
 _ACTIVATE = "/api/v1/activate/confirm"
 _BODY = {"user_code": "WDJB-MJHT", "tenant_id": "354130"}
+
+
+@pytest.fixture(autouse=True)
+def _limiter_zerado() -> Iterator[None]:
+    oauth.limiter.reset()
+    yield
+    oauth.limiter.reset()
 
 
 def _gate(allowed: tuple[str, ...] = ("354130",), subject: str | None = "user-1"):
@@ -34,9 +42,9 @@ def _gate(allowed: tuple[str, ...] = ("354130",), subject: str | None = "user-1"
     return _authorize
 
 
-def _store(redeemed: bool = True) -> MagicMock:
+def _store(outcome: str = "approved") -> MagicMock:
     store = MagicMock()
-    store.redeem_user_code = AsyncMock(return_value=redeemed)
+    store.redeem_user_code = AsyncMock(return_value=outcome)
     return store
 
 
@@ -96,10 +104,38 @@ def test_responde_401_sem_gate_composto() -> None:
     assert r.json() == {"detail": "auth_required"}
 
 
-def test_responde_400_se_user_code_invalido_ou_expirado() -> None:
-    r = _build(_store(redeemed=False), _gate()).post(_ACTIVATE, json=_BODY)
+@pytest.mark.parametrize(
+    ("outcome", "detail"),
+    [
+        ("expired", "user_code_expired"),
+        ("used", "user_code_invalid"),
+        ("unknown", "user_code_invalid"),
+    ],
+)
+def test_responde_400_distinguindo_so_o_codigo_expirado(
+    outcome: str, detail: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO, logger="central_api.routes.oauth"):
+        r = _build(_store(outcome), _gate()).post(_ACTIVATE, json=_BODY)
     assert r.status_code == 400
-    assert r.json()["detail"] == "invalid_or_expired_user_code"
+    assert r.json() == {"detail": detail}
+    assert caplog.messages == []
+
+
+@pytest.mark.asyncio
+async def test_sem_membership_nao_revela_que_o_codigo_expirou() -> None:
+    clock = [0.0]
+    store = DeviceCodeStore(now=lambda: clock[0])
+    auth = await store.issue(client_id="agent", scope="x", ttl_seconds=10)
+    clock[0] = 11.0
+    client = _build(cast("MagicMock", store), _gate())
+    body = {"user_code": auth.user_code, "tenant_id": "999999"}
+
+    denied = client.post(_ACTIVATE, json=body)
+    allowed = client.post(_ACTIVATE, json=body | {"tenant_id": "354130"})
+
+    assert (denied.status_code, denied.json()) == (403, {"detail": "tenant_not_allowed"})
+    assert (allowed.status_code, allowed.json()) == (400, {"detail": "user_code_expired"})
 
 
 def test_valida_formato_user_code() -> None:
@@ -136,10 +172,10 @@ def test_vincula_tenant_do_corpo_antes_de_resgatar() -> None:
     store = _store()
     seen: list[str | None] = []
 
-    async def _redeem(user_code: str, tenant_id: TenantId) -> bool:
+    async def _redeem(user_code: str, tenant_id: TenantId) -> str:
         del user_code, tenant_id
         seen.append(tenant_id_ctx.get(None))
-        return True
+        return "approved"
 
     store.redeem_user_code = _redeem
     token = tenant_id_ctx.set(TenantId("000000"))
@@ -151,16 +187,8 @@ def test_vincula_tenant_do_corpo_antes_de_resgatar() -> None:
     assert seen == ["354130"]
 
 
-@pytest.fixture
-def _limiter_zerado() -> Iterator[None]:
-    oauth.limiter.reset()
-    yield
-    oauth.limiter.reset()
-
-
-@pytest.mark.usefixtures("_limiter_zerado")
 def test_rota_versionada_aplica_rate_limit_de_10_por_minuto() -> None:
-    c = _build(_store(redeemed=False), _gate())
+    c = _build(_store("unknown"), _gate())
 
     statuses = [c.post(_ACTIVATE, json=_BODY).status_code for _ in range(10)]
     blocked = c.post(_ACTIVATE, json=_BODY)

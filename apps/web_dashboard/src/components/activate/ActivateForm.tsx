@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 
-import { useActivate } from "@/api/hooks/useActivate";
+import { activationErrorMessage, useActivate } from "@/api/hooks/useActivate";
 import type { Membership } from "@/api/hooks/useTenants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,11 +49,7 @@ export function ActivateForm({ tenants }: Props) {
         {activate.isPending ? "Aprovando..." : "Aprovar"}
       </Button>
       {activate.isError && (
-        <p className="text-sm text-red-600">
-          {activate.error.message === "invalid_or_expired_user_code"
-            ? "Código inválido ou expirado. Peça novo `agent.exe register`."
-            : `Erro: ${activate.error.message}`}
-        </p>
+        <p className="text-sm text-red-600">{activationErrorMessage(activate.error)}</p>
       )}
     </form>
   );

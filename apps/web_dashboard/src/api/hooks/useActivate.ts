@@ -6,6 +6,15 @@ type ActivateRequest = { user_code: string; tenant_id: string };
 type ActivateResponse = { status: "approved"; expires_in_seconds: number };
 
 const ACTIVATE_FAILED = "activate_failed";
+const FAILURE_MESSAGE = "Não foi possível autorizar agora.";
+const CODE_MESSAGES = new Map([
+  ["user_code_expired", "Este código expirou. Gere um novo código na origem."],
+  ["user_code_invalid", "Confira o código informado."],
+]);
+
+export function activationErrorMessage(error: Error): string {
+  return CODE_MESSAGES.get(error.message) ?? FAILURE_MESSAGE;
+}
 
 function errorDetail(body: unknown): string {
   const detail = typeof body === "object" && body !== null && "detail" in body ? body.detail : null;

@@ -38,14 +38,14 @@ describe("ActivateForm", () => {
   test("mostra_erro_quando_codigo_invalido", async () => {
     server.use(
       http.post(ACTIVATE_URL, () =>
-        HttpResponse.json({ detail: "invalid_or_expired_user_code" }, { status: 400 }),
+        HttpResponse.json({ detail: "user_code_invalid" }, { status: 400 }),
       ),
     );
     wrap(<ActivateForm tenants={[_TENANT]} />);
     await userEvent.type(screen.getByLabelText(/Código de ativação/i), "EXPIRED1");
     await userEvent.click(screen.getByRole("button", { name: /Aprovar/i }));
     await waitFor(() => {
-      expect(screen.getByText(/Código inválido ou expirado/i)).toBeInTheDocument();
+      expect(screen.getByText("Confira o código informado.")).toBeInTheDocument();
     });
   });
 });
