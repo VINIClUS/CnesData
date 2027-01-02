@@ -1,5 +1,15 @@
 """Contratos públicos do plano de controle."""
 
+from cnes_domain.control_plane.access_requests import (
+    VIEWER_ROLE,
+    AccessDecision,
+    AccessRequest,
+    AccessRequestError,
+    AccessRequestErrorCode,
+    AccessRequestStatus,
+    AccessVerdict,
+    NewAccessRequest,
+)
 from cnes_domain.control_plane.commands import (
     BeginIdempotency,
     BindRunDispatch,
@@ -86,6 +96,13 @@ from cnes_domain.control_plane.transitions import (
 )
 
 __all__ = (
+    "VIEWER_ROLE",
+    "AccessDecision",
+    "AccessRequest",
+    "AccessRequestError",
+    "AccessRequestErrorCode",
+    "AccessRequestStatus",
+    "AccessVerdict",
     "Agent",
     "AgentRawManifestChainQuery",
     "AgentState",
@@ -119,6 +136,7 @@ __all__ = (
     "LeaseLost",
     "ManifestRef",
     "Membership",
+    "NewAccessRequest",
     "NotFound",
     "OutboxCursor",
     "OutboxEvent",

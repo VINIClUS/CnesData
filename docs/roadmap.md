@@ -104,6 +104,6 @@ Decisões abertas em 2027-01-01: #846, #865, #866, #875 e #884.
 | PostgreSQL Gold e migrations, `landing.extractions`, storage legado de objetos | MIG-014: control plane DynamoDB e object store S3 |
 | CNES nacional via BigQuery | MIG-014: contrato raw DATASUS |
 | Keycloak (JWKS) | MIG-014: Cognito |
-| Pedidos de acesso, `/dashboard/tenants`, status/execuções de agentes, audit log SQL, QueryCounter/N+1 | MIG-014: sem equivalente alvo; acesso por memberships e log estruturado |
+| Pedidos de acesso em SQL, `/dashboard/tenants`, status/execuções de agentes, audit log SQL, QueryCounter/N+1 | MIG-014: acesso por memberships e log estruturado; os pedidos voltaram no DynamoDB (#904) |
 | Camada interna de regras RQ-002 a RQ-011 | Movida para serviço externo |
 | Excel/CSV exporters (`csv_exporter`, `report_generator`) | Obsoleto com rules service/dashboard |

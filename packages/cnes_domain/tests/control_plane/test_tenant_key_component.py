@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 from pydantic import ValidationError
 
-from cnes_domain.control_plane import commands, entities
+from cnes_domain.control_plane import access_requests, commands, entities
 from cnes_domain.control_plane.commands import BeginIdempotency
 from cnes_domain.control_plane.entities import ControlPlaneModel, OutboxEvent
 from cnes_domain.kernel.types import parse_tenant_id
@@ -87,9 +87,13 @@ def test_begin_idempotency_e_outbox_aceitam_tenants_reais(
     assert build(tenant).tenant_id == tenant
 
 
-def test_descoberta_cobre_os_modelos_de_commands_e_entities() -> None:
+def test_descoberta_cobre_os_modelos_de_todos_os_modulos() -> None:
     names = {model.__name__ for model in _MODELOS}
-    assert {model.__module__ for model in _MODELOS} == {commands.__name__, entities.__name__}
+    assert {model.__module__ for model in _MODELOS} == {
+        access_requests.__name__,
+        commands.__name__,
+        entities.__name__,
+    }
     assert {"BeginIdempotency", "OutboxEvent", "Tenant", "ClaimJob", "RunUnit"} <= names
 
 

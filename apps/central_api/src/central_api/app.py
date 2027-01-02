@@ -12,6 +12,8 @@ from slowapi.errors import RateLimitExceeded
 
 from central_api.deps import lifespan
 from central_api.http import (
+    ACCESS_REQUEST_ERRORS,
+    ACCESS_REVIEW_ERRORS,
     ACTIVATION_ERRORS,
     ADMIN_RAW_ERRORS,
     AGENT_ERRORS,
@@ -26,6 +28,7 @@ from central_api.http import (
 )
 from central_api.middleware import AuthMiddleware
 from central_api.routes import (
+    access_requests,
     agents,
     billing,
     billing_admin,
@@ -141,6 +144,14 @@ def create_app() -> FastAPI:
     app.include_router(readiness.router)
     app.include_router(agents.router, prefix="/api/v1", responses=AGENT_ERRORS)
     app.include_router(dashboard.router, prefix="/api/v1/dashboard")
+    app.include_router(
+        access_requests.router, prefix="/api/v1/access-requests", responses=ACCESS_REQUEST_ERRORS
+    )
+    app.include_router(
+        access_requests.review_router,
+        prefix="/api/v1/dashboard/access-requests",
+        responses=ACCESS_REVIEW_ERRORS,
+    )
     app.include_router(public_leads.router, prefix="/api/v1/public", responses=LEAD_ERRORS)
     app.include_router(oauth.router)
     app.include_router(oauth.activation_router, prefix="/api/v1", responses=ACTIVATION_ERRORS)

@@ -152,6 +152,10 @@ Todas exigem mTLS, menos o enqueue, que exige o header `X-Admin-Token`.
 |---|---|
 | `GET /api/v1/dashboard/auth/me` | identidade do usuário autenticado (sem tenants) |
 | `GET /api/v1/dashboard/memberships` | tenants a que o usuário tem acesso, com papel e município |
+| `GET /api/v1/dashboard/access-requests` | pedidos de acesso ao município, pendentes ou decididos, em páginas; só `gestor` |
+| `POST /api/v1/dashboard/access-requests/{request_id}/decision` | o `gestor` aprova (cria a membership `viewer`) ou rejeita |
+| `POST /api/v1/access-requests` | usuário autenticado pede acesso a um município; não exige membership |
+| `GET /api/v1/access-requests/mine` | pedidos do próprio usuário |
 | `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` | documento de serving do pointer `current` |
 | `/api/v1/billing/*` | contas, tenants, checkout, portal, status e webhook do Stripe |
 | `POST /api/v1/admin/billing/{billing_account_id}/revoke` | revoga uma conta; usa o Bearer do usuário, não o `X-Admin-Token` |
@@ -164,8 +168,9 @@ modo `stripe`, o billing responde 404 `billing_disabled`. A exceção é
 `GET /api/v1/billing/status`, que responde normalmente e informa o modo desligado.
 
 O acesso a um tenant vem só de memberships (`MEMBERSHIP` no control plane); ver
-[dashboard-membership-grant.md](../runbooks/dashboard-membership-grant.md). Pedidos de acesso,
-`/dashboard/tenants`, status e execuções de agentes e o audit log em SQL foram aposentados no
+[dashboard-membership-grant.md](../runbooks/dashboard-membership-grant.md). O pedido de acesso cita
+o município no corpo, mas só o endereça: o acesso nasce da membership criada na aprovação. Os
+pedidos antigos em SQL, `/dashboard/tenants`, status e execuções de agentes e o audit log em SQL foram aposentados no
 MIG-014. Ações do dashboard viram log estruturado. Leads públicos ficam no DynamoDB.
 
 ## Fixtures
