@@ -71,6 +71,7 @@ _MAX_SEQUENCIA = {"BPA_C": 20, "BPA_I": 99}
 _MAX_QUANTIDADE = 999_999
 _DATE = r"^[0-9]{8}$"
 _ORDINAL = "_ordinal"
+_DIGEST_BATCH = 50_000
 
 type QualityRule = tuple[str, str, str | None, pl.Expr]
 
@@ -109,8 +110,8 @@ def with_record_ids(frame: pl.DataFrame, file_subtype: str) -> pl.DataFrame:
     Returns:
         DataFrame ordenado com `_ordinal` (repetição da chave) e `source_record_id`.
     """
-    ordered = frame.sort(list(RAW_ROW_KEY), nulls_last=True, maintain_order=True)
-    ordered = ordered.with_columns(pl.int_range(pl.len()).over(list(RAW_ROW_KEY)).alias(_ORDINAL))
+    frame = frame.sort(list(RAW_ROW_KEY), nulls_last=True, maintain_order=True)
+    frame = frame.with_columns(pl.int_range(pl.len()).over(list(RAW_ROW_KEY)).alias(_ORDINAL))
     seed = pl.concat_str(
         [
             pl.lit(file_subtype),
@@ -119,9 +120,8 @@ def with_record_ids(frame: pl.DataFrame, file_subtype: str) -> pl.DataFrame:
         ],
         separator="|",
     )
-    return ordered.with_columns(
-        seed.map_elements(_digest, return_dtype=pl.String).alias("source_record_id")
-    )
+    seeds = frame.select(seed.cast(pl.Binary))
+    return frame.with_columns(_hex_digests(seeds).alias("source_record_id"))
 
 
 def quality_issues(frame: pl.DataFrame, file_subtype: str, competencia: str) -> pl.DataFrame:
@@ -182,8 +182,12 @@ def canonicalize(
     ).cast(cast("_CastSchema", NORMALIZED_SCHEMA))
 
 
-def _digest(seed: str) -> str:
-    return sha256(seed.encode("utf-8")).hexdigest()
+def _hex_digests(seeds: pl.DataFrame) -> pl.Series:
+    parts = [
+        pl.Series([sha256(value).digest() for value in part.to_series()], dtype=pl.Binary)
+        for part in seeds.iter_slices(_DIGEST_BATCH)
+    ]
+    return pl.concat([pl.Series(dtype=pl.Binary), *parts], rechunk=True).bin.encode("hex")
 
 
 def _matches(column: str, pattern: str) -> pl.Expr:

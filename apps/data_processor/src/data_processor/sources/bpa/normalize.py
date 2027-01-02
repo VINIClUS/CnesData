@@ -61,10 +61,7 @@ def normalize_bpa(request: NormalizeRequest, store: ObjectStorePort) -> Normaliz
     layout = _subtype_layout(request)
     data_key, quality_key = _target_pair(request, layout)
     base = request.raw_manifests[0]
-    frames = [_read_tagged(store, item) for item in request.raw_manifests]
-    _check_ops(frames[1:])
-    current = reconstruct_from_deltas(frames[0], frames[1:], RAW_ROW_KEY)
-    keyed = with_record_ids(current, layout.file_subtype)
+    keyed = with_record_ids(_current_rows(request, store), layout.file_subtype)
     issues = quality_issues(keyed, layout.file_subtype, base.competencia)
     rows = canonicalize(keyed, layout.file_subtype, base.competencia, issues["source_record_id"])
     rows = _with_provenance(rows.hstack(keyed.select(_ROW_ORIGIN)), request)
@@ -73,6 +70,12 @@ def normalize_bpa(request: NormalizeRequest, store: ObjectStorePort) -> Normaliz
         _write(store, request, (quality_key, "quality", _QUALITY_SCHEMA_VERSION), issues),
     )
     return NormalizeResult(manifests=manifests)
+
+
+def _current_rows(request: NormalizeRequest, store: ObjectStorePort) -> pl.DataFrame:
+    frames = [_read_tagged(store, item) for item in request.raw_manifests]
+    _check_ops(frames[1:])
+    return reconstruct_from_deltas(frames[0], frames[1:], RAW_ROW_KEY)
 
 
 def _subtype_layout(request: NormalizeRequest) -> SubtypeLayout:
