@@ -20,20 +20,13 @@ describe("MarketingMobileNav", () => {
     expect(button).toHaveAttribute("aria-controls", panel.id);
   });
 
-  test("lista_os_quatro_destinos_e_acoes_no_menu", async () => {
+  test("lista_os_destinos_e_o_acesso_ao_painel", async () => {
     const user = userEvent.setup();
     renderWithRouter(<MarketingNavbar />);
     await user.click(await screen.findByRole("button", { name: "Menu" }));
     const panel = screen.getByRole("navigation", { name: "Menu de navegação" });
     const hrefs = Array.from(panel.querySelectorAll("a")).map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual([
-      "/",
-      "/recursos",
-      "/sobre",
-      "/contato",
-      "/login",
-      "/contato?interesse=acesso-antecipado",
-    ]);
+    expect(hrefs).toEqual(["/recursos", "/sobre", "/contato", "/login"]);
   });
 
   test("fecha_com_escape_e_devolve_foco_ao_botao", async () => {

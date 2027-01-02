@@ -1,4 +1,9 @@
-export type LegalSection = { title: string; paragraphs: readonly string[]; pending?: boolean };
+export type LegalSection = {
+  title: string;
+  paragraphs: readonly string[];
+  pending?: boolean;
+  showEmail?: boolean;
+};
 
 export type LegalDoc = {
   slug: "privacidade" | "termos" | "ajuda";
@@ -35,7 +40,7 @@ export const legal = {
   pendingLabel: "A definir",
   pendingNote: _PENDING,
   updatedLabel: "Última atualização",
-  backToContact: "Falar com o projeto",
+  tocLabel: "Nesta página",
   privacidade: {
     slug: "privacidade",
     meta: {
@@ -178,6 +183,7 @@ export const legal = {
         paragraphs: [
           "Se o formulário estiver indisponível ou você preferir e-mail, escreva para o endereço abaixo. Não envie dados de pacientes, senhas ou documentos.",
         ],
+        showEmail: true,
       },
       {
         title: "Pedidos sobre seus dados",

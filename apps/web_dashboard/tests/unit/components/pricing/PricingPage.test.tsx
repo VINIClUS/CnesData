@@ -6,19 +6,20 @@ import { renderWithRouter } from "../../helpers/renderWithRouter";
 import { PricingPage } from "@/components/pricing/PricingPage";
 
 describe("PricingPage", () => {
-  test("renderiza_3_planos_com_precos", async () => {
+  test.each([
+    ["basico", "R$ 149"],
+    ["profissional", "R$ 299"],
+    ["enterprise", "R$ 799"],
+  ])("plano_%s_mostra_valor_ilustrativo_e_leva_ao_contato", async (id, price) => {
     renderWithRouter(<PricingPage />, "/precos");
-    expect(await screen.findByText("R$ 149")).toBeInTheDocument();
-    expect(screen.getByText("R$ 299")).toBeInTheDocument();
-    expect(screen.getByText("R$ 799")).toBeInTheDocument();
-    expect(screen.getAllByRole("article")).toHaveLength(3);
+    const plan = within(await screen.findByTestId(`plan-${id}`));
+    expect(plan.getByText(price)).toBeInTheDocument();
+    expect(plan.getByText("por mês · valor ilustrativo")).toBeInTheDocument();
+    expect(plan.getByRole("link")).toHaveAttribute("href", "/contato?interesse=contato");
   });
 
-  test("renderiza_4_itens_de_confianca_e_6_perguntas", async () => {
+  test("avisa_que_nao_ha_contratacao", async () => {
     renderWithRouter(<PricingPage />, "/precos");
-    expect(await screen.findByText("Pagamento seguro")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Suporte especializado" })).toBeInTheDocument();
-    const faq = within(document.querySelector("#faq") as HTMLElement);
-    expect(faq.getAllByRole("button", { expanded: false })).toHaveLength(6);
+    expect(await screen.findByText(/sem contratação nesta fase/)).toBeInTheDocument();
   });
 });

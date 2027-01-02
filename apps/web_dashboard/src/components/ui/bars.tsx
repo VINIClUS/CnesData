@@ -11,20 +11,31 @@ const _FILL: Record<BarTone, string> = {
   national: "bg-nd-national",
 };
 
+type TrackProps = { segments: readonly BarItem[]; className?: string };
+
+export function SegmentTrack({ segments, className }: TrackProps) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn("flex h-5 gap-[3px] overflow-hidden rounded bg-nd-subtle", className)}
+    >
+      {segments
+        .filter((segment) => segment.value > 0)
+        .map((segment) => (
+          <div
+            key={segment.label}
+            className={cn("min-w-1 rounded-sm", _FILL[segment.tone])}
+            style={{ flexGrow: segment.value, flexBasis: 0 }}
+          />
+        ))}
+    </div>
+  );
+}
+
 export function SegmentedBar({ segments }: { segments: readonly BarItem[] }) {
   return (
     <div>
-      <div aria-hidden="true" className="flex h-5 gap-[3px] overflow-hidden rounded bg-nd-subtle">
-        {segments
-          .filter((segment) => segment.value > 0)
-          .map((segment) => (
-            <div
-              key={segment.label}
-              className={cn("min-w-1 rounded-sm", _FILL[segment.tone])}
-              style={{ flexGrow: segment.value, flexBasis: 0 }}
-            />
-          ))}
-      </div>
+      <SegmentTrack segments={segments} />
       <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
         {segments.map((segment) => (
           <div key={segment.label}>
@@ -43,15 +54,17 @@ export function SegmentedBar({ segments }: { segments: readonly BarItem[] }) {
   );
 }
 
-export function HorizontalBars({ items }: { items: readonly BarItem[] }) {
+type BarsProps = { items: readonly BarItem[]; format?: (value: number) => string };
+
+export function HorizontalBars({ items, format = formatNumber }: BarsProps) {
   const max = Math.max(1, ...items.map((item) => item.value));
   return (
     <ul className="space-y-4">
       {items.map((item) => (
         <li key={item.label}>
-          <div className="flex justify-between gap-4 text-[13px]">
+          <div className="flex flex-wrap justify-between gap-x-4 text-[0.8125rem]">
             <span>{item.label}</span>
-            <span className="font-mono font-medium">{formatNumber(item.value)}</span>
+            <span className="font-mono font-medium">{format(item.value)}</span>
           </div>
           <div
             aria-hidden="true"

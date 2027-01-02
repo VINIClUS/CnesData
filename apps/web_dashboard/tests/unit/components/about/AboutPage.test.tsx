@@ -6,29 +6,23 @@ import { renderWithRouter } from "../../helpers/renderWithRouter";
 import { AboutPage } from "@/components/about/AboutPage";
 
 describe("AboutPage", () => {
-  test("renderiza_h1_cinco_secoes_e_atribuicao", async () => {
-    const { container } = renderWithRouter(<AboutPage />, "/sobre");
+  test("identifica_responsavel_citado_pela_politica_de_privacidade", async () => {
+    renderWithRouter(<AboutPage />, "/sobre");
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Por que o CnesData está sendo desenvolvido",
+        name: /O contexto muda\s+a leitura de um dado/,
       }),
     ).toBeInTheDocument();
-    expect(container.querySelectorAll("article h2")).toHaveLength(5);
-    expect(
-      screen.getByText(
-        "Projeto independente voltado a profissionais que trabalham com dados do CNES.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryAllByRole("article")).toHaveLength(1);
+    expect(screen.getByText(/Mantido por Vinicius A\. de Santana/)).toBeInTheDocument();
+    expect(screen.getByText(/não é um sistema do Ministério da Saúde/)).toBeInTheDocument();
   });
 
-  test("cta_leva_para_contato_com_interesse_piloto", async () => {
+  test("cta_leva_para_contato_geral", async () => {
     const { container } = renderWithRouter(<AboutPage />, "/sobre");
-    await screen.findByRole("heading", { level: 1 });
-    expect(screen.getByRole("link", { name: /Quero participar dos testes/ })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Conversar sobre o projeto" })).toHaveAttribute(
       "href",
-      "/contato?interesse=piloto",
+      "/contato?interesse=contato",
     );
     expect(container.querySelector('a[href^="/precos"]')).toBeNull();
   });

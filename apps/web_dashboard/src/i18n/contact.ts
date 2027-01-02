@@ -4,39 +4,23 @@ export const contact = {
     description:
       "Converse sobre o CnesData: acesso antecipado, participação em piloto ou contato geral.",
   },
-  eyebrow: "Contato",
   hero: {
-    contato: {
-      lead: "Converse sobre",
-      highlight: "o CnesData",
-      description:
-        "Dúvidas, sugestões ou interesse em acompanhar o projeto. Responderemos pelo e-mail informado.",
-    },
-    "acesso-antecipado": {
-      lead: "Participe do",
-      highlight: "acesso antecipado",
-      description:
-        "Conte como você utiliza os dados do CNES hoje. As primeiras pessoas a testar ajudam a definir o que entra primeiro.",
-    },
-    piloto: {
-      lead: "Tenho interesse em participar",
-      highlight: "de um piloto",
-      description:
-        "Um piloto envolve conferir dados reais do seu município com acompanhamento próximo durante o desenvolvimento.",
-    },
-  },
-  intro: {
-    eyebrow: "Como funciona",
-    title: "O que esperar desta conversa",
+    eyebrow: "Contato",
+    title: "Comece pelo seu município.",
     description:
-      "O CnesData está em desenvolvimento. Este formulário registra seu interesse; não cria conta, não aprova acesso e não é um canal de atendimento do CNES.",
-    bullets: [
-      "Lemos cada mensagem e respondemos pelo e-mail informado.",
-      "Interesse em piloto passa por uma conversa antes de qualquer acesso.",
-      "Você pode ajustar o tipo de interesse no formulário.",
+      "Conte o que você precisa entender. Vamos conversar sobre os dados e o contexto da sua equipe.",
+  },
+  guide: {
+    title: "Vamos entender\no seu contexto.",
+    description:
+      "Este é um canal para acesso antecipado, conversa sobre pilotos ou dúvidas sobre a proposta.",
+    topics: [
+      { title: "Acesso antecipado", text: "Conhecer a plataforma e sua evolução." },
+      { title: "Piloto municipal", text: "Explorar o uso com a equipe e as fontes locais." },
+      { title: "Contato geral", text: "Compartilhar uma dúvida ou sugestão." },
     ],
-    sensitive:
-      "Não envie dados de pacientes, senhas, CPF, CNPJ, anexos ou credenciais de sistemas.",
+    email: "Prefere e-mail?",
+    sensitive: "Não envie dados de pacientes, documentos ou credenciais de sistemas.",
   },
   form: {
     title: "Conte seu interesse",
@@ -46,19 +30,24 @@ export const contact = {
       interest: "Interesse",
       organization: "Instituição ou município",
       role: "Função",
-      message: "O que você gostaria de resolver com o CnesData?",
+      message: "O que você gostaria de resolver?",
     },
-    optional: "(opcional)",
+    placeholders: {
+      name: "Seu nome",
+      email: "nome@instituicao.gov.br",
+      optional: "Opcional",
+      message: "Conte um pouco do seu contexto.",
+    },
     interests: {
       early_access: "Acesso antecipado",
-      pilot: "Participar de um piloto",
+      pilot: "Piloto municipal",
       contact: "Contato geral",
     },
-    messageHint: "Não inclua dados de pacientes, senhas ou documentos.",
-    privacy:
-      "Usamos nome e e-mail apenas para responder sobre o CnesData. Não compartilhamos seus dados nem enviamos campanhas.",
-    submit: "Enviar interesse",
+    privacy: "Usamos seus dados para responder ao contato. Leia a",
+    privacyLink: "política de privacidade",
+    submit: "Enviar mensagem",
     submitting: "Enviando...",
+    note: "O envio não cria uma conta nem garante participação em um piloto.",
   },
   errors: {
     nameRequired: "Informe seu nome.",
@@ -71,20 +60,36 @@ export const contact = {
     messageMax: "A mensagem deve ter até 2000 caracteres.",
   },
   status: {
-    received:
-      "Recebemos seu interesse no CnesData. Isso não cria uma conta nem garante participação no piloto.",
+    submitting: {
+      title: "Enviando sua mensagem",
+      text: "Aguarde a confirmação. Os dados do formulário serão preservados.",
+    },
+    received: {
+      title: "Mensagem recebida.",
+      reply: "Vamos responder pelo e-mail",
+      text: "Seu interesse foi registrado. Esta confirmação não cria uma conta nem aprova acesso ao município.",
+      back: "Voltar ao início",
+    },
     failed: {
-      validation:
-        "Alguns campos não foram aceitos pelo servidor. Revise as informações e envie de novo.",
-      rate_limited:
-        "Muitas tentativas em pouco tempo a partir da sua conexão. Aguarde alguns minutos antes de enviar de novo, ou use o e-mail.",
-      unavailable:
-        "Não foi possível registrar seu interesse agora: o serviço está indisponível. Tente novamente ou envie um e-mail.",
-      network:
-        "Não foi possível registrar seu interesse agora: falha de conexão. Tente novamente ou envie um e-mail.",
+      validation: {
+        title: "Alguns campos não foram aceitos pelo servidor.",
+        text: "Seus dados foram preservados. Revise as informações e envie de novo.",
+      },
+      rate_limited: {
+        title: "Muitas tentativas em pouco tempo a partir da sua conexão.",
+        text: "Seus dados foram preservados. Aguarde alguns minutos antes de enviar de novo, ou use o e-mail.",
+      },
+      unavailable: {
+        title: "O serviço está temporariamente indisponível.",
+        text: "Seus dados foram preservados. Tente novamente ou envie um e-mail para o projeto.",
+      },
+      network: {
+        title: "Sem conexão para concluir o envio.",
+        text: "Seus dados foram preservados. Tente novamente ou envie um e-mail para o projeto.",
+      },
     },
     retry: "Tentar novamente",
-    sendEmail: "Enviar e-mail",
+    sendEmail: "Enviar por e-mail",
   },
   mailSubject: {
     early_access: "Acesso antecipado ao CnesData",

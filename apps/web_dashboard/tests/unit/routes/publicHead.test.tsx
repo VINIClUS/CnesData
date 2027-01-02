@@ -53,10 +53,31 @@ describe("head das páginas públicas", () => {
     await waitFor(() => expect(robotsMeta()).toBeNull());
     expect(document.title).toBe("CnesData — Dados do CNES para a gestão municipal");
     await router.navigate({ to: "/recursos" });
-    await waitFor(() => expect(document.title).toBe("Recursos | CnesData"));
+    await waitFor(() => expect(document.title).toBe("Plataforma | CnesData"));
     expect(robotsMeta()).toBeNull();
     await router.navigate({ to: "/privacidade" });
     await waitFor(() => expect(document.title).toBe("Política de privacidade | CnesData"));
+  });
+
+  test("titulo_recebe_foco_ao_navegar_mas_nao_na_abertura", async () => {
+    const router = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+    });
+    render(
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>,
+    );
+    const home = await screen.findByRole("heading", { level: 1 });
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/"));
+    expect(home).not.toHaveFocus();
+    await router.navigate({ to: "/privacidade" });
+    const title = await screen.findByRole("heading", { name: "Política de privacidade" });
+    await waitFor(() => expect(title).toHaveFocus());
+    title.blur();
+    await router.navigate({ to: "/privacidade", hash: "secao-2" });
+    expect(title).not.toHaveFocus();
   });
 
   test("contato_com_interesse_desconhecido_cai_no_padrao", async () => {
@@ -69,9 +90,7 @@ describe("head das páginas públicas", () => {
         <RouterProvider router={router} />
       </ThemeProvider>,
     );
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Converse sobre o CnesData" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByLabelText("Interesse")).toHaveValue("contact");
     expect(router.state.location.search).toEqual({ interesse: "contato" });
   });
 });

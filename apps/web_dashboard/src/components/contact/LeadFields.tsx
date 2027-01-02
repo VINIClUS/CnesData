@@ -1,3 +1,5 @@
+import { ChevronDown } from "lucide-react";
+
 import { LeadField } from "./LeadField";
 import { API_INTERESTS } from "./contactInterest";
 import type { LeadField as LeadFieldName, LeadFieldErrors, LeadValues } from "./leadSchema";
@@ -6,45 +8,30 @@ import { LEAD_FIELD_ID } from "./useLeadForm";
 import { controlClass } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { contact } from "@/i18n/contact";
+import { cn } from "@/lib/utils";
 
 type Props = {
   values: LeadValues;
   errors: LeadFieldErrors;
-  disabled: boolean;
+  readOnly: boolean;
   setField: (field: LeadFieldName, value: string) => void;
 };
 
-export function LeadFields({ values, errors, disabled, setField }: Props) {
-  const l = contact.form.labels;
-  const id = LEAD_FIELD_ID;
+const _L = contact.form.labels;
+const _P = contact.form.placeholders;
+
+type InterestProps = Pick<Props, "setField"> & { value: string; disabled: boolean };
+
+function InterestSelect({ value, disabled, setField }: InterestProps) {
   return (
-    <div className="space-y-4">
-      <LeadField
-        id={id.name}
-        label={l.name}
-        value={values.name}
-        error={errors.name}
-        disabled={disabled}
-        maxLength={120}
-        onChange={(v) => setField("name", v)}
-      />
-      <LeadField
-        id={id.email}
-        label={l.email}
-        value={values.email}
-        error={errors.email}
-        disabled={disabled}
-        type="email"
-        maxLength={254}
-        onChange={(v) => setField("email", v)}
-      />
-      <div className="space-y-1.5">
-        <Label htmlFor={id.interest}>{l.interest}</Label>
+    <div className="space-y-1.5">
+      <Label htmlFor={LEAD_FIELD_ID.interest}>{_L.interest}</Label>
+      <div className="relative">
         <select
-          id={id.interest}
-          value={values.interest}
+          id={LEAD_FIELD_ID.interest}
+          value={value}
           disabled={disabled}
-          className={controlClass}
+          className={cn(controlClass, "appearance-none pr-[40px]")}
           onChange={(e) => setField("interest", e.target.value)}
         >
           {API_INTERESTS.map((k) => (
@@ -53,39 +40,47 @@ export function LeadFields({ values, errors, disabled, setField }: Props) {
             </option>
           ))}
         </select>
+        <ChevronDown
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[14px] top-1/2 size-[18px] -translate-y-1/2 text-nd-muted"
+        />
       </div>
+    </div>
+  );
+}
+
+export function LeadFields({ values, errors, readOnly, setField }: Props) {
+  const field = (name: LeadFieldName) => ({
+    id: LEAD_FIELD_ID[name],
+    label: _L[name],
+    value: values[name],
+    error: errors[name],
+    readOnly,
+    onChange: (value: string) => setField(name, value),
+  });
+  return (
+    <div className="space-y-5">
       <LeadField
-        id={id.organization}
-        label={l.organization}
-        value={values.organization}
-        error={errors.organization}
-        optional
-        disabled={disabled}
-        maxLength={200}
-        onChange={(v) => setField("organization", v)}
-      />
-      <LeadField
-        id={id.role}
-        label={l.role}
-        value={values.role}
-        error={errors.role}
-        optional
-        disabled={disabled}
+        {...field("name")}
+        placeholder={_P.name}
+        required
+        autoComplete="name"
         maxLength={120}
-        onChange={(v) => setField("role", v)}
       />
       <LeadField
-        id={id.message}
-        label={l.message}
-        value={values.message}
-        error={errors.message}
-        hint={contact.form.messageHint}
-        optional
-        multiline
-        disabled={disabled}
-        maxLength={2000}
-        onChange={(v) => setField("message", v)}
+        {...field("email")}
+        placeholder={_P.email}
+        required
+        type="email"
+        autoComplete="email"
+        maxLength={254}
       />
+      <InterestSelect value={values.interest} disabled={readOnly} setField={setField} />
+      <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
+        <LeadField {...field("organization")} placeholder={_P.optional} maxLength={200} />
+        <LeadField {...field("role")} placeholder={_P.optional} maxLength={120} />
+      </div>
+      <LeadField {...field("message")} placeholder={_P.message} multiline maxLength={2000} />
     </div>
   );
 }

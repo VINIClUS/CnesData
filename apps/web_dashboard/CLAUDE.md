@@ -16,12 +16,12 @@ Persona secundária: técnico hospitalar redimindo `user_code` na rota
 
 ## Functionalities
 
-- `/` — landing pública (hero + recursos + benefícios + CTA)
-- `/recursos` — capacidades com estágio explícito ("Em desenvolvimento") + fluxo coleta → processamento → consulta
-- `/sobre` — página editorial: motivação, público, abordagem, estágio atual
+- `/` — início: proposta, painel de exemplo, capacidades e convite ao piloto
+- `/recursos` — página "Plataforma": reconciliação, rede e produção, proveniência
+- `/sobre` — problema, abordagem, público e responsável (a política de privacidade remete a esta página)
 - `/contato?interesse=acesso-antecipado|piloto|contato` — formulário de interesse (`LeadForm`); valor desconhecido cai em `contato`
 - `/privacidade`, `/termos`, `/ajuda` — páginas legais/ajuda (`LegalPage`), conteúdo em `i18n/legal.ts`
-- `/precos` — planos, trust strip e FAQ. Sem divulgação interna (fora de menu, rodapé e CTAs); acessível por URL direta; `noindex` via `head()` + `X-Robots-Tag` (nginx)
+- `/precos` — três planos com valores ilustrativos. Sem divulgação interna (fora de menu, rodapé e CTAs); acessível por URL direta; `noindex` via `head()` + `X-Robots-Tag` (nginx)
 - `/login` — OIDC Auth Code + PKCE; formulário visual, e-mail vira `login_hint`
 - `/auth/callback` — redirect handler
 - `/activate` — RFC 8628 device code redemption (Task 20)
@@ -80,11 +80,11 @@ manager) — SPA carrega mas login falha controladamente.
 | `src/components/ui/`            | base visual: button, field/input/textarea/select, badge, card, metric, data-table, pagination, state-panel, bars |
 | `src/components/layout/`        | Shell, Sidebar, MobileMenu (`<dialog>`), MunicipalContext (município e competência), `navigation.ts` |
 | `src/components/brand/`         | Logo / LogoMark (SVG inline)                                                                                        |
-| `src/components/marketing/`     | Navbar, Footer, HeroSurface (dark forçado), CtaBand, FeatureItem, DashboardPreview estático                         |
-| `src/components/landing/`       | LandingPage (`/`)                                                                                                   |
-| `src/components/pricing/`       | PricingPage (`/precos`) + PricingCard + FaqList                                                                     |
-| `src/components/resources/`     | ResourcesPage (`/recursos`) — blocos alternados + fluxo, visuais ilustrativos reaproveitando `preview/*`            |
-| `src/components/about/`         | AboutPage (`/sobre`) — corpo editorial `max-w-[720px]`                                                              |
+| `src/components/marketing/`     | PublicPage (cabeçalho, `<main>`, rodapé), PageHero, ContactLink, ReconciliationPreview; HeroSurface e afins: só login|
+| `src/components/landing/`       | LandingPage (`/`): LandingHero + Capabilities                                                                       |
+| `src/components/pricing/`       | PricingPage (`/precos`) + PricingCard                                                                               |
+| `src/components/resources/`     | ResourcesPage (`/recursos`) + ProductionPreview                                                                     |
+| `src/components/about/`         | AboutPage (`/sobre`)                                                                                                |
 | `src/components/contact/`       | ContactPage (`/contato`) + LeadForm/useLeadForm/leadSchema; `contactInterest.ts` valida `?interesse`                |
 | `src/components/login/`         | LoginPage + LoginForm (senha renderizada, nunca enviada)                                                            |
 | `src/components/overview/`      | KpiGrid |
@@ -142,8 +142,9 @@ bun run typecheck
   Keycloak nem seed de realm.
 - **Acesso só por membership:** não há pedido de acesso no SPA; a concessão está em
   `docs/runbooks/dashboard-membership-grant.md`.
-- **Páginas públicas (`/`, `/recursos`, `/sobre`, `/contato`, `/precos`, `/login`) usam `HeroSurface`** com classe `dark`
-  literal: hero/footer/CTA ficam no verde estrutural em qualquer tema; seções claras seguem o toggle.
+- **Páginas públicas usam `PublicPage` + `PageHero`** e seguem o tema; rodapé e plano em destaque ficam em `surface-structural`. `/login`
+  ainda usa `HeroSurface` (classe `dark` literal). Número de exemplo sai de `i18n/preview.ts`, sempre com "dados demonstrativos".
+- **Foco ao navegar:** `__root.tsx` foca o `h1` quando o pathname muda (não na abertura nem em âncora). O `h1` precisa de `tabIndex={-1}`.
 - **Tokens de cor:** `--nd-*` (canais RGB) em `styles.css`, expostos como `nd-*` no Tailwind (`bg-nd-surface`,
   `text-nd-muted`). `background`, `primary`, `card` etc. são apelidos deles. Cor nova entra nos dois temas;
   `tokens.test.ts` cobra contraste AA. Sobre a superfície estrutural use `surface-structural`, que troca a cor do foco.
@@ -153,11 +154,11 @@ bun run typecheck
 - **`HeadContent` vai para `document.head` via `createPortal` em `__root.tsx`**: React 18 não hoista
   `<title>`/`<meta>`. `index.html` não tem `<title>` estático; o root route define o fallback e cada
   rota pública define o seu em `head()`. Só `/precos` emite `robots: noindex`.
-- **Navegação pública é a lista estática `marketingNavigation.ts`** (Início, Recursos, Sobre, Contato).
+- **Navegação pública é a lista estática `marketingNavigation.ts`** (Plataforma, Sobre, Contato).
   Não derivar do route tree; não reintroduzir `/precos` em header, rodapé ou CTAs.
 - **Leads: `POST ${VITE_API_BASE_URL}/public/leads`** (`src/api/marketingLeads.ts`) → `central_api`
   `routes/public_leads.py`. Falha real (422/429/5xx/rede) sem simular sucesso; "Tentar novamente"
-  só para indisponibilidade/rede; "Enviar e-mail" sempre. Hosts de API vêm só de
+  só para indisponibilidade/rede; "Enviar por e-mail" em toda falha. Hosts de API vêm só de
   `VITE_API_BASE_URL` (build-arg do Dockerfile;
   prod = `https://api.cnesdata.com.br/api/v1`, local = `/api/v1` via proxy do Vite/nginx).
 - **CSP `connect-src`:** na imagem nginx, recebe `${API_ORIGIN}` em runtime

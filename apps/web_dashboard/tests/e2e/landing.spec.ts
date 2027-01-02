@@ -1,38 +1,33 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/publicSite";
 
-test.beforeEach(async ({ context }) => {
-  await context.route("**/api/v1/dashboard/auth/me", (r) => r.fulfill({ status: 401, body: "" }));
-});
-
-test("landing_e_publica_sem_sessao", async ({ page }) => {
+test("cta_principal_leva_a_plataforma", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1, name: /Transforme dados/ })).toBeVisible();
-});
-
-test("home_navega_para_recursos_pela_navbar", async ({ page }) => {
-  await page.goto("/");
-  await page
-    .getByRole("navigation", { name: "Principal", exact: true })
-    .getByRole("link", { name: "Recursos" })
-    .click();
+  await page.getByRole("link", { name: "Conhecer a plataforma" }).click();
   await expect(page).toHaveURL(/\/recursos$/);
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Conheça os recursos do CnesData" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Do dado disperso/);
 });
 
-test("solicitar_acesso_leva_para_contato_com_interesse", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: "Solicitar acesso", exact: true }).click();
-  await expect(page).toHaveURL(/\/contato\?interesse=acesso-antecipado$/);
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Participe do acesso antecipado" }),
-  ).toBeVisible();
-});
+for (const name of ["Conversar sobre um piloto", "Conversar com o projeto"]) {
+  test(`cta_${name.replaceAll(" ", "_")}_leva_ao_assunto_piloto`, async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(/\/contato\?interesse=piloto$/);
+    await expect(page.getByLabel("Interesse")).toHaveValue("pilot");
+  });
+}
 
-test("entrar_leva_para_login", async ({ page }) => {
+test("acessar_painel_leva_ao_login", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Entrar" }).click();
+  await page.getByRole("link", { name: "Acessar painel" }).click();
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test("numeros_de_exemplo_sao_rotulados", async ({ page }) => {
+  for (const [path, panels] of [
+    ["/", 1],
+    ["/recursos", 2],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByText(/· dados demonstrativos$/)).toHaveCount(panels);
+  }
 });

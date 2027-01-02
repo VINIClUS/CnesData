@@ -1,26 +1,26 @@
-import { FaqSection } from "./FaqSection";
-import { PricingGrid } from "./PricingGrid";
-import { PricingHero } from "./PricingHero";
-import { TrustStrip } from "./TrustStrip";
+import { PricingCard } from "./PricingCard";
 
-import { CtaBand } from "@/components/marketing/CtaBand";
-import { HeroSurface } from "@/components/marketing/HeroSurface";
-import { MarketingFooter } from "@/components/marketing/MarketingFooter";
-import { MarketingNavbar } from "@/components/marketing/MarketingNavbar";
+import { PageHero } from "@/components/marketing/PageHero";
+import { PublicPage } from "@/components/marketing/PublicPage";
 import { pricing } from "@/i18n/pricing";
 
 export function PricingPage() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <HeroSurface>
-        <MarketingNavbar />
-        <PricingHero />
-      </HeroSurface>
-      <PricingGrid />
-      <TrustStrip />
-      <FaqSection />
-      <CtaBand title={pricing.cta} />
-      <MarketingFooter />
-    </div>
+    <PublicPage>
+      <div className="public-container space-y-10 py-10 text-center lg:py-[72px]">
+        <PageHero
+          {...pricing.hero}
+          className="items-center gap-6"
+          titleClassName="lg:text-[2.625rem] lg:leading-[1.4]"
+          descriptionClassName="lg:text-base"
+        />
+        <div className="grid gap-6 text-left lg:grid-cols-3">
+          {pricing.plans.map((plan) => (
+            <PricingCard key={plan.id} plan={plan} highlighted={plan.id === "profissional"} />
+          ))}
+        </div>
+        <p className="text-xs text-nd-muted">{pricing.note}</p>
+      </div>
+    </PublicPage>
   );
 }
