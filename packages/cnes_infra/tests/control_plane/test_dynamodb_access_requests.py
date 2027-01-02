@@ -22,6 +22,7 @@ from cnes_domain.control_plane.access_requests import (
 from cnes_domain.control_plane.entities import Membership
 from cnes_domain.kernel.types import TenantId
 from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
+from cnes_infra.control_plane.dynamodb_keys import item_key, membership_key
 from cnes_infra.control_plane_store.dynamodb_access_requests import DynamoDBAccessRequests
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
@@ -202,6 +203,22 @@ def test_membership_criada_durante_a_aprovacao_nao_e_sobrescrita(client: Any) ->
     assert _code(lambda: racing.decide(TENANT, request_id, _verdict())) is Code.UNAVAILABLE
     assert control.get_membership(TENANT, USER) == _membership("gestor")
     assert store.decide(TENANT, request_id, _verdict()).status is AccessRequestStatus.APPROVED
+
+
+def test_membership_revogada_durante_a_aprovacao_nao_deixa_aprovado_sem_acesso(
+    client: Any,
+) -> None:
+    store, control = _store(client), _control(client)
+    request_id = store.create(_new()).request_id
+    control.put_membership(_membership("gestor"))
+    key = item_key(*membership_key(TENANT, USER))
+    racing = _store(
+        RacingClient(client, lambda: client.delete_item(TableName=_TABLE_NAME, Key=key))
+    )
+
+    assert _code(lambda: racing.decide(TENANT, request_id, _verdict())) is Code.UNAVAILABLE
+    store.decide(TENANT, request_id, _verdict())
+    assert control.get_membership(TENANT, USER) == _membership("viewer")
 
 
 def test_criacao_concorrente_mantem_um_so_pedido(client: Any) -> None:

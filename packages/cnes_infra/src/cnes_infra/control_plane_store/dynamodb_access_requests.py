@@ -20,6 +20,7 @@ from cnes_infra.control_plane import (
     Action,
     Item,
     absent_check_action,
+    check_action,
     decode_model,
     encode_model,
     entity_key,
@@ -132,8 +133,9 @@ class DynamoDBAccessRequests:
         return decided
 
     def _grant(self, request: AccessRequest, decision: AccessDecision) -> tuple[Action, ...]:
-        if self._get(membership_key(request.tenant_id, request.user_id)) is not None:
-            return ()
+        existing = self._get(membership_key(request.tenant_id, request.user_id))
+        if existing is not None:
+            return (check_action(self._table, existing),)
         membership = Membership(
             tenant_id=request.tenant_id,
             user_id=request.user_id,

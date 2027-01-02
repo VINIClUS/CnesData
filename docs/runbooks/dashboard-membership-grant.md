@@ -66,7 +66,9 @@ vira `gestor`. Nos demais casos, faça uma vez por município:
 
    O resultado precisa ter exatamente um `sub`.
 3. Confirme que o tenant existe. Sem ele, `/memberships` responde 503 para a pessoa.
-4. Grave a membership com o script abaixo. Ele não altera uma membership existente.
+4. Grave a membership com o script abaixo, com uma identidade que tenha `dynamodb:GetItem` e
+   `dynamodb:PutItem` na tabela. Ele para se já houver membership, mas a gravação não é
+   condicional: não rode duas concessões para a mesma pessoa ao mesmo tempo.
 
 ```python
 from datetime import UTC, datetime
@@ -95,8 +97,8 @@ control.put_membership(Membership(
 Se a pessoa já for `viewer`, revogue a membership antes (seção abaixo) e repita o passo 4.
 
 O access token do Cognito não traz e-mail nem nome por padrão. Enquanto for assim, o pedido chega
-ao gestor com `requester_email` nulo: confirme a identidade pelo motivo e por contato direto antes
-de aprovar.
+ao gestor com `requester_email` nulo: confirme a identidade por contato direto antes de
+aprovar. O motivo é escrito pelo próprio solicitante e não comprova quem ele é.
 
 ## Revogação
 
