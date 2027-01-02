@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 
-from central_api.http import detail_errors
+from central_api.http import ConcurrencyGate, detail_errors
 from central_api.routes.dashboard_reads import Principal, Reads, read_published
 from central_api.schemas import (
     COMPETENCIA_PATTERN,
@@ -34,6 +34,7 @@ from central_api.services import (
     HOURS_RANGES,
     WITHHELD,
     Attribute,
+    AttributeName,
     ComparisonUnavailable,
     HoursBand,
     SearchFilters,
@@ -51,19 +52,31 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _MASKED_DIGITS = 4
+# The API container has 1 GB; docs/architecture/assignments.md has the measurement.
+_MAX_ACTIVE = 4
+_MAX_WAIT_SECONDS = 3.0
 _SEARCH = "/assignments/search"
 _DETAIL = "/assignments/{assignment_id}"
 
 
+def build_gate() -> ConcurrencyGate:
+    """Returns: Teto das rotas de vínculos, um por aplicação."""
+    return ConcurrencyGate(_MAX_ACTIVE, _MAX_WAIT_SECONDS)
+
+
 class _PrivateRoute(APIRoute):
-    """Recusa 422 sem devolver o valor recebido, que pode ser nome ou CNS."""
+    """Limita execuções simultâneas; o 422 não devolve o valor, que pode ser nome ou CNS."""
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         handler = super().get_route_handler()
 
         async def private(request: Request) -> Response:
+            # Reading the body first keeps a slow client from holding a slot.
+            await request.body()
+            gate: ConcurrencyGate = request.app.state.assignments_gate
             try:
-                return await handler(request)
+                async with gate.slot():
+                    return await handler(request)
             except RequestValidationError as error:
                 kept = [
                     {key: item[key] for key in ("type", "loc", "msg")} for item in error.errors()
@@ -111,6 +124,7 @@ def read_overview(
             national_assignments=counts.national_assignments,
             situations=_situations(found.situations()),
             fields=None if fields is None else FieldCounts.model_validate(fields),
+            received_at=_received_at(reads, found),
             by_establishment=tuple(
                 EstablishmentCounts(
                     cnes=item.cnes,
@@ -196,7 +210,6 @@ def read_assignment(
         row = found.find(target.assignment_id)
         if row is None:
             raise HTTPException(status_code=404, detail="assignment_not_found")
-        received = reads.receipts(found)
         detail = AssignmentDetail(
             id=target.assignment_id,
             competencia=target.competencia,
@@ -207,9 +220,7 @@ def read_assignment(
             establishment=row["establishment"],
             status=row["situation"],
             fields=_comparisons(row),
-            received_at=ReceivedAt(
-                local=received.get("CNES_LOCAL"), national=received.get("CNES_NACIONAL")
-            ),
+            received_at=_received_at(reads, found),
         )
         return found.publication.run.run_id, detail
 
@@ -236,6 +247,11 @@ def _published(
     if found is None:
         raise HTTPException(status_code=404, detail="competence_not_published")
     return found
+
+
+def _received_at(reads: DashboardReads, found: PublishedAssignments) -> ReceivedAt:
+    received = reads.receipts(found)
+    return ReceivedAt(local=received.get("CNES_LOCAL"), national=received.get("CNES_NACIONAL"))
 
 
 def _log_access(principal: ServingPrincipal, route: str, run_id: str, rows: int) -> None:
@@ -281,7 +297,7 @@ def _item(run_id: str, row: dict[str, Any]) -> AssignmentItem:
 
 def _comparisons(row: dict[str, Any]) -> tuple[FieldComparison, ...]:
     # Sex, CPF and a social name only show up when they explain why the row is "different".
-    explanatory = WITHHELD | {"social_name"}
+    explanatory = WITHHELD | {AttributeName.SOCIAL_NAME}
     return tuple(
         _comparison(item, row)
         for item in ATTRIBUTES
@@ -293,7 +309,7 @@ def _comparison(item: Attribute, row: dict[str, Any]) -> FieldComparison:
     both = row["in_local"] and row["in_national"]
     differs = row[f"{item.name}_differs"]
     # The registered name of someone with a social name is not shown, only that it differs.
-    withheld = item.name in WITHHELD or (item.name == "name" and row["has_social_name"])
+    withheld = item.name in WITHHELD or (item.name is AttributeName.NAME and row["has_social_name"])
     local: Any = None if withheld else row[f"{item.name}_local"]
     national: Any = None if withheld else row[f"{item.name}_national"]
     difference = local - national if item.hours and both and None not in {local, national} else None

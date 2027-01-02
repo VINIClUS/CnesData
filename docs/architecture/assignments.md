@@ -22,6 +22,7 @@ entitlement e a retenção do serving.
 | 404 `assignment_not_found` | o id não é da publicação vigente, inclusive depois de uma republicação; refaça a busca |
 | 409 `comparison_unavailable` | filtro de situação ou de campo sem o CNES nacional |
 | 503 `active_serving_unavailable` | manifesto ou parquet publicado inválido |
+| 503 `server_busy`, com `Retry-After` | 4 execuções em curso e nenhuma vaga em 3 s |
 
 ## Uma classificação só
 
@@ -60,7 +61,8 @@ No serving, `match_count` inclui os vínculos com conflito.
 - `counts` aplica todos os filtros, menos o de situação. `total` aplica todos.
 - O termo encontra parte do nome (sem acento nem caixa) e o começo do CBO ou do CNES. CNS só com os
   15 dígitos. CPF não encontra ninguém.
-- Nome de registro também encontra a pessoa, mas a resposta mostra o nome social.
+- O nome de registro de quem tem nome social só encontra por inteiro, e a resposta mostra o nome
+  social. Com trechos daria para reconstruir o nome oculto.
 - `occupation` e `hours_band` usam o valor local; o nacional só entra em vínculo só nacional. Cada
   barra de `/workforce` é `match` + `different` + `local_only` da busca com o mesmo filtro.
 - A ordem é nome, CNES, CBO e posição no arquivo.
@@ -99,6 +101,7 @@ carga, e esse vínculo cai em `under_20`.
 - CPF não entra na tabela classificada. Os bytes do parquet, que têm CPF e CNS, ficam no cache em
   memória do `PublishedReader`. CNS sai como `•••• 1234`, e null se ausente ou
   com 4 caracteres ou menos.
+- O nome social de uma linha vale para todas as linhas da pessoa, unidas pelo CNS ou pelo CPF.
 - CPF e sexo diferentes aparecem só como diferença, com `withheld`. O nome de registro de quem tem
   nome social também.
 - Busca e detalhe gravam `pii_access`, com o número de linhas e sem o termo. O 422 destas rotas não
@@ -114,10 +117,22 @@ carga, e esse vínculo cai em `under_20`.
 - A pessoa é o CNS ou, sem ele, o CPF, como no processor. Quem tem CNS em uma fonte só conta duas
   vezes.
 - `professionals` de `/workforce` é o mesmo do panorama e inclui quem só está no nacional.
-- `received_at` é o relógio de quem gerou o manifesto raw.
+- `received_at` é o relógio de quem gerou o manifesto raw que a publicação usou. O `/sources` mostra
+  o último envio, que pode ser posterior.
 
 ## Custo
 
-Cada leitura faz um `GetItem` de membership e dois `Query`. A frio, soma três `GetObject`, e o
-detalhe, mais um `Query` e um `GetObject` por manifesto raw da run. A tabela classificada fica no
-cache em bytes do `PublishedReader`, por tenant e run.
+Cada leitura faz um `GetItem` de membership e dois `Query`. A frio, soma três `GetObject`. A primeira
+de panorama ou detalhe de uma run soma ainda um `Query` e um `GetObject` por manifesto raw dela.
+
+O container tem 1 GB, e três limites protegem a memória:
+
+- a tabela classificada fica pronta no cache do `PublishedReader` (64 MB, por tenant e run) e é
+  compartilhada entre as requisições;
+- só uma requisição classifica cada run; as outras esperam o mesmo resultado ou o mesmo erro, e erro
+  não fica em cache;
+- as quatro rotas dividem 4 execuções simultâneas por processo.
+
+Medido em 2027-01-02 com uvicorn em 1 GB sem swap e 1 CPU, 21 mil linhas e ondas de 40
+requisições: pico de 173 MB com uma competência por onda e de 287 MB com nove misturadas. Nesse
+segundo caso, 12 das 40 primeiras receberam 503.

@@ -345,6 +345,23 @@
         "title": "AssignmentItem",
         "type": "object"
       },
+      "AttributeName": {
+        "enum": [
+          "name",
+          "occupation",
+          "hours_total",
+          "hours_outpatient",
+          "hours_hospital",
+          "hours_other",
+          "bond_type",
+          "sus",
+          "social_name",
+          "sex",
+          "cpf"
+        ],
+        "title": "AttributeName",
+        "type": "string"
+      },
       "AwsMeResponse": {
         "properties": {
           "display_name": {
@@ -917,8 +934,7 @@
         "additionalProperties": false,
         "properties": {
           "attribute": {
-            "title": "Attribute",
-            "type": "string"
+            "$ref": "#/components/schemas/AttributeName"
           },
           "difference": {
             "anyOf": [
@@ -1395,6 +1411,10 @@
             "title": "Published At",
             "type": "string"
           },
+          "received_at": {
+            "$ref": "#/components/schemas/ReceivedAt",
+            "description": "Instante do último manifesto que esta publicação usou de cada fonte; null se ausente ou ilegível. Em /sources vale o último envio, que pode ser posterior."
+          },
           "run_id": {
             "title": "Run Id",
             "type": "string"
@@ -1422,6 +1442,7 @@
           "national_assignments",
           "situations",
           "fields",
+          "received_at",
           "by_establishment"
         ],
         "title": "OverviewResponse",

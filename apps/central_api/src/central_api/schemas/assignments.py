@@ -8,6 +8,7 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict, Field
 
 from central_api.services import (  # noqa: TC001
+    AttributeName,
     DifferenceField,
     HoursBand,
     OccupationGroup,
@@ -43,6 +44,11 @@ class EstablishmentCounts(_Body):
     situations: SituationCounts | None
 
 
+class ReceivedAt(_Body):
+    local: datetime | None
+    national: datetime | None
+
+
 class OverviewResponse(_Body):
     competencia: str
     run_id: str
@@ -57,6 +63,10 @@ class OverviewResponse(_Body):
     )
     fields: FieldCounts | None = Field(
         description="Vínculos com diferença em cada campo; um vínculo pode contar em mais de um."
+    )
+    received_at: ReceivedAt = Field(
+        description="Instante do último manifesto que esta publicação usou de cada fonte; null se "
+        "ausente ou ilegível. Em /sources vale o último envio, que pode ser posterior."
     )
     by_establishment: tuple[EstablishmentCounts, ...]
 
@@ -98,7 +108,7 @@ class SearchBody(_Body):
 
 
 class FieldComparison(_Body):
-    attribute: str
+    attribute: AttributeName
     field: DifferenceField
     local: str | None
     national: str | None
@@ -134,11 +144,6 @@ class SearchResponse(_Body):
         description="Situações sob todos os filtros, menos o de situação."
     )
     items: tuple[AssignmentItem, ...]
-
-
-class ReceivedAt(_Body):
-    local: datetime | None
-    national: datetime | None
 
 
 class AssignmentDetail(_Body):

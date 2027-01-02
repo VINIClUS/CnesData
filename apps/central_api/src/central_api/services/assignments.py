@@ -6,7 +6,6 @@ import base64
 import binascii
 import logging
 from dataclasses import dataclass
-from io import BytesIO
 from typing import TYPE_CHECKING, Any, Final
 
 import polars as pl
@@ -50,6 +49,7 @@ _CACHE_KEY = "assignments"
 _MISSING_NATIONAL = "CNES_NACIONAL/CNES_VINCULO"
 _CNS_LENGTH = 15
 _POSITION_DIGITS = 9
+_STRING_VIEW_BYTES = 16
 
 
 class ComparisonUnavailable(Exception):
@@ -104,6 +104,12 @@ def _position(run_id: str, opaque: str) -> int | None:
     return int(position) if found == run_id and numeric else None
 
 
+def table_bytes(table: pl.DataFrame) -> int:
+    """Returns: Memória da tabela; estimated_size conta o texto, mas não a view de cada célula."""
+    strings = sum(dtype == pl.String for dtype in table.dtypes)
+    return int(table.estimated_size()) + _STRING_VIEW_BYTES * strings * table.height
+
+
 def load_assignments(
     reader: PublishedReader, cache: ImmutableCache, publication: Publication
 ) -> PublishedAssignments:
@@ -113,13 +119,12 @@ def load_assignments(
     """
     run = publication.run
 
-    def build() -> bytes:
-        buffer = BytesIO()
-        _classified(reader, publication).write_ipc(buffer)
-        return buffer.getvalue()
-
-    body = cache.get_or_load((run.tenant_id, run.run_id, _CACHE_KEY), build)
-    return PublishedAssignments(publication, pl.read_ipc(BytesIO(body)))
+    table = cache.get_or_build(
+        (run.tenant_id, run.run_id, _CACHE_KEY),
+        lambda: _classified(reader, publication),
+        table_bytes,
+    )
+    return PublishedAssignments(publication, table)
 
 
 def _classified(reader: PublishedReader, publication: Publication) -> pl.DataFrame:
@@ -282,7 +287,11 @@ def _predicates(filters: SearchFilters) -> list[pl.Expr]:
 
 
 def _matches(term: str) -> pl.Expr:
-    options = [pl.col("search_name").str.contains(term, literal=True)]
+    options = [
+        pl.col("search_name").str.contains(term, literal=True),
+        # A partial match here would let the hidden registered name be rebuilt letter by letter.
+        *(pl.col(side("sealed_name")) == term for side in (local, national)),
+    ]
     code = "".join(char for char in term if char.isalnum()).upper()
     if len(code) == _CNS_LENGTH:
         options.append(pl.col("cns") == code)

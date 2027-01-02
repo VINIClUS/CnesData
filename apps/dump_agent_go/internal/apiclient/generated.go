@@ -35,6 +35,51 @@ func (e AgentState) Valid() bool {
 	}
 }
 
+// Defines values for AttributeName.
+const (
+	AttributeNameBondType        AttributeName = "bond_type"
+	AttributeNameCpf             AttributeName = "cpf"
+	AttributeNameHoursHospital   AttributeName = "hours_hospital"
+	AttributeNameHoursOther      AttributeName = "hours_other"
+	AttributeNameHoursOutpatient AttributeName = "hours_outpatient"
+	AttributeNameHoursTotal      AttributeName = "hours_total"
+	AttributeNameName            AttributeName = "name"
+	AttributeNameOccupation      AttributeName = "occupation"
+	AttributeNameSex             AttributeName = "sex"
+	AttributeNameSocialName      AttributeName = "social_name"
+	AttributeNameSus             AttributeName = "sus"
+)
+
+// Valid indicates whether the value is a known member of the AttributeName enum.
+func (e AttributeName) Valid() bool {
+	switch e {
+	case AttributeNameBondType:
+		return true
+	case AttributeNameCpf:
+		return true
+	case AttributeNameHoursHospital:
+		return true
+	case AttributeNameHoursOther:
+		return true
+	case AttributeNameHoursOutpatient:
+		return true
+	case AttributeNameHoursTotal:
+		return true
+	case AttributeNameName:
+		return true
+	case AttributeNameOccupation:
+		return true
+	case AttributeNameSex:
+		return true
+	case AttributeNameSocialName:
+		return true
+	case AttributeNameSus:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DifferenceField.
 const (
 	DifferenceFieldBondType    DifferenceField = "bond_type"
@@ -381,6 +426,9 @@ type AssignmentItem struct {
 	Status Situation `json:"status"`
 }
 
+// AttributeName defines model for AttributeName.
+type AttributeName string
+
 // AwsMeResponse defines model for AwsMeResponse.
 type AwsMeResponse struct {
 	DisplayName *string `json:"display_name"`
@@ -510,7 +558,7 @@ type EstablishmentCounts struct {
 
 // FieldComparison defines model for FieldComparison.
 type FieldComparison struct {
-	Attribute string `json:"attribute"`
+	Attribute AttributeName `json:"attribute"`
 
 	// Difference Local menos nacional, só em carga horária.
 	Difference int `json:"difference"`
@@ -631,10 +679,11 @@ type OverviewResponse struct {
 	MissingSources   []string    `json:"missing_sources"`
 
 	// NationalAssignments Null quando o CNES nacional faltou.
-	NationalAssignments int       `json:"national_assignments"`
-	Professionals       int       `json:"professionals"`
-	PublishedAt         time.Time `json:"published_at"`
-	RunId               string    `json:"run_id"`
+	NationalAssignments int        `json:"national_assignments"`
+	Professionals       int        `json:"professionals"`
+	PublishedAt         time.Time  `json:"published_at"`
+	ReceivedAt          ReceivedAt `json:"received_at"`
+	RunId               string     `json:"run_id"`
 
 	// Situations Null quando o CNES nacional faltou. Um par de CBO diferente conta uma vez.
 	Situations SituationCounts `json:"situations"`

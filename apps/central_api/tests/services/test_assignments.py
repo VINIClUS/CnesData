@@ -1,6 +1,7 @@
 """Classificação dos vínculos sobre a saída real de reconcile_cnes."""
 
 from dataclasses import replace
+from io import BytesIO
 from typing import Any
 from unittest.mock import Mock
 
@@ -16,6 +17,7 @@ from central_api.services.assignments import (
     SearchFilters,
     assignment_id,
     load_assignments,
+    table_bytes,
 )
 from central_api.services.occupation_groups import (
     HoursBand,
@@ -225,6 +227,14 @@ def test_cache_separa_os_vinculos_por_tenant_e_run() -> None:
     assert loaded == [1, 2, 3]
 
 
+def test_limite_do_cache_conta_pelo_menos_o_tamanho_serializado_da_tabela() -> None:
+    table = reconcile([row(person) for person in range(500)], None).assignments().table
+    buffer = BytesIO()
+    table.write_ipc(buffer)
+
+    assert table_bytes(table) >= buffer.tell() * 0.9
+
+
 def test_busca_ignora_acento_caixa_e_espaco_repetido() -> None:
     rows = [row(1, NOME_PROFISSIONAL="JOÃO  DA CONCEIÇÃO"), row(2, NOME_PROFISSIONAL="ANA")]
     found = reconcile(rows, None).assignments()
@@ -258,12 +268,53 @@ def test_cns_completo_encontra_com_ou_sem_espacos() -> None:
     assert _names(found, cns(1)) == _names(found, spaced) == ["PESSOA 00001"]
 
 
-def test_nome_social_prevalece_e_o_nome_de_registro_ainda_e_encontrado() -> None:
+def test_nome_social_prevalece_e_nome_social_em_branco_e_ignorado() -> None:
     rows = [row(1, NOME_PROFISSIONAL="REGISTRO", NOME_SOCIAL="ÁGATA"), row(2, NOME_SOCIAL="  ")]
     found = reconcile(rows, None).assignments()
 
     assert _names(found, "registro") == _names(found, "agata") == ["ÁGATA"]
     assert _names(found, "pessoa") == ["PESSOA 00002"]
+
+
+def test_nome_social_vale_para_todas_as_linhas_da_pessoa() -> None:
+    civil = {"NOME_PROFISSIONAL": "REGISTRO CIVIL"}
+    local = [row(1, **civil, NOME_SOCIAL="ÁGATA"), row(2, CNS=None, **civil, NOME_SOCIAL="BIA")]
+    national = [
+        row(1, **civil),
+        row(1, **civil, CNES="0000002"),
+        row(1, **civil, CNES="0000003", CBO=NURSE),
+        row(2, **civil, CNES="0000002"),
+    ]
+    found = reconcile(local, national).assignments()
+
+    rows = found.search(ALL, 0, 100).rows
+
+    assert sorted(item["name"] for item in rows) == ["BIA", "BIA", "ÁGATA", "ÁGATA", "ÁGATA"]
+    assert all(item["has_social_name"] for item in rows)
+    assert len(_names(found, "agata")) == 3
+
+
+def test_nome_social_nao_passa_para_outra_pessoa_sem_documento() -> None:
+    blank = {"CNS": None, "CPF": ""}
+    rows = [row(1, **blank, NOME_SOCIAL="ÁGATA"), row(2, **blank, CNES="0000002")]
+
+    assert _names(reconcile(rows, None).assignments(), "pessoa") == ["PESSOA 00002"]
+
+
+def test_nome_de_registro_oculto_so_casa_por_inteiro() -> None:
+    names = {"NOME_PROFISSIONAL": " JOSÉ  DA SILVA ", "NOME_SOCIAL": "ÁGATA DA SILVA"}
+    national = row(1, NOME_PROFISSIONAL="JOSE SILVA", CNES="2054312")
+    found = reconcile([row(1, **names)], [national]).assignments()
+    full = "jose da silva"
+
+    assert _names(found, full) == _names(found, "José da Silva") == ["ÁGATA DA SILVA"]
+    assert _names(found, "jose silva") == ["ÁGATA DA SILVA"]
+    partial = {full[:end] for end in range(1, len(full))} | {
+        full[start:] for start in range(1, len(full))
+    }
+    visible = {term for term in partial if fold_term(term) in "agata da silva"}
+    assert [term for term in partial - visible if _names(found, term)] == []
+    assert _names(found, "gata da") == ["ÁGATA DA SILVA"]
 
 
 def test_ordem_e_estavel_e_as_paginas_cobrem_tudo_sem_repetir() -> None:

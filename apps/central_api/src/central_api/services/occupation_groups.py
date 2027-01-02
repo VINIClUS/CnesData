@@ -90,9 +90,9 @@ def hours_band(hours: pl.Expr) -> pl.Expr:
 
 
 def fold_name(text: pl.Expr) -> pl.Expr:
-    """Returns: Texto sem acento, em minúsculas e com espaços simples, mantendo a quebra."""
+    """Returns: Texto sem acento, em minúsculas e com espaços simples, sem espaço nas pontas."""
     plain = text.str.normalize("NFKD").str.replace_all(r"\p{M}", "")
-    return plain.str.to_lowercase().str.replace_all(r"[^\S\n]+", " ")
+    return plain.str.to_lowercase().str.replace_all(r"\s+", " ").str.strip_chars()
 
 
 def fold_term(text: str) -> str:

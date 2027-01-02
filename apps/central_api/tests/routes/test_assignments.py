@@ -5,6 +5,7 @@ from collections import Counter
 from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 
@@ -18,7 +19,9 @@ from apps.central_api.tests.assignment_support import (
 from apps.central_api.tests.dashboard_support import NATIONAL, NOW, Published, Received, Stack
 from apps.central_api.tests.iam_route_trace import SUBJECT, TENANT, TOKEN, recorded_api
 from apps.central_api.tests.routes.test_dashboard_reads import BASE, MEMBERSHIP, OTHER, Api
+from central_api.http import ConcurrencyGate
 from central_api.routes.assignments import mask_cns
+from central_api.services import assignments
 from cnes_contracts.manifests.raw import SourceType
 from cnes_domain.control_plane.enums import RunState
 
@@ -89,6 +92,7 @@ def test_panorama_resume_a_publicacao_com_o_par_de_cbo_contado_uma_vez(published
         "national_assignments": 4,
         "situations": {"match": 0, "different": 3, "local_only": 1, "national_only": 1},
         "fields": {"weekly_hours": 1, "occupation": 1, "bond_type": 0, "other": 1},
+        "received_at": {"local": None, "national": None},
     }
     assert [(item["cnes"], item["name"]) for item in establishments] == [
         ("0000009", None),
@@ -172,6 +176,7 @@ def test_detalhe_compara_os_valores_e_mostra_quando_cada_fonte_chegou(published)
 
     detail = published.detail("ana ribeiro")
 
+    assert published.json(OVERVIEW)["received_at"] == detail["received_at"]
     assert detail["received_at"] == {
         "local": "2026-11-08T12:42:00Z",
         "national": "2026-11-08T13:42:00Z",
@@ -382,19 +387,55 @@ def test_so_as_rotas_nominais_registram_acesso_sem_o_termo(published, caplog) ->
 
 def test_leitura_usa_duas_consultas_e_le_o_s3_so_a_frio(published) -> None:
     hot = MEMBERSHIP | {"Query": 2}
+    raw = published.stack.receive(Received("snap-1"))
+    normalize_unit(published.stack, "run-1", (raw,))
 
-    assert published.calls(OVERVIEW) == hot | {"GetObject": 3}
+    assert published.calls(WORKFORCE) == hot | {"GetObject": 3}
+    assert published.calls(OVERVIEW) == MEMBERSHIP | {"Query": 3, "GetObject": 1}
     assert published.calls(OVERVIEW) == hot
     assert published.calls(WORKFORCE) == hot
     published.recorder.calls.clear()
     [item] = published.search(q="ana")["items"]
     assert dict(Counter(call.operation for call in published.recorder.calls)) == hot
+    assert published.calls(f"/assignments/{item['id']}?competencia=2026-09") == hot
 
-    raw = published.stack.receive(Received("snap-1"))
-    normalize_unit(published.stack, "run-1", (raw,))
-    detail = f"/assignments/{item['id']}?competencia=2026-09"
-    assert published.calls(detail) == MEMBERSHIP | {"Query": 3, "GetObject": 1}
-    assert published.calls(detail) == hot
+
+def test_tabela_e_classificada_uma_vez_para_todas_as_rotas(published) -> None:
+    with patch.object(assignments, "classify", wraps=assignments.classify) as classified:
+        published.json(OVERVIEW)
+        published.json(OVERVIEW)
+        published.json(WORKFORCE)
+        published.detail("ana")
+
+    assert classified.call_count == 1
+
+
+def test_linha_so_nacional_de_quem_tem_nome_social_nao_mostra_o_de_registro(api) -> None:
+    national = [*NATIONAL_ROWS, row(3, NOME_PROFISSIONAL="OUTRO REGISTRO", CNES="0000008")]
+    api.stack.publish(reconcile(LOCAL, national).published())
+
+    page = api.search(cnes="0000008")
+    detail = api.json(f"/assignments/{page['items'][0]['id']}?competencia=2026-09")
+
+    assert page["items"][0]["name"] == detail["name"] == "BEATRIZ LIMA"
+    assert _fields(detail)["name"]["withheld"] is True
+    assert "REGISTRO" not in f"{page}{detail}"
+    assert api.search(q="outro reg")["items"] == []
+
+
+def test_sem_vaga_responde_503_com_retry_after_e_a_vaga_volta(published) -> None:
+    gate = ConcurrencyGate(0, 0.01)
+    published.client.app.state.assignments_gate = gate
+
+    busy = published.get(OVERVIEW)
+    gate._slots.release()
+
+    assert (busy.status_code, busy.json()) == (503, {"detail": "server_busy"})
+    assert busy.headers["retry-after"] == "1"
+    assert published.post({"page": 0}).status_code == 422
+    assert published.get("/overview?competencia=2026-10").status_code == 404
+    assert published.get(OVERVIEW).status_code == 200
+    assert published.get("/competences").status_code == 200
 
 
 def test_manifesto_raw_ausente_deixa_a_data_nula_e_nao_fica_em_cache(published) -> None:

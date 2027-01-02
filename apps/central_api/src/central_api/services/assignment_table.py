@@ -11,6 +11,20 @@ import polars as pl
 from central_api.services.occupation_groups import fold_name
 
 
+class AttributeName(StrEnum):
+    NAME = "name"
+    OCCUPATION = "occupation"
+    HOURS_TOTAL = "hours_total"
+    HOURS_OUTPATIENT = "hours_outpatient"
+    HOURS_HOSPITAL = "hours_hospital"
+    HOURS_OTHER = "hours_other"
+    BOND_TYPE = "bond_type"
+    SUS = "sus"
+    SOCIAL_NAME = "social_name"
+    SEX = "sex"
+    CPF = "cpf"
+
+
 class Situation(StrEnum):
     MATCH = "match"
     DIFFERENT = "different"
@@ -27,27 +41,32 @@ class DifferenceField(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Attribute:
-    name: str
+    name: AttributeName
     column: str
     group: DifferenceField
     hours: bool = False
 
 
+_HOURS = DifferenceField.WEEKLY_HOURS
 ATTRIBUTES: Final = (
-    Attribute("name", "NOME_PROFISSIONAL", DifferenceField.OTHER),
-    Attribute("occupation", "CBO", DifferenceField.OCCUPATION),
-    Attribute("hours_total", "CH_TOTAL", DifferenceField.WEEKLY_HOURS, hours=True),
-    Attribute("hours_outpatient", "CH_AMBULATORIAL", DifferenceField.WEEKLY_HOURS, hours=True),
-    Attribute("hours_hospital", "CH_HOSPITALAR", DifferenceField.WEEKLY_HOURS, hours=True),
-    Attribute("hours_other", "CH_OUTRAS", DifferenceField.WEEKLY_HOURS, hours=True),
-    Attribute("bond_type", "TIPO_VINCULO", DifferenceField.BOND_TYPE),
-    Attribute("sus", "SUS", DifferenceField.OTHER),
-    Attribute("social_name", "NOME_SOCIAL", DifferenceField.OTHER),
-    Attribute("sex", "SEXO", DifferenceField.OTHER),
-    Attribute("cpf", "CPF", DifferenceField.OTHER),
+    Attribute(AttributeName.NAME, "NOME_PROFISSIONAL", DifferenceField.OTHER),
+    Attribute(AttributeName.OCCUPATION, "CBO", DifferenceField.OCCUPATION),
+    Attribute(AttributeName.HOURS_TOTAL, "CH_TOTAL", _HOURS, hours=True),
+    Attribute(
+        AttributeName.HOURS_OUTPATIENT, "CH_AMBULATORIAL", DifferenceField.WEEKLY_HOURS, hours=True
+    ),
+    Attribute(
+        AttributeName.HOURS_HOSPITAL, "CH_HOSPITALAR", DifferenceField.WEEKLY_HOURS, hours=True
+    ),
+    Attribute(AttributeName.HOURS_OTHER, "CH_OUTRAS", _HOURS, hours=True),
+    Attribute(AttributeName.BOND_TYPE, "TIPO_VINCULO", DifferenceField.BOND_TYPE),
+    Attribute(AttributeName.SUS, "SUS", DifferenceField.OTHER),
+    Attribute(AttributeName.SOCIAL_NAME, "NOME_SOCIAL", DifferenceField.OTHER),
+    Attribute(AttributeName.SEX, "SEXO", DifferenceField.OTHER),
+    Attribute(AttributeName.CPF, "CPF", DifferenceField.OTHER),
 )
 # The values of these never leave the classification, only the fact that they differ.
-WITHHELD: Final = frozenset({"sex", "cpf"})
+WITHHELD: Final = frozenset({AttributeName.SEX, AttributeName.CPF})
 DIVERGENCE_COLUMNS: Final = ("natural_key", "field", "national_value")
 RECONCILED_COLUMNS: Final = (
     "CNS",
@@ -228,19 +247,40 @@ def _situation(*, compared: bool) -> pl.Expr:
     )
 
 
+def _person_social_name() -> pl.Expr:
+    """Nome social da linha ou, sem ele, o de outra linha da mesma pessoa."""
+    own = [_blank_to_null(pl.col(side("social_name"))) for side in (local, national)]
+    identity = _blank_to_null(pl.col("identity"))
+    # A source without the CNS has another identity for the same person, but the same CPF.
+    cpf = _blank_to_null(pl.coalesce(local("cpf"), national("cpf")))
+    shared = [
+        pl.when(key.is_not_null()).then(name.drop_nulls().first().over(key))
+        for key in (identity, cpf)
+        for name in own
+    ]
+    return pl.coalesce(*own, *shared).alias("person_social_name")
+
+
 def _present(frame: pl.DataFrame, compared: bool) -> pl.DataFrame:
     names = [_blank_to_null(pl.col(side("name"))) for side in (local, national)]
-    social = [_blank_to_null(pl.col(side("social_name"))) for side in (local, national)]
+    frame = frame.with_columns(_person_social_name())
+    social = pl.col("person_social_name")
+    sealed = social.is_not_null()
     visible = [item for item in ATTRIBUTES if item.name not in WITHHELD]
-    shown = pl.coalesce(*social, *names).str.strip_chars().str.normalize("NFC")
+    shown = pl.coalesce(social, *names).str.strip_chars().str.normalize("NFC")
     return frame.select(
         "position",
         pl.col("identity").rank("dense").alias("person"),
         pl.col("CNS").alias("cns"),
         shown.alias("name"),
-        pl.any_horizontal(item.is_not_null() for item in social).alias("has_social_name"),
-        fold_name(pl.concat_str(*social, *names, separator="\n", ignore_nulls=True)).alias(
-            "search_name"
+        sealed.alias("has_social_name"),
+        pl.when(sealed)
+        .then(fold_name(social))
+        .otherwise(pl.concat_str(*map(fold_name, names), separator="\n", ignore_nulls=True))
+        .alias("search_name"),
+        *(
+            pl.when(sealed).then(fold_name(name)).alias(side("sealed_name"))
+            for name, side in zip(names, (local, national), strict=True)
         ),
         "cnes",
         "establishment",

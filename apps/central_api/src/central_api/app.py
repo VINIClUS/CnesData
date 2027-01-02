@@ -137,6 +137,7 @@ def create_app() -> FastAPI:
     app.add_middleware(AuthMiddleware)
     _install_cors(app, policy)
     app.state.limiter = limiter
+    app.state.assignments_gate = assignments.build_gate()
     app.add_exception_handler(RateLimitExceeded, cast("ExceptionHandler", rate_limit_handler))
     app.add_exception_handler(OAuthError, cast("ExceptionHandler", _oauth_error_handler))
     app.include_router(health.router, prefix="/api/v1")

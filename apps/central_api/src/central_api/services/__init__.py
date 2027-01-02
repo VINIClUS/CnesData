@@ -5,6 +5,7 @@ from central_api.services.assignment_table import (
     ATTRIBUTES,
     WITHHELD,
     Attribute,
+    AttributeName,
     DifferenceField,
     Situation,
 )
@@ -55,6 +56,7 @@ __all__ = (
     "AgentAdmission",
     "ApiBillingGates",
     "Attribute",
+    "AttributeName",
     "BillingAccountMissing",
     "ComparisonUnavailable",
     "CompetenciaFutura",
