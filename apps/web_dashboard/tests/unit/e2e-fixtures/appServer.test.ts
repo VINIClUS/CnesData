@@ -13,7 +13,7 @@ describe("servidor do e2e", () => {
     const foreign = createServer((_request, response) => response.end("outro worktree"));
     foreign.listen(port, "localhost");
     await once(foreign, "listening");
-    const app = spawnVite({ port, env: {} });
+    const app = spawnVite({ port, env: { CHOKIDAR_USEPOLLING: "1" } });
     try {
       await expect(waitForServer(app, `http://localhost:${port}`)).rejects.toThrow(
         /app_server=exit_1[\s\S]*already in use/,
