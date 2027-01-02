@@ -36,7 +36,7 @@ class FieldCounts(_Body):
 
 
 class EstablishmentCounts(_Body):
-    cnes: str
+    cnes: str | None
     name: str | None
     local_assignments: int
     national_assignments: int | None
@@ -77,7 +77,7 @@ class WorkforceResponse(_Body):
     competencia: str
     run_id: str
     published_at: datetime
-    professionals: int
+    professionals: int = Field(description="Pessoas distintas nas duas fontes, como no panorama.")
     local_assignments: int
     occupations: tuple[OccupationCount, ...]
     hours: tuple[HoursCount, ...] = Field(
@@ -114,7 +114,7 @@ class AssignmentItem(_Body):
     id: str
     name: str | None
     cns: str | None = Field(description="Só os 4 últimos dígitos.")
-    cnes: str
+    cnes: str | None
     establishment: str | None
     occupation_local: str | None
     occupation_national: str | None
@@ -147,7 +147,7 @@ class AssignmentDetail(_Body):
     published_at: datetime
     name: str | None
     cns: str | None = Field(description="Só os 4 últimos dígitos.")
-    cnes: str
+    cnes: str | None
     establishment: str | None
     status: Situation | None = Field(description="Null quando o CNES nacional faltou.")
     fields: tuple[FieldComparison, ...]

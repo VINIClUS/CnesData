@@ -49,6 +49,7 @@ _DIVERGENCE_FILE = "cnes_divergences.parquet"
 _CACHE_KEY = "assignments"
 _MISSING_NATIONAL = "CNES_NACIONAL/CNES_VINCULO"
 _CNS_LENGTH = 15
+_POSITION_DIGITS = 9
 
 
 class ComparisonUnavailable(Exception):
@@ -65,7 +66,7 @@ class Counts:
 
 @dataclass(frozen=True, slots=True)
 class EstablishmentSummary:
-    cnes: str
+    cnes: str | None
     name: str | None
     local_assignments: int
     national_assignments: int | None
@@ -99,8 +100,8 @@ def _position(run_id: str, opaque: str) -> int | None:
         found, _, position = base64.b64decode(padded, b"-_", validate=True).decode().rpartition(":")
     except (binascii.Error, ValueError):
         return None
-    valid = found == run_id and position.isascii() and position.isdigit()
-    return int(position) if valid else None
+    numeric = position.isascii() and position.isdigit() and len(position) <= _POSITION_DIGITS
+    return int(position) if found == run_id and numeric else None
 
 
 def load_assignments(
@@ -167,7 +168,9 @@ class PublishedAssignments:
 
     def counts(self) -> Counts:
         totals = self.table.select(
-            pl.col("person", "cnes").n_unique(), pl.col("in_local", "in_national").sum()
+            pl.col("person").n_unique(),
+            pl.col("cnes").drop_nulls().n_unique(),
+            pl.col("in_local", "in_national").sum(),
         ).row(0, named=True)
         return Counts(
             totals["person"],
@@ -187,9 +190,9 @@ class PublishedAssignments:
         return {DifferenceField(name): count for name, count in totals.row(0, named=True).items()}
 
     def establishments(self) -> list[EstablishmentSummary]:
-        """Returns: Resumo por CNES, em ordem de código."""
+        """Returns: Resumo por CNES, em ordem de código; os sem CNES somam uma linha no fim."""
         grouped = self.table.group_by("cnes").agg(
-            pl.col("establishment").first(),
+            pl.when(pl.col("cnes").is_not_null()).then(pl.col("establishment")).first(),
             pl.col("in_local", "in_national").sum(),
             *(_is(item).sum().alias(item) for item in Situation),
         )
@@ -201,7 +204,7 @@ class PublishedAssignments:
                 row["in_national"] if self.compared else None,
                 {item: row[item] for item in Situation} if self.compared else None,
             )
-            for row in grouped.sort("cnes").iter_rows(named=True)
+            for row in grouped.sort("cnes", nulls_last=True).iter_rows(named=True)
         ]
 
     def occupations(self) -> dict[OccupationGroup, int]:

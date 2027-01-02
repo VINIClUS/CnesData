@@ -1,6 +1,8 @@
 """Classificação dos vínculos sobre a saída real de reconcile_cnes."""
 
+from dataclasses import replace
 from typing import Any
+from unittest.mock import Mock
 
 import polars as pl
 import pytest
@@ -13,6 +15,7 @@ from central_api.services.assignments import (
     ComparisonUnavailable,
     SearchFilters,
     assignment_id,
+    load_assignments,
 )
 from central_api.services.occupation_groups import (
     HoursBand,
@@ -22,6 +25,8 @@ from central_api.services.occupation_groups import (
     hours_band,
     occupation_group,
 )
+from central_api.services.published_reader import ImmutableCache
+from cnes_contracts.manifests.raw import SourceType
 
 NURSE = "223505"
 ALL = SearchFilters()
@@ -157,6 +162,61 @@ def test_nome_do_estabelecimento_e_o_primeiro_informado_no_cnes() -> None:
     ]
 
 
+def test_vinculo_sem_cnes_conta_no_total_e_nao_e_pareado_nem_herda_nome() -> None:
+    blank = {"CNES": None}
+    local = [row(1, **blank, ESTABELECIMENTO="UBS A"), row(2, **blank), row(3)]
+    found = reconcile(local, [row(1, CBO=NURSE, **blank), row(2, CH_TOTAL=30, **blank)])
+
+    assignments = found.assignments()
+
+    assert assignments.situations() == _zero(different=1, local_only=2, national_only=1)
+    assert assignments.counts().establishments == 1
+    assert [(item.cnes, item.name) for item in assignments.establishments()] == [
+        ("2054312", None),
+        (None, None),
+    ]
+    assert _search(assignments, term="pessoa 00002").rows[0]["establishment"] is None
+
+
+def test_cbo_ausente_compara_os_outros_campos_mas_nao_forma_par() -> None:
+    local = [row(1, CBO=None), row(2, CBO=None)]
+    national = [row(1, CBO=None, CH_TOTAL=30), row(2)]
+
+    found = reconcile(local, national).assignments()
+
+    assert found.situations() == _zero(different=1, local_only=1, national_only=1)
+
+
+def test_pessoas_sem_documento_nao_sao_pareadas() -> None:
+    blank = {"CNS": "", "CPF": ""}
+    found = reconcile([row(1, **blank)], [row(2, CBO=NURSE, **blank)]).assignments()
+
+    assert found.situations() == _zero(local_only=1, national_only=1)
+
+
+def test_cache_separa_os_vinculos_por_tenant_e_run() -> None:
+    cache = ImmutableCache()
+    loaded = []
+    for tenant, run_id, people in (("354130", "a", 1), ("354130", "b", 2), ("355030", "a", 3)):
+        reconciled = reconcile([row(person) for person in range(people)], None, run_id)
+        publication = reconciled.assignments().publication
+        publication = replace(
+            publication, run=publication.run.model_copy(update={"tenant_id": tenant})
+        )
+        reader: Any = Mock()
+        reader.read_parquet.side_effect = lambda _, name, *__, kept=reconciled: kept.frames[name]
+        reader.manifest.return_value.outputs = [
+            Mock(
+                layer="normalized",
+                source_type=SourceType.CNES_LOCAL,
+                manifest_id=f"{run_id}-cnes_local.parquet",
+            )
+        ]
+        loaded.append(load_assignments(reader, cache, publication).table.height)
+
+    assert loaded == [1, 2, 3]
+
+
 def test_busca_ignora_acento_caixa_e_espaco_repetido() -> None:
     rows = [row(1, NOME_PROFISSIONAL="JOÃO  DA CONCEIÇÃO"), row(2, NOME_PROFISSIONAL="ANA")]
     found = reconcile(rows, None).assignments()
@@ -206,8 +266,7 @@ def test_ordem_e_estavel_e_as_paginas_cobrem_tudo_sem_repetir() -> None:
     positions = [item["position"] for page in pages for item in page]
 
     assert [len(page) for page in pages] == [3, 3, 1, 0]
-    assert sorted(positions) == list(range(7))
-    assert positions == [item["position"] for item in found.search(ALL, 0, 100).rows]
+    assert positions == list(range(7))
 
 
 def test_id_so_abre_vinculo_da_mesma_publicacao() -> None:
@@ -222,6 +281,7 @@ def test_id_so_abre_vinculo_da_mesma_publicacao() -> None:
         assignment_id("run-2", 0),
         assignment_id("run-1", 9),
         assignment_id("run-1", -1),
+        assignment_id("run-1", 10**40),
         f"{valid}!",
         "",
         "ção",
@@ -291,8 +351,8 @@ _rows = st.lists(
     st.builds(
         row,
         person=st.integers(1, 4),
-        CBO=st.sampled_from(["225125", NURSE, "322255"]),
-        CNES=st.sampled_from(["0000001", "0000002"]),
+        CBO=st.sampled_from(["225125", NURSE, "322255", None]),
+        CNES=st.sampled_from(["0000001", "0000002", None]),
         CH_TOTAL=st.sampled_from([None, 10, 24, 36, 40, 44]),
         TIPO_VINCULO=st.sampled_from([None, "010101", "010500"]),
         NOME_SOCIAL=st.sampled_from([None, "SOCIAL"]),
@@ -315,7 +375,11 @@ def test_situacoes_somam_o_total_e_os_filtros_particionam(local, national) -> No
     assert part("situation", Situation) == total
     assert part("occupation", OccupationGroup) == total
     assert part("hours_band", HoursBand) == total
-    assert part("cnes", ("0000001", "0000002")) == total
+    without_cnes = found.table["cnes"].null_count()
+    assert part("cnes", ("0000001", "0000002")) + without_cnes == total
+    assert sum(item.local_assignments for item in found.establishments()) == (
+        found.counts().local_assignments
+    )
     for group, count in found.occupations().items():
         kept = _search(found, occupation=group).situations
         assert count == sum(kept.values()) - kept[Situation.NATIONAL_ONLY]

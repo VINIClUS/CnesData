@@ -888,9 +888,11 @@ type WorkforceResponse struct {
 	Hours            []HoursCount      `json:"hours"`
 	LocalAssignments int               `json:"local_assignments"`
 	Occupations      []OccupationCount `json:"occupations"`
-	Professionals    int               `json:"professionals"`
-	PublishedAt      time.Time         `json:"published_at"`
-	RunId            string            `json:"run_id"`
+
+	// Professionals Pessoas distintas nas duas fontes, como no panorama.
+	Professionals int       `json:"professionals"`
+	PublishedAt   time.Time `json:"published_at"`
+	RunId         string    `json:"run_id"`
 }
 
 // RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostParams defines parameters for RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePost.

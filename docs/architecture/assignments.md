@@ -33,7 +33,10 @@ por vínculo. As quatro rotas leem essa tabela, por isso os totais batem entre e
   situação e as contagens de comparação são null, nunca `local_only`.
 - **CBO diferente:** a chave do processor inclui o CBO, então a troca de CBO chega como um só-local e
   um só-nacional. Quando há exatamente um de cada para a mesma pessoa e o mesmo CNES, os dois viram
-  um vínculo `different`. Com mais de um de qualquer lado, continuam exclusivos.
+  um vínculo `different`. Com mais de um de qualquer lado, ou sem documento, CNES ou CBO, continuam
+  exclusivos.
+- **Sem CNES:** o vínculo conta nos totais e em uma linha de `by_establishment` com `cnes` null, mas
+  não em `establishments`.
 - **Campos:** `weekly_hours` junta os quatro `CH_*`, e `other` junta nome, nome social, SUS, sexo e
   CPF. Um vínculo pode contar em mais de um campo, então a soma dos campos pode passar de
   `different`.
@@ -87,12 +90,14 @@ terapia intensiva, e o mapa segue a CBO.
 ## Faixas de carga horária
 
 A tela tem <20, 20, 30, 40 e >40. Valor intermediário fica na faixa que começa antes dele: 24 em
-20–29, 36 em 30–39. A resposta traz os limites de cada faixa. Carga não informada vai para
-`not_informed`, e a soma das seis faixas é o total de vínculos locais.
+20–29, 36 em 30–39. A resposta traz os limites de cada faixa. Carga nula vai para `not_informed`, e a
+soma das seis faixas é o total de vínculos locais. O agente envia 0 quando a base local não tem a
+carga, e esse vínculo cai em `under_20`.
 
 ## Dado pessoal
 
-- CPF não sai da classificação, nem entra no cache. CNS sai como `•••• 1234`, e null se ausente ou
+- CPF não entra na tabela classificada. Os bytes do parquet, que têm CPF e CNS, ficam no cache em
+  memória do `PublishedReader`. CNS sai como `•••• 1234`, e null se ausente ou
   com 4 caracteres ou menos.
 - CPF e sexo diferentes aparecem só como diferença, com `withheld`. O nome de registro de quem tem
   nome social também.
@@ -106,6 +111,9 @@ A tela tem <20, 20, 30, 40 e >40. Valor intermediário fica na faixa que começa
 - O processor decompõe os acentos do nome local e não os do nacional. Nomes iguais com acento podem
   contar como diferença em `other`, aqui e no serving.
 - CBO e tipo de vínculo saem em código, sem descrição.
+- A pessoa é o CNS ou, sem ele, o CPF, como no processor. Quem tem CNS em uma fonte só conta duas
+  vezes.
+- `professionals` de `/workforce` é o mesmo do panorama e inclui quem só está no nacional.
 - `received_at` é o relógio de quem gerou o manifesto raw.
 
 ## Custo

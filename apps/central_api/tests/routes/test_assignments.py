@@ -234,16 +234,24 @@ def test_publicacao_anterior_sem_nome_de_estabelecimento_continua_legivel(api) -
     assert {item["name"] for item in api.json(OVERVIEW)["by_establishment"]} == {None}
 
 
+def test_vinculo_sem_cnes_nao_derruba_as_rotas(api: AssignmentsApi) -> None:
+    api.stack.publish(reconcile([*LOCAL, row(6, CNES=None)], NATIONAL_ROWS).published())
+
+    assert api.json(OVERVIEW)["by_establishment"][-1]["cnes"] is None
+    assert api.detail("pessoa 00006")["cnes"] is None
+
+
 def test_republicacao_invalida_o_id_e_a_nova_busca_o_renova(published) -> None:
     [old] = published.search(q="ana")["items"]
     published.stack.publish(
-        Published("run-2", created_at=NOW, frames=reconcile(LOCAL, NATIONAL_ROWS, "run-2").frames)
+        Published("run-2", created_at=NOW, frames=reconcile(LOCAL[:1], [], "run-2").frames)
     )
 
     stale = published.get(f"/assignments/{old['id']}?competencia=2026-09")
 
     assert (stale.status_code, stale.json()) == (404, {"detail": "assignment_not_found"})
-    assert published.detail("ana ribeiro")["name"] == "ANA RIBEIRO"
+    assert published.detail("ana ribeiro")["status"] == "local_only"
+    assert published.json(OVERVIEW)["local_assignments"] == 1
 
 
 def test_outro_tenant_e_negado_sem_ler_dados(published) -> None:

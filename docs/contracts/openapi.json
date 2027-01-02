@@ -119,8 +119,15 @@
         "additionalProperties": false,
         "properties": {
           "cnes": {
-            "title": "Cnes",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cnes"
           },
           "cns": {
             "anyOf": [
@@ -211,8 +218,15 @@
         "additionalProperties": false,
         "properties": {
           "cnes": {
-            "title": "Cnes",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cnes"
           },
           "cns": {
             "anyOf": [
@@ -842,8 +856,15 @@
         "additionalProperties": false,
         "properties": {
           "cnes": {
-            "title": "Cnes",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cnes"
           },
           "local_assignments": {
             "title": "Local Assignments",
@@ -2446,6 +2467,7 @@
             "type": "array"
           },
           "professionals": {
+            "description": "Pessoas distintas nas duas fontes, como no panorama.",
             "title": "Professionals",
             "type": "integer"
           },

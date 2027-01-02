@@ -58,7 +58,9 @@ RECONCILED_COLUMNS: Final = (
 # Publications older than cnes-reconciliation-v2 have no establishment name.
 OPTIONAL_COLUMNS: Final = ("ESTABELECIMENTO",)
 
-_KEY = ("identity", "CNES")
+_KEY = ("identity", "cnes_key")
+# The processor keys a missing code as str(None).
+_MISSING_CODE = "None"
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,7 +104,11 @@ def _with_presence(rows: pl.DataFrame, sources: SourceIds) -> pl.DataFrame:
         pl.coalesce(
             pl.when(pl.col("CNS") != "").then(pl.col("CNS")),
             pl.when(pl.col("CPF") != "").then(pl.col("CPF")),
+            pl.lit(""),
         ).alias("identity"),
+        pl.col("CNES").fill_null(_MISSING_CODE).alias("cnes_key"),
+        pl.col("CBO").fill_null(_MISSING_CODE).alias("cbo_key"),
+        _blank_to_null(pl.col("CNES")).alias("cnes"),
         ids.contains(sources.local).alias("in_local"),
         (pl.lit(False) if sources.national is None else ids.contains(sources.national)).alias(
             "in_national"
@@ -116,16 +122,26 @@ def _with_presence(rows: pl.DataFrame, sources: SourceIds) -> pl.DataFrame:
 
 def _establishment_name() -> pl.Expr:
     name = _blank_to_null(pl.col("ESTABELECIMENTO")).str.strip_chars()
-    return name.drop_nulls().first().over("CNES").alias("establishment")
+    shared = name.drop_nulls().first().over("CNES")
+    return (
+        pl.when(_blank_to_null(pl.col("CNES")).is_null())
+        .then(name)
+        .otherwise(shared)
+        .alias("establishment")
+    )
 
 
 def _national_values(divergences: pl.DataFrame) -> pl.DataFrame:
     key = pl.col("natural_key").struct
     return (
         divergences.select(
-            *(key.field(name) for name in ("identity", "CNES", "CBO")), "field", "national_value"
+            key.field("identity"),
+            key.field("CNES").alias("cnes_key"),
+            key.field("CBO").alias("cbo_key"),
+            "field",
+            "national_value",
         )
-        .group_by("identity", "CNES", "CBO")
+        .group_by(*_KEY, "cbo_key")
         .agg(
             pl.col("national_value")
             .filter(pl.col("field") == item.column)
@@ -137,11 +153,12 @@ def _national_values(divergences: pl.DataFrame) -> pl.DataFrame:
 
 
 def _sides(frame: pl.DataFrame, national_values: pl.DataFrame) -> pl.DataFrame:
-    joined = frame.join(national_values, on=["identity", "CNES", "CBO"], how="left")
+    joined = frame.join(national_values, on=[*_KEY, "cbo_key"], how="left")
     merged = {item.name: pl.col(item.column).cast(pl.String) for item in ATTRIBUTES}
     return joined.select(
         "position",
         *_KEY,
+        "cnes",
         "CNS",
         "establishment",
         "in_local",
@@ -158,8 +175,14 @@ def _sides(frame: pl.DataFrame, national_values: pl.DataFrame) -> pl.DataFrame:
 
 def _pair_occupations(frame: pl.DataFrame) -> pl.DataFrame:
     """Junta só-local e só-nacional da mesma pessoa e CNES quando o par é único."""
-    local_only = pl.col("in_local") & ~pl.col("in_national")
-    national_only = pl.col("in_national") & ~pl.col("in_local")
+    # Without the person, the establishment or the occupation there is no evidence of a pair.
+    known = (
+        (pl.col("identity") != "")
+        & pl.col("cnes").is_not_null()
+        & pl.coalesce(local("occupation"), national("occupation")).is_not_null()
+    )
+    local_only = known & pl.col("in_local") & ~pl.col("in_national")
+    national_only = known & pl.col("in_national") & ~pl.col("in_local")
     paired = (local_only.sum().over(_KEY) == 1) & (national_only.sum().over(_KEY) == 1)
     marked = frame.with_columns((paired & local_only).alias("half"))
     other_half = frame.filter(paired & national_only).select(
@@ -216,7 +239,7 @@ def _present(frame: pl.DataFrame, compared: bool) -> pl.DataFrame:
         fold_name(pl.concat_str(*social, *names, separator="\n", ignore_nulls=True)).alias(
             "search_name"
         ),
-        pl.col("CNES").alias("cnes"),
+        "cnes",
         "establishment",
         "in_local",
         "in_national",
