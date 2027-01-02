@@ -4,6 +4,7 @@ import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 
 import { AuthProvider } from "@/auth/AuthProvider";
+import { RouteError } from "@/components/layout/RouteError";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 
 const queryClient = new QueryClient({
@@ -11,7 +12,7 @@ const queryClient = new QueryClient({
     queries: { staleTime: 15_000, retry: 1 },
   },
 });
-const router = createRouter({ routeTree });
+const router = createRouter({ routeTree, defaultErrorComponent: RouteError });
 
 declare module "@tanstack/react-router" {
   interface Register {

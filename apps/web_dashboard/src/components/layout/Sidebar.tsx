@@ -1,50 +1,32 @@
-import { Link } from "@tanstack/react-router";
-import { Building2, FileBarChart, Home, KeyRound, type LucideIcon } from "lucide-react";
+import { Account } from "./Account";
+import { NavList } from "./NavList";
 
+import type { ServingOverview } from "@/api/hooks/useServingOverview";
+import { useSelectedTenant } from "@/api/hooks/useTenants";
+import { Logo } from "@/components/brand/Logo";
 import { t } from "@/i18n/pt-BR";
 
-type Item = {
-  label: string;
-  to?: string;
-  icon: LucideIcon;
-  future?: boolean;
-};
-
-const ITEMS: Item[] = [
-  { label: t.nav.overview, to: "/overview", icon: Home },
-  { label: t.nav.activate, to: "/activate", icon: KeyRound },
-  { label: t.nav.faturamento, icon: FileBarChart, future: true },
-  { label: t.nav.estabelecimentos, icon: Building2, future: true },
-];
-
-export function Sidebar({ activePath }: { activePath: string }) {
+export function Sidebar({ overview }: { overview?: ServingOverview }) {
+  const { selected } = useSelectedTenant();
   return (
-    <nav
-      className="flex w-56 flex-col gap-1 border-r bg-muted/30 p-4"
-      aria-label="navegação principal"
+    <aside
+      aria-label={t.shell.sidebar}
+      className="surface-structural sticky top-0 hidden h-dvh w-56 shrink-0 flex-col gap-7 overflow-y-auto px-5 py-7 lg:flex"
     >
-      <div className="mb-3 text-sm font-semibold">{t.app.name}</div>
-      {ITEMS.map((item) =>
-        item.future ? (
-          <span
-            key={item.label}
-            className="flex items-center gap-2 px-2 py-1.5 text-xs italic text-muted-foreground"
-          >
-            <item.icon size={14} /> {item.label}
-            <span className="ml-auto text-[10px]">{t.futureBadge}</span>
-          </span>
-        ) : (
-          <Link
-            key={item.label}
-            to={item.to}
-            className="flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted"
-            aria-current={activePath === item.to ? "page" : undefined}
-            data-active={activePath === item.to}
-          >
-            <item.icon size={14} /> {item.label}
-          </Link>
-        ),
+      <Logo />
+      {selected && (
+        <div className="space-y-1.5 rounded-md bg-nd-on-structural/5 px-3 py-3.5">
+          <p className="font-mono text-[10px] uppercase tracking-widest opacity-80">
+            {t.shell.espaco}
+          </p>
+          <p className="text-[13px] font-medium">{selected.municipality_name}</p>
+          <p className="font-mono text-[11px] opacity-80">{selected.tenant_id}</p>
+        </div>
       )}
-    </nav>
+      <NavList surface="sidebar" overview={overview} />
+      <div className="mt-auto border-t border-nd-on-structural/25 pt-5">
+        <Account />
+      </div>
+    </aside>
   );
 }

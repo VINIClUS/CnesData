@@ -4,7 +4,9 @@
     "": {
       "name": "@cnesdata/web-dashboard",
       "dependencies": {
-        "@fontsource-variable/inter": "^5.3.0",
+        "@fontsource/ibm-plex-mono": "^6.0.2",
+        "@fontsource/ibm-plex-sans": "^6.0.3",
+        "@fontsource/manrope": "^6.0.1",
         "@radix-ui/react-label": "^2.1.8",
         "@radix-ui/react-select": "^2.2.6",
         "@radix-ui/react-slot": "^1.2.4",
@@ -22,7 +24,6 @@
       },
       "devDependencies": {
         "@eslint/js": "^9",
-        "@headlessui/tailwindcss": "^0.2.2",
         "@playwright/test": "^1.59.1",
         "@tanstack/router-cli": "1.166.37",
         "@tanstack/router-plugin": "^1.167.27",
@@ -218,9 +219,11 @@
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.11", "", {}, "sha512-RiB/yIh78pcIxl6lLMG0CgBXAZ2Y0eVHqMPYugu+9U0AeT6YBeiJpf7lbdJNIugFP5SIjwNRgo4DhR1Qxi26Gg=="],
 
-    "@fontsource-variable/inter": ["@fontsource-variable/inter@5.3.0", "", {}, "sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA=="],
+    "@fontsource/ibm-plex-mono": ["@fontsource/ibm-plex-mono@6.0.2", "", {}, "sha512-V/9XUpu/iwziyfqqoXkUIaj5ZtlEqXOazKImPg9WSL2vlx4GK1zUhSgnquJuv8S4f+FGAl9YdQCBsa16OR0sig=="],
 
-    "@headlessui/tailwindcss": ["@headlessui/tailwindcss@0.2.2", "", { "peerDependencies": { "tailwindcss": "^3.0 || ^4.0" } }, "sha512-xNe42KjdyA4kfUKLLPGzME9zkH7Q3rOZ5huFihWNWOQFxnItxPB3/67yBI8/qBfY8nwBRx5GHn4VprsoluVMGw=="],
+    "@fontsource/ibm-plex-sans": ["@fontsource/ibm-plex-sans@6.0.3", "", {}, "sha512-+sbE8+32YTPg3rq7NCZDSX+8ZHSJyo4dtF1nRb1bvPr7gRfG8EJwJcnnBGuGJBnhSq5845Fr/1Xc/3baS7HD7A=="],
+
+    "@fontsource/manrope": ["@fontsource/manrope@6.0.1", "", {}, "sha512-SxWslTdVqgvpvwBynA3JnIwmnNKKFoBeiZeXaEZc02ci89NESqDtgV+B7PtghzIjEYve2e56ohcsGmAcI3JEVw=="],
 
     "@humanfs/core": ["@humanfs/core@0.19.2", "", { "dependencies": { "@humanfs/types": "^0.15.0" } }, "sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA=="],
 

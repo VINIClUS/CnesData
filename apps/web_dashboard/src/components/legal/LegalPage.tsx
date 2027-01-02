@@ -16,14 +16,7 @@ function Section({ section }: { section: LegalSection }) {
     <section className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-semibold leading-tight tracking-tight">{section.title}</h2>
-        {section.pending && (
-          <Badge
-            variant="outline"
-            className="border-amber-500/50 text-amber-600 dark:text-amber-400"
-          >
-            {legal.pendingLabel}
-          </Badge>
-        )}
+        {section.pending && <Badge variant="warning">{legal.pendingLabel}</Badge>}
       </div>
       {section.paragraphs.map((p) => (
         <p key={p} className="text-base leading-relaxed text-muted-foreground">
@@ -59,7 +52,7 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
             <Section key={s.title} section={s} />
           ))}
           <div className="flex flex-wrap gap-3 border-t pt-8">
-            <Button variant="outline" asChild>
+            <Button variant="secondary" asChild>
               <a href={`mailto:${marketing.contactEmail}`}>
                 <Mail aria-hidden="true" />
                 {marketing.contactEmail}

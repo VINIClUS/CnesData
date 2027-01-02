@@ -20,23 +20,23 @@ export function CtaBand({
   interesse = "acesso-antecipado",
 }: Props) {
   return (
-    <section className="bg-cta-blue dark text-white">
+    <section className="surface-structural dark">
       <div className="mx-auto flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-8 px-6 py-7">
         <div className="flex items-center gap-5">
-          <LogoMark size="lg" className="[&_rect]:fill-white" />
+          <LogoMark size="lg" />
           <div>
             <h2 className="text-lg font-semibold">{title}</h2>
-            <p className="mt-1 max-w-xl text-sm text-white/80">{subtitle}</p>
+            <p className="mt-1 max-w-xl text-sm text-nd-on-structural/80">{subtitle}</p>
           </div>
         </div>
         <div className="flex flex-col items-center gap-1.5">
-          <Button size="lg" className="bg-brand-bright text-white hover:bg-brand" asChild>
+          <Button size="lg" asChild>
             <Link to="/contato" search={{ interesse }}>
               {button}
               <ArrowRight aria-hidden="true" />
             </Link>
           </Button>
-          <span className="text-[11px] text-white/70">{marketing.cta.note}</span>
+          <span className="text-[11px] text-nd-on-structural/80">{marketing.cta.note}</span>
         </div>
       </div>
     </section>

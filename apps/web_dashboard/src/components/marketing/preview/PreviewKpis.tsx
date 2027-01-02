@@ -13,14 +13,14 @@ export function PreviewKpis() {
     <ul className="grid grid-cols-4 gap-3">
       {_KPIS.map(({ icon: Icon, label, value, delta, up }) => (
         <li key={label} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3">
-          <span className="flex size-9 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+          <span className="flex size-9 items-center justify-center rounded-full bg-teal-50 text-teal-700">
             <Icon aria-hidden="true" className="size-4" />
           </span>
           <div>
             <div className="text-[10px] text-slate-500">{label}</div>
             <div className="text-base font-semibold text-slate-900">{value}</div>
             <div className="flex items-center gap-1 text-[10px] text-slate-500">
-              {up && <TrendingUp aria-hidden="true" className="size-3 text-emerald-500" />}
+              {up && <TrendingUp aria-hidden="true" className="size-3 text-teal-700" />}
               {delta}
             </div>
           </div>

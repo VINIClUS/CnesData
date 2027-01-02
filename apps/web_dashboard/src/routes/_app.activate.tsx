@@ -14,7 +14,7 @@ function ActivatePage() {
     return <p>Carregando...</p>;
   }
   if (tenants.isError || !tenants.data) {
-    return <p className="text-red-600">Erro ao carregar municípios.</p>;
+    return <p className="text-nd-danger">Erro ao carregar municípios.</p>;
   }
 
   return (

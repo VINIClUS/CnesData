@@ -16,10 +16,10 @@ function OverviewPage() {
       <p className="mb-6 text-xs text-muted-foreground">Reconciliação CNES da competência ativa.</p>
       {overview.isLoading && <p>Carregando...</p>}
       {overview.isError && isServingUnavailable(overview.error) && (
-        <p className="text-sm text-red-600">Dados ainda não publicados para esta competência.</p>
+        <p className="text-sm text-nd-danger">Dados ainda não publicados para esta competência.</p>
       )}
       {overview.isError && !isServingUnavailable(overview.error) && (
-        <p className="text-sm text-red-600">Erro ao carregar visão geral.</p>
+        <p className="text-sm text-nd-danger">Erro ao carregar visão geral.</p>
       )}
       {overview.data && <OverviewContent overview={overview.data} />}
     </section>

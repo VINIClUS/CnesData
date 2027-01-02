@@ -16,7 +16,7 @@ export function BenefitsSection() {
       <div className="mx-auto grid w-full max-w-[1320px] grid-cols-1 gap-10 px-6 py-14 lg:grid-cols-[1fr_2fr]">
         <div className="space-y-6">
           <SectionHeading eyebrow={b.eyebrow} title={b.title} description={b.description} />
-          <Button variant="outline" className="text-primary" asChild>
+          <Button variant="secondary" className="text-primary" asChild>
             <Link to="/recursos">
               {b.button}
               <ArrowRight aria-hidden="true" />

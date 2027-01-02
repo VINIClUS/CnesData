@@ -1,7 +1,7 @@
 import { landing } from "@/i18n/landing";
 
 const _SLICES = [
-  { label: "UBS", pct: 42, color: "#2563eb" },
+  { label: "UBS", pct: 42, color: "#168c87" },
   { label: "Hospital", pct: 18, color: "#22c55e" },
   { label: "CAPS", pct: 8, color: "#eab308" },
   { label: "Policlínica", pct: 7, color: "#ef4444" },
@@ -25,7 +25,7 @@ export function PreviewDonut() {
         <span className="text-[11px] font-semibold text-slate-900">
           {landing.preview.donutTitle}
         </span>
-        <span className="text-[9px] text-blue-600">{landing.preview.donutLink}</span>
+        <span className="text-[9px] text-teal-700">{landing.preview.donutLink}</span>
       </div>
       <div className="mt-3 flex items-center gap-4">
         <svg viewBox="0 0 40 40" aria-hidden="true" className="size-24 -rotate-90">

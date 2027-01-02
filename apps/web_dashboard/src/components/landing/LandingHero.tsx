@@ -29,7 +29,7 @@ export function LandingHero() {
               <ArrowRight aria-hidden="true" />
             </Link>
           </Button>
-          <Button size="lg" variant="outline" className="border-white/15 bg-transparent" asChild>
+          <Button size="lg" variant="secondary" className="border-white/15 bg-transparent" asChild>
             <Link to="/recursos">{h.secondary}</Link>
           </Button>
         </div>
