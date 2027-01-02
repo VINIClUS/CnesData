@@ -74,6 +74,7 @@ As regras de código e de contribuição estão no [CLAUDE.md da raiz](../CLAUDE
 | Como dou acesso ao dashboard a alguém? | [dashboard-membership-grant.md](runbooks/dashboard-membership-grant.md) |
 | O certificado da API foi comprometido? | [roles-anywhere-incident.md](runbooks/roles-anywhere-incident.md) |
 | A cobrança não bate com a Stripe? | [billing-reconciliation.md](runbooks/billing-reconciliation.md) |
+| Um evento da outbox está ilegível? | [outbox-unreadable.md](runbooks/outbox-unreadable.md) |
 
 ## Referência
 
