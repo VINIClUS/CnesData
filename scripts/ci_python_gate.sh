@@ -39,7 +39,7 @@ run_phase apps timeout --signal=INT 300 uv run --no-build pytest apps/ \
   -m "not integration and not bigquery and not e2e and not stress and not soak and not spike \
 and not windows_only" \
   --cov --cov-config=.coveragerc --cov-report=term-missing \
-  --cov-report=xml:coverage-apps.xml -rs
+  --cov-report=xml:coverage-apps.xml -rs -n 2
 # Root tests that no required job runs on every PR; tests/deploy keeps its own job.
 run_phase root timeout --signal=INT 300 uv run --no-build pytest tests \
   -m "not integration and not e2e and not stress and not soak and not spike \
