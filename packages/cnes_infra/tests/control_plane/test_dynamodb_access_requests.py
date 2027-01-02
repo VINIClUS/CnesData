@@ -156,7 +156,68 @@ def test_rejeitado_pode_pedir_de_novo_com_outro_id(client: Any) -> None:
     assert store.list_by_tenant(TENANT) == (second,)
     assert second.status is AccessRequestStatus.PENDING
     stale = _code(lambda: store.decide(TENANT, first.request_id, _verdict()))
-    assert stale is Code.UNKNOWN
+    assert stale is Code.DECIDED
+
+
+def test_novo_pedido_preserva_o_historico_e_aponta_a_decisao_anterior(client: Any) -> None:
+    store = _store(client)
+    first = store.create(_new())
+    rejected = store.decide(TENANT, first.request_id, _verdict(AccessRequestStatus.REJECTED))
+
+    second = store.create(_new())
+    assert second.previous_decision == _decision(AccessRequestStatus.REJECTED)
+    assert store.list_decisions(TENANT) == (rejected,)
+
+    approved = store.decide(TENANT, second.request_id, _verdict())
+    history = {request.request_id: request for request in store.list_decisions(TENANT)}
+    assert history == {first.request_id: rejected, second.request_id: approved}
+    assert store.list_decisions(OTHER) == ()
+
+
+def test_decisao_recusada_nao_deixa_historico(client: Any) -> None:
+    store = _store(client)
+    request_id = store.create(_new()).request_id
+    control = _control(client)
+    racing = _store(RacingClient(client, lambda: control.put_membership(_membership("gestor"))))
+
+    assert _code(lambda: racing.decide(TENANT, request_id, _verdict())) is Code.UNAVAILABLE
+    assert store.list_decisions(TENANT) == ()
+
+
+def test_escritas_usam_so_put_e_condition_check(client: Any) -> None:
+    written: list[Any] = []
+
+    class Spy(FailingClient):
+        def transact_write_items(self, **request: Any) -> Any:
+            written.extend(request["TransactItems"])
+            return self._client.transact_write_items(**request)
+
+    store = _store(Spy(client, "nenhuma", ValueError()))
+    store.decide(TENANT, store.create(_new()).request_id, _verdict())
+
+    assert {kind for action in written for kind in action} == {"Put", "ConditionCheck"}
+    assert all("ConditionExpression" in body for action in written for body in action.values())
+
+
+def test_conta_nao_passa_de_cinco_pedidos_pendentes(client: Any) -> None:
+    store = _store(client)
+    tenants = [TenantId(f"35000{n}") for n in range(6)]
+    created = [store.create(_new(tenant_id)) for tenant_id in tenants[:5]]
+
+    assert _code(lambda: store.create(_new(tenants[5]))) is Code.LIMIT
+    assert _code(lambda: store.create(_new(tenants[0]))) is Code.PENDING
+    assert store.create(_new(tenants[5], "user-2")).user_id == "user-2"
+
+    store.decide(tenants[0], created[0].request_id, _verdict(AccessRequestStatus.REJECTED))
+    assert store.create(_new(tenants[5])).status is AccessRequestStatus.PENDING
+
+
+def test_membership_criada_durante_o_pedido_impede_o_registro(client: Any) -> None:
+    control = _control(client)
+    racing = _store(RacingClient(client, lambda: control.put_membership(_membership("viewer"))))
+
+    assert _code(lambda: racing.create(_new())) is Code.ALREADY_MEMBER
+    assert _store(client).list_by_tenant(TENANT) == ()
 
 
 def test_aprovar_cria_membership_viewer_e_registra_quem_decidiu(client: Any) -> None:

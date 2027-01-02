@@ -1,6 +1,12 @@
 {
   "components": {
     "schemas": {
+      "AccessReason": {
+        "maxLength": 500,
+        "minLength": 1,
+        "pattern": "^[^\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]*[^\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\n\\u0020\\u00a0\\u00ad\\u034f\\u115f\\u1160\\u1680\\u17b4\\u17b5\\u180b-\\u180f\\u2000-\\u200d\\u2028\\u2029\\u202f\\u205f-\\u2065\\u206a-\\u206f\\u2800\\u3000\\u3164\\ufe00-\\ufe0f\\ufeff\\uffa0\\ufff0-\\ufffb󠀀-󠿿][^\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]*$",
+        "type": "string"
+      },
       "AccessRequestCreate": {
         "properties": {
           "ibge": {
@@ -9,11 +15,7 @@
             "type": "string"
           },
           "reason": {
-            "maxLength": 500,
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Reason",
-            "type": "string"
+            "$ref": "#/components/schemas/AccessReason"
           }
         },
         "required": [
@@ -1361,6 +1363,28 @@
             ],
             "title": "Decided By Name"
           },
+          "previous_decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Decided At"
+          },
+          "previous_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccessRequestStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -1403,7 +1427,9 @@
           "status",
           "created_at",
           "decided_at",
-          "decided_by_name"
+          "decided_by_name",
+          "previous_status",
+          "previous_decided_at"
         ],
         "title": "ReviewedAccessRequest",
         "type": "object"

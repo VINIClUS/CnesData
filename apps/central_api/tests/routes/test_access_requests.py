@@ -137,6 +137,15 @@ def test_rejeitado_nao_ganha_acesso_e_pode_pedir_de_novo(api: Api) -> None:
     assert again.status_code == 201
     assert again.json()["request_id"] != request_id
 
+    (pending,) = api.pending()
+    assert pending["previous_status"] == "rejected"
+    assert pending["previous_decided_at"] is not None
+    page = api.get(TOKEN, REVIEW, TENANT, status="decided").json()
+    assert [(item["request_id"], item["status"]) for item in page["items"]] == [
+        (request_id, "rejected")
+    ]
+    assert page["items"][0]["decided_by_name"] == "Gestora Sintética"
+
 
 def test_pedido_duplicado_e_decisao_dupla_respondem_409(api: Api) -> None:
     request_id = api.ask("ana").json()["request_id"]
@@ -199,7 +208,7 @@ def test_listagem_pagina_pendentes_do_mais_antigo_e_decididos_do_mais_novo(api: 
     assert (page["items"][1]["request_id"], page["total"]) == (first, 3)
     rest = api.get(TOKEN, REVIEW, TENANT, limit=2, cursor=page["next_cursor"]).json()
     assert [item["request_id"] for item in rest["items"]] == [second]
-    assert rest["next_cursor"] is None
+    assert (rest["next_cursor"], rest["total"]) == (None, 3)
 
     for request_id in (first, second):
         api.decide(TOKEN, request_id, "reject")
@@ -209,6 +218,22 @@ def test_listagem_pagina_pendentes_do_mais_antigo_e_decididos_do_mais_novo(api: 
         TOKEN, REVIEW, TENANT, status="decided", limit=1, cursor=page["next_cursor"]
     ).json()
     assert [item["request_id"] for item in rest["items"]] == [first]
+    assert rest["total"] == 2
+    assert rest["items"][0]["previous_status"] is None
+
+
+def test_meus_pedidos_vem_do_mais_novo_para_o_mais_antigo(api: Api) -> None:
+    for ibge in ("355030", "350010", TENANT):
+        assert api.ask("ana", ibge).status_code == 201
+    mine = api.get("ana", f"{MINE}/mine").json()
+    assert [item["ibge"] for item in mine] == [TENANT, "350010", "355030"]
+
+
+def test_limite_de_pendentes_responde_409_mesmo_sem_cadastro(api: Api) -> None:
+    for number in range(5):
+        assert api.ask("ana", f"35000{number}").status_code == 201
+    refused = api.ask("ana")
+    assert (refused.status_code, refused.json()) == (409, {"detail": "access_request_limit"})
 
 
 @pytest.mark.parametrize(
@@ -219,6 +244,10 @@ def test_listagem_pagina_pendentes_do_mais_antigo_e_decididos_do_mais_novo(api: 
         {"ibge": "٣٥٤١٣٠", "reason": REASON},
         {"ibge": TENANT, "reason": "  "},
         {"ibge": TENANT, "reason": "m" * 501},
+        {"ibge": TENANT, "reason": "\x1c"},
+        {"ibge": TENANT, "reason": "a\x1fb"},
+        {"ibge": TENANT, "reason": "a\u202eb"},
+        {"ibge": TENANT, "reason": "\u200b"},
         {"ibge": TENANT},
     ],
 )

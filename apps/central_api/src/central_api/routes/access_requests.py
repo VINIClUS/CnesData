@@ -11,6 +11,7 @@ from pydantic import BaseModel, StringConstraints
 from central_api.http import RATE_LIMITED, detail_errors, limiter
 from central_api.routes.tenant_discovery import require_principal
 from cnes_domain.control_plane import (
+    AccessReason,
     AccessRequest,
     AccessRequestError,
     AccessRequestErrorCode,
@@ -42,6 +43,7 @@ _IBGE6_DIGITS = 6
 _CURSOR = r"^[0-9]{20}-[0-9a-f]{32}$"
 _HTTP_STATUS = {
     AccessRequestErrorCode.PENDING: 409,
+    AccessRequestErrorCode.LIMIT: 409,
     AccessRequestErrorCode.ALREADY_MEMBER: 409,
     AccessRequestErrorCode.DECIDED: 409,
     AccessRequestErrorCode.UNKNOWN: 404,
@@ -53,10 +55,7 @@ type Principal = Annotated[OidcPrincipal, Depends(require_principal)]
 
 class AccessRequestCreate(BaseModel):
     ibge: Annotated[str, StringConstraints(pattern=r"^[0-9]{6,7}$")]
-    reason: Annotated[
-        str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=500, pattern=r"\S"),
-    ]
+    reason: AccessReason
 
 
 class MyAccessRequest(BaseModel):
@@ -76,6 +75,8 @@ class ReviewedAccessRequest(BaseModel):
     created_at: datetime
     decided_at: datetime | None
     decided_by_name: str | None
+    previous_status: AccessRequestStatus | None
+    previous_decided_at: datetime | None
 
 
 class AccessRequestPage(BaseModel):
@@ -144,7 +145,7 @@ def _mine(request: AccessRequest) -> MyAccessRequest:
 
 
 def _reviewed(request: AccessRequest) -> ReviewedAccessRequest:
-    decision = request.decision
+    decision, previous = request.decision, request.previous_decision
     return ReviewedAccessRequest(
         request_id=request.request_id,
         requester_email=request.email,
@@ -154,6 +155,8 @@ def _reviewed(request: AccessRequest) -> ReviewedAccessRequest:
         created_at=request.created_at,
         decided_at=None if decision is None else decision.decided_at,
         decided_by_name=None if decision is None else decision.decided_by_name,
+        previous_status=None if previous is None else previous.status,
+        previous_decided_at=None if previous is None else previous.decided_at,
     )
 
 
@@ -166,11 +169,7 @@ def _sort_key(request: AccessRequest) -> str:
 
 def _page(requests: tuple[AccessRequest, ...], query: PageQuery) -> AccessRequestPage:
     decided = query.status == "decided"
-    selected = sorted(
-        (request for request in requests if (request.decision is not None) is decided),
-        key=_sort_key,
-        reverse=decided,
-    )
+    selected = sorted(requests, key=_sort_key, reverse=decided)
     after: Callable[[str, str], bool] = str.__lt__ if decided else str.__gt__
     cursor = query.cursor
     remaining = [r for r in selected if cursor is None or after(_sort_key(r), cursor)]
@@ -223,7 +222,12 @@ def list_access_requests(
     query: Annotated[PageQuery, Query()],
 ) -> AccessRequestPage:
     try:
-        found = _store(request).list_by_tenant(manager.tenant_id)
+        store = _store(request)
+        if query.status == "decided":
+            found = store.list_decisions(manager.tenant_id)
+        else:
+            current = store.list_by_tenant(manager.tenant_id)
+            found = tuple(item for item in current if item.decision is None)
     except AccessRequestError as error:
         raise _http_error(error) from None
     return _page(found, query)

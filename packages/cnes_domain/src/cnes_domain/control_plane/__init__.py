@@ -1,8 +1,10 @@
 """Contratos públicos do plano de controle."""
 
 from cnes_domain.control_plane.access_requests import (
+    MAX_PENDING_PER_USER,
     VIEWER_ROLE,
     AccessDecision,
+    AccessReason,
     AccessRequest,
     AccessRequestError,
     AccessRequestErrorCode,
@@ -96,8 +98,10 @@ from cnes_domain.control_plane.transitions import (
 )
 
 __all__ = (
+    "MAX_PENDING_PER_USER",
     "VIEWER_ROLE",
     "AccessDecision",
+    "AccessReason",
     "AccessRequest",
     "AccessRequestError",
     "AccessRequestErrorCode",

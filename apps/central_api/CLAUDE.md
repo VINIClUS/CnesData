@@ -27,10 +27,11 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 - `/api/v1/dashboard/auth/me` (OIDC) e `/memberships`
 - `POST /api/v1/access-requests` e `GET /api/v1/access-requests/mine` — só Bearer, sem membership;
   o `ibge` (6 ou 7 dígitos) endereça o pedido e a resposta não diz se o município tem cadastro.
-  409 `access_request_pending` ou `already_member`; limite `ACCESS_REQUESTS_RATE_LIMIT` por IP
+  409 `access_request_pending`, `already_member` ou `access_request_limit` (5 pendentes por conta);
+  limite `ACCESS_REQUESTS_RATE_LIMIT` por IP
 - `GET /api/v1/dashboard/access-requests` e `POST .../{request_id}/decision` — só `gestor` (403
   `manager_required`). Aprovar cria a membership `viewer` na mesma transação, sem sobrescrever
-  outra; decisão repetida → 409 `access_request_decided`. Motivo, nome e e-mail nunca em log
+  outra, e grava a decisão em item de histórico, que `status=decided` lê; decisão repetida → 409 `access_request_decided`. Motivo, nome e e-mail nunca em log
 - Criar e decidir pedidos chamam o `userinfo` do emissor (`app.state.oidc_userinfo`, 3 s, sem
   repetição, só para a origem de `OIDC_ISSUER` ou `OIDC_DOMAIN`); falha grava nulo
 - `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` — documento de serving: só o

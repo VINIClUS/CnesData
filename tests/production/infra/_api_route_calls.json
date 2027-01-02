@@ -30,6 +30,7 @@
   ["POST /api/v1/access-requests", "dynamodb:ConditionCheckItem", "table", "TENANT#{hex}"],
   ["POST /api/v1/access-requests", "dynamodb:GetItem", "table", "TENANT#{hex}"],
   ["POST /api/v1/access-requests", "dynamodb:PutItem", "table", "TENANT#{hex}"],
+  ["POST /api/v1/access-requests", "dynamodb:Query", "index/gsi1", "USER#{hex}"],
   ["POST /api/v1/activate/confirm", "dynamodb:GetItem", "table", "TENANT#{hex}"],
   ["POST /api/v1/admin/raw-jobs/enqueue", "dynamodb:GetItem", "table", "TENANT#_GLOBAL"],
   ["POST /api/v1/admin/raw-jobs/enqueue", "dynamodb:GetItem", "table", "TENANT#{hex}"],

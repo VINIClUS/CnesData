@@ -263,10 +263,13 @@ func (e ListCompetencesApiV1DashboardCompetencesGetParamsDataset) Valid() bool {
 	}
 }
 
+// AccessReason defines model for AccessReason.
+type AccessReason = string
+
 // AccessRequestCreate defines model for AccessRequestCreate.
 type AccessRequestCreate struct {
-	Ibge   string `json:"ibge"`
-	Reason string `json:"reason"`
+	Ibge   string       `json:"ibge"`
+	Reason AccessReason `json:"reason"`
 }
 
 // AccessRequestDecision defines model for AccessRequestDecision.
@@ -593,14 +596,16 @@ type RawUploadResponse struct {
 
 // ReviewedAccessRequest defines model for ReviewedAccessRequest.
 type ReviewedAccessRequest struct {
-	CreatedAt      time.Time           `json:"created_at"`
-	DecidedAt      *time.Time          `json:"decided_at"`
-	DecidedByName  *string             `json:"decided_by_name"`
-	Reason         string              `json:"reason"`
-	RequestId      string              `json:"request_id"`
-	RequesterEmail *string             `json:"requester_email"`
-	RequesterName  *string             `json:"requester_name"`
-	Status         AccessRequestStatus `json:"status"`
+	CreatedAt         time.Time            `json:"created_at"`
+	DecidedAt         *time.Time           `json:"decided_at"`
+	DecidedByName     *string              `json:"decided_by_name"`
+	PreviousDecidedAt *time.Time           `json:"previous_decided_at"`
+	PreviousStatus    *AccessRequestStatus `json:"previous_status"`
+	Reason            string               `json:"reason"`
+	RequestId         string               `json:"request_id"`
+	RequesterEmail    *string              `json:"requester_email"`
+	RequesterName     *string              `json:"requester_name"`
+	Status            AccessRequestStatus  `json:"status"`
 }
 
 // RevocationCreate defines model for RevocationCreate.

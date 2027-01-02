@@ -72,6 +72,34 @@ def test_rejeita_pedido_invalido(changes: dict[str, object]) -> None:
         _request(**changes)
 
 
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "a\x1cb",
+        "\x1f",
+        "a\tb",
+        "a\rb",
+        "a\x00",
+        "a\x85b",
+        "a\u202eb",
+        "a\u2066b",
+        "a\u200fb",
+        "\u200b",
+        "\u3164",
+        "\u2800 \n",
+        "\U000e0041",
+    ],
+)
+def test_rejeita_motivo_com_controle_bidi_ou_sem_caractere_visivel(reason: str) -> None:
+    with pytest.raises(ValidationError):
+        _request(reason=reason)
+
+
+@pytest.mark.parametrize("reason", ["linha 1\nlinha 2", "é", "😀", "m" * 500])
+def test_aceita_motivo_visivel_com_quebra_de_linha(reason: str) -> None:
+    assert _request(reason=reason).reason == reason
+
+
 def test_motivo_nome_e_email_nao_aparecem_no_repr() -> None:
     decision = _decision(decided_by_name="Gestora")
     shown = repr(_request(email="ana@example.org", name="Ana", decision=decision))

@@ -116,6 +116,16 @@ verificado não gera log.
 Com e-mail nulo, confirme a identidade por contato direto antes de aprovar. O nome não é
 verificado, e o motivo é escrito pelo próprio solicitante: nenhum dos dois comprova quem ele é.
 
+Sem resposta do emissor, `decided_by_name` também fica nulo, e a tela mostra "não informado". Quem
+decidiu continua registrado pelo `sub`.
+
+## Teto de pedidos pendentes
+
+Cada conta pode ter até 5 pedidos pendentes; o sexto recebe 409 `access_request_limit`. A contagem
+usa o índice eventual, então pedidos simultâneos podem passar um pouco do teto. Pedido para
+município sem `gestor` também conta e ninguém o decide pela API: semeie o gestor, ou remova o item
+pelo acesso administrativo à tabela.
+
 ## O que fica guardado
 
 | Dado | De onde vem | Quem vê |
@@ -128,7 +138,9 @@ verificado, e o motivo é escrito pelo próprio solicitante: nenhum dos dois com
 
 - **Não há prazo de exclusão.** O pedido fica no DynamoDB até alguém apagá-lo, inclusive depois de
   decidido ou de a membership ser revogada. A API não consegue apagar: a role dela não permite.
-- Um novo pedido da mesma pessoa para o mesmo município substitui o anterior, com a decisão.
+- Cada decisão vira um item próprio de histórico, com o pedido inteiro (motivo, nome e e-mail). Um
+  novo pedido não o apaga e mostra ao gestor a situação e a data da decisão anterior.
+- Para apagar os dados de uma pessoa, remova o pedido dela e também os itens de histórico dela.
 - Nome e e-mail são uma cópia do momento do pedido e não acompanham mudanças na conta.
 - Um item apagado ainda pode ser recuperado do backup contínuo da tabela por 35 dias.
 - O log da API leva só tenant, `request_id`, situação e o `sub` de quem decidiu.
@@ -136,7 +148,8 @@ verificado, e o motivo é escrito pelo próprio solicitante: nenhum dos dois com
 ## Revogação
 
 Remover o item `MEMBERSHIP` da chave base revoga o acesso no próximo request,
-porque a membership é relida a cada chamada. A lista de tenants do usuário vem
+porque a membership é relida a cada chamada. Se a pessoa tiver um pedido pendente no município,
+peça a um `gestor` que o rejeite também: aprová-lo depois devolve o acesso. A lista de tenants do usuário vem
 do `gsi1` e é sempre revalidada na chave base. Monte a chave com os mesmos
 helpers:
 

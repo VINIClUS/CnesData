@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from botocore.exceptions import BotoCoreError, ClientError
 
 from cnes_domain.control_plane import (
+    MAX_PENDING_PER_USER,
     VIEWER_ROLE,
     AccessDecision,
     AccessRequest,
@@ -45,7 +46,7 @@ if TYPE_CHECKING:
     from cnes_domain.kernel import TenantId
 
 _ENTITY = "ACCESSREQ"
-_PREFIX = f"{_ENTITY}#"
+_HISTORY = "ACCESSREQ_DECISION"
 
 
 def _key(tenant_id: TenantId, user_id: str) -> tuple[str, str]:
@@ -55,9 +56,14 @@ def _key(tenant_id: TenantId, user_id: str) -> tuple[str, str]:
 def _item(request: AccessRequest) -> Item:
     attributes = {
         "gsi1pk": f"USER#{key_component(request.user_id)}",
-        "gsi1sk": f"{_PREFIX}{key_component(request.tenant_id)}",
+        "gsi1sk": f"{_ENTITY}#{key_component(request.tenant_id)}",
     }
     return encode_model(request, _ENTITY, _key(request.tenant_id, request.user_id), attributes)
+
+
+def _history_item(request: AccessRequest) -> Item:
+    key = entity_key(request.tenant_id, _HISTORY, request.request_id)
+    return encode_model(request, _HISTORY, key)
 
 
 def _unavailable() -> AccessRequestError:
@@ -80,11 +86,17 @@ class DynamoDBAccessRequests:
     def create(self, new: NewAccessRequest) -> AccessRequest:
         """Args: new: Município, identidade verificada e motivo do solicitante.
         Returns: Pedido pendente, no lugar de um já decidido.
-        Raises: AccessRequestError: Pedido pendente, membership existente ou indisponibilidade.
+        Raises: AccessRequestError: Pendente, teto da conta, membership ou indisponibilidade.
         """
         previous = self._open_slot(new)
+        self._require_quota(new.user_id)
         request = AccessRequest(
-            **new.model_dump(), request_id=self._uuid().hex, created_at=self._clock()
+            **new.model_dump(),
+            request_id=self._uuid().hex,
+            created_at=self._clock(),
+            previous_decision=(
+                None if previous is None else decode_model(previous, AccessRequest).decision
+            ),
         )
         expected = None if previous is None else payload(previous)
         member_key = membership_key(new.tenant_id, new.user_id)
@@ -105,14 +117,21 @@ class DynamoDBAccessRequests:
             "IndexName": "gsi1",
             "KeyConditionExpression": "gsi1pk = :pk AND begins_with(gsi1sk, :prefix)",
         }
-        items = self._query(query, f"USER#{key_component(user_id)}")
+        items = self._query(query, f"USER#{key_component(user_id)}", _ENTITY)
         return tuple(decode_model(item, AccessRequest) for item in items)
 
     def list_by_tenant(self, tenant_id: TenantId) -> tuple[AccessRequest, ...]:
-        """Returns: Pedidos feitos ao município, por leitura forte.
+        """Returns: Último pedido de cada pessoa ao município, por leitura forte.
         Raises: AccessRequestError: Armazenamento indisponível.
         """
-        items = self._tenant_items(tenant_id)
+        items = self._tenant_items(tenant_id, _ENTITY)
+        return tuple(decode_model(item, AccessRequest) for item in items)
+
+    def list_decisions(self, tenant_id: TenantId) -> tuple[AccessRequest, ...]:
+        """Returns: Todos os pedidos decididos do município, inclusive os já substituídos.
+        Raises: AccessRequestError: Armazenamento indisponível.
+        """
+        items = self._tenant_items(tenant_id, _HISTORY)
         return tuple(decode_model(item, AccessRequest) for item in items)
 
     def decide(self, tenant_id: TenantId, request_id: str, verdict: AccessVerdict) -> AccessRequest:
@@ -124,7 +143,10 @@ class DynamoDBAccessRequests:
         pending = decode_model(item, AccessRequest)
         decision = AccessDecision(**verdict.model_dump(), decided_at=self._clock())
         decided = pending.model_copy(update={"decision": decision})
-        actions = [put_action(self._table, _item(decided), payload(item))]
+        actions = [
+            put_action(self._table, _item(decided), payload(item)),
+            put_action(self._table, _history_item(decided), None),
+        ]
         if decision.status is AccessRequestStatus.APPROVED:
             actions.extend(self._grant(decided, decision))
         if not self._commit(tuple(actions)):
@@ -153,13 +175,20 @@ class DynamoDBAccessRequests:
             raise AccessRequestError(AccessRequestErrorCode.PENDING)
         return item
 
+    def _require_quota(self, user_id: str) -> None:
+        pending = sum(request.decision is None for request in self.list_by_user(user_id))
+        if pending >= MAX_PENDING_PER_USER:
+            raise AccessRequestError(AccessRequestErrorCode.LIMIT)
+
     def _pending_item(self, tenant_id: TenantId, request_id: str) -> Item:
-        for item in self._tenant_items(tenant_id):
+        for item in self._tenant_items(tenant_id, _ENTITY):
             request = decode_model(item, AccessRequest)
             if request.request_id == request_id:
                 if request.decision is not None:
                     raise AccessRequestError(AccessRequestErrorCode.DECIDED)
                 return item
+        if self._get(entity_key(tenant_id, _HISTORY, request_id)) is not None:
+            raise AccessRequestError(AccessRequestErrorCode.DECIDED)
         raise AccessRequestError(AccessRequestErrorCode.UNKNOWN)
 
     def _get(self, key: tuple[str, str]) -> Item | None:
@@ -171,17 +200,17 @@ class DynamoDBAccessRequests:
             raise _unavailable() from error
         return response.get("Item")
 
-    def _tenant_items(self, tenant_id: TenantId) -> tuple[Item, ...]:
+    def _tenant_items(self, tenant_id: TenantId, entity: str) -> tuple[Item, ...]:
         query = {
             "KeyConditionExpression": "pk = :pk AND begins_with(sk, :prefix)",
             "ConsistentRead": True,
         }
-        return self._query(query, tenant_partition(tenant_id))
+        return self._query(query, tenant_partition(tenant_id), entity)
 
-    def _query(self, request: dict[str, Any], partition: str) -> tuple[Item, ...]:
+    def _query(self, request: dict[str, Any], partition: str, entity: str) -> tuple[Item, ...]:
         query = request | {
             "TableName": self._table,
-            "ExpressionAttributeValues": {":pk": {"S": partition}, ":prefix": {"S": _PREFIX}},
+            "ExpressionAttributeValues": {":pk": {"S": partition}, ":prefix": {"S": f"{entity}#"}},
         }
         try:
             return tuple(item for page in query_pages(self._client, query) for item in page)
