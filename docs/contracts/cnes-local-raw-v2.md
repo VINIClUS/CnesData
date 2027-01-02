@@ -69,18 +69,56 @@ Não há ordem obrigatória entre agente e processor: um processor antigo ignora
 
 | Etapa | Schema de saída | Regra |
 |---|---|---|
-| Normalização (local e nacional) | `cnes-normalized-v2` | coluna ausente ou em branco vira nulo; um DELTA com as colunas sobre um FULL sem elas é aceito |
-| Reconciliação | `cnes-reconciliation-v2` | vale o valor local; nulo no local ou linha só nacional leva o nacional, se houver |
+| Normalização (local e nacional) | `cnes-normalized-v2` | coluna ausente ou em branco vira nulo; um DELTA com as colunas sobre um FULL sem elas é aceito; nomes da pessoa na [forma única](#nomes-da-pessoa) |
+| Reconciliação | `cnes-reconciliation-v3` | vale o valor local; nulo no local ou linha só nacional leva o nacional, se houver; registra os [campos de uma fonte só](#campos-de-uma-fonte-só) |
 | Divergências | `cnes-divergence-v1` | as duas nunca viram divergência nem contam em `conflict_count` |
 | Serving | `cnes-serving-v1` | não muda |
 
 O raw nacional (DATASUS PF) continua com 14 colunas, então o valor nacional hoje é sempre nulo.
 
+### Nomes da pessoa
+
+`NOME_PROFISSIONAL` e `NOME_SOCIAL` saem das duas normalizações em Unicode NFC e sem espaços nas
+pontas (`with_person_names`, em `sources/cnes/contract.py`). Acento, caixa e espaços internos ficam
+como na fonte. `JOSÉ` no local e `JOSE` no nacional continuam uma divergência: as fontes informam
+textos diferentes.
+
+Antes, só o nome local era transformado, para NFKD, e nomes iguais com acento contavam em
+`conflict_count`. Sobre a troca:
+
+- O raw guarda o nome como o agente enviou, e cada run normaliza a cadeia inteira de novo. Uma
+  cadeia de FULL antigo com DELTA novo sai toda em NFC, sem exigir FULL. O nome não faz parte da
+  identidade do DELTA.
+- Publicações anteriores ficam como estão, com o nome local em NFKD. Quem compara textos de runs
+  diferentes normaliza os dois lados.
+- Uma run normalizada pela versão antiga e reconciliada pela nova ainda pode ter a divergência
+  falsa. A run seguinte corrige.
+
+### Campos de uma fonte só
+
+`_single_source_fields` é a última coluna do `cnes.parquet`, do tipo
+`Struct{local: List[String], national: List[String]}`. Cada lista traz o nome dos campos que só
+aquela fonte informou no vínculo, e nunca o valor:
+
+- Entram só os campos comparados, sempre nesta ordem: `CPF`, `NOME_PROFISSIONAL`, `NOME_SOCIAL`,
+  `SEXO`, `TIPO_VINCULO`, `SUS`, `CH_TOTAL`, `CH_AMBULATORIAL`, `CH_OUTRAS`, `CH_HOSPITALAR`.
+- Nulo e texto em branco contam como não informado. Zero conta como informado, e o agente envia 0
+  quando a base local não tem a carga.
+- As listas ficam vazias quando as duas fontes informam os mesmos campos e também quando o vínculo
+  só existe em uma fonte. `_source_manifest_ids` separa os casos: tem dois ids no primeiro e um no
+  segundo.
+- Texto em branco no local com valor no nacional aparece em `national` e continua em
+  `cnes_divergences.parquet`, como antes.
+- O nacional não traz `NOME_SOCIAL` nem `SEXO`. Os preenchidos no local aparecem em `local`.
+
+A coluna não muda valor escolhido, divergências, contagens nem serving.
+
 ## Para quem lê o reconciliado
 
-- `reconciliation/{tenant}/{competencia}/{run}/cnes.parquet` no v1 não tem as duas colunas.
+- `reconciliation/{tenant}/{competencia}/{run}/cnes.parquet` no v1 não tem as duas colunas do
+  estabelecimento, e no v1 e no v2 não tem `_single_source_fields`.
   Publicação é imutável e nada é reescrito: quem lê confere se a coluna existe e trata a ausência
-  como nulo. Nenhum componente valida o texto de `schema_version` das camadas normalizada e
-  reconciliada.
-- As colunas se repetem em cada vínculo. Numa cadeia mista, um mesmo CNES pode ter linhas com e sem
-  nome; use o primeiro valor não nulo do CNES.
+  como nulo. Sem `_single_source_fields`, não se sabe quem informou o campo. Nenhum componente
+  valida o texto de `schema_version` das camadas normalizada e reconciliada.
+- As colunas do estabelecimento se repetem em cada vínculo. Numa cadeia mista, um mesmo CNES pode
+  ter linhas com e sem nome; use o primeiro valor não nulo do CNES.

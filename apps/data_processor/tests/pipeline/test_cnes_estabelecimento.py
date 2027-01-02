@@ -306,18 +306,18 @@ def test_linha_so_nacional_leva_o_valor_nacional_se_houver(
     assert gold.filter(pl.col("CPF") == "90000000009").select(_COLUNAS).rows() == [esperado]
 
 
-def test_reconciliado_v2_completa_normalizado_nacional_v1() -> None:
+def test_reconciliado_atual_completa_normalizado_nacional_v1() -> None:
     store = InMemoryObjectStore()
     local = _normalize(store, _raw(store, [_row(**_unidade("UBS LOCAL", "02"))]))
 
     result = _reconcile(store, local, _normalized_v1(store, SourceType.CNES_NACIONAL))
 
     assert _read(store, _GOLD_KEY).select(_COLUNAS).rows() == [("UBS LOCAL", "02")]
-    assert result.reconciliation_manifest.schema_version == "cnes-reconciliation-v2"
+    assert result.reconciliation_manifest.schema_version == "cnes-reconciliation-v3"
     assert result.divergence_manifest.schema_version == "cnes-divergence-v1"
 
 
-def test_reconciliado_v2_aceita_normalizado_local_v1() -> None:
+def test_reconciliado_atual_aceita_normalizado_local_v1() -> None:
     store = InMemoryObjectStore()
 
     _reconcile(store, _normalized_v1(store, SourceType.CNES_LOCAL))

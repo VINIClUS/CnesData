@@ -54,6 +54,8 @@ _DIVERGENCE_FIELDS = (
     "source_manifest_ids",
 )
 _NORMALIZED_ID_PATTERN = re.compile(r"^normalized-.+$")
+_GOLD_NATIONAL_ONLY = {"90000000003": ["CH_OUTRAS"]}
+_SINGLE_SOURCE_DTYPE = pl.Struct({"local": pl.List(pl.String), "national": pl.List(pl.String)})
 _SLICE_TIMESTAMP = datetime(2026, 1, 31, 23, 59, 59, tzinfo=UTC)
 
 RULE_MANIFEST_IDS_NORMALIZED_LAYER = "manifest_ids_are_normalized_layer"
@@ -432,18 +434,23 @@ def _write_json(path: Path, payload: object) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def gold_in_reconciliation_v2(gold: pl.DataFrame) -> pl.DataFrame:
-    """Põe no golden congelado as colunas do v2, nulas porque o raw da fixture não as tem."""
+def gold_in_current_reconciliation(gold: pl.DataFrame) -> pl.DataFrame:
+    """Põe no golden congelado as colunas do v2, nulas no raw da fixture, e a coluna do v3."""
     empty = [pl.lit(None, pl.String).alias(name) for name in ESTABLISHMENT_COLUMNS]
     position = gold.columns.index("COMPETENCIA")
-    return gold.select(*gold.columns[:position], *empty, *gold.columns[position:])
+    single_source = [
+        {"local": [], "national": _GOLD_NATIONAL_ONLY.get(cpf, [])} for cpf in gold["CPF"]
+    ]
+    return gold.select(*gold.columns[:position], *empty, *gold.columns[position:]).with_columns(
+        pl.Series("_single_source_fields", single_source, _SINGLE_SOURCE_DTYPE)
+    )
 
 
 def materialize_expected_directory(fixture_root: Path, output_dir: Path) -> None:
     """Grava o golden congelado em `output_dir` no layout esperado por `compare_outputs`."""
     manifest = _read_manifest(fixture_root)
     output_dir.mkdir(parents=True, exist_ok=True)
-    gold = gold_in_reconciliation_v2(pl.read_parquet(fixture_root / GOLD_FILE))
+    gold = gold_in_current_reconciliation(pl.read_parquet(fixture_root / GOLD_FILE))
     gold.write_parquet(output_dir / GOLD_FILE)
     (output_dir / SERVING_FILE).write_bytes((fixture_root / SERVING_FILE).read_bytes())
     (output_dir / MANIFEST_FILE).write_bytes((fixture_root / MANIFEST_FILE).read_bytes())

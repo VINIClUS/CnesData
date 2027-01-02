@@ -90,14 +90,12 @@ class TestListarProfissionais:
         df = CnesLocalAdapter(_raw_profissionais()).listar_profissionais()
         assert tuple(df.columns) == SCHEMA_PROFISSIONAL
 
-    def test_nfkd_normaliza_nome(self):
+    def test_nome_sai_composto_e_legivel(self):
         raw = _raw_profissionais().with_columns(
-            pl.lit("JOS\u00c9").alias("NOME_PROF"),
+            pl.lit("JOSE\u0301 ").alias("NOME_PROF"),
         )
         df = CnesLocalAdapter(raw).listar_profissionais()
-        nome = df["NOME_PROFISSIONAL"][0]
-        assert "\u00c9" not in nome
-        assert "E" in nome or "e" in nome
+        assert df["NOME_PROFISSIONAL"][0] == "JOS\u00c9"
 
 
 class TestListarEstabelecimentos:
