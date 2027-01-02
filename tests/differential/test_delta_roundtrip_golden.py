@@ -30,6 +30,7 @@ _COMPETENCIA = "2026-01"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
 _PROVENANCE = ("_source_manifest_id", "_source_snapshot_id")
 _IDENTIDADE_CANONICA = ("CPF", "CNS", "CNES", "CBO", "TIPO_VINCULO", "SUS")
+_AUSENTES_NO_RAW_V1 = ("ESTABELECIMENTO", "TIPO_UNIDADE")
 _RECONSTRUIDOS = (
     "upsert",
     "delete_sem_cns",
@@ -157,7 +158,9 @@ def test_raw_do_go_normaliza_igual_as_linhas_firebird_de_origem(
 
     normalizado = _normalizado(store, (do_go,))
 
-    assert normalizado.to_dicts() == _normalizado(store, (firebird,)).to_dicts()
+    ausentes = [pl.lit(None, pl.String).alias(name) for name in _AUSENTES_NO_RAW_V1]
+    esperado = _normalizado(store, (firebird,)).with_columns(ausentes)
+    assert normalizado.to_dicts() == esperado.to_dicts()
 
 
 @pytest.mark.parametrize("snapshot", ["s0", "s1"])

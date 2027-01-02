@@ -80,6 +80,8 @@ As 14 colunas de negócio, tipos e ordem seguem o dicionário PF e o fixture
 `docs/fixtures/data-plane/cnes-nacional-v1.parquet`. FULL contém exatamente as 14 colunas nessa
 ordem. DELTA contém exatamente 15 colunas: as mesmas 14 e `_op` como a 15ª e última coluna.
 `_op` é `String` não nula restrita a `I`, `U` ou `D`. Nenhuma outra coluna é permitida.
+Exceção: `CNES_LOCAL` com `schema_version` `"2"` tem mais duas colunas, definidas em
+`docs/contracts/cnes-local-raw-v2.md`.
 O writer DELTA ordena cada bucket pela chave congelada das 14 colunas, ascendente e com nulos por
 último, e emite os buckets na ordem fixa `I`, `U`, `D`. Iteração de map nunca determina a ordem.
 Entradas idênticas devem produzir bytes e SHA-256 idênticos.

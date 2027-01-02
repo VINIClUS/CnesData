@@ -11,6 +11,10 @@ import polars as pl
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import ReconcileResult
 from cnes_contracts.manifests.raw import SourceType
+from data_processor.sources.cnes.contract import (
+    ESTABLISHMENT_COLUMNS,
+    with_establishment_columns,
+)
 
 if TYPE_CHECKING:
     from cnes_contracts.manifests.processing import ReconcileRequest
@@ -34,11 +38,15 @@ _SOURCE_COLUMNS = (
     "CH_AMBULATORIAL",
     "CH_OUTRAS",
     "CH_HOSPITALAR",
+    "ESTABELECIMENTO",
+    "TIPO_UNIDADE",
     "FONTE",
 )
 _MERGED_COLUMNS = _SOURCE_COLUMNS[:-1]
 _RECONCILED_FIELDS = tuple(
-    item for item in _SOURCE_COLUMNS if item not in {"FONTE", "CNS", "CNES", "CBO"}
+    item
+    for item in _SOURCE_COLUMNS
+    if item not in {"FONTE", "CNS", "CNES", "CBO", *ESTABLISHMENT_COLUMNS}
 )
 _SORT_FIELDS = ("CPF", "CNS", "CNES", "CBO")
 _GOLD_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
@@ -55,6 +63,8 @@ _GOLD_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "CH_AMBULATORIAL": pl.Int64,
     "CH_OUTRAS": pl.Int64,
     "CH_HOSPITALAR": pl.Int64,
+    "ESTABELECIMENTO": pl.String,
+    "TIPO_UNIDADE": pl.String,
     "COMPETENCIA": pl.String,
     "_source_manifest_ids": pl.List(pl.String),
 }
@@ -69,7 +79,7 @@ _DIVERGENCE_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "selected_source": pl.String,
     "source_manifest_ids": pl.List(pl.String),
 }
-_RECONCILIATION_SCHEMA_VERSION = "cnes-reconciliation-v1"
+_RECONCILIATION_SCHEMA_VERSION = "cnes-reconciliation-v2"
 _DIVERGENCE_SCHEMA_VERSION = "cnes-divergence-v1"
 _SELECTED_SOURCE = "LOCAL"
 
@@ -140,7 +150,7 @@ def _read_frame(store: ObjectStorePort, manifest: OutputManifest) -> pl.DataFram
 def _rows_by_key(
     store: ObjectStorePort, manifest: OutputManifest, competencia: str
 ) -> dict[NaturalKey, Row]:
-    frame = _read_frame(store, manifest).select(list(_SOURCE_COLUMNS))
+    frame = with_establishment_columns(_read_frame(store, manifest)).select(list(_SOURCE_COLUMNS))
     return {_natural_key(row, competencia): row for row in frame.iter_rows(named=True)}
 
 

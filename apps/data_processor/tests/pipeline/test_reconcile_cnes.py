@@ -18,6 +18,7 @@ from cnes_contracts.manifests.processing import ReconcileRequest
 from cnes_contracts.manifests.raw import SourceType
 from cnes_domain.kernel.types import TenantId
 from data_processor.sources.cnes.reconcile import _divergence_rows, _rows_by_key, reconcile_cnes
+from scripts.compare_cnes_data_plane import gold_in_reconciliation_v2
 
 if TYPE_CHECKING:
     from contextlib import AbstractContextManager as ContextManager
@@ -371,7 +372,7 @@ def test_colunas_do_reconciliado_batem_com_cnes_gold_v2() -> None:
     reconcile_cnes(request, store)
 
     reconciled = pl.read_parquet(BytesIO(store.objects[_RECONCILIATION_KEY]))
-    gold = pl.read_parquet(_FIXTURES_DIR / "cnes-gold-v2.parquet")
+    gold = gold_in_reconciliation_v2(pl.read_parquet(_FIXTURES_DIR / "cnes-gold-v2.parquet"))
     assert reconciled.columns == gold.columns
     assert reconciled.schema == gold.schema
 
@@ -384,7 +385,7 @@ def test_reconciliado_reproduz_valores_e_ordem_do_cnes_gold_v2() -> None:
     reconcile_cnes(request, store)
 
     reconciled = pl.read_parquet(BytesIO(store.objects[_RECONCILIATION_KEY]))
-    gold = pl.read_parquet(_FIXTURES_DIR / "cnes-gold-v2.parquet")
+    gold = gold_in_reconciliation_v2(pl.read_parquet(_FIXTURES_DIR / "cnes-gold-v2.parquet"))
     assert reconciled.drop("_source_manifest_ids").equals(gold.drop("_source_manifest_ids"))
 
 
