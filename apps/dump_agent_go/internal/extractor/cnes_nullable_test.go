@@ -61,3 +61,25 @@ func TestSelectDeProfissionaisTrocaNuloPorPadraoNasColunasNaoPonteiro(t *testing
 	require.NoError(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
+
+func TestSelectDeProfissionaisTrazEstabelecimentoNaOrdemDoScan(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer db.Close()
+	mock.ExpectQuery(`est\.CNES,\s*est\.NOME_FANTA,\s*est\.TP_UNID_ID,\s*est\.CODMUNGEST\s+FROM`).
+		WithArgs("354130").WillReturnRows(sqlmock.NewRows(profissionaisColumns).
+		AddRow("11111111111", nil, "ANA", "", nil, nil, "225125", "010101", "S", 40, 20, 15, 5,
+			"0000001", "UBS", "02", "354130"))
+	conn, err := db.Conn(context.Background())
+	require.NoError(t, err)
+	defer conn.Close()
+	out := make(chan extractor.CnesProfissionalRow, 1)
+
+	err = extractor.ExtractCnesProfissionais(context.Background(), conn,
+		extractor.ExtractionParams{CodMunGest: "354130"}, out)
+
+	require.NoError(t, err)
+	row := (<-out).ToRow()
+	require.Equal(t, []any{"0000001", "UBS", "02", "354130"},
+		[]any{row["CNES"], row["NOME_FANTA"], row["TP_UNID_ID"], row["CODMUNGEST"]})
+}
