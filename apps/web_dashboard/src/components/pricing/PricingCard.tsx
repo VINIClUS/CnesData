@@ -28,8 +28,8 @@ function PriceBlock({ plan }: { plan: Plan }) {
 }
 
 function PlanCta({ plan, highlighted }: { plan: Plan; highlighted: boolean }) {
-  const variant = highlighted ? "default" : "outline";
-  const cls = cn("mt-6 w-full", !highlighted && "border-primary/40 text-primary");
+  const variant = highlighted ? "default" : "secondary";
+  const cls = cn("mt-6 w-full", !highlighted && "text-primary");
   if (plan.cta.href.startsWith("/")) {
     return (
       <Button variant={variant} className={cls} asChild>
@@ -59,7 +59,7 @@ export function PricingCard({ plan, icon, highlighted = false }: Props) {
         highlighted && "border-primary shadow-xl shadow-primary/10",
       )}
     >
-      <Badge className={cn("absolute right-5 top-5", !highlighted && "bg-brand-bright")}>
+      <Badge dot={false} className="absolute right-5 top-5">
         {plan.badge}
       </Badge>
       <div className="flex items-center gap-3">

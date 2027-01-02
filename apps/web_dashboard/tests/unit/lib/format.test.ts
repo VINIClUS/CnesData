@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import {
   formatBRL,
   formatCompetenciaBR,
+  formatCompetenciaCurta,
   formatDateBR,
   formatLagMeses,
   formatRelativeTime,
@@ -49,5 +50,11 @@ describe("formatRelativeTime", () => {
 describe("formatDateBR", () => {
   test("formata_dd_mm_yyyy", () => {
     expect(formatDateBR(new Date("2026-04-25T12:00:00Z"))).toBe("25/04/2026");
+  });
+});
+
+describe("formatCompetenciaCurta", () => {
+  test("converte_competencia_iso", () => {
+    expect(formatCompetenciaCurta("2026-09")).toBe("set 2026");
   });
 });

@@ -9,7 +9,7 @@ import { landing } from "@/i18n/landing";
 
 export function DashboardPreview() {
   return (
-    <div className="grid grid-cols-[10rem_1fr] overflow-hidden rounded-2xl border border-white/10 bg-navy-card shadow-2xl shadow-black/40">
+    <div className="grid grid-cols-[10rem_1fr] overflow-hidden rounded-2xl border border-white/10 bg-nd-structural shadow-2xl shadow-black/40">
       <PreviewSidebar />
       <div className="bg-white p-4 text-slate-900">
         <div className="flex items-start justify-between">
@@ -18,7 +18,7 @@ export function DashboardPreview() {
             <p className="text-[10px] text-slate-500">{landing.preview.subtitle}</p>
           </div>
           <div className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5">
-            <CalendarDays aria-hidden="true" className="size-3.5 text-blue-600" />
+            <CalendarDays aria-hidden="true" className="size-3.5 text-teal-700" />
             <div className="text-[9px] leading-tight text-slate-500">
               {landing.preview.updated}
               <div className="font-semibold text-slate-900">{landing.preview.updatedAt}</div>

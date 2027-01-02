@@ -32,10 +32,12 @@ async function appServer(port: number, provide: (origin: string) => Promise<void
   });
   try {
     await expect
-      .poll(() =>
-        fetch(origin)
-          .then((r) => r.status)
-          .catch(() => 0),
+      .poll(
+        () =>
+          fetch(origin)
+            .then((r) => r.status)
+            .catch(() => 0),
+        { timeout: 30_000 },
       )
       .toBe(200);
     await provide(origin);

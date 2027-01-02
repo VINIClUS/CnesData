@@ -82,8 +82,8 @@ test("sessao_oidc_real_envia_bearer_e_libera_produto", async ({ context, page, o
   await oidc.login(page);
   await expect(page).toHaveURL(/\/overview$/);
   await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
-  await expect(page.getByText("gestor@example.test", { exact: true })).toBeVisible();
-  await expect(page.getByText("Presidente Epitácio", { exact: false })).toBeVisible();
+  await expect(page.getByRole("complementary").getByText(AWS_ME.display_name)).toBeVisible();
+  await expect(page.getByRole("banner").getByText("Presidente Epitácio")).toBeVisible();
   expectDiscoveryBearer(requests);
   const product = requests.filter((r) => new URL(r.url()).pathname === SERVING_PATH);
   expect(product.length).toBeGreaterThan(0);

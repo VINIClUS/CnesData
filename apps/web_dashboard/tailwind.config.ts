@@ -1,43 +1,58 @@
-import headlessui from "@headlessui/tailwindcss";
 import type { Config } from "tailwindcss";
 import animate from "tailwindcss-animate";
+
+const token = (name: string) => `rgb(var(--nd-${name}) / <alpha-value>)`;
 
 export default {
   darkMode: "class",
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
-      fontFamily: { sans: ["Inter Variable", "Inter", "system-ui", "sans-serif"] },
+      fontFamily: {
+        sans: ["IBM Plex Sans", "system-ui", "sans-serif"],
+        display: ["Manrope", "system-ui", "sans-serif"],
+        mono: ["IBM Plex Mono", "ui-monospace", "monospace"],
+      },
       colors: {
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
-        card: "hsl(var(--card))",
-        "card-foreground": "hsl(var(--card-foreground))",
-        primary: "hsl(var(--primary))",
-        "primary-foreground": "hsl(var(--primary-foreground))",
-        secondary: "hsl(var(--secondary))",
-        "secondary-foreground": "hsl(var(--secondary-foreground))",
-        popover: "hsl(var(--popover))",
-        "popover-foreground": "hsl(var(--popover-foreground))",
-        muted: "hsl(var(--muted))",
-        "muted-foreground": "hsl(var(--muted-foreground))",
-        accent: "hsl(var(--accent))",
-        "accent-foreground": "hsl(var(--accent-foreground))",
-        destructive: "hsl(var(--destructive))",
-        "destructive-foreground": "hsl(var(--destructive-foreground))",
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        navy: {
-          DEFAULT: "hsl(var(--navy))",
-          deep: "hsl(var(--navy-deep))",
-          card: "hsl(var(--navy-card))",
-          border: "hsl(var(--navy-border))",
+        nd: {
+          bg: token("bg"),
+          surface: token("surface"),
+          "surface-alt": token("surface-alt"),
+          subtle: token("subtle"),
+          text: token("text"),
+          muted: token("muted"),
+          border: token("border"),
+          control: token("control"),
+          brand: token("brand"),
+          "on-brand": token("on-brand"),
+          success: token("success"),
+          "success-bg": token("success-bg"),
+          warning: token("warning"),
+          "warning-bg": token("warning-bg"),
+          danger: token("danger"),
+          "danger-bg": token("danger-bg"),
+          info: token("info"),
+          "info-bg": token("info-bg"),
+          teal: token("teal"),
+          national: token("national"),
+          copper: token("copper"),
+          structural: token("structural"),
+          "on-structural": token("on-structural"),
         },
-        brand: {
-          DEFAULT: "hsl(var(--brand))",
-          bright: "hsl(var(--brand-bright))",
-        },
+        background: token("bg"),
+        foreground: token("text"),
+        card: token("surface"),
+        primary: token("brand"),
+        "primary-foreground": token("on-brand"),
+        popover: token("surface"),
+        "popover-foreground": token("text"),
+        muted: token("subtle"),
+        "muted-foreground": token("muted"),
+        accent: token("subtle"),
+        "accent-foreground": token("text"),
+        destructive: token("danger"),
+        "destructive-foreground": token("on-brand"),
+        input: token("control"),
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -46,17 +61,5 @@ export default {
       },
     },
   },
-  safelist: [
-    {
-      pattern:
-        /^(bg-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|100|200|300|400|500|600|700|800|900|950))$/,
-      variants: ["hover", "ui-selected"],
-    },
-    {
-      pattern:
-        /^(text-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|100|200|300|400|500|600|700|800|900|950))$/,
-      variants: ["hover", "ui-selected"],
-    },
-  ],
-  plugins: [animate, headlessui],
+  plugins: [animate],
 } satisfies Config;

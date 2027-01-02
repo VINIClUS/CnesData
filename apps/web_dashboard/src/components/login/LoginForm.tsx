@@ -58,14 +58,14 @@ export function LoginForm() {
         <ArrowRight aria-hidden="true" />
       </Button>
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <span className="h-px flex-1 bg-border" />
+        <span className="bg-border h-px flex-1" />
         {f.or}
-        <span className="h-px flex-1 bg-border" />
+        <span className="bg-border h-px flex-1" />
       </div>
       <Button
         type="button"
         size="lg"
-        variant="outline"
+        variant="secondary"
         className="w-full border-primary/50 bg-transparent text-primary"
         onClick={() => begin(false)}
       >

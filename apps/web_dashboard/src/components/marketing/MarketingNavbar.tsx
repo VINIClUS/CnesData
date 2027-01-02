@@ -34,7 +34,7 @@ export function MarketingNavbar() {
       <div className="flex items-center gap-3">
         <ThemeIconButton />
         <Button
-          variant="outline"
+          variant="secondary"
           className="hidden border-white/15 bg-transparent md:inline-flex"
           asChild
         >

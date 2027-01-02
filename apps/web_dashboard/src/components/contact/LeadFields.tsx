@@ -3,11 +3,9 @@ import { API_INTERESTS } from "./contactInterest";
 import type { LeadField as LeadFieldName, LeadFieldErrors, LeadValues } from "./leadSchema";
 import { LEAD_FIELD_ID } from "./useLeadForm";
 
+import { controlClass } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { contact } from "@/i18n/contact";
-
-const _SELECT =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm";
 
 type Props = {
   values: LeadValues;
@@ -46,7 +44,7 @@ export function LeadFields({ values, errors, disabled, setField }: Props) {
           id={id.interest}
           value={values.interest}
           disabled={disabled}
-          className={_SELECT}
+          className={controlClass}
           onChange={(e) => setField("interest", e.target.value)}
         >
           {API_INTERESTS.map((k) => (

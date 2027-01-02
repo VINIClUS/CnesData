@@ -5,7 +5,7 @@ import {
   createRootRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -158,7 +158,7 @@ describe("descoberta AWS nas rotas reais", () => {
     );
     mount();
     const selector = await screen.findByRole("combobox", { name: /município/i });
-    expect(await screen.findByText("Presidente Epitácio", { exact: false })).toBeInTheDocument();
+    expect(within(selector).getByText("Presidente Epitácio")).toBeInTheDocument();
     await waitFor(() => expect(tenants).toContain("tenant-a"));
     if (selector.tagName === "SELECT") {
       await userEvent.selectOptions(selector, "tenant-z");

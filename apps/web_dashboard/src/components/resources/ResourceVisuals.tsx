@@ -46,7 +46,7 @@ export function DivergenceVisual() {
               <td className="py-2 tabular-nums">{local}</td>
               <td className="py-2 tabular-nums">{national}</td>
               <td className="py-2">
-                <Badge variant={status === "Revisar" ? "default" : "secondary"}>{status}</Badge>
+                <Badge variant={status === "Revisar" ? "warning" : "success"}>{status}</Badge>
               </td>
             </tr>
           ))}

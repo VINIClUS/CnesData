@@ -32,6 +32,15 @@ export function formatCompetenciaBR(yyyymm: number): string {
   return `${_MES_PT[mes]}/${ano}`;
 }
 
+export function formatCompetenciaCurta(competencia: string): string {
+  const [ano, mes] = competencia.split("-");
+  return `${_MES_PT[Number(mes)]} ${ano}`;
+}
+
+export function formatNumber(value: number): string {
+  return value.toLocaleString("pt-BR");
+}
+
 export function formatLagMeses(meses: number): string {
   if (meses === 0) return "em dia";
   if (meses === 1) return "1 mês atrás";

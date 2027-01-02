@@ -48,7 +48,7 @@ export function MobileMenuPanel({ open, id, close }: MobileMenu) {
           </li>
         ))}
         <li className="mt-3 flex flex-col gap-2">
-          <Button variant="outline" className="border-white/15 bg-transparent" asChild>
+          <Button variant="secondary" className="border-white/15 bg-transparent" asChild>
             <Link to="/login" onClick={close}>
               {marketing.nav.entrar}
             </Link>
