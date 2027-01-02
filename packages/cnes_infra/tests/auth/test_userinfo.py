@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from typing import TYPE_CHECKING
 
@@ -13,7 +14,7 @@ import pytest
 from cnes_infra.auth.userinfo import OidcUserInfo, UserIdentity
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
 ISSUER = "https://idp.example.test/pool"
 DOMAIN = "https://login.example.test"
@@ -77,7 +78,7 @@ def test_aceita_email_verified_em_texto_como_o_cognito_envia(issuer: Issuer) -> 
     assert _lookup(issuer).email == "ana@example.org"
 
 
-@pytest.mark.parametrize("verified", [False, "false", None, "True", 2, [], {}])
+@pytest.mark.parametrize("verified", [False, "false", None, "True", 1, 1.0, 2, [], {}])
 def test_email_nao_verificado_e_descartado_sem_perder_o_nome(
     issuer: Issuer, verified: object
 ) -> None:
@@ -149,6 +150,52 @@ def test_emissor_lento_nao_passa_do_prazo_total(
     finally:
         release.set()
     assert "reason=timeout" in caplog.text
+
+
+def test_resposta_gotejada_libera_a_thread_no_prazo(issuer: Issuer) -> None:
+    sent: list[int] = []
+
+    def drip() -> Iterator[bytes]:
+        for index in range(100):
+            sent.append(index)
+            time.sleep(0.05)
+            yield b" "
+
+    issuer.respond = lambda _: httpx.Response(200, content=drip())
+    with httpx.Client(transport=httpx.MockTransport(issuer)) as client:
+        userinfo = OidcUserInfo(client, lambda: URL, (ISSUER, DOMAIN), 0.2)
+        assert userinfo.identity(TOKEN, "sub-ana") == EMPTY
+        userinfo._executor.shutdown(wait=True)
+
+    assert len(sent) < 50
+
+
+def test_consulta_depois_do_desligamento_vira_identidade_vazia(issuer: Issuer) -> None:
+    with httpx.Client(transport=httpx.MockTransport(issuer)) as client:
+        userinfo = OidcUserInfo(client, lambda: URL, (ISSUER, DOMAIN))
+        userinfo.close()
+        assert userinfo.identity(TOKEN, "sub-ana") == EMPTY
+    assert issuer.requests == []
+
+
+def test_desligamento_com_consulta_na_fila_vira_identidade_vazia(issuer: Issuer) -> None:
+    release = Event()
+
+    def stall(_: httpx.Request) -> httpx.Response:
+        release.wait(10)
+        return httpx.Response(401)
+
+    issuer.respond = stall
+    with httpx.Client(transport=httpx.MockTransport(issuer)) as client:
+        userinfo = OidcUserInfo(client, lambda: URL, (ISSUER, DOMAIN), 10)
+        with ThreadPoolExecutor(5) as callers:
+            calls = [callers.submit(userinfo.identity, TOKEN, "sub-ana") for _ in range(5)]
+            while userinfo._executor._work_queue.qsize() < 1 or len(issuer.requests) < 4:
+                time.sleep(0.01)
+            userinfo.close()
+            release.set()
+            assert [call.result(timeout=5) for call in calls] == [EMPTY] * 5
+    assert len(issuer.requests) == 4
 
 
 @pytest.mark.parametrize(

@@ -7,6 +7,7 @@ import logging
 import os
 from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 from typing import TYPE_CHECKING, cast
 
 import httpx
@@ -173,7 +174,9 @@ async def _aws_lifespan(app: FastAPI) -> AsyncGenerator[None]:
     from central_api.routes.readiness import sts_readiness
 
     app.state.sts_readiness = sts_readiness(session, settings)
-    http_client = httpx.Client(timeout=_OIDC_HTTP_TIMEOUT_SECONDS)
+    # The client is shared by every user: a provider cookie must not outlive its request.
+    no_cookies = CookieJar(DefaultCookiePolicy(allowed_domains=()))
+    http_client = httpx.Client(timeout=_OIDC_HTTP_TIMEOUT_SECONDS, cookies=no_cookies)
     watcher: asyncio.Task[None] | None = None
     verifier = OidcVerifier(settings.oidc_issuer, settings.oidc_audience, http_client)
     userinfo = _userinfo(verifier, http_client, settings)

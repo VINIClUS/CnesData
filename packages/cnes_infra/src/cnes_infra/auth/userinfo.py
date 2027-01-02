@@ -3,8 +3,9 @@
 import json
 import logging
 from collections.abc import Callable, Iterable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import CancelledError, ThreadPoolExecutor
 from dataclasses import dataclass, field
+from time import monotonic
 from typing import Any, cast
 from urllib.parse import urlsplit
 
@@ -16,6 +17,7 @@ _MAX_BYTES = 64 * 1024
 _MAX_EMAIL = 254
 _MAX_NAME = 200
 _WORKERS = 4
+_HTTP_OK = 200
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,12 +48,18 @@ class OidcUserInfo:
         """Args: access_token: Bearer já verificado; subject: `sub` desse token.
         Returns: Identidade do emissor; vazia em qualquer falha, sem nova tentativa.
         """
-        # httpx timeouts are per phase and per address; only the future bounds the whole call.
-        pending = self._executor.submit(self._fetch, access_token)
+        # httpx timeouts are per phase and per address; only the future bounds the caller's wait.
+        deadline = monotonic() + self._timeout
+        try:
+            pending = self._executor.submit(self._fetch, access_token, deadline)
+        except RuntimeError:
+            return _ignored("shutdown")
         try:
             claims = pending.result(timeout=self._timeout)
             if claims.get("sub") != subject:
                 raise _Ignored("subject_mismatch")
+        except CancelledError:
+            return _ignored("shutdown")
         except TimeoutError:
             pending.cancel()
             return _ignored("timeout")
@@ -65,7 +73,7 @@ class OidcUserInfo:
         """Descarta chamadas pendentes sem esperar por elas."""
         self._executor.shutdown(wait=False, cancel_futures=True)
 
-    def _fetch(self, access_token: str) -> dict[str, Any]:
+    def _fetch(self, access_token: str, deadline: float) -> dict[str, Any]:
         url = self._endpoint()
         if url is None:
             raise _Ignored("endpoint_missing")
@@ -75,9 +83,9 @@ class OidcUserInfo:
         with self._client.stream(
             "GET", url, headers=headers, timeout=self._timeout, follow_redirects=False
         ) as response:
-            if response.status_code != httpx.codes.OK:
+            if response.status_code != _HTTP_OK:
                 raise _Ignored(f"status_{response.status_code}")
-            return _claims(_limited_body(response))
+            return _claims(_limited_body(response, deadline))
 
 
 def _ignored(reason: str) -> UserIdentity:
@@ -90,12 +98,14 @@ def _origin(url: str) -> str:
     return f"{parts.scheme}://{parts.netloc}".lower()
 
 
-def _limited_body(response: httpx.Response) -> bytes:
+def _limited_body(response: httpx.Response, deadline: float) -> bytes:
     body = bytearray()
     for chunk in response.iter_raw():
         body += chunk
         if len(body) > _MAX_BYTES:
             raise _Ignored("too_large")
+        if monotonic() > deadline:
+            raise _Ignored("timeout")
     return bytes(body)
 
 
@@ -111,7 +121,8 @@ def _claims(body: bytes) -> dict[str, Any]:
 
 def _identity(claims: dict[str, Any]) -> UserIdentity:
     # Cognito sends email_verified as the string "true"; the OIDC spec says boolean.
-    verified = claims.get("email_verified") in (True, "true")
+    flag = claims.get("email_verified")
+    verified = flag is True or flag == "true"
     return UserIdentity(
         email=_text(claims.get("email"), _MAX_EMAIL) if verified else None,
         name=_text(claims.get("name"), _MAX_NAME),

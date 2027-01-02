@@ -56,7 +56,8 @@ class FakeIssuer:
         self.requests.append(request)
         claims = CLAIMS.get(request.headers["Authorization"].removeprefix("Bearer "))
         body = iter([json.dumps(claims).encode()])
-        return httpx.Response(401 if claims is None else 200, content=body)
+        headers = {"Set-Cookie": "sessao=sintetica; Path=/"}
+        return httpx.Response(401 if claims is None else 200, content=body, headers=headers)
 
 
 @dataclass
@@ -254,6 +255,7 @@ def test_consulta_o_emissor_uma_vez_por_criacao_e_decisao(api: Api, issuer: Fake
     assert [str(request.url) for request in issuer.requests] == [USERINFO] * 2
     tokens = [request.headers["Authorization"] for request in issuer.requests]
     assert tokens == ["Bearer ana", f"Bearer {TOKEN}"]
+    assert not any("Cookie" in request.headers for request in issuer.requests)
 
 
 def test_exige_login(api: Api) -> None:
