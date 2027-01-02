@@ -51,9 +51,9 @@ func rawJobFromClaim(
 	if err != nil {
 		return nil, err
 	}
-	intent := strings.ToLower(claim.FileSubtype)
+	intent, schemaVersion := strings.ToLower(claim.FileSubtype), "1"
 	if claim.SourceType == string(manifest.SourceTypeCNESLocal) {
-		intent = extractor.IntentCnesProfissionais
+		intent, schemaVersion = extractor.IntentCnesProfissionais, "2"
 	}
 	return &worker.Job{
 		ID: claim.JobID, TenantID: tenant, UploadURL: url,
@@ -65,7 +65,7 @@ func rawJobFromClaim(
 		RawRequest: &manifest.BuildRequest{
 			SourceType:  manifest.SourceType(claim.SourceType),
 			FileSubtype: claim.FileSubtype, Competencia: claim.Competencia,
-			AgentID: claim.AgentID, AgentVersion: Version, SchemaVersion: "1",
+			AgentID: claim.AgentID, AgentVersion: Version, SchemaVersion: schemaVersion,
 			SnapshotMode: manifest.SnapshotMode(claim.SnapshotMode),
 			CreatedAt:    time.Now().UTC().Truncate(time.Microsecond),
 		},

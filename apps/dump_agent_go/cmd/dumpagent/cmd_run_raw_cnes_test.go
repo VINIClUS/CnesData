@@ -46,12 +46,12 @@ func canonicalCnesRows(brunoTotal int64) []map[string]any {
 			"NOME_SOCIAL": "", "SEXO": "F", "CBO": "225125", "CNES": "0000001",
 			"TIPO_VINCULO": "010101", "SUS": "S", "CH_TOTAL": int64(40),
 			"CH_AMBULATORIAL": int64(20), "CH_OUTRAS": int64(15), "CH_HOSPITALAR": int64(5),
-			"FONTE": "LOCAL"},
+			"ESTABELECIMENTO": "UBS CENTRO", "TIPO_UNIDADE": "02", "FONTE": "LOCAL"},
 		{"CPF": "22222222222", "CNS": "700000000000002", "NOME_PROFISSIONAL": "BRUNO",
 			"NOME_SOCIAL": "BIA", "SEXO": "M", "CBO": "515105", "CNES": "0000001",
 			"TIPO_VINCULO": "010202", "SUS": "N", "CH_TOTAL": brunoTotal,
 			"CH_AMBULATORIAL": brunoTotal, "CH_OUTRAS": int64(0), "CH_HOSPITALAR": int64(0),
-			"FONTE": "LOCAL"},
+			"ESTABELECIMENTO": "UBS CENTRO", "TIPO_UNIDADE": "02", "FONTE": "LOCAL"},
 	}
 }
 
@@ -182,7 +182,7 @@ func anaFirebirdWithNull(column string) []driver.Value {
 
 func TestRawCnesFullMantemLinhaComNuloEmColunaAnulavel(t *testing.T) {
 	canonical := map[string]string{"COD_CNS": "CNS", "SEXO": "SEXO", "CNES": "CNES",
-		"DATA_NASC": "", "TP_UNID_ID": ""}
+		"DATA_NASC": "", "TP_UNID_ID": "TIPO_UNIDADE"}
 	for column, rawColumn := range canonical {
 		t.Run(column, func(t *testing.T) {
 			db, mock, err := sqlmock.New()

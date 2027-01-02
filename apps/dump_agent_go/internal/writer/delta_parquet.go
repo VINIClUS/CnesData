@@ -97,7 +97,8 @@ var rawColumns = []RawColumn{
 	{"NOME_SOCIAL", RawText}, {"SEXO", RawText}, {"CBO", RawText},
 	{"CNES", RawText}, {"TIPO_VINCULO", RawText}, {"SUS", RawText},
 	{"CH_TOTAL", RawInt64}, {"CH_AMBULATORIAL", RawInt64}, {"CH_OUTRAS", RawInt64},
-	{"CH_HOSPITALAR", RawInt64}, {"FONTE", RawText},
+	{"CH_HOSPITALAR", RawInt64}, {"ESTABELECIMENTO", RawText},
+	{"TIPO_UNIDADE", RawText}, {"FONTE", RawText},
 }
 
 type rawBucket struct {

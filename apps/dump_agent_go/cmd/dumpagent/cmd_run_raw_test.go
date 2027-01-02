@@ -60,3 +60,27 @@ func TestClaimRawPropagaLeaseUntilParaOJob(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, until.Equal(job.LeaseUntil))
 }
+
+func TestClaimRawUsaSchema2SoNoCnesLocal(t *testing.T) {
+	cases := []struct{ source, subtype, want string }{
+		{"CNES_LOCAL", "CNES_VINCULO", "2"},
+		{"SIHD", "SIHD_INTERNACAO", "1"}, {"SIHD", "SIHD_PROC_AIH", "1"},
+		{"BPA_MAG", "BPA_C", "1"}, {"BPA_MAG", "BPA_I", "1"},
+		{"SIA_LOCAL", "SIA_APA", "1"}, {"SIA_LOCAL", "SIA_BPI", "1"},
+		{"SIA_LOCAL", "SIA_BPIHST", "1"}, {"SIA_LOCAL", "DIM_SIGTAP", "1"},
+		{"SIA_LOCAL", "DIM_MUNICIPIO", "1"},
+	}
+	client := rawclient.New("https://api.example", nil)
+	for _, tc := range cases {
+		t.Run(tc.subtype, func(t *testing.T) {
+			job, err := rawJobFromClaim(client, "354130", rawclient.Claim{
+				JobID: "job-1", AgentID: "agent", SourceType: tc.source,
+				FileSubtype: tc.subtype, Competencia: "2026-09", SnapshotMode: "FULL",
+				FencingToken: 2, RawUploadPath: "/api/v1/edge/jobs/job-1/raw-object",
+			})
+
+			require.NoError(t, err)
+			require.Equal(t, tc.want, job.RawRequest.SchemaVersion)
+		})
+	}
+}

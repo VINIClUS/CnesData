@@ -142,9 +142,19 @@ Procedimento para a competência corrente, nesta ordem:
    (`on_raw_manifest_accepted`). Também não há rota admin; a criação passa por
    `RunAuthorizationService.authorize_and_create`.
 
-**Sintoma:** `delta_identity_repeated` no normalize CNES_LOCAL de uma competência indica que
-um DELTA rodou sobre o estado da rc.1 antes do FULL. Na competência corrente, refazer os
-passos 2 a 4. Numa competência passada, descartar como descrito acima.
+**Sintoma:** `delta_identity_repeated` no normalize CNES_LOCAL de uma competência. Causas
+conhecidas:
+
+- um DELTA rodou sobre o estado da rc.1 antes do FULL;
+- a identidade (CPF, CNES, CBO, tipo de vínculo, SUS) se repete em duas ou mais linhas e alguma
+  delas mudou. Desde o raw schema 2, renomear ou retipar o estabelecimento também conta como mudança
+  em todas as linhas dele. A correção de fundo no agente é a #929.
+
+Na competência corrente, refazer os passos 2 a 4 nos dois casos. A recusa não chega ao agente, então
+a competência só volta com esse FULL manual. Enquanto a identidade continuar repetida, uma nova
+mudança nela trava o DELTA outra vez. Numa competência passada, não enfileire FULL: se a causa for a
+rc.1, descartar como descrito acima; se for identidade repetida, o que já foi publicado continua
+válido.
 
 ## Upgrade sobre identidade CNES_LOCAL fora da forma canônica (PR #773)
 
@@ -170,6 +180,39 @@ seção anterior, e nenhuma tag `dumpagent-go-*` contém o `b2e2daf1`.
 Se o sintoma aparecer na competência corrente, seguir os passos 2 a 4 da seção anterior. Numa
 competência passada, vale a regra da rc.1 na seção anterior: não se reextrai nem se enfileira
 job CNES_LOCAL para ela, e o normalize dela continua recusado.
+
+## Upgrade para o raw CNES_LOCAL schema 2 (#902)
+
+A primeira versão com a #902 envia nome e tipo do estabelecimento no raw CNES_LOCAL, com
+`schema_version` `"2"` ([contrato](../contracts/cnes-local-raw-v2.md)). As outras fontes não mudam.
+**O primeiro job CNES_LOCAL de cada competência depois da atualização tem de ser FULL.** O resync
+não é automático, e a mesma regra vale ao voltar para uma versão com schema 1.
+
+A regra é para a competência que ainda vai receber job, em geral só a corrente. Não enfileire FULL
+de competência passada por causa do upgrade: o extrator lê o estado corrente do CNES.GDB e gravaria
+os dados de hoje com o rótulo daquele mês.
+
+1. Antes de atualizar, pare de enfileirar `cnes_snapshot_mode=DELTA` e espere todo job CNES_LOCAL
+   `PENDING` ou `LEASED` ficar terminal. Um DELTA que sobrar será recusado depois do upgrade.
+2. Atualize sem `--purge`. O que a versão anterior deixou no outbox sai como foi gravado, no
+   schema 1, e não é recusado por isso. Espere o log parar de mostrar `raw_replay_pending` e
+   `raw_drain_pending`.
+3. Enfileire o FULL só de CNES_LOCAL, com uma `Idempotency-Key` nova a cada tentativa:
+
+   ```bash
+   curl -fsS -X POST "$CENTRAL_API_URL/api/v1/admin/raw-jobs/enqueue" \
+     -H "X-Admin-Token: $ADMIN_TOKEN" \
+     -H 'Idempotency-Key: schema2-AAAA-MM-<n>' \
+     -H 'Content-Type: application/json' \
+     -d '{"tenant_id":"354130","agent_id":"AGENT_ID","competencia":"AAAA-MM",
+          "sources":["CNES_LOCAL"],"cnes_snapshot_mode":"FULL"}'
+   ```
+
+4. Só volte a enfileirar DELTA depois que o FULL ficar `SUCCEEDED`.
+
+**Sintoma de DELTA antes do FULL:** o `central_api` recusa o manifesto com 409 e
+`SCHEMA_INCOMPATIBLE`, e o job termina em `FAILED_FINAL`. Nada é publicado. Os DELTA seguintes
+falham no agente com `raw_source_failed` e `force_full=required`. Para corrigir, faça o passo 3.
 
 ## Verificação pós-release
 

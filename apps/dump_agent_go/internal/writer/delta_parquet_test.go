@@ -17,7 +17,8 @@ import (
 //nolint:misspell // NOME_PROFISSIONAL is a frozen CNES field name.
 var frozenColumns = []string{
 	"CPF", "CNS", "NOME_PROFISSIONAL", "NOME_SOCIAL", "SEXO", "CBO", "CNES",
-	"TIPO_VINCULO", "SUS", "CH_TOTAL", "CH_AMBULATORIAL", "CH_OUTRAS", "CH_HOSPITALAR", "FONTE",
+	"TIPO_VINCULO", "SUS", "CH_TOTAL", "CH_AMBULATORIAL", "CH_OUTRAS", "CH_HOSPITALAR",
+	"ESTABELECIMENTO", "TIPO_UNIDADE", "FONTE",
 }
 
 //nolint:misspell // NOME_PROFISSIONAL is a frozen CNES field name.
@@ -27,7 +28,7 @@ func frozenRow() delta.Row {
 		"NOME_SOCIAL": nil, "SEXO": nil, "CBO": "000001", "CNES": "0000001",
 		"TIPO_VINCULO": "000001", "SUS": "S", "CH_TOTAL": int64(40),
 		"CH_AMBULATORIAL": int64(20), "CH_OUTRAS": int64(5), "CH_HOSPITALAR": int64(15),
-		"FONTE": "NACIONAL",
+		"ESTABELECIMENTO": "UBS FIXTURE", "TIPO_UNIDADE": "02", "FONTE": "NACIONAL",
 	}
 }
 
@@ -112,6 +113,10 @@ func TestDeltaUsaParquetCongeladoComIUD(t *testing.T) {
 	require.Equal(t, "40", rows[0]["CH_TOTAL"])
 	require.Nil(t, rows[2]["CH_TOTAL"])
 	require.Nil(t, rows[2]["NOME_PROFISSIONAL"])
+	require.Equal(t, "UBS FIXTURE", rows[0]["ESTABELECIMENTO"])
+	require.Equal(t, "02", rows[1]["TIPO_UNIDADE"])
+	require.Nil(t, rows[2]["ESTABELECIMENTO"])
+	require.Nil(t, rows[2]["TIPO_UNIDADE"])
 }
 
 func TestRawOrdenaColunasComNumerosENulosSemAlterarEntrada(t *testing.T) {

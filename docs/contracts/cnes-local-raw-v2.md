@@ -5,8 +5,8 @@ que o `dump_agent_go` envia ou o que `normalize_cnes_local` lê. O que não apar
 [ingestão raw da Phase 3](../superpowers/specs/2026-09-06-cnesdata-phase3-raw-ingestion-contract.md):
 opções do Parquet, chaves, manifest e privacidade.
 
-**Estado:** o `data_processor` aceita os schemas 1 e 2. O agente ainda envia o 1; a mudança dele é
-um PR próprio (EPIC #895, item B6b).
+**Estado:** o agente envia o schema 2 a partir da primeira versão com o item B6b (EPIC #895). O
+`data_processor` aceita os schemas 1 e 2; as versões anteriores do agente continuam no 1.
 
 ## Colunas
 
@@ -30,23 +30,29 @@ As 14 do schema 1 não mudam. As duas novas ficam entre `CH_HOSPITALAR` e `FONTE
 - O nome do estabelecimento não é dado pessoal.
 - A descrição do tipo (`NFCES010.DESCRICAO`) não é enviada.
 
-## O que muda no agente (B6b)
+## Onde está no agente
 
-A consulta `sqlProfissionais` e `CnesProfissionalRow.ToRow` já trazem `NOME_FANTA` e `TP_UNID_ID`.
-Falta levar os dois ao raw:
+1. `CnesRawRow` (`internal/worker/cnes_raw_row.go`) leva `NOME_FANTA` para `ESTABELECIMENTO` e
+   `TP_UNID_ID` para `TIPO_UNIDADE`, com trim e vazio virando nulo.
+2. `rawColumns` (`internal/writer/delta_parquet.go`) fixa a ordem e os tipos acima.
+3. `rawProfile().FingerprintColumns` (`internal/worker/outbox_adapter.go`) inclui as duas: a troca
+   de nome ou de tipo de um estabelecimento gera `U` em cada vínculo dele.
+4. `rawIdentityKey` é a mesma do schema 1: CPF, CNES, CBO, tipo de vínculo e SUS.
+5. `schema_version` do manifest é `"2"` só em `CNES_LOCAL` (`rawJobFromClaim`,
+   `cmd/dumpagent/cmd_run_raw.go`); SIHD, BPA e SIA continuam em `"1"`.
+6. O golden do delta (`go test ./internal/worker -update-delta-golden`) é lido por
+   `tests/differential/test_delta_roundtrip_golden.py`: o raw do Go normaliza igual às linhas do
+   Firebird, inclusive nas duas colunas.
 
-1. `cnesRawNames` (`internal/worker/cnes_raw_row.go`): mapear `NOME_FANTA` para `ESTABELECIMENTO`
-   e `TP_UNID_ID` para `TIPO_UNIDADE`, com trim e vazio virando nulo.
-2. `rawColumns` (`internal/writer/delta_parquet.go`): incluir as duas como texto, na posição acima.
-3. `rawProfile().FingerprintColumns` (`internal/worker/outbox_adapter.go`): incluir as duas. Sem
-   isso, a troca de nome de um estabelecimento não gera `U`.
-4. `rawIdentityKey` não muda. A identidade continua CPF, CNES, CBO, tipo de vínculo e SUS.
-5. `schema_version` do manifest: de `"1"` para `"2"`, só em `CNES_LOCAL`. Hoje o `"1"` de
-   `rawJobFromClaim` (`cmd/dumpagent/cmd_run_raw.go`) vale para todas as fontes; SIHD, BPA e SIA
-   continuam em `"1"`.
-6. Goldens do delta: `go test ./internal/worker -update-delta-golden`. Depois, em
-   `tests/differential/test_delta_roundtrip_golden.py`, remover `_AUSENTES_NO_RAW_V1`: o raw do Go
-   passa a normalizar igual às linhas do Firebird também nas duas colunas.
+Um envelope que a versão anterior deixou no outbox sai como foi gravado: 14 colunas e
+`schema_version` `"1"`.
+
+**Limite: identidade repetida.** Se duas ou mais linhas têm a mesma identidade, renomear ou retipar
+o estabelecimento gera um DELTA que a normalização recusa com `delta_identity_repeated`. A recusa não
+chega ao agente: a competência só volta com um FULL manual (ver o sintoma em
+[dumpagent-release.md](../runbooks/dumpagent-release.md#upgrade-de-agentes-que-rodaram-a-dumpagent-go-v013-rc1-764)).
+Nada errado é publicado. O limite já valia para qualquer mudança nessas linhas; a correção de fundo
+no agente é a #929.
 
 **Por que trocar a versão.** As colunas novas mudam o hash de todas as linhas. Com a versão
 antiga, o primeiro DELTA marcaria tudo como `U`, e a normalização recusaria a cadeia
@@ -55,8 +61,9 @@ recusa o DELTA sobre base antiga com `SCHEMA_INCOMPATIBLE` e pede um FULL.
 
 **Na atualização do agente.** O resync não é automático. O primeiro job de cada competência depois
 da atualização, ou depois de voltar à versão anterior, precisa ser enfileirado com
-`cnes_snapshot_mode=FULL`; ver [raw-edge-jobs.md](../runbooks/raw-edge-jobs.md). Não há ordem
-obrigatória entre agente e processor: um processor antigo ignora as colunas.
+`cnes_snapshot_mode=FULL`; ver
+[dumpagent-release.md](../runbooks/dumpagent-release.md#upgrade-para-o-raw-cnes_local-schema-2-902).
+Não há ordem obrigatória entre agente e processor: um processor antigo ignora as colunas.
 
 ## O que o processor faz
 
