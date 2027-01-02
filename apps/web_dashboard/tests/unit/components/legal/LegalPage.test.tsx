@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import { renderWithRouter } from "../../helpers/renderWithRouter";
@@ -87,16 +87,28 @@ describe("LegalPage", () => {
     expect(screen.getByText(legal.pendingNote)).toBeInTheDocument();
   });
 
-  test("oferece_email_e_link_para_contato", async () => {
+  test("sumario_aponta_para_cada_secao", async () => {
+    const { container } = renderWithRouter(<LegalPage doc={legal.termos} />, "/termos");
+    const toc = await screen.findByRole("navigation", { name: "Nesta página" });
+    const links = within(toc).getAllByRole("link");
+    expect(links.map((l) => l.textContent?.slice(2))).toEqual(
+      legal.termos.sections.map((s) => s.title),
+    );
+    for (const [i, link] of links.entries()) {
+      const target = container.querySelector(link.getAttribute("href") ?? "");
+      expect(target?.querySelector("h2")).toHaveTextContent(
+        legal.termos.sections[i]?.title ?? "sem seção",
+      );
+    }
+  });
+
+  test("ajuda_traz_email_na_secao_que_o_anuncia", async () => {
     renderWithRouter(<LegalPage doc={legal.ajuda} />, "/ajuda");
-    await screen.findByRole("heading", { level: 1 });
-    expect(screen.getByRole("link", { name: /me@vinisantana\.com/ })).toHaveAttribute(
+    const heading = await screen.findByRole("heading", { name: "E-mail direto" });
+    const section = heading.closest("section") as HTMLElement;
+    expect(within(section).getByRole("link", { name: "me@vinisantana.com" })).toHaveAttribute(
       "href",
       "mailto:me@vinisantana.com",
-    );
-    expect(screen.getByRole("link", { name: /Falar com o projeto/ })).toHaveAttribute(
-      "href",
-      "/contato",
     );
   });
 });

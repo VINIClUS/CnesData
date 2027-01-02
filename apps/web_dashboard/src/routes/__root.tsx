@@ -1,9 +1,23 @@
-import { HeadContent, Outlet, createRootRoute } from "@tanstack/react-router";
+import { HeadContent, Outlet, createRootRoute, useRouter } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 
 import { marketing } from "@/i18n/marketing";
 
+function useHeadingFocusOnNavigation() {
+  const router = useRouter();
+  useEffect(
+    () =>
+      router.subscribe("onResolved", ({ pathChanged }) => {
+        if (!pathChanged) return;
+        document.querySelector("h1")?.focus({ preventScroll: true });
+      }),
+    [router],
+  );
+}
+
 function RootLayout() {
+  useHeadingFocusOnNavigation();
   return (
     <>
       {createPortal(<HeadContent />, document.head)}

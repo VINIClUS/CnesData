@@ -1,11 +1,22 @@
 import { Link } from "@tanstack/react-router";
-import { Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, X } from "lucide-react";
 
-import { ACCESS_SEARCH, PUBLIC_NAV } from "./marketingNavigation";
+import { PUBLIC_NAV } from "./marketingNavigation";
 import type { MobileMenu } from "./useMobileMenu";
 
 import { Button } from "@/components/ui/button";
 import { marketing } from "@/i18n/marketing";
+
+export function LoginLink({ className, onClick }: { className?: string; onClick?: () => void }) {
+  return (
+    <Button className={className} asChild>
+      <Link to="/login" onClick={onClick}>
+        <ArrowUpRight aria-hidden="true" />
+        {marketing.nav.acessarPainel}
+      </Link>
+    </Button>
+  );
+}
 
 export function MobileMenuButton({ open, id, buttonRef, toggle }: MobileMenu) {
   return (
@@ -31,33 +42,23 @@ export function MobileMenuPanel({ open, id, close }: MobileMenu) {
       id={id}
       aria-label={marketing.nav.menuMobile}
       hidden={!open}
-      className="mt-4 w-full basis-full border-t border-white/10 pt-4 md:hidden"
+      className="public-container border-t pb-6 pt-3 md:hidden"
     >
-      <ul className="flex flex-col gap-1">
+      <ul>
         {PUBLIC_NAV.map((l) => (
           <li key={l.to}>
             <Link
               to={l.to}
               activeOptions={{ exact: true, includeSearch: false }}
-              activeProps={{ className: "text-foreground" }}
-              className="block py-2 text-base text-foreground/80"
+              className="flex min-h-11 items-center text-base underline-offset-8 aria-[current=page]:underline"
               onClick={close}
             >
               {l.label}
             </Link>
           </li>
         ))}
-        <li className="mt-3 flex flex-col gap-2">
-          <Button variant="secondary" className="border-white/15 bg-transparent" asChild>
-            <Link to="/login" onClick={close}>
-              {marketing.nav.entrar}
-            </Link>
-          </Button>
-          <Button asChild>
-            <Link to="/contato" search={ACCESS_SEARCH} onClick={close}>
-              {marketing.nav.solicitarAcesso}
-            </Link>
-          </Button>
+        <li className="mt-3">
+          <LoginLink className="w-full" onClick={close} />
         </li>
       </ul>
     </nav>

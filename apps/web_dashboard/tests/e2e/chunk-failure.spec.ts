@@ -96,7 +96,7 @@ test("pagina_publica_sem_rede_mostra_aviso_e_abre_quando_a_rede_volta", async ({
   await context.setOffline(false);
   await page.getByRole("button", { name: "Recarregar página" }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Por que o CnesData está sendo desenvolvido" }),
+    page.getByRole("heading", { level: 1, name: "O contexto muda a leitura de um dado." }),
   ).toBeVisible();
   expect(loads).toHaveLength(1);
 });

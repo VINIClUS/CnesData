@@ -5,72 +5,38 @@ export const landing = {
       "Projeto em desenvolvimento para organizar, conferir e apresentar dados do CNES por competência.",
   },
   hero: {
-    eyebrow: "Dados do CNES, decisões mais inteligentes",
-    lead: "Transforme dados do CNES em",
-    highlight: "informação estratégica",
+    eyebrow: "Dados da saúde municipal",
+    title: "Sua rede de saúde.\nInteira, em contexto.",
     description:
-      "O CnesData está sendo desenvolvido para organizar, conferir e apresentar os dados do CNES de forma simples e visual, ajudando quem planeja, monitora e presta contas na saúde pública municipal.",
-    primary: "Solicitar acesso antecipado",
-    secondary: "Conhecer os recursos",
-    bullets: [
-      "Dados por competência",
-      "Conferências apoiadas pela interface",
-      "Foco na gestão pública",
-    ],
+      "Conecte cadastro, força de trabalho e produção SUS. Encontre as diferenças e acompanhe cada número até a origem.",
+    primary: "Conhecer a plataforma",
+    secondary: "Conversar sobre um piloto",
+    context: "Município / Competência / Fonte",
   },
-  features: [
-    {
-      title: "Dados centralizados",
-      description: "Organiza informações do CNES por fonte e competência em um só lugar.",
-    },
-    {
-      title: "Dashboards intuitivos",
-      description: "Indicadores e tendências apresentados de forma clara e objetiva.",
-    },
-    {
-      title: "Validação e confiabilidade",
-      description: "Conferências de consistência para apoiar a revisão dos dados.",
-    },
-    {
-      title: "Feito para a gestão pública",
-      description: "Desenvolvido por quem entende a realidade dos municípios.",
-    },
-  ],
-  benefits: {
-    eyebrow: "Para municípios e consórcios",
-    title: "Mais eficiência para uma saúde pública mais forte",
+  capabilities: {
+    title: "O resumo mostra onde olhar.\nA origem explica o porquê.",
     description:
-      "O CnesData está sendo desenvolvido para transformar a complexidade dos dados do CNES em informações claras e acessíveis, apoiando a gestão municipal no planejamento, na transparência e na melhoria contínua dos serviços de saúde.",
-    button: "Conheça todos os recursos",
-    cards: [
+      "Uma leitura conectada da rede, com caminho direto até o estabelecimento, o vínculo e a informação de origem.",
+    items: [
       {
-        title: "Planejamento com dados reais",
+        title: "Compare as fontes",
         description:
-          "Identifique oportunidades, monitore a cobertura e direcione recursos com mais precisão.",
+          "Local e nacional lado a lado. CBO, carga horária, vínculos e registros exclusivos.",
       },
       {
-        title: "Apoio à tomada de decisão",
+        title: "Entenda a sua rede",
         description:
-          "Informações confiáveis para ações mais rápidas e eficazes na sua realidade local.",
+          "Estabelecimentos, ocupações e força de trabalho no contexto de cada competência.",
       },
       {
-        title: "Transparência e prestação de contas",
-        description:
-          "Informações organizadas para prestar contas a órgãos de controle e à sociedade.",
+        title: "Leia a produção SUS",
+        description: "Procedimentos, internações e valores aprovados, com origem preservada.",
       },
     ],
   },
-  cta: "Trabalha com CNES? Participe dos primeiros testes.",
-  preview: {
-    title: "Visão geral",
-    subtitle: "Panorama dos dados do CNES",
-    updated: "Última atualização",
-    updatedAt: "12 set. 2024",
-    nav: ["Visão geral", "Estabelecimentos", "Profissionais", "Equipes", "Produção", "Relatórios"],
-    navFooter: ["Configurações", "Ajuda"],
-    lineTitle: "Evolução de estabelecimentos",
-    linePeriod: "Últimos 12 meses",
-    donutTitle: "Estabelecimentos por tipo",
-    donutLink: "Ver todos",
+  cta: {
+    title: "Vamos olhar para os seus dados?",
+    description: "Conheça a proposta e converse sobre um piloto no seu município.",
+    button: "Conversar com o projeto",
   },
 } as const;

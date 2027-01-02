@@ -1,73 +1,92 @@
-import { Link } from "@tanstack/react-router";
-import { ArrowRight, Mail } from "lucide-react";
+import { useId } from "react";
 
-import { HeroSurface } from "@/components/marketing/HeroSurface";
-import { MarketingFooter } from "@/components/marketing/MarketingFooter";
-import { MarketingNavbar } from "@/components/marketing/MarketingNavbar";
 import { PageHero } from "@/components/marketing/PageHero";
+import { PublicPage } from "@/components/marketing/PublicPage";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import type { LegalDoc, LegalSection } from "@/i18n/legal";
 import { legal } from "@/i18n/legal";
 import { marketing } from "@/i18n/marketing";
 
-function Section({ section }: { section: LegalSection }) {
+const sectionId = (index: number) => `secao-${index + 1}`;
+
+function Section({ section, id }: { section: LegalSection; id: string }) {
   return (
-    <section className="space-y-3">
+    <section id={id} className="scroll-mt-6 space-y-3.5">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-semibold leading-tight tracking-tight">{section.title}</h2>
+        <h2 className="text-[21px] font-semibold leading-[1.4] tracking-[-0.6px]">
+          {section.title}
+        </h2>
         {section.pending && <Badge variant="warning">{legal.pendingLabel}</Badge>}
       </div>
       {section.paragraphs.map((p) => (
-        <p key={p} className="text-base leading-relaxed text-muted-foreground">
+        <p key={p} className="break-words text-base leading-[22px] text-nd-muted">
           {p}
         </p>
       ))}
-      {section.pending && (
-        <p className="text-sm italic text-muted-foreground">{legal.pendingNote}</p>
+      {section.showEmail && (
+        <a
+          href={`mailto:${marketing.contactEmail}`}
+          className="inline-flex min-h-11 items-center text-nd-success hover:underline"
+        >
+          {marketing.contactEmail}
+        </a>
       )}
+      {section.pending && <p className="text-sm italic text-nd-muted">{legal.pendingNote}</p>}
     </section>
+  );
+}
+
+function TableOfContents({ sections }: { sections: readonly LegalSection[] }) {
+  const labelId = useId();
+  return (
+    <nav aria-labelledby={labelId}>
+      <p
+        id={labelId}
+        className="text-[10px] font-semibold uppercase tracking-[0.6px] text-nd-muted"
+      >
+        {legal.tocLabel}
+      </p>
+      <ol className="mt-1.5">
+        {sections.map((section, i) => (
+          <li key={section.title} className="border-b">
+            <a
+              href={`#${sectionId(i)}`}
+              className="flex min-h-12 items-center gap-1.5 py-1.5 text-xs text-nd-muted hover:text-nd-text"
+            >
+              <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+              {section.title}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }
 
 export function LegalPage({ doc }: { doc: LegalDoc }) {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <HeroSurface>
-        <MarketingNavbar />
+    <PublicPage>
+      <div className="public-container space-y-12 py-10 lg:px-[100px] lg:pb-20 lg:pt-[72px]">
         <PageHero
           eyebrow={doc.eyebrow}
-          lead={doc.lead}
-          highlight={doc.highlight}
+          title={`${doc.lead} ${doc.highlight}`}
           description={doc.description}
+          titleClassName="lg:text-[40px] lg:leading-[1.4]"
+          descriptionClassName="max-w-[900px]"
         >
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-nd-muted">
             {legal.updatedLabel}: {doc.updatedAt}
           </p>
         </PageHero>
-      </HeroSurface>
-      <div className="mx-auto w-full max-w-[1320px] px-6 py-14">
-        <article className="mx-auto max-w-[720px] space-y-10">
-          {doc.sections.map((s) => (
-            <Section key={s.title} section={s} />
-          ))}
-          <div className="flex flex-wrap gap-3 border-t pt-8">
-            <Button variant="secondary" asChild>
-              <a href={`mailto:${marketing.contactEmail}`}>
-                <Mail aria-hidden="true" />
-                {marketing.contactEmail}
-              </a>
-            </Button>
-            <Button asChild>
-              <Link to="/contato">
-                {legal.backToContact}
-                <ArrowRight aria-hidden="true" />
-              </Link>
-            </Button>
-          </div>
-        </article>
+        <div className="grid items-start gap-10 lg:grid-cols-[250px_1fr] lg:gap-16">
+          <TableOfContents sections={doc.sections} />
+          <article className="min-w-0 space-y-8">
+            {doc.sections.map((s, i) => (
+              <Section key={s.title} section={s} id={sectionId(i)} />
+            ))}
+          </article>
+        </div>
       </div>
-      <MarketingFooter />
-    </div>
+    </PublicPage>
   );
 }

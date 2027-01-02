@@ -9,35 +9,20 @@ export const marketing = {
     defaultTitle: "CnesData — Painel municipal",
   },
   nav: {
-    inicio: "Início",
-    recursos: "Recursos",
+    plataforma: "Plataforma",
     sobre: "Sobre",
     contato: "Contato",
-    entrar: "Entrar",
-    solicitarAcesso: "Solicitar acesso",
+    acessarPainel: "Acessar painel",
     menu: "Menu",
     menuMobile: "Menu de navegação",
   },
   footer: {
     tagline: "Dados hoje. Melhor saúde amanhã.",
-    termos: "Termos",
+    posicionamento: "Dados do município, em contexto.",
+    estagio: "Projeto independente em desenvolvimento.",
+    nota: "Sem vínculo institucional com Ministério da Saúde, DATASUS ou prefeituras.",
+    termos: "Termos de uso",
     privacidade: "Privacidade",
     ajuda: "Ajuda",
-    developedFor: "Desenvolvido para a saúde pública brasileira.",
-  },
-  stage: {
-    desenvolvimento: "Em desenvolvimento",
-    piloto: "Disponível no piloto",
-    planejado: "Planejado",
-  },
-  preview: {
-    caption: "Prévia ilustrativa da interface",
-  },
-  cta: {
-    subtitle:
-      "O CnesData está em desenvolvimento. Conte como você utiliza os dados do CNES e o que gostaria de melhorar na sua rotina.",
-    button: "Solicitar acesso antecipado",
-    buttonPiloto: "Quero participar dos testes",
-    note: "Não cria conta nem garante participação no piloto.",
   },
 } as const;

@@ -1,46 +1,54 @@
-import { ResourceBlock } from "./ResourceBlock";
-import { ChartsVisual, DivergenceVisual, KpisVisual } from "./ResourceVisuals";
-import { ResourcesFlow } from "./ResourcesFlow";
+import { ProductionPreview } from "./ProductionPreview";
 
-import { CtaBand } from "@/components/marketing/CtaBand";
-import { HeroSurface } from "@/components/marketing/HeroSurface";
-import { MarketingFooter } from "@/components/marketing/MarketingFooter";
-import { MarketingNavbar } from "@/components/marketing/MarketingNavbar";
 import { PageHero } from "@/components/marketing/PageHero";
-import { marketing } from "@/i18n/marketing";
+import { PublicPage } from "@/components/marketing/PublicPage";
+import { ReconciliationPreview } from "@/components/marketing/ReconciliationPreview";
+import { Card } from "@/components/ui/card";
 import { resources } from "@/i18n/resources";
 
-const _VISUALS = [
-  <KpisVisual key="kpis" />,
-  <DivergenceVisual key="div" />,
-  <ChartsVisual key="charts" />,
-];
+const _TITLE = "font-semibold leading-[1.4] tracking-[-0.6px]";
+
+type Topic = { index: string; title: string; description: string; items: readonly string[] };
+
+function TopicText({ topic }: { topic: Topic }) {
+  return (
+    <div className="min-w-0 space-y-5">
+      <p className="font-mono text-[11px] uppercase text-nd-muted">{topic.index}</p>
+      <h2 className={`whitespace-pre-line text-[26px] xl:text-[34px] ${_TITLE}`}>{topic.title}</h2>
+      <p className="text-base text-nd-muted">{topic.description}</p>
+      <ul className="text-sm leading-[25px]">
+        {topic.items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export function ResourcesPage() {
-  const h = resources.hero;
+  const r = resources;
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <HeroSurface>
-        <MarketingNavbar />
-        <PageHero
-          eyebrow={h.eyebrow}
-          lead={h.lead}
-          highlight={h.highlight}
-          description={h.description}
-          stage="desenvolvimento"
-        />
-      </HeroSurface>
-      {resources.blocks.map((b, i) => (
-        <ResourceBlock key={b.id} block={b} reversed={i % 2 === 1} visual={_VISUALS[i]} />
-      ))}
-      <ResourcesFlow />
-      <CtaBand
-        title={resources.cta.title}
-        subtitle={resources.cta.subtitle}
-        button={marketing.cta.buttonPiloto}
-        interesse="piloto"
+    <PublicPage>
+      <PageHero
+        {...r.hero}
+        className="public-container gap-5 py-10 lg:py-20"
+        titleClassName="lg:text-5xl lg:leading-[1.4]"
+        descriptionClassName="lg:text-lg"
       />
-      <MarketingFooter />
-    </div>
+      <div className="public-container space-y-10 pb-16 lg:space-y-16 lg:pb-20">
+        <section className="grid items-center gap-8 lg:grid-cols-[1.08fr_1fr] lg:gap-16">
+          <TopicText topic={r.reconciliation} />
+          <ReconciliationPreview />
+        </section>
+        <section className="flex flex-col gap-8 lg:grid lg:grid-cols-[1fr_1.08fr] lg:items-center lg:gap-16">
+          <ProductionPreview />
+          <TopicText topic={r.production} />
+        </section>
+        <Card className="grid gap-4 p-6 lg:grid-cols-[1fr_560px] lg:gap-8 lg:p-8">
+          <h2 className={`text-[26px] ${_TITLE}`}>{r.provenance.title}</h2>
+          <p className="text-base text-nd-muted">{r.provenance.description}</p>
+        </Card>
+      </div>
+    </PublicPage>
   );
 }
