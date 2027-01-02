@@ -304,7 +304,7 @@ type AgentWhoamiResponse struct {
 type ApprovedValueResponse struct {
 	Cents int `json:"cents"`
 
-	// PreviousCents Competência anterior; null se um dos valores falta ou, no total, se as fontes mudam.
+	// PreviousCents Competência anterior; null se falta um dos valores ou, no total, mudam as fontes.
 	PreviousCents int `json:"previous_cents"`
 }
 
@@ -725,7 +725,7 @@ type SourceType string
 
 // SourceVolumeResponse defines model for SourceVolumeResponse.
 type SourceVolumeResponse struct {
-	// ApprovedCents null na fonte que não traz valor e em SIA_APA sem linhas.
+	// ApprovedCents null na fonte sem valor e em SIA_APA sem linhas.
 	ApprovedCents int `json:"approved_cents"`
 	Quantity      int `json:"quantity"`
 

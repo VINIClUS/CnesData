@@ -178,7 +178,7 @@
                 "type": "null"
               }
             ],
-            "description": "Competência anterior; null se um dos valores falta ou, no total, se as fontes mudam.",
+            "description": "Competência anterior; null se falta um dos valores ou, no total, mudam as fontes.",
             "title": "Previous Cents"
           }
         },
@@ -1966,7 +1966,7 @@
                 "type": "null"
               }
             ],
-            "description": "null na fonte que não traz valor e em SIA_APA sem linhas.",
+            "description": "null na fonte sem valor e em SIA_APA sem linhas.",
             "title": "Approved Cents"
           },
           "quantity": {

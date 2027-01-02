@@ -24,7 +24,7 @@ class SourcePublicationResponse(_Body):
 class ApprovedValueResponse(_Body):
     cents: int | None
     previous_cents: int | None = Field(
-        description="Competência anterior; null se um dos valores falta ou, no total, se as fontes mudam."
+        description="Competência anterior; null se falta um dos valores ou, no total, mudam as fontes."
     )
 
 
@@ -64,7 +64,7 @@ class SourceVolumeResponse(_Body):
     rows: int | None = Field(description="Linhas recebidas; null no SIHD, que não as publica.")
     quantity: int
     approved_cents: int | None = Field(
-        description="null na fonte que não traz valor e em SIA_APA sem linhas."
+        description="null na fonte sem valor e em SIA_APA sem linhas."
     )
 
 
