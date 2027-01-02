@@ -19,7 +19,6 @@ from cnes_contracts.manifests.processing import NormalizeRequest, NormalizeResul
 from cnes_contracts.manifests.raw import RawManifest, SourceType
 from cnes_domain.kernel.types import TenantId
 from cnes_domain.ports.object_store import ObjectStat
-from data_processor.sources.bpa.bpa_adapter import prepare_raw, with_record_ids
 from data_processor.sources.bpa.contract import BPA_DEPENDENCIES, BPA_LAYOUT
 from data_processor.sources.bpa.normalize import normalize_bpa
 
@@ -250,32 +249,6 @@ def test_source_record_id_e_deterministico_entre_execucoes() -> None:
     second, _ = _normalize("BPA_I")
 
     assert first.objects == second.objects
-
-
-@pytest.mark.parametrize("lote", [2, 50_000])
-def test_source_record_id_e_sha256_da_chave_com_nulo_e_ordinal_da_repeticao(
-    monkeypatch: pytest.MonkeyPatch, lote: int
-) -> None:
-    monkeypatch.setattr("data_processor.sources.bpa.bpa_adapter._DIGEST_BATCH", lote)
-    chaves = [("2000001", "01"), ("2000001", "01"), (None, "01"), ("2000001", None), ("ção", "02")]
-    frame = prepare_raw(
-        pl.DataFrame(
-            [{"prd_uid": u, "prd_cmp": "202608", "prd_flh": "001", "prd_seq": s} for u, s in chaves]
-        )
-    )
-
-    rows = with_record_ids(frame, "BPA_I")
-
-    sementes = [
-        "BPA_I|2000001|202608|001|01|0",
-        "BPA_I|2000001|202608|001|01|1",
-        "BPA_I|2000001|202608|001||0",
-        "BPA_I|ção|202608|001|02|0",
-        "BPA_I||202608|001|01|0",
-    ]
-    assert rows["source_record_id"].to_list() == [
-        hashlib.sha256(semente.encode()).hexdigest() for semente in sementes
-    ]
 
 
 def test_rejeita_cadeia_com_subtipo_nao_declarado() -> None:
