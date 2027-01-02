@@ -18,7 +18,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh">
       <a
         href={`#${_MAIN_ID}`}
-        className="sr-only z-50 rounded-md bg-nd-brand px-4 py-3 text-sm text-nd-on-brand focus:not-sr-only focus:absolute focus:left-3 focus:top-3"
+        className="sr-only z-50 rounded-md bg-nd-brand text-sm text-nd-on-brand focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:px-4 focus:py-3"
       >
         {t.shell.pular}
       </a>

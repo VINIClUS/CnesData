@@ -11,6 +11,8 @@ type Props = {
 export function Pagination({ page, pageSize, total, onPageChange }: Props) {
   const first = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const last = Math.min(page * pageSize, total);
+  const atStart = page <= 1;
+  const atEnd = last >= total;
   return (
     <nav
       aria-label="Paginação"
@@ -23,16 +25,16 @@ export function Pagination({ page, pageSize, total, onPageChange }: Props) {
         <Button
           type="button"
           variant="secondary"
-          disabled={page <= 1}
-          onClick={() => onPageChange(page - 1)}
+          aria-disabled={atStart}
+          onClick={() => !atStart && onPageChange(page - 1)}
         >
           Anterior
         </Button>
         <Button
           type="button"
           variant="secondary"
-          disabled={last >= total}
-          onClick={() => onPageChange(page + 1)}
+          aria-disabled={atEnd}
+          onClick={() => !atEnd && onPageChange(page + 1)}
         >
           Próxima
         </Button>
