@@ -2,8 +2,7 @@
 
 ## Visão geral
 
-O acesso ao dashboard vem só de memberships. Não existe fluxo de pedido de
-acesso nem aprovação por SQL: o usuário autentica (Cognito) e só enxerga os tenants em que tem uma
+O acesso ao dashboard vem só de memberships: o usuário autentica (Cognito) e só enxerga os tenants em que tem uma
 `Membership` `(tenant_id, user_id, role, oidc_issuer)`. O `central_api` relê a
 membership na chave base a cada request (`auth/aws_oidc.py`); sem ela a
 resposta é 403 `membership_not_active`.
@@ -25,7 +24,9 @@ Caminhos de criação:
 - **Tenant novo com billing:** `POST /api/v1/billing/accounts/{id}/tenants`
   cria tenant e a membership `gestor` do criador, com o `oidc_issuer` do token,
   na mesma transação.
-- **Concessão manual** (usuário adicional, ou billing `disabled`): gravar a
+- **Pedido de acesso:** o usuário pede o município e um `gestor` dele aprova no dashboard. A
+  aprovação cria a membership `viewer`. Exige que o município já tenha um `gestor`.
+- **Concessão manual** (primeiro gestor, usuário adicional, ou billing `disabled`): gravar a
   membership com o adapter, nunca com `put-item` escrito à mão. `user_id` é o
   `sub` do Cognito e `oidc_issuer` é o issuer exato do user pool.
 
@@ -48,6 +49,54 @@ control.put_membership(Membership(
 Rodar com uma identidade que tenha `dynamodb:PutItem` na tabela do ambiente.
 Em produção, a concessão é uma mudança de dados do ambiente: registrar quem,
 quando e por quê no issue da operação.
+
+## Semear o primeiro gestor
+
+Sem `gestor`, ninguém decide os pedidos do município. Com billing ligado, o criador do tenant já
+vira `gestor`. Nos demais casos, faça uma vez por município:
+
+1. Confirme fora do sistema quem é a pessoa responsável e registre a autorização no issue da
+   operação.
+2. Obtenha o `sub` da conta. Ele é o atributo `sub` devolvido por:
+
+   ```bash
+   aws cognito-idp list-users --user-pool-id <pool> --filter 'email = "<e-mail>"' \
+     --query 'Users[].Attributes[?Name==`sub`].Value'
+   ```
+
+   O resultado precisa ter exatamente um `sub`.
+3. Confirme que o tenant existe. Sem ele, `/memberships` responde 503 para a pessoa.
+4. Grave a membership com o script abaixo. Ele não altera uma membership existente.
+
+```python
+from datetime import UTC, datetime
+
+import boto3
+
+from cnes_domain.control_plane import Membership
+from cnes_infra.control_plane_store import DynamoDBControlPlane
+
+now = datetime.now(UTC)
+control = DynamoDBControlPlane(boto3.client("dynamodb"), "<tabela>", lambda: now)
+tenant_id, user_id = "354130", "<cognito-sub>"
+if control.get_tenant(tenant_id) is None:
+    raise SystemExit("tenant=missing")
+if control.get_membership(tenant_id, user_id) is not None:
+    raise SystemExit("membership=exists")
+control.put_membership(Membership(
+    tenant_id=tenant_id, user_id=user_id, role="gestor",
+    created_at=now, oidc_issuer="<issuer do user pool>",
+))
+```
+
+5. Peça que a pessoa entre de novo e confira que `/api/v1/dashboard/memberships` traz o município
+   com `role` igual a `gestor`.
+
+Se a pessoa já for `viewer`, revogue a membership antes (seção abaixo) e repita o passo 4.
+
+O access token do Cognito não traz e-mail nem nome por padrão. Enquanto for assim, o pedido chega
+ao gestor com `requester_email` nulo: confirme a identidade pelo motivo e por contato direto antes
+de aprovar.
 
 ## Revogação
 

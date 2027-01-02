@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import patch
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import boto3
 from botocore.client import BaseClient
@@ -28,11 +29,13 @@ from apps.central_api.tests.routes.test_pointer_only_cutover import (
 )
 from central_api.http.ratelimit import limiter
 from cnes_contracts import RawManifest, SnapshotMode, SourceType, manifest_sha256
+from cnes_domain.control_plane.access_requests import NewAccessRequest
 from cnes_domain.control_plane.entities import Membership, Tenant
 from cnes_domain.control_plane.enums import RunState
 from cnes_domain.kernel.types import TenantId
 from cnes_infra import config
 from cnes_infra.auth import OidcPrincipal
+from cnes_infra.control_plane_store.dynamodb_access_requests import DynamoDBAccessRequests
 from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
 from cnes_infra.object_store import S3ObjectStore
 from packages.cnes_infra.tests.aws.production_values import PRODUCTION_VALUES
@@ -48,6 +51,8 @@ STATE_MACHINE = (
 )
 TENANT = TenantId("354130")
 SUBJECT = "user-1"
+REQUESTER = "user-2"
+SEEDED_REASON = "Pedido semeado"
 TOKEN = "valid-token"  # noqa: S105
 ADMIN = "admin-token"
 PEER = ("10.241.73.2", 50000)
@@ -151,6 +156,15 @@ def _seed() -> None:
             role="gestor",
             created_at=now,
             oidc_issuer=PRODUCTION_VALUES["OIDC_ISSUER"],
+        )
+    )
+    DynamoDBAccessRequests(ddb, table, lambda: now, uuid4).create(
+        NewAccessRequest(
+            tenant_id=TENANT,
+            user_id=REQUESTER,
+            oidc_issuer=PRODUCTION_VALUES["OIDC_ISSUER"],
+            email=None,
+            reason=SEEDED_REASON,
         )
     )
     publication = Publication("cnes", "trace-run", expected=None)
@@ -374,6 +388,20 @@ def _read_dashboard(client: TestClient, recorder: Recorder) -> None:
             _checked(client.get(path, headers=_bearer(), params=query), 200)
 
 
+def _access_requests(client: TestClient, recorder: Recorder) -> None:
+    review = "/api/v1/dashboard/access-requests"
+    with recorder.step("POST /api/v1/access-requests"):
+        body = {"ibge": "3550308", "reason": "Trace"}
+        _checked(client.post("/api/v1/access-requests", headers=_bearer(), json=body), 201)
+    with recorder.step("GET /api/v1/access-requests/mine"):
+        _checked(client.get("/api/v1/access-requests/mine", headers=_bearer()), 200)
+    with recorder.step(f"GET {review}"):
+        pending = _checked(client.get(review, headers=_bearer()), 200).json()["items"]
+    with recorder.step(f"POST {review}/{{request_id}}/decision"):
+        path = f"{review}/{pending[0]['request_id']}/decision"
+        _checked(client.post(path, headers=_bearer(), json={"decision": "approve"}), 200)
+
+
 def _deliveries(client: TestClient, recorder: Recorder, cert_pem: str) -> None:
     full = Delivery("trace-full", "snap-1", SnapshotMode.FULL)
     accepted, base = deliver(client, recorder, cert_pem, full)
@@ -413,6 +441,7 @@ def run_routes(client: TestClient, recorder: Recorder) -> None:
         ).json()
     _deliveries(client, recorder, rotated["cert_pem"])
     _read_dashboard(client, recorder)
+    _access_requests(client, recorder)
     with recorder.step("GET /api/v1/billing/status"):
         _checked(client.get("/api/v1/billing/status", headers=_bearer()), 200)
     with recorder.step("GET /health/ready"):

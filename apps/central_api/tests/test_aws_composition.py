@@ -128,6 +128,7 @@ def _aws_components() -> RuntimeComponents:
         services=AwsApiServices(
             membership_authorizer=Mock(spec=MembershipAuthorizer),
             serving_access=Mock(spec=S3SignedServingAccess),
+            access_requests=Mock(),
         ),
     )
 

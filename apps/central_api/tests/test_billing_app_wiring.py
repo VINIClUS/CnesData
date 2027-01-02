@@ -85,6 +85,7 @@ def _aws_runtime(billing_storage):
         services=AwsApiServices(
             membership_authorizer=MembershipAuthorizer(control_plane, Mock()),
             serving_access=Mock(),
+            access_requests=Mock(),
             billing_storage=billing_storage,
         ),
     )

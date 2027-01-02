@@ -1,0 +1,244 @@
+"""Pedidos de acesso sobre DynamoDB em moto, incluindo corridas de escrita."""
+
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
+from typing import Any
+from uuid import uuid4
+
+import boto3
+import pytest
+from botocore.exceptions import ClientError, EndpointConnectionError
+from moto import mock_aws
+
+from cnes_domain.control_plane.access_requests import (
+    AccessDecision,
+    AccessRequest,
+    AccessRequestError,
+    AccessRequestErrorCode,
+    AccessRequestStatus,
+    AccessVerdict,
+    NewAccessRequest,
+)
+from cnes_domain.control_plane.entities import Membership
+from cnes_domain.kernel.types import TenantId
+from cnes_infra.auth.dynamodb_memberships import DynamoDBMembershipCandidates
+from cnes_infra.control_plane_store.dynamodb_access_requests import DynamoDBAccessRequests
+from cnes_infra.control_plane_store.dynamodb_adapter import DynamoDBControlPlane
+from packages.cnes_infra.tests.control_plane.test_dynamodb_adapter import (
+    _TABLE_NAME,
+    _create_table,
+)
+from packages.cnes_infra.tests.control_plane.test_dynamodb_stale_gsi import OneItemPageClient
+
+NOW = datetime(2027, 1, 2, 12, tzinfo=UTC)
+TENANT, OTHER = TenantId("354130"), TenantId("355030")
+USER, ISSUER = "user-1", "https://idp.example.test"
+Code = AccessRequestErrorCode
+
+
+class RacingClient:
+    """Executa a escrita concorrente logo antes da transação observada."""
+
+    def __init__(self, client: Any, race: Callable[[], object]) -> None:
+        self._client, self._race = client, race
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._client, name)
+
+    def transact_write_items(self, **request: Any) -> Any:
+        self._race()
+        return self._client.transact_write_items(**request)
+
+
+class FailingClient:
+    def __init__(self, client: Any, operation: str, error: Exception) -> None:
+        self._client, self._operation, self._error = client, operation, error
+
+    def __getattr__(self, name: str) -> Any:
+        return self._fail if name == self._operation else getattr(self._client, name)
+
+    def _fail(self, **_: Any) -> None:
+        raise self._error
+
+
+@pytest.fixture
+def client() -> Iterator[Any]:
+    with mock_aws():
+        dynamodb = boto3.client("dynamodb", region_name="us-east-1")
+        _create_table(dynamodb)
+        yield dynamodb
+
+
+def _store(client: Any) -> DynamoDBAccessRequests:
+    return DynamoDBAccessRequests(client, _TABLE_NAME, lambda: NOW, uuid4)
+
+
+def _control(client: Any) -> DynamoDBControlPlane:
+    return DynamoDBControlPlane(client, _TABLE_NAME, lambda: NOW)
+
+
+def _new(tenant_id: TenantId = TENANT, user_id: str = USER) -> NewAccessRequest:
+    return NewAccessRequest(
+        tenant_id=tenant_id, user_id=user_id, oidc_issuer=ISSUER, email=None, reason="Vigilância"
+    )
+
+
+def _verdict(status: AccessRequestStatus = AccessRequestStatus.APPROVED) -> AccessVerdict:
+    return AccessVerdict(status=status, decided_by="gestor-1", decided_by_name="Gestora")
+
+
+def _decision(status: AccessRequestStatus = AccessRequestStatus.APPROVED) -> AccessDecision:
+    return AccessDecision(**_verdict(status).model_dump(), decided_at=NOW)
+
+
+def _membership(role: str) -> Membership:
+    return Membership(tenant_id=TENANT, user_id=USER, role=role, created_at=NOW, oidc_issuer=ISSUER)
+
+
+def _code(call: Callable[[], object]) -> AccessRequestErrorCode:
+    with pytest.raises(AccessRequestError) as caught:
+        call()
+    return caught.value.code
+
+
+def test_pedido_criado_aparece_para_o_usuario_e_para_o_municipio(client: Any) -> None:
+    store = _store(client)
+    created = store.create(_new())
+
+    assert store.list_by_user(USER) == (created,)
+    assert store.list_by_tenant(TENANT) == (created,)
+    assert store.list_by_user("user-2") == store.list_by_tenant(OTHER) == ()
+
+
+def test_listagem_percorre_todas_as_paginas(client: Any) -> None:
+    store = _store(client)
+    created = {store.create(_new(user_id=f"user-{n}")).request_id for n in range(3)}
+
+    listed = _store(OneItemPageClient(client)).list_by_tenant(TENANT)
+
+    assert {request.request_id for request in listed} == created
+
+
+def test_leitor_de_memberships_ignora_pedido_de_acesso(client: Any) -> None:
+    _store(client).create(_new())
+    candidates = DynamoDBMembershipCandidates(client, _TABLE_NAME)
+    assert candidates.list_candidates(USER) == ()
+
+    _control(client).put_membership(_membership("viewer"))
+    assert candidates.list_candidates(USER) == (TENANT,)
+
+
+def test_recusa_pedido_duplicado_enquanto_pendente(client: Any) -> None:
+    store = _store(client)
+    store.create(_new())
+    assert _code(lambda: store.create(_new())) is Code.PENDING
+
+
+def test_recusa_pedido_de_quem_ja_e_membro(client: Any) -> None:
+    _control(client).put_membership(_membership("viewer"))
+    assert _code(lambda: _store(client).create(_new())) is Code.ALREADY_MEMBER
+
+
+def test_rejeitado_pode_pedir_de_novo_com_outro_id(client: Any) -> None:
+    store = _store(client)
+    first = store.create(_new())
+    store.decide(TENANT, first.request_id, _verdict(AccessRequestStatus.REJECTED))
+    assert _control(client).get_membership(TENANT, USER) is None
+
+    second = store.create(_new())
+
+    assert store.list_by_tenant(TENANT) == (second,)
+    assert second.status is AccessRequestStatus.PENDING
+    stale = _code(lambda: store.decide(TENANT, first.request_id, _verdict()))
+    assert stale is Code.UNKNOWN
+
+
+def test_aprovar_cria_membership_viewer_e_registra_quem_decidiu(client: Any) -> None:
+    store = _store(client)
+    created = store.create(_new())
+
+    decided = store.decide(TENANT, created.request_id, _verdict())
+
+    assert decided.decision == _decision()
+    assert store.list_by_tenant(TENANT) == (decided,)
+    assert _control(client).get_membership(TENANT, USER) == _membership("viewer")
+
+
+def test_aprovar_preserva_membership_ja_existente(client: Any) -> None:
+    store = _store(client)
+    created = store.create(_new())
+    _control(client).put_membership(_membership("gestor"))
+
+    decided = store.decide(TENANT, created.request_id, _verdict())
+
+    assert decided.status is AccessRequestStatus.APPROVED
+    assert _control(client).get_membership(TENANT, USER) == _membership("gestor")
+
+
+def test_pedido_de_outro_municipio_e_desconhecido(client: Any) -> None:
+    store = _store(client)
+    created = store.create(_new())
+    assert _code(lambda: store.decide(OTHER, created.request_id, _verdict())) is Code.UNKNOWN
+    assert store.list_by_tenant(TENANT) == (created,)
+
+
+def test_rejeicao_concorrente_vence_e_aprovacao_nao_concede_acesso(client: Any) -> None:
+    store = _store(client)
+    request_id = store.create(_new()).request_id
+    rejected = _verdict(AccessRequestStatus.REJECTED)
+    racing = _store(RacingClient(client, lambda: store.decide(TENANT, request_id, rejected)))
+
+    assert _code(lambda: racing.decide(TENANT, request_id, _verdict())) is Code.DECIDED
+    assert store.list_by_tenant(TENANT)[0].decision == _decision(AccessRequestStatus.REJECTED)
+    assert _control(client).get_membership(TENANT, USER) is None
+
+
+def test_membership_criada_durante_a_aprovacao_nao_e_sobrescrita(client: Any) -> None:
+    store = _store(client)
+    request_id = store.create(_new()).request_id
+    control = _control(client)
+    racing = _store(RacingClient(client, lambda: control.put_membership(_membership("gestor"))))
+
+    assert _code(lambda: racing.decide(TENANT, request_id, _verdict())) is Code.UNAVAILABLE
+    assert control.get_membership(TENANT, USER) == _membership("gestor")
+    assert store.decide(TENANT, request_id, _verdict()).status is AccessRequestStatus.APPROVED
+
+
+def test_criacao_concorrente_mantem_um_so_pedido(client: Any) -> None:
+    store = _store(client)
+    winners: list[AccessRequest] = []
+    racing = _store(RacingClient(client, lambda: winners.append(store.create(_new()))))
+
+    assert _code(lambda: racing.create(_new())) is Code.PENDING
+    assert store.list_by_tenant(TENANT) == tuple(winners)
+
+
+def _client_error(code: str, *reasons: str) -> ClientError:
+    response: Any = {
+        "Error": {"Code": code, "Message": "x"},
+        "CancellationReasons": [{"Code": reason} for reason in reasons],
+    }
+    return ClientError(response, "TransactWriteItems")
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        _client_error("TransactionCanceledException", "TransactionConflict", "None"),
+        _client_error("InternalServerError"),
+        EndpointConnectionError(endpoint_url="https://dynamodb.test"),
+    ],
+)
+def test_falha_de_escrita_vira_indisponibilidade(client: Any, error: Exception) -> None:
+    failing = _store(FailingClient(client, "transact_write_items", error))
+    assert _code(lambda: failing.create(_new())) is Code.UNAVAILABLE
+
+
+@pytest.mark.parametrize("operation", ["query", "get_item"])
+def test_falha_de_leitura_vira_indisponibilidade(client: Any, operation: str) -> None:
+    failing = _store(FailingClient(client, operation, _client_error("InternalServerError")))
+    calls = {
+        "query": lambda: failing.list_by_user(USER),
+        "get_item": lambda: failing.create(_new()),
+    }
+    assert _code(calls[operation]) is Code.UNAVAILABLE

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
 from typing import TYPE_CHECKING, Protocol, cast
+from uuid import uuid4
 
 from central_api.auth import MembershipAuthorizer
 from central_api.services import (
@@ -41,6 +42,7 @@ from cnes_infra.billing.wiring import (
     build_billing_enforcement,
     build_execution_callbacks,
 )
+from cnes_infra.control_plane_store import DynamoDBAccessRequests
 from cnes_infra.executor import (
     ProductionNetworkPolicy,
     StepFunctionsExecutor,
@@ -89,6 +91,7 @@ class _AwsBilling:
 class AwsApiServices:
     membership_authorizer: MembershipAuthorizer
     serving_access: S3SignedServingAccess
+    access_requests: DynamoDBAccessRequests
     billing_storage: BillingStorage | None = None
     dashboard_reads: DashboardReads | None = None
 
@@ -210,6 +213,7 @@ def _aws_api_services(
     return AwsApiServices(
         MembershipAuthorizer(core.control_plane, candidates),
         serving,
+        DynamoDBAccessRequests(clients.dynamodb, settings.control_plane_table, _utc_now, uuid4),
         BillingStorage(clients.dynamodb, settings.control_plane_table),
         DashboardReads(
             cast("DashboardCatalog", core.control_plane),
