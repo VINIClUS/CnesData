@@ -53,12 +53,14 @@ ADMIN = "admin-token"
 PEER = ("10.241.73.2", 50000)
 BODY = b"parquet-bytes"
 COMPETENCIA = "2026-01"
+PRODUCTION_COMPETENCIA = "2025-11"
 MANIFESTS = "POST /api/v1/edge/raw-manifests"
 SERVING = "GET /api/v1/dashboard/serving/{dataset}/{document}"
 DASHBOARD_READS = {
     "/api/v1/dashboard/competences": {"dataset": "cnes"},
     "/api/v1/dashboard/runs": {"limit": "20"},
     "/api/v1/dashboard/sources": {"competencia": COMPETENCIA},
+    "/api/v1/dashboard/production": {"competencia": PRODUCTION_COMPETENCIA},
 }
 _HEX = re.compile(r"(?<=#)[0-9a-f]+(?=#|$)")
 _TRANSACT = {
@@ -157,6 +159,9 @@ def _seed() -> None:
     _stage_objects(S3ObjectStore(s3, bucket), publication)
     control.put_run(_publishing_run(publication))
     control.publish_dataset(_publish_command(publication))
+    from apps.central_api.tests.production_support import seed_production
+
+    seed_production(control, S3ObjectStore(s3, bucket), PRODUCTION_COMPETENCIA)
     failed = Publication("sia", "trace-failed-run", expected=None)
     control.put_run(_publishing_run(failed).model_copy(update={"state": RunState.FAILED}))
 

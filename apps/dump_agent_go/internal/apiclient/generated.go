@@ -56,6 +56,60 @@ func (e LeadCreateInterest) Valid() bool {
 	}
 }
 
+// Defines values for ProductionDataset.
+const (
+	ProductionDatasetBpa  ProductionDataset = "bpa"
+	ProductionDatasetCnes ProductionDataset = "cnes"
+	ProductionDatasetSia  ProductionDataset = "sia"
+	ProductionDatasetSihd ProductionDataset = "sihd"
+)
+
+// Valid indicates whether the value is a known member of the ProductionDataset enum.
+func (e ProductionDataset) Valid() bool {
+	switch e {
+	case ProductionDatasetBpa:
+		return true
+	case ProductionDatasetCnes:
+		return true
+	case ProductionDatasetSia:
+		return true
+	case ProductionDatasetSihd:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProductionSource.
+const (
+	ProductionSourceBPAC      ProductionSource = "BPA_C"
+	ProductionSourceBPAI      ProductionSource = "BPA_I"
+	ProductionSourceSIAAPA    ProductionSource = "SIA_APA"
+	ProductionSourceSIABPI    ProductionSource = "SIA_BPI"
+	ProductionSourceSIABPIHST ProductionSource = "SIA_BPIHST"
+	ProductionSourceSIHD      ProductionSource = "SIHD"
+)
+
+// Valid indicates whether the value is a known member of the ProductionSource enum.
+func (e ProductionSource) Valid() bool {
+	switch e {
+	case ProductionSourceBPAC:
+		return true
+	case ProductionSourceBPAI:
+		return true
+	case ProductionSourceSIAAPA:
+		return true
+	case ProductionSourceSIABPI:
+		return true
+	case ProductionSourceSIABPIHST:
+		return true
+	case ProductionSourceSIHD:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RawEnqueueRequestCnesSnapshotMode.
 const (
 	RawEnqueueRequestCnesSnapshotModeDELTA RawEnqueueRequestCnesSnapshotMode = "DELTA"
@@ -184,22 +238,22 @@ func (e SourceType) Valid() bool {
 
 // Defines values for ListCompetencesApiV1DashboardCompetencesGetParamsDataset.
 const (
-	Bpa  ListCompetencesApiV1DashboardCompetencesGetParamsDataset = "bpa"
-	Cnes ListCompetencesApiV1DashboardCompetencesGetParamsDataset = "cnes"
-	Sia  ListCompetencesApiV1DashboardCompetencesGetParamsDataset = "sia"
-	Sihd ListCompetencesApiV1DashboardCompetencesGetParamsDataset = "sihd"
+	ListCompetencesApiV1DashboardCompetencesGetParamsDatasetBpa  ListCompetencesApiV1DashboardCompetencesGetParamsDataset = "bpa"
+	ListCompetencesApiV1DashboardCompetencesGetParamsDatasetCnes ListCompetencesApiV1DashboardCompetencesGetParamsDataset = "cnes"
+	ListCompetencesApiV1DashboardCompetencesGetParamsDatasetSia  ListCompetencesApiV1DashboardCompetencesGetParamsDataset = "sia"
+	ListCompetencesApiV1DashboardCompetencesGetParamsDatasetSihd ListCompetencesApiV1DashboardCompetencesGetParamsDataset = "sihd"
 )
 
 // Valid indicates whether the value is a known member of the ListCompetencesApiV1DashboardCompetencesGetParamsDataset enum.
 func (e ListCompetencesApiV1DashboardCompetencesGetParamsDataset) Valid() bool {
 	switch e {
-	case Bpa:
+	case ListCompetencesApiV1DashboardCompetencesGetParamsDatasetBpa:
 		return true
-	case Cnes:
+	case ListCompetencesApiV1DashboardCompetencesGetParamsDatasetCnes:
 		return true
-	case Sia:
+	case ListCompetencesApiV1DashboardCompetencesGetParamsDatasetSia:
 		return true
-	case Sihd:
+	case ListCompetencesApiV1DashboardCompetencesGetParamsDatasetSihd:
 		return true
 	default:
 		return false
@@ -218,6 +272,16 @@ type ActivateConfirmResponse struct {
 	Status           string `json:"status"`
 }
 
+// AdmissionsResponse defines model for AdmissionsResponse.
+type AdmissionsResponse struct {
+	ApprovedCents             int                          `json:"approved_cents"`
+	ApprovedCentsPerAdmission int                          `json:"approved_cents_per_admission"`
+	ByHospital                []HospitalAdmissionsResponse `json:"by_hospital"`
+
+	// Total AIHs distintas; menor que a soma dos hospitais se uma AIH cita mais de um.
+	Total int `json:"total"`
+}
+
 // AgentResponse defines model for AgentResponse.
 type AgentResponse struct {
 	AgentId    string     `json:"agent_id"`
@@ -234,6 +298,21 @@ type AgentWhoamiResponse struct {
 	AgentId   string `json:"agent_id"`
 	MachineId string `json:"machine_id"`
 	TenantId  string `json:"tenant_id"`
+}
+
+// ApprovedValueResponse defines model for ApprovedValueResponse.
+type ApprovedValueResponse struct {
+	Cents int `json:"cents"`
+
+	// PreviousCents Competência anterior; null se não publicada ou, no total, com outras fontes.
+	PreviousCents int `json:"previous_cents"`
+}
+
+// ApprovedValuesResponse defines model for ApprovedValuesResponse.
+type ApprovedValuesResponse struct {
+	Sia   ApprovedValueResponse `json:"sia"`
+	Sihd  ApprovedValueResponse `json:"sihd"`
+	Total ApprovedValueResponse `json:"total"`
 }
 
 // AwsMeResponse defines model for AwsMeResponse.
@@ -316,6 +395,14 @@ type CompetenceResponse struct {
 	RunId       string    `json:"run_id"`
 }
 
+// CoverageResponse defines model for CoverageResponse.
+type CoverageResponse struct {
+	// NetworkTotal Estabelecimentos do CNES publicado; null sem publicação do CNES.
+	NetworkTotal            int `json:"network_total"`
+	WithProduction          int `json:"with_production"`
+	WithProductionInNetwork int `json:"with_production_in_network"`
+}
+
 // DeviceAuthorizationRequest Request body for POST /oauth/device_authorization (RFC 8628 §3.1).
 type DeviceAuthorizationRequest struct {
 	ClientId string `json:"client_id"`
@@ -351,6 +438,18 @@ type ErrorDetail struct {
 	Detail string `json:"detail"`
 }
 
+// GroupVolumeResponse defines model for GroupVolumeResponse.
+type GroupVolumeResponse struct {
+	AmbulatoryApprovedCents int `json:"ambulatory_approved_cents"`
+	AmbulatoryQuantity      int `json:"ambulatory_quantity"`
+
+	// Code Grupo SIGTAP; null se o código não tem grupo oficial.
+	Code                  string `json:"code"`
+	HospitalApprovedCents int    `json:"hospital_approved_cents"`
+	HospitalQuantity      int    `json:"hospital_quantity"`
+	Name                  string `json:"name"`
+}
+
 // HTTPValidationError defines model for HTTPValidationError.
 type HTTPValidationError struct {
 	Detail *[]ValidationError `json:"detail,omitempty"`
@@ -373,6 +472,14 @@ type HeartbeatResponse struct {
 	FencingToken int       `json:"fencing_token"`
 	JobId        string    `json:"job_id"`
 	LeaseUntil   time.Time `json:"lease_until"`
+}
+
+// HospitalAdmissionsResponse defines model for HospitalAdmissionsResponse.
+type HospitalAdmissionsResponse struct {
+	Admissions                int    `json:"admissions"`
+	ApprovedCents             int    `json:"approved_cents"`
+	ApprovedCentsPerAdmission int    `json:"approved_cents_per_admission"`
+	Cnes                      string `json:"cnes"`
 }
 
 // HostedSessionOut defines model for HostedSessionOut.
@@ -422,6 +529,48 @@ type PortalCreate struct {
 	BillingAccountId string `json:"billing_account_id"`
 	IdempotencyKey   string `json:"idempotency_key"`
 }
+
+// PossibleOverlapResponse defines model for PossibleOverlapResponse.
+type PossibleOverlapResponse struct {
+	// EstimatedCanonicalRows Mínimo de registros distintos.
+	EstimatedCanonicalRows int `json:"estimated_canonical_rows"`
+
+	// PossibleOverlapRows Máximo de linhas repetidas; indício, não duplicidade confirmada por linha.
+	PossibleOverlapRows int `json:"possible_overlap_rows"`
+
+	// ReceivedRows Linhas de SIA_BPI, SIA_BPIHST e BPA_I.
+	ReceivedRows int `json:"received_rows"`
+}
+
+// ProcedureTotalsResponse defines model for ProcedureTotalsResponse.
+type ProcedureTotalsResponse struct {
+	// Ambulatory Quantidade de SIA e BPA, menos a sobreposição possível do individualizado.
+	Ambulatory int `json:"ambulatory"`
+	Hospital   int `json:"hospital"`
+}
+
+// ProductionDataset defines model for ProductionDataset.
+type ProductionDataset string
+
+// ProductionResponse defines model for ProductionResponse.
+type ProductionResponse struct {
+	Admissions     AdmissionsResponse     `json:"admissions"`
+	ApprovedValue  ApprovedValuesResponse `json:"approved_value"`
+	BySource       []SourceVolumeResponse `json:"by_source"`
+	Competencia    string                 `json:"competencia"`
+	Coverage       CoverageResponse       `json:"coverage"`
+	Groups         []GroupVolumeResponse  `json:"groups"`
+	MissingSources []ProductionDataset    `json:"missing_sources"`
+
+	// PossibleOverlap null se SIA ou BPA não foi publicado.
+	PossibleOverlap PossibleOverlapResponse     `json:"possible_overlap"`
+	Procedures      ProcedureTotalsResponse     `json:"procedures"`
+	Publications    []SourcePublicationResponse `json:"publications"`
+	Series          []SeriesPointResponse       `json:"series"`
+}
+
+// ProductionSource defines model for ProductionSource.
+type ProductionSource string
 
 // ProvisionCertRequest defines model for ProvisionCertRequest.
 type ProvisionCertRequest struct {
@@ -535,8 +684,22 @@ type RunResponse struct {
 // RunState defines model for RunState.
 type RunState string
 
+// SeriesPointResponse defines model for SeriesPointResponse.
+type SeriesPointResponse struct {
+	Competencia string `json:"competencia"`
+	SiaCents    int    `json:"sia_cents"`
+	SihdCents   int    `json:"sihd_cents"`
+}
+
 // SnapshotMode defines model for SnapshotMode.
 type SnapshotMode string
+
+// SourcePublicationResponse defines model for SourcePublicationResponse.
+type SourcePublicationResponse struct {
+	Dataset     ProductionDataset `json:"dataset"`
+	PublishedAt time.Time         `json:"published_at"`
+	RunId       string            `json:"run_id"`
+}
 
 // SourceResponse defines model for SourceResponse.
 type SourceResponse struct {
@@ -556,6 +719,17 @@ type SourceResponse struct {
 
 // SourceType defines model for SourceType.
 type SourceType string
+
+// SourceVolumeResponse defines model for SourceVolumeResponse.
+type SourceVolumeResponse struct {
+	// ApprovedCents null na fonte que não traz valor.
+	ApprovedCents int `json:"approved_cents"`
+	Quantity      int `json:"quantity"`
+
+	// Rows Linhas recebidas; null no SIHD, que não as publica.
+	Rows   int              `json:"rows"`
+	Source ProductionSource `json:"source"`
+}
 
 // SourcesResponse defines model for SourcesResponse.
 type SourcesResponse struct {
@@ -693,6 +867,11 @@ type ListCompetencesApiV1DashboardCompetencesGetParams struct {
 
 // ListCompetencesApiV1DashboardCompetencesGetParamsDataset defines parameters for ListCompetencesApiV1DashboardCompetencesGet.
 type ListCompetencesApiV1DashboardCompetencesGetParamsDataset string
+
+// ReadProductionApiV1DashboardProductionGetParams defines parameters for ReadProductionApiV1DashboardProductionGet.
+type ReadProductionApiV1DashboardProductionGetParams struct {
+	Competencia string `form:"competencia" json:"competencia"`
+}
 
 // ListRunsApiV1DashboardRunsGetParams defines parameters for ListRunsApiV1DashboardRunsGet.
 type ListRunsApiV1DashboardRunsGetParams struct {
@@ -2069,6 +2248,16 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/dashboard/memberships (the `MembershipsApiV1DashboardMembershipsGet` operationId).
 	MembershipsApiV1DashboardMembershipsGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ReadProductionApiV1DashboardProductionGet Read Production
+	//
+	// Resume a produção de SIA, BPA e SIHD na competência e o valor das seis últimas.
+	//
+	// Valores em centavos; valor aprovado não representa pagamento. Fonte sem publicação, ou fora da
+	// retenção do plano, entra em missing_sources e deixa nulo só o que depende dela.
+	//
+	// Corresponds with GET /api/v1/dashboard/production (the `ReadProductionApiV1DashboardProductionGet` operationId).
+	ReadProductionApiV1DashboardProductionGet(ctx context.Context, params *ReadProductionApiV1DashboardProductionGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListRunsApiV1DashboardRunsGet List Runs
 	//
 	// Lista as últimas execuções do município, da mais nova para a mais antiga.
@@ -2614,6 +2803,26 @@ func (c *Client) ListCompetencesApiV1DashboardCompetencesGet(ctx context.Context
 // Corresponds with GET /api/v1/dashboard/memberships (the `MembershipsApiV1DashboardMembershipsGet` operationId).
 func (c *Client) MembershipsApiV1DashboardMembershipsGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMembershipsApiV1DashboardMembershipsGetRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadProductionApiV1DashboardProductionGet Read Production
+//
+// Resume a produção de SIA, BPA e SIHD na competência e o valor das seis últimas.
+//
+// Valores em centavos; valor aprovado não representa pagamento. Fonte sem publicação, ou fora da
+// retenção do plano, entra em missing_sources e deixa nulo só o que depende dela.
+//
+// Corresponds with GET /api/v1/dashboard/production (the `ReadProductionApiV1DashboardProductionGet` operationId).
+func (c *Client) ReadProductionApiV1DashboardProductionGet(ctx context.Context, params *ReadProductionApiV1DashboardProductionGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadProductionApiV1DashboardProductionGetRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3673,6 +3882,56 @@ func NewMembershipsApiV1DashboardMembershipsGetRequest(server string) (*http.Req
 	return req, nil
 }
 
+// NewReadProductionApiV1DashboardProductionGetRequest constructs an http.Request for the ReadProductionApiV1DashboardProductionGet method
+func NewReadProductionApiV1DashboardProductionGetRequest(server string, params *ReadProductionApiV1DashboardProductionGetParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/dashboard/production")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "competencia", params.Competencia, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListRunsApiV1DashboardRunsGetRequest constructs an http.Request for the ListRunsApiV1DashboardRunsGet method
 func NewListRunsApiV1DashboardRunsGetRequest(server string, params *ListRunsApiV1DashboardRunsGetParams) (*http.Request, error) {
 	var err error
@@ -4461,6 +4720,18 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/dashboard/memberships (the `MembershipsApiV1DashboardMembershipsGet` operationId).
 	MembershipsApiV1DashboardMembershipsGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*MembershipsApiV1DashboardMembershipsGetResponse, error)
+
+	// ReadProductionApiV1DashboardProductionGetWithResponse Read Production
+	//
+	// Resume a produção de SIA, BPA e SIHD na competência e o valor das seis últimas.
+	//
+	// Valores em centavos; valor aprovado não representa pagamento. Fonte sem publicação, ou fora da
+	// retenção do plano, entra em missing_sources e deixa nulo só o que depende dela.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/dashboard/production (the `ReadProductionApiV1DashboardProductionGet` operationId).
+	ReadProductionApiV1DashboardProductionGetWithResponse(ctx context.Context, params *ReadProductionApiV1DashboardProductionGetParams, reqEditors ...RequestEditorFn) (*ReadProductionApiV1DashboardProductionGetResponse, error)
 
 	// ListRunsApiV1DashboardRunsGetWithResponse List Runs
 	//
@@ -5782,6 +6053,89 @@ func (r MembershipsApiV1DashboardMembershipsGetResponse) ContentType() string {
 	return ""
 }
 
+type ReadProductionApiV1DashboardProductionGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductionResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReadProductionApiV1DashboardProductionGetResponse) GetJSON200() *ProductionResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReadProductionApiV1DashboardProductionGetResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReadProductionApiV1DashboardProductionGetResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReadProductionApiV1DashboardProductionGetResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReadProductionApiV1DashboardProductionGetResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ReadProductionApiV1DashboardProductionGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReadProductionApiV1DashboardProductionGetResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadProductionApiV1DashboardProductionGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadProductionApiV1DashboardProductionGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadProductionApiV1DashboardProductionGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadProductionApiV1DashboardProductionGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListRunsApiV1DashboardRunsGetResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -7065,6 +7419,24 @@ func (c *ClientWithResponses) MembershipsApiV1DashboardMembershipsGetWithRespons
 	return ParseMembershipsApiV1DashboardMembershipsGetResponse(rsp)
 }
 
+// ReadProductionApiV1DashboardProductionGetWithResponse Read Production
+//
+// Resume a produção de SIA, BPA e SIHD na competência e o valor das seis últimas.
+//
+// Valores em centavos; valor aprovado não representa pagamento. Fonte sem publicação, ou fora da
+// retenção do plano, entra em missing_sources e deixa nulo só o que depende dela.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/dashboard/production (the `ReadProductionApiV1DashboardProductionGet` operationId).
+func (c *ClientWithResponses) ReadProductionApiV1DashboardProductionGetWithResponse(ctx context.Context, params *ReadProductionApiV1DashboardProductionGetParams, reqEditors ...RequestEditorFn) (*ReadProductionApiV1DashboardProductionGetResponse, error) {
+	rsp, err := c.ReadProductionApiV1DashboardProductionGet(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadProductionApiV1DashboardProductionGetResponse(rsp)
+}
+
 // ListRunsApiV1DashboardRunsGetWithResponse List Runs
 //
 // Lista as últimas execuções do município, da mais nova para a mais antiga.
@@ -8281,6 +8653,74 @@ func ParseMembershipsApiV1DashboardMembershipsGetResponse(rsp *http.Response) (*
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReadProductionApiV1DashboardProductionGetResponse parses an HTTP response from a ReadProductionApiV1DashboardProductionGetWithResponse call
+func ParseReadProductionApiV1DashboardProductionGetResponse(rsp *http.Response) (*ReadProductionApiV1DashboardProductionGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadProductionApiV1DashboardProductionGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductionResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ErrorDetail

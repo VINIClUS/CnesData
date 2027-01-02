@@ -115,9 +115,9 @@ Leitor e escritor são a API (A), o processor (P) e o worker de cobrança (W).
 **Outbox** é a fila de eventos gravada na mesma transação da mudança que a originou. O
 **fence** é a trava que impede novas execuções durante uma promoção.
 
-`/competences` e `/runs` leem todos os `RUN#` e `VERSION#` do tenant (um dataset só, no caso das
-versões de `/competences`) a cada chamada, e esses itens não expiram. Se o volume crescer, a saída
-é um índice por tenant e data de criação, com leitura limitada à página; não existe hoje.
+`/competences`, `/runs` e `/production` leem todos os `RUN#` e `VERSION#` do tenant (um dataset só,
+no caso das versões de `/competences`) a cada chamada, e esses itens não expiram. Se o volume
+crescer, a saída é um índice por tenant e data de criação, com leitura limitada à página; não existe.
 
 Itens de cobrança, cujo fluxo está em [billing-flow.md](billing-flow.md). Eles dependem de
 `BILLING_MODE=stripe`, exceto `RUN_BILLING`, que a criação de run sem medição também grava. Abaixo,

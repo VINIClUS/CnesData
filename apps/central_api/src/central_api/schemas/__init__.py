@@ -1,5 +1,6 @@
 """Fachada de central_api.schemas."""
 
+from central_api.schemas.production import ProductionResponse
 from central_api.schemas.raw_api import (
     EdgeIdentity,
     EdgeJobResponse,
@@ -15,6 +16,7 @@ __all__ = (
     "EdgeJobResponse",
     "HeartbeatRequest",
     "HeartbeatResponse",
+    "ProductionResponse",
     "RawManifestResponse",
     "RawManifestSubmission",
     "RawUploadResponse",

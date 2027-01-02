@@ -5,12 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
+from central_api.services.production import load_production, production_keys
 from central_api.services.published_reader import ImmutableCache, PublishedReader
 from central_api.services.run_history import RunCatalog, RunHistory
 from central_api.services.source_inventory import InventoryCatalog, SourceInventory
 from cnes_domain.source_catalog import build_source_catalog
 
 if TYPE_CHECKING:
+    from central_api.services.production import Production
     from central_api.services.published_reader import Publication
     from central_api.services.run_history import RunSummary
     from central_api.services.serving_entitlement import ServingEntitlement
@@ -76,3 +78,21 @@ class DashboardReads:
         self._entitlement.observe(request, None if newest is None else lambda: newest)
         receipts = self._inventory.receipts(request.tenant_id, heads, window)
         return SourcesSnapshot(receipts, self._inventory.agents(request.tenant_id))
+
+    def production(self, request: ServingRequest, competencia: str) -> Production:
+        """Returns: Produção da competência; publicação fora da retenção conta como ausente.
+
+        Raises: ServingUnavailable: Entitlement, publicação inválida, ou todas as publicações da
+            competência fora da retenção.
+        """
+        window = self._entitlement.window(request)
+        found = self._reader.current_of(request.tenant_id, production_keys(competencia))
+        newest = max(
+            (item.published_at for (_, month), item in found.items() if month == competencia),
+            default=None,
+        )
+        if newest is not None:
+            self._entitlement.require(request, window, newest)
+        self._entitlement.observe(request, None if newest is None else lambda: newest)
+        allowed = {key: item for key, item in found.items() if window.allows(item.published_at)}
+        return load_production(self._reader, competencia, allowed)

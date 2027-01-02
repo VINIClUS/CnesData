@@ -41,6 +41,46 @@
         "title": "ActivateConfirmResponse",
         "type": "object"
       },
+      "AdmissionsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_cents": {
+            "title": "Approved Cents",
+            "type": "integer"
+          },
+          "approved_cents_per_admission": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Cents Per Admission"
+          },
+          "by_hospital": {
+            "items": {
+              "$ref": "#/components/schemas/HospitalAdmissionsResponse"
+            },
+            "title": "By Hospital",
+            "type": "array"
+          },
+          "total": {
+            "description": "AIHs distintas; menor que a soma dos hospitais se uma AIH cita mais de um.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "approved_cents",
+          "approved_cents_per_admission",
+          "by_hospital"
+        ],
+        "title": "AdmissionsResponse",
+        "type": "object"
+      },
       "AgentResponse": {
         "additionalProperties": false,
         "properties": {
@@ -113,6 +153,64 @@
           "machine_id"
         ],
         "title": "AgentWhoamiResponse",
+        "type": "object"
+      },
+      "ApprovedValueResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cents"
+          },
+          "previous_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Competência anterior; null se não publicada ou, no total, com outras fontes.",
+            "title": "Previous Cents"
+          }
+        },
+        "required": [
+          "cents",
+          "previous_cents"
+        ],
+        "title": "ApprovedValueResponse",
+        "type": "object"
+      },
+      "ApprovedValuesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "sia": {
+            "$ref": "#/components/schemas/ApprovedValueResponse",
+            "description": "Só APAC: as demais fontes não trazem valor."
+          },
+          "sihd": {
+            "$ref": "#/components/schemas/ApprovedValueResponse",
+            "description": "Inclui AIH rejeitada: a publicação não traz a situação da AIH."
+          },
+          "total": {
+            "$ref": "#/components/schemas/ApprovedValueResponse",
+            "description": "Soma das fontes publicadas."
+          }
+        },
+        "required": [
+          "sia",
+          "sihd",
+          "total"
+        ],
+        "title": "ApprovedValuesResponse",
         "type": "object"
       },
       "AwsMeResponse": {
@@ -475,6 +573,52 @@
         "title": "CompetenceResponse",
         "type": "object"
       },
+      "CoverageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "network_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Estabelecimentos do CNES publicado; null sem publicação do CNES.",
+            "title": "Network Total"
+          },
+          "with_production": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Production"
+          },
+          "with_production_in_network": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Production In Network"
+          }
+        },
+        "required": [
+          "with_production",
+          "with_production_in_network",
+          "network_total"
+        ],
+        "title": "CoverageResponse",
+        "type": "object"
+      },
       "DeviceAuthorizationRequest": {
         "description": "Request body for POST /oauth/device_authorization (RFC 8628 §3.1).",
         "properties": {
@@ -612,6 +756,88 @@
         "title": "ErrorDetail",
         "type": "object"
       },
+      "GroupVolumeResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "ambulatory_approved_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ambulatory Approved Cents"
+          },
+          "ambulatory_quantity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ambulatory Quantity"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Grupo SIGTAP; null se o código não tem grupo oficial.",
+            "title": "Code"
+          },
+          "hospital_approved_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hospital Approved Cents"
+          },
+          "hospital_quantity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hospital Quantity"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "ambulatory_quantity",
+          "ambulatory_approved_cents",
+          "hospital_quantity",
+          "hospital_approved_cents"
+        ],
+        "title": "GroupVolumeResponse",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -689,6 +915,49 @@
           "lease_until"
         ],
         "title": "HeartbeatResponse",
+        "type": "object"
+      },
+      "HospitalAdmissionsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "admissions": {
+            "title": "Admissions",
+            "type": "integer"
+          },
+          "approved_cents": {
+            "title": "Approved Cents",
+            "type": "integer"
+          },
+          "approved_cents_per_admission": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Cents Per Admission"
+          },
+          "cnes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cnes"
+          }
+        },
+        "required": [
+          "cnes",
+          "admissions",
+          "approved_cents",
+          "approved_cents_per_admission"
+        ],
+        "title": "HospitalAdmissionsResponse",
         "type": "object"
       },
       "HostedSessionOut": {
@@ -869,6 +1138,176 @@
         ],
         "title": "PortalCreate",
         "type": "object"
+      },
+      "PossibleOverlapResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "estimated_canonical_rows": {
+            "description": "Mínimo de registros distintos.",
+            "title": "Estimated Canonical Rows",
+            "type": "integer"
+          },
+          "possible_overlap_rows": {
+            "description": "Máximo de linhas repetidas; indício, não duplicidade confirmada por linha.",
+            "title": "Possible Overlap Rows",
+            "type": "integer"
+          },
+          "received_rows": {
+            "description": "Linhas de SIA_BPI, SIA_BPIHST e BPA_I.",
+            "title": "Received Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "received_rows",
+          "estimated_canonical_rows",
+          "possible_overlap_rows"
+        ],
+        "title": "PossibleOverlapResponse",
+        "type": "object"
+      },
+      "ProcedureTotalsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "ambulatory": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Quantidade de SIA e BPA, menos a sobreposição possível do individualizado.",
+            "title": "Ambulatory"
+          },
+          "hospital": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hospital"
+          }
+        },
+        "required": [
+          "ambulatory",
+          "hospital"
+        ],
+        "title": "ProcedureTotalsResponse",
+        "type": "object"
+      },
+      "ProductionDataset": {
+        "enum": [
+          "sia",
+          "bpa",
+          "sihd",
+          "cnes"
+        ],
+        "type": "string"
+      },
+      "ProductionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "admissions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdmissionsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approved_value": {
+            "$ref": "#/components/schemas/ApprovedValuesResponse"
+          },
+          "by_source": {
+            "items": {
+              "$ref": "#/components/schemas/SourceVolumeResponse"
+            },
+            "title": "By Source",
+            "type": "array"
+          },
+          "competencia": {
+            "title": "Competencia",
+            "type": "string"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/CoverageResponse"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupVolumeResponse"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "missing_sources": {
+            "items": {
+              "$ref": "#/components/schemas/ProductionDataset"
+            },
+            "title": "Missing Sources",
+            "type": "array"
+          },
+          "possible_overlap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PossibleOverlapResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null se SIA ou BPA não foi publicado."
+          },
+          "procedures": {
+            "$ref": "#/components/schemas/ProcedureTotalsResponse"
+          },
+          "publications": {
+            "items": {
+              "$ref": "#/components/schemas/SourcePublicationResponse"
+            },
+            "title": "Publications",
+            "type": "array"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesPointResponse"
+            },
+            "title": "Series",
+            "type": "array"
+          }
+        },
+        "required": [
+          "competencia",
+          "missing_sources",
+          "publications",
+          "approved_value",
+          "procedures",
+          "coverage",
+          "series",
+          "by_source",
+          "groups",
+          "admissions",
+          "possible_overlap"
+        ],
+        "title": "ProductionResponse",
+        "type": "object"
+      },
+      "ProductionSource": {
+        "enum": [
+          "SIA_APA",
+          "SIA_BPI",
+          "SIA_BPIHST",
+          "BPA_C",
+          "BPA_I",
+          "SIHD"
+        ],
+        "type": "string"
       },
       "ProvisionCertRequest": {
         "properties": {
@@ -1359,6 +1798,44 @@
         "title": "RunState",
         "type": "string"
       },
+      "SeriesPointResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "competencia": {
+            "title": "Competencia",
+            "type": "string"
+          },
+          "sia_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sia Cents"
+          },
+          "sihd_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sihd Cents"
+          }
+        },
+        "required": [
+          "competencia",
+          "sia_cents",
+          "sihd_cents"
+        ],
+        "title": "SeriesPointResponse",
+        "type": "object"
+      },
       "SnapshotMode": {
         "enum": [
           "FULL",
@@ -1366,6 +1843,30 @@
         ],
         "title": "SnapshotMode",
         "type": "string"
+      },
+      "SourcePublicationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "dataset": {
+            "$ref": "#/components/schemas/ProductionDataset"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset",
+          "run_id",
+          "published_at"
+        ],
+        "title": "SourcePublicationResponse",
+        "type": "object"
       },
       "SourceResponse": {
         "additionalProperties": false,
@@ -1450,6 +1951,50 @@
         ],
         "title": "SourceType",
         "type": "string"
+      },
+      "SourceVolumeResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null na fonte que não traz valor.",
+            "title": "Approved Cents"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Linhas recebidas; null no SIHD, que não as publica.",
+            "title": "Rows"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ProductionSource"
+          }
+        },
+        "required": [
+          "source",
+          "rows",
+          "quantity",
+          "approved_cents"
+        ],
+        "title": "SourceVolumeResponse",
+        "type": "object"
       },
       "SourcesResponse": {
         "additionalProperties": false,
@@ -3144,6 +3689,100 @@
         "summary": "Memberships",
         "tags": [
           "dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/production": {
+      "get": {
+        "description": "Resume a produção de SIA, BPA e SIHD na competência e o valor das seis últimas.\n\nValores em centavos; valor aprovado não representa pagamento. Fonte sem publicação, ou fora da\nretenção do plano, entra em missing_sources e deixa nulo só o que depende dela.",
+        "operationId": "read_production_api_v1_dashboard_production_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "competencia",
+            "required": true,
+            "schema": {
+              "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+              "title": "Competencia",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read Production",
+        "tags": [
+          "dashboard-production"
         ]
       }
     },
