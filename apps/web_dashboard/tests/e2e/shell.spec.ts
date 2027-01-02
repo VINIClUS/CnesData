@@ -66,6 +66,7 @@ test("teclado_pula_para_o_conteudo_e_mostra_foco_de_2px", async ({ page }) => {
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Ir para o conteúdo" });
   await expect(skip).toBeFocused();
+  expect((await skip.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await page.keyboard.press("Tab");
   const panorama = page.getByRole("link", { name: "Panorama" });
   await expect(panorama).toBeFocused();
@@ -98,12 +99,13 @@ test("tema_escuro_persiste_apos_recarregar", async ({ page }) => {
 });
 
 test("movimento_reduzido_desliga_transicoes", async ({ page }) => {
+  await page.getByRole("link", { name: "Ativar agente" }).click();
+  const button = page.getByRole("button", { name: "Aprovar" });
+  const seconds = () =>
+    button.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration));
+  expect(await seconds()).toBeGreaterThan(0.1);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const button = page.getByRole("button", { name: "Tema Escuro" });
-  const seconds = await button.evaluate((el) =>
-    parseFloat(getComputedStyle(el).transitionDuration),
-  );
-  expect(seconds).toBeLessThan(0.001);
+  expect(await seconds()).toBeLessThan(0.001);
 });
 
 for (const width of [360, 390]) {

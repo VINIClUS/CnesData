@@ -58,9 +58,9 @@ export function LoginForm() {
         <ArrowRight aria-hidden="true" />
       </Button>
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <span className="bg-border h-px flex-1" />
+        <span className="h-px flex-1 bg-nd-border" />
         {f.or}
-        <span className="bg-border h-px flex-1" />
+        <span className="h-px flex-1 bg-nd-border" />
       </div>
       <Button
         type="button"

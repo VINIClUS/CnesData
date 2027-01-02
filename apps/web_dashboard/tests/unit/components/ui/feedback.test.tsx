@@ -11,7 +11,10 @@ describe("Pagination", () => {
     const onPageChange = vi.fn();
     render(<Pagination page={1} pageSize={8} total={42} onPageChange={onPageChange} />);
     expect(screen.getByText("1–8 de 42 registros")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Anterior" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Anterior" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Próxima" }));
     expect(onPageChange).toHaveBeenCalledWith(2);
   });
@@ -20,7 +23,11 @@ describe("Pagination", () => {
     const onPageChange = vi.fn();
     render(<Pagination page={6} pageSize={8} total={42} onPageChange={onPageChange} />);
     expect(screen.getByText("41–42 de 42 registros")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Próxima" })).toBeDisabled();
+    const next = screen.getByRole("button", { name: "Próxima" });
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(next);
+    expect(next).toHaveFocus();
+    expect(onPageChange).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Anterior" }));
     expect(onPageChange).toHaveBeenCalledWith(5);
   });
@@ -28,7 +35,9 @@ describe("Pagination", () => {
   test("lista_vazia_mostra_zero_e_bloqueia_os_dois_lados", () => {
     render(<Pagination page={1} pageSize={8} total={0} onPageChange={vi.fn()} />);
     expect(screen.getByText("0–0 de 0 registros")).toBeInTheDocument();
-    for (const button of screen.getAllByRole("button")) expect(button).toBeDisabled();
+    for (const button of screen.getAllByRole("button")) {
+      expect(button).toHaveAttribute("aria-disabled", "true");
+    }
   });
 });
 
