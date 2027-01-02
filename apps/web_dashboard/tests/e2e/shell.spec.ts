@@ -77,6 +77,35 @@ test("teclado_pula_para_o_conteudo_e_mostra_foco_de_2px", async ({ page }) => {
   await expect(page.getByRole("main")).toBeFocused();
 });
 
+for (const width of [1280, 390]) {
+  test(`ordem_de_foco_do_cabecalho_segue_a_visual_a_${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const header = page.getByRole("banner");
+    await expect(header.getByRole("combobox")).toBeVisible();
+    const boxes: { x: number; y: number }[] = [];
+    for (const control of await header.locator("a, button, select").all()) {
+      if (await control.isVisible()) boxes.push((await control.boundingBox())!);
+    }
+    const visual = [...boxes].sort((a, b) => (Math.abs(a.y - b.y) > 20 ? a.y - b.y : a.x - b.x));
+    expect(boxes.length).toBeGreaterThanOrEqual(3);
+    expect(boxes).toEqual(visual);
+  });
+}
+
+test("fontes_do_desenho_sao_carregadas", async ({ page }) => {
+  const loaded = () =>
+    page.evaluate(() => [
+      ...new Set(
+        [...document.fonts]
+          .filter((font) => font.status === "loaded")
+          .map((font) => font.family.replaceAll('"', "")),
+      ),
+    ]);
+  await expect
+    .poll(loaded)
+    .toEqual(expect.arrayContaining(["Manrope", "IBM Plex Sans", "IBM Plex Mono"]));
+});
+
 test("troca_de_municipio_atualiza_competencia_e_barra_lateral", async ({ page }) => {
   const header = page.getByRole("banner");
   await expect(header.getByText("set 2026")).toBeVisible();
@@ -118,6 +147,7 @@ for (const width of [360, 390]) {
     await trigger.click();
     const menu = page.getByRole("dialog", { name: "Menu" });
     await expect(menu).toBeVisible();
+    await expect(menu.getByText("set 2026")).toBeVisible();
     await expect(menu.getByRole("button", { name: "Fechar menu" })).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(menu.getByRole("button", { name: "Sair" })).toBeFocused();
@@ -149,6 +179,7 @@ test("menu_mobile_fecha_ao_tocar_fora_e_ao_alargar_a_tela", async ({ page }) => 
   await expect(menu).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 844 });
   await expect(menu).toBeHidden();
+  await expect(page.getByRole("main")).toBeFocused();
   await page.getByRole("button", { name: "Tema Escuro" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
 });

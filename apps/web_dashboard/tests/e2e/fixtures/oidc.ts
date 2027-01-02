@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
@@ -15,21 +15,35 @@ type OidcBoundary = {
   exchanges: () => number;
 };
 
-async function appServer(port: number, provide: (origin: string) => Promise<void>) {
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const VITE = `${ROOT}node_modules/.bin/vite`;
+
+function viteArgs(port: number, production: boolean, env: NodeJS.ProcessEnv): string[] {
+  const listen = ["--port", String(port), "--strictPort"];
+  if (!production) return listen;
+  const outDir = ["--outDir", `node_modules/.cache/e2e-dist-${port}`];
+  const build = spawnSync(VITE, ["build", ...outDir], { cwd: ROOT, env, timeout: 90_000 });
+  expect(build.status, build.stderr?.toString()).toBe(0);
+  return ["preview", ...outDir, ...listen];
+}
+
+type ServerOptions = { port: number; production: boolean };
+
+async function appServer(
+  { port, production }: ServerOptions,
+  provide: (origin: string) => Promise<void>,
+) {
   const origin = `http://localhost:${port}`;
-  const app = spawn("bun", ["run", "dev", "--port", String(port), "--strictPort"], {
-    cwd: fileURLToPath(new URL("../../../", import.meta.url)),
-    env: {
-      ...process.env,
-      VITE_RUNTIME_POLICY: "generic",
-      VITE_API_BASE_URL: "/api/v1",
-      VITE_OIDC_AUTHORITY: `${origin}/test-idp`,
-      VITE_OIDC_CLIENT_ID: CLIENT_ID,
-      VITE_OIDC_REDIRECT_URI: `${origin}/auth/callback`,
-      VITE_OIDC_DOMAIN: "",
-    },
-    stdio: "ignore",
-  });
+  const env = {
+    ...process.env,
+    VITE_RUNTIME_POLICY: "generic",
+    VITE_API_BASE_URL: "/api/v1",
+    VITE_OIDC_AUTHORITY: `${origin}/test-idp`,
+    VITE_OIDC_CLIENT_ID: CLIENT_ID,
+    VITE_OIDC_REDIRECT_URI: `${origin}/auth/callback`,
+    VITE_OIDC_DOMAIN: "",
+  };
+  const app = spawn(VITE, viteArgs(port, production, env), { cwd: ROOT, env, stdio: "ignore" });
   try {
     await expect
       .poll(
@@ -159,11 +173,15 @@ async function oidcBoundary(context: BrowserContext, origin: string): Promise<Oi
   };
 }
 
-export const test = base.extend<{ oidc: OidcBoundary }, { oidcOrigin: string }>({
+export const test = base.extend<
+  { oidc: OidcBoundary },
+  { oidcOrigin: string; productionBuild: boolean }
+>({
+  productionBuild: [false, { scope: "worker", option: true }],
   oidcOrigin: [
-    async ({ browserName: _browserName }, provide, workerInfo) =>
-      appServer(15200 + workerInfo.parallelIndex, provide),
-    { scope: "worker" },
+    async ({ productionBuild }, provide, workerInfo) =>
+      appServer({ port: 15200 + workerInfo.parallelIndex, production: productionBuild }, provide),
+    { scope: "worker", timeout: 120_000 },
   ],
   baseURL: async ({ oidcOrigin }, provide) => provide(oidcOrigin),
   oidc: async ({ context, oidcOrigin }, provide) =>

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { MAIN_CONTENT_ID } from "./mainContent";
+
 const _DESKTOP = "(min-width: 1024px)";
 const _FOCUSABLE = "a[href], button:not([disabled]), select, input";
 
@@ -20,6 +22,10 @@ export function useModalDialog() {
     if (!open || !dialog) return;
     const desktop = window.matchMedia(_DESKTOP);
     const close = () => dialog.close();
+    const onWiden = () => {
+      close();
+      document.getElementById(MAIN_CONTENT_ID)?.focus();
+    };
     const onClose = () => setOpen(false);
     const onClick = (event: MouseEvent) => {
       if (event.target === dialog) close();
@@ -30,13 +36,13 @@ export function useModalDialog() {
     dialog.addEventListener("close", onClose);
     dialog.addEventListener("click", onClick);
     dialog.addEventListener("keydown", onKeyDown);
-    desktop.addEventListener("change", close);
+    desktop.addEventListener("change", onWiden);
     dialog.showModal();
     return () => {
       dialog.removeEventListener("close", onClose);
       dialog.removeEventListener("click", onClick);
       dialog.removeEventListener("keydown", onKeyDown);
-      desktop.removeEventListener("change", close);
+      desktop.removeEventListener("change", onWiden);
       close();
     };
   }, [open]);

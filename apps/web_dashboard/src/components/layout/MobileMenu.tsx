@@ -18,7 +18,7 @@ export function MobileMenu({ serving }: Props) {
   const id = useId();
   const menu = useModalDialog();
   return (
-    <div className="lg:hidden">
+    <>
       <Button
         type="button"
         variant="ghost"
@@ -39,7 +39,7 @@ export function MobileMenu({ serving }: Props) {
       >
         {menu.open && <MenuPanel serving={serving} close={menu.close} />}
       </dialog>
-    </div>
+    </>
   );
 }
 
