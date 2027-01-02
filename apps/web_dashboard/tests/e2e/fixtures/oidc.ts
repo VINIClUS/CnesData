@@ -1,9 +1,9 @@
-import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { fileURLToPath } from "node:url";
 
 import { expect, test as base } from "@playwright/test";
 import type { BrowserContext, Page, Route } from "@playwright/test";
+
+import { freePort, spawnVite, stopServer, waitForServer } from "./appServer";
 
 export const ACCESS_TOKEN = "e2e-disposable-access-token";
 const CLIENT_ID = "cnesdata-e2e";
@@ -15,27 +15,10 @@ type OidcBoundary = {
   exchanges: () => number;
 };
 
-const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-const VITE = `${ROOT}node_modules/.bin/vite`;
-
-function viteArgs(port: number, production: boolean, env: NodeJS.ProcessEnv): string[] {
-  const listen = ["--port", String(port), "--strictPort"];
-  if (!production) return listen;
-  const outDir = ["--outDir", `node_modules/.cache/e2e-dist-${port}`];
-  const build = spawnSync(VITE, ["build", ...outDir], { cwd: ROOT, env, timeout: 90_000 });
-  expect(build.status, build.stderr?.toString()).toBe(0);
-  return ["preview", ...outDir, ...listen];
-}
-
-type ServerOptions = { port: number; production: boolean };
-
-async function appServer(
-  { port, production }: ServerOptions,
-  provide: (origin: string) => Promise<void>,
-) {
+async function appServer(buildDir: string | undefined, provide: (origin: string) => Promise<void>) {
+  const port = await freePort();
   const origin = `http://localhost:${port}`;
   const env = {
-    ...process.env,
     VITE_RUNTIME_POLICY: "generic",
     VITE_API_BASE_URL: "/api/v1",
     VITE_OIDC_AUTHORITY: `${origin}/test-idp`,
@@ -43,24 +26,12 @@ async function appServer(
     VITE_OIDC_REDIRECT_URI: `${origin}/auth/callback`,
     VITE_OIDC_DOMAIN: "",
   };
-  const app = spawn(VITE, viteArgs(port, production, env), { cwd: ROOT, env, stdio: "ignore" });
+  const app = spawnVite({ port, env, buildDir });
   try {
-    await expect
-      .poll(
-        () =>
-          fetch(origin)
-            .then((r) => r.status)
-            .catch(() => 0),
-        { timeout: 30_000 },
-      )
-      .toBe(200);
+    await waitForServer(app, origin);
     await provide(origin);
   } finally {
-    const stopped = new Promise<void>((resolve) => app.once("exit", () => resolve()));
-    if (app.exitCode === null && app.signalCode === null) {
-      app.kill("SIGTERM");
-      await stopped;
-    }
+    await stopServer(app);
   }
 }
 
@@ -180,7 +151,10 @@ export const test = base.extend<
   productionBuild: [false, { scope: "worker", option: true }],
   oidcOrigin: [
     async ({ productionBuild }, provide, workerInfo) =>
-      appServer({ port: 15200 + workerInfo.parallelIndex, production: productionBuild }, provide),
+      appServer(
+        productionBuild ? `node_modules/.cache/e2e-dist-${workerInfo.parallelIndex}` : undefined,
+        provide,
+      ),
     { scope: "worker", timeout: 120_000 },
   ],
   baseURL: async ({ oidcOrigin }, provide) => provide(oidcOrigin),
