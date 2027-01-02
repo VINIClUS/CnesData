@@ -14,7 +14,7 @@ export function ThemeIconButton({ className }: { className?: string }) {
       aria-pressed={isDark}
       onClick={() => setTheme(isDark ? "light" : "dark")}
       className={cn(
-        "inline-flex size-11 items-center justify-center rounded-md text-foreground/80 transition-colors hover:bg-accent hover:text-foreground",
+        "inline-flex size-11 shrink-0 items-center justify-center rounded-md text-foreground/80 transition-colors hover:bg-accent hover:text-foreground",
         className,
       )}
     >

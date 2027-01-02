@@ -6,6 +6,8 @@ import type { BrowserContext, Page, Route } from "@playwright/test";
 import { freePort, spawnVite, stopServer, waitForServer } from "./appServer";
 
 export const ACCESS_TOKEN = "e2e-disposable-access-token";
+export const LOGIN_EMAIL = "E-mail institucional (opcional)";
+export const LOGIN_BUTTON = "Continuar com minha organização";
 const CLIENT_ID = "cnesdata-e2e";
 const CODE = "e2e-disposable-code";
 
@@ -132,8 +134,8 @@ async function oidcBoundary(context: BrowserContext, origin: string): Promise<Oi
     login: async (page, requestedExpiry = 3600) => {
       expiresIn = requestedExpiry;
       await page.goto(`${origin}/login`);
-      await page.getByLabel("Usuário ou e-mail").fill("gestor@example.test");
-      await page.getByRole("button", { name: /^Entrar/ }).click();
+      await page.getByLabel(LOGIN_EMAIL).fill("gestor@example.test");
+      await page.getByRole("button", { name: LOGIN_BUTTON }).click();
       await expect.poll(() => exchanges).toBe(1);
       await expect
         .poll(() =>
