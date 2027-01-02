@@ -39,7 +39,7 @@ SCHEMA_VERSIONS = {
     "DIM_MUNICIPIO": "sia-reference-municipio-v1",
 }
 QUALITY_SCHEMA_VERSION = "sia-quality-v1"
-_RAW_IDENTITY = "_raw_identity"
+_RAW_PREFIX = "_raw_"
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,10 +87,10 @@ def _split(subtype: str, raw: pl.DataFrame, competencia: str) -> tuple[pl.DataFr
     if subtype in REFERENCE_SUBTYPES:
         return normalize_reference(subtype, raw, competencia)
     canonical = canonicalize_apa(raw) if subtype == "SIA_APA" else canonicalize_bpi(raw, subtype)
-    identity = raw.select(pl.struct(pl.all()).alias(_RAW_IDENTITY))
+    identity = raw.select(pl.all().name.prefix(_RAW_PREFIX))
     indexed = with_source_row(canonical).hstack(identity)
-    data, quality = split_quality(indexed, _fact_checks(competencia), (_RAW_IDENTITY,))
-    return data.drop(_RAW_IDENTITY), quality
+    data, quality = split_quality(indexed, _fact_checks(competencia), tuple(identity.columns))
+    return data.drop(identity.columns), quality
 
 
 def _fact_checks(competencia: str) -> tuple[QualityCheck, ...]:

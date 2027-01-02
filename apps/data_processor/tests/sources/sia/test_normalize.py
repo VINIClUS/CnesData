@@ -122,6 +122,40 @@ def test_manifests_seguem_layout_por_folha_e_registram_hash_do_raw(
         assert metadata["schema_version"] == manifest.schema_version
 
 
+def _linhas_com_nulos_e_duplicatas(sia: SiaHarness, subtype: str) -> list[dict[str, object]]:
+    base = sia.load_fixture("raw_rows.json")[subtype][0]
+    texto = "prd_cbo" if subtype == "SIA_APA" else "bpi_cbo"
+    numero = "prd_qt_p" if subtype == "SIA_APA" else "bpi_qt_p"
+    variantes = [
+        base,
+        {**base, texto: None},
+        {**base, texto: ""},
+        {**base, texto: " "},
+        {**base, numero: None},
+        {**base, texto: None, numero: None},
+    ]
+    return [*variantes, *reversed(variantes), base]
+
+
+@pytest.mark.parametrize("subtype", ["SIA_APA", "SIA_BPI", "SIA_BPIHST"])
+def test_deduplica_so_linhas_raw_identicas_distinguindo_nulo_de_vazio(
+    sia: SiaHarness, subtype: str
+) -> None:
+    data, quality = _outputs(sia, subtype, _linhas_com_nulos_e_duplicatas(sia, subtype))
+
+    assert data["_source_row"].to_list() == [0, 1, 2, 3, 4, 5]
+    assert not any(name.startswith("_raw") for name in data.columns)
+    assert quality.select("_source_row", "issue_code", "detalhe").rows() == [
+        (6, "linha_duplicada", "primeira_linha=5"),
+        (7, "linha_duplicada", "primeira_linha=4"),
+        (8, "linha_duplicada", "primeira_linha=3"),
+        (9, "linha_duplicada", "primeira_linha=2"),
+        (10, "linha_duplicada", "primeira_linha=1"),
+        (11, "linha_duplicada", "primeira_linha=0"),
+        (12, "linha_duplicada", "primeira_linha=0"),
+    ]
+
+
 def test_normalizado_carrega_hash_do_raw_manifest_por_linha(sia: SiaHarness) -> None:
     data, quality = _outputs(sia, "SIA_APA")
 

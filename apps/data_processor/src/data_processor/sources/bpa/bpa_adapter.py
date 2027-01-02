@@ -109,8 +109,8 @@ def with_record_ids(frame: pl.DataFrame, file_subtype: str) -> pl.DataFrame:
     Returns:
         DataFrame ordenado com `_ordinal` (repetição da chave) e `source_record_id`.
     """
-    ordered = frame.sort(list(RAW_ROW_KEY), nulls_last=True, maintain_order=True)
-    ordered = ordered.with_columns(pl.int_range(pl.len()).over(list(RAW_ROW_KEY)).alias(_ORDINAL))
+    frame = frame.sort(list(RAW_ROW_KEY), nulls_last=True, maintain_order=True)
+    frame = frame.with_columns(pl.int_range(pl.len()).over(list(RAW_ROW_KEY)).alias(_ORDINAL))
     seed = pl.concat_str(
         [
             pl.lit(file_subtype),
@@ -119,7 +119,7 @@ def with_record_ids(frame: pl.DataFrame, file_subtype: str) -> pl.DataFrame:
         ],
         separator="|",
     )
-    return ordered.with_columns(
+    return frame.with_columns(
         seed.map_elements(_digest, return_dtype=pl.String).alias("source_record_id")
     )
 
