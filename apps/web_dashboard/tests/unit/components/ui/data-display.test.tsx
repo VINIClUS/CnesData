@@ -44,6 +44,21 @@ describe("exibição de dados", () => {
     expect(screen.getByText("Só no nacional").nextSibling).toHaveTextContent("0");
   });
 
+  test("barra_segmentada_divide_a_largura_na_proporcao_dos_valores", () => {
+    const { container } = render(
+      <SegmentedBar
+        segments={[
+          { label: "Correspondências", value: 75, tone: "teal" },
+          { label: "Diferenças", value: 25, tone: "copper" },
+          { label: "Só no nacional", value: 0, tone: "national" },
+        ]}
+      />,
+    );
+    const bars = [...container.querySelectorAll<HTMLElement>("[style]")];
+    expect(bars.map((bar) => bar.style.flexGrow)).toEqual(["75", "25"]);
+    expect(bars.every((bar) => parseFloat(bar.style.flexBasis) === 0)).toBe(true);
+  });
+
   test("barra_horizontal_usa_o_maior_valor_como_escala", () => {
     const { container } = render(
       <HorizontalBars

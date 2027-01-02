@@ -9,7 +9,7 @@ type Serving = Pick<ReturnType<typeof useServingOverview>, "data" | "error" | "i
 
 export function MunicipalContext({ serving }: { serving: Serving }) {
   return (
-    <div className="order-last flex w-full items-center gap-3 border-t px-5 lg:order-none lg:w-auto lg:border-t-0 lg:px-0">
+    <div className="flex w-full items-center gap-3 border-t px-5 lg:w-auto lg:border-t-0 lg:px-0">
       <MapPin aria-hidden="true" className="size-[18px] shrink-0 text-nd-muted" />
       <TenantSelector />
       <span aria-hidden="true" className="text-nd-muted">

@@ -19,4 +19,9 @@ export const t = {
     fecharMenu: "Fechar menu",
     pular: "Ir para o conteúdo",
   },
+  routeError: {
+    title: "Não foi possível abrir esta página.",
+    description: "Recarregue para tentar de novo. Se continuar, tente mais tarde.",
+    reload: "Recarregar página",
+  },
 } as const;
