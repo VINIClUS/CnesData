@@ -17,6 +17,45 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for AccessRequestDecisionDecision.
+const (
+	Approve AccessRequestDecisionDecision = "approve"
+	Reject  AccessRequestDecisionDecision = "reject"
+)
+
+// Valid indicates whether the value is a known member of the AccessRequestDecisionDecision enum.
+func (e AccessRequestDecisionDecision) Valid() bool {
+	switch e {
+	case Approve:
+		return true
+	case Reject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessRequestStatus.
+const (
+	AccessRequestStatusApproved AccessRequestStatus = "approved"
+	AccessRequestStatusPending  AccessRequestStatus = "pending"
+	AccessRequestStatusRejected AccessRequestStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the AccessRequestStatus enum.
+func (e AccessRequestStatus) Valid() bool {
+	switch e {
+	case AccessRequestStatusApproved:
+		return true
+	case AccessRequestStatusPending:
+		return true
+	case AccessRequestStatusRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LeadCreateInterest.
 const (
 	Contact     LeadCreateInterest = "contact"
@@ -124,6 +163,48 @@ func (e SourceType) Valid() bool {
 		return false
 	}
 }
+
+// Defines values for ListAccessRequestsApiV1DashboardAccessRequestsGetParamsStatus.
+const (
+	ListAccessRequestsApiV1DashboardAccessRequestsGetParamsStatusDecided ListAccessRequestsApiV1DashboardAccessRequestsGetParamsStatus = "decided"
+	ListAccessRequestsApiV1DashboardAccessRequestsGetParamsStatusPending ListAccessRequestsApiV1DashboardAccessRequestsGetParamsStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the ListAccessRequestsApiV1DashboardAccessRequestsGetParamsStatus enum.
+func (e ListAccessRequestsApiV1DashboardAccessRequestsGetParamsStatus) Valid() bool {
+	switch e {
+	case ListAccessRequestsApiV1DashboardAccessRequestsGetParamsStatusDecided:
+		return true
+	case ListAccessRequestsApiV1DashboardAccessRequestsGetParamsStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// AccessRequestCreate defines model for AccessRequestCreate.
+type AccessRequestCreate struct {
+	Ibge   string `json:"ibge"`
+	Reason string `json:"reason"`
+}
+
+// AccessRequestDecision defines model for AccessRequestDecision.
+type AccessRequestDecision struct {
+	Decision AccessRequestDecisionDecision `json:"decision"`
+}
+
+// AccessRequestDecisionDecision defines model for AccessRequestDecision.Decision.
+type AccessRequestDecisionDecision string
+
+// AccessRequestPage defines model for AccessRequestPage.
+type AccessRequestPage struct {
+	Items      []ReviewedAccessRequest `json:"items"`
+	NextCursor *string                 `json:"next_cursor"`
+	Total      int                     `json:"total"`
+}
+
+// AccessRequestStatus defines model for AccessRequestStatus.
+type AccessRequestStatus string
 
 // ActivateConfirmRequest defines model for ActivateConfirmRequest.
 type ActivateConfirmRequest struct {
@@ -311,6 +392,15 @@ type MembershipResponse struct {
 	TenantId         string `json:"tenant_id"`
 }
 
+// MyAccessRequest defines model for MyAccessRequest.
+type MyAccessRequest struct {
+	CreatedAt time.Time           `json:"created_at"`
+	DecidedAt *time.Time          `json:"decided_at"`
+	Ibge      string              `json:"ibge"`
+	RequestId string              `json:"request_id"`
+	Status    AccessRequestStatus `json:"status"`
+}
+
 // OAuthErrorBody defines model for OAuthErrorBody.
 type OAuthErrorBody struct {
 	Error            string  `json:"error"`
@@ -399,6 +489,17 @@ type RawUploadResponse struct {
 	ObjectKey    string `json:"object_key"`
 	ObjectSha256 string `json:"object_sha256"`
 	SizeBytes    int    `json:"size_bytes"`
+}
+
+// ReviewedAccessRequest defines model for ReviewedAccessRequest.
+type ReviewedAccessRequest struct {
+	CreatedAt      time.Time           `json:"created_at"`
+	DecidedAt      *time.Time          `json:"decided_at"`
+	DecidedByName  *string             `json:"decided_by_name"`
+	Reason         string              `json:"reason"`
+	RequestId      string              `json:"request_id"`
+	RequesterEmail *string             `json:"requester_email"`
+	Status         AccessRequestStatus `json:"status"`
 }
 
 // RevocationCreate defines model for RevocationCreate.
@@ -535,6 +636,16 @@ type ReceiveStripeWebhookApiV1BillingWebhooksStripePostParams struct {
 	StripeSignature *string `json:"Stripe-Signature,omitempty"`
 }
 
+// ListAccessRequestsApiV1DashboardAccessRequestsGetParams defines parameters for ListAccessRequestsApiV1DashboardAccessRequestsGet.
+type ListAccessRequestsApiV1DashboardAccessRequestsGetParams struct {
+	Status *ListAccessRequestsApiV1DashboardAccessRequestsGetParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *int                                                           `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *string                                                        `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListAccessRequestsApiV1DashboardAccessRequestsGetParamsStatus defines parameters for ListAccessRequestsApiV1DashboardAccessRequestsGet.
+type ListAccessRequestsApiV1DashboardAccessRequestsGetParamsStatus string
+
 // NextJobApiV1EdgeJobsNextGet401JSONResponseBody defines parameters for NextJobApiV1EdgeJobsNextGet.
 type NextJobApiV1EdgeJobsNextGet401JSONResponseBody struct {
 	union json.RawMessage
@@ -607,6 +718,9 @@ type ProvisionCertRotateProvisionCertRotatePost400JSONResponseBody struct {
 	union json.RawMessage
 }
 
+// CreateAccessRequestApiV1AccessRequestsPostJSONRequestBody defines body for CreateAccessRequestApiV1AccessRequestsPost for application/json ContentType.
+type CreateAccessRequestApiV1AccessRequestsPostJSONRequestBody = AccessRequestCreate
+
 // ActivateConfirmApiV1ActivateConfirmPostJSONRequestBody defines body for ActivateConfirmApiV1ActivateConfirmPost for application/json ContentType.
 type ActivateConfirmApiV1ActivateConfirmPostJSONRequestBody = ActivateConfirmRequest
 
@@ -630,6 +744,9 @@ type CreateCheckoutSessionApiV1BillingCheckoutPostJSONRequestBody = CheckoutCrea
 
 // CreatePortalSessionApiV1BillingPortalPostJSONRequestBody defines body for CreatePortalSessionApiV1BillingPortalPost for application/json ContentType.
 type CreatePortalSessionApiV1BillingPortalPostJSONRequestBody = PortalCreate
+
+// DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostJSONRequestBody defines body for DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost for application/json ContentType.
+type DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostJSONRequestBody = AccessRequestDecision
 
 // HeartbeatApiV1EdgeJobsJobIdHeartbeatPostJSONRequestBody defines body for HeartbeatApiV1EdgeJobsJobIdHeartbeatPost for application/json ContentType.
 type HeartbeatApiV1EdgeJobsJobIdHeartbeatPostJSONRequestBody = HeartbeatRequest
@@ -1718,6 +1835,25 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// CreateAccessRequestApiV1AccessRequestsPostWithBody Create Access Request
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/access-requests (the `CreateAccessRequestApiV1AccessRequestsPost` operationId).
+	CreateAccessRequestApiV1AccessRequestsPostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAccessRequestApiV1AccessRequestsPost Create Access Request
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/access-requests (the `CreateAccessRequestApiV1AccessRequestsPost` operationId).
+	CreateAccessRequestApiV1AccessRequestsPost(ctx context.Context, body CreateAccessRequestApiV1AccessRequestsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyAccessRequestsApiV1AccessRequestsMineGet List My Access Requests
+	//
+	// Corresponds with GET /api/v1/access-requests/mine (the `ListMyAccessRequestsApiV1AccessRequestsMineGet` operationId).
+	ListMyAccessRequestsApiV1AccessRequestsMineGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ActivateConfirmApiV1ActivateConfirmPostWithBody Activate Confirm
 	//
 	// Takes any type of body and a specified content type.
@@ -1881,6 +2017,25 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/billing/webhooks/stripe (the `ReceiveStripeWebhookApiV1BillingWebhooksStripePost` operationId).
 	ReceiveStripeWebhookApiV1BillingWebhooksStripePost(ctx context.Context, params *ReceiveStripeWebhookApiV1BillingWebhooksStripePostParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListAccessRequestsApiV1DashboardAccessRequestsGet List Access Requests
+	//
+	// Corresponds with GET /api/v1/dashboard/access-requests (the `ListAccessRequestsApiV1DashboardAccessRequestsGet` operationId).
+	ListAccessRequestsApiV1DashboardAccessRequestsGet(ctx context.Context, params *ListAccessRequestsApiV1DashboardAccessRequestsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostWithBody Decide Access Request
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/dashboard/access-requests/{request_id}/decision (the `DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost` operationId).
+	DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostWithBody(ctx context.Context, requestId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost Decide Access Request
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/dashboard/access-requests/{request_id}/decision (the `DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost` operationId).
+	DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost(ctx context.Context, requestId string, body DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// AuthMeApiV1DashboardAuthMeGet Auth Me
 	//
 	// Corresponds with GET /api/v1/dashboard/auth/me (the `AuthMeApiV1DashboardAuthMeGet` operationId).
@@ -2022,6 +2177,55 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /provision/cert/rotate (the `ProvisionCertRotateProvisionCertRotatePost` operationId).
 	ProvisionCertRotateProvisionCertRotatePost(ctx context.Context, body ProvisionCertRotateProvisionCertRotatePostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// CreateAccessRequestApiV1AccessRequestsPostWithBody Create Access Request
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/access-requests (the `CreateAccessRequestApiV1AccessRequestsPost` operationId).
+func (c *Client) CreateAccessRequestApiV1AccessRequestsPostWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAccessRequestApiV1AccessRequestsPostRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateAccessRequestApiV1AccessRequestsPost Create Access Request
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/access-requests (the `CreateAccessRequestApiV1AccessRequestsPost` operationId).
+func (c *Client) CreateAccessRequestApiV1AccessRequestsPost(ctx context.Context, body CreateAccessRequestApiV1AccessRequestsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAccessRequestApiV1AccessRequestsPostRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyAccessRequestsApiV1AccessRequestsMineGet List My Access Requests
+//
+// Corresponds with GET /api/v1/access-requests/mine (the `ListMyAccessRequestsApiV1AccessRequestsMineGet` operationId).
+func (c *Client) ListMyAccessRequestsApiV1AccessRequestsMineGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyAccessRequestsApiV1AccessRequestsMineGetRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // ActivateConfirmApiV1ActivateConfirmPostWithBody Activate Confirm
@@ -2377,6 +2581,55 @@ func (c *Client) ReceiveStripeWebhookApiV1BillingWebhooksStripePost(ctx context.
 	return c.Client.Do(req)
 }
 
+// ListAccessRequestsApiV1DashboardAccessRequestsGet List Access Requests
+//
+// Corresponds with GET /api/v1/dashboard/access-requests (the `ListAccessRequestsApiV1DashboardAccessRequestsGet` operationId).
+func (c *Client) ListAccessRequestsApiV1DashboardAccessRequestsGet(ctx context.Context, params *ListAccessRequestsApiV1DashboardAccessRequestsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAccessRequestsApiV1DashboardAccessRequestsGetRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostWithBody Decide Access Request
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/dashboard/access-requests/{request_id}/decision (the `DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost` operationId).
+func (c *Client) DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostWithBody(ctx context.Context, requestId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostRequestWithBody(c.Server, requestId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost Decide Access Request
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/dashboard/access-requests/{request_id}/decision (the `DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost` operationId).
+func (c *Client) DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost(ctx context.Context, requestId string, body DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostRequest(c.Server, requestId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // AuthMeApiV1DashboardAuthMeGet Auth Me
 //
 // Corresponds with GET /api/v1/dashboard/auth/me (the `AuthMeApiV1DashboardAuthMeGet` operationId).
@@ -2717,6 +2970,73 @@ func (c *Client) ProvisionCertRotateProvisionCertRotatePost(ctx context.Context,
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewCreateAccessRequestApiV1AccessRequestsPostRequest calls the generic CreateAccessRequestApiV1AccessRequestsPost builder with application/json body
+func NewCreateAccessRequestApiV1AccessRequestsPostRequest(server string, body CreateAccessRequestApiV1AccessRequestsPostJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateAccessRequestApiV1AccessRequestsPostRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateAccessRequestApiV1AccessRequestsPostRequestWithBody constructs an http.Request for the CreateAccessRequestApiV1AccessRequestsPost method, with any body, and a specified content type
+func NewCreateAccessRequestApiV1AccessRequestsPostRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/access-requests")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListMyAccessRequestsApiV1AccessRequestsMineGetRequest constructs an http.Request for the ListMyAccessRequestsApiV1AccessRequestsMineGet method
+func NewListMyAccessRequestsApiV1AccessRequestsMineGetRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/access-requests/mine")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewActivateConfirmApiV1ActivateConfirmPostRequest calls the generic ActivateConfirmApiV1ActivateConfirmPost builder with application/json body
@@ -3308,6 +3628,131 @@ func NewReceiveStripeWebhookApiV1BillingWebhooksStripePostRequest(server string,
 	return req, nil
 }
 
+// NewListAccessRequestsApiV1DashboardAccessRequestsGetRequest constructs an http.Request for the ListAccessRequestsApiV1DashboardAccessRequestsGet method
+func NewListAccessRequestsApiV1DashboardAccessRequestsGetRequest(server string, params *ListAccessRequestsApiV1DashboardAccessRequestsGetParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/dashboard/access-requests")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostRequest calls the generic DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost builder with application/json body
+func NewDecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostRequest(server string, requestId string, body DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostRequestWithBody(server, requestId, "application/json", bodyReader)
+}
+
+// NewDecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostRequestWithBody constructs an http.Request for the DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost method, with any body, and a specified content type
+func NewDecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostRequestWithBody(server string, requestId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "request_id", requestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/dashboard/access-requests/%s/decision", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewAuthMeApiV1DashboardAuthMeGetRequest constructs an http.Request for the AuthMeApiV1DashboardAuthMeGet method
 func NewAuthMeApiV1DashboardAuthMeGetRequest(server string) (*http.Request, error) {
 	var err error
@@ -3853,6 +4298,27 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// CreateAccessRequestApiV1AccessRequestsPostWithBodyWithResponse Create Access Request
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/access-requests (the `CreateAccessRequestApiV1AccessRequestsPost` operationId).
+	CreateAccessRequestApiV1AccessRequestsPostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAccessRequestApiV1AccessRequestsPostResponse, error)
+
+	// CreateAccessRequestApiV1AccessRequestsPostWithResponse Create Access Request
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/access-requests (the `CreateAccessRequestApiV1AccessRequestsPost` operationId).
+	CreateAccessRequestApiV1AccessRequestsPostWithResponse(ctx context.Context, body CreateAccessRequestApiV1AccessRequestsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAccessRequestApiV1AccessRequestsPostResponse, error)
+
+	// ListMyAccessRequestsApiV1AccessRequestsMineGetWithResponse List My Access Requests
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/access-requests/mine (the `ListMyAccessRequestsApiV1AccessRequestsMineGet` operationId).
+	ListMyAccessRequestsApiV1AccessRequestsMineGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyAccessRequestsApiV1AccessRequestsMineGetResponse, error)
+
 	// ActivateConfirmApiV1ActivateConfirmPostWithBodyWithResponse Activate Confirm
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4022,6 +4488,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/billing/webhooks/stripe (the `ReceiveStripeWebhookApiV1BillingWebhooksStripePost` operationId).
 	ReceiveStripeWebhookApiV1BillingWebhooksStripePostWithResponse(ctx context.Context, params *ReceiveStripeWebhookApiV1BillingWebhooksStripePostParams, reqEditors ...RequestEditorFn) (*ReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse, error)
 
+	// ListAccessRequestsApiV1DashboardAccessRequestsGetWithResponse List Access Requests
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/dashboard/access-requests (the `ListAccessRequestsApiV1DashboardAccessRequestsGet` operationId).
+	ListAccessRequestsApiV1DashboardAccessRequestsGetWithResponse(ctx context.Context, params *ListAccessRequestsApiV1DashboardAccessRequestsGetParams, reqEditors ...RequestEditorFn) (*ListAccessRequestsApiV1DashboardAccessRequestsGetResponse, error)
+
+	// DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostWithBodyWithResponse Decide Access Request
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/dashboard/access-requests/{request_id}/decision (the `DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost` operationId).
+	DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostWithBodyWithResponse(ctx context.Context, requestId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse, error)
+
+	// DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostWithResponse Decide Access Request
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/dashboard/access-requests/{request_id}/decision (the `DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost` operationId).
+	DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostWithResponse(ctx context.Context, requestId string, body DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse, error)
+
 	// AuthMeApiV1DashboardAuthMeGetWithResponse Auth Me
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -4175,6 +4662,151 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /provision/cert/rotate (the `ProvisionCertRotateProvisionCertRotatePost` operationId).
 	ProvisionCertRotateProvisionCertRotatePostWithResponse(ctx context.Context, body ProvisionCertRotateProvisionCertRotatePostJSONRequestBody, reqEditors ...RequestEditorFn) (*ProvisionCertRotateProvisionCertRotatePostResponse, error)
+}
+
+type CreateAccessRequestApiV1AccessRequestsPostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *MyAccessRequest
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorDetail
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitedBody
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateAccessRequestApiV1AccessRequestsPostResponse) GetJSON201() *MyAccessRequest {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateAccessRequestApiV1AccessRequestsPostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateAccessRequestApiV1AccessRequestsPostResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateAccessRequestApiV1AccessRequestsPostResponse) GetJSON409() *ErrorDetail {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateAccessRequestApiV1AccessRequestsPostResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateAccessRequestApiV1AccessRequestsPostResponse) GetJSON429() *RateLimitedBody {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateAccessRequestApiV1AccessRequestsPostResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateAccessRequestApiV1AccessRequestsPostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateAccessRequestApiV1AccessRequestsPostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateAccessRequestApiV1AccessRequestsPostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateAccessRequestApiV1AccessRequestsPostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyAccessRequestsApiV1AccessRequestsMineGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]MyAccessRequest
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyAccessRequestsApiV1AccessRequestsMineGetResponse) GetJSON200() *[]MyAccessRequest {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListMyAccessRequestsApiV1AccessRequestsMineGetResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyAccessRequestsApiV1AccessRequestsMineGetResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListMyAccessRequestsApiV1AccessRequestsMineGetResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyAccessRequestsApiV1AccessRequestsMineGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyAccessRequestsApiV1AccessRequestsMineGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyAccessRequestsApiV1AccessRequestsMineGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyAccessRequestsApiV1AccessRequestsMineGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type ActivateConfirmApiV1ActivateConfirmPostResponse struct {
@@ -5146,6 +5778,172 @@ func (r ReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse) ContentType(
 	return ""
 }
 
+type ListAccessRequestsApiV1DashboardAccessRequestsGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccessRequestPage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAccessRequestsApiV1DashboardAccessRequestsGetResponse) GetJSON200() *AccessRequestPage {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListAccessRequestsApiV1DashboardAccessRequestsGetResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListAccessRequestsApiV1DashboardAccessRequestsGetResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListAccessRequestsApiV1DashboardAccessRequestsGetResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListAccessRequestsApiV1DashboardAccessRequestsGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListAccessRequestsApiV1DashboardAccessRequestsGetResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAccessRequestsApiV1DashboardAccessRequestsGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAccessRequestsApiV1DashboardAccessRequestsGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAccessRequestsApiV1DashboardAccessRequestsGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAccessRequestsApiV1DashboardAccessRequestsGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ReviewedAccessRequest
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorDetail
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse) GetJSON200() *ReviewedAccessRequest {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse) GetJSON409() *ErrorDetail {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type AuthMeApiV1DashboardAuthMeGetResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -6040,6 +6838,45 @@ func (r ProvisionCertRotateProvisionCertRotatePostResponse) ContentType() string
 	return ""
 }
 
+// CreateAccessRequestApiV1AccessRequestsPostWithBodyWithResponse Create Access Request
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/access-requests (the `CreateAccessRequestApiV1AccessRequestsPost` operationId).
+func (c *ClientWithResponses) CreateAccessRequestApiV1AccessRequestsPostWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAccessRequestApiV1AccessRequestsPostResponse, error) {
+	rsp, err := c.CreateAccessRequestApiV1AccessRequestsPostWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAccessRequestApiV1AccessRequestsPostResponse(rsp)
+}
+
+// CreateAccessRequestApiV1AccessRequestsPostWithResponse Create Access Request
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/access-requests (the `CreateAccessRequestApiV1AccessRequestsPost` operationId).
+func (c *ClientWithResponses) CreateAccessRequestApiV1AccessRequestsPostWithResponse(ctx context.Context, body CreateAccessRequestApiV1AccessRequestsPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAccessRequestApiV1AccessRequestsPostResponse, error) {
+	rsp, err := c.CreateAccessRequestApiV1AccessRequestsPost(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAccessRequestApiV1AccessRequestsPostResponse(rsp)
+}
+
+// ListMyAccessRequestsApiV1AccessRequestsMineGetWithResponse List My Access Requests
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/access-requests/mine (the `ListMyAccessRequestsApiV1AccessRequestsMineGet` operationId).
+func (c *ClientWithResponses) ListMyAccessRequestsApiV1AccessRequestsMineGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyAccessRequestsApiV1AccessRequestsMineGetResponse, error) {
+	rsp, err := c.ListMyAccessRequestsApiV1AccessRequestsMineGet(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyAccessRequestsApiV1AccessRequestsMineGetResponse(rsp)
+}
+
 // ActivateConfirmApiV1ActivateConfirmPostWithBodyWithResponse Activate Confirm
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -6323,6 +7160,45 @@ func (c *ClientWithResponses) ReceiveStripeWebhookApiV1BillingWebhooksStripePost
 	return ParseReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse(rsp)
 }
 
+// ListAccessRequestsApiV1DashboardAccessRequestsGetWithResponse List Access Requests
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/dashboard/access-requests (the `ListAccessRequestsApiV1DashboardAccessRequestsGet` operationId).
+func (c *ClientWithResponses) ListAccessRequestsApiV1DashboardAccessRequestsGetWithResponse(ctx context.Context, params *ListAccessRequestsApiV1DashboardAccessRequestsGetParams, reqEditors ...RequestEditorFn) (*ListAccessRequestsApiV1DashboardAccessRequestsGetResponse, error) {
+	rsp, err := c.ListAccessRequestsApiV1DashboardAccessRequestsGet(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAccessRequestsApiV1DashboardAccessRequestsGetResponse(rsp)
+}
+
+// DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostWithBodyWithResponse Decide Access Request
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/dashboard/access-requests/{request_id}/decision (the `DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost` operationId).
+func (c *ClientWithResponses) DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostWithBodyWithResponse(ctx context.Context, requestId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse, error) {
+	rsp, err := c.DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostWithBody(ctx, requestId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse(rsp)
+}
+
+// DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostWithResponse Decide Access Request
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/dashboard/access-requests/{request_id}/decision (the `DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost` operationId).
+func (c *ClientWithResponses) DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostWithResponse(ctx context.Context, requestId string, body DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse, error) {
+	rsp, err := c.DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPost(ctx, requestId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse(rsp)
+}
+
 // AuthMeApiV1DashboardAuthMeGetWithResponse Auth Me
 //
 // Returns a wrapper object for the known response body format(s).
@@ -6595,6 +7471,121 @@ func (c *ClientWithResponses) ProvisionCertRotateProvisionCertRotatePostWithResp
 		return nil, err
 	}
 	return ParseProvisionCertRotateProvisionCertRotatePostResponse(rsp)
+}
+
+// ParseCreateAccessRequestApiV1AccessRequestsPostResponse parses an HTTP response from a CreateAccessRequestApiV1AccessRequestsPostWithResponse call
+func ParseCreateAccessRequestApiV1AccessRequestsPostResponse(rsp *http.Response) (*CreateAccessRequestApiV1AccessRequestsPostResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateAccessRequestApiV1AccessRequestsPostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest MyAccessRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitedBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyAccessRequestsApiV1AccessRequestsMineGetResponse parses an HTTP response from a ListMyAccessRequestsApiV1AccessRequestsMineGetWithResponse call
+func ParseListMyAccessRequestsApiV1AccessRequestsMineGetResponse(rsp *http.Response) (*ListMyAccessRequestsApiV1AccessRequestsMineGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyAccessRequestsApiV1AccessRequestsMineGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []MyAccessRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseActivateConfirmApiV1ActivateConfirmPostResponse parses an HTTP response from a ActivateConfirmApiV1ActivateConfirmPostWithResponse call
@@ -7381,6 +8372,142 @@ func ParseReceiveStripeWebhookApiV1BillingWebhooksStripePostResponse(rsp *http.R
 			return nil, err
 		}
 		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAccessRequestsApiV1DashboardAccessRequestsGetResponse parses an HTTP response from a ListAccessRequestsApiV1DashboardAccessRequestsGetWithResponse call
+func ParseListAccessRequestsApiV1DashboardAccessRequestsGetResponse(rsp *http.Response) (*ListAccessRequestsApiV1DashboardAccessRequestsGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAccessRequestsApiV1DashboardAccessRequestsGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccessRequestPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse parses an HTTP response from a DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostWithResponse call
+func ParseDecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse(rsp *http.Response) (*DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ReviewedAccessRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
