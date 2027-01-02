@@ -16,8 +16,8 @@ export function LandingHero() {
         title={h.title}
         description={h.description}
         className="gap-6 lg:gap-7"
-        titleClassName="text-4xl leading-[1.4] lg:text-[40px] xl:text-[54px] xl:leading-[1.4] xl:tracking-[-2.2px]"
-        descriptionClassName="text-[17px] lg:text-lg"
+        titleClassName="text-[min(2.25rem,13vw)] leading-[1.4] lg:text-[2.5rem] xl:text-[3.375rem] xl:leading-[1.4] xl:tracking-[-2.2px]"
+        descriptionClassName="text-[1.0625rem] lg:text-lg"
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
           <Button asChild>
@@ -32,7 +32,7 @@ export function LandingHero() {
             </Link>
           </Button>
         </div>
-        <p className="hidden text-[10px] uppercase tracking-[1px] text-nd-muted lg:block">
+        <p className="hidden text-[0.625rem] uppercase tracking-[1px] text-nd-muted lg:block">
           {h.context}
         </p>
       </PageHero>

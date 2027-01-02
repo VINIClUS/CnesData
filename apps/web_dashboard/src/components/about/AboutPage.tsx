@@ -13,7 +13,7 @@ function TextBlock({ block, titleClassName }: { block: Block; titleClassName?: s
   return (
     <div className="space-y-4">
       <h2 className={cn(_TITLE, titleClassName)}>{block.title}</h2>
-      <p className="text-[17px] leading-6 text-nd-muted">{block.text}</p>
+      <p className="text-[1.0625rem] leading-[1.4] text-nd-muted">{block.text}</p>
     </div>
   );
 }
@@ -26,15 +26,15 @@ export function AboutPage() {
         <PageHero
           {...a.hero}
           className="gap-6 border-b pb-7 lg:gap-7"
-          titleClassName="lg:text-[52px] lg:leading-[1.4] lg:tracking-[-2px]"
-          descriptionClassName="max-w-[880px] text-lg lg:text-[21px]"
+          titleClassName="lg:text-[3.25rem] lg:leading-[1.4] lg:tracking-[-2px]"
+          descriptionClassName="max-w-[880px] text-lg lg:text-[1.3125rem]"
         />
         <div className="grid gap-8 md:grid-cols-2 lg:gap-16">
           <TextBlock block={a.problem} />
           <TextBlock block={a.approach} />
         </div>
-        <Card className="p-6 lg:p-8">
-          <TextBlock block={a.audience} titleClassName="text-[26px]" />
+        <Card className="p-[24px] lg:p-8">
+          <TextBlock block={a.audience} titleClassName="text-[min(1.625rem,11vw)]" />
         </Card>
         <section className="space-y-3">
           <h2 className={_TITLE}>{a.stage.title}</h2>

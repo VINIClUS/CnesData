@@ -31,7 +31,7 @@ function InterestSelect({ value, disabled, setField }: InterestProps) {
           id={LEAD_FIELD_ID.interest}
           value={value}
           disabled={disabled}
-          className={cn(controlClass, "appearance-none pr-11")}
+          className={cn(controlClass, "appearance-none pr-[40px]")}
           onChange={(e) => setField("interest", e.target.value)}
         >
           {API_INTERESTS.map((k) => (
@@ -42,7 +42,7 @@ function InterestSelect({ value, disabled, setField }: InterestProps) {
         </select>
         <ChevronDown
           aria-hidden="true"
-          className="pointer-events-none absolute right-3.5 top-1/2 size-[18px] -translate-y-1/2 text-nd-muted"
+          className="pointer-events-none absolute right-[14px] top-1/2 size-[18px] -translate-y-1/2 text-nd-muted"
         />
       </div>
     </div>

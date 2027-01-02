@@ -15,7 +15,7 @@ export function LeadReceived({ email }: { email: string }) {
       <h2
         ref={title}
         tabIndex={-1}
-        className="text-[28px] font-semibold leading-[1.4] tracking-[-0.6px] outline-none"
+        className="text-[1.75rem] font-semibold leading-[1.4] tracking-[-0.6px] outline-none"
       >
         {r.title}
       </h2>

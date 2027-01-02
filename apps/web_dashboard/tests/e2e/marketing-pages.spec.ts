@@ -7,6 +7,18 @@ const mainNav = (page: Page) => page.getByRole("navigation", { name: "Principal"
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+const clippedText = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("h1,h2,h3,p,a,button,dt,dd,li,label,span")]
+      .filter((el) => el.checkVisibility() && el.textContent?.trim())
+      .filter((el) => {
+        const { left, right } = el.getBoundingClientRect();
+        return left < 0 || right > window.innerWidth || el.scrollWidth > el.clientWidth + 1;
+      })
+      .filter((el) => getComputedStyle(el).display !== "inline")
+      .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 40)}`),
+  );
+
 test("navegacao_marca_pagina_ativa_foca_titulo_e_respeita_voltar", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -113,5 +125,20 @@ for (const [path, name] of [
     await page.goBack();
     await page.reload();
     await expect(section).toBeInViewport();
+  });
+}
+
+for (const path of PUBLIC_PATHS) {
+  test(`pagina_${path}_com_texto_a_200_por_cento_nao_corta_nem_rola_para_o_lado`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 740 });
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(await overflow(page), `${width}`).toBe(0);
+      expect(await clippedText(page), `${width}`).toEqual([]);
+    }
   });
 }

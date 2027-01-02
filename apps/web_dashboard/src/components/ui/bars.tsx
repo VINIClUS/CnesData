@@ -62,7 +62,7 @@ export function HorizontalBars({ items, format = formatNumber }: BarsProps) {
     <ul className="space-y-4">
       {items.map((item) => (
         <li key={item.label}>
-          <div className="flex justify-between gap-4 text-[13px]">
+          <div className="flex flex-wrap justify-between gap-x-4 text-[0.8125rem]">
             <span>{item.label}</span>
             <span className="font-mono font-medium">{format(item.value)}</span>
           </div>

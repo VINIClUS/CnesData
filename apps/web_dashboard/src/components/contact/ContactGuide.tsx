@@ -23,15 +23,15 @@ export function ContactChannel() {
 export function ContactGuide() {
   return (
     <aside className="hidden space-y-6 lg:block">
-      <h2 className="whitespace-pre-line text-[28px] font-semibold leading-[1.4] tracking-[-0.6px]">
+      <h2 className="whitespace-pre-line text-[1.75rem] font-semibold leading-[1.4] tracking-[-0.6px]">
         {_G.title}
       </h2>
       <p className="text-base text-nd-muted">{_G.description}</p>
       <dl>
         {_G.topics.map((topic) => (
           <div key={topic.title} className="space-y-1.5 border-b py-[18px]">
-            <dt className="text-[15px] font-medium">{topic.title}</dt>
-            <dd className="text-[13px] text-nd-muted">{topic.text}</dd>
+            <dt className="text-[0.9375rem] font-medium">{topic.title}</dt>
+            <dd className="text-[0.8125rem] text-nd-muted">{topic.text}</dd>
           </div>
         ))}
       </dl>

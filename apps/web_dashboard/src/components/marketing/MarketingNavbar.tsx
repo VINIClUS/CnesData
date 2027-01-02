@@ -11,7 +11,7 @@ export function MarketingNavbar() {
   const menu = useMobileMenu();
   return (
     <header className="border-b bg-nd-surface">
-      <div className="public-container flex min-h-[79px] items-center justify-between gap-4">
+      <div className="public-container flex min-h-[79px] flex-wrap items-center justify-between gap-x-4">
         <Link to="/" aria-label="CnesData" className="flex min-h-11 items-center">
           <Logo />
         </Link>

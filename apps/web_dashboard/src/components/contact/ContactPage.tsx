@@ -11,10 +11,10 @@ export function ContactPage({ interesse }: { interesse: Interesse }) {
   return (
     <PublicPage>
       <div className="public-container space-y-6 py-10 lg:space-y-16 lg:pb-20 lg:pt-[72px]">
-        <PageHero {...contact.hero} titleClassName="lg:text-[44px] lg:leading-[1.4]" />
+        <PageHero {...contact.hero} titleClassName="lg:text-[2.75rem] lg:leading-[1.4]" />
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] lg:gap-20">
           <ContactGuide />
-          <Card className="min-w-0 lg:p-8">
+          <Card className="min-w-0 p-[20px] lg:p-8">
             <LeadForm key={interesse} interesse={interesse} />
           </Card>
           <div className="lg:hidden">

@@ -129,7 +129,7 @@
 
 @layer components {
   .public-container {
-    @apply mx-auto w-full max-w-[1440px] px-6 lg:px-16;
+    @apply mx-auto w-full max-w-[1440px] px-[24px] lg:px-16;
   }
   .surface-structural {
     --nd-focus: var(--nd-on-structural);

@@ -81,7 +81,7 @@ export function MarketingFooter({ variant = "full" }: { variant?: "full" | "comp
             ))}
           </nav>
         </div>
-        <p className="text-[11px]">{marketing.footer.nota}</p>
+        <p className="text-[0.6875rem]">{marketing.footer.nota}</p>
       </div>
     </footer>
   );

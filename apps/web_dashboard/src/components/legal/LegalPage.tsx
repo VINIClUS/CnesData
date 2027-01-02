@@ -13,13 +13,13 @@ function Section({ section, id }: { section: LegalSection; id: string }) {
   return (
     <section id={id} className="scroll-mt-6 space-y-3.5">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-[21px] font-semibold leading-[1.4] tracking-[-0.6px]">
+        <h2 className="text-[1.3125rem] font-semibold leading-[1.4] tracking-[-0.6px]">
           {section.title}
         </h2>
         {section.pending && <Badge variant="warning">{legal.pendingLabel}</Badge>}
       </div>
       {section.paragraphs.map((p) => (
-        <p key={p} className="break-words text-base leading-[22px] text-nd-muted">
+        <p key={p} className="break-words text-base leading-snug text-nd-muted">
           {p}
         </p>
       ))}
@@ -42,7 +42,7 @@ function TableOfContents({ sections }: { sections: readonly LegalSection[] }) {
     <nav aria-labelledby={labelId}>
       <p
         id={labelId}
-        className="text-[10px] font-semibold uppercase tracking-[0.6px] text-nd-muted"
+        className="text-[0.625rem] font-semibold uppercase tracking-[0.6px] text-nd-muted"
       >
         {legal.tocLabel}
       </p>
@@ -53,7 +53,9 @@ function TableOfContents({ sections }: { sections: readonly LegalSection[] }) {
               href={`#${sectionId(i)}`}
               className="flex min-h-12 items-center gap-1.5 py-1.5 text-xs text-nd-muted hover:text-nd-text"
             >
-              <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+              <span aria-hidden="true" className="shrink-0">
+                {String(i + 1).padStart(2, "0")}
+              </span>
               {section.title}
             </a>
           </li>
@@ -71,7 +73,7 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
           eyebrow={doc.eyebrow}
           title={`${doc.lead} ${doc.highlight}`}
           description={doc.description}
-          titleClassName="lg:text-[40px] lg:leading-[1.4]"
+          titleClassName="lg:text-[2.5rem] lg:leading-[1.4]"
           descriptionClassName="max-w-[900px]"
         >
           <p className="text-xs text-nd-muted">

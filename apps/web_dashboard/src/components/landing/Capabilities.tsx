@@ -10,7 +10,7 @@ export function Capabilities() {
     <section className="border-y bg-nd-surface">
       <div className="public-container space-y-8 py-8 lg:space-y-9 lg:py-16">
         <div className="grid items-end gap-4 lg:grid-cols-[1fr_430px] lg:gap-16">
-          <h2 className="whitespace-pre-line text-[26px] font-semibold leading-[1.4] tracking-[-0.6px] xl:text-[34px]">
+          <h2 className="whitespace-pre-line text-[1.625rem] font-semibold leading-[1.4] tracking-[-0.6px] xl:text-[2.125rem]">
             {_C.title}
           </h2>
           <p className="text-base text-nd-muted">{_C.description}</p>
@@ -30,10 +30,10 @@ export function Capabilities() {
                   {`0${i + 1}`}
                   <Icon className="hidden size-[22px] text-nd-success md:block" />
                 </div>
-                <h3 className="text-[22px] font-semibold leading-[1.4] tracking-[-0.6px]">
+                <h3 className="text-[1.375rem] font-semibold leading-[1.4] tracking-[-0.6px]">
                   {item.title}
                 </h3>
-                <p className="text-[15px] text-nd-muted">{item.description}</p>
+                <p className="text-[0.9375rem] text-nd-muted">{item.description}</p>
               </li>
             );
           })}

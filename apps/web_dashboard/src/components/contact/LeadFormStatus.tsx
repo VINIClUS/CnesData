@@ -23,7 +23,7 @@ function Notice({ tone, title, text }: NoticeProps) {
       <Icon aria-hidden="true" className="mt-px size-[18px] shrink-0" />
       <div className="min-w-0 space-y-1">
         <p className="text-sm font-medium">{title}</p>
-        <p className="text-[13px]">{text}</p>
+        <p className="text-[0.8125rem]">{text}</p>
       </div>
     </div>
   );

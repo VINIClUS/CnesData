@@ -23,7 +23,7 @@ function SubmitButton({ status, failure }: SubmitProps) {
   const retry = failure !== null && RETRYABLE_FAILURES.includes(failure);
   const Icon = submitting ? LoaderCircle : ArrowRight;
   return (
-    <Button type="submit" aria-disabled={submitting} className="w-full sm:w-fit">
+    <Button type="submit" aria-disabled={submitting} className="w-full px-[16px] sm:w-fit">
       <Icon aria-hidden="true" className={submitting ? "animate-spin" : undefined} />
       {submitting && _F.submitting}
       {!submitting && (retry ? contact.status.retry : _F.submit)}
@@ -40,7 +40,7 @@ export function LeadForm({ interesse }: { interesse: Interesse }) {
   };
   return (
     <form noValidate onSubmit={onSubmit} className="space-y-5">
-      <h2 className="text-[22px] font-semibold leading-[1.4] tracking-[-0.6px]">{_F.title}</h2>
+      <h2 className="text-[1.375rem] font-semibold leading-[1.4] tracking-[-0.6px]">{_F.title}</h2>
       <LeadFields
         values={values}
         errors={errors}
@@ -55,7 +55,7 @@ export function LeadForm({ interesse }: { interesse: Interesse }) {
         .
       </p>
       <SubmitButton status={status} failure={failure} />
-      <p className="text-[11px] text-nd-muted">{_F.note}</p>
+      <p className="text-[0.6875rem] text-nd-muted">{_F.note}</p>
       <LeadFormStatus status={status} failure={failure} interest={values.interest} />
     </form>
   );

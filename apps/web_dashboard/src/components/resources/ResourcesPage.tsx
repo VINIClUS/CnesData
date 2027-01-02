@@ -13,10 +13,12 @@ type Topic = { index: string; title: string; description: string; items: readonl
 function TopicText({ topic }: { topic: Topic }) {
   return (
     <div className="min-w-0 space-y-5">
-      <p className="font-mono text-[11px] uppercase text-nd-muted">{topic.index}</p>
-      <h2 className={`whitespace-pre-line text-[26px] xl:text-[34px] ${_TITLE}`}>{topic.title}</h2>
+      <p className="font-mono text-[0.6875rem] uppercase text-nd-muted">{topic.index}</p>
+      <h2 className={`whitespace-pre-line text-[min(1.625rem,11vw)] xl:text-[2.125rem] ${_TITLE}`}>
+        {topic.title}
+      </h2>
       <p className="text-base text-nd-muted">{topic.description}</p>
-      <ul className="text-sm leading-[25px]">
+      <ul className="text-sm leading-[1.8]">
         {topic.items.map((item) => (
           <li key={item}>{item}</li>
         ))}
@@ -44,8 +46,8 @@ export function ResourcesPage() {
           <ProductionPreview />
           <TopicText topic={r.production} />
         </section>
-        <Card className="grid gap-4 p-6 lg:grid-cols-[1fr_560px] lg:gap-8 lg:p-8">
-          <h2 className={`text-[26px] ${_TITLE}`}>{r.provenance.title}</h2>
+        <Card className="grid gap-4 p-[24px] lg:grid-cols-[1fr_560px] lg:gap-8 lg:p-8">
+          <h2 className={`text-[min(1.625rem,11vw)] ${_TITLE}`}>{r.provenance.title}</h2>
           <p className="text-base text-nd-muted">{r.provenance.description}</p>
         </Card>
       </div>

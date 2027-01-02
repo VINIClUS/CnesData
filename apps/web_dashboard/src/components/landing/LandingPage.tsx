@@ -13,7 +13,7 @@ export function LandingPage() {
       <Capabilities />
       <section className="public-container flex flex-col justify-between gap-5 py-10 md:flex-row md:items-center md:gap-16 lg:py-[72px]">
         <div className="space-y-3">
-          <h2 className="text-[28px] font-semibold leading-[1.4] tracking-[-0.6px] lg:text-[32px]">
+          <h2 className="text-[1.75rem] font-semibold leading-[1.4] tracking-[-0.6px] lg:text-[2rem]">
             {c.title}
           </h2>
           <p className="text-base text-nd-muted">{c.description}</p>

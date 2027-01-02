@@ -11,7 +11,7 @@ export function PricingPage() {
         <PageHero
           {...pricing.hero}
           className="items-center gap-6"
-          titleClassName="lg:text-[42px] lg:leading-[1.4]"
+          titleClassName="lg:text-[2.625rem] lg:leading-[1.4]"
           descriptionClassName="lg:text-base"
         />
         <div className="grid gap-6 text-left lg:grid-cols-3">
