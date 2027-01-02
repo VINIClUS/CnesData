@@ -115,7 +115,7 @@ O contrato completo é `docs/contracts/openapi.json`, gerado do código e confer
 |---|---|---|
 | `POST /oauth/device_authorization` | nenhuma | inicia o device flow: devolve `device_code`, `user_code` e `verification_uri` |
 | `POST /oauth/token` | device code | devolve o access token, ou pendente/negado |
-| `POST /api/v1/activate/confirm` | Bearer do usuário + user code | o usuário aprova o agente; o `tenant_id` do corpo só vale após conferir a membership |
+| `POST /api/v1/activate/confirm` | Bearer do usuário + user code | o usuário aprova o agente; o `tenant_id` do corpo só vale após conferir a membership; 400 `user_code_expired` ou `user_code_invalid` (usado ou desconhecido) |
 | `POST /provision/cert` | Bearer: access token do device flow + CSR | emite o certificado de cliente |
 | `POST /provision/cert/rotate` | mTLS + CSR | renova o certificado |
 | `GET /api/v1/agents/whoami` | mTLS | devolve a identidade do certificado; `register` a usa como teste final |

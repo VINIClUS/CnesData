@@ -1363,7 +1363,7 @@
                 }
               }
             },
-            "description": "Bad Request"
+            "description": "`user_code_expired` ou `user_code_invalid`"
           },
           "401": {
             "content": {
