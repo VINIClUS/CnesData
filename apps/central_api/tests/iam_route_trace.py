@@ -53,12 +53,15 @@ ADMIN = "admin-token"
 PEER = ("10.241.73.2", 50000)
 BODY = b"parquet-bytes"
 COMPETENCIA = "2026-01"
+ASSIGNMENTS_COMPETENCIA = "2025-12"
 MANIFESTS = "POST /api/v1/edge/raw-manifests"
 SERVING = "GET /api/v1/dashboard/serving/{dataset}/{document}"
 DASHBOARD_READS = {
     "/api/v1/dashboard/competences": {"dataset": "cnes"},
     "/api/v1/dashboard/runs": {"limit": "20"},
     "/api/v1/dashboard/sources": {"competencia": COMPETENCIA},
+    "/api/v1/dashboard/overview": {"competencia": ASSIGNMENTS_COMPETENCIA},
+    "/api/v1/dashboard/workforce": {"competencia": ASSIGNMENTS_COMPETENCIA},
 }
 _HEX = re.compile(r"(?<=#)[0-9a-f]+(?=#|$)")
 _TRANSACT = {
@@ -157,6 +160,9 @@ def _seed() -> None:
     _stage_objects(S3ObjectStore(s3, bucket), publication)
     control.put_run(_publishing_run(publication))
     control.publish_dataset(_publish_command(publication))
+    from apps.central_api.tests.assignment_support import seed_assignments
+
+    seed_assignments(control, S3ObjectStore(s3, bucket), ASSIGNMENTS_COMPETENCIA)
     failed = Publication("sia", "trace-failed-run", expected=None)
     control.put_run(_publishing_run(failed).model_copy(update={"state": RunState.FAILED}))
 
@@ -372,6 +378,18 @@ def _read_dashboard(client: TestClient, recorder: Recorder) -> None:
     for path, query in DASHBOARD_READS.items():
         with recorder.step(f"GET {path}"):
             _checked(client.get(path, headers=_bearer(), params=query), 200)
+    _read_assignments(client, recorder)
+
+
+def _read_assignments(client: TestClient, recorder: Recorder) -> None:
+    query = {"competencia": ASSIGNMENTS_COMPETENCIA}
+    base = "/api/v1/dashboard/assignments"
+    with recorder.step(f"POST {base}/search"):
+        found = _checked(client.post(f"{base}/search", headers=_bearer(), json=query), 200).json()
+    with recorder.step(f"GET {base}/{{assignment_id}}"):
+        path = f"{base}/{found['items'][0]['id']}"
+        detail = _checked(client.get(path, headers=_bearer(), params=query), 200).json()
+    assert detail["received_at"]["local"] is not None
 
 
 def _deliveries(client: TestClient, recorder: Recorder, cert_pem: str) -> None:

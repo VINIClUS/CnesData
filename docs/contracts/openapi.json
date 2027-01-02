@@ -115,6 +115,222 @@
         "title": "AgentWhoamiResponse",
         "type": "object"
       },
+      "AssignmentDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "cnes": {
+            "title": "Cnes",
+            "type": "string"
+          },
+          "cns": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Só os 4 últimos dígitos.",
+            "title": "Cns"
+          },
+          "competencia": {
+            "title": "Competencia",
+            "type": "string"
+          },
+          "establishment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Establishment"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldComparison"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "received_at": {
+            "$ref": "#/components/schemas/ReceivedAt",
+            "description": "Instante do último manifesto usado de cada fonte, pelo relógio de quem o gerou; null se ausente ou ilegível."
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Situation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null quando o CNES nacional faltou."
+          }
+        },
+        "required": [
+          "id",
+          "competencia",
+          "published_at",
+          "name",
+          "cns",
+          "cnes",
+          "establishment",
+          "status",
+          "fields",
+          "received_at"
+        ],
+        "title": "AssignmentDetail",
+        "type": "object"
+      },
+      "AssignmentItem": {
+        "additionalProperties": false,
+        "properties": {
+          "cnes": {
+            "title": "Cnes",
+            "type": "string"
+          },
+          "cns": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Só os 4 últimos dígitos.",
+            "title": "Cns"
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/FieldComparison"
+            },
+            "title": "Differences",
+            "type": "array"
+          },
+          "establishment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Establishment"
+          },
+          "hours_local": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours Local"
+          },
+          "hours_national": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours National"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "occupation_local": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occupation Local"
+          },
+          "occupation_national": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occupation National"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Situation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null quando o CNES nacional faltou."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cns",
+          "cnes",
+          "establishment",
+          "occupation_local",
+          "occupation_national",
+          "hours_local",
+          "hours_national",
+          "status",
+          "differences"
+        ],
+        "title": "AssignmentItem",
+        "type": "object"
+      },
       "AwsMeResponse": {
         "properties": {
           "display_name": {
@@ -538,6 +754,16 @@
         "title": "DeviceAuthorizationResponse",
         "type": "object"
       },
+      "DifferenceField": {
+        "enum": [
+          "weekly_hours",
+          "occupation",
+          "bond_type",
+          "other"
+        ],
+        "title": "DifferenceField",
+        "type": "string"
+      },
       "EdgeJobResponse": {
         "additionalProperties": false,
         "description": "Job adquirido pelo Edge Agent.",
@@ -610,6 +836,163 @@
           "detail"
         ],
         "title": "ErrorDetail",
+        "type": "object"
+      },
+      "EstablishmentCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "cnes": {
+            "title": "Cnes",
+            "type": "string"
+          },
+          "local_assignments": {
+            "title": "Local Assignments",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "national_assignments": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "National Assignments"
+          },
+          "situations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SituationCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "cnes",
+          "name",
+          "local_assignments",
+          "national_assignments",
+          "situations"
+        ],
+        "title": "EstablishmentCounts",
+        "type": "object"
+      },
+      "FieldComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "attribute": {
+            "title": "Attribute",
+            "type": "string"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Local menos nacional, só em carga horária.",
+            "title": "Difference"
+          },
+          "differs": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null quando só uma fonte tem o vínculo. False também quando só uma das fontes informou o campo: a publicação não guarda essa ausência.",
+            "title": "Differs"
+          },
+          "field": {
+            "$ref": "#/components/schemas/DifferenceField"
+          },
+          "local": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local"
+          },
+          "national": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "National"
+          },
+          "withheld": {
+            "description": "Os valores existem, mas não são exibidos.",
+            "title": "Withheld",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attribute",
+          "field",
+          "local",
+          "national",
+          "differs",
+          "difference",
+          "withheld"
+        ],
+        "title": "FieldComparison",
+        "type": "object"
+      },
+      "FieldCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "bond_type": {
+            "title": "Bond Type",
+            "type": "integer"
+          },
+          "occupation": {
+            "title": "Occupation",
+            "type": "integer"
+          },
+          "other": {
+            "title": "Other",
+            "type": "integer"
+          },
+          "weekly_hours": {
+            "title": "Weekly Hours",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekly_hours",
+          "occupation",
+          "bond_type",
+          "other"
+        ],
+        "title": "FieldCounts",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -710,6 +1093,60 @@
           "url"
         ],
         "title": "HostedSessionOut",
+        "type": "object"
+      },
+      "HoursBand": {
+        "enum": [
+          "under_20",
+          "from_20",
+          "from_30",
+          "exactly_40",
+          "over_40",
+          "not_informed"
+        ],
+        "title": "HoursBand",
+        "type": "string"
+      },
+      "HoursCount": {
+        "additionalProperties": false,
+        "properties": {
+          "assignments": {
+            "title": "Assignments",
+            "type": "integer"
+          },
+          "band": {
+            "$ref": "#/components/schemas/HoursBand"
+          },
+          "max_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Hours"
+          },
+          "min_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Hours"
+          }
+        },
+        "required": [
+          "band",
+          "min_hours",
+          "max_hours",
+          "assignments"
+        ],
+        "title": "HoursCount",
         "type": "object"
       },
       "LeadCreate": {
@@ -844,6 +1281,129 @@
           "error"
         ],
         "title": "OAuthErrorBody",
+        "type": "object"
+      },
+      "OccupationCount": {
+        "additionalProperties": false,
+        "properties": {
+          "assignments": {
+            "title": "Assignments",
+            "type": "integer"
+          },
+          "group": {
+            "$ref": "#/components/schemas/OccupationGroup"
+          }
+        },
+        "required": [
+          "group",
+          "assignments"
+        ],
+        "title": "OccupationCount",
+        "type": "object"
+      },
+      "OccupationGroup": {
+        "enum": [
+          "nursing_technicians",
+          "nurses",
+          "health_agents",
+          "physicians",
+          "dentistry",
+          "other"
+        ],
+        "title": "OccupationGroup",
+        "type": "string"
+      },
+      "OverviewResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "by_establishment": {
+            "items": {
+              "$ref": "#/components/schemas/EstablishmentCounts"
+            },
+            "title": "By Establishment",
+            "type": "array"
+          },
+          "competencia": {
+            "title": "Competencia",
+            "type": "string"
+          },
+          "establishments": {
+            "title": "Establishments",
+            "type": "integer"
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldCounts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Vínculos com diferença em cada campo; um vínculo pode contar em mais de um."
+          },
+          "local_assignments": {
+            "title": "Local Assignments",
+            "type": "integer"
+          },
+          "missing_sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Sources",
+            "type": "array"
+          },
+          "national_assignments": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null quando o CNES nacional faltou.",
+            "title": "National Assignments"
+          },
+          "professionals": {
+            "title": "Professionals",
+            "type": "integer"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "situations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SituationCounts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null quando o CNES nacional faltou. Um par de CBO diferente conta uma vez."
+          }
+        },
+        "required": [
+          "competencia",
+          "run_id",
+          "published_at",
+          "missing_sources",
+          "professionals",
+          "establishments",
+          "local_assignments",
+          "national_assignments",
+          "situations",
+          "fields",
+          "by_establishment"
+        ],
+        "title": "OverviewResponse",
         "type": "object"
       },
       "PortalCreate": {
@@ -1209,6 +1769,41 @@
         "title": "RawUploadResponse",
         "type": "object"
       },
+      "ReceivedAt": {
+        "additionalProperties": false,
+        "properties": {
+          "local": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local"
+          },
+          "national": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "National"
+          }
+        },
+        "required": [
+          "local",
+          "national"
+        ],
+        "title": "ReceivedAt",
+        "type": "object"
+      },
       "RevocationCreate": {
         "additionalProperties": false,
         "properties": {
@@ -1358,6 +1953,192 @@
         ],
         "title": "RunState",
         "type": "string"
+      },
+      "SearchBody": {
+        "additionalProperties": false,
+        "properties": {
+          "cnes": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{7}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cnes"
+          },
+          "competencia": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "title": "Competencia",
+            "type": "string"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DifferenceField"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hours_band": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HoursBand"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "occupation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OccupationGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "page": {
+            "default": 1,
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "default": 20,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Situation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "competencia"
+        ],
+        "title": "SearchBody",
+        "type": "object"
+      },
+      "SearchResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "competencia": {
+            "title": "Competencia",
+            "type": "string"
+          },
+          "counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SituationCounts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Situações sob todos os filtros, menos o de situação."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssignmentItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "competencia",
+          "run_id",
+          "page",
+          "page_size",
+          "total",
+          "counts",
+          "items"
+        ],
+        "title": "SearchResponse",
+        "type": "object"
+      },
+      "Situation": {
+        "enum": [
+          "match",
+          "different",
+          "local_only",
+          "national_only"
+        ],
+        "title": "Situation",
+        "type": "string"
+      },
+      "SituationCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "different": {
+            "title": "Different",
+            "type": "integer"
+          },
+          "local_only": {
+            "title": "Local Only",
+            "type": "integer"
+          },
+          "match": {
+            "title": "Match",
+            "type": "integer"
+          },
+          "national_only": {
+            "title": "National Only",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "match",
+          "different",
+          "local_only",
+          "national_only"
+        ],
+        "title": "SituationCounts",
+        "type": "object"
       },
       "SnapshotMode": {
         "enum": [
@@ -1636,6 +2417,58 @@
           "rows"
         ],
         "title": "VolumeResponse",
+        "type": "object"
+      },
+      "WorkforceResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "competencia": {
+            "title": "Competencia",
+            "type": "string"
+          },
+          "hours": {
+            "description": "Limites inclusivos. A soma das faixas é o total de vínculos locais.",
+            "items": {
+              "$ref": "#/components/schemas/HoursCount"
+            },
+            "title": "Hours",
+            "type": "array"
+          },
+          "local_assignments": {
+            "title": "Local Assignments",
+            "type": "integer"
+          },
+          "occupations": {
+            "items": {
+              "$ref": "#/components/schemas/OccupationCount"
+            },
+            "title": "Occupations",
+            "type": "array"
+          },
+          "professionals": {
+            "title": "Professionals",
+            "type": "integer"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "competencia",
+          "run_id",
+          "published_at",
+          "professionals",
+          "local_assignments",
+          "occupations",
+          "hours"
+        ],
+        "title": "WorkforceResponse",
         "type": "object"
       }
     }
@@ -2967,6 +3800,212 @@
         ]
       }
     },
+    "/api/v1/dashboard/assignments/search": {
+      "post": {
+        "description": "Busca vínculos por situação, campo, estabelecimento, ocupação, carga horária e termo.",
+        "operationId": "search_assignments_api_v1_dashboard_assignments_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Search Assignments",
+        "tags": [
+          "dashboard-assignments"
+        ]
+      }
+    },
+    "/api/v1/dashboard/assignments/{assignment_id}": {
+      "get": {
+        "description": "Compara os valores local e nacional de um vínculo da publicação vigente.",
+        "operationId": "read_assignment_api_v1_dashboard_assignments__assignment_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assignment_id",
+            "required": true,
+            "schema": {
+              "maxLength": 400,
+              "title": "Assignment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "competencia",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "title": "Competencia",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read Assignment",
+        "tags": [
+          "dashboard-assignments"
+        ]
+      }
+    },
     "/api/v1/dashboard/auth/me": {
       "get": {
         "operationId": "auth_me_api_v1_dashboard_auth_me_get",
@@ -3144,6 +4183,100 @@
         "summary": "Memberships",
         "tags": [
           "dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/overview": {
+      "get": {
+        "description": "Resume profissionais, estabelecimentos e a comparação entre o CNES local e o nacional.",
+        "operationId": "read_overview_api_v1_dashboard_overview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "competencia",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "title": "Competencia",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read Overview",
+        "tags": [
+          "dashboard-assignments"
         ]
       }
     },
@@ -3448,6 +4581,100 @@
         "summary": "List Sources",
         "tags": [
           "dashboard-reads"
+        ]
+      }
+    },
+    "/api/v1/dashboard/workforce": {
+      "get": {
+        "description": "Distribui os vínculos locais por grupo de ocupação e por faixa de carga horária.",
+        "operationId": "read_workforce_api_v1_dashboard_workforce_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "competencia",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "title": "Competencia",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkforceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read Workforce",
+        "tags": [
+          "dashboard-assignments"
         ]
       }
     },

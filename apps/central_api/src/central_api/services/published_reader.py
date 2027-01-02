@@ -154,9 +154,14 @@ class PublishedReader:
         return manifest
 
     def read_parquet(
-        self, publication: Publication, filename: str, columns: tuple[str, ...]
+        self,
+        publication: Publication,
+        filename: str,
+        columns: tuple[str, ...],
+        optional: tuple[str, ...] = (),
     ) -> pl.DataFrame:
-        """Args: filename: Arquivo de reconciliation/ do layout; columns: Colunas lidas.
+        """Args: filename: Arquivo de reconciliation/ do layout; columns: Colunas lidas;
+            optional: Colunas de texto que viram nulo se o schema publicado não as tem.
         Returns: DataFrame só com as colunas pedidas.
         Raises: ServingUnavailable: Saída fora do manifest ou com sha256 divergente.
         """
@@ -165,7 +170,11 @@ class PublishedReader:
         body = self._cache.get_or_load(
             (run.tenant_id, run.run_id, output.object_key), lambda: self._verified(output)
         )
-        return pl.read_parquet(BytesIO(body), columns=list(columns))
+        present = pl.read_parquet_schema(BytesIO(body)) if optional else {}
+        known = [name for name in optional if name in present]
+        frame = pl.read_parquet(BytesIO(body), columns=[*columns, *known])
+        absent = (pl.lit(None, pl.String).alias(name) for name in optional if name not in present)
+        return frame.with_columns(absent)
 
     def _output(self, publication: Publication, filename: str) -> OutputManifest:
         for output in self.manifest(publication).outputs:
