@@ -410,19 +410,17 @@ def test_fontes_leem_as_cabecas_juntas_e_manifestos_so_a_frio(api: Api) -> None:
     assert hot == fixed
 
 
-@pytest.mark.parametrize(
-    ("path", "status"),
-    [
-        ("/competences?dataset=demo", 404),
-        ("/runs?limit=0", 422),
-        ("/runs?limit=51", 422),
-        ("/sources", 422),
-        ("/sources?competencia=2026-13", 422),
-        ("/sources?competencia=../raw", 422),
-    ],
-)
-def test_entrada_invalida_e_recusada(api: Api, path: str, status: int) -> None:
-    assert api.get(path).status_code == status
+def test_entrada_invalida_e_recusada(api: Api) -> None:
+    expected = {
+        "/competences?dataset=demo": 404,
+        "/runs?limit=0": 422,
+        "/runs?limit=51": 422,
+        "/sources": 422,
+        "/sources?competencia=2026-13": 422,
+        "/sources?competencia=../raw": 422,
+    }
+
+    assert {path: api.get(path).status_code for path in expected} == expected
 
 
 def test_run_publicado_sem_versao_vira_503(api: Api) -> None:
