@@ -24,7 +24,7 @@ class SourcePublicationResponse(_Body):
 class ApprovedValueResponse(_Body):
     cents: int | None
     previous_cents: int | None = Field(
-        description="Competência anterior; null se falta um dos valores ou, no total, mudam as fontes."
+        description="Competência anterior; null se falta um valor ou, no total, mudam as fontes."
     )
 
 

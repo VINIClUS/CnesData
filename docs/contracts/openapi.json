@@ -178,7 +178,7 @@
                 "type": "null"
               }
             ],
-            "description": "Competência anterior; null se falta um dos valores ou, no total, mudam as fontes.",
+            "description": "Competência anterior; null se falta um valor ou, no total, mudam as fontes.",
             "title": "Previous Cents"
           }
         },

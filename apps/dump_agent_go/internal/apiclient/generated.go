@@ -304,7 +304,7 @@ type AgentWhoamiResponse struct {
 type ApprovedValueResponse struct {
 	Cents int `json:"cents"`
 
-	// PreviousCents Competência anterior; null se falta um dos valores ou, no total, mudam as fontes.
+	// PreviousCents Competência anterior; null se falta um valor ou, no total, mudam as fontes.
 	PreviousCents int `json:"previous_cents"`
 }
 
