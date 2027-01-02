@@ -65,6 +65,7 @@ from cnes_infra.control_plane_store.dynamodb_claims import (
 from cnes_infra.control_plane_store.dynamodb_dispatch import DynamoDBDispatch
 from cnes_infra.control_plane_store.dynamodb_environment_gate import DynamoDBEnvironmentGate
 from cnes_infra.control_plane_store.dynamodb_execution_quota import DynamoDBExecutionQuota
+from cnes_infra.control_plane_store.dynamodb_listings import DynamoDBListings
 from cnes_infra.control_plane_store.dynamodb_publication import DynamoDBPublication
 from cnes_infra.control_plane_store.dynamodb_queries import DynamoDBQueries
 from cnes_infra.control_plane_store.dynamodb_tenants import DynamoBilledTenantMixin, membership_item
@@ -106,6 +107,7 @@ class DynamoDBControlPlane(
     DynamoBilledTenantMixin,
     DynamoEdgeRegistrationMixin,
     DynamoDBQueries,
+    DynamoDBListings,
     DynamoDBDispatch,
     DynamoDBPublication,
     DynamoDBEnvironmentGate,
