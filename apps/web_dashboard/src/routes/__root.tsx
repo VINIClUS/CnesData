@@ -8,8 +8,8 @@ function useHeadingFocusOnNavigation() {
   const router = useRouter();
   useEffect(
     () =>
-      router.subscribe("onResolved", ({ pathChanged }) => {
-        if (!pathChanged) return;
+      router.subscribe("onResolved", ({ fromLocation, pathChanged }) => {
+        if (!fromLocation || !pathChanged) return;
         document.querySelector("h1")?.focus({ preventScroll: true });
       }),
     [router],

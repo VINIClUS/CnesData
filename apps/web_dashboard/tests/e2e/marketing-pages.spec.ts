@@ -8,7 +8,8 @@ const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test("navegacao_marca_pagina_ativa_foca_titulo_e_respeita_voltar", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).not.toBeFocused();
   for (const [name, path, title] of [
     ["Plataforma", "/recursos", "Plataforma | CnesData"],

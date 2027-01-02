@@ -6,6 +6,7 @@ import type { components } from "@/api/generated";
 
 type LeadPayload = components["schemas"]["LeadCreate"];
 
+const RECEIVED: components["schemas"]["LeadReceived"] = { status: "received" };
 const LEADS = "**/api/v1/public/leads";
 const MESSAGE = "Comparar a base local com a nacional.";
 
@@ -68,7 +69,7 @@ test("envio_aceito_so_confirma_depois_da_resposta", async ({ page }) => {
   await page.route(LEADS, async (r) => {
     payload = r.request().postDataJSON() as LeadPayload;
     await held;
-    await r.fulfill({ status: 202, json: { status: "received" } });
+    await r.fulfill({ status: 202, json: RECEIVED });
   });
   await page.goto("/contato?interesse=piloto");
   await fillAndSend(page);
@@ -105,7 +106,7 @@ for (const [name, message, fail] of [
     await expect(page.getByRole("status")).toContainText(message);
     await expectPreserved(page);
     await page.unroute(LEADS);
-    await page.route(LEADS, (r) => r.fulfill({ status: 202, json: { status: "received" } }));
+    await page.route(LEADS, (r) => r.fulfill({ status: 202, json: RECEIVED }));
     await page.getByRole("button", { name: "Tentar novamente" }).click();
     await expect(page.getByRole("heading", { name: "Mensagem recebida." })).toBeVisible();
   });
