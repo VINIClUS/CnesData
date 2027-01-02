@@ -77,7 +77,6 @@ def test_app_nao_monta_rotas_aposentadas() -> None:
     app = _make_app()
     paths = {cast("APIRoute", r).path for r in app.routes}
     retired = {
-        "/api/v1/dashboard/access-requests",
         "/api/v1/dashboard/access-requests/mine",
         "/api/v1/jobs/upload-url",
         "/api/v1/jobs/register",
@@ -201,6 +200,7 @@ def _aws_runtime(signed):
         services=AwsApiServices(
             membership_authorizer=MembershipAuthorizer(control_plane, Mock()),
             serving_access=signed,
+            access_requests=Mock(),
         ),
     )
 

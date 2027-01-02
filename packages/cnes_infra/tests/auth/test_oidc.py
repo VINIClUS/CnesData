@@ -337,3 +337,25 @@ def test_ignora_email_e_nome_invalidos(httpx_mock, client, value: Any) -> None:
     principal = _verifier(client).verify(_signed_token(extra={"email": value, "name": value}))
     assert principal.email is None
     assert principal.display_name is None
+
+
+def test_expoe_userinfo_do_mesmo_discovery_sem_nova_chamada(httpx_mock, client) -> None:
+    userinfo = "https://login.example.test/oauth2/userInfo"
+    _mock_discovery(httpx_mock, userinfo_endpoint=userinfo)
+    httpx_mock.add_response(url=JWKS, json={"keys": [_K1[0]]})
+    verifier = _verifier(client)
+    assert verifier.userinfo_endpoint is None
+
+    verifier.verify(_signed_token())
+
+    assert verifier.userinfo_endpoint == userinfo
+    assert _requests_to(httpx_mock, DISCOVERY) == 1
+
+
+@pytest.mark.parametrize("endpoint", [None, 7, ""])
+def test_userinfo_ausente_ou_invalido_nao_impede_a_validacao(httpx_mock, client, endpoint) -> None:
+    _mock_discovery(httpx_mock, userinfo_endpoint=endpoint)
+    httpx_mock.add_response(url=JWKS, json={"keys": [_K1[0]]})
+    verifier = _verifier(client)
+    assert verifier.verify(_signed_token()).subject == "user-1"
+    assert verifier.userinfo_endpoint is None

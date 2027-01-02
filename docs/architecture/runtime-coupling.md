@@ -51,6 +51,7 @@ flowchart LR
 | Revogação para execuções | `StopExecution`, pela rota admin ou pelo worker | só pelo pedido | `ImmediateRevocationService`; o worker só com enforce (ver abaixo) |
 | API ou processor desfaz um início que não conseguiu registrar | `StopExecution` | só pelo pedido | `compensate_failed_start`, chamada por `run_planning.py` e `coordinator_dispatch_start.py` |
 | Stripe avisa a API | webhook; a API só guarda o evento | não | `routes/stripe_webhook.py` |
+| API consulta o emissor OIDC ao criar e decidir pedido de acesso | HTTP no `userinfo`, sem repetição | sim, até 3 s | `cnes_infra/auth/userinfo.py` |
 | API e worker consultam a Stripe | HTTP | sim | `cnes_infra/billing/stripe/stripe_gateway.py` |
 
 Seis comportamentos que não são óbvios:

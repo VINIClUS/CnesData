@@ -110,7 +110,9 @@ def _components(control_plane: DynamoDBControlPlane, store: Any, client: Any, ta
         raw_ingestion=RawIngestionService(control_plane, store, DeltaPolicy()),
         source_catalog=Mock(),
         run_planning=Mock(),
-        services=AwsApiServices(membership_authorizer=membership, serving_access=Mock()),
+        services=AwsApiServices(
+            membership_authorizer=membership, serving_access=Mock(), access_requests=Mock()
+        ),
     )
 
 

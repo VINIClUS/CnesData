@@ -25,6 +25,18 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 - `GET /api/v1/agents/whoami` — identidade do cert mTLS (`require_agent_cert`); smoke do `register`
 - AuthMiddleware (OIDC, só `PROFILE=aws`) — Bearer + `X-Tenant-Id` em /api/v1/dashboard/*
 - `/api/v1/dashboard/auth/me` (OIDC) e `/memberships`
+- `POST /api/v1/access-requests` e `GET /api/v1/access-requests/mine` — só Bearer, sem membership;
+  o `ibge` (6 ou 7 dígitos) endereça o pedido e a resposta não diz se o município tem cadastro.
+  409 `access_request_pending`, `already_member` ou `access_request_limit` (5 pendentes por conta);
+  limite `ACCESS_REQUESTS_RATE_LIMIT` por IP
+- `GET /api/v1/dashboard/access-requests` e `POST .../{request_id}/decision` — só `gestor` (403
+  `manager_required`). Aprovar cria a membership `viewer` na mesma transação, sem sobrescrever
+  outra, e grava a decisão em item de histórico, que `status=decided` lê; decisão repetida → 409
+  `access_request_decided`. A transação confere que quem decide ainda é `gestor`; limite
+  `ACCESS_DECISIONS_RATE_LIMIT` por IP. Motivo, nome e e-mail nunca em log
+- Criar e decidir pedidos chamam o `userinfo` do emissor (`app.state.oidc_userinfo`, 3 s, sem
+  repetição, só para a origem de `OIDC_ISSUER` ou `OIDC_DOMAIN`); falha grava nulo. A decisão só
+  consulta depois de achar o pedido pendente
 - `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` — documento de serving: só o
   pointer `current`; dataset fora de `build_source_catalog()` → 404 `dataset_unknown`; conteúdo
   ativo ausente → 503 `active_serving_unavailable`, sem fallback a versão anterior.
@@ -143,6 +155,7 @@ não foi verificado.
 | `src/central_api/services/` | Casos de uso: ingestão e upload raw, planejamento de runs, admissão de agente, gates de serving e billing |
 | `src/central_api/http/` | O que as rotas dividem: identidade mTLS (`agent_auth.py`), token admin, rate limit, respostas OpenAPI e 422 |
 | `src/central_api/routes/dashboard.py` | `/api/v1/dashboard/auth/me`, `/memberships` |
+| `src/central_api/routes/access_requests.py` | Pedidos de acesso: criar, listar e decidir |
 | `src/central_api/routes/serving.py` | `/api/v1/dashboard/serving/{dataset}/{doc}` — leitura pointer-only (envelope 200 com URL assinada) |
 | `src/central_api/routes/dashboard_reads.py` | `/api/v1/dashboard/{competences,runs,sources}` |
 | `src/central_api/services/published_reader.py` | Run vigente por competência, `RunManifest`, parquet conferido e cache LRU em bytes |

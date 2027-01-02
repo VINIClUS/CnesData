@@ -42,6 +42,7 @@ Dependências entre os módulos: [coupling.md](../../docs/architecture/coupling.
 | `ingestion/cnes_oficial_web_adapter.py` | API de Dados Abertos do Ministério da Saúde (CNES oficial) |
 | `ingestion/datasus_cnes_raw.py`, `datasus_cnes_transport.py` | CNES nacional raw DATASUS (DBC) |
 | `control_plane_store/dynamodb_adapter.py` | `ControlPlanePort` (memberships, jobs, runs, outbox) |
+| `control_plane_store/dynamodb_access_requests.py` | Pedidos de acesso municipal e a membership `viewer` criada na aprovação |
 | `control_plane_store/dynamodb_gate_updates.py` | Updates condicionais do gate: liberação do permit e devolução da tentativa recusada |
 | `object_store/s3.py` | `ObjectStorePort` |
 | `auth/dynamodb_*` | Certificados, refresh tokens e memberships |
@@ -49,6 +50,7 @@ Dependências entre os módulos: [coupling.md](../../docs/architecture/coupling.
 | `telemetry.py` | `init_telemetry(service)` |
 | `config.py` | `API_*`, `COMPETENCIA_*`, `_LAZY_ATTRS` |
 | `auth/oidc.py`, `auth/jwt.py` | Verificação do JWT OIDC (Cognito) |
+| `auth/userinfo.py` | Nome e e-mail verificado pelo `userinfo` do emissor; falha vira identidade vazia |
 | `auth/cert_extensions.py` | OIDs `tenant_id`/`agent_id` do PEN IANA 67386 + codec DER UTF8String estrito (`docs/contracts/agent-certificate-oids.md`) |
 | `billing/settings/` | `BillingSettings.from_mapping` (compõe `parse_profile`) + `BillingConfigurationError` |
 | `billing/wiring/enforcement.py` | `build_entitlement_gate` (off/shadow/enforce, observador de shadow) + `build_execution_callbacks` |

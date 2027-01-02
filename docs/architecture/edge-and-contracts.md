@@ -152,6 +152,10 @@ Todas exigem mTLS, menos o enqueue, que exige o header `X-Admin-Token`.
 |---|---|
 | `GET /api/v1/dashboard/auth/me` | identidade do usuário autenticado (sem tenants) |
 | `GET /api/v1/dashboard/memberships` | tenants a que o usuário tem acesso, com papel e município |
+| `GET /api/v1/dashboard/access-requests` | pedidos de acesso ao município, pendentes ou decididos, em páginas (cada página lê o conjunto inteiro, custo aceito para o volume esperado); só `gestor` |
+| `POST /api/v1/dashboard/access-requests/{request_id}/decision` | o `gestor` aprova (cria a membership `viewer`) ou rejeita; a transação confere que ele ainda é `gestor` |
+| `POST /api/v1/access-requests` | usuário autenticado pede acesso a um município; não exige membership |
+| `GET /api/v1/access-requests/mine` | pedidos do próprio usuário |
 | `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` | documento de serving do pointer `current` |
 | `GET /api/v1/dashboard/competences?dataset=` | publicação vigente de cada competência; dataset padrão `cnes` |
 | `GET /api/v1/dashboard/runs?limit=` | últimas execuções (20 por padrão, até 50), com volume por fonte e códigos de erro |
@@ -177,8 +181,12 @@ modo `stripe`, o billing responde 404 `billing_disabled`. A exceção é
 `GET /api/v1/billing/status`, que responde normalmente e informa o modo desligado.
 
 O acesso a um tenant vem só de memberships (`MEMBERSHIP` no control plane); ver
-[dashboard-membership-grant.md](../runbooks/dashboard-membership-grant.md). Pedidos de acesso,
-`/dashboard/tenants`, status e execuções de agentes e o audit log em SQL foram aposentados no
+[dashboard-membership-grant.md](../runbooks/dashboard-membership-grant.md). O pedido de acesso cita
+o município no corpo, mas só o endereça: o acesso nasce da membership criada na aprovação. Ao criar
+e ao decidir, a API consulta o `userinfo` do emissor OIDC com o token da requisição e guarda nome e
+e-mail verificado, sem prazo de exclusão; se a consulta falhar, grava nulo e segue. Ver
+[o que fica guardado](../runbooks/dashboard-membership-grant.md#o-que-fica-guardado). Os
+pedidos antigos em SQL, `/dashboard/tenants`, status e execuções de agentes e o audit log em SQL foram aposentados no
 MIG-014. Ações do dashboard viram log estruturado. Leads públicos ficam no DynamoDB.
 
 ## Fixtures
