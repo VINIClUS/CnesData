@@ -41,6 +41,57 @@
         "title": "ActivateConfirmResponse",
         "type": "object"
       },
+      "AgentResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AgentState"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "agent_id",
+          "state",
+          "version",
+          "last_seen_at"
+        ],
+        "title": "AgentResponse",
+        "type": "object"
+      },
+      "AgentState": {
+        "enum": [
+          "ACTIVE",
+          "REVOKED"
+        ],
+        "title": "AgentState",
+        "type": "string"
+      },
       "AgentWhoamiResponse": {
         "properties": {
           "agent_id": {
@@ -392,6 +443,36 @@
           "idempotency_key"
         ],
         "title": "CheckoutCreate",
+        "type": "object"
+      },
+      "CompetenceResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "competencia": {
+            "title": "Competencia",
+            "type": "string"
+          },
+          "degraded": {
+            "title": "Degraded",
+            "type": "boolean"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "competencia",
+          "run_id",
+          "published_at",
+          "degraded"
+        ],
+        "title": "CompetenceResponse",
         "type": "object"
       },
       "DeviceAuthorizationRequest": {
@@ -1171,6 +1252,113 @@
         "title": "RevocationOut",
         "type": "object"
       },
+      "RunResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "competencia": {
+            "title": "Competencia",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Da criação à publicação, inclusive a espera por fontes; null sem publicação.",
+            "title": "Duration Seconds"
+          },
+          "error_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Error Codes",
+            "type": "array"
+          },
+          "missing_sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Sources",
+            "type": "array"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RunState"
+          },
+          "volumes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/VolumeResponse"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Linhas normalizadas por fonte; null sem publicação ou sem manifesto legível.",
+            "title": "Volumes"
+          }
+        },
+        "required": [
+          "run_id",
+          "dataset",
+          "competencia",
+          "state",
+          "missing_sources",
+          "created_at",
+          "published_at",
+          "duration_seconds",
+          "volumes",
+          "error_codes"
+        ],
+        "title": "RunResponse",
+        "type": "object"
+      },
+      "RunState": {
+        "enum": [
+          "PLANNED",
+          "WAITING_INPUTS",
+          "PROCESSING",
+          "PUBLISHING",
+          "PUBLISHED",
+          "PUBLISHED_DEGRADED",
+          "FAILED",
+          "CANCEL_REQUESTED",
+          "CANCELED"
+        ],
+        "title": "RunState",
+        "type": "string"
+      },
       "SnapshotMode": {
         "enum": [
           "FULL",
@@ -1178,6 +1366,79 @@
         ],
         "title": "SnapshotMode",
         "type": "string"
+      },
+      "SourceResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "file_subtype": {
+            "title": "File Subtype",
+            "type": "string"
+          },
+          "present": {
+            "title": "Present",
+            "type": "boolean"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Instante do último manifesto aceito, pelo relógio de quem o gerou.",
+            "title": "Received At"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Linhas do último envio completo; null quando o último envio é delta.",
+            "title": "Rows"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset",
+          "source_type",
+          "file_subtype",
+          "required",
+          "present",
+          "received_at",
+          "rows",
+          "agent"
+        ],
+        "title": "SourceResponse",
+        "type": "object"
       },
       "SourceType": {
         "enum": [
@@ -1189,6 +1450,36 @@
         ],
         "title": "SourceType",
         "type": "string"
+      },
+      "SourcesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentResponse"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "competencia": {
+            "title": "Competencia",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceResponse"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "competencia",
+          "sources",
+          "agents"
+        ],
+        "title": "SourcesResponse",
+        "type": "object"
       },
       "TenantCreate": {
         "additionalProperties": false,
@@ -1321,6 +1612,30 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VolumeResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "file_subtype": {
+            "title": "File Subtype",
+            "type": "string"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_type",
+          "file_subtype",
+          "rows"
+        ],
+        "title": "VolumeResponse",
         "type": "object"
       }
     }
@@ -2683,6 +2998,110 @@
         ]
       }
     },
+    "/api/v1/dashboard/competences": {
+      "get": {
+        "description": "Lista a publicação vigente de cada competência, da mais nova para a mais antiga.",
+        "operationId": "list_competences_api_v1_dashboard_competences_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": false,
+            "schema": {
+              "default": "cnes",
+              "enum": [
+                "bpa",
+                "cnes",
+                "sia",
+                "sihd"
+              ],
+              "title": "Dataset",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CompetenceResponse"
+                  },
+                  "title": "Response List Competences Api V1 Dashboard Competences Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Competences",
+        "tags": [
+          "dashboard-reads"
+        ]
+      }
+    },
     "/api/v1/dashboard/memberships": {
       "get": {
         "operationId": "memberships_api_v1_dashboard_memberships_get",
@@ -2725,6 +3144,106 @@
         "summary": "Memberships",
         "tags": [
           "dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/runs": {
+      "get": {
+        "description": "Lista as últimas execuções do município, da mais nova para a mais antiga.",
+        "operationId": "list_runs_api_v1_dashboard_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunResponse"
+                  },
+                  "title": "Response List Runs Api V1 Dashboard Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Runs",
+        "tags": [
+          "dashboard-reads"
         ]
       }
     },
@@ -2835,6 +3354,100 @@
         "summary": "Read Serving Document",
         "tags": [
           "dashboard-serving"
+        ]
+      }
+    },
+    "/api/v1/dashboard/sources": {
+      "get": {
+        "description": "Mostra o último recebimento de cada fonte na competência e os agentes do município.",
+        "operationId": "list_sources_api_v1_dashboard_sources_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "competencia",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "title": "Competencia",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Sources",
+        "tags": [
+          "dashboard-reads"
         ]
       }
     },

@@ -6,6 +6,7 @@ from central_api.services.billing_gates import (
     BillingAccountMissing,
     TenantAccountResolver,
 )
+from central_api.services.dashboard_reads import DashboardCatalog, DashboardReads
 from central_api.services.delta_policy import DeltaPolicy
 from central_api.services.raw_enqueue import (
     CompetenciaFutura,
@@ -25,15 +26,19 @@ from central_api.services.raw_upload import (
     RawUploadTooLarge,
 )
 from central_api.services.run_authorization import RunAuthorizationService
+from central_api.services.run_history import RunSummary
 from central_api.services.run_planning import RunPlanningDependencies, RunPlanningService
 from central_api.services.serving_access import LocalServingAccess, ServingUnavailable
-from central_api.services.serving_entitlement import EntitledServingAccess
+from central_api.services.serving_entitlement import EntitledServingAccess, ServingEntitlement
+from central_api.services.source_inventory import SourceReceipt
 
 __all__ = (
     "AgentAdmission",
     "ApiBillingGates",
     "BillingAccountMissing",
     "CompetenciaFutura",
+    "DashboardCatalog",
+    "DashboardReads",
     "DeltaPolicy",
     "EdgeAgentRegistry",
     "EntitledServingAccess",
@@ -54,6 +59,9 @@ __all__ = (
     "RunAuthorizationService",
     "RunPlanningDependencies",
     "RunPlanningService",
+    "RunSummary",
+    "ServingEntitlement",
     "ServingUnavailable",
+    "SourceReceipt",
     "TenantAccountResolver",
 )

@@ -64,31 +64,42 @@ def _domain_reason(error: EntitlementDenied) -> str:
     return found.group(1) if found else _DEFAULT_REASON
 
 
-class EntitledServingAccess:
-    def __init__(
-        self,
-        inner: ServingAccessPort,
-        gates: ApiBillingGates,
-        versions: DatasetVersionReader,
-        clock: Callable[[], datetime],
-    ) -> None:
-        self._inner = inner
+@dataclass(frozen=True, slots=True)
+class ServingWindow:
+    """Acesso concedido; not_before limita a leitura de quem só tem a retenção do plano."""
+
+    account: str
+    not_before: datetime | None
+
+    def allows(self, created_at: datetime) -> bool:
+        return self.not_before is None or created_at >= self.not_before
+
+
+class ServingEntitlement:
+    def __init__(self, gates: ApiBillingGates, clock: Callable[[], datetime]) -> None:
         self._gates = gates
-        self._versions = versions
         self._clock = clock
 
-    def authorize(self, request: ServingRequest) -> ServingGrant:
-        """Autoriza membership e depois entitlement, sem iniciar compute nem apagar dados.
-
-        Args: request: Identidade e dataset solicitados.
-        Returns: Grant do acesso interno quando o entitlement permite.
-        Raises: ServingUnavailable: Membership, entitlement, retenção ou dependência.
+    def window(self, request: ServingRequest) -> ServingWindow:
+        """Args: request: Identidade já autorizada por membership e dataset solicitado.
+        Returns: Janela de leitura que o entitlement permite agora.
+        Raises: ServingUnavailable: Conta, entitlement ou dependência.
         """
-        grant = self._inner.authorize(request)
         account, decision = self._decide(request)
         if decision.access_level is AccessLevel.READ_ONLY and decision.quota_limit is not None:
-            self._require_retention(request, (account, grant), decision.quota_limit)
-        anchor = partial(self._version_created_at, request, grant)
+            return ServingWindow(account, self._clock() - timedelta(days=decision.quota_limit))
+        return ServingWindow(account, None)
+
+    def require(self, request: ServingRequest, window: ServingWindow, created_at: datetime) -> None:
+        """Raises: ServingUnavailable: retention_expired fora da janela, com auditoria."""
+        if not window.allows(created_at):
+            denial = _Denial("retention_expired", AccessLevel.READ_ONLY.value)
+            raise self._deny(request, window.account, denial)
+
+    def observe(
+        self, request: ServingRequest, anchor: Callable[[], datetime | None] | None = None
+    ) -> None:
+        """Args: anchor: Instante da publicação lida, avaliado só em shadow."""
         self._gates.observer.observe(
             ShadowObservation(
                 EntitlementAction.SERVING_ACCESS,
@@ -96,7 +107,6 @@ class EntitledServingAccess:
                 retention_anchor=anchor,
             )
         )
-        return grant
 
     def _decide(self, request: ServingRequest) -> tuple[str, EntitlementDecision]:
         account = request.tenant_id
@@ -153,16 +163,35 @@ class EntitledServingAccess:
             )
         return ServingUnavailable(denial.code or denial.reason)
 
-    def _require_retention(
-        self, request: ServingRequest, resolved: tuple[str, ServingGrant], retention_days: int
+
+class EntitledServingAccess:
+    def __init__(
+        self,
+        inner: ServingAccessPort,
+        gates: ApiBillingGates,
+        versions: DatasetVersionReader,
+        clock: Callable[[], datetime],
     ) -> None:
-        account, grant = resolved
-        created_at = self._version_created_at(request, grant)
-        if created_at is None:
-            raise _unavailable("serving_version_unavailable")
-        if created_at < self._clock() - timedelta(days=retention_days):
-            denial = _Denial("retention_expired", AccessLevel.READ_ONLY.value)
-            raise self._deny(request, account, denial)
+        self._inner = inner
+        self._entitlement = ServingEntitlement(gates, clock)
+        self._versions = versions
+
+    def authorize(self, request: ServingRequest) -> ServingGrant:
+        """Autoriza membership e depois entitlement, sem iniciar compute nem apagar dados.
+
+        Args: request: Identidade e dataset solicitados.
+        Returns: Grant do acesso interno quando o entitlement permite.
+        Raises: ServingUnavailable: Membership, entitlement, retenção ou dependência.
+        """
+        grant = self._inner.authorize(request)
+        window = self._entitlement.window(request)
+        if window.not_before is not None:
+            created_at = self._version_created_at(request, grant)
+            if created_at is None:
+                raise _unavailable("serving_version_unavailable")
+            self._entitlement.require(request, window, created_at)
+        self._entitlement.observe(request, partial(self._version_created_at, request, grant))
+        return grant
 
     def _version_created_at(
         self,

@@ -10,6 +10,7 @@ dependencies = [
     "httpx>=0.28",
     "slowapi>=0.1.9",
     "python-multipart>=0.0.12",
+    "polars>=1.20",
 ]
 
 [tool.uv.sources]

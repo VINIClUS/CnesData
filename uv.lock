@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
@@ -160,6 +160,7 @@ dependencies = [
     { name = "cnes-infra", extra = ["national"] },
     { name = "fastapi" },
     { name = "httpx" },
+    { name = "polars" },
     { name = "python-multipart" },
     { name = "slowapi" },
     { name = "uvicorn", extra = ["standard"] },
@@ -170,6 +171,7 @@ requires-dist = [
     { name = "cnes-infra", extras = ["national"], editable = "packages/cnes_infra" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.28" },
+    { name = "polars", specifier = ">=1.20" },
     { name = "python-multipart", specifier = ">=0.0.12" },
     { name = "slowapi", specifier = ">=0.1.9" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34" },

@@ -131,7 +131,7 @@ def test_entitled_serving_access_envolve_o_acesso_local() -> None:
 
     assert isinstance(access, EntitledServingAccess)
     assert isinstance(access._inner, LocalServingAccess)
-    assert access._gates is gates
+    assert access._entitlement._gates is gates
     assert access._versions is control_plane
 
 
@@ -148,7 +148,7 @@ def test_runtime_aws_envolve_serving_assinado_com_gate() -> None:
 
     assert isinstance(services.serving_access, S3SignedServingAccess)
     assert isinstance(services.serving_access._access_policy, EntitledServingAccess)
-    assert services.serving_access._access_policy._gates is gates
+    assert services.serving_access._access_policy._entitlement._gates is gates
     assert cast("Any", services.billing_storage).table_name == "tabela"
 
 
@@ -174,4 +174,4 @@ def test_runtime_aws_api_usa_o_mesmo_gate_em_runs_serving_e_runtime() -> None:
 
     gates = cast("ApiBillingGates", runtime.billing_gates)
     assert cast("Any", runtime.run_authorization)._gate is gates.gate
-    assert cast("Any", runtime.services).serving_access._access_policy._gates is gates
+    assert cast("Any", runtime.services).serving_access._access_policy._entitlement._gates is gates

@@ -17,6 +17,24 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for AgentState.
+const (
+	ACTIVE  AgentState = "ACTIVE"
+	REVOKED AgentState = "REVOKED"
+)
+
+// Valid indicates whether the value is a known member of the AgentState enum.
+func (e AgentState) Valid() bool {
+	switch e {
+	case ACTIVE:
+		return true
+	case REVOKED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LeadCreateInterest.
 const (
 	Contact     LeadCreateInterest = "contact"
@@ -80,6 +98,45 @@ func (e RawSource) Valid() bool {
 	}
 }
 
+// Defines values for RunState.
+const (
+	CANCELED          RunState = "CANCELED"
+	CANCELREQUESTED   RunState = "CANCEL_REQUESTED"
+	FAILED            RunState = "FAILED"
+	PLANNED           RunState = "PLANNED"
+	PROCESSING        RunState = "PROCESSING"
+	PUBLISHED         RunState = "PUBLISHED"
+	PUBLISHEDDEGRADED RunState = "PUBLISHED_DEGRADED"
+	PUBLISHING        RunState = "PUBLISHING"
+	WAITINGINPUTS     RunState = "WAITING_INPUTS"
+)
+
+// Valid indicates whether the value is a known member of the RunState enum.
+func (e RunState) Valid() bool {
+	switch e {
+	case CANCELED:
+		return true
+	case CANCELREQUESTED:
+		return true
+	case FAILED:
+		return true
+	case PLANNED:
+		return true
+	case PROCESSING:
+		return true
+	case PUBLISHED:
+		return true
+	case PUBLISHEDDEGRADED:
+		return true
+	case PUBLISHING:
+		return true
+	case WAITINGINPUTS:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SnapshotMode.
 const (
 	SnapshotModeDELTA SnapshotMode = "DELTA"
@@ -125,6 +182,30 @@ func (e SourceType) Valid() bool {
 	}
 }
 
+// Defines values for ListCompetencesApiV1DashboardCompetencesGetParamsDataset.
+const (
+	Bpa  ListCompetencesApiV1DashboardCompetencesGetParamsDataset = "bpa"
+	Cnes ListCompetencesApiV1DashboardCompetencesGetParamsDataset = "cnes"
+	Sia  ListCompetencesApiV1DashboardCompetencesGetParamsDataset = "sia"
+	Sihd ListCompetencesApiV1DashboardCompetencesGetParamsDataset = "sihd"
+)
+
+// Valid indicates whether the value is a known member of the ListCompetencesApiV1DashboardCompetencesGetParamsDataset enum.
+func (e ListCompetencesApiV1DashboardCompetencesGetParamsDataset) Valid() bool {
+	switch e {
+	case Bpa:
+		return true
+	case Cnes:
+		return true
+	case Sia:
+		return true
+	case Sihd:
+		return true
+	default:
+		return false
+	}
+}
+
 // ActivateConfirmRequest defines model for ActivateConfirmRequest.
 type ActivateConfirmRequest struct {
 	TenantId string `json:"tenant_id"`
@@ -136,6 +217,17 @@ type ActivateConfirmResponse struct {
 	ExpiresInSeconds int    `json:"expires_in_seconds"`
 	Status           string `json:"status"`
 }
+
+// AgentResponse defines model for AgentResponse.
+type AgentResponse struct {
+	AgentId    string     `json:"agent_id"`
+	LastSeenAt time.Time  `json:"last_seen_at"`
+	State      AgentState `json:"state"`
+	Version    string     `json:"version"`
+}
+
+// AgentState defines model for AgentState.
+type AgentState string
 
 // AgentWhoamiResponse defines model for AgentWhoamiResponse.
 type AgentWhoamiResponse struct {
@@ -214,6 +306,14 @@ type CheckoutCreate struct {
 	BillingAccountId string `json:"billing_account_id"`
 	IdempotencyKey   string `json:"idempotency_key"`
 	PlanVersionId    string `json:"plan_version_id"`
+}
+
+// CompetenceResponse defines model for CompetenceResponse.
+type CompetenceResponse struct {
+	Competencia string    `json:"competencia"`
+	Degraded    bool      `json:"degraded"`
+	PublishedAt time.Time `json:"published_at"`
+	RunId       string    `json:"run_id"`
 }
 
 // DeviceAuthorizationRequest Request body for POST /oauth/device_authorization (RFC 8628 §3.1).
@@ -414,11 +514,55 @@ type RevocationOut struct {
 	FencedRunCount     int    `json:"fenced_run_count"`
 }
 
+// RunResponse defines model for RunResponse.
+type RunResponse struct {
+	Competencia string    `json:"competencia"`
+	CreatedAt   time.Time `json:"created_at"`
+	Dataset     string    `json:"dataset"`
+
+	// DurationSeconds Da criação à publicação, inclusive a espera por fontes; null sem publicação.
+	DurationSeconds int       `json:"duration_seconds"`
+	ErrorCodes      []string  `json:"error_codes"`
+	MissingSources  []string  `json:"missing_sources"`
+	PublishedAt     time.Time `json:"published_at"`
+	RunId           string    `json:"run_id"`
+	State           RunState  `json:"state"`
+
+	// Volumes Linhas normalizadas por fonte; null sem publicação ou sem manifesto legível.
+	Volumes []VolumeResponse `json:"volumes"`
+}
+
+// RunState defines model for RunState.
+type RunState string
+
 // SnapshotMode defines model for SnapshotMode.
 type SnapshotMode string
 
+// SourceResponse defines model for SourceResponse.
+type SourceResponse struct {
+	Agent       string `json:"agent"`
+	Dataset     string `json:"dataset"`
+	FileSubtype string `json:"file_subtype"`
+	Present     bool   `json:"present"`
+
+	// ReceivedAt Instante do último manifesto aceito, pelo relógio de quem o gerou.
+	ReceivedAt time.Time `json:"received_at"`
+	Required   bool      `json:"required"`
+
+	// Rows Linhas do último envio completo; null quando o último envio é delta.
+	Rows       int    `json:"rows"`
+	SourceType string `json:"source_type"`
+}
+
 // SourceType defines model for SourceType.
 type SourceType string
+
+// SourcesResponse defines model for SourcesResponse.
+type SourcesResponse struct {
+	Agents      []AgentResponse  `json:"agents"`
+	Competencia string           `json:"competencia"`
+	Sources     []SourceResponse `json:"sources"`
+}
 
 // TenantCreate defines model for TenantCreate.
 type TenantCreate struct {
@@ -461,6 +605,13 @@ type ValidationErrorLoc1 = int
 // ValidationError_Loc_Item defines model for ValidationError.loc.Item.
 type ValidationError_Loc_Item struct {
 	union json.RawMessage
+}
+
+// VolumeResponse defines model for VolumeResponse.
+type VolumeResponse struct {
+	FileSubtype string `json:"file_subtype"`
+	Rows        int    `json:"rows"`
+	SourceType  string `json:"source_type"`
 }
 
 // RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePostParams defines parameters for RevokeBillingAccountApiV1AdminBillingBillingAccountIdRevokePost.
@@ -533,6 +684,24 @@ type GetBillingStatusApiV1BillingStatusGetParams struct {
 // ReceiveStripeWebhookApiV1BillingWebhooksStripePostParams defines parameters for ReceiveStripeWebhookApiV1BillingWebhooksStripePost.
 type ReceiveStripeWebhookApiV1BillingWebhooksStripePostParams struct {
 	StripeSignature *string `json:"Stripe-Signature,omitempty"`
+}
+
+// ListCompetencesApiV1DashboardCompetencesGetParams defines parameters for ListCompetencesApiV1DashboardCompetencesGet.
+type ListCompetencesApiV1DashboardCompetencesGetParams struct {
+	Dataset *ListCompetencesApiV1DashboardCompetencesGetParamsDataset `form:"dataset,omitempty" json:"dataset,omitempty"`
+}
+
+// ListCompetencesApiV1DashboardCompetencesGetParamsDataset defines parameters for ListCompetencesApiV1DashboardCompetencesGet.
+type ListCompetencesApiV1DashboardCompetencesGetParamsDataset string
+
+// ListRunsApiV1DashboardRunsGetParams defines parameters for ListRunsApiV1DashboardRunsGet.
+type ListRunsApiV1DashboardRunsGetParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListSourcesApiV1DashboardSourcesGetParams defines parameters for ListSourcesApiV1DashboardSourcesGet.
+type ListSourcesApiV1DashboardSourcesGetParams struct {
+	Competencia string `form:"competencia" json:"competencia"`
 }
 
 // NextJobApiV1EdgeJobsNextGet401JSONResponseBody defines parameters for NextJobApiV1EdgeJobsNextGet.
@@ -1886,10 +2055,24 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/dashboard/auth/me (the `AuthMeApiV1DashboardAuthMeGet` operationId).
 	AuthMeApiV1DashboardAuthMeGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListCompetencesApiV1DashboardCompetencesGet List Competences
+	//
+	// Lista a publicação vigente de cada competência, da mais nova para a mais antiga.
+	//
+	// Corresponds with GET /api/v1/dashboard/competences (the `ListCompetencesApiV1DashboardCompetencesGet` operationId).
+	ListCompetencesApiV1DashboardCompetencesGet(ctx context.Context, params *ListCompetencesApiV1DashboardCompetencesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// MembershipsApiV1DashboardMembershipsGet Memberships
 	//
 	// Corresponds with GET /api/v1/dashboard/memberships (the `MembershipsApiV1DashboardMembershipsGet` operationId).
 	MembershipsApiV1DashboardMembershipsGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListRunsApiV1DashboardRunsGet List Runs
+	//
+	// Lista as últimas execuções do município, da mais nova para a mais antiga.
+	//
+	// Corresponds with GET /api/v1/dashboard/runs (the `ListRunsApiV1DashboardRunsGet` operationId).
+	ListRunsApiV1DashboardRunsGet(ctx context.Context, params *ListRunsApiV1DashboardRunsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGet Read Serving Document
 	//
@@ -1897,6 +2080,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/dashboard/serving/{dataset_name}/{document_name} (the `ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGet` operationId).
 	ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGet(ctx context.Context, datasetName string, documentName string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListSourcesApiV1DashboardSourcesGet List Sources
+	//
+	// Mostra o último recebimento de cada fonte na competência e os agentes do município.
+	//
+	// Corresponds with GET /api/v1/dashboard/sources (the `ListSourcesApiV1DashboardSourcesGet` operationId).
+	ListSourcesApiV1DashboardSourcesGet(ctx context.Context, params *ListSourcesApiV1DashboardSourcesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// NextJobApiV1EdgeJobsNextGet Next Job
 	//
@@ -2392,11 +2582,45 @@ func (c *Client) AuthMeApiV1DashboardAuthMeGet(ctx context.Context, reqEditors .
 	return c.Client.Do(req)
 }
 
+// ListCompetencesApiV1DashboardCompetencesGet List Competences
+//
+// Lista a publicação vigente de cada competência, da mais nova para a mais antiga.
+//
+// Corresponds with GET /api/v1/dashboard/competences (the `ListCompetencesApiV1DashboardCompetencesGet` operationId).
+func (c *Client) ListCompetencesApiV1DashboardCompetencesGet(ctx context.Context, params *ListCompetencesApiV1DashboardCompetencesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCompetencesApiV1DashboardCompetencesGetRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // MembershipsApiV1DashboardMembershipsGet Memberships
 //
 // Corresponds with GET /api/v1/dashboard/memberships (the `MembershipsApiV1DashboardMembershipsGet` operationId).
 func (c *Client) MembershipsApiV1DashboardMembershipsGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMembershipsApiV1DashboardMembershipsGetRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListRunsApiV1DashboardRunsGet List Runs
+//
+// Lista as últimas execuções do município, da mais nova para a mais antiga.
+//
+// Corresponds with GET /api/v1/dashboard/runs (the `ListRunsApiV1DashboardRunsGet` operationId).
+func (c *Client) ListRunsApiV1DashboardRunsGet(ctx context.Context, params *ListRunsApiV1DashboardRunsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRunsApiV1DashboardRunsGetRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -2414,6 +2638,23 @@ func (c *Client) MembershipsApiV1DashboardMembershipsGet(ctx context.Context, re
 // Corresponds with GET /api/v1/dashboard/serving/{dataset_name}/{document_name} (the `ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGet` operationId).
 func (c *Client) ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGet(ctx context.Context, datasetName string, documentName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetRequest(c.Server, datasetName, documentName)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListSourcesApiV1DashboardSourcesGet List Sources
+//
+// Mostra o último recebimento de cada fonte na competência e os agentes do município.
+//
+// Corresponds with GET /api/v1/dashboard/sources (the `ListSourcesApiV1DashboardSourcesGet` operationId).
+func (c *Client) ListSourcesApiV1DashboardSourcesGet(ctx context.Context, params *ListSourcesApiV1DashboardSourcesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSourcesApiV1DashboardSourcesGetRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3335,6 +3576,60 @@ func NewAuthMeApiV1DashboardAuthMeGetRequest(server string) (*http.Request, erro
 	return req, nil
 }
 
+// NewListCompetencesApiV1DashboardCompetencesGetRequest constructs an http.Request for the ListCompetencesApiV1DashboardCompetencesGet method
+func NewListCompetencesApiV1DashboardCompetencesGetRequest(server string, params *ListCompetencesApiV1DashboardCompetencesGetParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/dashboard/competences")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Dataset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dataset", *params.Dataset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewMembershipsApiV1DashboardMembershipsGetRequest constructs an http.Request for the MembershipsApiV1DashboardMembershipsGet method
 func NewMembershipsApiV1DashboardMembershipsGetRequest(server string) (*http.Request, error) {
 	var err error
@@ -3352,6 +3647,60 @@ func NewMembershipsApiV1DashboardMembershipsGetRequest(server string) (*http.Req
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListRunsApiV1DashboardRunsGetRequest constructs an http.Request for the ListRunsApiV1DashboardRunsGet method
+func NewListRunsApiV1DashboardRunsGetRequest(server string, params *ListRunsApiV1DashboardRunsGetParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/dashboard/runs")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -3393,6 +3742,56 @@ func NewReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetReques
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListSourcesApiV1DashboardSourcesGetRequest constructs an http.Request for the ListSourcesApiV1DashboardSourcesGet method
+func NewListSourcesApiV1DashboardSourcesGetRequest(server string, params *ListSourcesApiV1DashboardSourcesGetParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/dashboard/sources")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "competencia", params.Competencia, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -4029,12 +4428,30 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/dashboard/auth/me (the `AuthMeApiV1DashboardAuthMeGet` operationId).
 	AuthMeApiV1DashboardAuthMeGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*AuthMeApiV1DashboardAuthMeGetResponse, error)
 
+	// ListCompetencesApiV1DashboardCompetencesGetWithResponse List Competences
+	//
+	// Lista a publicação vigente de cada competência, da mais nova para a mais antiga.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/dashboard/competences (the `ListCompetencesApiV1DashboardCompetencesGet` operationId).
+	ListCompetencesApiV1DashboardCompetencesGetWithResponse(ctx context.Context, params *ListCompetencesApiV1DashboardCompetencesGetParams, reqEditors ...RequestEditorFn) (*ListCompetencesApiV1DashboardCompetencesGetResponse, error)
+
 	// MembershipsApiV1DashboardMembershipsGetWithResponse Memberships
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/dashboard/memberships (the `MembershipsApiV1DashboardMembershipsGet` operationId).
 	MembershipsApiV1DashboardMembershipsGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*MembershipsApiV1DashboardMembershipsGetResponse, error)
+
+	// ListRunsApiV1DashboardRunsGetWithResponse List Runs
+	//
+	// Lista as últimas execuções do município, da mais nova para a mais antiga.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/dashboard/runs (the `ListRunsApiV1DashboardRunsGet` operationId).
+	ListRunsApiV1DashboardRunsGetWithResponse(ctx context.Context, params *ListRunsApiV1DashboardRunsGetParams, reqEditors ...RequestEditorFn) (*ListRunsApiV1DashboardRunsGetResponse, error)
 
 	// ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetWithResponse Read Serving Document
 	//
@@ -4044,6 +4461,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/dashboard/serving/{dataset_name}/{document_name} (the `ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGet` operationId).
 	ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetWithResponse(ctx context.Context, datasetName string, documentName string, reqEditors ...RequestEditorFn) (*ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse, error)
+
+	// ListSourcesApiV1DashboardSourcesGetWithResponse List Sources
+	//
+	// Mostra o último recebimento de cada fonte na competência e os agentes do município.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/dashboard/sources (the `ListSourcesApiV1DashboardSourcesGet` operationId).
+	ListSourcesApiV1DashboardSourcesGetWithResponse(ctx context.Context, params *ListSourcesApiV1DashboardSourcesGetParams, reqEditors ...RequestEditorFn) (*ListSourcesApiV1DashboardSourcesGetResponse, error)
 
 	// NextJobApiV1EdgeJobsNextGetWithResponse Next Job
 	//
@@ -5194,6 +5620,89 @@ func (r AuthMeApiV1DashboardAuthMeGetResponse) ContentType() string {
 	return ""
 }
 
+type ListCompetencesApiV1DashboardCompetencesGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]CompetenceResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCompetencesApiV1DashboardCompetencesGetResponse) GetJSON200() *[]CompetenceResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListCompetencesApiV1DashboardCompetencesGetResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListCompetencesApiV1DashboardCompetencesGetResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListCompetencesApiV1DashboardCompetencesGetResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListCompetencesApiV1DashboardCompetencesGetResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListCompetencesApiV1DashboardCompetencesGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListCompetencesApiV1DashboardCompetencesGetResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCompetencesApiV1DashboardCompetencesGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCompetencesApiV1DashboardCompetencesGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCompetencesApiV1DashboardCompetencesGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCompetencesApiV1DashboardCompetencesGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type MembershipsApiV1DashboardMembershipsGetResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -5243,6 +5752,89 @@ func (r MembershipsApiV1DashboardMembershipsGetResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r MembershipsApiV1DashboardMembershipsGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListRunsApiV1DashboardRunsGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]RunResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListRunsApiV1DashboardRunsGetResponse) GetJSON200() *[]RunResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListRunsApiV1DashboardRunsGetResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListRunsApiV1DashboardRunsGetResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListRunsApiV1DashboardRunsGetResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListRunsApiV1DashboardRunsGetResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListRunsApiV1DashboardRunsGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListRunsApiV1DashboardRunsGetResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRunsApiV1DashboardRunsGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRunsApiV1DashboardRunsGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRunsApiV1DashboardRunsGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRunsApiV1DashboardRunsGetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -5330,6 +5922,89 @@ func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetRespon
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListSourcesApiV1DashboardSourcesGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SourcesResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorDetail
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorDetail
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorDetail
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorDetail
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListSourcesApiV1DashboardSourcesGetResponse) GetJSON200() *SourcesResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListSourcesApiV1DashboardSourcesGetResponse) GetJSON400() *ErrorDetail {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListSourcesApiV1DashboardSourcesGetResponse) GetJSON401() *ErrorDetail {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListSourcesApiV1DashboardSourcesGetResponse) GetJSON403() *ErrorDetail {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListSourcesApiV1DashboardSourcesGetResponse) GetJSON404() *ErrorDetail {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ListSourcesApiV1DashboardSourcesGetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListSourcesApiV1DashboardSourcesGetResponse) GetJSON503() *ErrorDetail {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListSourcesApiV1DashboardSourcesGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListSourcesApiV1DashboardSourcesGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListSourcesApiV1DashboardSourcesGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListSourcesApiV1DashboardSourcesGetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6336,6 +7011,21 @@ func (c *ClientWithResponses) AuthMeApiV1DashboardAuthMeGetWithResponse(ctx cont
 	return ParseAuthMeApiV1DashboardAuthMeGetResponse(rsp)
 }
 
+// ListCompetencesApiV1DashboardCompetencesGetWithResponse List Competences
+//
+// Lista a publicação vigente de cada competência, da mais nova para a mais antiga.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/dashboard/competences (the `ListCompetencesApiV1DashboardCompetencesGet` operationId).
+func (c *ClientWithResponses) ListCompetencesApiV1DashboardCompetencesGetWithResponse(ctx context.Context, params *ListCompetencesApiV1DashboardCompetencesGetParams, reqEditors ...RequestEditorFn) (*ListCompetencesApiV1DashboardCompetencesGetResponse, error) {
+	rsp, err := c.ListCompetencesApiV1DashboardCompetencesGet(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCompetencesApiV1DashboardCompetencesGetResponse(rsp)
+}
+
 // MembershipsApiV1DashboardMembershipsGetWithResponse Memberships
 //
 // Returns a wrapper object for the known response body format(s).
@@ -6347,6 +7037,21 @@ func (c *ClientWithResponses) MembershipsApiV1DashboardMembershipsGetWithRespons
 		return nil, err
 	}
 	return ParseMembershipsApiV1DashboardMembershipsGetResponse(rsp)
+}
+
+// ListRunsApiV1DashboardRunsGetWithResponse List Runs
+//
+// Lista as últimas execuções do município, da mais nova para a mais antiga.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/dashboard/runs (the `ListRunsApiV1DashboardRunsGet` operationId).
+func (c *ClientWithResponses) ListRunsApiV1DashboardRunsGetWithResponse(ctx context.Context, params *ListRunsApiV1DashboardRunsGetParams, reqEditors ...RequestEditorFn) (*ListRunsApiV1DashboardRunsGetResponse, error) {
+	rsp, err := c.ListRunsApiV1DashboardRunsGet(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRunsApiV1DashboardRunsGetResponse(rsp)
 }
 
 // ReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetWithResponse Read Serving Document
@@ -6362,6 +7067,21 @@ func (c *ClientWithResponses) ReadServingDocumentApiV1DashboardServingDatasetNam
 		return nil, err
 	}
 	return ParseReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResponse(rsp)
+}
+
+// ListSourcesApiV1DashboardSourcesGetWithResponse List Sources
+//
+// Mostra o último recebimento de cada fonte na competência e os agentes do município.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/dashboard/sources (the `ListSourcesApiV1DashboardSourcesGet` operationId).
+func (c *ClientWithResponses) ListSourcesApiV1DashboardSourcesGetWithResponse(ctx context.Context, params *ListSourcesApiV1DashboardSourcesGetParams, reqEditors ...RequestEditorFn) (*ListSourcesApiV1DashboardSourcesGetResponse, error) {
+	rsp, err := c.ListSourcesApiV1DashboardSourcesGet(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListSourcesApiV1DashboardSourcesGetResponse(rsp)
 }
 
 // NextJobApiV1EdgeJobsNextGetWithResponse Next Job
@@ -7434,6 +8154,74 @@ func ParseAuthMeApiV1DashboardAuthMeGetResponse(rsp *http.Response) (*AuthMeApiV
 	return response, nil
 }
 
+// ParseListCompetencesApiV1DashboardCompetencesGetResponse parses an HTTP response from a ListCompetencesApiV1DashboardCompetencesGetWithResponse call
+func ParseListCompetencesApiV1DashboardCompetencesGetResponse(rsp *http.Response) (*ListCompetencesApiV1DashboardCompetencesGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCompetencesApiV1DashboardCompetencesGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []CompetenceResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseMembershipsApiV1DashboardMembershipsGetResponse parses an HTTP response from a MembershipsApiV1DashboardMembershipsGetWithResponse call
 func ParseMembershipsApiV1DashboardMembershipsGetResponse(rsp *http.Response) (*MembershipsApiV1DashboardMembershipsGetResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -7461,6 +8249,74 @@ func ParseMembershipsApiV1DashboardMembershipsGetResponse(rsp *http.Response) (*
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListRunsApiV1DashboardRunsGetResponse parses an HTTP response from a ListRunsApiV1DashboardRunsGetWithResponse call
+func ParseListRunsApiV1DashboardRunsGetResponse(rsp *http.Response) (*ListRunsApiV1DashboardRunsGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRunsApiV1DashboardRunsGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []RunResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ErrorDetail
@@ -7527,6 +8383,74 @@ func ParseReadServingDocumentApiV1DashboardServingDatasetNameDocumentNameGetResp
 		var dest struct {
 			Detail string `json:"detail"`
 		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListSourcesApiV1DashboardSourcesGetResponse parses an HTTP response from a ListSourcesApiV1DashboardSourcesGetWithResponse call
+func ParseListSourcesApiV1DashboardSourcesGetResponse(rsp *http.Response) (*ListSourcesApiV1DashboardSourcesGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListSourcesApiV1DashboardSourcesGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SourcesResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

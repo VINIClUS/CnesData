@@ -104,7 +104,7 @@ Leitor e escritor são a API (A), o processor (P) e o worker de cobrança (W).
 | Marcador de dependência: `RUN_DEP#` no índice `gsi3` | nenhum caminho vivo; é gravado com o run, na criação ou na passagem de `PLANNED` para `WAITING_INPUTS` | A |
 | Outbox: `TENANT#_GLOBAL` / `OUTBOX#e` | A, P, W | P entrega; os escritores releem para reconhecer repetição |
 | Manifesto raw: `TENANT#t#RAW#...` e `RAW_MANIFEST#m` | A | A |
-| Versão e ponteiro: `VERSION#...`, `POINTER#...` | P | A (serving), P |
+| Versão e ponteiro: `VERSION#...`, `POINTER#...` | P | A (serving, competências e execuções), P |
 | Job do agente: `TENANT#t` / `JOB#j` | A | A |
 | Certificado e refresh token | A | A |
 | Idempotência: `IDEMPOTENCY#` | A | A; W, ao tratar capacidade vencida |
@@ -143,10 +143,10 @@ com enforce. Em `shadow`, a perda de acesso só gera um registro de auditoria.
 
 | Prefixo | Escreve | Lê |
 |---|---|---|
-| `raw/` | A, arquivo e manifesto do agente | A valida a cadeia e planeja; P normaliza |
+| `raw/` | A, arquivo e manifesto do agente | A valida a cadeia, planeja e mostra o volume recebido; P normaliza |
 | `tmp/` | P, saída de cada tentativa | P, na unit seguinte e na publicação |
 | `normalized/` | P, ao publicar | nenhum leitor além da conferência de hash na promoção |
-| `reconciliation/` | P, ao publicar | A lê só o `run-manifest.json` |
+| `reconciliation/` | P, ao publicar | A lê o `run-manifest.json`; `PublishedReader` lê parquet, mas nenhuma rota o usa ainda |
 | `serving/` | P, ao publicar | A confere e assina; o navegador baixa |
 | `audit/` (outro bucket) | P, na entrega da outbox | nenhum leitor de negócio encontrado |
 

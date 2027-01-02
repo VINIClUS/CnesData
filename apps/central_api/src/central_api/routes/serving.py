@@ -50,10 +50,10 @@ _DOCUMENT_NAME_INVALID: dict[int | str, dict[str, Any]] = {
         },
     }
 }
-_KNOWN_DATASETS = frozenset(
+KNOWN_DATASETS = frozenset(
     definition.pipeline_id for definition in build_source_catalog().definitions
 )
-_NO_STORE = "private, no-store"
+NO_STORE = "private, no-store"
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,7 +104,7 @@ def _validated_document(
     dataset_name: str,
     document_name: Annotated[str, Path(json_schema_extra={"pattern": _SAFE_SEGMENT.pattern})],
 ) -> _DocumentPath:
-    if dataset_name not in _KNOWN_DATASETS:
+    if dataset_name not in KNOWN_DATASETS:
         raise HTTPException(status_code=404, detail="dataset_unknown")
     if not _SAFE_SEGMENT.fullmatch(document_name):
         raise HTTPException(status_code=422, detail="document_name_invalid")
@@ -119,7 +119,7 @@ def _serving_request(principal: ServingPrincipal, path: _DocumentPath) -> Servin
     )
 
 
-def _policy_error(error: ServingUnavailable) -> HTTPException:
+def policy_error(error: ServingUnavailable) -> HTTPException:
     if error.code == "membership_denied":
         return HTTPException(status_code=403, detail="serving_forbidden")
     if error.code in _ENTITLEMENT_DENIED_CODES:
@@ -142,7 +142,7 @@ def _envelope_signed(
     try:
         grant = signed.grant(request, clock())
     except ServingUnavailable as error:
-        raise _policy_error(error) from error
+        raise policy_error(error) from error
     except ServingKeyForbidden as error:
         raise HTTPException(status_code=404, detail="serving_document_not_found") from error
     except ServingSigningUnavailable as error:
@@ -152,7 +152,7 @@ def _envelope_signed(
         version_id=grant.version_id,
         expires_in=grant.expires_in,
     )
-    headers = {"X-Dataset-Version": grant.version_id, "Cache-Control": _NO_STORE}
+    headers = {"X-Dataset-Version": grant.version_id, "Cache-Control": NO_STORE}
     return JSONResponse(envelope.model_dump(), headers=headers)
 
 

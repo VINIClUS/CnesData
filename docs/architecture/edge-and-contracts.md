@@ -153,11 +153,24 @@ Todas exigem mTLS, menos o enqueue, que exige o header `X-Admin-Token`.
 | `GET /api/v1/dashboard/auth/me` | identidade do usuário autenticado (sem tenants) |
 | `GET /api/v1/dashboard/memberships` | tenants a que o usuário tem acesso, com papel e município |
 | `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` | documento de serving do pointer `current` |
+| `GET /api/v1/dashboard/competences?dataset=` | publicação vigente de cada competência; dataset padrão `cnes` |
+| `GET /api/v1/dashboard/runs?limit=` | últimas execuções (20 por padrão, até 50), com volume por fonte e códigos de erro |
+| `GET /api/v1/dashboard/sources?competencia=` | último recebimento de cada fonte do catálogo e agentes do tenant |
 | `/api/v1/billing/*` | contas, tenants, checkout, portal, status e webhook do Stripe |
 | `POST /api/v1/admin/billing/{billing_account_id}/revoke` | revoga uma conta; usa o Bearer do usuário, não o `X-Admin-Token` |
 | `POST /api/v1/public/leads` | formulário público de contato, sem autenticação |
 | `GET /api/v1/system/health` | saúde simples do processo |
 | `GET /health/ready` | prontidão: 200 só se o STS da AWS responde; fora do OpenAPI |
+
+As três rotas de leitura acima seguem o entitlement e a retenção do serving. Quatro campos têm
+limite que o nome não mostra:
+
+- `received_at` é o `created_at` do manifesto raw, pelo relógio de quem o gerou. O instante em que o
+  servidor aceitou o envio não fica em um item do tenant.
+- `rows` da fonte é null quando o último envio é delta, porque o manifesto conta só as linhas
+  alteradas.
+- `duration_seconds` vai da criação da run à publicação, então inclui a espera por fontes.
+- `version` do agente é null enquanto o control plane guardar `unknown`, o valor do registro.
 
 O dashboard se autentica com Bearer; o webhook do Stripe, pela assinatura da mensagem. Fora do
 modo `stripe`, o billing responde 404 `billing_disabled`. A exceção é
