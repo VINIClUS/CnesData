@@ -167,8 +167,7 @@ Essas leituras seguem o entitlement e a retenção do serving. Em `competences` 
 vencido some sem aviso, e a lista pode vir vazia com 200. Em `sources`, a fonte vencida fica
 `present`, sem detalhes; todas vencidas, 403. Quatro campos têm limite que o nome não mostra:
 
-- `received_at` é o `created_at` do manifesto raw, pelo relógio do agente, e decide a retenção de
-  `sources`. A hora em que o servidor aceitou o envio não fica em um item do tenant.
+- `received_at` é o `created_at` do manifesto raw, pelo relógio do agente, e decide a retenção.
 - `rows` da fonte é null se o último envio é delta: o manifesto conta só as linhas alteradas.
 - `duration_seconds` vai da criação da run à publicação, então inclui a espera por fontes.
 - `version` do agente é null enquanto o control plane guardar `unknown`, o valor do registro.
