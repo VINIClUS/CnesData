@@ -214,3 +214,45 @@ actions:
           - SIA_BPIHST
           - DIM_SIGTAP
           - DIM_MUNICIPIO
+- target: $.components.schemas.MyAccessRequest.properties.decided_at
+  remove: true
+- target: $.components.schemas.MyAccessRequest.properties
+  update:
+    decided_at:
+      title: Decided At
+      type: string
+      format: date-time
+      nullable: true
+- target: $.components.schemas.ReviewedAccessRequest.properties.requester_email
+  remove: true
+- target: $.components.schemas.ReviewedAccessRequest.properties
+  update:
+    requester_email:
+      title: Requester Email
+      type: string
+      nullable: true
+- target: $.components.schemas.ReviewedAccessRequest.properties.decided_at
+  remove: true
+- target: $.components.schemas.ReviewedAccessRequest.properties
+  update:
+    decided_at:
+      title: Decided At
+      type: string
+      format: date-time
+      nullable: true
+- target: $.components.schemas.ReviewedAccessRequest.properties.decided_by_name
+  remove: true
+- target: $.components.schemas.ReviewedAccessRequest.properties
+  update:
+    decided_by_name:
+      title: Decided By Name
+      type: string
+      nullable: true
+- target: $.components.schemas.AccessRequestPage.properties.next_cursor
+  remove: true
+- target: $.components.schemas.AccessRequestPage.properties
+  update:
+    next_cursor:
+      title: Next Cursor
+      type: string
+      nullable: true
