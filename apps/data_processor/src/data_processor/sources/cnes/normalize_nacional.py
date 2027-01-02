@@ -11,6 +11,7 @@ import polars as pl
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import NormalizeResult
 from cnes_contracts.manifests.raw import SnapshotMode, SourceType
+from data_processor.sources.cnes.contract import with_establishment_columns
 
 if TYPE_CHECKING:
     from cnes_contracts.manifests.processing import NormalizeRequest
@@ -31,6 +32,8 @@ _SOURCE_COLUMNS = (
     "CH_AMBULATORIAL",
     "CH_OUTRAS",
     "CH_HOSPITALAR",
+    "ESTABELECIMENTO",
+    "TIPO_UNIDADE",
     "FONTE",
 )
 _PROVENANCE_COLUMNS = (
@@ -41,7 +44,7 @@ _PROVENANCE_COLUMNS = (
 )
 _NORMALIZED_COLUMNS = (*_SOURCE_COLUMNS, *_PROVENANCE_COLUMNS)
 _NATURAL_KEY = ("CPF", "CNS", "CNES", "CBO")
-_SCHEMA_VERSION = "cnes-normalized-v1"
+_SCHEMA_VERSION = "cnes-normalized-v2"
 
 
 def normalize_cnes_nacional(request: NormalizeRequest, store: ObjectStorePort) -> NormalizeResult:
@@ -52,7 +55,7 @@ def normalize_cnes_nacional(request: NormalizeRequest, store: ObjectStorePort) -
         store: porta de objetos genérica (não passa por AttemptObjectStore).
 
     Returns:
-        NormalizeResult com um único OutputManifest, schema cnes-normalized-v1.
+        NormalizeResult com um único OutputManifest, schema cnes-normalized-v2.
 
     Raises:
         ValueError: manifesto raw fora do shape esperado, mais de um target_key,
@@ -61,7 +64,7 @@ def normalize_cnes_nacional(request: NormalizeRequest, store: ObjectStorePort) -
     manifest = _single_full_manifest(request)
     if len(request.target_keys) != 1:
         raise ValueError("target_keys_must_be_single")
-    frame = _read_frame(store, manifest).select(list(_SOURCE_COLUMNS))
+    frame = with_establishment_columns(_read_frame(store, manifest)).select(list(_SOURCE_COLUMNS))
     normalized = _with_provenance(frame, request, manifest)
     normalized = normalized.sort(list(_NATURAL_KEY), nulls_last=True, maintain_order=True)
     normalized = normalized.select(list(_NORMALIZED_COLUMNS))

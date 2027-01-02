@@ -78,6 +78,7 @@ do perfil (DynamoDB).
 | `src/data_processor/sources/sia/sia_adapter.py` | `canonicalize_apa` / `canonicalize_bpi` + `map_*_to_fato` legado |
 | `src/data_processor/sources/sia/sia_dim_sync.py` | `build_reference_sigtap` / `build_reference_municipio` (Polars puro, sem SQL) |
 | `src/data_processor/sources/sia/` | `normalize_sia` / `reconcile_sia` / `materialize_sia` — plugin Parquet SIA_LOCAL |
+| `src/data_processor/sources/cnes/contract.py` | Colunas opcionais do estabelecimento (`ESTABELECIMENTO`, `TIPO_UNIDADE`) |
 | `src/data_processor/sources/cnes/normalize_local.py` | `normalize_cnes_local` — reconstrói FULL+DELTA |
 | `src/data_processor/sources/cnes/normalize_nacional.py` | `normalize_cnes_nacional` — raw FULL único |
 | `src/data_processor/sources/cnes/reconcile.py` | `reconcile_cnes` — precedência LOCAL/NACIONAL |

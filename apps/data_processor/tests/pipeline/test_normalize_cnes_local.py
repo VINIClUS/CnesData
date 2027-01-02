@@ -1,4 +1,4 @@
-"""TDD de normalize_cnes_local: replay da cadeia raw + schema cnes-normalized-v1."""
+"""TDD de normalize_cnes_local: replay da cadeia raw + schema cnes-normalized-v2."""
 
 from __future__ import annotations
 

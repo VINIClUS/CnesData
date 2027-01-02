@@ -456,48 +456,30 @@ def _assert_normalized(aws: _OfflineAws, clock: str = "2026-01-15T12:00:00+00:00
     key = f"tmp/354130/{_RUN}/unit-n/1/{sidecar['object_key']}"
     with aws.store.open(key) as body:
         frame = pl.read_parquet(body)
-    assert tuple(frame.columns) == (
-        "CPF",
-        "CNS",
-        "NOME_PROFISSIONAL",
-        "NOME_SOCIAL",
-        "SEXO",
-        "CBO",
-        "CNES",
-        "TIPO_VINCULO",
-        "SUS",
-        "CH_TOTAL",
-        "CH_AMBULATORIAL",
-        "CH_OUTRAS",
-        "CH_HOSPITALAR",
-        "FONTE",
-        "_source_manifest_id",
-        "_source_snapshot_id",
-        "_source_type",
-        "_normalized_at",
-    )
-    assert frame.to_dicts() == [
-        {
-            "CPF": "11111111111",
-            "CNS": "111111111111111",
-            "NOME_PROFISSIONAL": "Ana",
-            "NOME_SOCIAL": None,
-            "SEXO": "F",
-            "CBO": "000001",
-            "CNES": "0000001",
-            "TIPO_VINCULO": "1",
-            "SUS": "S",
-            "CH_TOTAL": 40,
-            "CH_AMBULATORIAL": 40,
-            "CH_OUTRAS": 0,
-            "CH_HOSPITALAR": 0,
-            "FONTE": "LOCAL",
-            "_source_manifest_id": "cnes-local-full-1",
-            "_source_snapshot_id": "full-1",
-            "_source_type": "CNES_LOCAL",
-            "_normalized_at": clock,
-        }
-    ]
+    expected = {
+        "CPF": "11111111111",
+        "CNS": "111111111111111",
+        "NOME_PROFISSIONAL": "Ana",
+        "NOME_SOCIAL": None,
+        "SEXO": "F",
+        "CBO": "000001",
+        "CNES": "0000001",
+        "TIPO_VINCULO": "1",
+        "SUS": "S",
+        "CH_TOTAL": 40,
+        "CH_AMBULATORIAL": 40,
+        "CH_OUTRAS": 0,
+        "CH_HOSPITALAR": 0,
+        "ESTABELECIMENTO": None,
+        "TIPO_UNIDADE": None,
+        "FONTE": "LOCAL",
+        "_source_manifest_id": "cnes-local-full-1",
+        "_source_snapshot_id": "full-1",
+        "_source_type": "CNES_LOCAL",
+        "_normalized_at": clock,
+    }
+    assert frame.columns == list(expected)
+    assert frame.to_dicts() == [expected]
 
 
 @pytest.mark.parametrize("variant", ["full", "minimal", "malformed"])

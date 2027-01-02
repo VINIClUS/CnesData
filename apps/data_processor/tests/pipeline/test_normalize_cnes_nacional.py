@@ -1,4 +1,4 @@
-"""TDD de normalize_cnes_nacional: manifesto FULL unico -> schema cnes-normalized-v1."""
+"""TDD de normalize_cnes_nacional: manifesto FULL unico -> schema cnes-normalized-v2."""
 
 from __future__ import annotations
 

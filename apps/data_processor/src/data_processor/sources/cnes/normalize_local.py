@@ -12,6 +12,7 @@ from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import NormalizeResult
 from data_processor.pipeline import reconstruct_from_deltas
 from data_processor.sources.cnes.cnes_local_adapter import MAP_PROFISSIONAL_RAW, normalizar_nfkd
+from data_processor.sources.cnes.contract import with_establishment_columns
 
 if TYPE_CHECKING:
     from cnes_contracts.manifests.processing import NormalizeRequest
@@ -32,6 +33,8 @@ _SOURCE_COLUMNS = (
     "CH_AMBULATORIAL",
     "CH_OUTRAS",
     "CH_HOSPITALAR",
+    "ESTABELECIMENTO",
+    "TIPO_UNIDADE",
     "FONTE",
 )
 _PROVENANCE_COLUMNS = (
@@ -43,7 +46,7 @@ _PROVENANCE_COLUMNS = (
 _NORMALIZED_COLUMNS = (*_SOURCE_COLUMNS, *_PROVENANCE_COLUMNS)
 _NATURAL_KEY = ("CPF", "CNS", "CNES", "CBO")
 _DELTA_KEY = ("CPF", "CNES", "CBO", "TIPO_VINCULO", "SUS")
-_SCHEMA_VERSION = "cnes-normalized-v1"
+_SCHEMA_VERSION = "cnes-normalized-v2"
 # Canonical form of the Edge identity codes, mirrored by CnesRawRow in dump_agent_go (RQ-012).
 _CANONICAL_WIDTHS = {"CPF": 11, "CNS": 0, "CNES": 7, "CBO": 6, "TIPO_VINCULO": 0, "SUS": 0}
 _FRAME_SCHEMA: dict[str, type[pl.DataType]] = {
@@ -60,6 +63,8 @@ _FRAME_SCHEMA: dict[str, type[pl.DataType]] = {
     "CH_AMBULATORIAL": pl.Int64,
     "CH_OUTRAS": pl.Int64,
     "CH_HOSPITALAR": pl.Int64,
+    "ESTABELECIMENTO": pl.String,
+    "TIPO_UNIDADE": pl.String,
     "FONTE": pl.String,
 }
 
@@ -72,7 +77,7 @@ def normalize_cnes_local(request: NormalizeRequest, store: ObjectStorePort) -> N
         store: porta de objetos genérica (não passa por AttemptObjectStore).
 
     Returns:
-        NormalizeResult com um único OutputManifest, schema cnes-normalized-v1.
+        NormalizeResult com um único OutputManifest, schema cnes-normalized-v2.
 
     Raises:
         ValueError: mais de um target_key, delta que toca ou cria identidade repetida
@@ -143,7 +148,7 @@ def _canonical_code(name: str, width: int) -> pl.Expr:
 
 def _canonicalize(frame: pl.DataFrame) -> pl.DataFrame:
     frame = frame.rename({k: v for k, v in MAP_PROFISSIONAL_RAW.items() if k in frame.columns})
-    frame = _materialize_missing_columns(frame)
+    frame = _materialize_missing_columns(with_establishment_columns(frame))
     frame = frame.with_columns([pl.col(name).cast(dtype) for name, dtype in _FRAME_SCHEMA.items()])
     frame = frame.with_columns(
         *(_canonical_code(name, width) for name, width in _CANONICAL_WIDTHS.items()),

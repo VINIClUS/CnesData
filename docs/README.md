@@ -94,6 +94,7 @@ Para consultar um campo ou formato, não para ler do começo ao fim.
 
 - [openapi.json](contracts/openapi.json): a API, gerada do código.
 - [OIDs do certificado do agente](contracts/agent-certificate-oids.md).
+- [Raw do CNES local, schema 2](contracts/cnes-local-raw-v2.md): nome e tipo do estabelecimento.
 - [Refresh token no DynamoDB](contracts/refresh-token-dynamodb.md).
 - [Manifesto de atualização do agente](contracts/dumpagent-update-manifest.schema.json).
 - `contracts/schemas/`: JSON Schemas dos contratos Python.

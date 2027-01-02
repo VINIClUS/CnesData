@@ -49,14 +49,17 @@
 | `UNIDADE_ID` | VARYING | 31 | ✅ | **PK** — chave surrogada interna |
 | `CNES` | VARYING | 7 | ❌ | Código CNES nacional (indexado) |
 | `CNPJ_MANT` | VARYING | 14 | ❌ | CNPJ da entidade mantenedora |
-| `NOME_FANTA` | VARYING | 60 | ✅ | Nome fantasia |
-| `TP_UNID_ID` | VARYING | 2 | ❌ | **FK** → tabela nomenclatura (tipo de unidade: UBS, CSII, etc.) |
+| `NOME_FANTA` | VARYING | 60 | ✅ | Nome fantasia. Canônico: `ESTABELECIMENTO` |
+| `TP_UNID_ID` | VARYING | 2 | ❌ | **FK** → tabela nomenclatura (tipo de unidade: UBS, CSII, etc.). Canônico: `TIPO_UNIDADE` |
 | `CODMUNGEST` | VARYING | **7** | ✅ | ⚠️ Código IBGE com 7 dígitos de espaço — verificar se armazena 6 ou 7 |
 | `CNPJ_MANT` | VARYING | 14 | ❌ | CNPJ da mantenedora |
 | `STATUS` | TEXT | 1 | ❌ | Status do registro |
 | `STATUSMOV` | TEXT | 1 | ✅ | Status de movimentação |
 | `CO_NATUREZ` | VARYING | 4 | ❌ | **FK** → natureza jurídica |
 | `CO_TIPO_ES` | VARYING | 3 | ❌ | **FK** → tipo de estabelecimento (detalhe) |
+
+> `ESTABELECIMENTO` e `TIPO_UNIDADE` são opcionais no raw `CNES_LOCAL` e chegam ao reconciliado. O que
+> o agente deve enviar está em [cnes-local-raw-v2.md](contracts/cnes-local-raw-v2.md).
 
 ### `LFCES021` — Vínculos (20 colunas)
 

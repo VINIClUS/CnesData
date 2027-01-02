@@ -19,12 +19,12 @@ from cnes_contracts.manifests.processing import (
     ReconcileRequest,
 )
 from cnes_contracts.manifests.raw import RawManifest, SnapshotMode, SourceType
+from data_processor.sources.cnes.contract import ESTABLISHMENT_COLUMNS
 from data_processor.sources.cnes.normalize_local import normalize_cnes_local
 from data_processor.sources.cnes.normalize_nacional import normalize_cnes_nacional
 from data_processor.sources.cnes.reconcile import reconcile_cnes
 from data_processor.sources.cnes.serving import materialize_cnes
 from scripts.verify_data_plane_fixtures import (
-    GOLD_COLUMNS,
     GOLD_FILE,
     LOCAL_MANIFEST_ID,
     MANIFEST_FILE,
@@ -207,7 +207,7 @@ def _compare_gold(
     expected_rows = {_gold_key(row): row for row in expected_frame.to_dicts()}
     actual_rows = {_gold_key(row): row for row in actual_frame.to_dicts()}
     context = _RuleContext("gold", run_ids)
-    return _row_diffs(context, (expected_rows, actual_rows), GOLD_COLUMNS)
+    return _row_diffs(context, (expected_rows, actual_rows), tuple(expected_frame.columns))
 
 
 def _compare_divergences(
@@ -432,11 +432,19 @@ def _write_json(path: Path, payload: object) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def gold_in_reconciliation_v2(gold: pl.DataFrame) -> pl.DataFrame:
+    """Põe no golden congelado as colunas do v2, nulas porque o raw da fixture não as tem."""
+    empty = [pl.lit(None, pl.String).alias(name) for name in ESTABLISHMENT_COLUMNS]
+    position = gold.columns.index("COMPETENCIA")
+    return gold.select(*gold.columns[:position], *empty, *gold.columns[position:])
+
+
 def materialize_expected_directory(fixture_root: Path, output_dir: Path) -> None:
-    """Copia o golden congelado para `output_dir` no layout esperado por `compare_outputs`."""
+    """Grava o golden congelado em `output_dir` no layout esperado por `compare_outputs`."""
     manifest = _read_manifest(fixture_root)
     output_dir.mkdir(parents=True, exist_ok=True)
-    (output_dir / GOLD_FILE).write_bytes((fixture_root / GOLD_FILE).read_bytes())
+    gold = gold_in_reconciliation_v2(pl.read_parquet(fixture_root / GOLD_FILE))
+    gold.write_parquet(output_dir / GOLD_FILE)
     (output_dir / SERVING_FILE).write_bytes((fixture_root / SERVING_FILE).read_bytes())
     (output_dir / MANIFEST_FILE).write_bytes((fixture_root / MANIFEST_FILE).read_bytes())
     _write_json(output_dir / DIVERGENCE_FILE, manifest["divergences"])
