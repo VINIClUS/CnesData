@@ -8,6 +8,7 @@ from central_api.services.billing_gates import (
 )
 from central_api.services.dashboard_reads import DashboardCatalog, DashboardReads
 from central_api.services.delta_policy import DeltaPolicy
+from central_api.services.production import Production
 from central_api.services.raw_enqueue import (
     CompetenciaFutura,
     RawEnqueueRequest,
@@ -43,6 +44,7 @@ __all__ = (
     "EdgeAgentRegistry",
     "EntitledServingAccess",
     "LocalServingAccess",
+    "Production",
     "RawEnqueueRequest",
     "RawEnqueueService",
     "RawIngestionService",

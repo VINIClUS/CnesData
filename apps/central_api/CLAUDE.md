@@ -34,6 +34,8 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 - `GET /api/v1/dashboard/{competences,runs,sources}` — leituras do control plane e dos manifestos,
   com o entitlement e a retenção do serving (`services/dashboard_reads.py`); `private, no-store`.
   Limites dos campos: `docs/architecture/edge-and-contracts.md`
+- `GET /api/v1/dashboard/production` — SIA, BPA e SIHD por competência; fórmulas, limites e a regra da
+  sobreposição em `docs/architecture/production.md`. `AIH_IDS` nunca sai na resposta
 - `POST /api/v1/activate/confirm` — RFC 8628; `get_activation_gate` (OIDC +
   `MembershipAuthorizer`), 10/min, log `activation_confirmed`; 400 `user_code_expired` ou
   `user_code_invalid` (usado e desconhecido são iguais de propósito), só após a membership;
@@ -145,6 +147,7 @@ não foi verificado.
 | `src/central_api/routes/dashboard.py` | `/api/v1/dashboard/auth/me`, `/memberships` |
 | `src/central_api/routes/serving.py` | `/api/v1/dashboard/serving/{dataset}/{doc}` — leitura pointer-only (envelope 200 com URL assinada) |
 | `src/central_api/routes/dashboard_reads.py` | `/api/v1/dashboard/{competences,runs,sources}` |
+| `src/central_api/routes/production.py`, `services/production.py` | `/api/v1/dashboard/production` |
 | `src/central_api/services/published_reader.py` | Run vigente por competência, `RunManifest`, parquet conferido e cache LRU em bytes |
 | `src/central_api/routes/oauth.py` | device flow na raiz + `activation_router` em `/api/v1` |
 | `src/central_api/routes/provision.py` | cert enrollment |
