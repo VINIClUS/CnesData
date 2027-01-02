@@ -3000,7 +3000,7 @@
     },
     "/api/v1/dashboard/competences": {
       "get": {
-        "description": "Lista a publicação vigente de cada competência, da mais nova para a mais antiga.",
+        "description": "Lista a publicação vigente de cada competência, da mais nova para a mais antiga.\n\nPublicação fora da retenção do plano é omitida sem aviso; a lista pode vir vazia com 200.",
         "operationId": "list_competences_api_v1_dashboard_competences_get",
         "parameters": [
           {
@@ -3149,7 +3149,7 @@
     },
     "/api/v1/dashboard/runs": {
       "get": {
-        "description": "Lista as últimas execuções do município, da mais nova para a mais antiga.",
+        "description": "Lista as últimas execuções do município, da mais nova para a mais antiga.\n\nExecução fora da retenção do plano é omitida sem aviso; a lista pode vir vazia com 200. Conta a\ndata de publicação ou, sem ela, a de criação.",
         "operationId": "list_runs_api_v1_dashboard_runs_get",
         "parameters": [
           {
@@ -3359,7 +3359,7 @@
     },
     "/api/v1/dashboard/sources": {
       "get": {
-        "description": "Mostra o último recebimento de cada fonte na competência e os agentes do município.",
+        "description": "Mostra o último recebimento de cada fonte na competência e os agentes do município.\n\nA retenção do plano é decidida por received_at, que vem do relógio do agente. A fonte vencida\nsegue presente, sem detalhes; com todas vencidas, a resposta é 403.",
         "operationId": "list_sources_api_v1_dashboard_sources_get",
         "parameters": [
           {

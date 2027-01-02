@@ -2,8 +2,10 @@
 
 from collections import Counter
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from botocore.exceptions import EndpointConnectionError
@@ -24,10 +26,12 @@ from apps.central_api.tests.services.test_serving_entitlement import (
     _snapshot,
 )
 from central_api.routes import dashboard_reads
+from central_api.services.billing_gates import ApiBillingGates
 from central_api.services.dashboard_reads import DashboardReads
 from central_api.services.serving_entitlement import ServingEntitlement
-from cnes_contracts.manifests.raw import SourceType
-from cnes_domain.billing.core.models import SubscriptionStatus
+from cnes_contracts.manifests.raw import RawManifest, SourceType
+from cnes_domain.billing.core.models import EntitlementAction, SubscriptionStatus
+from cnes_domain.billing.core.shadow import ShadowObservation
 from cnes_domain.control_plane.entities import Agent, RunUnit
 from cnes_domain.control_plane.enums import AgentState, RunStage, RunState, RunUnitState
 from cnes_domain.kernel.types import TenantId
@@ -62,11 +66,20 @@ class Api:
         snapshot = _snapshot(SubscriptionStatus.CANCELED, retention_days=retention_days)
         self._entitle(snapshot)
 
+    def shadow(self) -> list[ShadowObservation]:
+        seen: list[ShadowObservation] = []
+        observer = Mock(observe=seen.append)
+        self._install(replace(_gates(FakeProjection(_snapshot())), observer=observer))
+        return seen
+
     def revoke(self) -> None:
         self._entitle(_snapshot(SubscriptionStatus.ADMIN_REVOKED))
 
     def _entitle(self, snapshot: Any) -> None:
-        entitlement = ServingEntitlement(_gates(FakeProjection(snapshot)), lambda: NOW)
+        self._install(_gates(FakeProjection(snapshot)))
+
+    def _install(self, gates: ApiBillingGates) -> None:
+        entitlement = ServingEntitlement(gates, lambda: NOW)
         reads = DashboardReads(self.stack.control, self.stack.store, entitlement)
         app: Any = self.client.app
         app.dependency_overrides[dashboard_reads.get_dashboard_reads] = lambda: reads
@@ -247,6 +260,23 @@ def test_manifesto_raw_sem_leitura_mantem_a_fonte_presente(api: Api, replacement
     assert (local["present"], local["rows"], local["agent"]) == (True, None, "sede-01")
 
 
+@pytest.mark.parametrize("field", ["manifest_id", "tenant_id"])
+def test_manifesto_raw_de_outra_identidade_nao_informa_linhas(api: Api, field: str) -> None:
+    raw = api.stack.receive(Received("snap-1"))
+    other = {"manifest_id": "snap-9"}
+    if field == "tenant_id":
+        other = {"tenant_id": OTHER, "object_key": raw.object_key.replace(TENANT, OTHER)}
+    body = RawManifest.model_validate_json(raw.model_copy(update=other).model_dump_json())
+    key = f"raw/{TENANT}/CNES_LOCAL/2026-09/snap-1/manifest.json"
+    api.stack.store._client.put_object(
+        Bucket=api.stack.bucket, Key=key, Body=body.model_dump_json().encode()
+    )
+
+    local = api.json("/sources?competencia=2026-09")["sources"][0]
+
+    assert (local["present"], local["rows"]) == (True, None)
+
+
 @pytest.mark.parametrize("path", ROUTES)
 def test_outro_tenant_e_negado_sem_ler_dados(api: Api, path: str) -> None:
     api.stack.publish(Published("run-a"))
@@ -282,6 +312,27 @@ def test_retencao_omite_publicacoes_e_execucoes_vencidas(api: Api) -> None:
 
     assert [item["run_id"] for item in api.json("/competences")] == ["run-nova"]
     assert [item["run_id"] for item in api.json("/runs")] == ["run-nova"]
+
+
+@pytest.mark.parametrize("path", ["/competences", "/runs"])
+def test_retencao_conta_da_publicacao_e_nao_da_criacao(api: Api, path: str) -> None:
+    api.stack.publish(Published("run-demorada", created_at=NOW - timedelta(days=31)))
+    api.read_only(retention_days=30)
+
+    assert [item["run_id"] for item in api.json(path)] == ["run-demorada"]
+
+
+@pytest.mark.parametrize("path", ROUTES)
+def test_shadow_observa_cada_leitura_do_dashboard(api: Api, path: str) -> None:
+    api.stack.publish(Published("run-a"))
+    api.stack.receive(Received("snap-1"))
+    seen = api.shadow()
+
+    api.json(path)
+
+    assert [(item.action, item.tenant_id) for item in seen] == [
+        (EntitlementAction.SERVING_ACCESS, TENANT)
+    ]
 
 
 def test_retencao_nega_fontes_em_vez_de_declarar_ausencia(api: Api) -> None:

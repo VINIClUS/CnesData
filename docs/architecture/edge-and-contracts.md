@@ -162,13 +162,13 @@ Todas exigem mTLS, menos o enqueue, que exige o header `X-Admin-Token`.
 | `GET /api/v1/system/health` | saúde simples do processo |
 | `GET /health/ready` | prontidão: 200 só se o STS da AWS responde; fora do OpenAPI |
 
-As três leituras acima seguem o entitlement e a retenção do serving. Em `sources`, a fonte vencida
-fica `present`, sem detalhes; todas vencidas, 403. Quatro campos têm limite que o nome não mostra:
+As três leituras acima seguem o entitlement e a retenção do serving. Em `competences` e `runs`, o
+item vencido some sem aviso, e a lista pode vir vazia com 200. Em `sources`, a fonte vencida fica
+`present`, sem detalhes; todas vencidas, 403. Quatro campos têm limite que o nome não mostra:
 
-- `received_at` é o `created_at` do manifesto raw, pelo relógio de quem o gerou. O instante em que o
-  servidor aceitou o envio não fica em um item do tenant.
-- `rows` da fonte é null quando o último envio é delta, porque o manifesto conta só as linhas
-  alteradas.
+- `received_at` é o `created_at` do manifesto raw, pelo relógio do agente, e decide a retenção de
+  `sources`. A hora em que o servidor aceitou o envio não fica em um item do tenant.
+- `rows` da fonte é null se o último envio é delta: o manifesto conta só as linhas alteradas.
 - `duration_seconds` vai da criação da run à publicação, então inclui a espera por fontes.
 - `version` do agente é null enquanto o control plane guardar `unknown`, o valor do registro.
 

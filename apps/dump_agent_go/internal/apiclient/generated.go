@@ -2059,6 +2059,8 @@ type ClientInterface interface {
 	//
 	// Lista a publicação vigente de cada competência, da mais nova para a mais antiga.
 	//
+	// Publicação fora da retenção do plano é omitida sem aviso; a lista pode vir vazia com 200.
+	//
 	// Corresponds with GET /api/v1/dashboard/competences (the `ListCompetencesApiV1DashboardCompetencesGet` operationId).
 	ListCompetencesApiV1DashboardCompetencesGet(ctx context.Context, params *ListCompetencesApiV1DashboardCompetencesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -2070,6 +2072,9 @@ type ClientInterface interface {
 	// ListRunsApiV1DashboardRunsGet List Runs
 	//
 	// Lista as últimas execuções do município, da mais nova para a mais antiga.
+	//
+	// Execução fora da retenção do plano é omitida sem aviso; a lista pode vir vazia com 200. Conta a
+	// data de publicação ou, sem ela, a de criação.
 	//
 	// Corresponds with GET /api/v1/dashboard/runs (the `ListRunsApiV1DashboardRunsGet` operationId).
 	ListRunsApiV1DashboardRunsGet(ctx context.Context, params *ListRunsApiV1DashboardRunsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2084,6 +2089,9 @@ type ClientInterface interface {
 	// ListSourcesApiV1DashboardSourcesGet List Sources
 	//
 	// Mostra o último recebimento de cada fonte na competência e os agentes do município.
+	//
+	// A retenção do plano é decidida por received_at, que vem do relógio do agente. A fonte vencida
+	// segue presente, sem detalhes; com todas vencidas, a resposta é 403.
 	//
 	// Corresponds with GET /api/v1/dashboard/sources (the `ListSourcesApiV1DashboardSourcesGet` operationId).
 	ListSourcesApiV1DashboardSourcesGet(ctx context.Context, params *ListSourcesApiV1DashboardSourcesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2586,6 +2594,8 @@ func (c *Client) AuthMeApiV1DashboardAuthMeGet(ctx context.Context, reqEditors .
 //
 // Lista a publicação vigente de cada competência, da mais nova para a mais antiga.
 //
+// Publicação fora da retenção do plano é omitida sem aviso; a lista pode vir vazia com 200.
+//
 // Corresponds with GET /api/v1/dashboard/competences (the `ListCompetencesApiV1DashboardCompetencesGet` operationId).
 func (c *Client) ListCompetencesApiV1DashboardCompetencesGet(ctx context.Context, params *ListCompetencesApiV1DashboardCompetencesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListCompetencesApiV1DashboardCompetencesGetRequest(c.Server, params)
@@ -2617,6 +2627,9 @@ func (c *Client) MembershipsApiV1DashboardMembershipsGet(ctx context.Context, re
 // ListRunsApiV1DashboardRunsGet List Runs
 //
 // Lista as últimas execuções do município, da mais nova para a mais antiga.
+//
+// Execução fora da retenção do plano é omitida sem aviso; a lista pode vir vazia com 200. Conta a
+// data de publicação ou, sem ela, a de criação.
 //
 // Corresponds with GET /api/v1/dashboard/runs (the `ListRunsApiV1DashboardRunsGet` operationId).
 func (c *Client) ListRunsApiV1DashboardRunsGet(ctx context.Context, params *ListRunsApiV1DashboardRunsGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2651,6 +2664,9 @@ func (c *Client) ReadServingDocumentApiV1DashboardServingDatasetNameDocumentName
 // ListSourcesApiV1DashboardSourcesGet List Sources
 //
 // Mostra o último recebimento de cada fonte na competência e os agentes do município.
+//
+// A retenção do plano é decidida por received_at, que vem do relógio do agente. A fonte vencida
+// segue presente, sem detalhes; com todas vencidas, a resposta é 403.
 //
 // Corresponds with GET /api/v1/dashboard/sources (the `ListSourcesApiV1DashboardSourcesGet` operationId).
 func (c *Client) ListSourcesApiV1DashboardSourcesGet(ctx context.Context, params *ListSourcesApiV1DashboardSourcesGetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4432,6 +4448,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Lista a publicação vigente de cada competência, da mais nova para a mais antiga.
 	//
+	// Publicação fora da retenção do plano é omitida sem aviso; a lista pode vir vazia com 200.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/dashboard/competences (the `ListCompetencesApiV1DashboardCompetencesGet` operationId).
@@ -4447,6 +4465,9 @@ type ClientWithResponsesInterface interface {
 	// ListRunsApiV1DashboardRunsGetWithResponse List Runs
 	//
 	// Lista as últimas execuções do município, da mais nova para a mais antiga.
+	//
+	// Execução fora da retenção do plano é omitida sem aviso; a lista pode vir vazia com 200. Conta a
+	// data de publicação ou, sem ela, a de criação.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4465,6 +4486,9 @@ type ClientWithResponsesInterface interface {
 	// ListSourcesApiV1DashboardSourcesGetWithResponse List Sources
 	//
 	// Mostra o último recebimento de cada fonte na competência e os agentes do município.
+	//
+	// A retenção do plano é decidida por received_at, que vem do relógio do agente. A fonte vencida
+	// segue presente, sem detalhes; com todas vencidas, a resposta é 403.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7015,6 +7039,8 @@ func (c *ClientWithResponses) AuthMeApiV1DashboardAuthMeGetWithResponse(ctx cont
 //
 // Lista a publicação vigente de cada competência, da mais nova para a mais antiga.
 //
+// Publicação fora da retenção do plano é omitida sem aviso; a lista pode vir vazia com 200.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/dashboard/competences (the `ListCompetencesApiV1DashboardCompetencesGet` operationId).
@@ -7042,6 +7068,9 @@ func (c *ClientWithResponses) MembershipsApiV1DashboardMembershipsGetWithRespons
 // ListRunsApiV1DashboardRunsGetWithResponse List Runs
 //
 // Lista as últimas execuções do município, da mais nova para a mais antiga.
+//
+// Execução fora da retenção do plano é omitida sem aviso; a lista pode vir vazia com 200. Conta a
+// data de publicação ou, sem ela, a de criação.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -7072,6 +7101,9 @@ func (c *ClientWithResponses) ReadServingDocumentApiV1DashboardServingDatasetNam
 // ListSourcesApiV1DashboardSourcesGetWithResponse List Sources
 //
 // Mostra o último recebimento de cada fonte na competência e os agentes do município.
+//
+// A retenção do plano é decidida por received_at, que vem do relógio do agente. A fonte vencida
+// segue presente, sem detalhes; com todas vencidas, a resposta é 403.
 //
 // Returns a wrapper object for the known response body format(s).
 //

@@ -134,7 +134,10 @@ def list_competences(
     reads: Reads,
     dataset: Annotated[str, Query(json_schema_extra={"enum": sorted(KNOWN_DATASETS)})] = "cnes",
 ) -> list[CompetenceResponse]:
-    """Lista a publicação vigente de cada competência, da mais nova para a mais antiga."""
+    """Lista a publicação vigente de cada competência, da mais nova para a mais antiga.
+
+    Publicação fora da retenção do plano é omitida sem aviso; a lista pode vir vazia com 200.
+    """
 
     if dataset not in KNOWN_DATASETS:
         raise HTTPException(status_code=404, detail="dataset_unknown")
@@ -157,7 +160,11 @@ def list_runs(
     reads: Reads,
     limit: Annotated[int, Query(ge=1, le=_MAX_RUNS)] = 20,
 ) -> list[RunResponse]:
-    """Lista as últimas execuções do município, da mais nova para a mais antiga."""
+    """Lista as últimas execuções do município, da mais nova para a mais antiga.
+
+    Execução fora da retenção do plano é omitida sem aviso; a lista pode vir vazia com 200. Conta a
+    data de publicação ou, sem ela, a de criação.
+    """
 
     summaries = _read(response, lambda: reads.runs(_request(principal, _ALL_DATASETS), limit))
     return [_run_response(summary) for summary in summaries]
@@ -170,7 +177,11 @@ def list_sources(
     reads: Reads,
     competencia: Annotated[str, Query(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")],
 ) -> SourcesResponse:
-    """Mostra o último recebimento de cada fonte na competência e os agentes do município."""
+    """Mostra o último recebimento de cada fonte na competência e os agentes do município.
+
+    A retenção do plano é decidida por received_at, que vem do relógio do agente. A fonte vencida
+    segue presente, sem detalhes; com todas vencidas, a resposta é 403.
+    """
 
     snapshot = _read(
         response, lambda: reads.sources(_request(principal, _ALL_DATASETS), competencia)
