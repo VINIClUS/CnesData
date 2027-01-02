@@ -30,6 +30,7 @@ As regras de código e de contribuição estão no [CLAUDE.md da raiz](../CLAUDE
 | O que o agente lê no município e como resiste a falhas? | [edge-and-contracts.md](architecture/edge-and-contracts.md) |
 | Que rotas a API tem? | [Rotas da API](architecture/edge-and-contracts.md#rotas-da-api) e [openapi.json](contracts/openapi.json) |
 | Como um município fica isolado do outro? | [Multi-tenancy](architecture.md#multi-tenancy) e [ADR 0008](adr/0008-tenant-so-pela-credencial.md) |
+| Por onde nome e CNS de profissional podem sair? | [ADR 0010](adr/0010-dado-pessoal-so-por-rota-autenticada.md) |
 | Como funcionam cota, assinatura e revogação? | [billing-flow.md](architecture/billing-flow.md) |
 
 ### Entender por que é assim

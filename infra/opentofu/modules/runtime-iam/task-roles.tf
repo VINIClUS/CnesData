@@ -209,10 +209,8 @@ locals {
       Action   = "dynamodb:Query"
       Resource = var.runtime_grants.table_arn
       Condition = {
-        "ForAllValues:StringLike" = {
-          "dynamodb:LeadingKeys" = ["TENANT#*#AGENT#*", "TENANT#*#RAW#*"]
-        }
-        Null = { "dynamodb:LeadingKeys" = "false" }
+        "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["TENANT#*"] }
+        Null                      = { "dynamodb:LeadingKeys" = "false" }
       }
     },
     {

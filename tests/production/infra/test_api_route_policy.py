@@ -109,11 +109,32 @@ def test_toda_statement_de_dados_da_api_serve_alguma_rota(api_plan: Node) -> Non
 @pytest.mark.parametrize(
     ("action", "resource", "key"),
     [
+        ("dynamodb:Query", "table", "TENANT#{hex}"),
+        ("dynamodb:GetItem", "table", "TENANT#{hex}"),
+        ("dynamodb:PutItem", "table", "TENANT#{hex}"),
+        ("dynamodb:ConditionCheckItem", "table", "TENANT#{hex}"),
+        ("dynamodb:Query", "index/gsi1", "USER#{hex}"),
+    ],
+)
+def test_policy_da_api_permite_nota_pedido_de_acesso_e_membership(
+    api_plan: Node,
+    action: str,
+    resource: str,
+    key: str,
+) -> None:
+    request = _request(["-", action, resource, key], _runtime_resources(api_plan))
+
+    assert allowed(_statements(api_plan), *request)
+
+
+@pytest.mark.parametrize(
+    ("action", "resource", "key"),
+    [
         ("dynamodb:PutItem", "table", "ENV#prod#FENCE"),
         ("dynamodb:UpdateItem", "table", "ENV#prod#ATTEMPTS"),
         ("dynamodb:UpdateItem", "table", "TENANT#{hex}"),
         ("dynamodb:DeleteItem", "table", "TENANT#{hex}#AGENT#{hex}"),
-        ("dynamodb:Query", "table", "TENANT#{hex}"),
+        ("dynamodb:Query", "table", "ENV#prod#FENCE"),
         ("dynamodb:Query", "index/gsi4", "RUN_RECOVERABLE"),
         ("dynamodb:Query", "index/gsi6", "OUTBOX#PENDING"),
         ("dynamodb:GetItem", "table", "PUBLIC_LEADS"),

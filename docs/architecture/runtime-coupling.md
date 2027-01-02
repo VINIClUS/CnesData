@@ -163,14 +163,13 @@ antigo. O `RunManifest` só passa por conferência de hash e validação.
 
 Segundo `infra/opentofu/modules/runtime-iam/task-roles.tf`, a política da API não concede:
 
-- `Query` na partição `TENANT#t#RUN#r`, usada para listar as units de um run;
-- `Query` na partição `TENANT#t`, usada para procurar memberships ao criar tenant
-  (`_raise_if_memberships` em `dynamodb_tenants.py`);
+- `UpdateItem` e `DeleteItem` nas partições de tenant fora de `#RAW#`;
 - `Query` no índice `gsi2`, usado para localizar reserva de cota
   (`dynamodb_quota_settlement.py`);
 - acesso a `ENV#`, `BILLING#`, `BILLING_ACCOUNTS`, `STRIPE_*` e `PLAN_VERSION#`.
 
-A lista não é exaustiva.
+A lista não é exaustiva. `Query` em toda partição `TENANT#` está na política, e só vale em produção
+depois do apply de IAM do dono.
 
 O código da API usa essas chaves nos caminhos descritos acima. Não foi verificado se outra
 política, fora deste módulo, completa o acesso. A política do processor cobre `ENV#prod` e os
