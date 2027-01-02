@@ -297,6 +297,25 @@ def test_retencao_nega_fontes_em_vez_de_declarar_ausencia(api: Api) -> None:
     assert api.get("/sources?competencia=2026-10").status_code == 200
 
 
+def test_fonte_vencida_segue_presente_sem_detalhes_ao_lado_de_uma_recente(api: Api) -> None:
+    api.stack.receive(Received("snap-1"))
+    old = NOW - timedelta(days=90)
+    api.stack.receive(Received("snap-2", SourceType.SIHD, "SIHD_INTERNACAO", created_at=old))
+    api.read_only(retention_days=30)
+
+    sources = api.json("/sources?competencia=2026-09")["sources"]
+
+    details = {
+        item["source_type"]: (item["present"], item["received_at"], item["rows"], item["agent"])
+        for item in sources
+        if item["present"]
+    }
+    assert details == {
+        "CNES_LOCAL": (True, "2026-11-08T11:42:00Z", 1642, "sede-01"),
+        "SIHD": (True, None, None, None),
+    }
+
+
 def test_competencias_usam_duas_consultas_e_nenhum_s3(api: Api) -> None:
     for index in range(4):
         api.stack.publish(Published(f"run-{index}", f"2026-0{index + 1}"))
@@ -309,12 +328,23 @@ def test_execucoes_leem_manifesto_e_erros_so_a_frio(api: Api) -> None:
     for index in range(4):
         api.stack.publish(Published(f"run-{index}", f"2026-0{index + 1}", missing=(NATIONAL,)))
     api.stack.publish(Published("run-completa"))
-    _fail(api.stack, Published("run-falha", created_at=NOW))
+    for index in range(3):
+        _fail(api.stack, Published(f"run-falha-{index}", created_at=NOW))
 
     cold, hot = api.calls("/runs"), api.calls("/runs")
 
-    assert cold == MEMBERSHIP | {"Query": 2 + 4 + 1, "GetObject": 5}
-    assert hot == MEMBERSHIP | {"Query": 2 + 1}
+    assert cold == MEMBERSHIP | {"Query": 2 + 4 + 3, "GetObject": 5}
+    assert hot == MEMBERSHIP | {"Query": 2}
+
+
+def test_erro_novo_de_run_em_processamento_nao_fica_preso_no_cache(api: Api) -> None:
+    api.stack.run(Published("run-falha"), RunState.PROCESSING)
+    api.stack.control._put_direct(unit_item(_unit("run-falha", "u1", None)))
+    assert api.json("/runs")[0]["error_codes"] == []
+
+    api.stack.control._put_direct(unit_item(_unit("run-falha", "u1", "TIMEOUT")))
+
+    assert api.json("/runs")[0]["error_codes"] == ["TIMEOUT"]
 
 
 def test_fontes_leem_as_cabecas_juntas_e_manifestos_so_a_frio(api: Api) -> None:

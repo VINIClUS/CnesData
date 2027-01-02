@@ -16,6 +16,7 @@ from cnes_contracts.manifests.raw import RawManifest, SnapshotMode
 
 if TYPE_CHECKING:
     from central_api.services.published_reader import ImmutableCache
+    from central_api.services.serving_entitlement import ServingWindow
     from cnes_domain.control_plane import Agent, RunDependency
     from cnes_domain.kernel import TenantId
     from cnes_domain.ports import ObjectStorePort
@@ -37,6 +38,7 @@ class InventoryCatalog(Protocol):
 class SourceReceipt:
     dataset: str
     source: RunDependency
+    present: bool
     head: RawHead | None
     rows: int | None
 
@@ -64,23 +66,26 @@ class SourceInventory:
         return self._catalog.list_raw_heads(tenant_id, competencia, sources)
 
     def receipts(
-        self, tenant_id: TenantId, heads: tuple[RawHead, ...]
+        self, tenant_id: TenantId, heads: tuple[RawHead, ...], window: ServingWindow
     ) -> tuple[SourceReceipt, ...]:
-        """Returns: Uma linha por fonte do catálogo, recebida ou não."""
+        """Returns: Uma linha por fonte do catálogo; a vencida segue presente, sem detalhes."""
+        visible = tuple(head for head in heads if window.allows(head.created_at))
+        present = {(head.source_type, head.file_subtype) for head in heads}
 
         def count(head: RawHead) -> int | None:
             return self._rows(tenant_id, head)
 
         with ThreadPoolExecutor(READ_WORKERS) as pool:
-            rows = tuple(pool.map(count, heads))
+            rows = tuple(pool.map(count, visible))
         received = {
             (head.source_type, head.file_subtype): (head, total)
-            for head, total in zip(heads, rows, strict=True)
+            for head, total in zip(visible, rows, strict=True)
         }
         return tuple(
             SourceReceipt(
                 dataset,
                 source,
+                (source.source_type, source.file_subtype) in present,
                 *received.get((source.source_type, source.file_subtype), (None, None)),
             )
             for dataset, source in self._sources

@@ -545,7 +545,7 @@ type SourceResponse struct {
 	FileSubtype string `json:"file_subtype"`
 	Present     bool   `json:"present"`
 
-	// ReceivedAt Instante do último manifesto aceito, pelo relógio de quem o gerou.
+	// ReceivedAt Instante do manifesto, pelo relógio de quem o gerou; null fora da retenção.
 	ReceivedAt time.Time `json:"received_at"`
 	Required   bool      `json:"required"`
 

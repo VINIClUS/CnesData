@@ -32,6 +32,8 @@ logger = logging.getLogger(__name__)
 
 # Below the default boto3 pool of 10 connections, which other requests share.
 READ_WORKERS = 8
+# Units only change while the run is PROCESSING or being canceled.
+_FINISHED = frozenset({RunState.PUBLISHED_DEGRADED, RunState.FAILED, RunState.CANCELED})
 _WITHOUT_ERRORS = frozenset({RunState.PLANNED, RunState.WAITING_INPUTS, RunState.PUBLISHED})
 
 
@@ -119,7 +121,7 @@ class RunHistory:
     def _error_codes(self, run: Run) -> tuple[str, ...]:
         if run.state in _WITHOUT_ERRORS:
             return ()
-        if run.state is not RunState.PUBLISHED_DEGRADED:
+        if run.state not in _FINISHED:
             return self._read_error_codes(run)
         body = self._cache.get_or_load(
             (run.tenant_id, run.run_id, "error_codes"),

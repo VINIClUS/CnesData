@@ -77,7 +77,7 @@ class SourceResponse(_Body):
     required: bool
     present: bool
     received_at: datetime | None = Field(
-        description="Instante do último manifesto aceito, pelo relógio de quem o gerou."
+        description="Instante do manifesto, pelo relógio de quem o gerou; null fora da retenção."
     )
     rows: int | None = Field(
         description="Linhas do último envio completo; null quando o último envio é delta."
@@ -218,7 +218,7 @@ def _source_response(receipt: SourceReceipt) -> SourceResponse:
         source_type=source.source_type,
         file_subtype=source.file_subtype,
         required=source.required,
-        present=head is not None,
+        present=receipt.present,
         received_at=None if head is None else head.created_at,
         rows=receipt.rows,
         agent=None if head is None else head.agent_id,

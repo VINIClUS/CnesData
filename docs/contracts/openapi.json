@@ -1403,7 +1403,7 @@
                 "type": "null"
               }
             ],
-            "description": "Instante do último manifesto aceito, pelo relógio de quem o gerou.",
+            "description": "Instante do manifesto, pelo relógio de quem o gerou; null fora da retenção.",
             "title": "Received At"
           },
           "required": {

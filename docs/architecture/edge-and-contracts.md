@@ -162,8 +162,8 @@ Todas exigem mTLS, menos o enqueue, que exige o header `X-Admin-Token`.
 | `GET /api/v1/system/health` | saúde simples do processo |
 | `GET /health/ready` | prontidão: 200 só se o STS da AWS responde; fora do OpenAPI |
 
-As três rotas de leitura acima seguem o entitlement e a retenção do serving. Quatro campos têm
-limite que o nome não mostra:
+As três leituras acima seguem o entitlement e a retenção do serving. Em `sources`, a fonte vencida
+fica `present`, sem detalhes; todas vencidas, 403. Quatro campos têm limite que o nome não mostra:
 
 - `received_at` é o `created_at` do manifesto raw, pelo relógio de quem o gerou. O instante em que o
   servidor aceitou o envio não fica em um item do tenant.

@@ -66,7 +66,7 @@ class DashboardReads:
     def sources(self, request: ServingRequest, competencia: str) -> SourcesSnapshot:
         """Returns: Fontes do catálogo na competência e agentes do tenant.
 
-        Raises: ServingUnavailable: Entitlement, ou último recebimento fora da retenção.
+        Raises: ServingUnavailable: Entitlement, ou todos os recebimentos fora da retenção.
         """
         window = self._entitlement.window(request)
         heads = self._inventory.heads(request.tenant_id, competencia)
@@ -74,5 +74,5 @@ class DashboardReads:
         if newest is not None:
             self._entitlement.require(request, window, newest)
         self._entitlement.observe(request, None if newest is None else lambda: newest)
-        receipts = self._inventory.receipts(request.tenant_id, heads)
+        receipts = self._inventory.receipts(request.tenant_id, heads, window)
         return SourcesSnapshot(receipts, self._inventory.agents(request.tenant_id))
