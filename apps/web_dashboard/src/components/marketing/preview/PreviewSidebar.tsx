@@ -41,7 +41,7 @@ function Item({
 
 export function PreviewSidebar() {
   return (
-    <aside className="flex flex-col justify-between bg-navy-card px-3 py-4">
+    <aside className="flex flex-col justify-between bg-nd-structural px-3 py-4">
       <div>
         <Logo size="sm" className="px-2 text-white" />
         <ul className="mt-5 space-y-0.5">

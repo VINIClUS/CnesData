@@ -49,7 +49,7 @@ export function ActivateForm({ tenants }: Props) {
         {activate.isPending ? "Aprovando..." : "Aprovar"}
       </Button>
       {activate.isError && (
-        <p className="text-sm text-red-600">
+        <p className="text-sm text-nd-danger">
           {activate.error.message === "invalid_or_expired_user_code"
             ? "Código inválido ou expirado. Peça novo `agent.exe register`."
             : `Erro: ${activate.error.message}`}
@@ -61,7 +61,7 @@ export function ActivateForm({ tenants }: Props) {
 
 function ActivationSuccess() {
   return (
-    <div className="rounded border bg-green-50 p-4 text-sm">
+    <div className="rounded border border-nd-success/40 bg-nd-success-bg p-4 text-sm">
       <strong>Agente aprovado.</strong> O agente receberá o certificado mTLS no próximo poll.
     </div>
   );

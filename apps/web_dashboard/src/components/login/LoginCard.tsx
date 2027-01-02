@@ -6,7 +6,7 @@ import { login } from "@/i18n/login";
 
 export function LoginCard() {
   return (
-    <div className="w-full max-w-[580px] rounded-2xl border border-white/10 bg-navy-card/80 p-10 shadow-2xl shadow-black/40 backdrop-blur">
+    <div className="w-full max-w-[580px] rounded-2xl border border-white/10 bg-card p-10 shadow-2xl shadow-black/40 backdrop-blur">
       <div className="flex items-center justify-between">
         <Logo />
         <LanguageSelector />

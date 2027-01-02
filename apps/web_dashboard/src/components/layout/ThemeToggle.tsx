@@ -1,5 +1,6 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 
+import { cn } from "@/lib/utils";
 import { useTheme, type Theme } from "@/theme/useTheme";
 
 const _OPTIONS: { value: Theme; icon: typeof Sun; label: string }[] = [
@@ -8,10 +9,10 @@ const _OPTIONS: { value: Theme; icon: typeof Sun; label: string }[] = [
   { value: "system", icon: Monitor, label: "Sistema" },
 ];
 
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
   return (
-    <div className="inline-flex rounded-lg border bg-muted/30 p-0.5">
+    <div className={cn("inline-flex gap-1", className)}>
       {_OPTIONS.map(({ value, icon: Icon, label }) => (
         <button
           key={value}
@@ -19,13 +20,9 @@ export function ThemeToggle() {
           onClick={() => setTheme(value)}
           aria-label={`Tema ${label}`}
           aria-pressed={theme === value}
-          className={
-            theme === value
-              ? "rounded bg-background px-2 py-1"
-              : "rounded px-2 py-1 opacity-60 hover:opacity-100"
-          }
+          className="flex size-11 items-center justify-center rounded-md text-nd-muted hover:bg-nd-subtle aria-pressed:bg-nd-subtle aria-pressed:text-nd-text"
         >
-          <Icon size={14} />
+          <Icon aria-hidden="true" className="size-5" />
         </button>
       ))}
     </div>

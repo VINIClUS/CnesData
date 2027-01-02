@@ -37,14 +37,14 @@ export function PreviewLineChart() {
         <svg viewBox={`0 0 ${_W} ${_H}`} aria-hidden="true" className="h-24 w-full">
           <defs>
             <linearGradient id="preview-area" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.25" />
-              <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
+              <stop offset="0%" stopColor="#168c87" stopOpacity="0.25" />
+              <stop offset="100%" stopColor="#168c87" stopOpacity="0" />
             </linearGradient>
           </defs>
           <polygon points={area} fill="url(#preview-area)" />
-          <polyline points={line} fill="none" stroke="#2563eb" strokeWidth="2" />
+          <polyline points={line} fill="none" stroke="#168c87" strokeWidth="2" />
           {pts.map((p) => (
-            <circle key={p.x} cx={p.x} cy={p.y} r="2.5" fill="#2563eb" />
+            <circle key={p.x} cx={p.x} cy={p.y} r="2.5" fill="#168c87" />
           ))}
         </svg>
       </div>

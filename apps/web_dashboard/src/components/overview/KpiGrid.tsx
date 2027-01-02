@@ -1,6 +1,6 @@
-import { KpiCard } from "./KpiCard";
-
 import type { ServingOverview } from "@/api/hooks/useServingOverview";
+import { Metric } from "@/components/ui/metric";
+import { formatNumber } from "@/lib/format";
 
 function _competenciaBR(competencia: string): string {
   const [year, month] = competencia.split("-");
@@ -11,25 +11,22 @@ export function KpiGrid({ overview }: { overview: ServingOverview }) {
   const { kpis } = overview;
   const compStr = _competenciaBR(overview.competencia);
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <KpiCard
+    <dl className="grid grid-cols-2 gap-6 border-b pb-6 lg:grid-cols-4">
+      <Metric
         label={`Correspondências ${compStr}`}
-        value={kpis.match_count.toLocaleString("pt-BR")}
+        value={formatNumber(kpis.match_count)}
         context="local × nacional"
       />
-      <KpiCard
+      <Metric
         label="Divergências"
-        value={kpis.conflict_count.toLocaleString("pt-BR")}
-        context={`${kpis.reconciled_row_count.toLocaleString("pt-BR")} registros reconciliados`}
+        value={formatNumber(kpis.conflict_count)}
+        context={`${formatNumber(kpis.reconciled_row_count)} registros reconciliados`}
       />
-      <KpiCard
-        label="Profissionais ativos"
-        value={kpis.active_professional_count.toLocaleString("pt-BR")}
-      />
-      <KpiCard
+      <Metric label="Profissionais ativos" value={formatNumber(kpis.active_professional_count)} />
+      <Metric
         label="Só local / só nacional"
-        value={`${kpis.local_only_count.toLocaleString("pt-BR")} / ${kpis.national_only_count.toLocaleString("pt-BR")}`}
+        value={`${formatNumber(kpis.local_only_count)} / ${formatNumber(kpis.national_only_count)}`}
       />
-    </div>
+    </dl>
   );
 }

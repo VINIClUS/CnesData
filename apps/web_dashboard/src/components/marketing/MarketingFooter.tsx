@@ -61,7 +61,7 @@ export function MarketingFooter({ variant = "full" }: { variant?: "full" | "comp
     );
   }
   return (
-    <footer className="dark bg-navy-deep text-foreground">
+    <footer className="surface-structural dark">
       <div className="mx-auto flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-4 px-6 py-5">
         <FooterBrand />
         <nav aria-label="Rodapé" className="hidden items-center gap-6 lg:flex">

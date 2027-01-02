@@ -1,7 +1,7 @@
 import type { ChangeEvent } from "react";
 
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { contact } from "@/i18n/contact";
 
@@ -20,36 +20,29 @@ type Props = {
 };
 
 export function LeadField({ id, label, value, onChange, error, hint, ...opts }: Props) {
-  const describedBy =
-    [error && `${id}-erro`, hint && `${id}-dica`].filter(Boolean).join(" ") || undefined;
   const common = {
-    id,
     value,
     disabled: opts.disabled,
     maxLength: opts.maxLength,
-    "aria-invalid": error ? true : undefined,
-    "aria-describedby": describedBy,
     onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(e.target.value),
   };
+  const text = (
+    <>
+      {label}
+      {opts.optional && (
+        <span className="ml-1 font-normal text-muted-foreground">{contact.form.optional}</span>
+      )}
+    </>
+  );
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>
-        {label}
-        {opts.optional && (
-          <span className="ml-1 font-normal text-muted-foreground">{contact.form.optional}</span>
-        )}
-      </Label>
-      {opts.multiline ? <Textarea {...common} /> : <Input type={opts.type ?? "text"} {...common} />}
-      {hint && (
-        <p id={`${id}-dica`} className="text-xs text-muted-foreground">
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={`${id}-erro`} className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
+    <Field id={id} label={text} hint={hint} error={error}>
+      {(control) =>
+        opts.multiline ? (
+          <Textarea {...control} {...common} />
+        ) : (
+          <Input type={opts.type ?? "text"} {...control} {...common} />
+        )
+      }
+    </Field>
   );
 }

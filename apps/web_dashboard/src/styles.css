@@ -2,76 +2,151 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("@fontsource/manrope/files/manrope-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/manrope/files/manrope-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+}
+
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 224 71.4% 4.1%;
-    --card: 0 0% 100%;
-    --card-foreground: 224 71.4% 4.1%;
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 20% 98%;
-    --secondary: 220 14.3% 95.9%;
-    --secondary-foreground: 224 71.4% 4.1%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 224 71.4% 4.1%;
-    --muted: 220 14.3% 95.9%;
-    --muted-foreground: 220 8.9% 46.1%;
-    --accent: 220 14.3% 95.9%;
-    --accent-foreground: 224 71.4% 4.1%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 20% 98%;
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 221.2 83.2% 53.3%;
+    color-scheme: light;
+    --nd-bg: 242 240 233;
+    --nd-surface: 251 250 247;
+    --nd-surface-alt: 246 245 239;
+    --nd-subtle: 234 236 228;
+    --nd-text: 23 35 31;
+    --nd-muted: 92 107 98;
+    --nd-border: 215 216 206;
+    --nd-control: 132 145 132;
+    --nd-brand: 18 60 54;
+    --nd-on-brand: 247 246 240;
+    --nd-success: 7 94 90;
+    --nd-success-bg: 225 239 230;
+    --nd-warning: 121 85 19;
+    --nd-warning-bg: 246 232 201;
+    --nd-danger: 142 57 41;
+    --nd-danger-bg: 247 231 222;
+    --nd-info: 33 77 131;
+    --nd-info-bg: 229 236 246;
+    --nd-teal: 22 140 135;
+    --nd-national: 56 103 166;
+    --nd-copper: 196 90 60;
+    --nd-structural: 18 60 54;
+    --nd-on-structural: 247 246 240;
+    --nd-focus: var(--nd-brand);
     --radius: 0.5rem;
-    --navy: 220 47% 8%;
-    --navy-deep: 224 60% 4%;
-    --navy-card: 219 38% 13%;
-    --navy-border: 218 28% 24%;
-    --brand: 221 83% 53%;
-    --brand-bright: 217 91% 60%;
   }
   .dark {
-    --background: 224 71.4% 4.1%;
-    --foreground: 210 20% 98%;
-    --card: 224 71.4% 4.1%;
-    --card-foreground: 210 20% 98%;
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 215 27.9% 16.9%;
-    --secondary-foreground: 210 20% 98%;
-    --popover: 224 71.4% 4.1%;
-    --popover-foreground: 210 20% 98%;
-    --muted: 215 27.9% 16.9%;
-    --muted-foreground: 217.9 10.6% 64.9%;
-    --accent: 215 27.9% 16.9%;
-    --accent-foreground: 210 20% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 20% 98%;
-    --border: 215 27.9% 16.9%;
-    --input: 215 27.9% 16.9%;
-    --ring: 224.3 76.3% 48%;
+    color-scheme: dark;
+    --nd-bg: 16 26 24;
+    --nd-surface: 24 38 34;
+    --nd-surface-alt: 28 44 38;
+    --nd-subtle: 38 59 49;
+    --nd-text: 237 233 223;
+    --nd-muted: 171 187 176;
+    --nd-border: 60 80 68;
+    --nd-control: 123 148 132;
+    --nd-brand: 170 220 194;
+    --nd-on-brand: 16 45 41;
+    --nd-success: 121 212 188;
+    --nd-success-bg: 30 65 53;
+    --nd-warning: 236 203 125;
+    --nd-warning-bg: 62 54 31;
+    --nd-danger: 242 170 145;
+    --nd-danger-bg: 65 45 38;
+    --nd-info: 160 197 245;
+    --nd-info-bg: 35 55 80;
+    --nd-teal: 92 203 192;
+    --nd-national: 140 178 240;
+    --nd-copper: 239 139 104;
+    --nd-focus: var(--nd-brand);
   }
   * {
-    border-color: hsl(var(--border));
+    border-color: rgb(var(--nd-border));
   }
   body {
-    background-color: hsl(var(--background));
-    color: hsl(var(--foreground));
+    background-color: rgb(var(--nd-bg));
+    color: rgb(var(--nd-text));
     font-family: theme(fontFamily.sans);
     -webkit-font-smoothing: antialiased;
     margin: 0;
   }
+  h1,
+  h2,
+  h3 {
+    font-family: theme(fontFamily.display);
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--nd-focus));
+    outline-offset: 2px;
+  }
 }
 
 @layer components {
+  .surface-structural {
+    --nd-focus: var(--nd-on-structural);
+    background-color: rgb(var(--nd-structural));
+    color: rgb(var(--nd-on-structural));
+  }
   .bg-hero-navy {
     background:
-      radial-gradient(60% 80% at 18% 8%, hsl(var(--brand) / 0.22), transparent 60%),
-      radial-gradient(45% 55% at 92% 95%, hsl(var(--brand) / 0.16), transparent 60%),
-      linear-gradient(135deg, hsl(var(--navy-deep)), hsl(var(--navy)));
+      radial-gradient(60% 80% at 18% 8%, rgb(var(--nd-teal) / 0.16), transparent 60%),
+      linear-gradient(135deg, rgb(var(--nd-bg)), rgb(var(--nd-structural)));
   }
-  .bg-cta-blue {
-    background: linear-gradient(90deg, hsl(var(--brand)), hsl(221 83% 38%));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

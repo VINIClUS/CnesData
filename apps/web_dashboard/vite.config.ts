@@ -5,7 +5,14 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [tanstackRouter({ routesDirectory: "src/routes", target: "react" }), react()],
+  plugins: [
+    tanstackRouter({
+      routesDirectory: "src/routes",
+      target: "react",
+      autoCodeSplitting: !process.env.VITEST,
+    }),
+    react(),
+  ],
   resolve: {
     alias: { "@": path.resolve(__dirname, "src") },
   },
@@ -20,6 +27,8 @@ export default defineConfig({
     target: "esnext",
     rollupOptions: {
       output: {
+        // The static release contract rejects dots and "$" from route file names.
+        chunkFileNames: ({ name }) => `assets/${name.replace(/[^\w-]/g, "_")}-[hash].js`,
         manualChunks(id) {
           if (id.includes("node_modules/react/") || id.includes("node_modules/react-dom/")) {
             return "react";

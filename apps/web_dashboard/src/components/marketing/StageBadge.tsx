@@ -2,7 +2,6 @@ import { Wrench } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { marketing } from "@/i18n/marketing";
-import { cn } from "@/lib/utils";
 
 export type Stage = keyof typeof marketing.stage;
 
@@ -14,10 +13,7 @@ export function StageBadge({
   className?: string;
 }) {
   return (
-    <Badge
-      variant="outline"
-      className={cn("gap-1.5 border-primary/40 font-medium text-primary", className)}
-    >
+    <Badge variant="success" dot={false} className={className}>
       <Wrench aria-hidden="true" className="size-3" />
       {marketing.stage[stage]}
     </Badge>

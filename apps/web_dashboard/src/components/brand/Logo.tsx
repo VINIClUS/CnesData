@@ -6,9 +6,9 @@ const _MARK: Record<LogoSize, string> = { sm: "size-5", md: "size-7", lg: "size-
 const _TEXT: Record<LogoSize, string> = { sm: "text-base", md: "text-xl", lg: "text-2xl" };
 
 const _BARS = [
-  { x: 2, y: 14, h: 8, className: "fill-brand-bright/60" },
-  { x: 9, y: 8, h: 14, className: "fill-brand-bright" },
-  { x: 16, y: 2, h: 20, className: "fill-brand" },
+  { x: 2, y: 14, h: 8, className: "fill-nd-teal/60" },
+  { x: 9, y: 8, h: 14, className: "fill-nd-teal" },
+  { x: 16, y: 2, h: 20, className: "fill-nd-teal" },
 ] as const;
 
 export function LogoMark({ size = "md", className }: { size?: LogoSize; className?: string }) {
@@ -30,9 +30,7 @@ export function Logo({ size = "md", className }: { size?: LogoSize; className?: 
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
       <LogoMark size={size} />
-      <span className={cn("font-semibold tracking-tight", _TEXT[size])}>
-        Cnes<span className="text-primary">Data</span>
-      </span>
+      <span className={cn("font-display font-bold tracking-tight", _TEXT[size])}>CnesData</span>
     </span>
   );
 }

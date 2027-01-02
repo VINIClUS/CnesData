@@ -28,7 +28,7 @@ Persona secundária: técnico hospitalar redimindo `user_code` na rota
 - `/overview` — KPIs da reconciliação CNES lidos só do serving ativo (`useServingOverview`);
   503 vira "dados ainda não publicados" (MIG-011)
 - `/access-pending` — sessão OIDC sem membership; "Verificar acesso" refaz `/dashboard/memberships`
-- Dark mode 3-state (light/dark/system) — toggle no header, persiste em localStorage (v1.1)
+- Dark mode 3-state (light/dark/system) — toggle na topbar (no mobile, botão claro/escuro), persiste em localStorage
 
 ## Objectives
 
@@ -41,7 +41,7 @@ Persona secundária: técnico hospitalar redimindo `user_code` na rota
 ## Limitations
 
 - pt-BR único locale v1.0
-- Desktop primary; mobile best-effort
+- Abaixo de 1024 px a sidebar vira menu em painel; telas funcionam a partir de 360 px
 - Sem WebSocket — apenas polling
 
 ## Requirements
@@ -77,8 +77,8 @@ manager) — SPA carrega mas login falha controladamente.
 | `src/auth/AuthProvider.tsx`     | context user                                                                                                        |
 | `src/theme/ThemeProvider.tsx`   | 3-state (light/dark/system) + localStorage + matchMedia (v1.1)                                                      |
 | `src/theme/useTheme.ts`         | hook export                                                                                                         |
-| `src/components/ui/`            | shadcn primitives                                                                                                   |
-| `src/components/layout/`        | Shell + Sidebar + ThemeToggle                                                                                       |
+| `src/components/ui/`            | base visual: button, field/input/textarea/select, badge, card, metric, data-table, pagination, state-panel, bars |
+| `src/components/layout/`        | Shell, Sidebar, MobileMenu (`<dialog>`), MunicipalContext (município e competência), `navigation.ts` |
 | `src/components/brand/`         | Logo / LogoMark (SVG inline)                                                                                        |
 | `src/components/marketing/`     | Navbar, Footer, HeroSurface (dark forçado), CtaBand, FeatureItem, DashboardPreview estático                         |
 | `src/components/landing/`       | LandingPage (`/`)                                                                                                   |
@@ -87,7 +87,7 @@ manager) — SPA carrega mas login falha controladamente.
 | `src/components/about/`         | AboutPage (`/sobre`) — corpo editorial `max-w-[720px]`                                                              |
 | `src/components/contact/`       | ContactPage (`/contato`) + LeadForm/useLeadForm/leadSchema; `contactInterest.ts` valida `?interesse`                |
 | `src/components/login/`         | LoginPage + LoginForm (senha renderizada, nunca enviada)                                                            |
-| `src/components/overview/`      | KpiCard + KpiGrid (v1.1)                                                                                            |
+| `src/components/overview/`      | KpiGrid |
 | `src/lib/env.ts`                | Zod-validated env                                                                                                   |
 | `src/lib/format.ts`             | BRL, datas pt-BR, lag                                                                                               |
 | `src/i18n/pt-BR.ts`             | strings do painel; `marketing.ts`, `landing.ts`, `pricing.ts`, `login.ts` para páginas públicas                     |
@@ -143,8 +143,13 @@ bun run typecheck
 - **Acesso só por membership:** não há pedido de acesso no SPA; a concessão está em
   `docs/runbooks/dashboard-membership-grant.md`.
 - **Páginas públicas (`/`, `/recursos`, `/sobre`, `/contato`, `/precos`, `/login`) usam `HeroSurface`** com classe `dark`
-  literal: hero/footer/CTA ficam navy em qualquer tema; seções claras seguem o toggle.
-  Cores de marca via `--navy*`/`--brand*` em `styles.css` (aliases `bg-navy`, `text-brand`).
+  literal: hero/footer/CTA ficam no verde estrutural em qualquer tema; seções claras seguem o toggle.
+- **Tokens de cor:** `--nd-*` (canais RGB) em `styles.css`, expostos como `nd-*` no Tailwind (`bg-nd-surface`,
+  `text-nd-muted`). `background`, `primary`, `card` etc. são apelidos deles. Cor nova entra nos dois temas;
+  `tokens.test.ts` cobra contraste AA. Sobre a superfície estrutural use `surface-structural`, que troca a cor do foco.
+- **Navegação autenticada é a lista `NAV_ITEMS`** (`layout/navigation.ts`), usada pela sidebar e pelo menu mobile.
+  Só rota existente entra; `count` opcional calcula o contador a partir do serving ativo.
+- **`Shell` lê `useServingOverview`** para mostrar a competência: toda rota `_app` faz essa consulta (em cache).
 - **`HeadContent` vai para `document.head` via `createPortal` em `__root.tsx`**: React 18 não hoista
   `<title>`/`<meta>`. `index.html` não tem `<title>` estático; o root route define o fallback e cada
   rota pública define o seu em `head()`. Só `/precos` emite `robots: noindex`.
@@ -165,8 +170,10 @@ bun run typecheck
   `true`; `false` remove o header). Não é mecanismo de segurança.
 - **Termos/Privacidade/Ajuda são rotas** (`/termos`, `/privacidade`, `/ajuda`, `components/legal/`).
   Seções com `pending: true` em `i18n/legal.ts` marcam pontos de negócio ainda não definidos.
-- **Fonte Inter self-hosted** (`@fontsource-variable/inter` em `main.tsx`) — CSP não permite
-  Google Fonts.
+- **Fontes self-hosted** (Manrope, IBM Plex Sans e Mono): `@font-face` em `styles.css` aponta só para os woff2 latin dos
+  pesos usados. Não importe o CSS do `@fontsource`: ele emite `.woff`, que a release estática recusa.
+- **Code splitting por rota** (`autoCodeSplitting`, desligado no Vitest). `chunkFileNames` troca ponto e `$` por `_`:
+  a release estática só aceita `assets/<[A-Za-z0-9_-]+>-<hash 8>.(js|css|woff2)`.
 - **Dark mode FOUC script** em `public/theme-init.js` (externo, por causa da CSP), carregado no
   `<head>` do `index.html`, aplica classe
   `.dark` antes do React montar — evita flash branco em system/dark.

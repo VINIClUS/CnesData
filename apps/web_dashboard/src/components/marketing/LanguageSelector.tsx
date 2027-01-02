@@ -16,7 +16,7 @@ export function LanguageSelector({ className }: { className?: string }) {
       <SelectTrigger
         aria-label="Idioma"
         className={cn(
-          "h-8 w-auto gap-1 border-0 bg-transparent px-2 text-sm shadow-none focus:ring-0 focus:ring-offset-0",
+          "min-h-11 w-auto gap-1 border-0 bg-transparent px-2 text-sm shadow-none",
           className,
         )}
       >

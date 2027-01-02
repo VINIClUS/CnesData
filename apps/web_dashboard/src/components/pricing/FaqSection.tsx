@@ -14,7 +14,7 @@ export function FaqSection() {
       <div className="mx-auto grid w-full max-w-[1320px] grid-cols-1 gap-10 px-6 pb-14 pt-4 lg:grid-cols-[1fr_3fr]">
         <div className="space-y-6">
           <SectionHeading eyebrow={f.eyebrow} title={f.title} description={f.description} />
-          <Button variant="outline" className="text-primary" asChild>
+          <Button variant="secondary" className="text-primary" asChild>
             <Link to="/precos" hash="faq">
               {f.button}
               <ArrowRight aria-hidden="true" />

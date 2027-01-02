@@ -1,30 +1,31 @@
 import { type VariantProps, cva } from "class-variance-authority";
-import * as React from "react";
+import type { HTMLAttributes } from "react";
 
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded px-2 py-1 text-xs font-medium",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground",
-        secondary: "border-transparent bg-secondary text-secondary-foreground",
-        outline: "text-foreground",
+        success: "bg-nd-success-bg text-nd-success",
+        warning: "bg-nd-warning-bg text-nd-warning",
+        danger: "bg-nd-danger-bg text-nd-danger",
+        info: "bg-nd-info-bg text-nd-info",
       },
     },
-    defaultVariants: {
-      variant: "default",
-    },
+    defaultVariants: { variant: "success" },
   },
 );
 
-export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {}
+type BadgeProps = HTMLAttributes<HTMLSpanElement> &
+  VariantProps<typeof badgeVariants> & { dot?: boolean };
 
-function Badge({ className, variant, ...props }: BadgeProps) {
-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
+export function Badge({ className, variant, dot = true, children, ...props }: BadgeProps) {
+  return (
+    <span className={cn(badgeVariants({ variant }), className)} {...props}>
+      {dot && <span aria-hidden="true" className="size-[5px] rounded-full bg-current" />}
+      {children}
+    </span>
+  );
 }
-
-// eslint-disable-next-line react-refresh/only-export-components
-export { Badge, badgeVariants };

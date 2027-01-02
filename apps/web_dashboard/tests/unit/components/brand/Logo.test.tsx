@@ -6,8 +6,7 @@ import { Logo, LogoMark } from "@/components/brand/Logo";
 describe("Logo", () => {
   test("renderiza_wordmark_cnes_data", () => {
     render(<Logo />);
-    expect(screen.getByText("Cnes")).toBeInTheDocument();
-    expect(screen.getByText("Data")).toBeInTheDocument();
+    expect(screen.getByText("CnesData")).toBeInTheDocument();
   });
 
   test("renderiza_mark_com_tres_barras", () => {
