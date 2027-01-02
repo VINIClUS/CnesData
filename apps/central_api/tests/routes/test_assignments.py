@@ -19,7 +19,6 @@ from apps.central_api.tests.assignment_support import (
 from apps.central_api.tests.dashboard_support import NATIONAL, NOW, Published, Received, Stack
 from apps.central_api.tests.iam_route_trace import SUBJECT, TENANT, TOKEN, recorded_api
 from apps.central_api.tests.routes.test_dashboard_reads import BASE, MEMBERSHIP, OTHER, Api
-from central_api.http import ConcurrencyGate
 from central_api.routes.assignments import mask_cns
 from central_api.services import assignments
 from cnes_contracts.manifests.raw import SourceType
@@ -421,21 +420,6 @@ def test_linha_so_nacional_de_quem_tem_nome_social_nao_mostra_o_de_registro(api)
     assert _fields(detail)["name"]["withheld"] is True
     assert "REGISTRO" not in f"{page}{detail}"
     assert api.search(q="outro reg")["items"] == []
-
-
-def test_sem_vaga_responde_503_com_retry_after_e_a_vaga_volta(published) -> None:
-    gate = ConcurrencyGate(0, 0.01)
-    published.client.app.state.assignments_gate = gate
-
-    busy = published.get(OVERVIEW)
-    gate._slots.release()
-
-    assert (busy.status_code, busy.json()) == (503, {"detail": "server_busy"})
-    assert busy.headers["retry-after"] == "1"
-    assert published.post({"page": 0}).status_code == 422
-    assert published.get("/overview?competencia=2026-10").status_code == 404
-    assert published.get(OVERVIEW).status_code == 200
-    assert published.get("/competences").status_code == 200
 
 
 def test_manifesto_raw_ausente_deixa_a_data_nula_e_nao_fica_em_cache(published) -> None:

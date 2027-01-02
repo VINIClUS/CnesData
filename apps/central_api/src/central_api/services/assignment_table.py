@@ -247,23 +247,38 @@ def _situation(*, compared: bool) -> pl.Expr:
     )
 
 
-def _person_social_name() -> pl.Expr:
-    """Nome social da linha ou, sem ele, o de outra linha da mesma pessoa."""
+def _with_person_social_name(frame: pl.DataFrame) -> pl.DataFrame:
+    """Leva o nome social a todas as linhas ligadas pela mesma identidade ou pelo mesmo CPF."""
     own = [_blank_to_null(pl.col(side("social_name"))) for side in (local, national)]
-    identity = _blank_to_null(pl.col("identity"))
-    # A source without the CNS has another identity for the same person, but the same CPF.
-    cpf = _blank_to_null(pl.coalesce(local("cpf"), national("cpf")))
-    shared = [
-        pl.when(key.is_not_null()).then(name.drop_nulls().first().over(key))
-        for key in (identity, cpf)
-        for name in own
-    ]
-    return pl.coalesce(*own, *shared).alias("person_social_name")
+    # A source without the CNS gives the same person another identity, but the same CPF.
+    keys = {
+        "key_identity": _document(pl.col("identity")),
+        "key_cpf": _document(pl.coalesce(local("cpf"), national("cpf"))),
+    }
+    name = pl.col("person_social_name")
+    spread = frame.with_columns(pl.coalesce(*own).alias("person_social_name"), **keys)
+    missing = spread.height + 1
+    while (left := spread["person_social_name"].null_count()) < missing:
+        missing = left
+        for key in keys:
+            shared = name.drop_nulls().first().over(key)
+            spread = spread.with_columns(
+                pl.coalesce(name, pl.when(pl.col(key).is_not_null()).then(shared)).alias(
+                    "person_social_name"
+                )
+            )
+    return spread
+
+
+def _document(number: pl.Expr) -> pl.Expr:
+    # A filler such as 00000000000 is shared by different people.
+    filled = number.str.strip_chars(number.str.head(1)).str.len_chars() > 0
+    return pl.when(filled).then(number)
 
 
 def _present(frame: pl.DataFrame, compared: bool) -> pl.DataFrame:
     names = [_blank_to_null(pl.col(side("name"))) for side in (local, national)]
-    frame = frame.with_columns(_person_social_name())
+    frame = _with_person_social_name(frame)
     social = pl.col("person_social_name")
     sealed = social.is_not_null()
     visible = [item for item in ATTRIBUTES if item.name not in WITHHELD]

@@ -294,6 +294,25 @@ def test_nome_social_vale_para_todas_as_linhas_da_pessoa() -> None:
     assert len(_names(found, "agata")) == 3
 
 
+def test_nome_social_atravessa_registros_ligados_so_por_um_terceiro() -> None:
+    rows = [
+        row(1, CNS=None, NOME_SOCIAL="ÁGATA"),
+        row(1, CNES="0000002"),
+        row(1, CPF=None, CNES="0000003"),
+    ]
+
+    found = reconcile(rows, None).assignments()
+
+    assert {item["name"] for item in found.search(ALL, 0, 9).rows} == {"ÁGATA"}
+
+
+def test_documento_de_preenchimento_nao_une_pessoas() -> None:
+    filler = {"CPF": "0" * 11}
+    rows = [row(1, **filler, NOME_SOCIAL="ÁGATA"), row(2, **filler)]
+
+    assert _names(reconcile(rows, None).assignments(), "pessoa") == ["PESSOA 00002"]
+
+
 def test_nome_social_nao_passa_para_outra_pessoa_sem_documento() -> None:
     blank = {"CNS": None, "CPF": ""}
     rows = [row(1, **blank, NOME_SOCIAL="ÁGATA"), row(2, **blank, CNES="0000002")]

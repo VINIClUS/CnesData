@@ -19,7 +19,6 @@
     "apps/data_processor/src/data_processor/sources/sihd/sihd_local_adapter.py::unused-method::SihdLocalAdapter.listar_aihs": 1,
     "packages/cnes_domain/src/cnes_domain/billing/core/gate.py::unused-method::EntitlementGate.authorize_analytics_query": 1,
     "packages/cnes_domain/src/cnes_domain/billing/core/validation.py::unused-variable::FrozenMapping.clear": 1,
-    "packages/cnes_domain/src/cnes_domain/billing/core/validation.py::unused-variable::FrozenMapping.popitem": 1,
     "packages/cnes_domain/src/cnes_domain/contracts/schemas.py::unused-class::EstabelecimentoContract": 1,
     "packages/cnes_domain/src/cnes_domain/contracts/schemas.py::unused-class::ProfissionalContract": 1,
     "packages/cnes_domain/src/cnes_domain/contracts/schemas.py::unused-variable::EstabelecimentoContract.Config.coerce": 1,

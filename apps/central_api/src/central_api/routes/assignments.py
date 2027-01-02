@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
+from starlette.requests import ClientDisconnect
 
 from central_api.http import ConcurrencyGate, detail_errors
 from central_api.routes.dashboard_reads import Principal, Reads, read_published
@@ -72,7 +73,10 @@ class _PrivateRoute(APIRoute):
 
         async def private(request: Request) -> Response:
             # Reading the body first keeps a slow client from holding a slot.
-            await request.body()
+            try:
+                await request.body()
+            except ClientDisconnect:
+                raise HTTPException(status_code=400, detail="client_disconnected") from None
             gate: ConcurrencyGate = request.app.state.assignments_gate
             try:
                 async with gate.slot():
