@@ -11,7 +11,7 @@ import polars as pl
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import NormalizeResult
 from cnes_contracts.manifests.raw import SnapshotMode, SourceType
-from data_processor.sources.cnes.contract import with_establishment_columns
+from data_processor.sources.cnes.contract import with_establishment_columns, with_person_names
 
 if TYPE_CHECKING:
     from cnes_contracts.manifests.processing import NormalizeRequest
@@ -64,7 +64,8 @@ def normalize_cnes_nacional(request: NormalizeRequest, store: ObjectStorePort) -
     manifest = _single_full_manifest(request)
     if len(request.target_keys) != 1:
         raise ValueError("target_keys_must_be_single")
-    frame = with_establishment_columns(_read_frame(store, manifest)).select(list(_SOURCE_COLUMNS))
+    frame = with_person_names(with_establishment_columns(_read_frame(store, manifest)))
+    frame = frame.select(list(_SOURCE_COLUMNS))
     normalized = _with_provenance(frame, request, manifest)
     normalized = normalized.sort(list(_NATURAL_KEY), nulls_last=True, maintain_order=True)
     normalized = normalized.select(list(_NORMALIZED_COLUMNS))

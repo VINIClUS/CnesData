@@ -1,4 +1,4 @@
-"""Colunas opcionais do estabelecimento, comuns às etapas do CNES."""
+"""Regras de texto comuns às etapas do CNES: nomes e colunas do estabelecimento."""
 
 from __future__ import annotations
 
@@ -7,6 +7,18 @@ from typing import Final
 import polars as pl
 
 ESTABLISHMENT_COLUMNS: Final = ("ESTABELECIMENTO", "TIPO_UNIDADE")
+NAME_COLUMNS: Final = ("NOME_PROFISSIONAL", "NOME_SOCIAL")
+
+
+def with_person_names(frame: pl.DataFrame) -> pl.DataFrame:
+    """Põe os nomes da pessoa na forma única das duas fontes: NFC, sem espaços nas pontas.
+
+    Returns:
+        DataFrame com os nomes legíveis; acento, caixa e nulo ficam como na fonte.
+    """
+    return frame.with_columns(
+        pl.col(NAME_COLUMNS).cast(pl.String).str.strip_chars().str.normalize("NFC")
+    )
 
 
 def with_establishment_columns(frame: pl.DataFrame) -> pl.DataFrame:

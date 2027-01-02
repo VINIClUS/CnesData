@@ -11,8 +11,8 @@ import polars as pl
 from cnes_contracts.manifests.outputs import OutputManifest
 from cnes_contracts.manifests.processing import NormalizeResult
 from data_processor.pipeline import reconstruct_from_deltas
-from data_processor.sources.cnes.cnes_local_adapter import MAP_PROFISSIONAL_RAW, normalizar_nfkd
-from data_processor.sources.cnes.contract import with_establishment_columns
+from data_processor.sources.cnes.cnes_local_adapter import MAP_PROFISSIONAL_RAW
+from data_processor.sources.cnes.contract import with_establishment_columns, with_person_names
 
 if TYPE_CHECKING:
     from cnes_contracts.manifests.processing import NormalizeRequest
@@ -150,11 +150,9 @@ def _canonicalize(frame: pl.DataFrame) -> pl.DataFrame:
     frame = frame.rename({k: v for k, v in MAP_PROFISSIONAL_RAW.items() if k in frame.columns})
     frame = _materialize_missing_columns(with_establishment_columns(frame))
     frame = frame.with_columns([pl.col(name).cast(dtype) for name, dtype in _FRAME_SCHEMA.items()])
-    frame = frame.with_columns(
+    frame = with_person_names(frame).with_columns(
         *(_canonical_code(name, width) for name, width in _CANONICAL_WIDTHS.items()),
         pl.col("SEXO").str.strip_chars(),
-        normalizar_nfkd(pl.col("NOME_PROFISSIONAL")).alias("NOME_PROFISSIONAL"),
-        normalizar_nfkd(pl.col("NOME_SOCIAL")).alias("NOME_SOCIAL"),
         pl.lit("LOCAL").alias("FONTE"),
     )
     columns = [*_SOURCE_COLUMNS, *(["_op"] if "_op" in frame.columns else [])]

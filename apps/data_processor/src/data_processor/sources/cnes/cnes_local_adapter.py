@@ -1,7 +1,6 @@
 """Adapter: raw Parquet local (Firebird) para schema canonico."""
 
 import logging
-import unicodedata
 
 import polars as pl
 
@@ -10,6 +9,7 @@ from cnes_domain.contracts import (
     SCHEMA_ESTABELECIMENTO,
     SCHEMA_PROFISSIONAL,
 )
+from data_processor.sources.cnes.contract import with_person_names
 
 logger = logging.getLogger(__name__)
 
@@ -47,13 +47,6 @@ _MAP_EQUIPE_RAW: dict[str, str] = {
 }
 
 
-def normalizar_nfkd(serie: pl.Expr) -> pl.Expr:
-    return serie.map_elements(
-        lambda v: unicodedata.normalize("NFKD", v) if v else v,
-        return_dtype=pl.Utf8,
-    )
-
-
 class CnesLocalAdapter:
     """Adapter entre raw Parquet (Firebird) e schema canonico."""
 
@@ -74,13 +67,9 @@ class CnesLocalAdapter:
             pl.col("CPF").cast(pl.Utf8).str.strip_chars(),
             pl.col("CNS").cast(pl.Utf8).str.strip_chars(),
             pl.col("CNES").cast(pl.Utf8).str.strip_chars().str.pad_start(7, "0"),
-            normalizar_nfkd(pl.col("NOME_PROFISSIONAL")).alias(
-                "NOME_PROFISSIONAL",
-            ),
-            normalizar_nfkd(pl.col("NOME_SOCIAL")).alias("NOME_SOCIAL"),
             pl.lit(_FONTE_LOCAL).alias("FONTE"),
         )
-        df = df.drop("ESTABELECIMENTO", "TIPO_UNIDADE", "COD_MUNICIPIO")
+        df = with_person_names(df).drop("ESTABELECIMENTO", "TIPO_UNIDADE", "COD_MUNICIPIO")
         logger.debug("listar_profissionais fonte=LOCAL rows=%d", len(df))
         return df.select(list(SCHEMA_PROFISSIONAL))
 

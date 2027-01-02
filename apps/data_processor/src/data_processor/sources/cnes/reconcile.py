@@ -67,6 +67,9 @@ _GOLD_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "TIPO_UNIDADE": pl.String,
     "COMPETENCIA": pl.String,
     "_source_manifest_ids": pl.List(pl.String),
+    "_single_source_fields": pl.Struct(
+        {"local": pl.List(pl.String), "national": pl.List(pl.String)}
+    ),
 }
 _DIVERGENCE_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "natural_key": pl.Struct(
@@ -79,7 +82,7 @@ _DIVERGENCE_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "selected_source": pl.String,
     "source_manifest_ids": pl.List(pl.String),
 }
-_RECONCILIATION_SCHEMA_VERSION = "cnes-reconciliation-v2"
+_RECONCILIATION_SCHEMA_VERSION = "cnes-reconciliation-v3"
 _DIVERGENCE_SCHEMA_VERSION = "cnes-divergence-v1"
 _SELECTED_SOURCE = "LOCAL"
 
@@ -175,7 +178,26 @@ def _merge_row(
         row[column] = local_value if local_value is not None else national_value
     row["COMPETENCIA"] = competencia
     row["_source_manifest_ids"] = _present_manifest_ids(local, national, manifest_ids)
+    row["_single_source_fields"] = {
+        "local": _fields_only_in(local, national),
+        "national": _fields_only_in(national, local),
+    }
     return row
+
+
+# The Edge sends empty text, not null, for a missing social name.
+def _informed(value: object) -> bool:
+    return bool(value.strip()) if isinstance(value, str) else value is not None
+
+
+def _fields_only_in(source: Row | None, other: Row | None) -> list[str]:
+    if source is None or other is None:
+        return []
+    return [
+        field
+        for field in _RECONCILED_FIELDS
+        if _informed(source[field]) and not _informed(other[field])
+    ]
 
 
 def _present_manifest_ids(
