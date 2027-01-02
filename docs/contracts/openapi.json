@@ -67,7 +67,7 @@
             "type": "array"
           },
           "total": {
-            "description": "AIHs distintas; menor que a soma dos hospitais se uma AIH cita mais de um.",
+            "description": "AIHs distintas, com as rejeitadas; uma AIH pode estar em mais de um hospital.",
             "title": "Total",
             "type": "integer"
           }
@@ -194,7 +194,7 @@
         "properties": {
           "sia": {
             "$ref": "#/components/schemas/ApprovedValueResponse",
-            "description": "Só APAC: as demais fontes não trazem valor."
+            "description": "Só APAC; cents null se o SIA publicado não tem linha APAC."
           },
           "sihd": {
             "$ref": "#/components/schemas/ApprovedValueResponse",
@@ -768,6 +768,7 @@
                 "type": "null"
               }
             ],
+            "description": "null se o grupo não tem APAC.",
             "title": "Ambulatory Approved Cents"
           },
           "ambulatory_quantity": {
@@ -948,6 +949,7 @@
                 "type": "null"
               }
             ],
+            "description": "CNES da linha de procedimento da AIH.",
             "title": "Cnes"
           }
         },

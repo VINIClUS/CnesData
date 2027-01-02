@@ -33,9 +33,12 @@ grupos vêm de `tb_grupo.txt` da Tabela Unificada do SIGTAP de 12/2026.
 
 ## Valor aprovado
 
-- Fica separado por fonte. O total soma as fontes publicadas.
+- Fica separado por fonte. O total soma as fontes com valor.
+- O SIA sem nenhuma linha APAC tem valor null, mesmo publicado. O SIASUS esvazia a produção APAC no
+  fechamento da competência, então uma extração tardia não prova que o valor foi zero. Pelo mesmo
+  motivo, grupo sem APAC tem valor ambulatorial null.
 - `previous_cents` é a competência anterior, null se ela não foi publicada. No total, também é null
-  se as fontes publicadas mudaram: a diferença seria da fonte, não da produção.
+  se as fontes com valor mudaram: a diferença seria da fonte, não da produção.
 - A série tem sempre seis competências consecutivas; a lacuna é null.
 - **Valor aprovado não representa pagamento.**
 - O valor do SIHD inclui AIH rejeitada (`AH_SITUACAO` 1). O processor não filtra a situação nem a
@@ -46,7 +49,9 @@ grupos vêm de `tb_grupo.txt` da Tabela Unificada do SIGTAP de 12/2026.
 Cada linha de `sihd.parquet` é um procedimento em um CNES e guarda as AIHs dele. Somar `aih_count`
 conta a mesma AIH uma vez por procedimento, então a rota conta identificadores distintos de
 `AIH_IDS`, que nunca saem na resposta. Uma AIH com procedimentos em dois CNES aparece nos dois
-hospitais e uma vez no total. AIH sem nenhum procedimento não está no arquivo.
+hospitais e uma vez no total. AIH sem nenhum procedimento não está no arquivo; a rejeitada está, e
+entra na contagem e no valor por AIH. O CNES é o da linha de procedimento (`PA_CNES`), que pode
+diferir do CNES da internação.
 
 ## Sobreposição de SIA e BPA
 
@@ -65,7 +70,8 @@ repetição. A tela não deve chamar essas linhas de "tratadas" nem de "duplicad
 
 `procedures.ambulatory` e a quantidade dos grupos usam a mesma regra, para não contar o
 individualizado duas vezes; APAC (`SIA_APA`) e `BPA_C` entram inteiros. `by_source` traz as
-quantidades sem desconto. Sem SIA ou sem BPA, `possible_overlap` é null.
+quantidades sem desconto. Sem SIA ou sem BPA, `possible_overlap` é null, mas o desconto entre
+`SIA_BPI` e `SIA_BPIHST` continua valendo na quantidade.
 
 ## Cobertura
 
@@ -80,9 +86,10 @@ publicações: seis de SIA, seis de SIHD, uma de BPA e uma de CNES. Os números 
 `apps/central_api/tests/routes/test_production.py`.
 
 Medição de 2027-01-02 com dados sintéticos, sem HTTP, DynamoDB nem S3, com as seis competências
-publicadas do mesmo tamanho:
+publicadas do mesmo tamanho. O tempo é a faixa do p50 em quatro execuções, com a máquina de 8
+núcleos dividida com outras cargas (load de 12 a 18); serve para comparar ordens de grandeza.
 
-| Linhas de origem por competência | A frio, p50 | Em cache, p50 | Pico extra de memória | Cache |
+| Linhas de origem por competência | A frio | Em cache | Pico extra de memória | Cache |
 |---|---|---|---|---|
-| 30 mil | 57 ms | 54 ms | 54 MB | 0,9 MB |
-| 600 mil | 171 ms | 134 ms | 92 MB | 12,1 MB |
+| 30 mil | 57 a 139 ms | 54 a 161 ms | 57 MB | 0,9 MB |
+| 600 mil | 171 a 371 ms | 134 a 358 ms | 95 MB | 12,1 MB |

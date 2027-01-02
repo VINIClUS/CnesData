@@ -29,7 +29,9 @@ class ApprovedValueResponse(_Body):
 
 
 class ApprovedValuesResponse(_Body):
-    sia: ApprovedValueResponse = Field(description="Só APAC: as demais fontes não trazem valor.")
+    sia: ApprovedValueResponse = Field(
+        description="Só APAC; cents null se o SIA publicado não tem linha APAC."
+    )
     sihd: ApprovedValueResponse = Field(
         description="Inclui AIH rejeitada: a publicação não traz a situação da AIH."
     )
@@ -68,13 +70,13 @@ class GroupVolumeResponse(_Body):
     code: str | None = Field(description="Grupo SIGTAP; null se o código não tem grupo oficial.")
     name: str | None
     ambulatory_quantity: int | None
-    ambulatory_approved_cents: int | None
+    ambulatory_approved_cents: int | None = Field(description="null se o grupo não tem APAC.")
     hospital_quantity: int | None
     hospital_approved_cents: int | None
 
 
 class HospitalAdmissionsResponse(_Body):
-    cnes: str | None
+    cnes: str | None = Field(description="CNES da linha de procedimento da AIH.")
     admissions: int
     approved_cents: int
     approved_cents_per_admission: int | None
@@ -82,7 +84,7 @@ class HospitalAdmissionsResponse(_Body):
 
 class AdmissionsResponse(_Body):
     total: int = Field(
-        description="AIHs distintas; menor que a soma dos hospitais se uma AIH cita mais de um."
+        description="AIHs distintas, com as rejeitadas; uma AIH pode estar em mais de um hospital."
     )
     approved_cents: int
     approved_cents_per_admission: int | None

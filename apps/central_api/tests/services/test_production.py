@@ -120,8 +120,8 @@ def test_fonte_ausente_na_pedida_nao_mostra_o_valor_anterior() -> None:
     assert (value.sia.cents, value.sia.previous_cents) == (None, None)
 
 
-def test_serie_deixa_nula_a_lacuna_e_zero_so_o_que_foi_publicado_zerado() -> None:
-    zero = sia((UBS, CONSULTA, "SIA_BPIHST", 1, 1, None))
+def test_serie_deixa_nula_a_lacuna_e_zero_so_a_apac_de_valor_zero() -> None:
+    zero = sia((UBS, LAB, "SIA_APA", 1, 1, 0))
 
     series = _production(ALL, {("sia", "2026-07"): zero}).series
 
@@ -133,6 +133,23 @@ def test_serie_deixa_nula_a_lacuna_e_zero_so_o_que_foi_publicado_zerado() -> Non
         ("2026-08", None, None),
         ("2026-09", 50_000, 110_501),
     ]
+
+
+def test_sia_sem_linha_apac_tem_valor_desconhecido_e_nao_zero() -> None:
+    closed = sia((UBS, CONSULTA, "SIA_BPIHST", 5, 6, None))
+    august = sia((UBS, LAB, "SIA_APA", 1, 1, 5_000_000))
+
+    found = _production({"sia": closed, "sihd": SIHD}, {("sia", AGOSTO): august})
+
+    assert found.missing_sources == ("bpa", "cnes")
+    assert asdict(found.approved_value) == {
+        "sia": {"cents": None, "previous_cents": None},
+        "sihd": {"cents": 110_501, "previous_cents": None},
+        "total": {"cents": 110_501, "previous_cents": None},
+    }
+    assert found.series[-1].sia_cents is None
+    assert {group.ambulatory_approved_cents for group in found.groups} == {None}
+    assert found.by_source[0].approved_cents is None
 
 
 def test_sobreposicao_conta_a_maior_copia_por_estabelecimento_e_procedimento() -> None:
@@ -201,12 +218,12 @@ def test_grupos_usam_o_nome_oficial_e_fecham_com_os_totais() -> None:
 
     assert rows == [
         ("02", "Procedimentos com finalidade diagnóstica", 10, 50_000, 0, 0),
-        ("03", "Procedimentos clínicos", 30, 0, 6, 10_500),
-        ("04", "Procedimentos cirúrgicos", 0, 0, 2, 100_001),
-        (None, None, 9, 0, 0, 0),
+        ("03", "Procedimentos clínicos", 30, None, 6, 10_500),
+        ("04", "Procedimentos cirúrgicos", 0, None, 2, 100_001),
+        (None, None, 9, None, 0, 0),
     ]
-    assert sum(row[2] for row in rows) == found.procedures.ambulatory
-    assert sum(row[5] for row in rows) == found.approved_value.sihd.cents
+    assert sum(row[2] or 0 for row in rows) == found.procedures.ambulatory
+    assert sum(row[5] or 0 for row in rows) == found.approved_value.sihd.cents
 
 
 @pytest.mark.parametrize(
@@ -299,9 +316,8 @@ def test_fonte_ausente_nao_altera_as_outras(missing: str) -> None:
     assert (found.admissions is None) == (missing == "sihd")
     nulls = {
         name
-        for group in found.groups
-        for name, value in asdict(group).items()
-        if value is None and name not in {"code", "name"}
+        for name in asdict(found.groups[0])
+        if all(getattr(group, name) is None for group in found.groups)
     }
     assert nulls == {
         "sia": {"ambulatory_approved_cents"},

@@ -278,7 +278,7 @@ type AdmissionsResponse struct {
 	ApprovedCentsPerAdmission int                          `json:"approved_cents_per_admission"`
 	ByHospital                []HospitalAdmissionsResponse `json:"by_hospital"`
 
-	// Total AIHs distintas; menor que a soma dos hospitais se uma AIH cita mais de um.
+	// Total AIHs distintas, com as rejeitadas; uma AIH pode estar em mais de um hospital.
 	Total int `json:"total"`
 }
 
@@ -440,6 +440,7 @@ type ErrorDetail struct {
 
 // GroupVolumeResponse defines model for GroupVolumeResponse.
 type GroupVolumeResponse struct {
+	// AmbulatoryApprovedCents null se o grupo não tem APAC.
 	AmbulatoryApprovedCents int `json:"ambulatory_approved_cents"`
 	AmbulatoryQuantity      int `json:"ambulatory_quantity"`
 
@@ -476,10 +477,12 @@ type HeartbeatResponse struct {
 
 // HospitalAdmissionsResponse defines model for HospitalAdmissionsResponse.
 type HospitalAdmissionsResponse struct {
-	Admissions                int    `json:"admissions"`
-	ApprovedCents             int    `json:"approved_cents"`
-	ApprovedCentsPerAdmission int    `json:"approved_cents_per_admission"`
-	Cnes                      string `json:"cnes"`
+	Admissions                int `json:"admissions"`
+	ApprovedCents             int `json:"approved_cents"`
+	ApprovedCentsPerAdmission int `json:"approved_cents_per_admission"`
+
+	// Cnes CNES da linha de procedimento da AIH.
+	Cnes string `json:"cnes"`
 }
 
 // HostedSessionOut defines model for HostedSessionOut.

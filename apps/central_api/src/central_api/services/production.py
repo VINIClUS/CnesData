@@ -204,9 +204,17 @@ def load_production(
 def _series_point(month: str, frames: dict[PublicationKey, pl.DataFrame]) -> SeriesPoint:
     def cents(dataset: str) -> int | None:
         frame = frames.get((dataset, month))
-        return None if frame is None else int(frame[_VALUE_COLUMNS[dataset]].sum())
+        if frame is None:
+            return None
+        values = frame[_VALUE_COLUMNS[dataset]]
+        return _apac_cents(values) if dataset == "sia" else int(values.sum())
 
     return SeriesPoint(month, cents("sia"), cents("sihd"))
+
+
+def _apac_cents(values: pl.Series) -> int | None:
+    # S_PRD is emptied when the competence closes, so no APAC row means unknown, not zero.
+    return int(values.sum()) if values.count() else None
 
 
 def _approved_values(series: tuple[SeriesPoint, ...]) -> ApprovedValues:
@@ -294,7 +302,7 @@ def _by_source(facts: pl.DataFrame, current: Frames) -> tuple[SourceVolume, ...]
     for dataset, sources in _AMBULATORY_SOURCES.items():
         for source in sources if dataset in current else ():
             found = facts.filter(pl.col("source") == source)
-            cents = int(found["cents"].sum()) if source == _VALUED_SOURCE else None
+            cents = _apac_cents(found["cents"]) if source == _VALUED_SOURCE else None
             rows, quantity = int(found["rows"].sum()), int(found["quantity"].sum())
             volumes.append(SourceVolume(source, rows, quantity, cents))
     if (sihd := current.get("sihd")) is not None:
@@ -342,16 +350,19 @@ def _groups(facts: pl.DataFrame, current: Frames) -> tuple[GroupVolume, ...]:
         )
     available = {
         "ambulatory_quantity": _ambulatory(current),
-        "ambulatory_approved_cents": "sia" in current,
         "hospital_quantity": "sihd" in current,
         "hospital_approved_cents": "sihd" in current,
     }
     measures = [name for name, present in available.items() if present]
     absent = [name for name, present in available.items() if not present]
+    valued = pl.col("ambulatory_approved_cents")
     totals = (
         pl.concat(parts, how="diagonal")
         .group_by("code")
-        .agg(pl.col(measures).sum())
+        .agg(
+            pl.col(measures).sum(),
+            pl.when(valued.count() > 0).then(valued.sum()).alias("ambulatory_approved_cents"),
+        )
         .with_columns(pl.lit(None, pl.Int64).alias(name) for name in absent)
         .sort("code", nulls_last=True)
     )

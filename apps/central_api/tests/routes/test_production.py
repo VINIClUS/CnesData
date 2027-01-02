@@ -135,6 +135,18 @@ def test_publicacao_fora_da_retencao_conta_como_ausente(api: Api) -> None:
     assert body["approved_value"]["sia"]["cents"] is None
 
 
+def test_competencia_anterior_fora_da_retencao_vira_lacuna(api: Api) -> None:
+    expired = NOW - timedelta(days=31)
+    api.stack.publish(replace(_published("sihd", "2026-08"), published_at=expired))
+    api.stack.publish(_published("sihd"))
+    api.read_only(retention_days=30)
+
+    body = api.json(PATH)
+
+    assert body["series"][-2]["sihd_cents"] is None
+    assert body["approved_value"]["sihd"] == {"cents": 110_501, "previous_cents": None}
+
+
 def test_retencao_nega_quando_toda_a_competencia_venceu(api: Api) -> None:
     api.stack.publish(replace(_published("sia"), published_at=NOW - timedelta(days=31)))
     api.stack.publish(_published("sia", "2026-08"))
