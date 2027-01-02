@@ -104,7 +104,7 @@ Leitor e escritor são a API (A), o processor (P) e o worker de cobrança (W).
 | Marcador de dependência: `RUN_DEP#` no índice `gsi3` | nenhum caminho vivo; é gravado com o run, na criação ou na passagem de `PLANNED` para `WAITING_INPUTS` | A |
 | Outbox: `TENANT#_GLOBAL` / `OUTBOX#e` | A, P, W | P entrega; os escritores releem para reconhecer repetição |
 | Manifesto raw: `TENANT#t#RAW#...` e `RAW_MANIFEST#m` | A | A |
-| Versão e ponteiro: `VERSION#...`, `POINTER#...` | P | A (serving), P |
+| Versão e ponteiro: `VERSION#...`, `POINTER#...` | P | A (serving, competências e execuções), P |
 | Job do agente: `TENANT#t` / `JOB#j` | A | A |
 | Certificado e refresh token | A | A |
 | Idempotência: `IDEMPOTENCY#` | A | A; W, ao tratar capacidade vencida |
@@ -114,6 +114,10 @@ Leitor e escritor são a API (A), o processor (P) e o worker de cobrança (W).
 
 **Outbox** é a fila de eventos gravada na mesma transação da mudança que a originou. O
 **fence** é a trava que impede novas execuções durante uma promoção.
+
+`/competences` e `/runs` leem todos os `RUN#` e `VERSION#` do tenant (um dataset só, no caso das
+versões de `/competences`) a cada chamada, e esses itens não expiram. Se o volume crescer, a saída
+é um índice por tenant e data de criação, com leitura limitada à página; não existe hoje.
 
 Itens de cobrança, cujo fluxo está em [billing-flow.md](billing-flow.md). Eles dependem de
 `BILLING_MODE=stripe`, exceto `RUN_BILLING`, que a criação de run sem medição também grava. Abaixo,
@@ -143,10 +147,10 @@ com enforce. Em `shadow`, a perda de acesso só gera um registro de auditoria.
 
 | Prefixo | Escreve | Lê |
 |---|---|---|
-| `raw/` | A, arquivo e manifesto do agente | A valida a cadeia e planeja; P normaliza |
+| `raw/` | A, arquivo e manifesto do agente | A valida a cadeia, planeja e mostra o volume recebido; P normaliza |
 | `tmp/` | P, saída de cada tentativa | P, na unit seguinte e na publicação |
 | `normalized/` | P, ao publicar | nenhum leitor além da conferência de hash na promoção |
-| `reconciliation/` | P, ao publicar | A lê só o `run-manifest.json` |
+| `reconciliation/` | P, ao publicar | A lê o `run-manifest.json`; `PublishedReader` lê parquet, mas nenhuma rota o usa ainda |
 | `serving/` | P, ao publicar | A confere e assina; o navegador baixa |
 | `audit/` (outro bucket) | P, na entrega da outbox | nenhum leitor de negócio encontrado |
 

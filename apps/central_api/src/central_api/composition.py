@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Protocol, cast
 from central_api.auth import MembershipAuthorizer
 from central_api.services import (
     ApiBillingGates,
+    DashboardReads,
     DeltaPolicy,
     EntitledServingAccess,
     LocalServingAccess,
@@ -17,6 +18,7 @@ from central_api.services import (
     RunAuthorizationService,
     RunPlanningDependencies,
     RunPlanningService,
+    ServingEntitlement,
     TenantAccountResolver,
 )
 from central_api.serving import S3SignedServingAccess, SignedServingSettings
@@ -51,6 +53,7 @@ if TYPE_CHECKING:
 
     from boto3.session import Session
 
+    from central_api.services import DashboardCatalog
     from cnes_domain.control_plane import RawManifestRecord, Run
     from cnes_domain.execution import (
         ExecutionPermit,
@@ -87,6 +90,7 @@ class AwsApiServices:
     membership_authorizer: MembershipAuthorizer
     serving_access: S3SignedServingAccess
     billing_storage: BillingStorage | None = None
+    dashboard_reads: DashboardReads | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,6 +211,11 @@ def _aws_api_services(
         MembershipAuthorizer(core.control_plane, candidates),
         serving,
         BillingStorage(clients.dynamodb, settings.control_plane_table),
+        DashboardReads(
+            cast("DashboardCatalog", core.control_plane),
+            core.object_store,
+            ServingEntitlement(gates, _utc_now),
+        ),
     )
 
 

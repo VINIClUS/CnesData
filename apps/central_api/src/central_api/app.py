@@ -30,6 +30,7 @@ from central_api.routes import (
     billing,
     billing_admin,
     dashboard,
+    dashboard_reads,
     health,
     oauth,
     provision,
@@ -150,6 +151,7 @@ def create_app() -> FastAPI:
     app.include_router(raw_admin.router, responses=ADMIN_RAW_ERRORS)
     app.include_router(raw_manifests.router, responses=EDGE_ERRORS)
     app.include_router(serving.router, responses=SERVING_ERRORS)
+    app.include_router(dashboard_reads.router, responses=SERVING_ERRORS)
     app.include_router(billing.router, responses=BILLING_ERRORS)
     app.include_router(tenants.router, responses=BILLING_ERRORS)
     app.include_router(billing_admin.router, responses=BILLING_ERRORS)

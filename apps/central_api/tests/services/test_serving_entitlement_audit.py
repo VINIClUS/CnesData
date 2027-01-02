@@ -104,7 +104,7 @@ def _denied_event_id(access_clock) -> str:
     audit = Mock()
     gates = _audited(FakeProjection(_snapshot(SubscriptionStatus.ADMIN_REVOKED)), audit)
     access = _access(gates)
-    access._clock = access_clock
+    access._entitlement._clock = access_clock
     with pytest.raises(ServingUnavailable):
         access.authorize(_request())
     return audit.append.call_args.args[0].event_id

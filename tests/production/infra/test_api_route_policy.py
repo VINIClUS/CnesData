@@ -66,6 +66,9 @@ def test_fixture_cobre_todas_as_rotas_de_agente_e_dashboard() -> None:
         "POST /api/v1/public/leads",
         "GET /api/v1/dashboard/memberships",
         "GET /api/v1/dashboard/serving/{dataset}/{document}",
+        "GET /api/v1/dashboard/competences",
+        "GET /api/v1/dashboard/runs",
+        "GET /api/v1/dashboard/sources",
         "startup",
     } <= routes
     assert {row[2] for row in _rows()} - {"table", "bucket", "object", "state_machine", "-"} == {

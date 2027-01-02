@@ -25,12 +25,15 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 - `GET /api/v1/agents/whoami` — identidade do cert mTLS (`require_agent_cert`); smoke do `register`
 - AuthMiddleware (OIDC, só `PROFILE=aws`) — Bearer + `X-Tenant-Id` em /api/v1/dashboard/*
 - `/api/v1/dashboard/auth/me` (OIDC) e `/memberships`
-- `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` — única leitura de produto: só o
+- `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` — documento de serving: só o
   pointer `current`; dataset fora de `build_source_catalog()` → 404 `dataset_unknown`; conteúdo
   ativo ausente → 503 `active_serving_unavailable`, sem fallback a versão anterior.
   `PROFILE=aws`: 200 `{url, version_id, expires_in}` com `Cache-Control: private, no-store`, sem
   `Location`; URL assinada e object key nunca em log nem `repr` (`ServingEnvelope`,
   `SignedServingGrant`)
+- `GET /api/v1/dashboard/{competences,runs,sources}` — leituras do control plane e dos manifestos,
+  com o entitlement e a retenção do serving (`services/dashboard_reads.py`); `private, no-store`.
+  Limites dos campos: `docs/architecture/edge-and-contracts.md`
 - `POST /api/v1/activate/confirm` — RFC 8628; `get_activation_gate` (OIDC +
   `MembershipAuthorizer`), 10/min, log `activation_confirmed`; 400 `user_code_expired` ou
   `user_code_invalid` (usado e desconhecido são iguais de propósito), só após a membership;
@@ -80,7 +83,8 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 
 - **Não executa jobs** — só orquestra (execução fica no `data_processor`)
 - **Não lê Firebird/SIHD direto** — todo dado chega via `dump_agent_go`
-- **Não processa Parquet** — manifests apontam para artefatos; processamento fica no worker
+- **Não transforma Parquet** — `PublishedReader` só lê colunas de `reconciliation/` publicado, com
+  sha256 conferido; processamento fica no worker
 - **Auth dividido por superfície** — dashboard usa Bearer JWT; agentes usam
   device flow + mTLS; rotas admin dev ainda usam token simples onde indicado
 - **mTLS termina no Caddy** — `client_auth verify_if_given` nos vhosts `api.*`
@@ -93,7 +97,7 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
 
 **Runtime deps (apps/central_api/pyproject.toml):** `cnes-infra[national]` (traz `cnes_domain` e
 os adapters aws, `auth`, `billing`, `telemetry`), `fastapi`, `uvicorn`, `httpx`, `slowapi`,
-`python-multipart`.
+`python-multipart`, `polars`.
 
 **Env vars:**
 
@@ -140,6 +144,8 @@ não foi verificado.
 | `src/central_api/http/` | O que as rotas dividem: identidade mTLS (`agent_auth.py`), token admin, rate limit, respostas OpenAPI e 422 |
 | `src/central_api/routes/dashboard.py` | `/api/v1/dashboard/auth/me`, `/memberships` |
 | `src/central_api/routes/serving.py` | `/api/v1/dashboard/serving/{dataset}/{doc}` — leitura pointer-only (envelope 200 com URL assinada) |
+| `src/central_api/routes/dashboard_reads.py` | `/api/v1/dashboard/{competences,runs,sources}` |
+| `src/central_api/services/published_reader.py` | Run vigente por competência, `RunManifest`, parquet conferido e cache LRU em bytes |
 | `src/central_api/routes/oauth.py` | device flow na raiz + `activation_router` em `/api/v1` |
 | `src/central_api/routes/provision.py` | cert enrollment |
 | `src/central_api/routes/provision_rotate.py` | cert rotation |
@@ -157,6 +163,8 @@ não foi verificado.
   (`tests/routes/test_iam_route_trace.py`) compara as chamadas com
   `tests/production/infra/_api_route_calls.json` (`UPDATE_API_ROUTE_CALLS=1` regrava), e a suíte
   nativa exige uma statement de `api_data_statements` para cada linha (apply IAM do dono).
+- **`PublishedReader` não autoriza:** quem o chama aplica antes `ServingEntitlement.window()` e
+  confere a retenção da publicação. O cache guarda só conteúdo imutável, nunca autorização.
 - **CORS nunca com `*`**: `cors_origins()` em `app.py` descarta wildcard; cada ambiente define
   só a origem do dashboard (compose de produção). Preflight de origem desconhecida → 400.
 

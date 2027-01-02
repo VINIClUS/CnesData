@@ -29,6 +29,7 @@ from apps.central_api.tests.routes.test_pointer_only_cutover import (
 from central_api.http.ratelimit import limiter
 from cnes_contracts import RawManifest, SnapshotMode, SourceType, manifest_sha256
 from cnes_domain.control_plane.entities import Membership, Tenant
+from cnes_domain.control_plane.enums import RunState
 from cnes_domain.kernel.types import TenantId
 from cnes_infra import config
 from cnes_infra.auth import OidcPrincipal
@@ -38,7 +39,7 @@ from packages.cnes_infra.tests.aws.production_values import PRODUCTION_VALUES
 from packages.cnes_infra.tests.billing.revocation_support import create_named_table
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 FIXTURE = Path(__file__).parents[3] / "tests/production/infra/_api_route_calls.json"
 STATE_MACHINE = (
@@ -54,6 +55,11 @@ BODY = b"parquet-bytes"
 COMPETENCIA = "2026-01"
 MANIFESTS = "POST /api/v1/edge/raw-manifests"
 SERVING = "GET /api/v1/dashboard/serving/{dataset}/{document}"
+DASHBOARD_READS = {
+    "/api/v1/dashboard/competences": {"dataset": "cnes"},
+    "/api/v1/dashboard/runs": {"limit": "20"},
+    "/api/v1/dashboard/sources": {"competencia": COMPETENCIA},
+}
 _HEX = re.compile(r"(?<=#)[0-9a-f]+(?=#|$)")
 _TRANSACT = {
     "Put": "PutItem",
@@ -151,6 +157,8 @@ def _seed() -> None:
     _stage_objects(S3ObjectStore(s3, bucket), publication)
     control.put_run(_publishing_run(publication))
     control.publish_dataset(_publish_command(publication))
+    failed = Publication("sia", "trace-failed-run", expected=None)
+    control.put_run(_publishing_run(failed).model_copy(update={"state": RunState.FAILED}))
 
 
 def _absent(error: ClientError) -> bool:
@@ -158,7 +166,9 @@ def _absent(error: ClientError) -> bool:
 
 
 @contextmanager
-def recorded_api(ca: tuple[Path, Path]) -> Iterator[tuple[TestClient, Recorder]]:
+def recorded_api(
+    ca: tuple[Path, Path], seed: Callable[[], None] | None = None
+) -> Iterator[tuple[TestClient, Recorder]]:
     """Returns: TestClient do app aws de produção e o gravador das chamadas boto3."""
     recorder = Recorder()
     original = cast("Any", BaseClient)._make_api_call
@@ -185,7 +195,7 @@ def recorded_api(ca: tuple[Path, Path]) -> Iterator[tuple[TestClient, Recorder]]
         patch.object(config, "ADMIN_TOKEN", ADMIN),
     ):
         limiter.reset()
-        _seed()
+        (seed or _seed)()
         recorder.route = "startup"
         from central_api.app import create_app
 
@@ -359,6 +369,9 @@ def _read_dashboard(client: TestClient, recorder: Recorder) -> None:
             200,
         ).json()
         recorder.record("s3", "GetObject", {"Key": urlsplit(envelope["url"]).path[1:]})
+    for path, query in DASHBOARD_READS.items():
+        with recorder.step(f"GET {path}"):
+            _checked(client.get(path, headers=_bearer(), params=query), 200)
 
 
 def _deliveries(client: TestClient, recorder: Recorder, cert_pem: str) -> None:

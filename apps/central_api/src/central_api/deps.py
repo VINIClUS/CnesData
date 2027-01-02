@@ -90,12 +90,15 @@ def _serving_principal_from_state(request: Request) -> ServingPrincipal:
 
 
 def _install_aws_serving(app: FastAPI, runtime: RuntimeComponents) -> None:
-    from central_api.routes import serving
+    from central_api.routes import dashboard_reads, serving
 
     services = runtime.services
     delivery = serving.signed_serving_delivery(services.serving_access, _utc_now)
     app.dependency_overrides[serving.get_serving_principal] = _serving_principal_from_state
     app.dependency_overrides[serving.get_serving_delivery] = lambda: delivery
+    reads = services.dashboard_reads
+    if reads is not None:
+        app.dependency_overrides[dashboard_reads.get_dashboard_reads] = lambda: reads
 
 
 def _install_aws_agents(
