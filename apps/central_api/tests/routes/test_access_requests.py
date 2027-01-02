@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
+import httpx
 import pytest
 
 from apps.central_api.tests import iam_route_trace
 from apps.central_api.tests.iam_route_trace import SUBJECT, TENANT, TOKEN, recorded_api
+from central_api import deps
 from cnes_infra import config
 from cnes_infra.auth import OidcPrincipal
 from packages.cnes_infra.tests.aws.production_values import PRODUCTION_VALUES
@@ -25,10 +29,34 @@ REVIEW = "/api/v1/dashboard/access-requests"
 REASON = "Trabalho na Vigilância em Saúde"
 
 PEOPLE = {
-    TOKEN: OidcPrincipal(ISSUER, SUBJECT, "gestora@example.org", "Gestora Sintética"),
-    "ana": OidcPrincipal(ISSUER, "sub-ana", "ana@example.org", None),
-    "bia": OidcPrincipal(ISSUER, "sub-bia", None, None),
+    TOKEN: OidcPrincipal(ISSUER, SUBJECT, None, None),
+    "ana": OidcPrincipal(ISSUER, "sub-ana", None, None),
+    "bia": OidcPrincipal(ISSUER, "sub-bia", "nao-verificado@example.org", "Claim do token"),
 }
+USERINFO = f"{PRODUCTION_VALUES['OIDC_DOMAIN']}/oauth2/userInfo"
+CLAIMS = {
+    TOKEN: {"sub": SUBJECT, "name": "Gestora Sintética"},
+    "ana": {
+        "sub": "sub-ana",
+        "name": "Ana Sintética",
+        "email": "ana@example.org",
+        "email_verified": "true",
+    },
+}
+
+
+class FakeIssuer:
+    def __init__(self) -> None:
+        self.requests: list[httpx.Request] = []
+
+    def client(self, **options: Any) -> httpx.Client:
+        return httpx.Client(transport=httpx.MockTransport(self._respond), **options)
+
+    def _respond(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        claims = CLAIMS.get(request.headers["Authorization"].removeprefix("Bearer "))
+        body = iter([json.dumps(claims).encode()])
+        return httpx.Response(401 if claims is None else 200, content=body)
 
 
 @dataclass
@@ -58,7 +86,17 @@ class Api:
 
 
 @pytest.fixture
-def api(session_root_ca: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
+def issuer(monkeypatch: pytest.MonkeyPatch) -> FakeIssuer:
+    fake = FakeIssuer()
+    monkeypatch.setattr(deps, "httpx", SimpleNamespace(Client=fake.client))
+    monkeypatch.setattr(iam_route_trace._Verifier, "userinfo_endpoint", USERINFO)
+    return fake
+
+
+@pytest.fixture
+def api(
+    session_root_ca: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, issuer: FakeIssuer
+) -> Iterator[Api]:
     monkeypatch.setattr(iam_route_trace._Verifier, "verify", lambda _, token: PEOPLE[token])
     monkeypatch.setattr(config, "ACCESS_REQUESTS_RATE_LIMIT", "100/minute")
     with recorded_api(session_root_ca) as (client, recorder):
@@ -74,6 +112,7 @@ def test_pedido_aprovado_libera_o_municipio_como_viewer(api: Api) -> None:
 
     (pending,) = api.pending()
     assert pending["requester_email"] == "ana@example.org"
+    assert pending["requester_name"] == "Ana Sintética"
     assert pending["request_id"] == created.json()["request_id"]
     decided = api.decide(TOKEN, pending["request_id"], "approve")
 
@@ -191,6 +230,32 @@ def test_email_do_corpo_e_ignorado(api: Api) -> None:
     assert api.pending()[0]["requester_email"] is None
 
 
+def test_falha_do_emissor_grava_identidade_nula_e_ignora_claims_do_token(api: Api) -> None:
+    assert api.ask("bia").status_code == 201
+    (pending,) = api.pending()
+    assert (pending["requester_email"], pending["requester_name"]) == (None, None)
+
+
+def test_falha_do_emissor_nao_impede_a_decisao(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:
+    request_id = api.ask("ana").json()["request_id"]
+    monkeypatch.delitem(CLAIMS, TOKEN)
+
+    decided = api.decide(TOKEN, request_id, "approve")
+
+    assert (decided.status_code, decided.json()["decided_by_name"]) == (200, None)
+
+
+def test_consulta_o_emissor_uma_vez_por_criacao_e_decisao(api: Api, issuer: FakeIssuer) -> None:
+    request_id = api.ask("ana").json()["request_id"]
+    api.pending()
+    api.get("ana", f"{MINE}/mine")
+    api.decide(TOKEN, request_id, "approve")
+
+    assert [str(request.url) for request in issuer.requests] == [USERINFO] * 2
+    tokens = [request.headers["Authorization"] for request in issuer.requests]
+    assert tokens == ["Bearer ana", f"Bearer {TOKEN}"]
+
+
 def test_exige_login(api: Api) -> None:
     body = {"ibge": TENANT, "reason": REASON}
     assert api.client.post(MINE, json=body).status_code == 401
@@ -213,13 +278,15 @@ def test_log_nao_leva_motivo_nem_email(api: Api, caplog: pytest.LogCaptureFixtur
     messages = [
         record.getMessage()
         for record in caplog.records
-        if record.name == "central_api.routes.access_requests"
+        if record.name.startswith(("central_api", "cnes_infra"))
     ]
-    assert [message.split()[0] for message in messages] == [
+    requests = [message for message in messages if message.startswith("access_request_")]
+    assert [message.split()[0] for message in requests] == [
         "access_request_created",
         "access_request_decided",
     ]
-    assert not any(REASON in message or "ana@" in message for message in messages)
+    private = (REASON, "ana@", "Sintética", TOKEN)
+    assert not any(text in message for message in messages for text in private)
 
 
 def test_armazenamento_indisponivel_responde_503(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:

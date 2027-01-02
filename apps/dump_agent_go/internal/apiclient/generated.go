@@ -599,6 +599,7 @@ type ReviewedAccessRequest struct {
 	Reason         string              `json:"reason"`
 	RequestId      string              `json:"request_id"`
 	RequesterEmail *string             `json:"requester_email"`
+	RequesterName  *string             `json:"requester_name"`
 	Status         AccessRequestStatus `json:"status"`
 }
 

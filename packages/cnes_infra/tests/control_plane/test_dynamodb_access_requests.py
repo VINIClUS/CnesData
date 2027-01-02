@@ -80,7 +80,12 @@ def _control(client: Any) -> DynamoDBControlPlane:
 
 def _new(tenant_id: TenantId = TENANT, user_id: str = USER) -> NewAccessRequest:
     return NewAccessRequest(
-        tenant_id=tenant_id, user_id=user_id, oidc_issuer=ISSUER, email=None, reason="Vigilância"
+        tenant_id=tenant_id,
+        user_id=user_id,
+        oidc_issuer=ISSUER,
+        email=None,
+        name="Ana",
+        reason="Vigilância",
     )
 
 

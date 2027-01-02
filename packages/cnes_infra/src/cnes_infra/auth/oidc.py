@@ -36,6 +36,7 @@ class OidcVerifier:
     ) -> None:
         self._issuer = issuer
         self._audience = audience
+        self._userinfo_endpoint: str | None = None
         self._keys = _JwksCache(
             fetch=client.get,
             discovery_url=discovery_url(issuer),
@@ -64,6 +65,11 @@ class OidcVerifier:
             email=_optional_text(claims.get("email")),
             display_name=_optional_text(claims.get("name")),
         )
+
+    @property
+    def userinfo_endpoint(self) -> str | None:
+        """Returns: endpoint do último discovery aceito; None antes dele ou se não for texto."""
+        return self._userinfo_endpoint
 
     def _verified_claims(self, token: str) -> dict[str, Any]:
         try:
@@ -105,6 +111,7 @@ class OidcVerifier:
             raise TokenInvalid("discovery_no_jwks_uri")
         if urlsplit(jwks_uri).scheme != "https":
             raise TokenInvalid("jwks_uri_not_https")
+        self._userinfo_endpoint = _optional_text(document.get("userinfo_endpoint"))
         return jwks_uri
 
 

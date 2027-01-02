@@ -256,3 +256,11 @@ actions:
       title: Next Cursor
       type: string
       nullable: true
+- target: $.components.schemas.ReviewedAccessRequest.properties.requester_name
+  remove: true
+- target: $.components.schemas.ReviewedAccessRequest.properties
+  update:
+    requester_name:
+      title: Requester Name
+      type: string
+      nullable: true

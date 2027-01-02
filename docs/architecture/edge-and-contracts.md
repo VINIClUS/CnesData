@@ -182,7 +182,10 @@ modo `stripe`, o billing responde 404 `billing_disabled`. A exceção é
 
 O acesso a um tenant vem só de memberships (`MEMBERSHIP` no control plane); ver
 [dashboard-membership-grant.md](../runbooks/dashboard-membership-grant.md). O pedido de acesso cita
-o município no corpo, mas só o endereça: o acesso nasce da membership criada na aprovação. Os
+o município no corpo, mas só o endereça: o acesso nasce da membership criada na aprovação. Ao criar
+e ao decidir, a API consulta o `userinfo` do emissor OIDC com o token da requisição e guarda nome e
+e-mail verificado, sem prazo de exclusão; se a consulta falhar, grava nulo e segue. Ver
+[o que fica guardado](../runbooks/dashboard-membership-grant.md#o-que-fica-guardado). Os
 pedidos antigos em SQL, `/dashboard/tenants`, status e execuções de agentes e o audit log em SQL foram aposentados no
 MIG-014. Ações do dashboard viram log estruturado. Leads públicos ficam no DynamoDB.
 

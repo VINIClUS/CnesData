@@ -20,7 +20,7 @@ from cnes_domain.control_plane import (
 )
 from cnes_domain.kernel import TenantId, parse_tenant_id
 from cnes_infra import config
-from cnes_infra.auth import OidcPrincipal
+from cnes_infra.auth import OidcPrincipal, UserIdentity
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -70,6 +70,7 @@ class MyAccessRequest(BaseModel):
 class ReviewedAccessRequest(BaseModel):
     request_id: str
     requester_email: str | None
+    requester_name: str | None
     reason: str
     status: AccessRequestStatus
     created_at: datetime
@@ -99,6 +100,11 @@ def _create_limit() -> str:
 
 def _store(request: Request) -> "DynamoDBAccessRequests":
     return request.app.state.runtime.services.access_requests
+
+
+def _identity(request: Request, principal: OidcPrincipal) -> UserIdentity:
+    token = request.headers["Authorization"].partition(" ")[2].strip()
+    return request.app.state.oidc_userinfo.identity(token, principal.subject)
 
 
 def _http_error(error: AccessRequestError) -> HTTPException:
@@ -142,6 +148,7 @@ def _reviewed(request: AccessRequest) -> ReviewedAccessRequest:
     return ReviewedAccessRequest(
         request_id=request.request_id,
         requester_email=request.email,
+        requester_name=request.name,
         reason=request.reason,
         status=request.status,
         created_at=request.created_at,
@@ -181,11 +188,13 @@ def _page(requests: tuple[AccessRequest, ...], query: PageQuery) -> AccessReques
 def create_access_request(
     body: AccessRequestCreate, request: Request, principal: Principal
 ) -> MyAccessRequest:
+    identity = _identity(request, principal)
     new = NewAccessRequest(
         tenant_id=parse_tenant_id(body.ibge[:_IBGE6_DIGITS]),
         user_id=principal.subject,
         oidc_issuer=principal.issuer,
-        email=principal.email,
+        email=identity.email,
+        name=identity.name,
         reason=body.reason,
     )
     try:
@@ -228,11 +237,12 @@ def decide_access_request(
     manager: Manager,
 ) -> ReviewedAccessRequest:
     principal = manager.principal
+    identity = _identity(request, principal)
     approved = body.decision == "approve"
     verdict = AccessVerdict(
         status=AccessRequestStatus.APPROVED if approved else AccessRequestStatus.REJECTED,
         decided_by=principal.subject,
-        decided_by_name=principal.display_name or principal.email,
+        decided_by_name=identity.name or identity.email,
     )
     try:
         decided = _store(request).decide(manager.tenant_id, request_id, verdict)

@@ -50,6 +50,7 @@ Dependências entre os módulos: [coupling.md](../../docs/architecture/coupling.
 | `telemetry.py` | `init_telemetry(service)` |
 | `config.py` | `API_*`, `COMPETENCIA_*`, `_LAZY_ATTRS` |
 | `auth/oidc.py`, `auth/jwt.py` | Verificação do JWT OIDC (Cognito) |
+| `auth/userinfo.py` | Nome e e-mail verificado pelo `userinfo` do emissor; falha vira identidade vazia |
 | `auth/cert_extensions.py` | OIDs `tenant_id`/`agent_id` do PEN IANA 67386 + codec DER UTF8String estrito (`docs/contracts/agent-certificate-oids.md`) |
 | `billing/settings/` | `BillingSettings.from_mapping` (compõe `parse_profile`) + `BillingConfigurationError` |
 | `billing/wiring/enforcement.py` | `build_entitlement_gate` (off/shadow/enforce, observador de shadow) + `build_execution_callbacks` |

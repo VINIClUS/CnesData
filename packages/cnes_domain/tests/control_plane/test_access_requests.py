@@ -24,6 +24,7 @@ def _request(**changes: object) -> AccessRequest:
         "user_id": "user-1",
         "oidc_issuer": "https://idp.example.test",
         "email": None,
+        "name": None,
         "reason": "Vigilância",
         "created_at": NOW,
     }
@@ -61,6 +62,7 @@ def test_decisao_nao_pode_ser_pendente() -> None:
         {"reason": "m" * 501},
         {"user_id": " "},
         {"email": " "},
+        {"name": " "},
         {"request_id": "nao-hex"},
         {"created_at": NOW.astimezone(timezone(timedelta(hours=-3)))},
     ],
@@ -70,8 +72,10 @@ def test_rejeita_pedido_invalido(changes: dict[str, object]) -> None:
         _request(**changes)
 
 
-def test_motivo_nao_aparece_no_repr() -> None:
-    assert "Vigilância" not in repr(_request())
+def test_motivo_nome_e_email_nao_aparecem_no_repr() -> None:
+    decision = _decision(decided_by_name="Gestora")
+    shown = repr(_request(email="ana@example.org", name="Ana", decision=decision))
+    assert not any(text in shown for text in ("Vigilância", "ana@", "Ana", "Gestora"))
 
 
 def test_erro_carrega_codigo_estavel() -> None:

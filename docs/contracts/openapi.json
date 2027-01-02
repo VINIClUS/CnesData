@@ -1380,6 +1380,17 @@
             ],
             "title": "Requester Email"
           },
+          "requester_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester Name"
+          },
           "status": {
             "$ref": "#/components/schemas/AccessRequestStatus"
           }
@@ -1387,6 +1398,7 @@
         "required": [
           "request_id",
           "requester_email",
+          "requester_name",
           "reason",
           "status",
           "created_at",

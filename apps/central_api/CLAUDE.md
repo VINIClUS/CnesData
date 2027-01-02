@@ -30,7 +30,9 @@ watcher de credencial (60 s, `cnes_infra.aws.credentials`), cancelado no shutdow
   409 `access_request_pending` ou `already_member`; limite `ACCESS_REQUESTS_RATE_LIMIT` por IP
 - `GET /api/v1/dashboard/access-requests` e `POST .../{request_id}/decision` — só `gestor` (403
   `manager_required`). Aprovar cria a membership `viewer` na mesma transação, sem sobrescrever
-  outra; decisão repetida → 409 `access_request_decided`. Motivo e e-mail nunca em log
+  outra; decisão repetida → 409 `access_request_decided`. Motivo, nome e e-mail nunca em log
+- Criar e decidir pedidos chamam o `userinfo` do emissor (`app.state.oidc_userinfo`, 3 s, sem
+  repetição, só para a origem de `OIDC_ISSUER` ou `OIDC_DOMAIN`); falha grava nulo
 - `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` — documento de serving: só o
   pointer `current`; dataset fora de `build_source_catalog()` → 404 `dataset_unknown`; conteúdo
   ativo ausente → 503 `active_serving_unavailable`, sem fallback a versão anterior.

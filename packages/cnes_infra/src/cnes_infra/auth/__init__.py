@@ -24,6 +24,7 @@ from cnes_infra.auth.peer_cert import (
     read_tenant_id,
     verify_peer_cert,
 )
+from cnes_infra.auth.userinfo import OidcUserInfo, UserIdentity
 
 __all__ = (
     "AccessTokenStore",
@@ -39,9 +40,11 @@ __all__ = (
     "DynamoDBRefreshTokenStore",
     "OAuthError",
     "OidcPrincipal",
+    "OidcUserInfo",
     "OidcVerifier",
     "TokenInvalid",
     "TokenResponse",
+    "UserIdentity",
     "extract_peer_cert",
     "read_agent_id",
     "read_machine_id",

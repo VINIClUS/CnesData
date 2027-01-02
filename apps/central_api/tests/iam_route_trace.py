@@ -110,6 +110,8 @@ class Delivery:
 
 
 class _Verifier:
+    userinfo_endpoint: str | None = None
+
     def __init__(self, *_: object) -> None:
         pass
 
@@ -164,6 +166,7 @@ def _seed() -> None:
             user_id=REQUESTER,
             oidc_issuer=PRODUCTION_VALUES["OIDC_ISSUER"],
             email=None,
+            name=None,
             reason=SEEDED_REASON,
         )
     )

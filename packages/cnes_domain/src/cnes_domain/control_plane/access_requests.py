@@ -41,16 +41,17 @@ class NewAccessRequest(ControlPlaneModel):
     tenant_id: TenantId
     user_id: str
     oidc_issuer: str
-    email: str | None
+    email: str | None = Field(repr=False)
+    name: str | None = Field(repr=False)
     reason: str = Field(min_length=1, max_length=500, repr=False)
     _strings = field_validator("user_id", "oidc_issuer", "reason")(require_non_blank)
-    _email = field_validator("email")(optional_non_blank)
+    _identity = field_validator("email", "name")(optional_non_blank)
 
 
 class AccessVerdict(ControlPlaneModel):
     status: AccessRequestStatus
     decided_by: str
-    decided_by_name: str | None
+    decided_by_name: str | None = Field(repr=False)
     _decided_by = field_validator("decided_by")(require_non_blank)
 
     @field_validator("status")

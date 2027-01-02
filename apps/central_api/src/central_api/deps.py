@@ -18,7 +18,7 @@ from central_api.activation import aws_activation_gate
 from central_api.agent_runtime import aws_agent_stores, install_agent_auth
 from central_api.billing_deps import install_billing
 from central_api.composition import build_runtime
-from cnes_infra.auth import OidcVerifier
+from cnes_infra.auth import OidcUserInfo, OidcVerifier
 from cnes_infra.aws import (
     AwsRuntimeConfigurationError,
     AwsRuntimeSettings,
@@ -152,6 +152,13 @@ async def _stop_watcher(watcher: asyncio.Task[None] | None) -> None:
         await watcher
 
 
+def _userinfo(
+    verifier: OidcVerifier, client: httpx.Client, settings: AwsRuntimeSettings
+) -> OidcUserInfo:
+    allowed = [url for url in (settings.oidc_issuer, settings.oidc_domain) if url is not None]
+    return OidcUserInfo(client, lambda: verifier.userinfo_endpoint, allowed)
+
+
 @asynccontextmanager
 async def _aws_lifespan(app: FastAPI) -> AsyncGenerator[None]:
     production = production_policy_enabled(os.environ)
@@ -168,19 +175,19 @@ async def _aws_lifespan(app: FastAPI) -> AsyncGenerator[None]:
     app.state.sts_readiness = sts_readiness(session, settings)
     http_client = httpx.Client(timeout=_OIDC_HTTP_TIMEOUT_SECONDS)
     watcher: asyncio.Task[None] | None = None
+    verifier = OidcVerifier(settings.oidc_issuer, settings.oidc_audience, http_client)
+    userinfo = _userinfo(verifier, http_client, settings)
     try:
         app.state.runtime = runtime
-        app.state.oidc_verifier = OidcVerifier(
-            settings.oidc_issuer,
-            settings.oidc_audience,
-            http_client,
-        )
+        app.state.oidc_verifier = verifier
+        app.state.oidc_userinfo = userinfo
         _install_aws_serving(app, runtime)
         _install_aws_agents(app, runtime, session, settings)
         logger.info("aws_profile_composed region=%s", settings.region)
         watcher = _start_watcher(adoption)
         yield
     finally:
+        userinfo.close()
         http_client.close()
         await _stop_watcher(watcher)
 

@@ -96,9 +96,42 @@ control.put_membership(Membership(
 
 Se a pessoa já for `viewer`, revogue a membership antes (seção abaixo) e repita o passo 4.
 
-O access token do Cognito não traz e-mail nem nome por padrão. Enquanto for assim, o pedido chega
-ao gestor com `requester_email` nulo: confirme a identidade por contato direto antes de
-aprovar. O motivo é escrito pelo próprio solicitante e não comprova quem ele é.
+## Quem é o solicitante
+
+O access token do Cognito não traz e-mail nem nome por padrão. Por isso a API consulta o
+`userinfo` do emissor ao criar e ao decidir um pedido, uma vez e por até 3 segundos.
+
+O e-mail só é usado se o Cognito o marcar como verificado. Para uma conta criada por
+administrador, confira o atributo:
+
+```bash
+aws cognito-idp admin-get-user --user-pool-id <pool> --username <e-mail> \
+  --query 'UserAttributes[?Name==`email_verified`].Value'
+```
+
+Se a consulta falhar ou o e-mail não estiver verificado, o pedido é criado com o campo nulo. O log
+`oidc_userinfo_ignored reason=` diz o motivo da falha, sem dado pessoal. Um e-mail só não
+verificado não gera log.
+
+Com e-mail nulo, confirme a identidade por contato direto antes de aprovar. O nome não é
+verificado, e o motivo é escrito pelo próprio solicitante: nenhum dos dois comprova quem ele é.
+
+## O que fica guardado
+
+| Dado | De onde vem | Quem vê |
+|---|---|---|
+| E-mail verificado e nome do solicitante | `userinfo` do emissor, na criação | `gestor` do município |
+| Motivo | texto do solicitante | `gestor` do município |
+| Datas do pedido e da decisão | relógio da API | solicitante e `gestor` |
+| Nome de quem decidiu; sem nome, o e-mail verificado | `userinfo`, na decisão | `gestor` do município |
+| `sub` do solicitante e de quem decidiu, e o emissor | token verificado | ninguém pela API |
+
+- **Não há prazo de exclusão.** O pedido fica no DynamoDB até alguém apagá-lo, inclusive depois de
+  decidido ou de a membership ser revogada. A API não consegue apagar: a role dela não permite.
+- Um novo pedido da mesma pessoa para o mesmo município substitui o anterior, com a decisão.
+- Nome e e-mail são uma cópia do momento do pedido e não acompanham mudanças na conta.
+- Um item apagado ainda pode ser recuperado do backup contínuo da tabela por 35 dias.
+- O log da API leva só tenant, `request_id`, situação e o `sub` de quem decidiu.
 
 ## Revogação
 
