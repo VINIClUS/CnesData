@@ -147,10 +147,10 @@ com enforce. Em `shadow`, a perda de acesso só gera um registro de auditoria.
 
 | Prefixo | Escreve | Lê |
 |---|---|---|
-| `raw/` | A, arquivo e manifesto do agente | A valida a cadeia, planeja e mostra o volume recebido; P normaliza |
+| `raw/` | A, arquivo e manifesto do agente | A valida a cadeia, planeja e mostra o volume e a data do envio; P normaliza |
 | `tmp/` | P, saída de cada tentativa | P, na unit seguinte e na publicação |
 | `normalized/` | P, ao publicar | nenhum leitor além da conferência de hash na promoção |
-| `reconciliation/` | P, ao publicar | A lê o `run-manifest.json`; `PublishedReader` lê parquet, mas nenhuma rota o usa ainda |
+| `reconciliation/` | P, ao publicar | A lê o `run-manifest.json` e, para os [vínculos](assignments.md), o parquet do CNES |
 | `serving/` | P, ao publicar | A confere e assina; o navegador baixa |
 | `audit/` (outro bucket) | P, na entrega da outbox | nenhum leitor de negócio encontrado |
 

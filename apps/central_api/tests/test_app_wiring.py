@@ -83,7 +83,6 @@ def test_app_nao_monta_rotas_aposentadas() -> None:
         "/api/v1/jobs/register",
         "/api/v1/extractions/enqueue",
         "/api/v1/admin/reap-leases",
-        "/api/v1/dashboard/overview",
         "/api/v1/dashboard/faturamento/by-establishment",
     }
     assert not retired & paths

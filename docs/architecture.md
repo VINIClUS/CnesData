@@ -98,7 +98,7 @@ Os dicionários de cada fonte são os `docs/data-dictionary-*.md`, listados no `
    que ele já esteja em uma run mais nova ([regra](architecture/run-saga.md#qual-run-fica-no-pointer)).
 8. **Leitura:** o dashboard pede `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` e
    recebe a URL assinada do documento em `current`. Não há volta automática à versão anterior.
-   Competências, execuções e fontes vêm direto da API ([rotas](architecture/edge-and-contracts.md#dashboard-e-serviços)).
+   Competências, execuções, fontes e vínculos vêm direto da API ([rotas](architecture/edge-and-contracts.md#dashboard-e-serviços)).
 
 Três pontos que o código deixa menos óbvios:
 

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 from collections import OrderedDict
+from concurrent.futures import Future
 from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
 from threading import Lock
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import polars as pl
 from pydantic import ValidationError
@@ -24,6 +26,8 @@ if TYPE_CHECKING:
     from cnes_domain.control_plane import DatasetVersion, Run
     from cnes_domain.kernel import TenantId
     from cnes_domain.ports import ObjectStorePort
+
+logger = logging.getLogger(__name__)
 
 PUBLISHED_STATES = frozenset({RunState.PUBLISHED, RunState.PUBLISHED_DEGRADED})
 CACHE_CAPACITY_BYTES = 64 * 1024 * 1024
@@ -50,34 +54,67 @@ class Publication:
 
 
 class ImmutableCache:
-    """LRU de conteúdo imutável por (tenant, run, chave), limitado em bytes."""
+    """LRU de conteúdo imutável por (tenant, run, chave), limitado em bytes.
+
+    Cada chave tem uma só carga em voo; quem chega durante ela espera o mesmo resultado ou erro.
+    """
 
     def __init__(self, capacity_bytes: int = CACHE_CAPACITY_BYTES) -> None:
         self._capacity = capacity_bytes
         self._used = 0
-        self._entries: OrderedDict[CacheKey, bytes] = OrderedDict()
+        self._entries: OrderedDict[CacheKey, tuple[Any, int]] = OrderedDict()
+        self._loading: dict[CacheKey, Future[Any]] = {}
         self._lock = Lock()
 
     def get_or_load(self, key: CacheKey, load: Callable[[], bytes]) -> bytes:
         """Returns: Conteúdo em cache ou o de load, que só é guardado se não levantar."""
+        return self.get_or_build(key, load, len)
+
+    def get_or_build[T](self, key: CacheKey, build: Callable[[], T], size: Callable[[T], int]) -> T:
+        """Returns: Objeto imutável compartilhado; size informa os bytes que ele ocupa."""
         with self._lock:
             found = self._entries.get(key)
             if found is not None:
                 self._entries.move_to_end(key)
-                return found
-        body = load()
-        self._store(key, body)
-        return body
+                return found[0]
+            own: Future[T] = Future()
+            pending = self._loading.setdefault(key, own)
+        if pending is not own:
+            return pending.result()
+        return self._build(key, build, size, own)
 
-    def _store(self, key: CacheKey, body: bytes) -> None:
-        if len(body) > self._capacity:
-            return
+    def _build[T](
+        self, key: CacheKey, build: Callable[[], T], size: Callable[[T], int], own: Future[T]
+    ) -> T:
+        try:
+            value = build()
+            measured = size(value)
+        except BaseException as error:
+            with self._lock:
+                del self._loading[key]
+            own.set_exception(error)
+            raise
         with self._lock:
-            self._used += len(body) - len(self._entries.pop(key, b""))
-            self._entries[key] = body
-            while self._used > self._capacity:
-                oldest = next(iter(self._entries))
-                self._used -= len(self._entries.pop(oldest))
+            self._store(key, value, measured)
+            del self._loading[key]
+        own.set_result(value)
+        return value
+
+    def _store(self, key: CacheKey, value: object, size: int) -> None:
+        if size > self._capacity:
+            logger.warning(
+                "cache_entry_too_large tenant_id=%s run_id=%s size_bytes=%d capacity_bytes=%d",
+                key[0],
+                key[1],
+                size,
+                self._capacity,
+            )
+            return
+        self._entries[key] = (value, size)
+        self._used += size
+        while self._used > self._capacity:
+            _, (_, released) = self._entries.popitem(last=False)
+            self._used -= released
 
 
 def read_object(object_store: ObjectStorePort, key: str) -> bytes:
@@ -154,9 +191,14 @@ class PublishedReader:
         return manifest
 
     def read_parquet(
-        self, publication: Publication, filename: str, columns: tuple[str, ...]
+        self,
+        publication: Publication,
+        filename: str,
+        columns: tuple[str, ...],
+        optional: tuple[str, ...] = (),
     ) -> pl.DataFrame:
-        """Args: filename: Arquivo de reconciliation/ do layout; columns: Colunas lidas.
+        """Args: filename: Arquivo de reconciliation/ do layout; columns: Colunas lidas;
+            optional: Colunas de texto que viram nulo se o schema publicado não as tem.
         Returns: DataFrame só com as colunas pedidas.
         Raises: ServingUnavailable: Saída fora do manifest ou com sha256 divergente.
         """
@@ -165,7 +207,11 @@ class PublishedReader:
         body = self._cache.get_or_load(
             (run.tenant_id, run.run_id, output.object_key), lambda: self._verified(output)
         )
-        return pl.read_parquet(BytesIO(body), columns=list(columns))
+        present = pl.read_parquet_schema(BytesIO(body)) if optional else {}
+        known = [name for name in optional if name in present]
+        frame = pl.read_parquet(BytesIO(body), columns=[*columns, *known])
+        absent = (pl.lit(None, pl.String).alias(name) for name in optional if name not in present)
+        return frame.with_columns(absent)
 
     def _output(self, publication: Publication, filename: str) -> OutputManifest:
         for output in self.manifest(publication).outputs:

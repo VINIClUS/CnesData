@@ -27,6 +27,7 @@ from central_api.http import (
 from central_api.middleware import AuthMiddleware
 from central_api.routes import (
     agents,
+    assignments,
     billing,
     billing_admin,
     dashboard,
@@ -136,6 +137,7 @@ def create_app() -> FastAPI:
     app.add_middleware(AuthMiddleware)
     _install_cors(app, policy)
     app.state.limiter = limiter
+    app.state.assignments_gate = assignments.build_gate()
     app.add_exception_handler(RateLimitExceeded, cast("ExceptionHandler", rate_limit_handler))
     app.add_exception_handler(OAuthError, cast("ExceptionHandler", _oauth_error_handler))
     app.include_router(health.router, prefix="/api/v1")
@@ -152,6 +154,7 @@ def create_app() -> FastAPI:
     app.include_router(raw_manifests.router, responses=EDGE_ERRORS)
     app.include_router(serving.router, responses=SERVING_ERRORS)
     app.include_router(dashboard_reads.router, responses=SERVING_ERRORS)
+    app.include_router(assignments.router, responses=SERVING_ERRORS)
     app.include_router(billing.router, responses=BILLING_ERRORS)
     app.include_router(tenants.router, responses=BILLING_ERRORS)
     app.include_router(billing_admin.router, responses=BILLING_ERRORS)

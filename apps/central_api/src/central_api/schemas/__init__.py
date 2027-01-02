@@ -1,5 +1,21 @@
 """Fachada de central_api.schemas."""
 
+from central_api.schemas.assignments import (
+    COMPETENCIA_PATTERN,
+    AssignmentDetail,
+    AssignmentItem,
+    EstablishmentCounts,
+    FieldComparison,
+    FieldCounts,
+    HoursCount,
+    OccupationCount,
+    OverviewResponse,
+    ReceivedAt,
+    SearchBody,
+    SearchResponse,
+    SituationCounts,
+    WorkforceResponse,
+)
 from central_api.schemas.raw_api import (
     EdgeIdentity,
     EdgeJobResponse,
@@ -11,11 +27,25 @@ from central_api.schemas.raw_api import (
 )
 
 __all__ = (
+    "COMPETENCIA_PATTERN",
+    "AssignmentDetail",
+    "AssignmentItem",
     "EdgeIdentity",
     "EdgeJobResponse",
+    "EstablishmentCounts",
+    "FieldComparison",
+    "FieldCounts",
     "HeartbeatRequest",
     "HeartbeatResponse",
+    "HoursCount",
+    "OccupationCount",
+    "OverviewResponse",
     "RawManifestResponse",
     "RawManifestSubmission",
     "RawUploadResponse",
+    "ReceivedAt",
+    "SearchBody",
+    "SearchResponse",
+    "SituationCounts",
+    "WorkforceResponse",
 )

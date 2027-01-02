@@ -8,6 +8,7 @@ from central_api.http.agent_auth import (
     require_agent_cert,
     require_cert_authority,
 )
+from central_api.http.concurrency import ConcurrencyGate
 from central_api.http.openapi_responses import (
     ACTIVATION_ERRORS,
     ADMIN_RAW_ERRORS,
@@ -37,6 +38,7 @@ __all__ = (
     "STRING_OR_VALIDATION_422",
     "WEBHOOK_ERRORS",
     "AgentCertIdentity",
+    "ConcurrencyGate",
     "agent_store_unavailable",
     "detail_errors",
     "edge_identity_from_cert",

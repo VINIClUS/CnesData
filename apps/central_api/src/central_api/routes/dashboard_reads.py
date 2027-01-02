@@ -114,7 +114,8 @@ def _request(principal: ServingPrincipal, dataset: str) -> ServingRequest:
     )
 
 
-def _read[T](response: Response, load: Callable[[], T]) -> T:
+def read_published[T](response: Response, load: Callable[[], T]) -> T:
+    """Returns: Resultado de load, com no-store e falhas de leitura traduzidas em HTTP."""
     try:
         result = load()
     except ServingUnavailable as error:
@@ -141,7 +142,7 @@ def list_competences(
 
     if dataset not in KNOWN_DATASETS:
         raise HTTPException(status_code=404, detail="dataset_unknown")
-    published = _read(response, lambda: reads.competences(_request(principal, dataset)))
+    published = read_published(response, lambda: reads.competences(_request(principal, dataset)))
     return [
         CompetenceResponse(
             competencia=item.run.competencia,
@@ -166,7 +167,9 @@ def list_runs(
     data de publicação ou, sem ela, a de criação.
     """
 
-    summaries = _read(response, lambda: reads.runs(_request(principal, _ALL_DATASETS), limit))
+    summaries = read_published(
+        response, lambda: reads.runs(_request(principal, _ALL_DATASETS), limit)
+    )
     return [_run_response(summary) for summary in summaries]
 
 
@@ -183,7 +186,7 @@ def list_sources(
     segue presente, sem detalhes; com todas vencidas, a resposta é 403.
     """
 
-    snapshot = _read(
+    snapshot = read_published(
         response, lambda: reads.sources(_request(principal, _ALL_DATASETS), competencia)
     )
     return SourcesResponse(

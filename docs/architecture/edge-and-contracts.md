@@ -156,18 +156,18 @@ Todas exigem mTLS, menos o enqueue, que exige o header `X-Admin-Token`.
 | `GET /api/v1/dashboard/competences?dataset=` | publicação vigente de cada competência; dataset padrão `cnes` |
 | `GET /api/v1/dashboard/runs?limit=` | últimas execuções (20 por padrão, até 50), com volume por fonte e códigos de erro |
 | `GET /api/v1/dashboard/sources?competencia=` | último recebimento de cada fonte do catálogo e agentes do tenant |
+| `/api/v1/dashboard/{overview,workforce,assignments/*}` | vínculos reconciliados: [assignments.md](assignments.md) |
 | `/api/v1/billing/*` | contas, tenants, checkout, portal, status e webhook do Stripe |
 | `POST /api/v1/admin/billing/{billing_account_id}/revoke` | revoga uma conta; usa o Bearer do usuário, não o `X-Admin-Token` |
 | `POST /api/v1/public/leads` | formulário público de contato, sem autenticação |
 | `GET /api/v1/system/health` | saúde simples do processo |
 | `GET /health/ready` | prontidão: 200 só se o STS da AWS responde; fora do OpenAPI |
 
-As três leituras acima seguem o entitlement e a retenção do serving. Em `competences` e `runs`, o
-item vencido some sem aviso, e a lista pode vir vazia com 200. Em `sources`, a fonte vencida fica
+Essas leituras seguem o entitlement e a retenção do serving. Em `competences` e `runs`, o item
+vencido some sem aviso, e a lista pode vir vazia com 200. Em `sources`, a fonte vencida fica
 `present`, sem detalhes; todas vencidas, 403. Quatro campos têm limite que o nome não mostra:
 
-- `received_at` é o `created_at` do manifesto raw, pelo relógio do agente, e decide a retenção de
-  `sources`. A hora em que o servidor aceitou o envio não fica em um item do tenant.
+- `received_at` é o `created_at` do manifesto raw, pelo relógio do agente, e decide a retenção.
 - `rows` da fonte é null se o último envio é delta: o manifesto conta só as linhas alteradas.
 - `duration_seconds` vai da criação da run à publicação, então inclui a espera por fontes.
 - `version` do agente é null enquanto o control plane guardar `unknown`, o valor do registro.

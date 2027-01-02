@@ -1,8 +1,10 @@
 """Leitor de publicações sobre parquet real em moto: run vigente, sha256 e cache."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
+from time import monotonic, sleep
 from unittest.mock import Mock
 
 import pytest
@@ -128,6 +130,66 @@ def test_cache_descarta_o_menos_usado_e_ignora_objeto_maior_que_o_limite() -> No
     read("grande", b"12345")
 
     assert loads == ["a", "b", "c", "b", "grande", "grande"]
+
+
+def _together(count: int, call: Callable[[], object]) -> list[Future[object]]:
+    with ThreadPoolExecutor(count) as pool:
+        return [pool.submit(call) for _ in range(count)]
+
+
+def _wait_for_waiters(cache: ImmutableCache, count: int) -> None:
+    [pending] = cache._loading.values()
+    deadline = monotonic() + 10
+    while pending._condition._waiters is None or len(pending._condition._waiters) < count:  # type: ignore[attr-defined]
+        assert monotonic() < deadline
+        sleep(0.001)
+
+
+def test_chave_em_voo_e_carregada_uma_vez_e_partilha_o_objeto() -> None:
+    cache, loads = ImmutableCache(), []
+
+    def build() -> object:
+        loads.append(1)
+        _wait_for_waiters(cache, 7)
+        return object()
+
+    results = _together(8, lambda: cache.get_or_build((TENANT, "run", "k"), build, lambda _: 1))
+
+    assert len({id(item.result()) for item in results}) == 1
+    assert len(loads) == 1
+
+
+def test_erro_de_carga_libera_quem_espera_e_nao_fica_em_cache() -> None:
+    cache = ImmutableCache()
+
+    def fail() -> bytes:
+        _wait_for_waiters(cache, 3)
+        raise OSError("s3")
+
+    results = _together(4, lambda: cache.get_or_load((TENANT, "run", "k"), fail))
+
+    assert [type(item.exception()) for item in results] == [OSError] * 4
+    assert cache.get_or_load((TENANT, "run", "k"), lambda: b"ok") == b"ok"
+
+
+def test_limite_conta_o_tamanho_informado_e_avisa_o_que_nao_coube(caplog) -> None:
+    cache = ImmutableCache(capacity_bytes=10)
+    builds: list[str] = []
+
+    def read(name: str, size: int) -> None:
+        cache.get_or_build((TENANT, "run-a", name), lambda: builds.append(name), lambda _: size)
+
+    read("a", 6)
+    read("b", 6)
+    read("a", 6)
+    assert caplog.text == ""
+    read("grande", 11)
+    read("grande", 11)
+
+    assert builds == ["a", "b", "a", "grande", "grande"]
+    assert (
+        f"cache_entry_too_large tenant_id={TENANT} run_id=run-a size_bytes=11 capacity_bytes=10"
+    ) in caplog.text
 
 
 def test_cache_separa_o_mesmo_objeto_por_tenant_e_run() -> None:

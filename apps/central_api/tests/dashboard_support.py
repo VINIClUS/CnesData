@@ -1,5 +1,6 @@
 """Publicações e manifestos raw sintéticos em moto para as leituras do dashboard."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
@@ -32,6 +33,11 @@ from packages.cnes_infra.tests.billing.revocation_support import create_named_ta
 NOW = datetime(2026, 11, 8, 11, 42, tzinfo=UTC)
 NATIONAL = "CNES_NACIONAL/CNES_VINCULO"
 FRAME = pl.DataFrame({"cnes": ["0000001", "0000002"], "cbo": ["225125", "223505"], "linha": [1, 2]})
+FILES = ("cnes_local.parquet", "cnes.parquet", "cnes_divergences.parquet")
+NORMALIZED = {
+    "cnes_local.parquet": SourceType.CNES_LOCAL,
+    "cnes_nacional.parquet": SourceType.CNES_NACIONAL,
+}
 
 
 @dataclass(frozen=True)
@@ -43,6 +49,7 @@ class Published:
     missing: tuple[str, ...] = ()
     dataset: str = "cnes"
     corrupt: bool = False
+    frames: Mapping[str, pl.DataFrame] = field(default_factory=lambda: dict.fromkeys(FILES, FRAME))
 
 
 @dataclass(frozen=True)
@@ -60,9 +67,9 @@ def _digest(body: bytes) -> str:
     return sha256(body).hexdigest()
 
 
-def _parquet() -> bytes:
+def _parquet(frame: pl.DataFrame) -> bytes:
     buffer = BytesIO()
-    FRAME.write_parquet(buffer)
+    frame.write_parquet(buffer)
     return buffer.getvalue()
 
 
@@ -110,11 +117,7 @@ class Stack:
             dataset_name=item.dataset,
             run_id=item.run_id,
             competencia=item.competencia,
-            outputs=(
-                self._output(item, "normalized", "cnes_local.parquet"),
-                self._output(item, "reconciliation", "cnes.parquet"),
-                self._output(item, "reconciliation", "cnes_divergences.parquet"),
-            ),
+            outputs=tuple(self._output(item, filename) for filename in item.frames),
             missing_sources=item.missing,
             published_at=item.published_at,
         )
@@ -126,9 +129,11 @@ class Stack:
             _publish_command(run, item, key, None if pointer is None else pointer.version_id)
         )
 
-    def _output(self, item: Published, layer: Any, filename: str) -> OutputManifest:
-        body = _parquet()
-        source = f"/{SourceType.CNES_LOCAL}" if layer == "normalized" else ""
+    def _output(self, item: Published, filename: str) -> OutputManifest:
+        body = _parquet(item.frames[filename])
+        origin = NORMALIZED.get(filename)
+        layer: Any = "reconciliation" if origin is None else "normalized"
+        source = "" if origin is None else f"/{origin}"
         key = f"{layer}/{TENANT}{source}/{item.competencia}/{item.run_id}/{filename}"
         self.store.put(key, BytesIO(body), _digest(body))
         return OutputManifest(
@@ -136,7 +141,7 @@ class Stack:
             manifest_id=f"{item.run_id}-{filename}",
             tenant_id=TENANT,
             layer=layer,
-            source_type=SourceType.CNES_LOCAL if source else None,
+            source_type=origin,
             competencia=item.competencia,
             run_id=item.run_id,
             unit_id=f"unit-{layer}",
@@ -144,7 +149,7 @@ class Stack:
             schema_version="cnes-v1",
             object_key=key,
             object_sha256="0" * 64 if item.corrupt else _digest(body),
-            row_count=FRAME.height,
+            row_count=item.frames[filename].height,
             created_at=item.published_at,
         )
 

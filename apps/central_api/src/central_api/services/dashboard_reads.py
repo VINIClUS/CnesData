@@ -5,12 +5,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
+from central_api.services.assignments import CNES_DATASET, load_assignments
 from central_api.services.published_reader import ImmutableCache, PublishedReader
 from central_api.services.run_history import RunCatalog, RunHistory
 from central_api.services.source_inventory import InventoryCatalog, SourceInventory
 from cnes_domain.source_catalog import build_source_catalog
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
+    from central_api.services.assignments import PublishedAssignments
     from central_api.services.published_reader import Publication
     from central_api.services.run_history import RunSummary
     from central_api.services.serving_entitlement import ServingEntitlement
@@ -40,6 +44,7 @@ class DashboardReads:
         shared = cache or ImmutableCache()
         sources = build_source_catalog()
         self._entitlement = entitlement
+        self._cache = shared
         self._reader = PublishedReader(catalog, object_store, shared)
         self._history = RunHistory(catalog, self._reader, shared, sources)
         self._inventory = SourceInventory(catalog, object_store, shared, sources)
@@ -53,6 +58,27 @@ class DashboardReads:
         self._entitlement.observe(request)
         current = self._reader.current(request.tenant_id, request.dataset_name)
         return tuple(item for item in current if window.allows(item.published_at))
+
+    def assignments(self, request: ServingRequest, competencia: str) -> PublishedAssignments | None:
+        """Returns: Vínculos da publicação vigente, ou nulo se a competência não tem uma.
+
+        Raises: ServingUnavailable: Entitlement, retenção ou publicação inválida.
+        """
+        window = self._entitlement.window(request)
+        current = self._reader.current(request.tenant_id, CNES_DATASET, competencia)
+        publication = next(iter(current), None)
+        if publication is not None:
+            self._entitlement.require(request, window, publication.published_at)
+        self._entitlement.observe(
+            request, None if publication is None else lambda: publication.published_at
+        )
+        if publication is None:
+            return None
+        return load_assignments(self._reader, self._cache, publication)
+
+    def receipts(self, assignments: PublishedAssignments) -> dict[str, datetime]:
+        """Returns: Instante do envio de cada fonte que a publicação usou."""
+        return self._inventory.run_receipts(assignments.publication.run)
 
     def runs(self, request: ServingRequest, limit: int) -> tuple[RunSummary, ...]:
         """Returns: Últimas execuções dentro da retenção, da mais nova em diante.
