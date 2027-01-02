@@ -46,3 +46,4 @@ pode ser feita no próprio arquivo.
 | [0007](0007-jenkins-na-entrega.md) | Jenkins na entrega, CI no GitHub Actions | Aceita | 2026-12-14 | inferido |
 | [0008](0008-tenant-so-pela-credencial.md) | Tenant só pela credencial | Aceita | 2026-08-16 | registrado |
 | [0009](0009-componentes-e-fachadas.md) | Componentes sem ciclo, com fachada | Aceita | 2026-12-24 | registrado |
+| [0010](0010-dado-pessoal-so-por-rota-autenticada.md) | Dado pessoal só por rota autenticada | Aceita | 2027-01-02 | registrado em parte |

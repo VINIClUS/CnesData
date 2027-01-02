@@ -167,7 +167,8 @@ não foi verificado.
   `set_tenant_id()` na própria rota. Os dois helpers mTLS são `def` síncronos: rodam no
   threadpool e o ContextVar não chega ao endpoint, por isso as rotas usam `identity.tenant_id`.
   Dependência nova que precise propagar o tenant tem de ser `async`. Ver
-  [ADR 0008](../../docs/adr/0008-tenant-so-pela-credencial.md) e
+  [ADR 0008](../../docs/adr/0008-tenant-so-pela-credencial.md), a exceção para pedidos de acesso no
+  [ADR 0010](../../docs/adr/0010-dado-pessoal-so-por-rota-autenticada.md) e
   [edge-and-contracts.md](../../docs/architecture/edge-and-contracts.md).
 - **Prova de adoção da credencial é contrato com o host (#473):** em produção o lifespan chama
   `configure_json_stdout("central-api")` antes de tudo e recusa subir sem `custom-process`

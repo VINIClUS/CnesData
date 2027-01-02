@@ -188,7 +188,7 @@ aqui). Per-app env vars (`PROFILE`, etc): ver `apps/<app>/CLAUDE.md`.
 - Tenant: rota de API com escopo de tenant chama `cnes_domain.kernel.set_tenant_id()` após verificar
   o certificado ou token (e a membership, no OIDC), antes de acessar dados do tenant (control plane
   ou object store). `/billing` autoriza no próprio contexto; workers passam `tenant_id` explícito.
-  Tenant só da credencial; exceções no ADR 0008.
+  Tenant só da credencial; exceções nos ADRs 0008 e 0010.
 - Quality gates: 3 suites em `tests/{property,chaos,negative}/`. Markers: `race`, `chaos`,
   `chaos_infra`, `negative`. Falha dos checks pesados (`quality-nightly.yml`) em PR aplica a label
   `needs-quality-review` (informativo, não bloqueia merge; ver `docs/quality/governance.md`).
