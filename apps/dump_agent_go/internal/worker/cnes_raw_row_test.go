@@ -27,7 +27,7 @@ func TestLinhaRawCnesLevaCadaColunaFirebirdParaACanonica(t *testing.T) {
 		"NOME_PROFISSIONAL": "ANA", "NOME_SOCIAL": "AN", "SEXO": "F", "CBO": "225125",
 		"CNES": "0000001", "TIPO_VINCULO": "010101", "SUS": "S", "CH_TOTAL": int64(40),
 		"CH_AMBULATORIAL": int64(20), "CH_OUTRAS": int64(15), "CH_HOSPITALAR": int64(5),
-		"FONTE": "LOCAL"}, map[string]any(row))
+		"ESTABELECIMENTO": "UBS", "TIPO_UNIDADE": "02", "FONTE": "LOCAL"}, map[string]any(row))
 }
 
 //nolint:misspell // NOME_PROFISSIONAL is a frozen CNES field name.
@@ -39,7 +39,7 @@ func TestLinhaRawCnesLevaNuloDoFirebirdComoNuloSemTipo(t *testing.T) {
 		"NOME_PROFISSIONAL": "ANA", "NOME_SOCIAL": "", "SEXO": nil, "CBO": "225125",
 		"CNES": nil, "TIPO_VINCULO": "010101", "SUS": "S", "CH_TOTAL": int64(0),
 		"CH_AMBULATORIAL": int64(0), "CH_OUTRAS": int64(0), "CH_HOSPITALAR": int64(0),
-		"FONTE": "LOCAL"}, map[string]any(row))
+		"ESTABELECIMENTO": nil, "TIPO_UNIDADE": nil, "FONTE": "LOCAL"}, map[string]any(row))
 }
 
 func TestLinhaRawCnesPoeCodigosNaFormaCanonica(t *testing.T) {
@@ -69,6 +69,29 @@ func TestLinhaRawCnesPoeCodigosNaFormaCanonica(t *testing.T) {
 			tc.set(&row, tc.value)
 
 			require.Equal(t, tc.want, CnesRawRow(row)[tc.column])
+		})
+	}
+}
+
+func TestLinhaRawCnesLimpaNomeETipoDoEstabelecimento(t *testing.T) {
+	cases := []struct {
+		name, fantasia string
+		tipo           *string
+		nome, unidade  any
+	}{
+		{"tira_espaco_das_pontas", "  UBS  CENTRO ", new(" 02 "), "UBS  CENTRO", "02"},
+		{"tipo_nao_completa_zeros", "UBS", new("2"), "UBS", "2"},
+		{"vazio_vira_nulo", "", new(""), nil, nil},
+		{"so_espaco_vira_nulo", " \u3000", new("  "), nil, nil},
+		{"tipo_nulo_fica_nulo", "UBS", nil, "UBS", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			row := CnesRawRow(extractor.CnesProfissionalRow{NomeFanta: tc.fantasia,
+				TPUnidID: tc.tipo})
+
+			require.Equal(t, tc.nome, row["ESTABELECIMENTO"])
+			require.Equal(t, tc.unidade, row["TIPO_UNIDADE"])
 		})
 	}
 }

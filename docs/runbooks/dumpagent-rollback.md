@@ -70,8 +70,8 @@ agente](dumpagent-install-windows.md#registro-do-agente). O primeiro job pode de
 `DUMP_MAX_JITTER_SECONDS`.
 
 Se houver CNES_LOCAL, enfileire um FULL da competência corrente, não um DELTA: a forma da
-identidade no delta store muda entre versões. Antes, espere todo DELTA `PENDING` ou `LEASED` dela
-ficar terminal (passos 2 e 3 da seção sobre a #764 em
+identidade no delta store e o schema do raw mudam entre versões. Antes, espere todo DELTA `PENDING`
+ou `LEASED` dela ficar terminal (passos 2 e 3 da seção sobre a #764 em
 [dumpagent-release.md](dumpagent-release.md)).
 
 Versões anteriores à correção da #822 não leem o `state\delta.db` cifrado: o DELTA falha com

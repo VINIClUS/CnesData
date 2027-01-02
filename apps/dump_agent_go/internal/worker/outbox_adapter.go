@@ -206,7 +206,7 @@ func rawProfile() delta.Profile {
 		PKExtractor: rawIdentityKey, FingerprintColumns: []string{
 			"CPF", "CNS", "NOME_PROFISSIONAL", "NOME_SOCIAL", "SEXO", "CBO", "CNES",
 			"TIPO_VINCULO", "SUS", "CH_TOTAL", "CH_AMBULATORIAL", "CH_OUTRAS",
-			"CH_HOSPITALAR", "FONTE",
+			"CH_HOSPITALAR", "ESTABELECIMENTO", "TIPO_UNIDADE", "FONTE",
 		}}
 }
 

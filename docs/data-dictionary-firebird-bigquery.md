@@ -59,7 +59,7 @@
 | `CO_TIPO_ES` | VARYING | 3 | ❌ | **FK** → tipo de estabelecimento (detalhe) |
 
 > `ESTABELECIMENTO` e `TIPO_UNIDADE` são opcionais no raw `CNES_LOCAL` e chegam ao reconciliado. O que
-> o agente deve enviar está em [cnes-local-raw-v2.md](contracts/cnes-local-raw-v2.md).
+> o agente envia está em [cnes-local-raw-v2.md](contracts/cnes-local-raw-v2.md).
 
 ### `LFCES021` — Vínculos (20 colunas)
 

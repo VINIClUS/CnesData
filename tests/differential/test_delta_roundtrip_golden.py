@@ -30,7 +30,6 @@ _COMPETENCIA = "2026-01"
 _NOW = datetime(2026, 1, 15, 12, tzinfo=UTC)
 _PROVENANCE = ("_source_manifest_id", "_source_snapshot_id")
 _IDENTIDADE_CANONICA = ("CPF", "CNS", "CNES", "CBO", "TIPO_VINCULO", "SUS")
-_AUSENTES_NO_RAW_V1 = ("ESTABELECIMENTO", "TIPO_UNIDADE")
 _RECONSTRUIDOS = (
     "upsert",
     "delete_sem_cns",
@@ -39,6 +38,7 @@ _RECONSTRUIDOS = (
     "multiconjunto_fora_do_delta",
     "formatacao_da_identidade",
     "nulo_e_vazio_na_identidade",
+    "troca_do_estabelecimento",
 )
 _CENARIOS = (*_RECONSTRUIDOS, "insert_segunda_ocorrencia")
 
@@ -85,7 +85,7 @@ def _manifest(
         competencia=_COMPETENCIA,
         agent_id="agent",
         agent_version="1",
-        schema_version="cnes-local-raw-v1",
+        schema_version="2",
         snapshot_mode=SnapshotMode.FULL if previous is None else SnapshotMode.DELTA,
         snapshot_id=snapshot_id,
         base_snapshot_id=None if previous is None else previous.snapshot_id,
@@ -158,9 +158,7 @@ def test_raw_do_go_normaliza_igual_as_linhas_firebird_de_origem(
 
     normalizado = _normalizado(store, (do_go,))
 
-    ausentes = [pl.lit(None, pl.String).alias(name) for name in _AUSENTES_NO_RAW_V1]
-    esperado = _normalizado(store, (firebird,)).with_columns(ausentes)
-    assert normalizado.to_dicts() == esperado.to_dicts()
+    assert normalizado.to_dicts() == _normalizado(store, (firebird,)).to_dicts()
 
 
 @pytest.mark.parametrize("snapshot", ["s0", "s1"])

@@ -79,6 +79,7 @@ func deltaScenarios() []deltaScenario {
 				goldenProfessional("002", "010101", 20)}},
 		identityFormatScenario(),
 		nullBlankScenario(),
+		establishmentScenario(),
 	}
 }
 

@@ -80,7 +80,7 @@ func jobFromClaim(t *testing.T, client *rawclient.Client, claim *rawclient.Claim
 		RawRequest: &manifest.BuildRequest{
 			SourceType: manifest.SourceTypeCNESLocal, FileSubtype: claim.FileSubtype,
 			Competencia: claim.Competencia, AgentID: claim.AgentID, AgentVersion: "e2e",
-			SchemaVersion: "1", SnapshotMode: manifest.SnapshotMode(claim.SnapshotMode),
+			SchemaVersion: "2", SnapshotMode: manifest.SnapshotMode(claim.SnapshotMode),
 			CreatedAt: time.Now().UTC().Truncate(time.Microsecond),
 		},
 	}
@@ -91,7 +91,8 @@ func cnesRow() delta.Row {
 	return delta.Row{"CPF": "synthetic", "CNES": "unit", "CBO": "role", "CNS": "card",
 		"NOME_PROFISSIONAL": "Teste", "NOME_SOCIAL": nil, "SEXO": "F", "TIPO_VINCULO": "1",
 		"SUS": "S", "CH_TOTAL": int64(40), "CH_AMBULATORIAL": int64(20),
-		"CH_OUTRAS": int64(0), "CH_HOSPITALAR": int64(20), "FONTE": "CNES_LOCAL"}
+		"CH_OUTRAS": int64(0), "CH_HOSPITALAR": int64(20),
+		"ESTABELECIMENTO": "UBS", "TIPO_UNIDADE": "02", "FONTE": "CNES_LOCAL"}
 }
 
 func TestForeground_SmokeRawEndToEnd(t *testing.T) {

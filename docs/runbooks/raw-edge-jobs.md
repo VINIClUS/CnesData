@@ -57,5 +57,10 @@ pedido durante 24 horas retorna 409.
 Competência posterior ao mês corrente em America/Sao_Paulo retorna 422
 `competencia_future`, sem criar job.
 
+Depois de atualizar o agente para a primeira versão com o raw CNES schema 2, ou de voltar dela, o
+primeiro job CNES_LOCAL da competência tem de ser `cnes_snapshot_mode=FULL`; um DELTA é recusado com
+`SCHEMA_INCOMPATIBLE`. Passo a passo em
+[dumpagent-release.md](dumpagent-release.md#upgrade-para-o-raw-cnes_local-schema-2-902).
+
 Os testes Go de outbox cobrem interrupções antes e depois
 do upload, replay do spool, erro transitório e perda de fence.

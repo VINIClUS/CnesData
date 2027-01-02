@@ -48,7 +48,7 @@ func rawJob() worker.Job {
 			Intent: extractor.IntentCnesProfissionais, Competencia: "202601",
 		}, RawRequest: &manifest.BuildRequest{
 			SourceType: manifest.SourceTypeCNESLocal, FileSubtype: "CNES_VINCULO",
-			Competencia: "2026-01", AgentID: "agent", AgentVersion: "1", SchemaVersion: "1",
+			Competencia: "2026-01", AgentID: "agent", AgentVersion: "1", SchemaVersion: "2",
 			SnapshotMode: manifest.SnapshotModeFull,
 			CreatedAt:    time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
 		}}
@@ -71,7 +71,8 @@ func newRawExecutor(t *testing.T) *worker.JobExecutor {
 				"CNS": "card", "NOME_PROFISSIONAL": "Teste", "NOME_SOCIAL": nil,
 				"SEXO": "F", "TIPO_VINCULO": "1", "SUS": "S", "CH_TOTAL": int64(40),
 				"CH_AMBULATORIAL": int64(20), "CH_OUTRAS": int64(0),
-				"CH_HOSPITALAR": int64(20), "FONTE": "CNES_LOCAL"}}, nil
+				"CH_HOSPITALAR": int64(20), "ESTABELECIMENTO": "UBS",
+				"TIPO_UNIDADE": "02", "FONTE": "CNES_LOCAL"}}, nil
 		}, RawUploader: rawUploadFunc(func(_ context.Context, r upload.RawPutRequest) (int64, error) {
 			return io.Copy(io.Discard, r.Body)
 		})}
@@ -105,7 +106,7 @@ func TestExecutorRawPersistePendenteEEnvelopeAntesDoUpload(t *testing.T) {
 	require.Equal(t, hex.EncodeToString(digest[:]), job.Sha256)
 	file, err := pq.OpenFile(bytes.NewReader(payload), size)
 	require.NoError(t, err)
-	require.Len(t, file.Schema().Columns(), 14)
+	require.Len(t, file.Schema().Columns(), 16)
 	require.Equal(t, int64(1), file.NumRows())
 	items, err := exe.RawOutbox.Peek(10)
 	require.NoError(t, err)
