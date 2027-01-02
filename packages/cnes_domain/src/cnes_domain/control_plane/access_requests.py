@@ -15,6 +15,7 @@ from cnes_domain.control_plane.entities import (
 )
 from cnes_domain.kernel import TenantId, require_non_blank
 
+MANAGER_ROLE = "gestor"
 VIEWER_ROLE = "viewer"
 MAX_PENDING_PER_USER = 5
 
@@ -49,6 +50,7 @@ class AccessRequestErrorCode(StrEnum):
     ALREADY_MEMBER = "already_member"
     DECIDED = "access_request_decided"
     UNKNOWN = "access_request_unknown"
+    NOT_MANAGER = "manager_required"
     UNAVAILABLE = "access_requests_unavailable"
 
 

@@ -36,6 +36,7 @@
   ["POST /api/v1/admin/raw-jobs/enqueue", "dynamodb:GetItem", "table", "TENANT#{hex}"],
   ["POST /api/v1/admin/raw-jobs/enqueue", "dynamodb:PutItem", "table", "TENANT#_GLOBAL"],
   ["POST /api/v1/admin/raw-jobs/enqueue", "dynamodb:PutItem", "table", "TENANT#{hex}"],
+  ["POST /api/v1/dashboard/access-requests/{request_id}/decision", "dynamodb:ConditionCheckItem", "table", "TENANT#{hex}"],
   ["POST /api/v1/dashboard/access-requests/{request_id}/decision", "dynamodb:GetItem", "table", "TENANT#{hex}"],
   ["POST /api/v1/dashboard/access-requests/{request_id}/decision", "dynamodb:PutItem", "table", "TENANT#{hex}"],
   ["POST /api/v1/dashboard/access-requests/{request_id}/decision", "dynamodb:Query", "table", "TENANT#{hex}"],

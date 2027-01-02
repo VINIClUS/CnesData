@@ -6327,6 +6327,8 @@ type DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostRespons
 	JSON409 *ErrorDetail
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitedBody
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ErrorDetail
 }
@@ -6364,6 +6366,11 @@ func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResp
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse) GetJSON422() *HTTPValidationError {
 	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostResponse) GetJSON429() *RateLimitedBody {
+	return r.JSON429
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -9273,6 +9280,13 @@ func ParseDecideAccessRequestApiV1DashboardAccessRequestsRequestIdDecisionPostRe
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitedBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ErrorDetail

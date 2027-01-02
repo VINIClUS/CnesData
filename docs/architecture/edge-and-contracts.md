@@ -152,8 +152,8 @@ Todas exigem mTLS, menos o enqueue, que exige o header `X-Admin-Token`.
 |---|---|
 | `GET /api/v1/dashboard/auth/me` | identidade do usuário autenticado (sem tenants) |
 | `GET /api/v1/dashboard/memberships` | tenants a que o usuário tem acesso, com papel e município |
-| `GET /api/v1/dashboard/access-requests` | pedidos de acesso ao município, pendentes ou decididos, em páginas; só `gestor` |
-| `POST /api/v1/dashboard/access-requests/{request_id}/decision` | o `gestor` aprova (cria a membership `viewer`) ou rejeita |
+| `GET /api/v1/dashboard/access-requests` | pedidos de acesso ao município, pendentes ou decididos, em páginas (cada página lê o conjunto inteiro, custo aceito para o volume esperado); só `gestor` |
+| `POST /api/v1/dashboard/access-requests/{request_id}/decision` | o `gestor` aprova (cria a membership `viewer`) ou rejeita; a transação confere que ele ainda é `gestor` |
 | `POST /api/v1/access-requests` | usuário autenticado pede acesso a um município; não exige membership |
 | `GET /api/v1/access-requests/mine` | pedidos do próprio usuário |
 | `GET /api/v1/dashboard/serving/{dataset_name}/{document_name}` | documento de serving do pointer `current` |

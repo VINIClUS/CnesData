@@ -15,10 +15,11 @@ from apps.central_api.tests.iam_route_trace import SUBJECT, TENANT, TOKEN, recor
 from central_api import deps
 from cnes_infra import config
 from cnes_infra.auth import OidcPrincipal
+from cnes_infra.control_plane import item_key, membership_key
 from packages.cnes_infra.tests.aws.production_values import PRODUCTION_VALUES
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
     from pathlib import Path
 
     from fastapi.testclient import TestClient
@@ -48,12 +49,14 @@ CLAIMS = {
 class FakeIssuer:
     def __init__(self) -> None:
         self.requests: list[httpx.Request] = []
+        self.during: Callable[[], object] = lambda: None
 
     def client(self, **options: Any) -> httpx.Client:
         return httpx.Client(transport=httpx.MockTransport(self._respond), **options)
 
     def _respond(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
+        self.during()
         claims = CLAIMS.get(request.headers["Authorization"].removeprefix("Bearer "))
         body = iter([json.dumps(claims).encode()])
         headers = {"Set-Cookie": "sessao=sintetica; Path=/"}
@@ -80,6 +83,12 @@ class Api:
         items = self.get(TOKEN, REVIEW, TENANT).json()["items"]
         return [item for item in items if item["reason"] == REASON]
 
+    def manager_item(self) -> tuple[Any, dict[str, Any]]:
+        app: Any = self.client.app
+        store = app.state.runtime.services.access_requests
+        key = {"TableName": store._table, "Key": item_key(*membership_key(TENANT, SUBJECT))}
+        return store._client, key
+
     @staticmethod
     def _headers(token: str, tenant: str | None) -> dict[str, str]:
         headers = {"Authorization": f"Bearer {token}"}
@@ -100,6 +109,7 @@ def api(
 ) -> Iterator[Api]:
     monkeypatch.setattr(iam_route_trace._Verifier, "verify", lambda _, token: PEOPLE[token])
     monkeypatch.setattr(config, "ACCESS_REQUESTS_RATE_LIMIT", "100/minute")
+    monkeypatch.setattr(config, "ACCESS_DECISIONS_RATE_LIMIT", "100/minute")
     with recorded_api(session_root_ca) as (client, recorder):
         recorder.route = "seed"
         yield Api(client)
@@ -220,6 +230,55 @@ def test_listagem_pagina_pendentes_do_mais_antigo_e_decididos_do_mais_novo(api: 
     assert [item["request_id"] for item in rest["items"]] == [first]
     assert rest["total"] == 2
     assert rest["items"][0]["previous_status"] is None
+
+
+def test_decididos_seguem_a_data_da_decisao_e_nao_a_do_pedido(api: Api) -> None:
+    older, newer = (api.ask(who).json()["request_id"] for who in ("ana", "bia"))
+    for request_id in (newer, older):
+        assert api.decide(TOKEN, request_id, "reject").status_code == 200
+
+    page = api.get(TOKEN, REVIEW, TENANT, status="decided").json()
+    assert [item["request_id"] for item in page["items"]] == [older, newer]
+
+
+@pytest.mark.parametrize("requester", ["ana", TOKEN])
+def test_gestor_revogado_durante_a_consulta_ao_emissor_nao_decide(
+    api: Api, issuer: FakeIssuer, requester: str
+) -> None:
+    client, key = api.manager_item()
+    membership = client.get_item(**key)["Item"]
+    client.delete_item(**key)
+    request_id = api.ask(requester).json()["request_id"]
+    client.put_item(TableName=key["TableName"], Item=membership)
+    issuer.during = lambda: client.delete_item(**key)
+
+    refused = api.decide(TOKEN, request_id, "approve")
+
+    assert (refused.status_code, refused.json()) == (403, {"detail": "manager_required"})
+    assert api.get(requester, "/api/v1/dashboard/memberships").json() == []
+    assert api.get(requester, f"{MINE}/mine").json()[0]["status"] == "pending"
+
+
+def test_pedido_inexistente_ou_decidido_nao_consulta_o_emissor(
+    api: Api, issuer: FakeIssuer
+) -> None:
+    decided = api.ask("ana").json()["request_id"]
+    api.decide(TOKEN, decided, "reject")
+    issuer.requests.clear()
+
+    assert api.decide(TOKEN, "a" * 32, "approve").status_code == 404
+    assert api.decide(TOKEN, decided, "approve").status_code == 409
+    assert issuer.requests == []
+
+
+def test_decisao_tem_limite_proprio_por_ip(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config, "ACCESS_DECISIONS_RATE_LIMIT", "1/minute")
+    request_id = api.ask("ana").json()["request_id"]
+    assert api.decide(TOKEN, "a" * 32, "approve").status_code == 404
+
+    limited = api.decide(TOKEN, request_id, "approve")
+    assert (limited.status_code, limited.headers["Retry-After"]) == (429, "60")
+    assert api.ask("bia").status_code == 201
 
 
 def test_meus_pedidos_vem_do_mais_novo_para_o_mais_antigo(api: Api) -> None:

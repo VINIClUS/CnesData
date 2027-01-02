@@ -180,6 +180,7 @@ ADMIN_TOKEN: str = os.environ.get("ADMIN_TOKEN", "").strip()
 CORS_ALLOWED_ORIGINS: str = os.environ.get("CORS_ALLOWED_ORIGINS", "")
 LEADS_RATE_LIMIT: str = os.environ.get("LEADS_RATE_LIMIT", "5/minute")
 ACCESS_REQUESTS_RATE_LIMIT: str = os.environ.get("ACCESS_REQUESTS_RATE_LIMIT", "5/minute")
+ACCESS_DECISIONS_RATE_LIMIT: str = os.environ.get("ACCESS_DECISIONS_RATE_LIMIT", "30/minute")
 DASHBOARD_OIDC_ISSUER: str = os.environ.get("DASHBOARD_OIDC_ISSUER", "")
 DASHBOARD_OIDC_AUDIENCE: str = os.environ.get(
     "DASHBOARD_OIDC_AUDIENCE",

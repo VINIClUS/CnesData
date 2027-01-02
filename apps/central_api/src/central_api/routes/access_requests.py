@@ -11,6 +11,7 @@ from pydantic import BaseModel, StringConstraints
 from central_api.http import RATE_LIMITED, detail_errors, limiter
 from central_api.routes.tenant_discovery import require_principal
 from cnes_domain.control_plane import (
+    MANAGER_ROLE,
     AccessReason,
     AccessRequest,
     AccessRequestError,
@@ -38,7 +39,6 @@ def _no_store(response: Response) -> None:
 router = APIRouter(tags=["access-requests"], dependencies=[Depends(_no_store)])
 review_router = APIRouter(tags=["access-requests"], dependencies=[Depends(_no_store)])
 
-MANAGER_ROLE = "gestor"
 _IBGE6_DIGITS = 6
 _CURSOR = r"^[0-9]{20}-[0-9a-f]{32}$"
 _HTTP_STATUS = {
@@ -47,6 +47,7 @@ _HTTP_STATUS = {
     AccessRequestErrorCode.ALREADY_MEMBER: 409,
     AccessRequestErrorCode.DECIDED: 409,
     AccessRequestErrorCode.UNKNOWN: 404,
+    AccessRequestErrorCode.NOT_MANAGER: 403,
     AccessRequestErrorCode.UNAVAILABLE: 503,
 }
 
@@ -99,6 +100,10 @@ def _create_limit() -> str:
     return config.ACCESS_REQUESTS_RATE_LIMIT
 
 
+def _decision_limit() -> str:
+    return config.ACCESS_DECISIONS_RATE_LIMIT
+
+
 def _store(request: Request) -> "DynamoDBAccessRequests":
     return request.app.state.runtime.services.access_requests
 
@@ -126,7 +131,7 @@ def _require_manager(request: Request, principal: Principal) -> _Manager:
     if authorized is None:
         raise HTTPException(status_code=401, detail="auth_required")
     if authorized.role != MANAGER_ROLE:
-        raise HTTPException(status_code=403, detail="manager_required")
+        raise HTTPException(status_code=403, detail=AccessRequestErrorCode.NOT_MANAGER.value)
     return _Manager(authorized.tenant_id, principal)
 
 
@@ -233,23 +238,25 @@ def list_access_requests(
     return _page(found, query)
 
 
-@review_router.post("/{request_id}/decision", responses=detail_errors(404, 409))
+@review_router.post("/{request_id}/decision", responses={**detail_errors(404, 409), **RATE_LIMITED})
+@limiter.shared_limit(_decision_limit, scope="access_request_decision")  # pyright: ignore[reportUnknownMemberType, reportUntypedFunctionDecorator]
 def decide_access_request(
     request_id: Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")],
     body: AccessRequestDecision,
     request: Request,
     manager: Manager,
 ) -> ReviewedAccessRequest:
-    principal = manager.principal
-    identity = _identity(request, principal)
+    principal, store = manager.principal, _store(request)
     approved = body.decision == "approve"
-    verdict = AccessVerdict(
-        status=AccessRequestStatus.APPROVED if approved else AccessRequestStatus.REJECTED,
-        decided_by=principal.subject,
-        decided_by_name=identity.name or identity.email,
-    )
     try:
-        decided = _store(request).decide(manager.tenant_id, request_id, verdict)
+        store.require_pending(manager.tenant_id, request_id)
+        identity = _identity(request, principal)
+        verdict = AccessVerdict(
+            status=AccessRequestStatus.APPROVED if approved else AccessRequestStatus.REJECTED,
+            decided_by=principal.subject,
+            decided_by_name=identity.name or identity.email,
+        )
+        decided = store.decide(manager.tenant_id, request_id, verdict)
     except AccessRequestError as error:
         raise _http_error(error) from None
     logger.info(

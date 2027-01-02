@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from botocore.exceptions import BotoCoreError, ClientError
 
 from cnes_domain.control_plane import (
+    MANAGER_ROLE,
     MAX_PENDING_PER_USER,
     VIEWER_ROLE,
     AccessDecision,
@@ -134,11 +135,18 @@ class DynamoDBAccessRequests:
         items = self._tenant_items(tenant_id, _HISTORY)
         return tuple(decode_model(item, AccessRequest) for item in items)
 
+    def require_pending(self, tenant_id: TenantId, request_id: str) -> None:
+        """Args: tenant_id: Município do gestor; request_id: Pedido.
+        Raises: AccessRequestError: Pedido desconhecido, já decidido ou indisponibilidade.
+        """
+        self._pending_item(tenant_id, request_id)
+
     def decide(self, tenant_id: TenantId, request_id: str, verdict: AccessVerdict) -> AccessRequest:
         """Args: tenant_id: Município do gestor; request_id: Pedido; verdict: Resultado.
         Returns: Pedido decidido; aprovar cria a membership viewer que ainda não exista.
-        Raises: AccessRequestError: Pedido desconhecido, já decidido ou indisponibilidade.
+        Raises: AccessRequestError: Sem papel de gestor, pedido desconhecido, decidido ou falha.
         """
+        manager = self._manager_item(tenant_id, verdict.decided_by)
         item = self._pending_item(tenant_id, request_id)
         pending = decode_model(item, AccessRequest)
         decision = AccessDecision(**verdict.model_dump(), decided_at=self._clock())
@@ -146,13 +154,22 @@ class DynamoDBAccessRequests:
         actions = [
             put_action(self._table, _item(decided), payload(item)),
             put_action(self._table, _history_item(decided), None),
+            check_action(self._table, manager),
         ]
-        if decision.status is AccessRequestStatus.APPROVED:
+        own = pending.user_id == verdict.decided_by
+        if decision.status is AccessRequestStatus.APPROVED and not own:
             actions.extend(self._grant(decided, decision))
         if not self._commit(tuple(actions)):
+            self._manager_item(tenant_id, verdict.decided_by)
             self._pending_item(tenant_id, request_id)
             raise _unavailable()
         return decided
+
+    def _manager_item(self, tenant_id: TenantId, user_id: str) -> Item:
+        item = self._get(membership_key(tenant_id, user_id))
+        if item is None or decode_model(item, Membership).role != MANAGER_ROLE:
+            raise AccessRequestError(AccessRequestErrorCode.NOT_MANAGER)
+        return item
 
     def _grant(self, request: AccessRequest, decision: AccessDecision) -> tuple[Action, ...]:
         existing = self._get(membership_key(request.tenant_id, request.user_id))

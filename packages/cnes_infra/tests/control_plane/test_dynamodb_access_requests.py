@@ -34,6 +34,8 @@ from packages.cnes_infra.tests.control_plane.test_dynamodb_stale_gsi import OneI
 NOW = datetime(2027, 1, 2, 12, tzinfo=UTC)
 TENANT, OTHER = TenantId("354130"), TenantId("355030")
 USER, ISSUER = "user-1", "https://idp.example.test"
+MANAGERS = ("gestor-1", "gestor-2")
+MANY = tuple(TenantId(f"35000{number}") for number in range(6))
 Code = AccessRequestErrorCode
 
 
@@ -67,6 +69,10 @@ def client() -> Iterator[Any]:
     with mock_aws():
         dynamodb = boto3.client("dynamodb", region_name="us-east-1")
         _create_table(dynamodb)
+        control = _control(dynamodb)
+        for tenant_id in (TENANT, OTHER, *MANY):
+            for manager in MANAGERS:
+                control.put_membership(_membership("gestor", manager, tenant_id))
         yield dynamodb
 
 
@@ -89,16 +95,24 @@ def _new(tenant_id: TenantId = TENANT, user_id: str = USER) -> NewAccessRequest:
     )
 
 
-def _verdict(status: AccessRequestStatus = AccessRequestStatus.APPROVED) -> AccessVerdict:
-    return AccessVerdict(status=status, decided_by="gestor-1", decided_by_name="Gestora")
+def _verdict(
+    status: AccessRequestStatus = AccessRequestStatus.APPROVED, decided_by: str = MANAGERS[0]
+) -> AccessVerdict:
+    return AccessVerdict(status=status, decided_by=decided_by, decided_by_name="Gestora")
 
 
 def _decision(status: AccessRequestStatus = AccessRequestStatus.APPROVED) -> AccessDecision:
     return AccessDecision(**_verdict(status).model_dump(), decided_at=NOW)
 
 
-def _membership(role: str) -> Membership:
-    return Membership(tenant_id=TENANT, user_id=USER, role=role, created_at=NOW, oidc_issuer=ISSUER)
+def _membership(role: str, user_id: str = USER, tenant_id: TenantId = TENANT) -> Membership:
+    return Membership(
+        tenant_id=tenant_id, user_id=user_id, role=role, created_at=NOW, oidc_issuer=ISSUER
+    )
+
+
+def _revoke(client: Any, user_id: str) -> None:
+    client.delete_item(TableName=_TABLE_NAME, Key=item_key(*membership_key(TENANT, user_id)))
 
 
 def _code(call: Callable[[], object]) -> AccessRequestErrorCode:
@@ -174,6 +188,18 @@ def test_novo_pedido_preserva_o_historico_e_aponta_a_decisao_anterior(client: An
     assert store.list_decisions(OTHER) == ()
 
 
+def test_terceiro_pedido_aponta_a_decisao_mais_recente(client: Any) -> None:
+    store = _store(client)
+    for manager in MANAGERS:
+        request_id = store.create(_new()).request_id
+        store.decide(TENANT, request_id, _verdict(AccessRequestStatus.REJECTED, manager))
+
+    previous = store.create(_new()).previous_decision
+
+    assert previous is not None
+    assert previous.decided_by == MANAGERS[1]
+
+
 def test_decisao_recusada_nao_deixa_historico(client: Any) -> None:
     store = _store(client)
     request_id = store.create(_new()).request_id
@@ -201,15 +227,14 @@ def test_escritas_usam_so_put_e_condition_check(client: Any) -> None:
 
 def test_conta_nao_passa_de_cinco_pedidos_pendentes(client: Any) -> None:
     store = _store(client)
-    tenants = [TenantId(f"35000{n}") for n in range(6)]
-    created = [store.create(_new(tenant_id)) for tenant_id in tenants[:5]]
+    created = [store.create(_new(tenant_id)) for tenant_id in MANY[:5]]
 
-    assert _code(lambda: store.create(_new(tenants[5]))) is Code.LIMIT
-    assert _code(lambda: store.create(_new(tenants[0]))) is Code.PENDING
-    assert store.create(_new(tenants[5], "user-2")).user_id == "user-2"
+    assert _code(lambda: store.create(_new(MANY[5]))) is Code.LIMIT
+    assert _code(lambda: store.create(_new(MANY[0]))) is Code.PENDING
+    assert store.create(_new(MANY[5], "user-2")).user_id == "user-2"
 
-    store.decide(tenants[0], created[0].request_id, _verdict(AccessRequestStatus.REJECTED))
-    assert store.create(_new(tenants[5])).status is AccessRequestStatus.PENDING
+    store.decide(MANY[0], created[0].request_id, _verdict(AccessRequestStatus.REJECTED))
+    assert store.create(_new(MANY[5])).status is AccessRequestStatus.PENDING
 
 
 def test_membership_criada_durante_o_pedido_impede_o_registro(client: Any) -> None:
@@ -277,14 +302,73 @@ def test_membership_revogada_durante_a_aprovacao_nao_deixa_aprovado_sem_acesso(
     store, control = _store(client), _control(client)
     request_id = store.create(_new()).request_id
     control.put_membership(_membership("gestor"))
-    key = item_key(*membership_key(TENANT, USER))
-    racing = _store(
-        RacingClient(client, lambda: client.delete_item(TableName=_TABLE_NAME, Key=key))
-    )
+    racing = _store(RacingClient(client, lambda: _revoke(client, USER)))
 
     assert _code(lambda: racing.decide(TENANT, request_id, _verdict())) is Code.UNAVAILABLE
     store.decide(TENANT, request_id, _verdict())
     assert control.get_membership(TENANT, USER) == _membership("viewer")
+
+
+@pytest.mark.parametrize("status", [AccessRequestStatus.APPROVED, AccessRequestStatus.REJECTED])
+@pytest.mark.parametrize("requester", [USER, MANAGERS[0]])
+@pytest.mark.parametrize("during_commit", [True, False])
+def test_gestor_revogado_nao_decide_pedido_de_terceiro_nem_o_proprio(
+    client: Any, status: AccessRequestStatus, requester: str, during_commit: bool
+) -> None:
+    store, control = _store(client), _control(client)
+    _revoke(client, requester)
+    pending = store.create(_new(user_id=requester))
+    control.put_membership(_membership("gestor", MANAGERS[0]))
+    if during_commit:
+        store = _store(RacingClient(client, lambda: _revoke(client, MANAGERS[0])))
+    else:
+        _revoke(client, MANAGERS[0])
+
+    refused = _code(lambda: store.decide(TENANT, pending.request_id, _verdict(status)))
+
+    assert refused is Code.NOT_MANAGER
+    assert control.get_membership(TENANT, requester) is None
+    assert store.list_by_tenant(TENANT) == (pending,)
+    assert store.list_decisions(TENANT) == ()
+
+
+@pytest.mark.parametrize("during_commit", [True, False])
+def test_gestor_rebaixado_a_viewer_nao_decide(client: Any, during_commit: bool) -> None:
+    store = _store(client)
+    pending = store.create(_new())
+
+    def demote() -> None:
+        _revoke(client, MANAGERS[0])
+        _control(client).put_membership(_membership("viewer", MANAGERS[0]))
+
+    if during_commit:
+        store = _store(RacingClient(client, demote))
+    else:
+        demote()
+
+    refused = _code(lambda: store.decide(TENANT, pending.request_id, _verdict()))
+    assert refused is Code.NOT_MANAGER
+    assert store.list_by_tenant(TENANT) == (pending,)
+
+
+def test_gestor_ativo_aprova_o_proprio_pedido_e_continua_gestor(client: Any) -> None:
+    store, control = _store(client), _control(client)
+    _revoke(client, MANAGERS[0])
+    request_id = store.create(_new(user_id=MANAGERS[0])).request_id
+    control.put_membership(_membership("gestor", MANAGERS[0]))
+
+    assert store.decide(TENANT, request_id, _verdict()).status is AccessRequestStatus.APPROVED
+    assert control.get_membership(TENANT, MANAGERS[0]) == _membership("gestor", MANAGERS[0])
+
+
+def test_require_pending_distingue_pendente_decidido_e_desconhecido(client: Any) -> None:
+    store = _store(client)
+    request_id = store.create(_new()).request_id
+    store.require_pending(TENANT, request_id)
+    assert _code(lambda: store.require_pending(OTHER, request_id)) is Code.UNKNOWN
+
+    store.decide(TENANT, request_id, _verdict())
+    assert _code(lambda: store.require_pending(TENANT, request_id)) is Code.DECIDED
 
 
 def test_criacao_concorrente_mantem_um_so_pedido(client: Any) -> None:
