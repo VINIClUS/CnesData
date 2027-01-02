@@ -174,8 +174,8 @@ bun run typecheck
   pesos usados. Não importe o CSS do `@fontsource`: ele emite `.woff`, que a release estática recusa.
 - **Code splitting por rota** (`autoCodeSplitting`, desligado no Vitest). `chunkFileNames` troca ponto e `$` por `_`:
   a release estática só aceita `assets/<[A-Za-z0-9_-]+>-<hash 8>.(js|css|woff2)`.
-- **Chunk de rota que não baixa:** o TanStack Router recarrega a página uma vez por chunk e sessão; se persistir,
-  `RouteError` (`defaultErrorComponent`) aparece dentro do Shell. Não adicione outro reload automático.
+- **Chunk de rota que não baixa:** `main.tsx` cancela `vite:preloadError`, senão o TanStack Router recarrega sozinho e,
+  sem rede, troca o app pela tela de erro do navegador. Quem recarrega é o botão de `RouteError`, inativo offline.
 - **Dark mode FOUC script** em `public/theme-init.js` (externo, por causa da CSP), carregado no
   `<head>` do `index.html`, aplica classe
   `.dark` antes do React montar — evita flash branco em system/dark.

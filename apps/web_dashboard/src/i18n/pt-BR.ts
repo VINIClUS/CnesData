@@ -22,6 +22,7 @@ export const t = {
   routeError: {
     title: "Não foi possível abrir esta página.",
     description: "Recarregue para tentar de novo. Se continuar, tente mais tarde.",
+    offline: "Você está sem conexão. Recarregue quando a rede voltar.",
     reload: "Recarregar página",
   },
 } as const;

@@ -5,10 +5,13 @@ import type { Membership } from "@/api/hooks/useTenants";
 import { getAccessToken } from "@/auth/oidc";
 import { sessionGeneration } from "@/auth/sessionEvents";
 import type { Me } from "@/auth/types";
+import { useAuth } from "@/auth/useAuth";
+import { RouteError } from "@/components/layout/RouteError";
 import { Shell } from "@/components/layout/Shell";
 import { env } from "@/lib/env";
 
 export const Route = createFileRoute("/_app")({
+  codeSplitGroupings: [["component", "errorComponent"]],
   beforeLoad: async () => {
     for (;;) {
       const generation = sessionGeneration();
@@ -34,7 +37,18 @@ export const Route = createFileRoute("/_app")({
       <Outlet />
     </Shell>
   ),
+  errorComponent: AppError,
 });
+
+function AppError() {
+  const { status } = useAuth();
+  if (status !== "authenticated") return <RouteError />;
+  return (
+    <Shell>
+      <RouteError />
+    </Shell>
+  );
+}
 
 async function tenantAccess(accessToken: string) {
   try {
