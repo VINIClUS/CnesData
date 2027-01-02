@@ -47,6 +47,13 @@ As 14 do schema 1 não mudam. As duas novas ficam entre `CH_HOSPITALAR` e `FONTE
 Um envelope que a versão anterior deixou no outbox sai como foi gravado: 14 colunas e
 `schema_version` `"1"`.
 
+**Limite: identidade repetida.** Se duas ou mais linhas têm a mesma identidade, renomear ou retipar
+o estabelecimento gera um DELTA que a normalização recusa com `delta_identity_repeated`. A recusa não
+chega ao agente: a competência só volta com um FULL manual (ver o sintoma em
+[dumpagent-release.md](../runbooks/dumpagent-release.md#upgrade-de-agentes-que-rodaram-a-dumpagent-go-v013-rc1-764)).
+Nada errado é publicado. O limite já valia para qualquer mudança nessas linhas; a correção de fundo
+no agente é a #929.
+
 **Por que trocar a versão.** As colunas novas mudam o hash de todas as linhas. Com a versão
 antiga, o primeiro DELTA marcaria tudo como `U`, e a normalização recusaria a cadeia
 (`delta_identity_repeated`) onde houvesse identidade repetida. Com a versão nova, o `central_api`

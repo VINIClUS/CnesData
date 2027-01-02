@@ -142,9 +142,19 @@ Procedimento para a competência corrente, nesta ordem:
    (`on_raw_manifest_accepted`). Também não há rota admin; a criação passa por
    `RunAuthorizationService.authorize_and_create`.
 
-**Sintoma:** `delta_identity_repeated` no normalize CNES_LOCAL de uma competência indica que
-um DELTA rodou sobre o estado da rc.1 antes do FULL. Na competência corrente, refazer os
-passos 2 a 4. Numa competência passada, descartar como descrito acima.
+**Sintoma:** `delta_identity_repeated` no normalize CNES_LOCAL de uma competência. Causas
+conhecidas:
+
+- um DELTA rodou sobre o estado da rc.1 antes do FULL;
+- a identidade (CPF, CNES, CBO, tipo de vínculo, SUS) se repete em duas ou mais linhas e alguma
+  delas mudou. Desde o raw schema 2, renomear ou retipar o estabelecimento também conta como mudança
+  em todas as linhas dele. A correção de fundo no agente é a #929.
+
+Na competência corrente, refazer os passos 2 a 4 nos dois casos. A recusa não chega ao agente, então
+a competência só volta com esse FULL manual. Enquanto a identidade continuar repetida, uma nova
+mudança nela trava o DELTA outra vez. Numa competência passada, não enfileire FULL: se a causa for a
+rc.1, descartar como descrito acima; se for identidade repetida, o que já foi publicado continua
+válido.
 
 ## Upgrade sobre identidade CNES_LOCAL fora da forma canônica (PR #773)
 
