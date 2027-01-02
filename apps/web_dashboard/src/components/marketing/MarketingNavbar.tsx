@@ -45,9 +45,9 @@ export function MarketingNavbar() {
             {marketing.nav.solicitarAcesso}
           </Link>
         </Button>
-        <MobileMenuButton {...menu} />
+        <MobileMenuButton {...menu} className="md:hidden" />
       </div>
-      <MobileMenuPanel {...menu} />
+      <MobileMenuPanel {...menu} className="md:hidden" />
     </header>
   );
 }

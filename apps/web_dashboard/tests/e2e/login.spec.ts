@@ -26,7 +26,7 @@ test("painel_lateral_rotula_numeros_como_demonstrativos", async ({ page }) => {
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
 });
 
-for (const width of [320, 360]) {
+for (const width of [320, 360, 800]) {
   test(`sem_corte_e_com_alvos_de_44px_a_${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
     await page.goto("/login");
@@ -41,11 +41,14 @@ for (const width of [320, 360]) {
       const box = (await target.boundingBox())!;
       const label = await target.evaluate((el) => el.outerHTML.slice(0, 120));
       expect(box.height, label).toBeGreaterThanOrEqual(44);
+      expect(box.width, label).toBeGreaterThanOrEqual(44);
       expect(box.x, label).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, label).toBeLessThanOrEqual(width);
     }
   });
+}
 
+for (const width of [320, 360]) {
   test(`botao_de_tema_mantem_44px_a_${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
     await page.goto("/");

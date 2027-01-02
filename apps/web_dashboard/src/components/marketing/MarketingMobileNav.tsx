@@ -6,15 +6,18 @@ import type { MobileMenu } from "./useMobileMenu";
 
 import { Button } from "@/components/ui/button";
 import { marketing } from "@/i18n/marketing";
+import { cn } from "@/lib/utils";
 
-export function MobileMenuButton({ open, id, buttonRef, toggle }: MobileMenu) {
+type Props = MobileMenu & { className?: string };
+
+export function MobileMenuButton({ open, id, buttonRef, toggle, className }: Props) {
   return (
     <Button
       ref={buttonRef}
       type="button"
       variant="ghost"
       size="icon"
-      className="md:hidden"
+      className={className}
       aria-label={marketing.nav.menu}
       aria-expanded={open}
       aria-controls={id}
@@ -25,13 +28,13 @@ export function MobileMenuButton({ open, id, buttonRef, toggle }: MobileMenu) {
   );
 }
 
-export function MobileMenuPanel({ open, id, close }: MobileMenu) {
+export function MobileMenuPanel({ open, id, close, className }: Props) {
   return (
     <nav
       id={id}
       aria-label={marketing.nav.menuMobile}
       hidden={!open}
-      className="mt-4 w-full basis-full border-t pt-4 md:hidden"
+      className={cn("mt-4 w-full basis-full border-t pt-4", className)}
     >
       <ul className="flex flex-col gap-1">
         {PUBLIC_NAV.map((l) => (

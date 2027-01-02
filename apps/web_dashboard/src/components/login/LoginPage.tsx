@@ -10,7 +10,7 @@ import { useAuth } from "@/auth/useAuth";
 import { login } from "@/i18n/login";
 
 const _LINK_CLASS =
-  "inline-flex min-h-11 items-center text-xs text-nd-muted underline-offset-4 hover:underline";
+  "inline-flex min-h-11 min-w-11 items-center text-xs text-nd-muted underline-offset-4 hover:underline";
 
 export function LoginPage() {
   const p = login.page;

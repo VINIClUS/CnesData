@@ -121,13 +121,14 @@ test("sessao_ativa_em_login_redireciona_ao_painel", async ({ context, page, oidc
   expect(oidc.exchanges()).toBe(1);
 });
 
-test("falha_cabe_em_360px", async ({ page, oidc }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto("/auth/callback?state=forjado&code=x");
-  await expect(page.getByRole("heading", { name: FAILED })).toBeVisible();
-  const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
-  expect(scroll).toBeLessThanOrEqual(360);
-  const box = await page.getByRole("link", { name: "Voltar para entrar" }).boundingBox();
-  expect(box!.height).toBeGreaterThanOrEqual(44);
-  expect(oidc.exchanges()).toBe(0);
-});
+for (const width of [320, 360])
+  test(`falha_cabe_em_${width}px`, async ({ page, oidc }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto("/auth/callback?state=forjado&code=x");
+    await expect(page.getByRole("heading", { name: FAILED })).toBeVisible();
+    const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scroll).toBeLessThanOrEqual(width);
+    const box = await page.getByRole("link", { name: "Voltar para entrar" }).boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(oidc.exchanges()).toBe(0);
+  });
