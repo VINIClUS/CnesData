@@ -34,9 +34,11 @@ describe("LoginPage", () => {
       </AuthProvider>,
       "/login",
     );
-    expect(await screen.findByRole("heading", { name: "Entrar na sua conta" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Usuário ou e-mail")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Entrar/ })).toBeInTheDocument();
+    const title = await screen.findByRole("heading", { level: 1, name: "Acesse sua rede." });
+    expect(title).toHaveFocus();
+    expect(screen.getByLabelText("E-mail institucional (opcional)")).toBeInTheDocument();
+    expect(screen.getByText("Dados demonstrativos")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ajuda" })).toHaveAttribute("href", "/ajuda");
     expect(router.state.location.pathname).toBe("/login");
   });
 });

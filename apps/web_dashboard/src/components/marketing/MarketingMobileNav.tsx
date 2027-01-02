@@ -6,15 +6,18 @@ import type { MobileMenu } from "./useMobileMenu";
 
 import { Button } from "@/components/ui/button";
 import { marketing } from "@/i18n/marketing";
+import { cn } from "@/lib/utils";
 
-export function MobileMenuButton({ open, id, buttonRef, toggle }: MobileMenu) {
+type Props = MobileMenu & { className?: string };
+
+export function MobileMenuButton({ open, id, buttonRef, toggle, className }: Props) {
   return (
     <Button
       ref={buttonRef}
       type="button"
       variant="ghost"
       size="icon"
-      className="md:hidden"
+      className={className}
       aria-label={marketing.nav.menu}
       aria-expanded={open}
       aria-controls={id}
@@ -25,13 +28,13 @@ export function MobileMenuButton({ open, id, buttonRef, toggle }: MobileMenu) {
   );
 }
 
-export function MobileMenuPanel({ open, id, close }: MobileMenu) {
+export function MobileMenuPanel({ open, id, close, className }: Props) {
   return (
     <nav
       id={id}
       aria-label={marketing.nav.menuMobile}
       hidden={!open}
-      className="mt-4 w-full basis-full border-t border-white/10 pt-4 md:hidden"
+      className={cn("mt-4 w-full basis-full border-t pt-4", className)}
     >
       <ul className="flex flex-col gap-1">
         {PUBLIC_NAV.map((l) => (
@@ -40,7 +43,7 @@ export function MobileMenuPanel({ open, id, close }: MobileMenu) {
               to={l.to}
               activeOptions={{ exact: true, includeSearch: false }}
               activeProps={{ className: "text-foreground" }}
-              className="block py-2 text-base text-foreground/80"
+              className="flex min-h-11 items-center text-base text-foreground/80"
               onClick={close}
             >
               {l.label}
@@ -48,7 +51,7 @@ export function MobileMenuPanel({ open, id, close }: MobileMenu) {
           </li>
         ))}
         <li className="mt-3 flex flex-col gap-2">
-          <Button variant="secondary" className="border-white/15 bg-transparent" asChild>
+          <Button variant="secondary" className="bg-transparent" asChild>
             <Link to="/login" onClick={close}>
               {marketing.nav.entrar}
             </Link>

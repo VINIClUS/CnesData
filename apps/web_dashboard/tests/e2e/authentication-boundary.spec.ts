@@ -1,7 +1,7 @@
 import type { BrowserContext, Request } from "@playwright/test";
 
 import { AWS_ME, MEMBERSHIPS } from "./fixtures/api";
-import { ACCESS_TOKEN, expect, test } from "./fixtures/oidc";
+import { ACCESS_TOKEN, LOGIN_BUTTON, expect, test } from "./fixtures/oidc";
 
 const ME_PATH = "/api/v1/dashboard/auth/me";
 const MEMBERSHIPS_PATH = "/api/v1/dashboard/memberships";
@@ -72,7 +72,7 @@ test("http_200_sem_sessao_oidc_nao_autentica_nem_libera_produto", async ({
   });
   await page.goto("/overview");
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole("button", { name: /^Entrar/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: LOGIN_BUTTON })).toBeVisible();
   expect(requests).toEqual([]);
   expect(oidc.exchanges()).toBe(0);
 });
@@ -117,7 +117,7 @@ test("token_oidc_expirado_nao_envia_bearer_nem_libera_produto", async ({ context
   const requests = await apiBoundary(context);
   await oidc.login(page, 0);
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole("button", { name: /^Entrar/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: LOGIN_BUTTON })).toBeVisible();
   expect(requests).toEqual([]);
 });
 

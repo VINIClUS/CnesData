@@ -5,10 +5,10 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { LoginForm } from "@/components/login/LoginForm";
 
 const startLogin = vi.hoisted(() => vi.fn<() => Promise<void>>());
-vi.mock("@/auth/oidc", () => ({
-  getAccessToken: vi.fn().mockResolvedValue(null),
-  startLogin,
-}));
+vi.mock("@/auth/oidc", () => ({ startLogin }));
+
+const EMAIL = "E-mail institucional (opcional)";
+const SUBMIT = { name: "Continuar com minha organização" };
 
 describe("LoginForm", () => {
   beforeEach(() => {
@@ -16,46 +16,33 @@ describe("LoginForm", () => {
     startLogin.mockResolvedValue(undefined);
   });
 
-  test("chama_startLogin_com_login_hint_do_email", async () => {
+  test("envia_email_sem_espacos_como_login_hint", async () => {
     render(<LoginForm />);
-    await userEvent.type(screen.getByLabelText("Usuário ou e-mail"), " g@m ");
-    await userEvent.type(screen.getByLabelText("Senha"), "segredo");
-    await userEvent.click(screen.getByRole("button", { name: /Entrar/ }));
-    expect(startLogin).toHaveBeenCalledWith({ loginHint: "g@m" });
+    await userEvent.type(screen.getByLabelText(EMAIL), " g@m.gov.br ");
+    await userEvent.click(screen.getByRole("button", SUBMIT));
+    expect(startLogin).toHaveBeenCalledWith({ loginHint: "g@m.gov.br" });
   });
 
-  test("chama_startLogin_sem_hint_quando_email_vazio", async () => {
+  test("inicia_login_sem_hint_quando_email_vazio", async () => {
     render(<LoginForm />);
-    await userEvent.click(screen.getByRole("button", { name: /Entrar/ }));
+    await userEvent.click(screen.getByRole("button", SUBMIT));
     expect(startLogin).toHaveBeenCalledWith({});
   });
 
-  test("criar_conta_chama_startLogin_sem_hint", async () => {
-    render(<LoginForm />);
-    await userEvent.type(screen.getByLabelText("Usuário ou e-mail"), "g@m");
-    await userEvent.click(screen.getByRole("button", { name: "Criar uma conta" }));
-    expect(startLogin).toHaveBeenCalledWith({});
+  test("nao_oferece_campo_de_senha", () => {
+    const { container } = render(<LoginForm />);
+    expect(container.querySelectorAll("input")).toHaveLength(1);
+    expect(container.querySelector('input[type="password"]')).toBeNull();
   });
 
-  test("esqueceu_senha_chama_startLogin_com_hint", async () => {
-    render(<LoginForm />);
-    await userEvent.type(screen.getByLabelText("Usuário ou e-mail"), "g@m");
-    await userEvent.click(screen.getByRole("button", { name: "Esqueceu sua senha?" }));
-    expect(startLogin).toHaveBeenCalledWith({ loginHint: "g@m" });
-  });
-
-  test("mostra_alerta_quando_startLogin_falha", async () => {
+  test("mostra_alerta_sem_detalhe_e_limpa_na_nova_tentativa", async () => {
     startLogin.mockRejectedValueOnce(new Error("OIDC env not configured"));
     render(<LoginForm />);
-    await userEvent.click(screen.getByRole("button", { name: /Entrar/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Não foi possível iniciar/);
-  });
-
-  test("nao_envia_senha", async () => {
-    render(<LoginForm />);
-    await userEvent.type(screen.getByLabelText("Senha"), "segredo");
-    await userEvent.click(screen.getByRole("button", { name: /Entrar/ }));
-    const args = JSON.stringify(startLogin.mock.calls);
-    expect(args).not.toContain("segredo");
+    await userEvent.click(screen.getByRole("button", SUBMIT));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Não foi possível iniciar o login. Tente novamente.");
+    expect(alert).not.toHaveTextContent("OIDC");
+    await userEvent.click(screen.getByRole("button", SUBMIT));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

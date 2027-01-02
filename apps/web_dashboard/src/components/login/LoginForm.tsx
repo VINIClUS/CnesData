@@ -1,75 +1,46 @@
-import { ArrowRight, UserRound } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { type FormEvent, useState } from "react";
-
-import { LoginField } from "./LoginField";
-import { PasswordField } from "./PasswordField";
 
 import { startLogin } from "@/auth/oidc";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { login } from "@/i18n/login";
 
 export function LoginForm() {
   const f = login.form;
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  const begin = (withHint: boolean) => {
-    setError(null);
-    const hint = identifier.trim();
-    startLogin(withHint && hint ? { loginHint: hint } : {}).catch(() => setError(f.error));
-  };
+  const [email, setEmail] = useState("");
+  const [failed, setFailed] = useState(false);
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    begin(true);
+    setFailed(false);
+    const loginHint = email.trim();
+    startLogin(loginHint ? { loginHint } : {}).catch(() => setFailed(true));
   };
 
   return (
     <form onSubmit={onSubmit} className="space-y-5" noValidate>
-      <LoginField
-        id="login-identifier"
-        label={f.identifierLabel}
-        icon={UserRound}
-        placeholder={f.identifierPlaceholder}
-        autoComplete="username"
-        value={identifier}
-        onChange={(e) => setIdentifier(e.target.value)}
-      />
-      <PasswordField
-        id="login-password"
-        label={f.passwordLabel}
-        placeholder={f.passwordPlaceholder}
-        value={password}
-        onChange={setPassword}
-      />
-      <div className="flex justify-end">
-        <button type="button" onClick={() => begin(true)} className="text-sm text-primary">
-          {f.forgot}
-        </button>
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
+      <Field id="login-email" label={f.emailLabel} hint={f.emailHint}>
+        {(control) => (
+          <Input
+            {...control}
+            type="email"
+            autoComplete="email"
+            placeholder={f.emailPlaceholder}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        )}
+      </Field>
+      {failed && (
+        <p role="alert" className="text-sm text-nd-danger">
+          {f.error}
         </p>
       )}
-      <Button type="submit" size="lg" className="w-full">
+      <Button type="submit" className="w-full">
+        <ArrowRight aria-hidden="true" className="hidden lg:block" />
         {f.submit}
-        <ArrowRight aria-hidden="true" />
-      </Button>
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <span className="h-px flex-1 bg-nd-border" />
-        {f.or}
-        <span className="h-px flex-1 bg-nd-border" />
-      </div>
-      <Button
-        type="button"
-        size="lg"
-        variant="secondary"
-        className="w-full border-primary/50 bg-transparent text-primary"
-        onClick={() => begin(false)}
-      >
-        {f.register}
       </Button>
     </form>
   );

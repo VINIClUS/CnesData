@@ -4,7 +4,6 @@ export const marketing = {
     linkedin: "https://www.linkedin.com/company/cnesdata",
     github: "https://github.com/VINIClUS/CnesData",
   },
-  language: "Português (Brasil)",
   meta: {
     defaultTitle: "CnesData — Painel municipal",
   },

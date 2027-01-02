@@ -1,44 +1,58 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Info } from "lucide-react";
 import { useEffect } from "react";
 
-import { LoginCard } from "./LoginCard";
-import { LoginHero } from "./LoginHero";
+import { AccessLayout } from "./AccessLayout";
+import { AccessTitle } from "./AccessTitle";
+import { LoginForm } from "./LoginForm";
 
 import { useAuth } from "@/auth/useAuth";
-import { Logo } from "@/components/brand/Logo";
-import { HeroSurface } from "@/components/marketing/HeroSurface";
-import { LanguageSelector } from "@/components/marketing/LanguageSelector";
-import { MarketingFooter } from "@/components/marketing/MarketingFooter";
-import { ThemeIconButton } from "@/components/marketing/ThemeIconButton";
+import { login } from "@/i18n/login";
+
+const _LINK_CLASS =
+  "inline-flex min-h-11 min-w-11 items-center text-xs text-nd-muted underline-offset-4 hover:underline";
 
 export function LoginPage() {
+  const p = login.page;
   const { status } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
     if (status === "authenticated") {
-      void navigate({ to: "/overview" });
+      void navigate({ to: "/overview", replace: true });
     }
   }, [status, navigate]);
 
   return (
-    <HeroSurface className="flex min-h-screen flex-col">
-      <header className="mx-auto flex w-full max-w-[1320px] items-center justify-between px-6 py-6">
-        <Link to="/" aria-label="CnesData">
-          <Logo size="lg" />
+    <AccessLayout>
+      <p className="text-[11px] font-medium uppercase leading-[15px] tracking-[1px] text-nd-success">
+        {p.eyebrow}
+      </p>
+      <AccessTitle
+        describedBy="login-descricao"
+        className="mt-6 text-[30px] leading-[42px] lg:text-[34px] lg:leading-[48px]"
+      >
+        {p.title}
+      </AccessTitle>
+      <p id="login-descricao" className="mb-6 mt-6 text-base leading-[22px] text-nd-muted lg:mb-9">
+        {p.subtitle}
+      </p>
+      <LoginForm />
+      <div className="mt-6 flex gap-2 rounded-md bg-nd-info-bg p-4 text-nd-info lg:mt-9">
+        <Info aria-hidden="true" className="size-[18px] shrink-0" />
+        <div className="space-y-1">
+          <p className="text-sm font-medium">{p.firstAccessTitle}</p>
+          <p className="text-[13px] leading-[18px]">{p.firstAccess}</p>
+        </div>
+      </div>
+      <nav aria-label="Apoio" className="mt-8 flex gap-6">
+        <Link to="/" className={_LINK_CLASS}>
+          {p.home}
         </Link>
-        <div className="flex items-center gap-2">
-          <ThemeIconButton />
-          <LanguageSelector />
-        </div>
-      </header>
-      <main className="mx-auto grid w-full max-w-[1320px] flex-1 grid-cols-1 items-center gap-12 px-6 py-6 lg:grid-cols-[1fr_1fr]">
-        <LoginHero />
-        <div className="flex justify-end">
-          <LoginCard />
-        </div>
-      </main>
-      <MarketingFooter variant="compact" />
-    </HeroSurface>
+        <Link to="/ajuda" className={_LINK_CLASS}>
+          {p.help}
+        </Link>
+      </nav>
+    </AccessLayout>
   );
 }

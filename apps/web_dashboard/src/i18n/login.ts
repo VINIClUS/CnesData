@@ -1,41 +1,36 @@
 export const login = {
-  hero: {
-    eyebrow: "Dados do CNES, decisões mais inteligentes",
-    lead: "Acesse seus dashboards, relatórios e dados do CNES",
-    highlight: "em um só lugar.",
-    description:
-      "O CnesData centraliza, valida e apresenta os dados do CNES de forma simples e visual, ajudando municípios, consórcios e gestores da saúde pública a planejar, monitorar e tomar decisões com mais confiança.",
-    features: [
-      {
-        title: "Dados confiáveis",
-        description: "Informações sempre atualizadas e validadas do CNES.",
-      },
-      {
-        title: "Gestão mais eficiente",
-        description: "Dashboards e relatórios que apoiam decisões reais.",
-      },
-      {
-        title: "Impacto na saúde pública",
-        description: "Mais transparência para municípios e melhor atendimento à população.",
-      },
+  aside: {
+    slogan: ["Um município.", "Muitas fontes.", "Uma leitura."],
+    description: "Cadastro, força de trabalho e produção SUS conectados ao contexto da sua equipe.",
+    figures: [
+      { label: "CNES local", value: "1.642 vínculos" },
+      { label: "CNES nacional", value: "1.628 vínculos" },
+      { label: "Competência", value: "Setembro de 2026" },
     ],
-    tagline: "Tecnologia • Transparência • Saúde para todos",
+    demo: "Dados demonstrativos",
+    tagline: "Dados do município, em contexto.",
   },
-  card: {
-    title: "Entrar na sua conta",
-    subtitle: "Acesse o CnesData e continue sua jornada com dados que transformam realidades.",
+  page: {
+    eyebrow: "Bem-vindo ao CnesData",
+    title: "Acesse sua rede.",
+    subtitle: "Continue com a identidade da sua organização.",
+    firstAccessTitle: "Primeiro acesso?",
+    firstAccess: "Depois de entrar, peça ao administrador acesso ao município em que você atua.",
+    home: "Voltar ao início",
+    help: "Ajuda",
   },
   form: {
-    identifierLabel: "Usuário ou e-mail",
-    identifierPlaceholder: "Digite seu usuário ou e-mail",
-    passwordLabel: "Senha",
-    passwordPlaceholder: "Digite sua senha",
-    showPassword: "Mostrar senha",
-    hidePassword: "Ocultar senha",
-    forgot: "Esqueceu sua senha?",
-    submit: "Entrar",
-    or: "ou",
-    register: "Criar uma conta",
+    emailLabel: "E-mail institucional (opcional)",
+    emailPlaceholder: "nome@municipio.gov.br",
+    emailHint: "Você continuará no provedor da sua organização.",
+    submit: "Continuar com minha organização",
     error: "Não foi possível iniciar o login. Tente novamente.",
+  },
+  callback: {
+    pendingTitle: "Concluindo seu acesso.",
+    pending: "Estamos verificando sua identidade e os municípios autorizados.",
+    failedTitle: "Não foi possível concluir o acesso.",
+    failed: "A autenticação foi interrompida. Entre novamente para continuar.",
+    back: "Voltar para entrar",
   },
 } as const;

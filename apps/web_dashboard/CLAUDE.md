@@ -22,8 +22,8 @@ Persona secundária: técnico hospitalar redimindo `user_code` na rota
 - `/contato?interesse=acesso-antecipado|piloto|contato` — formulário de interesse (`LeadForm`); valor desconhecido cai em `contato`
 - `/privacidade`, `/termos`, `/ajuda` — páginas legais/ajuda (`LegalPage`), conteúdo em `i18n/legal.ts`
 - `/precos` — planos, trust strip e FAQ. Sem divulgação interna (fora de menu, rodapé e CTAs); acessível por URL direta; `noindex` via `head()` + `X-Robots-Tag` (nginx)
-- `/login` — OIDC Auth Code + PKCE; formulário visual, e-mail vira `login_hint`
-- `/auth/callback` — redirect handler
+- `/login` — OIDC Auth Code + PKCE, sem senha; e-mail opcional vira `login_hint` (não persistir nem logar)
+- `/auth/callback` — concluindo ou falha com "Voltar para entrar", sem detalhe do erro
 - `/activate` — RFC 8628 device code redemption (Task 20)
 - `/overview` — KPIs da reconciliação CNES lidos só do serving ativo (`useServingOverview`);
   503 vira "dados ainda não publicados" (MIG-011)
@@ -86,7 +86,7 @@ manager) — SPA carrega mas login falha controladamente.
 | `src/components/resources/`     | ResourcesPage (`/recursos`) — blocos alternados + fluxo, visuais ilustrativos reaproveitando `preview/*`            |
 | `src/components/about/`         | AboutPage (`/sobre`) — corpo editorial `max-w-[720px]`                                                              |
 | `src/components/contact/`       | ContactPage (`/contato`) + LeadForm/useLeadForm/leadSchema; `contactInterest.ts` valida `?interesse`                |
-| `src/components/login/`         | LoginPage + LoginForm (senha renderizada, nunca enviada)                                                            |
+| `src/components/login/`         | AccessLayout (painel estrutural com dados demonstrativos), LoginPage + LoginForm e CallbackPage                     |
 | `src/components/overview/`      | KpiGrid |
 | `src/lib/env.ts`                | Zod-validated env                                                                                                   |
 | `src/lib/format.ts`             | BRL, datas pt-BR, lag                                                                                               |
@@ -142,7 +142,7 @@ bun run typecheck
   Keycloak nem seed de realm.
 - **Acesso só por membership:** não há pedido de acesso no SPA; a concessão está em
   `docs/runbooks/dashboard-membership-grant.md`.
-- **Páginas públicas (`/`, `/recursos`, `/sobre`, `/contato`, `/precos`, `/login`) usam `HeroSurface`** com classe `dark`
+- **Páginas públicas (`/`, `/recursos`, `/sobre`, `/contato`, `/precos`) usam `HeroSurface`** com classe `dark`
   literal: hero/footer/CTA ficam no verde estrutural em qualquer tema; seções claras seguem o toggle.
 - **Tokens de cor:** `--nd-*` (canais RGB) em `styles.css`, expostos como `nd-*` no Tailwind (`bg-nd-surface`,
   `text-nd-muted`). `background`, `primary`, `card` etc. são apelidos deles. Cor nova entra nos dois temas;
