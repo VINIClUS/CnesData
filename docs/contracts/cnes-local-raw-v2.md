@@ -3,7 +3,7 @@
 Contrato do Parquet raw do CNES local com nome e tipo do estabelecimento. Leia antes de mudar o
 que o `dump_agent_go` envia ou o que `normalize_cnes_local` lê. O que não aparece aqui segue a
 [ingestão raw da Phase 3](../superpowers/specs/2026-09-06-cnesdata-phase3-raw-ingestion-contract.md):
-opções do Parquet, chaves, manifest, ordenação do delta e privacidade.
+opções do Parquet, chaves, manifest e privacidade.
 
 **Estado:** o `data_processor` aceita os schemas 1 e 2. O agente ainda envia o 1; a mudança dele é
 um PR próprio (EPIC #895, item B6b).
@@ -25,6 +25,7 @@ As 14 do schema 1 não mudam. As duas novas ficam entre `CH_HOSPITALAR` e `FONTE
 | `TIPO_UNIDADE` | `LFCES004.TP_UNID_ID`, VARCHAR(2) | String, aceita nulo | código do domínio `NFCES010`, como está no banco, sem espaços nas pontas e sem completar zeros |
 
 - Valor vazio ou só com espaços vai como nulo.
+- A ordenação do DELTA continua a da Phase 3, agora pela chave das 16 colunas na ordem acima.
 - Nas linhas `_op = D`, as duas vão nulas, como as outras colunas fora da identidade.
 - O nome do estabelecimento não é dado pessoal.
 - A descrição do tipo (`NFCES010.DESCRICAO`) não é enviada.
