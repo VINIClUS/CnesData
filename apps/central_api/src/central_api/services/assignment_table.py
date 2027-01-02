@@ -179,7 +179,10 @@ def _pair_occupations(frame: pl.DataFrame) -> pl.DataFrame:
     known = (
         (pl.col("identity") != "")
         & pl.col("cnes").is_not_null()
-        & pl.coalesce(local("occupation"), national("occupation")).is_not_null()
+        & pl.coalesce(
+            _blank_to_null(pl.col(local("occupation"))),
+            _blank_to_null(pl.col(national("occupation"))),
+        ).is_not_null()
     )
     local_only = known & pl.col("in_local") & ~pl.col("in_national")
     national_only = known & pl.col("in_national") & ~pl.col("in_local")

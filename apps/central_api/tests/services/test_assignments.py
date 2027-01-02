@@ -187,6 +187,14 @@ def test_cbo_ausente_compara_os_outros_campos_mas_nao_forma_par() -> None:
     assert found.situations() == _zero(different=1, local_only=1, national_only=1)
 
 
+@pytest.mark.parametrize("field", ["CBO", "CNES"])
+def test_codigo_em_branco_nao_forma_par(field: str) -> None:
+    other = {"CBO": NURSE, "CNES": ""} if field == "CNES" else {"CBO": NURSE}
+    found = reconcile([row(1, **{field: ""})], [row(1, **other)]).assignments()
+
+    assert found.situations() == _zero(local_only=1, national_only=1)
+
+
 def test_pessoas_sem_documento_nao_sao_pareadas() -> None:
     blank = {"CNS": "", "CPF": ""}
     found = reconcile([row(1, **blank)], [row(2, CBO=NURSE, **blank)]).assignments()
