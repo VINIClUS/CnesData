@@ -28,8 +28,12 @@ tenant vem da credencial, e essa pessoa não tem membership (o vínculo entre us
 1. Nome do profissional e CNS mascarado, com só os 4 últimos dígitos, saem apenas por rota
    autenticada da `central_api`. Nunca por URL assinada do S3.
 2. CPF e CNS completo nunca saem, nem em resposta, nem em exportação, nem em log. A API lê
-   `reconciliation/` e descarta ou mascara esses campos antes de responder.
-3. Só membro do tenant recebe a resposta: Bearer e membership conferidos, como no ADR 0008.
+   `reconciliation/` e descarta ou mascara esses campos antes de responder. CNS nulo ou com 4
+   caracteres ou menos sai como `null`, porque a máscara o mostraria inteiro.
+3. Só membro do tenant recebe a resposta: Bearer e membership conferidos, como no ADR 0008. A rota
+   exige também o mesmo entitlement (direito de uso da assinatura) e a mesma retenção do serving,
+   em [`serving_entitlement.py`](
+   ../../apps/central_api/src/central_api/services/serving_entitlement.py).
 4. Cada resposta nominal grava uma linha de log:
    `pii_access tenant_id= subject= route= run_id= rows=`. `subject` é o identificador opaco do
    usuário no token. Nome de pessoa e termo de busca não entram no log.
@@ -66,6 +70,11 @@ tenant vem da credencial, e essa pessoa não tem membership (o vínculo entre us
 - A API passa a ler os arquivos publicados e a responder ela mesma, em vez de delegar ao S3.
 - A role da API precisa de `dynamodb:Query` nas partições `TENANT#*`. Ela continua alcançando todos
   os tenants: quem isola é a aplicação, como já diz o ADR 0008.
+- Com `Query`, a role enumera, sem conhecer a `sk`, memberships, certificados e projeções de refresh
+  token (só o hash) de cada tenant.
+- O padrão `TENANT#*` inclui `TENANT#_GLOBAL`, a partição da outbox, que leva também os eventos de
+  auditoria de billing de todos os tenants. Antes a role precisava da `sk` exata; agora pode
+  enumerar. Nenhum código da API faz `Query` nela, e não há um `Deny` que impeça.
 - Qualquer usuário autenticado consegue gravar um pedido na partição de um município, inclusive
   de um sem cadastro, que não tem gestor para decidir.
 
