@@ -37,7 +37,7 @@ grupos vêm de `tb_grupo.txt` da Tabela Unificada do SIGTAP de 12/2026.
 - O SIA sem nenhuma linha APAC tem valor null, mesmo publicado. O SIASUS esvazia a produção APAC no
   fechamento da competência, então uma extração tardia não prova que o valor foi zero. Pelo mesmo
   motivo, grupo sem APAC tem valor ambulatorial null.
-- `previous_cents` é a competência anterior, null se ela não foi publicada. No total, também é null
+- `previous_cents` é a competência anterior, null se falta o valor dela ou o da pedida. No total, também é null
   se as fontes com valor mudaram: a diferença seria da fonte, não da produção.
 - A série tem sempre seis competências consecutivas; a lacuna é null.
 - **Valor aprovado não representa pagamento.**
