@@ -58,7 +58,7 @@ class OidcUserInfo:
             claims = pending.result(timeout=self._timeout)
             if claims.get("sub") != subject:
                 raise _Ignored("subject_mismatch")
-        except CancelledError:
+        except (CancelledError, RuntimeError):
             return _ignored("shutdown")
         except TimeoutError:
             pending.cancel()

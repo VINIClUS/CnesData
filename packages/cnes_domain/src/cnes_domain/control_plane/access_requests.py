@@ -21,10 +21,10 @@ MAX_PENDING_PER_USER = 5
 # Controls (except newline) and bidi marks forge what the manager reads; fillers look empty.
 _FORBIDDEN = r"\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069"
 _INVISIBLE = (
-    r"\n\u0020\u00a0\u00ad\u034f\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180f\u2000-\u200d"
+    r"\n\u0020\u00a0\u00ad\u0300-\u036f\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180f\u2000-\u200d"
     r"\u2028\u2029\u202f\u205f-\u2065\u206a-\u206f\u2800\u3000\u3164\ufe00-\ufe0f\ufeff"
     r"\uffa0\ufff0-\ufffb"
-    "\U000e0000-\U000e0fff"
+    "\U0001d173-\U0001d17a\U000e0000-\U000e0fff"
 )
 type AccessReason = Annotated[
     str,

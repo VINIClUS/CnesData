@@ -88,6 +88,8 @@ def test_rejeita_pedido_invalido(changes: dict[str, object]) -> None:
         "\u3164",
         "\u2800 \n",
         "\U000e0041",
+        "\u0301",
+        "\U0001d173",
     ],
 )
 def test_rejeita_motivo_com_controle_bidi_ou_sem_caractere_visivel(reason: str) -> None:

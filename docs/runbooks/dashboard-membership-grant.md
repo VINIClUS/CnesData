@@ -116,13 +116,14 @@ verificado não gera log.
 Com e-mail nulo, confirme a identidade por contato direto antes de aprovar. O nome não é
 verificado, e o motivo é escrito pelo próprio solicitante: nenhum dos dois comprova quem ele é.
 
-Sem resposta do emissor, `decided_by_name` também fica nulo, e a tela mostra "não informado". Quem
-decidiu continua registrado pelo `sub`.
+Sem resposta do emissor, `decided_by_name` também fica nulo, e a tela deve mostrar "não informado".
+Quem decidiu continua registrado pelo `sub`.
 
 ## Teto de pedidos pendentes
 
 Cada conta pode ter até 5 pedidos pendentes; o sexto recebe 409 `access_request_limit`. A contagem
-usa o índice eventual, então pedidos simultâneos podem passar um pouco do teto. Pedido para
+usa o índice eventual: pedidos simultâneos podem passar um pouco do teto, e logo após uma decisão o
+409 pode aparecer por alguns instantes. Pedido para
 município sem `gestor` também conta e ninguém o decide pela API: semeie o gestor, ou remova o item
 pelo acesso administrativo à tabela.
 
@@ -140,18 +141,20 @@ pelo acesso administrativo à tabela.
   decidido ou de a membership ser revogada. A API não consegue apagar: a role dela não permite.
 - Cada decisão vira um item próprio de histórico, com o pedido inteiro (motivo, nome e e-mail). Um
   novo pedido não o apaga e mostra ao gestor a situação e a data da decisão anterior.
-- Para apagar os dados de uma pessoa, remova o pedido dela e também os itens de histórico dela.
+- Para apagar os dados de uma pessoa, remova, em cada município, o item `ACCESSREQ#` dela e os itens
+  `ACCESSREQ_DECISION#` cujo `payload` traga o `user_id` dela. A chave do histórico é o
+  `request_id`, então é preciso ler a partição do município e filtrar. Não há script para isso.
 - Nome e e-mail são uma cópia do momento do pedido e não acompanham mudanças na conta.
 - Um item apagado ainda pode ser recuperado do backup contínuo da tabela por 35 dias.
 - O log da API leva só tenant, `request_id`, situação e o `sub` de quem decidiu.
 
 ## Revogação
 
-Remover o item `MEMBERSHIP` da chave base revoga o acesso no próximo request,
-porque a membership é relida a cada chamada. Se a pessoa tiver um pedido pendente no município,
-peça a um `gestor` que o rejeite também: aprová-lo depois devolve o acesso. A lista de tenants do usuário vem
-do `gsi1` e é sempre revalidada na chave base. Monte a chave com os mesmos
-helpers:
+1. Se a pessoa tiver um pedido pendente no município, peça a um `gestor` que o rejeite. Aprová-lo
+   depois da revogação devolve o acesso.
+2. Remova o item `MEMBERSHIP` da chave base. O acesso cai no próximo request, porque a membership é
+   relida a cada chamada. A lista de tenants do usuário vem do `gsi1` e é sempre revalidada na
+   chave base. Monte a chave com os mesmos helpers:
 
 ```python
 import boto3

@@ -178,6 +178,14 @@ def test_consulta_depois_do_desligamento_vira_identidade_vazia(issuer: Issuer) -
     assert issuer.requests == []
 
 
+def test_cliente_ja_fechado_vira_identidade_vazia(issuer: Issuer) -> None:
+    client = httpx.Client(transport=httpx.MockTransport(issuer))
+    userinfo = OidcUserInfo(client, lambda: URL, (ISSUER, DOMAIN))
+    client.close()
+    assert userinfo.identity(TOKEN, "sub-ana") == EMPTY
+    userinfo.close()
+
+
 def test_desligamento_com_consulta_na_fila_vira_identidade_vazia(issuer: Issuer) -> None:
     release = Event()
 
