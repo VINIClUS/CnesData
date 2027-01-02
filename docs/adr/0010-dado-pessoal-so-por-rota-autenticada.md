@@ -68,13 +68,13 @@ tenant vem da credencial, e essa pessoa não tem membership (o vínculo entre us
 ### Ruins
 
 - A API passa a ler os arquivos publicados e a responder ela mesma, em vez de delegar ao S3.
-- A role da API precisa de `dynamodb:Query` nas partições `TENANT#*`. Ela continua alcançando todos
+- A role da API precisa de `dynamodb:Query` nas partições de tenant. Ela continua alcançando todos
   os tenants: quem isola é a aplicação, como já diz o ADR 0008.
 - Com `Query`, a role enumera, sem conhecer a `sk`, memberships, certificados e projeções de refresh
   token (só o hash) de cada tenant.
-- O padrão `TENANT#*` inclui `TENANT#_GLOBAL`, a partição da outbox, que leva também os eventos de
-  auditoria de billing de todos os tenants. Antes a role precisava da `sk` exata; agora pode
-  enumerar. Nenhum código da API faz `Query` nela, e não há um `Deny` que impeça.
+- A API não faz `Query` na partição global `TENANT#_GLOBAL`, que guarda a outbox e a auditoria de
+  billing de todos os tenants. Os padrões do `Query`, de `TENANT#2*` a `TENANT#7*`, cobrem todo
+  tenant válido e a deixam de fora. Ler ou gravar nela continua exigindo a `sk` exata.
 - Qualquer usuário autenticado consegue gravar um pedido na partição de um município, inclusive
   de um sem cadastro, que não tem gestor para decidir.
 

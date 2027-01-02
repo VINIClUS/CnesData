@@ -281,7 +281,11 @@ def _api_grants(table: str, data: str) -> Grants:
             ("dynamodb:Query",), (table + "/index/gsi3",), _leading_keys(("RUN_DEP#*",))
         )
         | literal_grants(items, (table,), _leading_keys(("TENANT#*",)))
-        | literal_grants(("dynamodb:Query",), (table,), _leading_keys(("TENANT#*",)))
+        | literal_grants(
+            ("dynamodb:Query",),
+            (table,),
+            _leading_keys(tuple(f"TENANT#{digit}*" for digit in range(2, 8))),
+        )
         | literal_grants(
             ("dynamodb:UpdateItem", "dynamodb:DeleteItem"),
             (table,),

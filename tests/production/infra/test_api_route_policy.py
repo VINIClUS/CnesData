@@ -1,10 +1,13 @@
 """Cada chamada AWS das rotas de produção da API tem uma statement da policy planejada."""
 
 import json
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
 
+from cnes_domain.kernel import TenantId, parse_tenant_id
+from cnes_infra.control_plane import tenant_partition
 from tests.production.infra._iam_policy_eval import Context, Statement, allowed
 from tests.production.infra._step_functions_iam_contracts import Node, resource_at
 from tests.production.infra.test_step_functions_iam import ROOT_RUN, NativePlans
@@ -135,6 +138,7 @@ def test_policy_da_api_permite_nota_pedido_de_acesso_e_membership(
         ("dynamodb:UpdateItem", "table", "TENANT#{hex}"),
         ("dynamodb:DeleteItem", "table", "TENANT#{hex}#AGENT#{hex}"),
         ("dynamodb:Query", "table", "ENV#prod#FENCE"),
+        ("dynamodb:Query", "table", "TENANT#_GLOBAL"),
         ("dynamodb:Query", "index/gsi4", "RUN_RECOVERABLE"),
         ("dynamodb:Query", "index/gsi6", "OUTBOX#PENDING"),
         ("dynamodb:GetItem", "table", "PUBLIC_LEADS"),
@@ -154,6 +158,28 @@ def test_policy_da_api_nega_o_que_nenhuma_rota_usa(
     request = _request(["-", action, resource, key], _runtime_resources(api_plan))
 
     assert not allowed(_statements(api_plan), *request)
+
+
+def _tenants_by_first_character() -> list[TenantId]:
+    tenants = []
+    for code in range(256):
+        with suppress(ValueError):
+            tenants.append(parse_tenant_id(f"{chr(code)}1"))
+    return tenants
+
+
+@pytest.mark.parametrize("suffix", ["", "#AGENT#{hex}", "#RAW#{hex}#{hex}#{hex}", "#RUN#{hex}"])
+def test_query_da_api_alcanca_a_particao_de_todo_tenant_valido(
+    api_plan: Node,
+    suffix: str,
+) -> None:
+    resources = _runtime_resources(api_plan)
+    statements = _statements(api_plan)
+    tenants = _tenants_by_first_character()
+    rows = [["-", "dynamodb:Query", "table", tenant_partition(item) + suffix] for item in tenants]
+
+    assert {"3", "_", "a", "~"} <= {tenant[0] for tenant in tenants}
+    assert [row for row in rows if not allowed(statements, *_request(row, resources))] == []
 
 
 def test_query_da_api_sem_leading_key_e_negada(api_plan: Node) -> None:

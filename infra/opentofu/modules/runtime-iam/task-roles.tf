@@ -209,8 +209,13 @@ locals {
       Action   = "dynamodb:Query"
       Resource = var.runtime_grants.table_arn
       Condition = {
-        "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["TENANT#*"] }
-        Null                      = { "dynamodb:LeadingKeys" = "false" }
+        # Tenant ids are printable ASCII in lowercase hex (2-7); this leaves out TENANT#_GLOBAL.
+        "ForAllValues:StringLike" = {
+          "dynamodb:LeadingKeys" = [
+            "TENANT#2*", "TENANT#3*", "TENANT#4*", "TENANT#5*", "TENANT#6*", "TENANT#7*",
+          ]
+        }
+        Null = { "dynamodb:LeadingKeys" = "false" }
       }
     },
     {

@@ -168,7 +168,7 @@ Segundo `infra/opentofu/modules/runtime-iam/task-roles.tf`, a política da API n
   (`dynamodb_quota_settlement.py`);
 - acesso a `ENV#`, `BILLING#`, `BILLING_ACCOUNTS`, `STRIPE_*` e `PLAN_VERSION#`.
 
-A lista não é exaustiva. `Query` em toda partição `TENANT#` está na política, e só vale em produção
+A lista não é exaustiva. `Query` em toda partição de tenant está na política, e só vale em produção
 depois do apply de IAM do dono.
 
 O código da API usa essas chaves nos caminhos descritos acima. Não foi verificado se outra
