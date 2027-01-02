@@ -103,7 +103,7 @@ do perfil (DynamoDB).
 
 - **Alocador do Polars:** a imagem define `_RJEM_MALLOC_CONF=dirty_decay_ms:100,muzzy_decay_ms:0`
   porque o padrão do Polars retém páginas já liberadas e, com 600 mil linhas de BPA sintético em
-  container de 512 MB, 6 de 12 execuções morriam por memória; medições no PR da variável (#918).
+  container de 512 MB, 6 de 12 execuções morriam por memória; medições no PR citado na issue #918.
 
 - **Sem perfil legado:** `PROFILE` ausente, `legacy` ou `vps` não sobe worker
   nenhum. Um container sem `PROFILE` reinicia em loop se o compose o mantiver

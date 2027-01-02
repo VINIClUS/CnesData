@@ -13,8 +13,9 @@ DOCKERFILE = Path(__file__).resolve().parents[1] / "Dockerfile"
 
 def _allocator_conf() -> str:
     final_stage = DOCKERFILE.read_text(encoding="utf-8").rsplit("\nFROM ", 1)[-1]
+    assert final_stage.count("_RJEM_MALLOC_CONF") == 1, "env_missing_or_repeated"
     found = re.search(r"^ENV _RJEM_MALLOC_CONF=(\S+)$", final_stage, re.MULTILINE)
-    assert found is not None, "env_missing name=_RJEM_MALLOC_CONF"
+    assert found is not None, "env_malformed name=_RJEM_MALLOC_CONF"
     return found.group(1)
 
 
